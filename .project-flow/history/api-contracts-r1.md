@@ -1,0 +1,188 @@
+# AIFlow API 实现契约
+
+- 修订：api-contracts r1；基线 spec r10 / design r4 / [architecture r1](architecture.md)。本文件为后端 DTO/Controller 的实现输入，不是已生成或已联调的 OpenAPI。
+- 前缀 `/api`；生产同源 HTTPS。表中 `T=/tenants/{tenantId}`，`P=T/projects/{projectId}`，`id` 均在所属资源路径下。T 必须与 access 当前作用域一致；不能凭路径切组织。
+- 业务状态与权限采用 B-01/B-05/B-09/B-10/B-11；下表缩写 PM=项目负责人或已加入项目的组织 Owner/Admin，OA=组织 Owner/Admin。组织管理权不自动给项目内容权。
+
+## 1. 通用数据与失败语义
+
+| 契约 | 字段/规则 |
+| --- | --- |
+| ID、时间 | UUIDv7 字符串；事件 ISO 8601 UTC，日期 YYYY-MM-DD。tenant/project/user 只取验证上下文/白名单路径参数，不允许 Body 越权赋值 |
+| 工时 | estimateHours/hours/aggregateHours 均十进制字符串，空估算为 null；最多两位小数，范围/步长与 DECIMAL/组织设置一致，不用 JS 浮点判上限 |
+| 文本 | title≤200、项目/迭代名≤120、备注≤500，沿模型长度；Markdown utf8 预算由 DTO/请求限制明确，返回 FIELD_VALIDATION，不能静默截断；禁止原始 HTML/JSX 执行，图片仅稳定附件引用 |
+| 写入版本 | Patch/状态/删除携带 version 整数≥0；DELETE 使用查询参数 `?version=n`。状态单独 action，不接受普通 Patch.status；受保护字段严格拒绝 |
+| 幂等 | POST 创建/状态/删除关键写带 Idempotency-Key（1～64 ASCII 字符）；scope 含规范路径/方法，参数摘要含版本。纯读取不带幂等键；同键异参 409；前端同一次操作保留键，明确新操作用新键 |
+| 成功 | 读取/命令 200；新建资源 201；删除无响应正文 204；AI 已有请求仍处理中 202。成功直接返回明确对象，不加通用 code/data 外壳 |
+| List | `{items,pageInfo:{nextCursor,hasMore},total}`；游标列表默认20/最大100、显式稳定排序含唯一 id，total 为本次同过滤/同作用域的精确数量；配置列表 `{items,total,offset,limit}` |
+| 游标 | 服务端不透明 cursor 绑定 tenant/project/过滤/排序，越界或换筛选返回400；同一数据集不重复不丢失。列表变化时重新刷新，不提供跨多个 HTTP 页的长期数据库事务快照 |
+| 错误 | `application/problem+json`：`{type,title,status,detail,instance,code,requestId,errors?}`；errors 项 `{path,code,message}`。code 为稳定英文码，不把 SQL/堆栈/原始上游错误给用户 |
+
+400 FIELD_VALIDATION；401 AUTH_REQUIRED/AUTH_EXPIRED 仅全局账号/会话认证；403 TENANT_DISABLED/MEMBERSHIP_INACTIVE/FORBIDDEN；读不存在或越权对象统一 404 NOT_FOUND，不泄露存在性；409 VERSION_CONFLICT/STATE_CONFLICT/SOURCE_CHANGED/IDEMPOTENCY_CONFLICT/ITERATION_ALREADY_ACTIVE；413 FILE_TOO_LARGE；415 FILE_TYPE_NOT_ALLOWED；429 RATE_LIMITED/AI_QUOTA_EXCEEDED；502 UPSTREAM_ERROR；503 STORAGE_UNAVAILABLE/DEPENDENCY_UNAVAILABLE；504 AI_TIMEOUT。项目归档写返回 409 PROJECT_ARCHIVED。错误仅在当前用户有权看到的范围给原因，不把供应商401变为 AUTH_REQUIRED。
+
+GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动重放。用户主动重试先判断是否结果未知、是否可查原请求，再复用原键；409 保留本人输入。所有重放先验当前权限再读旧响应，已删资源不可回放旧敏感内容。
+
+### 基本响应对象
+
+- Project：`id,key,name,description,startDate,endDate,status,leader,version`；无项目内容权的管理元数据响应不含完成率/任务/工时等聚合。
+- Requirement：`id,projectId,title,descriptionMd,priority,status,assignee,version,createdBy,createdAt,updatedAt`；Task 加 `requirementId,iterationId,estimateHours,dueDate,blockedReason`；引用字段为授权的简要对象或 null。
+- Iteration：`id,name,goalMd,status,plannedStartDate,plannedEndDate,actualStartedAt,actualEndedAt,version,currentExecution`；历史关闭记录独立读取，不用当前值覆盖。
+- TimeEntry：`id,projectId,taskId,user,workDate,hours,note,version`；普通成员的非本人条目根本不返回，不能只清空 note 假装已隔离。
+- Attachment：`id,fileName,mimeType,sizeBytes,status,referenceType,contentPath`；不返回 storageKey、AK/SK 或七牛 URL。contentPath 为相对应用路径，图片组件通过认证 fetch Blob 使用。
+
+## 2. 全局认证与恢复（REQ-001）
+
+| 方法 / 路径 | 输入 → 输出 | 权限与约束 |
+| --- | --- | --- |
+| POST `/auth/register` | email,username,password,displayName → UserSummary | Public + 限流；注册不创建组织/Owner，不自动授项目权限 |
+| POST `/auth/login` | identifier,password → accessToken,expiresIn,user,tenants；Set-Cookie refresh | Public + 共享失败窗口；错误统一凭据无效；无/停用组织也可全局登录 |
+| GET `/auth/csrf` | → csrfToken | 同源 CSRF 引导，不含 refresh/密码；Cookie 认证写操作发 X-CSRF-Token 并验 Origin |
+| POST `/auth/refresh` | HttpOnly refresh cookie → 新 accessToken；轮换 cookie | 校验 family、账号/签发版本、期限；恢复有效的原组织作用域，组织不可用时仅给全局身份并提示选择组织，不恢复原权限 |
+| POST `/auth/logout` | cookie →204并清 cookie | CSRF；幂等撤销当前 family，不影响其他 family |
+| POST `/auth/change-password` | currentPassword,newPassword → 新 accessToken/轮换 cookie | 已登录+CSRF；当前请求续新版本，其他会话撤销；成功/失败脱敏审计 |
+| GET `/me`、GET `/me/tenants` | →账号摘要 / 所属组织生命周期与本人角色 | 全局账号；不返回组织业务数据 |
+| POST `/auth/switch-tenant` | tenantId →新 accessToken | 已登录且正常成员/组织；失败不清全局账号/已有草稿；单独权限选择不依赖旧租户可用 |
+| POST `/auth/password-resets/complete` | token,newPassword →204 | Public+CSRF/限流；短时一次 token，重验后改密/撤销全部会话同事务；不自动登录 |
+| POST `/invitations/inspect` | token →type,tenantName,expiresAt,availability | 最少信息；token 不在请求日志；可提示需登录，不展示成员列表 |
+| POST `/invitations/accept` | token →tenantMembership | 已登录且邮箱绑定；锁组织/邀请原子消费，Owner 专用激活 pending，普通邀请只加 member；撤销/过期/已使用拒绝 |
+
+邀请与恢复链接前端从 URL fragment 取 token，立刻清地址栏临时参数；请求 Body 及日志脱敏，Referrer-Policy 防泄露。组织邀请7天，恢复链接实现默认30分钟且一次性；恢复有效期是安全实现参数，不开放租户配置。
+
+## 3. 平台与组织（REQ-001/011）
+
+| 方法 / 路径 | 输入 → 输出 | 权限与约束 |
+| --- | --- | --- |
+| GET/POST `/platform/tenants` | offset列表 / name,slug,ownerEmail → pending组织+一次性链接 | 平台身份；先建无 Owner 的组织及专用邀请，不创建业务项目 |
+| POST `/platform/tenants/{id}/disable`、`/enable` | version →新状态 | 平台身份；启用恢复停用前阶段，不恢复被撤资格/重跑请求 |
+| POST `/platform/tenants/{id}/owner-invitations` | ownerEmail,version →新专用链接 | 仅未领取阶段，可撤旧/改邮箱；已激活不由平台改 Owner |
+| POST `/platform/password-resets` | userIdentifier,verifiedReason →一次性恢复链接 | 平台人工核验后调用；租户管理员不可访问，无代登录 |
+| GET `/platform/audit-logs` | 时间/action筛选 →平台日志列表 | 仅 tenant_id 为空的生命周期/恢复日志；无业务正文 |
+| GET/PATCH `T/settings` | →设置 / version+本次白名单字段 →生效设置 | OA；时区/风险/工时/工作制/通知默认，不追改历史；AI 字段经 §9 明确接口 |
+| GET `T/members` | status/role筛选 →成员列表 | OA 管理资格；业务负责人候选另查项目范围 |
+| POST `T/members/{userId}/role`、`/disable`、`/restore`、`/remove` | 目标角色或显式清空负责人确认 →成员结果 | OA；普通角色只能 admin/member，Owner 单独转让；恢复不恢复项目；移除须新邀请再入 |
+| POST `T/owner-transfer` | targetUserId,version →新 Owner 摘要 | 仅当前 Owner；目标正常成员，原子更新两处角色/Owner并审计 |
+| GET/POST `T/invitations` | 列表 / email →member邀请及一次性链接 | OA；无邮件发送；重新生成撤旧建新，不更改既有正常成员角色 |
+| POST `T/invitations/{id}/revoke`、`/regenerate` | →状态 / 新链接 | OA；消费/撤销竞争原子判断，重复不产生身份 |
+
+成员/邀请动作即使没有独立 version 列也锁当前资格/邀请及组织行，重验角色与交接条件；不能用客户端角色覆盖数据库角色。Owner 转让的组织 version 防旧管理视图覆盖。
+
+## 4. 项目与访问管理（REQ-002）
+
+| 方法 / 路径 | 输入 → 输出 | 权限与约束 |
+| --- | --- | --- |
+| GET/POST `T/projects` | 有权项目列表 / key,name,description,日期 →Project | 正常成员可创建，自己自动 leader + 开放成员区间；OA 无成员时仅管理元数据视图 |
+| GET/PATCH `P` | →Project / version+名称描述日期 →Project | 业务读取需成员；基本编辑负责人/OA；归档基本内容只读 |
+| GET `P/management` | →项目基本信息/成员管理上下文 | 负责人/OA 可在未加入时使用；不带业务统计/标题 |
+| GET/POST `P/members` | →成员 / userId →新资格 | 有管理权；目标为正常租户成员，自加也显式操作并审计 |
+| POST `P/leader-transfer` | targetUserId,version →Project | 管理权，目标已在项目且正常；同事务改 leader 与角色 |
+| DELETE `P/members/{userId}` | confirmUnassign（明确确认未完成事项清空）→204 | 管理权；负责人须先交接；任务/需求改派走现有逐条编辑，安全清空按 B-09，不自动变业务状态 |
+| POST `P/archive`、`/restore` | version →Project | 管理权；归档不改任务/迭代状态；归档仍可管理资格/交接，不提供 DELETE P |
+| GET `P/member-candidates` | q →当前有权成员摘要 | 项目成员，供负责人/@选择；不返回整个租户候选到普通业务页 |
+
+归档安全例外的 action 在后端显式列举；通用“管理者可写归档项目”开关禁止存在。
+
+## 5. 需求、任务、评论与引用（REQ-003/004/012/015）
+
+| 方法 / 路径 | 输入 → 输出 | 规则 |
+| --- | --- | --- |
+| GET/POST `P/requirements` | 状态/优先级/负责人游标列表 / title,descriptionMd,priority,assigneeId,attachments →Requirement | 项目成员；创建 draft，负责人可空 |
+| GET/PATCH/DELETE `P/requirements/{id}` | 详情 / version+可编辑字段 / version →结果 | 删除权按 B-01/04；任务解绑不删任务，自身评论/引用清理；不能 Patch status |
+| POST `P/requirements/{id}/transition` | version,to,confirmCompletion? →Requirement | 草案/确认/实现中可互转或完成；有未完成/无有效任务时须显式确认，完成/取消起点须专用动作 |
+| POST `P/requirements/{id}/cancel`、`/reopen` | version,confirm 或 version,target →Requirement | 取消不自动改任务；取消重开只能 draft，完成重开选 draft/confirmed/in_progress |
+| GET `P/requirements/{id}/history` | →状态事件列表 | 成员；真实变化，无伪状态历史 |
+| GET/POST `P/tasks` | 状态/优先级/负责人/需求/迭代/日期游标列表 / TaskCreate →Task | TaskCreate=title,descriptionMd,priority,assigneeId?,estimateHours?,dueDate?,requirementId?,iterationId?,attachments,confirmCompletedRequirement?；创建 todo |
+| GET/PATCH/DELETE `P/tasks/{id}` | 详情 / version+非状态字段 / version | 同项目关系；取消需求不能新关联；完成需求须明确确认保留完成或先重开；有工时/关闭快照不能物理删 |
+| POST `P/tasks/{id}/transition` | version,to,blockedReason? →Task | 执行态互转/完成；进入 blocked 必填原因，终态不能直接切换 |
+| POST `P/tasks/{id}/cancel`、`/reopen` | version,confirm →Task | 重开固定 todo；闭迭代原子清归属，开放迭代保留；不自动改需求 |
+| GET `P/tasks/{id}/history` | →状态事件列表 | 留原任务版本/时刻；用户不可篡改历史 |
+| GET/POST `P/comments` | documentType,documentId / 同前+bodyMd,mentions,attachments →Comment | 评论业务入口仅 requirement/task；解析 @ 必须与当前项目成员一致，不允许任意 userId 通知 |
+| PATCH/DELETE `P/comments/{id}` | version,bodyMd,mentions,attachments / version | 本人编辑/删；PM 可删他人但不可冒充编辑；编辑只给新增 @ 发提及 |
+| DELETE `P/attachment-references/{id}` | version（所属文档）→204 | 普通 mount 解绑，授权按附件/挂载所属对象；inline 必须通过编辑正文移除，不清其他文档引用 |
+
+正文保存的 attachments 为 `{mountIds:[id...]}`；inline 引用从 Markdown 解析，客户端额外传值不能扩大绑定。引用差异、正文、版本、@和通知同事务。字段清空显式传 null，未传表示不改；空字符串不冒充 null。任务当前归属变更仍受执行态/目标迭代开放规则，不开放通用批量编辑。
+
+## 6. 迭代、工时与报表（REQ-014/017）
+
+| 方法 / 路径 | 输入 → 输出 | 规则 |
+| --- | --- | --- |
+| GET/POST `P/iterations` | 列表 / name,goalMd,plannedStartDate,plannedEndDate,attachments →Iteration | 项目成员读、PM 创建；初始 planned |
+| GET/PATCH/DELETE `P/iterations/{id}` | 详情 / version+计划字段 / version | PM 写；completed 只读；仅从未开始且无任务 planned 可删除 |
+| POST `P/iterations/{id}/start`、`/reopen` | version →Iteration | PM；project_active_iterations 占位唯一；重开新段，不拉回结转 |
+| GET `P/iterations/{id}/close-preview` | →version,summaryHash,完成/取消/剩余/工时口径 | PM；只读确认依据，不修改状态 |
+| POST `P/iterations/{id}/close` | version,summaryHash,confirmCarryOver=true →Iteration,closeSnapshotId | PM；锁定后重算确认依据，变动409 CONTEXT_CHANGED；快照/结转/槽位/事件同事务 |
+| GET `P/iterations/{id}/burndown` | closeSeq? →本段或历史曲线/口径 | 成员；closed 曲线来自不可变快照，当前无未来实际点 |
+| GET `P/iterations/{id}/closes`、`/closes/{seq}` | →关闭记录列表/不可变快照 | 成员；不提供编辑/覆盖/版本比较 |
+| GET/POST `P/time-entries` | 区间/taskId/userId? / taskId?,userId?,workDate,hours,note →TimeEntry | 普通仅本人；PM 可维护本项目其他成员；历史成员可修正旧工时，不能借此恢复项目资格 |
+| PATCH/DELETE `P/time-entries/{id}` | version+workDate/hours/note/taskId/userId? / version | 按本人窗口/管理权；明确条目而非网格合计；改日/成员同时更新两边日合计 |
+| GET `T/my-time` | startDate,endDate,projectId? →本人条目/周格/汇总 | 只当前组织本人，包含有权只读归档项目；无其他成员查询参数 |
+| GET `P/time-summary` | startDate,endDate,taskId?,userId? →区间投入/整个任务累计偏差/投入参考口径 | 普通不可指定其他 userId 或 groupBy=user；成员维度仅 PM。取消/无估算/非任务投入分列 |
+
+迭代关闭预览是现有危险操作确认依据，不新增审批状态；已归档优先拒绝。关闭快照实际工时只按本执行段日历日期、当前快照任务集合和关闭前已记录事实计算；与时间区间查询不会强求相同数值。
+
+## 7. AI 业务能力与周报（REQ-005/006/007/009）
+
+| 方法 / 路径 | 输入 → 输出 | 规则 |
+| --- | --- | --- |
+| GET `T/ai/availability` | →三能力可用状态/可公开失败原因 | 正常成员；不返回提供商地址、Key、管理员设置 |
+| POST `P/requirements/{id}/breakdown-requests` | sourceVersion + Idempotency-Key →requestId,sourceVersion,drafts | 成员；200只给本次临时结果，结构符合初次2–8；输入预算先检查；不创建任务 |
+| POST `P/requirements/{id}/confirm-breakdown` | requestId,sourceVersion,tasks[1..8],confirmCompletedRequirement? +新确认幂等键 →createdTasks | 源版本/作用域/请求未失效/开关有效；源取消/变更拒绝；全部任务、confirmed_at与幂等结果同事务；不同键重复确认409 ALREADY_CONFIRMED |
+| POST `P/weekly-report-requests` | periodStart,periodEnd + Idempotency-Key →requestId,status,reportId? | 成员；同步受预算等待，重复处理中202，成功200；未来日期/超预算先拒绝；无事实200 status=empty，不调模型 |
+| GET `P/weekly-report-requests/{requestId}` | →processing/success/failed/invalid,reportId?,errorCode? | 仅原发起人且仍有项目权；过期条件失败；其他成员从成功历史看报告，不读他人处理中请求 |
+| GET `P/weekly-report-requests/by-key/{key}` | →同上或404 | 为首次 POST 网络不明时用原键回查；只匹配本人 weekly_report，未知键不自动发新请求 |
+| GET `P/weekly-reports`、`/{id}` | →历史列表/共享统计+叙述+生成口径 | 项目成员；每条保存生成时间/区间/时区、模型名、AI需核对标记，无个人明细 |
+| DELETE `P/weekly-reports/{id}` | →204 | 创建者或 PM；审计；请求不被删除、重放不再生成，回查 success+resultUnavailable=true |
+| GET `P/risks` | →规则风险及dataAsOf | 成员；排除取消/归档，规则不调用模型，无人工关闭/忽略状态 |
+| POST `P/risk-advice-requests` | riskType,subjectId?,dataAsOf + Idempotency-Key →requestId,advice,basedOn | 成员；仅选中风险必要输入；工时风险未授权外发时禁用建议，规则仍可读；临时结果离页不存 |
+
+周报 status=empty 为未发生供应商调用的即时结果，不写成功 AI 历史。拆解/风险成功但响应丢失时不从数据库恢复正文，同键不得重调，返回409 TEMPORARY_RESULT_UNAVAILABLE，用户明确新操作才用新键；不增加持久草稿。周报失败 HTTP 返回 Problem Details 且带 requestId 扩展，回查 GET 的失败状态是正常读取响应，不是用200包装失败命令。
+
+风险 POST 不接受客户端完整风险描述/整项目任务列表作为外发输入；后端按当前有权风险重新聚合并标生成依据。拆解 tasks 字段逐项沿 TaskCreate，生成阶段默认不指定其他项目/成员/迭代；用户确认编辑也不能绕过同项目规则。
+
+## 8. 工作台、搜索、通知、审计及导出（REQ-008/012/013/016）
+
+| 方法 / 路径 | 输入 → 输出 | 规则 |
+| --- | --- | --- |
+| GET `T/workbench`、`T/my-tasks` | →四组各5条/有效需求/最近动态；或本人全部未完成游标列表 | 默认排除终态/归档，全部入口包含更远日期；源读取仍验项目资格 |
+| GET `P/dashboard` | →完成率/状态分布/负载/工时/偏差/动态/风险 | 同一数据口径；普通成员的工时部分不含个人维度，任务数负载不冒充个人工时 |
+| GET `T/search` | q,type?,cursor?,limit? →List<SearchHit> | 需求/任务/评论，当前有权项目；标题/状态/摘要不泄露软删/失权源；参数化/转义LIKE |
+| GET `T/notifications`、`T/notifications/unread-count` | type/unread筛选 →列表/数量 | 本人当前组织；失权/源删只占位，不返回旧标题/正文/可用深链 |
+| POST `T/notifications/{id}/read`、`/read-all` | →204 | 本人；read_at 不改回空，仅当前组织，不重复触发业务通知 |
+| GET/PUT `T/notification-preferences` | →类型开关 / 本人类型开关 →生效偏好 | 本人；个人已设优先，组织默认后改不覆盖 |
+| GET `T/audit-logs` | 时间/action/actor筛选 →列表 | OA；只本组织元数据，无密码/token/Key/业务正文，不提供额外审计导出 |
+| GET `P/exports/requirements.csv`、`/tasks.csv` | 沿对应列表筛选 →CSV流 | 项目成员；查询/导出作用域一致；首字节前验权限，公式前缀按安全CSV策略转义 |
+| GET `P/exports/time-entries.csv` | 区间/成员/任务筛选 →CSV流 | 仅 PM；普通成员直接拒绝，不因能看项目合计而获得导出明细 |
+
+通知未读数只统计本人的通知记录，源不可用仍可读占位，但不返回源内容；退出项目后也不能从搜索/铃铛恢复标题。首次首字节后流式失败中断传输，前端不把部分 CSV 当成功；不建立后台导出队列。
+
+## 9. AI 管理设置（REQ-009）
+
+| 方法 / 路径 | 输入 → 输出 | 规则 |
+| --- | --- | --- |
+| GET/PATCH `T/ai/settings` | →总开关/外发/额度/version；或 version+字段 →生效设置 | OA；额度非负0禁新调用；开启须有效能力，关闭使相关请求失效 |
+| GET/POST `T/ai/providers` | →列表 / name,baseUrl,apiKey,timeoutSeconds,enabled →摘要 | OA；超时整数1～60，API以秒，数据库timeout_ms换算；Key响应只 hasApiKey |
+| PATCH/DELETE `T/ai/providers/{id}` | version+字段 / version | OA；空 apiKey 保留旧值，替换显式填；关闭列受影响能力，绑定中拒删；历史调用不级联删 |
+| POST `T/ai/connection-tests` | candidateBaseUrl,candidateApiKey? 或 providerId/version,model,timeoutSeconds +键 →latency,status,errorCode? | OA；候选不落配置，Key只内存，内部connection_test计量并受额度/部署出网限制 |
+| GET/PATCH `T/ai/features/{feature}` | →启用/模型/参数/模板/version；或 version+白名单 →生效值 | feature仅 breakdown/weekly_report/risk_advice；provider须本租户启用；未知变量/非法参数拒绝 |
+| GET `T/ai/features/{feature}/template` | →builtInTemplate,effectiveTemplate,variables,readOnlyConstraints,isCustom | OA；默认随构建只读；恢复按钮只本地填入，保存传 promptTemplate=null 清覆盖，不另设立即还原接口 |
+| POST `T/ai/features/{feature}/preview` | 本次模板文本 →虚拟示例 | OA；只有固定虚拟数据，不读真实项目、不调模型/计量 |
+| GET `T/ai/usage` | month,feature? →调用/尝试次数、成功率、实际/估算token、组织额度剩余 | OA；三能力/测试分类展示，组织总量不随能力筛选缩小配额口径 |
+
+不提供任意 headers/脚本/参数JSON、模型广场、自动路由或自建能力；关闭开关/提供商/外发权限需确认受影响范围，开关操作与在途失效同事务。普通模型参数修改只影响后续调用，不把在途换成新配置。
+
+## 10. 文件与部署端点（REQ-010/015）
+
+| 方法 / 路径 | 输入 → 输出 | 规则 |
+| --- | --- | --- |
+| POST `P/attachments` | multipart:单个 file →临时 Attachment | 成员/项目可写；实际20MiB；类型/大小先验证，先意图再上云，成功后仅上传者临时可读 |
+| GET `P/attachments` | documentType,documentId →正式附件/引用列表 | 成员；来源文档有效；不列未完成上传与其他人临时文件 |
+| GET `P/attachments/{id}/content` | →应用代理内容流 | 每次鉴权；临时本人/正式有效绑定；不返回七牛签名或302，不公共缓存 |
+| DELETE `P/attachments/{id}` | →204 | 上传者或PM；仍被正文引用拒删；无引用才逻辑删除/排清理。可读归档文件不能删除 |
+| GET `/health/live`、`/health/ready` | →最少进程/DB状态 | 部署探针，细节不向公网暴露；七牛/模型不可用不误报进程死亡 |
+
+云连通诊断、平台管理员初始化/恢复、演示seed、迁移、备份恢复为受保护运维命令，不新增面向浏览器的通用执行/数据库/任务 API。实际命令随初始化建立，当前只记录交付要求。
+
+## 11. 契约验证与同步
+
+每个 Controller 导出稳定 operationId、请求/成功/错误响应 schema、access/CSRF约束；OpenAPI 中明确 202/204/流式响应，生成器不能把文件下载当 JSON。API 名称变化同步本文、DTO/Controller、导出与调用，不另手写前端业务类型。
+
+验证优先四类：同作用域成功与越权/归档拒绝；旧版本/非法状态/同键异参；DB持久化与并发；模型/云错误的真实HTTP映射。所有17个REQ的模块与验收映射见 architecture §8，字段长度/数量/枚举在实际 Zod schema 中实施并导出；本轮未声称这些端点已存在。

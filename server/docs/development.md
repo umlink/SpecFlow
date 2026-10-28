@@ -92,3 +92,5 @@ prisma/
 - [NestJS 当前上传文档](https://docs.nestjs.com/techniques/file-upload) 已包含较新主版本能力，参考时必须检查版本；本项目仍按已选 NestJS 11/Fastify 5 使用 @fastify/multipart，不自动升级框架或套新 API。
 
 核对日期：2026-10-28。Repository 提取门槛、租户隔离、响应错误契约、幂等事务和七牛链路是本项目决定，Nest 官方不替项目规定这些业务细节。
+
+数据约束沿当前模型：单active迭代动作共用项目行锁并锁定当前读；任务删除先锁任务，检查has_close_snapshot与现存工时，工时FK为RESTRICT；幂等scope固定操作码，摘要含真实对象路径/参数/版本，key大小写敏感。登录标识统一按spec B-02规范化；不在页面/Controller另写一套判定。当前具体定义见 [数据模型](../../.project-flow/data-model.md) 和 [API契约](../../.project-flow/api-contracts.md)。

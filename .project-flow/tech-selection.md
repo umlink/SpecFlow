@@ -1,9 +1,10 @@
 # AIFlow 技术选型确认表
 
-- 修订：tech-selection r2；旧基线见 [历史技术选型](history/tech-selection-before-qiniu.md)
+- 修订：tech-selection r3；旧基线见 [历史技术选型](history/tech-selection-before-qiniu.md)
 - 来源：SRC-004、SRC-006、SRC-010、SRC-013、SRC-014、SRC-017、SRC-018、SRC-019
 - 状态：已确认（2026-10-28）；将写入 architecture.md，并作为 Plan 与验证配置的依据
 - 原则：优先成熟、可维护、少运维；不引入 Redis、消息队列、微服务，除非明确需要
+- 补充约束（2026-10-28）：用户明确最低支持 Node.js 22 LTS，使用仍受支持的 LTS 版本线；更高版本须已进入 LTS 并完成兼容验证。原 Node 24 LTS 仍可作为推荐。升级候选与具体小版本下限见 [版本兼容性评估](version-compatibility-review.md)，候选尚未替换本表已确认主版本。
 
 ## 1. 已确认的技术决策
 
@@ -22,7 +23,7 @@
 
 | 领域 | 推荐 | 备选 | 说明 |
 | --- | --- | --- | --- |
-| 运行时 | Node.js 24 LTS | Node.js 22 LTS | 24 为当前 LTS；22 更保守 |
+| 运行时 | Node.js 24 LTS | Node.js 22 LTS | 最低支持 22 LTS；具体小版本下限按依赖兼容性锁定 |
 | 语言 | TypeScript 5.x，strict | — | 前后端统一类型 |
 | 包管理 | pnpm 10 | npm 10 | pnpm 节省磁盘、锁文件稳定 |
 | 构建 | Vite 8 | — | 用户确认使用 Vite 8；与 React 19 生态匹配 |
@@ -108,7 +109,7 @@
 - Markdown 编辑器：MDXEditor 3。
 - v1.1：仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15；其余候选移除。
 
-确认日期：2026-10-28。SRC-018 本轮更新 T-12，其他选型保留；实现版本与依赖兼容性在工程初始化时验证。下一步架构基于 spec r10 / design r4，不将文档选型等同为真实接入完成。
+确认日期：2026-10-28。SRC-018 本轮更新 T-12，其他选型保留；实现版本与依赖兼容性在工程初始化时验证。下一步架构基于 spec r11 / design r5，不将文档选型等同为真实接入完成。
 
 
 ## 7. 本轮接入与 AI 配置约束
@@ -130,3 +131,15 @@
 ## 9. 开发规范入口（2026-10-28）
 
 用户要求前后端开发规范、精简 AGENTS.md 与简单 SDD；已落地 [工作区约定](../AGENTS.md)、[前端规范](../web/docs/development.md)、[后端规范](../server/docs/development.md) 和 [共享 SDD/API 约定](development.md)。规范沿用当前技术基线，不改变产品范围；EditorConfig/Prettier 已配置，应用入口、ESLint、质量脚本和生成器随工程初始化落实。官方材料按选定主版本核对，不能据最新页面静默升级。
+
+## 10. 后端工具与结构评审（2026-10-28）
+
+[后端工具评估 r3](backend-tooling.md) 补齐站内通知同事务提交、MySQL 任务执行到期回收、AI 单次尝试/总预算与回查终态、文件分类检测；保留已选技术栈，不全局修改事务隔离级别，不新增 Redis/FastAPI/消息队列。`file-type`、`@nestjs/schedule` 随对应实际用例安装并验证兼容，`csv-stringify` 可选。
+
+[结构评审](data-model-review.md) 的缺口已收口至 [data-model r4](data-model.md)、[architecture r3](architecture.md) 及 [API契约 r3](api-contracts.md)，保持三项 AI 能力与现有首版范围。当前是逻辑设计与契约文档，尚未生成 Prisma schema/OpenAPI/迁移或通过真实数据库验证；执行结果见 [结构文档核对](evidence/data-model-refinement-validation.json)。
+
+## 11. 版本兼容性评估（2026-10-28）
+
+[版本兼容性评估 r1](version-compatibility-review.md) 归档本轮官方文档与 npm 发布元数据核对：最低支持 Node.js 22 LTS 时可同主版本更新的依赖、跨主版本成组候选、TypeScript/NestJS/Swagger/ESLint 的支持边界、部署环境候选及初始化验证顺序。
+
+现阶段建议保留 TypeScript 5.9、NestJS 11、Swagger 11 和前端 ESLint 9；Prisma 7 在 MySQL 接入验证后再确定。其他跨主版本候选也须在正式采纳时同步本表及受影响规范，不能把本次分析归档视为已升级或已通过构建/联调。

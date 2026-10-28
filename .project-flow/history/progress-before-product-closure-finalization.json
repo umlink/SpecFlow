@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "mode": "controlled",
+  "modeReason": "用户已授权本轮数据模型优化与关联文档同步，文档交付已完成；保留controlled模式，未进入Plan/Build，不重复请求本轮授权。",
+  "phase": "architect",
+  "status": "awaiting_approval",
+  "revisions": {
+    "spec": 11,
+    "design": 5,
+    "architecture": 3,
+    "plan": 0
+  },
+  "stages": {
+    "analyze": {
+      "status": "completed",
+      "inputs": {
+        "spec": {
+          "revision": 11,
+          "sha256": "88c630056fe8597201203f5ea54836911f6c9dd5727aa31921fa2affd2e23ece"
+        }
+      },
+      "evidence": [
+        "product-review.md",
+        "prd-review.md",
+        "state-review.md",
+        "scope-candidates.md",
+        "tech-selection.md",
+        "ai-prompts.md",
+        "qiniu-integration.md",
+        "evidence/data-model-refinement-validation.json"
+      ],
+      "historicalEvidence": [
+        "validation-r10.json"
+      ]
+    },
+    "design": {
+      "status": "completed",
+      "inputs": {
+        "spec": {
+          "revision": 11,
+          "sha256": "88c630056fe8597201203f5ea54836911f6c9dd5727aa31921fa2affd2e23ece"
+        }
+      },
+      "evidence": [
+        "design.md"
+      ]
+    },
+    "architect": {
+      "status": "completed",
+      "inputs": {
+        "spec": {
+          "revision": 11,
+          "sha256": "88c630056fe8597201203f5ea54836911f6c9dd5727aa31921fa2affd2e23ece"
+        },
+        "design": {
+          "revision": 5,
+          "sha256": "8a6f6cceb77da828394713154a0041b0220f76d8ddcb4d8c9b643e7f2c0b0dad"
+        },
+        "dataModel": {
+          "revision": 4,
+          "sha256": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef"
+        },
+        "backendTooling": {
+          "revision": 3,
+          "sha256": "b9803e91154d3d88618ea326ad5f6074012fb1d1c743198f4abdb49535e531b5"
+        },
+        "techSelection": {
+          "revision": 3,
+          "sha256": "b4a2b2f67b579571209403b8fd80c57a9faf949d009301e007f2ce8e21a06969"
+        }
+      },
+      "evidence": [
+        "architecture.md",
+        "api-contracts.md",
+        "data-model.md",
+        "data-model-review.md",
+        "changes/data-model-refinement.md",
+        "evidence/data-model-refinement-validation.json"
+      ],
+      "outputs": {
+        "architecture.md": {
+          "revision": 3,
+          "sha256": "aaa4ccd10c4c75a625f2b0b3f1caba8a148d348668803e693ec39fde0266a09b"
+        },
+        "api-contracts.md": {
+          "revision": 3,
+          "sha256": "fac430faa28cc09552b33b29fda3e3fbaaba0229d7ba7ac3c7dafb3c160d68de"
+        },
+        "data-model.md": {
+          "revision": 4,
+          "sha256": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef"
+        }
+      },
+      "completionScope": "Documentation refinement only: 35 logical tables; no application, database, generated contracts or runtime acceptance",
+      "historicalEvidence": [
+        "changes/architecture-v1.md",
+        "evidence/architecture-r1-validation.json"
+      ]
+    },
+    "plan": {
+      "status": "pending",
+      "inputs": {},
+      "evidence": []
+    },
+    "build": {
+      "status": "pending",
+      "inputs": {},
+      "evidence": []
+    },
+    "verify": {
+      "status": "pending",
+      "inputs": {},
+      "evidence": []
+    }
+  },
+  "approvals": [
+    {
+      "phase": "analyze",
+      "revision": 5,
+      "decision": "产品定位认可；v1 仅纳入工时与 Markdown；需求/迭代统一 Markdown 编辑器；前端使用 shadcn/ui（base 默认色系）",
+      "evidence": "用户在 2026-10-28 的 AskUserQuestion 回答与补充消息",
+      "scope": "定位、v1 范围、编辑器与前端 UI 基线"
+    },
+    {
+      "phase": "analyze",
+      "revision": 6,
+      "decision": "工时 0.5h 起步、单日最大 24h，步长/日上限/编辑窗口后台可配置",
+      "evidence": "用户 2026-10-28 消息：0.5 小时起步，单日最大 24 小时，具体多少可后台设置",
+      "scope": "工时参数规则"
+    },
+    {
+      "phase": "analyze",
+      "revision": 7,
+      "decision": "前端/后端/工程化技术选型全部按推荐确认；Vite 使用 8；v1.1 仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15，其余候选移除",
+      "evidence": "用户 2026-10-28 的 AskUserQuestion 回答与补充消息",
+      "scope": "技术选型、v1.1 路线图"
+    },
+    {
+      "phase": "analyze",
+      "revision": 8,
+      "decision": "任务详情采用可全屏弹窗；Markdown 支持内嵌图片；视觉 base 中性色；紧凑表格 + 舒适详情",
+      "evidence": "用户 2026-10-28 的 AskUserQuestion 回答",
+      "scope": "Design 交互与内嵌图片；design r2 待确认"
+    },
+    {
+      "phase": "analyze",
+      "revision": 9,
+      "decision": "按本轮推荐策略补齐固定权限/账号恢复/状态/数据保留/迭代与工时统计/AI 边界；文件上传改七牛云；明确三能力设置及独立业务决策提示词、变量校验、虚拟预览、恢复默认和只读系统边界。",
+      "evidence": "本轮用户消息：产品方案就按你推荐策略来吧，然后文件上传先接入七牛云；AI能力的设置需要明确一下可以设置哪些功能；还有一些需要Ai决策的提示词配置是不是也需要配置呀。",
+      "scope": "产品策略与七牛选型；未代表代码、真实云接入或视觉验收完成"
+    },
+    {
+      "phase": "analyze",
+      "revision": 9,
+      "decision": "明确三能力必须有不可被自定义覆盖的完整内置默认提示词；一键还原当前编辑内容，保存成功生效，不改变其他能力、组织与模型参数。",
+      "evidence": "本轮用户消息：需要有默认提示词，方便改坏后一键还原。",
+      "scope": "r9 提示词恢复规则补充，未进行应用实现"
+    },
+    {
+      "phase": "analyze",
+      "revision": 10,
+      "decision": "落实整体评审五项边界与三项澄清，重点明确需求/任务/迭代及项目/组织/成员/邀请/文件状态；归档保留安全访问管理例外，固定状态转换与跨对象约束，维持首版范围。",
+      "evidence": "用户：开始优化修正，同时需要再重点关注下各种状态流转上是否合理。随后再次要求：修正。",
+      "scope": "spec r10/design r4 产品规则与文档修正；不代表代码/视觉/联调验收完成"
+    },
+    {
+      "phase": "design",
+      "revision": 4,
+      "decision": "确认后端工具评估：不引入 Redis/FastAPI；进入 Architect 设计表结构",
+      "evidence": "用户 2026-10-28 消息：确认，现在可以设计表结构了吗？",
+      "scope": "Design 完成；Architect 数据模型与表结构设计"
+    }
+  ],
+  "tasks": [],
+  "budget": {
+    "maxFixIterations": 3
+  },
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "用户确认工时 0.5h 起步、单日上限 24h、参数后台可配置",
+      "nextAction": "已写入 REQ-017、AC-067/068、NFR-013"
+    },
+    {
+      "id": "ISSUE-002",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "用户确认 v1.1 仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15",
+      "nextAction": "已写入 scope-candidates.md 与 spec r8"
+    },
+    {
+      "id": "ISSUE-003",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "用户确认前端/后端/工程化全部按推荐，Vite 8，MDXEditor 3",
+      "nextAction": "已写入 tech-selection.md 与 spec r8"
+    },
+    {
+      "id": "ISSUE-004",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "审查规则已落实 spec r9/B-01～B-08、AI 设置清单及 AC-075～091，design r3/技术选型同步",
+      "nextAction": "实现后执行对应验收，不能以文档修订代替真实联调"
+    },
+    {
+      "id": "ISSUE-005",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "本轮问题已明确到 B-05/B-09/B-10/B-11 与 AC-092～100，state-review.md 记录组合场景期望",
+      "nextAction": "实现时验证状态转换/竞态/权限/幂等及模型七牛实际行为"
+    }
+  ],
+  "nextAction": "本轮文档优化已完成：spec r11/design r5/architecture r3/API r3/data-model r4，共35张逻辑表；静态证据见evidence/data-model-refinement-validation.json。Plan/Build未开始；后续按AC拆解最小纵向用例并初始化工程/真实验证，不把文档核对当成建表或联调。",
+  "updatedAt": "2026-10-28T17:06:44+08:00",
+  "engineeringStandards": {
+    "revision": 1,
+    "updatedAt": "2026-10-28T16:01:47+08:00",
+    "status": "documented",
+    "evidence": [
+      "../AGENTS.md",
+      "../web/AGENTS.md",
+      "../server/AGENTS.md",
+      "development.md",
+      "../web/docs/development.md",
+      "../server/docs/development.md"
+    ],
+    "formatConfigs": "web/server .editorconfig + .prettierrc.json + .prettierignore",
+    "toolingStatus": "Application package.json, ESLint and quality/generation scripts remain part of initial application setup; not yet executed"
+  },
+  "documentRefinement": {
+    "status": "completed",
+    "source": "SRC-022",
+    "change": "changes/data-model-refinement.md",
+    "evidence": "evidence/data-model-refinement-validation.json",
+    "logicalTableCount": 35,
+    "implementationStarted": false,
+    "runtimeVerified": false
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "checkedAt": "2026-10-28T17:09:04+08:00",
+  "scope": "Static documentation review only",
+  "baseline": {
+    "spec": 11,
+    "design": 5,
+    "architecture": 3,
+    "apiContracts": 3,
+    "dataModel": 4,
+    "logicalTables": 35
+  },
+  "checks": {
+    "table_inventory_equals_sections": {
+      "passed": true,
+      "detail": {
+        "inventory": 35,
+        "sections": 35
+      }
+    },
+    "primary_keys": {
+      "passed": true,
+      "detail": {
+        "uuidTables": 31,
+        "naturalOrCompositeTables": 4
+      }
+    },
+    "removed_tables_fields": {
+      "passed": true,
+      "detail": null
+    },
+    "task_deletion_protection": {
+      "passed": true,
+      "detail": null
+    },
+    "single_report_link": {
+      "passed": true,
+      "detail": null
+    },
+    "idempotency_resource_hash": {
+      "passed": true,
+      "detail": null
+    },
+    "current_read_lock": {
+      "passed": true,
+      "detail": null
+    },
+    "login_normalization": {
+      "passed": true,
+      "detail": null
+    },
+    "requirements_acceptance_ids": {
+      "passed": true,
+      "detail": {
+        "requirements": 17,
+        "activeAcceptance": 99,
+        "excluded": [
+          "AC-062",
+          "AC-063",
+          "AC-064",
+          "AC-065"
+        ]
+      }
+    },
+    "state_scenarios": {
+      "passed": true,
+      "detail": {
+        "count": 38
+      }
+    },
+    "architecture_requirement_coverage": {
+      "passed": true,
+      "detail": {
+        "covered": 17
+      }
+    },
+    "preserve_r11_ac_031": {
+      "passed": true,
+      "detail": null
+    },
+    "preserve_r11_ac_077": {
+      "passed": true,
+      "detail": null
+    },
+    "preserve_r11_ac_100": {
+      "passed": true,
+      "detail": null
+    },
+    "preserve_r11_ac_101": {
+      "passed": true,
+      "detail": null
+    },
+    "preserve_r11_ac_102": {
+      "passed": true,
+      "detail": null
+    },
+    "preserve_r11_ac_103": {
+      "passed": true,
+      "detail": null
+    },
+    "default_prompts_unchanged": {
+      "passed": true,
+      "detail": null
+    },
+    "relative_links_anchors": {
+      "passed": true,
+      "detail": {
+        "checked": 85,
+        "errors": []
+      }
+    },
+    "progress_hashes": {
+      "passed": true,
+      "detail": []
+    },
+    "runtime_not_claimed": {
+      "passed": true,
+      "detail": null
+    },
+    "git_diff_check": {
+      "passed": true,
+      "detail": ""
+    },
+    "acceptance_references": {
+      "passed": true,
+      "detail": null
+    },
+    "new_acceptance_ui_mapping": {
+      "passed": true,
+      "detail": null
+    }
+  },
+  "passed": true,
+  "failures": [],
+  "files": {
+    "spec.md": "88c630056fe8597201203f5ea54836911f6c9dd5727aa31921fa2affd2e23ece",
+    "design.md": "8a6f6cceb77da828394713154a0041b0220f76d8ddcb4d8c9b643e7f2c0b0dad",
+    "architecture.md": "aaa4ccd10c4c75a625f2b0b3f1caba8a148d348668803e693ec39fde0266a09b",
+    "api-contracts.md": "fac430faa28cc09552b33b29fda3e3fbaaba0229d7ba7ac3c7dafb3c160d68de",
+    "data-model.md": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef",
+    "data-model-review.md": "be3cc0382b510e9456efa7c6914a77c594f8f13619b27f76784309235c9a3923",
+    "backend-tooling.md": "b9803e91154d3d88618ea326ad5f6074012fb1d1c743198f4abdb49535e531b5",
+    "tech-selection.md": "b4a2b2f67b579571209403b8fd80c57a9faf949d009301e007f2ce8e21a06969",
+    "state-review.md": "a0e6c429d6a37e5a79a13d0d282ca7d33cf2b17ebd427e414bde9f8e6cd6f5c4",
+    "prd-review.md": "3aee12045a1cf768d114d5ee549ca500f305369f46e154d9539df148833b3879",
+    "ai-prompts.md": "aaefc927aff101de1ca674085339923a65723cf9415b4eac437d82c4d6f53451",
+    "qiniu-integration.md": "28a3b74dabbaa88bbe8d9aef1cd42718f6616f34bd7bb5f66153075dfc280656",
+    "product-review.md": "9ef9d1907d66ccf8c2870d454c22857398059a5c36feb5f6699aa7e0ee0c90dd",
+    "scope-candidates.md": "6c7223c425cad933b9dce4c5bce0756aad33a5bd30df5e011eca1aaf70fa0f46",
+    "changes/data-model-refinement.md": "3bf2bc4e2a30bd5093ab1c573091bf8707ce88c73ee05b149ff20f8f0df54dc6",
+    "changes/architecture-v1.md": "9cd85e3633dd42a810bf659ce68dda8921626b3061f5dd60f271e35e7502a665",
+    "progress.json": "b7758438a6192a05d724e56edd1c2cef134010d49a4fbf8077e8678481381ff4",
+    "../server/docs/development.md": "d8a91e018fa6e233cdd9aacb3a036efa547d8eced3ebde902e50d0dffc2d3dc4"
+  },
+  "notRun": [
+    "Prisma/SQL generation or migration",
+    "MySQL concurrent/FK integration tests",
+    "OpenAPI generation/HTTP tests",
+    "web build/typecheck/browser acceptance",
+    "Qiniu or AI provider integration"
+  ],
+  "workspaceGitRoot": "D:/yycode/WktlineAIFlow"
+}

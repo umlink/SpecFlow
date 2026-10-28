@@ -1,6 +1,6 @@
 # 七牛云文件接入约束（v1）
 
-- 来源：SRC-018；当前基线 spec r10 / design r4，REQ-010/015、NFR-012、B-08/B-09，AC-093。
+- 来源：SRC-018；当前基线 spec r11 / design r5，REQ-010/015、NFR-012、B-08/B-09，AC-093。
 - 当前状态：存储选型、产品规则和接入约束已记录；web/server 当前仅有 Git 元数据，尚无上传接口或七牛真实联调。
 - 目标：需求、任务、迭代、评论的普通附件和 Markdown 内嵌图片统一进入七牛云 Kodo 私有空间。
 
@@ -47,6 +47,8 @@
 
 官方依据：[Node.js SDK](https://developer.qiniu.com/kodo/1289/nodejs)、[私有资源下载](https://developer.qiniu.com/kodo/1656/download-private)、[访问控制](https://developer-doc.qiniu.com/products/kodo/development-guidelines/management-of-storage-space/1-dev-access-control)。
 
-## 5. 状态衔接补充（r10）
+## 5. 状态衔接补充（r11）
 
 归档禁止新上传/正式绑定和业务附件删除，但不阻止管理者撤销项目访问权。文件流读取及正式绑定前均须再验最新权限；上传中失权或项目归档，拒绝落正式记录并登记七牛对象补偿清理。项目恢复不自动绑定已废弃临时对象，逻辑删除无恢复入口。以上复用原上传补偿和幂等清理机制，不增加存储工作流。
+
+AC-102：上云前先事务登记不可读temp意图及到期补偿任务；归档/组织停用/上传人撤权时同事务将相关temp置deleted。恢复不重置旧意图，迟到成功仅能返回409 UPLOAD_INVALIDATED并按同Key清理，正文保留且提示新上传。未完成上传的补偿任务不能因提前探测云对象不存在就永久结束；迟到成功须触发/重新激活同Key幂等删除，进程中断仍由原到期任务补偿。验证须覆盖“失效→提前清理→恢复→迟到上云成功”，当前未执行。

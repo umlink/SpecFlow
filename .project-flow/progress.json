@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "mode": "controlled",
-  "modeReason": "用户授权直接优化产品规则和状态流转，当前落实文档修正；架构、代码和真实联调仍按阶段推进。",
+  "modeReason": "用户授权六项产品闭环修复及续检；保留最新SRC-022结构裁剪与其他工作区更新。本轮仅交付产品文档及静态证据，工程初始化另由changes/framework-bootstrap.md维护，不据此宣称业务实现通过。",
   "phase": "architect",
-  "status": "in_progress",
+  "status": "awaiting_approval",
   "revisions": {
-    "spec": 10,
-    "design": 4,
-    "architecture": 0,
+    "spec": 11,
+    "design": 5,
+    "architecture": 3,
     "plan": 0
   },
   "stages": {
@@ -15,8 +15,8 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 10,
-          "sha256": "bba4e2be1ea7ce31c5c07c23cad19281360da6c3a621b59849abb57006e687c9"
+          "revision": 11,
+          "sha256": "ad8366bcaf613af443f6b291ed9ee32df802c923f36f2293aa4fb5ae8776c3fd"
         }
       },
       "evidence": [
@@ -27,34 +27,89 @@
         "tech-selection.md",
         "ai-prompts.md",
         "qiniu-integration.md",
-        "validation-r10.json"
-      ]
+        "changes/product-closure-r11.md",
+        "evidence/product-closure-r11-validation.json"
+      ],
+      "historicalEvidence": [
+        "validation-r10.json",
+        "evidence/data-model-refinement-validation.json"
+      ],
+      "completionScope": "Current product/design/technical documents only; six closure rules and linked acceptance definitions rechecked, no business runtime acceptance"
     },
     "design": {
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 10,
-          "sha256": "bba4e2be1ea7ce31c5c07c23cad19281360da6c3a621b59849abb57006e687c9"
+          "revision": 11,
+          "sha256": "ad8366bcaf613af443f6b291ed9ee32df802c923f36f2293aa4fb5ae8776c3fd"
         }
       },
       "evidence": [
-        "design.md"
-      ]
+        "design.md",
+        "changes/product-closure-r11.md",
+        "evidence/product-closure-r11-validation.json"
+      ],
+      "completionScope": "Current product/design/technical documents only; six closure rules and linked acceptance definitions rechecked, no business runtime acceptance",
+      "outputs": {
+        "design.md": {
+          "revision": 5,
+          "sha256": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30"
+        }
+      }
     },
     "architect": {
-      "status": "in_progress",
+      "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 10,
-          "sha256": "bba4e2be1ea7ce31c5c07c23cad19281360da6c3a621b59849abb57006e687c9"
+          "revision": 11,
+          "sha256": "ad8366bcaf613af443f6b291ed9ee32df802c923f36f2293aa4fb5ae8776c3fd"
         },
         "design": {
+          "revision": 5,
+          "sha256": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30"
+        },
+        "dataModel": {
           "revision": 4,
-          "sha256": "a3e09083437688f597ba7933f5aa440c7a34133f94bd12d6245c4d39b5d9b9b8"
+          "sha256": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef"
+        },
+        "backendTooling": {
+          "revision": 3,
+          "sha256": "b9803e91154d3d88618ea326ad5f6074012fb1d1c743198f4abdb49535e531b5"
+        },
+        "techSelection": {
+          "revision": 3,
+          "sha256": "b4a2b2f67b579571209403b8fd80c57a9faf949d009301e007f2ce8e21a06969"
         }
       },
-      "evidence": []
+      "evidence": [
+        "architecture.md",
+        "api-contracts.md",
+        "data-model.md",
+        "data-model-review.md",
+        "changes/data-model-refinement.md",
+        "changes/product-closure-r11.md",
+        "evidence/product-closure-r11-validation.json"
+      ],
+      "outputs": {
+        "architecture.md": {
+          "revision": 3,
+          "sha256": "5f47247143719621c4a0ed12a4662852f2800fdfa8d17602a67572bd1b52fa3a"
+        },
+        "api-contracts.md": {
+          "revision": 3,
+          "sha256": "fac430faa28cc09552b33b29fda3e3fbaaba0229d7ba7ac3c7dafb3c160d68de"
+        },
+        "data-model.md": {
+          "revision": 4,
+          "sha256": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef"
+        }
+      },
+      "completionScope": "Current product/design/technical documents only; six closure rules and linked acceptance definitions rechecked, no business runtime acceptance",
+      "historicalEvidence": [
+        "changes/architecture-v1.md",
+        "evidence/architecture-r1-validation.json",
+        "evidence/data-model-refinement-validation.json"
+      ]
     },
     "plan": {
       "status": "pending",
@@ -176,8 +231,8 @@
       "nextAction": "实现时验证状态转换/竞态/权限/幂等及模型七牛实际行为"
     }
   ],
-  "nextAction": "数据模型初稿见 data-model.md（34 张表）；等待用户确认表结构，随后补 API 契约、模块边界与 ADR，形成 architecture.md 后进入 Plan。",
-  "updatedAt": "2026-10-28T16:06:39+08:00",
+  "nextAction": "本轮六项产品闭环文档已收口；基线spec r11/design r5/architecture r3/API r3/data-model r4，共35表，当前静态证据见evidence/product-closure-r11-validation.json。工程初始化已出现package.json，由其变更独立记录实际检查；后续业务开发落实AC-031/077/100～103及38个状态场景，本轮未执行运行验收。",
+  "updatedAt": "2026-10-28T17:15:09+08:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -191,6 +246,36 @@
       "../server/docs/development.md"
     ],
     "formatConfigs": "web/server .editorconfig + .prettierrc.json + .prettierignore",
-    "toolingStatus": "Application package.json, ESLint and quality/generation scripts remain part of initial application setup; not yet executed"
+    "toolingStatus": "web/server package.json and bootstrap files are present; concrete commands/results belong to changes/framework-bootstrap.md. This task runs documentation checks only; no business/DB/cloud acceptance claimed."
+  },
+  "documentRefinement": {
+    "status": "completed",
+    "source": "SRC-022",
+    "change": "changes/data-model-refinement.md",
+    "evidence": "evidence/data-model-refinement-validation.json",
+    "logicalTableCount": 35,
+    "implementationStarted": false,
+    "runtimeVerified": false
+  },
+  "productClosure": {
+    "status": "completed",
+    "source": "SRC-021",
+    "change": "changes/product-closure-r11.md",
+    "evidence": "evidence/product-closure-r11-validation.json",
+    "scope": "Documentation only",
+    "acceptance": [
+      "AC-031",
+      "AC-077",
+      "AC-100",
+      "AC-101",
+      "AC-102",
+      "AC-103"
+    ],
+    "logicalTableCount": 35,
+    "businessRuntimeVerified": false,
+    "preservedUpdates": [
+      "SRC-022 data-model refinement",
+      "framework-bootstrap worktree files"
+    ]
   }
 }

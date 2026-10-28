@@ -1,0 +1,249 @@
+{
+  "checkedAt": "2026-10-28T17:17:19+08:00",
+  "scope": "Current product closure documentation consistency only; statement presence and manual path review are not runtime tests",
+  "baseline": {
+    "spec": 11,
+    "design": 5,
+    "architecture": 3,
+    "apiContracts": 3,
+    "dataModel": 4,
+    "logicalTables": 35
+  },
+  "checks": {
+    "unique_requirements_and_acceptance": {
+      "passed": true,
+      "detail": {
+        "requirements": 17,
+        "activeAcceptance": 99,
+        "excluded": [
+          "AC-062",
+          "AC-063",
+          "AC-064",
+          "AC-065"
+        ]
+      }
+    },
+    "every_active_ac_directly_mapped_to_requirement": {
+      "passed": true,
+      "detail": []
+    },
+    "all_requirement_ac_references_exist": {
+      "passed": true,
+      "detail": []
+    },
+    "source_table_contiguous": {
+      "passed": true,
+      "detail": null
+    },
+    "state_scenarios_unique": {
+      "passed": true,
+      "detail": {
+        "count": 38
+      }
+    },
+    "six_closure_ac_requirement_mapping": {
+      "passed": true,
+      "detail": {
+        "REQ-001": [
+          "AC-031",
+          "AC-077",
+          "AC-100"
+        ],
+        "REQ-012": [
+          "AC-103"
+        ],
+        "REQ-014": [
+          "AC-101"
+        ],
+        "REQ-015": [
+          "AC-102"
+        ],
+        "REQ-017": [
+          "AC-101"
+        ]
+      }
+    },
+    "new_ac_ui_mapping": {
+      "passed": true,
+      "detail": null
+    },
+    "documented_iteration_date_total": {
+      "passed": true,
+      "detail": {
+        "requiredStatements": [
+          "日期范围内任务累计工时",
+          "不可跨执行段/迭代相加",
+          "4h/6h",
+          "nonExclusive=true"
+        ]
+      }
+    },
+    "documented_cross_tab_refresh": {
+      "passed": true,
+      "detail": {
+        "requiredStatements": [
+          "Web Locks",
+          "本页当前 tenantId",
+          "不自动再发 refresh",
+          "不新增宽限窗"
+        ]
+      }
+    },
+    "documented_reset_revocation": {
+      "passed": true,
+      "detail": {
+        "requiredStatements": [
+          "revoked_at",
+          "新签发先锁 users",
+          "撤销全部未使用恢复链接"
+        ]
+      }
+    },
+    "documented_invitation_revocation": {
+      "passed": true,
+      "detail": {
+        "requiredStatements": [
+          "ALREADY_MEMBER",
+          "全部 pending member 邀请",
+          "同组织锁重验"
+        ]
+      }
+    },
+    "documented_upload_invalidation": {
+      "passed": true,
+      "detail": {
+        "requiredStatements": [
+          "UPLOAD_INVALIDATED",
+          "status=temp",
+          "即使随后恢复也不复活",
+          "迟到云成功再幂等删除"
+        ]
+      }
+    },
+    "documented_due_date_boundary": {
+      "passed": true,
+      "detail": {
+        "requiredStatements": [
+          "D+1 日 00:00",
+          "0 < dueAt-now ≤ 24h",
+          "不重复发送"
+        ]
+      }
+    },
+    "requirement_terminal_wording": {
+      "passed": true,
+      "detail": null
+    },
+    "preserve_latest_35_table_model": {
+      "passed": true,
+      "detail": {
+        "tables": 35,
+        "sections": 35,
+        "difference": []
+      }
+    },
+    "existing_ai_confirmation_preserved": {
+      "passed": true,
+      "detail": null
+    },
+    "latest_model_refinement_preserved": {
+      "passed": true,
+      "detail": null
+    },
+    "three_builtin_prompt_bodies_unchanged": {
+      "passed": true,
+      "detail": null
+    },
+    "markdown_table_widths": {
+      "passed": true,
+      "detail": []
+    },
+    "local_links_and_anchors": {
+      "passed": true,
+      "detail": {
+        "checkedLinks": 68,
+        "checkedAnchors": 4,
+        "errors": []
+      }
+    },
+    "progress_current_input_output_hashes": {
+      "passed": true,
+      "detail": []
+    },
+    "runtime_not_claimed": {
+      "passed": true,
+      "detail": null
+    },
+    "git_diff_check_document_scope": {
+      "passed": true,
+      "detail": ""
+    },
+    "inputs_stable_during_validation": {
+      "passed": true,
+      "detail": []
+    }
+  },
+  "documentChecksPassed": true,
+  "failures": [],
+  "files": {
+    "spec.md": "ad8366bcaf613af443f6b291ed9ee32df802c923f36f2293aa4fb5ae8776c3fd",
+    "design.md": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30",
+    "architecture.md": "5f47247143719621c4a0ed12a4662852f2800fdfa8d17602a67572bd1b52fa3a",
+    "api-contracts.md": "fac430faa28cc09552b33b29fda3e3fbaaba0229d7ba7ac3c7dafb3c160d68de",
+    "data-model.md": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef",
+    "state-review.md": "ff18eaabe028b7dbcae8dc0f88cbbc570d7b4352e09d961a0fcd96d8f9524911",
+    "prd-review.md": "331aef9c0e9ad7909838bcf182684858919306786557a7ef9d470544eaf5c313",
+    "ai-prompts.md": "aaefc927aff101de1ca674085339923a65723cf9415b4eac437d82c4d6f53451",
+    "qiniu-integration.md": "28a3b74dabbaa88bbe8d9aef1cd42718f6616f34bd7bb5f66153075dfc280656",
+    "backend-tooling.md": "b9803e91154d3d88618ea326ad5f6074012fb1d1c743198f4abdb49535e531b5",
+    "tech-selection.md": "b4a2b2f67b579571209403b8fd80c57a9faf949d009301e007f2ce8e21a06969",
+    "changes/product-closure-r11.md": "a56ccb366ee6159105c7ce5274995f9baf2785ad237464cedeb16513e54cb392",
+    "progress.json": "b84641eec964711aa919f1aa6d4df943de96a948aa4e846ae5900eaa263027a2"
+  },
+  "historicalEvidence": [
+    "validation-r10.json",
+    "evidence/architecture-r1-validation.json",
+    "evidence/data-model-refinement-validation.json"
+  ],
+  "worktreeObservation": {
+    "webPackagePresent": true,
+    "serverPackagePresent": true,
+    "bootstrapChange": "changes/framework-bootstrap.md"
+  },
+  "runtimePassed": false,
+  "businessImplementationVerified": false,
+  "notRun": [
+    "Dependency install or application lint/typecheck/build/test (separate bootstrap task)",
+    "MySQL/Prisma migrations and concurrency validation",
+    "Browser multi-tab refresh and interaction acceptance",
+    "Qiniu upload/invalidation/late-response fault tests",
+    "AI provider integration",
+    "Real multi-replica reminder and timezone boundary tests"
+  ],
+  "manualPathReview": [
+    {
+      "case": "ST-28",
+      "expectation": "4h/6h are overlapping date totals; project unique total 6h, not 10h"
+    },
+    {
+      "case": "ST-29",
+      "expectation": "Same-origin cookie mutation serialization; each tab retains its authorized tenant"
+    },
+    {
+      "case": "ST-30",
+      "expectation": "Link B revokes A; password changes invalidate outstanding reset links"
+    },
+    {
+      "case": "ST-31",
+      "expectation": "Revocation consumes old invitation eligibility; restore does not revive invitations"
+    },
+    {
+      "case": "ST-32",
+      "expectation": "Deleted upload intention cannot be resurrected by permission restoration or late cloud success"
+    },
+    {
+      "case": "ST-33",
+      "expectation": "Tenant next-day midnight boundary; only positive time remaining up to 24 hours triggers reminder"
+    }
+  ]
+}

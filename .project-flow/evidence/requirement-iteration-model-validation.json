@@ -15,7 +15,23 @@
     "acDuplicates": 0,
     "currentBaselineVersionReferencesUpdated": true,
     "relativeLinksChecked": true,
-    "gitDiffWhitespaceCheck": "no errors; CRLF conversion warnings only"
+    "gitDiffWhitespaceCheck": "no errors",
+    "reqDefinitions": 17,
+    "logicalTables": 35,
+    "markdownTableColumnsValid": true,
+    "historyFilesUnchanged": true,
+    "apiRoutesUnchanged": true,
+    "currentHashReferenceCount": 11,
+    "hashPolicy": "SHA-256 of actual UTF-8/LF file bytes; .project-flow/.gitattributes enforces LF for Markdown and JSON",
+    "scopedLfAttributesVerified": true,
+    "staleIterationRulesAbsent": true,
+    "checkedMarkdownFiles": 8,
+    "checkedMarkdownTableRows": 1309,
+    "checkedRelativeLinkTargets": 68,
+    "scopeEventIterationUsesStableIdWithoutFk": true,
+    "closeSnapshotIterationFkRetained": true,
+    "responseIterationAndReadOnlySnapshotFieldsSpecified": true,
+    "carryOverActionBoundarySpecified": true
   },
   "notRun": [
     "Prisma schema generation and MySQL migration",
@@ -24,5 +40,42 @@
     "Requirement move/task creation/iteration close concurrency",
     "Database, qiniu or model integration"
   ],
-  "runtimeVerified": false
+  "runtimeVerified": false,
+  "review": {
+    "baseCommit": "275a91b026789839846ff75768bfb75508020e93",
+    "authorization": "用户：在防止过度设计的前提下，确认问题真实存在然后进行优化",
+    "confirmedFindings": [
+      "Reopening a historical task used its old iteration instead of the requirement current iteration",
+      "Reopening the iteration then its completed requirement left unfinished tasks unplanned",
+      "Iteration close enumeration omitted standalone tasks",
+      "Spec B-07/B-10/AC-099 allowed independent AI task iteration selection contrary to design/API",
+      "Progress hashes used CRLF bytes while committed documents used LF",
+      "Carry-over continuation was required to reopen the parent, but allowed/denied actions were not defined; this is a document semantics gap, not a verified runtime vulnerability",
+      "An empty never-started iteration could be deleted by business rules while retained scope events referenced it through a non-null FK",
+      "Requirement responses omitted iterationId and the snapshot deletion-protection flag required by the existing UI"
+    ],
+    "documentScenariosReviewed": [
+      "ST-49",
+      "ST-50",
+      "ST-51",
+      "ST-52",
+      "ST-53",
+      "ST-54",
+      "ST-55",
+      "ST-56"
+    ],
+    "verificationLevel": "Document review and structural checks only; no implementation or runtime acceptance. Added scenarios cover existing-field guards, cancellation/factual maintenance, empty plan deletion and read-only response data.",
+    "implementationStarted": false,
+    "newRoutes": 0,
+    "newRequestFields": 0,
+    "newTables": 0,
+    "newStates": 0,
+    "followUpAuthorization": "用户：重新 check 问题的真实性，防止过度设计，如果问题真是存在则直接修正文档",
+    "responseFieldsClarified": [
+      "Requirement.iterationId",
+      "Requirement.hasCloseSnapshot",
+      "Task.hasCloseSnapshot"
+    ],
+    "constraintCorrection": "iteration_scope_events.iteration_id is a stable historical identifier without FK; new events validate the actual iteration in the existing transaction; iteration_close_snapshots.iteration_id keeps its FK"
+  }
 }

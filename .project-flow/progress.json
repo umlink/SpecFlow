@@ -16,7 +16,7 @@
       "inputs": {
         "spec": {
           "revision": 14,
-          "sha256": "fcb8b203f1558748d0d876488c08c293efbcfb0df95f18732f8ebdc18ba28f4d"
+          "sha256": "e021a640021fbd2fb19ef1704727ca018a1b972d21cff5ee7d3c7d75603dec44"
         }
       },
       "evidence": [
@@ -49,7 +49,7 @@
       "inputs": {
         "spec": {
           "revision": 14,
-          "sha256": "fcb8b203f1558748d0d876488c08c293efbcfb0df95f18732f8ebdc18ba28f4d"
+          "sha256": "e021a640021fbd2fb19ef1704727ca018a1b972d21cff5ee7d3c7d75603dec44"
         }
       },
       "evidence": [
@@ -67,7 +67,7 @@
       "outputs": {
         "design.md": {
           "revision": 6,
-          "sha256": "2b0cbff0e3fd2adc580907354d347ff42b61e8d94be3d194b1277bfc22bfdc59"
+          "sha256": "94287a005d9b50c54d7882c2dcf3711b847b18b9650e6fda86231dd2dfdc17f8"
         }
       },
       "historicalEvidence": [
@@ -80,23 +80,23 @@
       "inputs": {
         "spec": {
           "revision": 14,
-          "sha256": "fcb8b203f1558748d0d876488c08c293efbcfb0df95f18732f8ebdc18ba28f4d"
+          "sha256": "e021a640021fbd2fb19ef1704727ca018a1b972d21cff5ee7d3c7d75603dec44"
         },
         "design": {
           "revision": 6,
-          "sha256": "2b0cbff0e3fd2adc580907354d347ff42b61e8d94be3d194b1277bfc22bfdc59"
+          "sha256": "94287a005d9b50c54d7882c2dcf3711b847b18b9650e6fda86231dd2dfdc17f8"
         },
         "dataModel": {
           "revision": 6,
-          "sha256": "14de9c1734f3429a01d6b7472909cb2f16479a081f95a421ea5d5e9edb9b143e"
+          "sha256": "4f5c6c84df6c4e6d681c7540859f03d72e1574db6739d27f7e2cf748349bfcb4"
         },
         "backendTooling": {
           "revision": 5,
-          "sha256": "64c2506833383a3853dbe8ab00c35ce852a48ddbdf6c1d131f71dc47116bb967"
+          "sha256": "cb5564c1c41f1a0ec3064b9ee2bd70cfb1b965c9ed4da2cbefa25cfcfd7bd9a7"
         },
         "techSelection": {
           "revision": 5,
-          "sha256": "214d42bfa55cadfe19d727580d6592ad668fa6c7e5cbeee67679886b6a1139ac"
+          "sha256": "f774db43ec3bbb1315fc85e97db030b001752ec258b5e2451d7a372325c8fc30"
         }
       },
       "evidence": [
@@ -117,15 +117,15 @@
       "outputs": {
         "architecture.md": {
           "revision": 6,
-          "sha256": "d03ecb1328730ee6d55d7f250102059b7a115f30bf60d20b405e464bcc236caf"
+          "sha256": "2c9f88512db4e924f76ae364d734584c20c43cf9849ad20eafe3e82093b7d8ca"
         },
         "api-contracts.md": {
           "revision": 5,
-          "sha256": "80328cd424068c389b65203d3d3a57d563da6f9a22e812e691096f45b38507d3"
+          "sha256": "b432f003a634f8ff83b0f03c543208d5240affa5b6a2b25a68529e2e3716508d"
         },
         "data-model.md": {
           "revision": 6,
-          "sha256": "14de9c1734f3429a01d6b7472909cb2f16479a081f95a421ea5d5e9edb9b143e"
+          "sha256": "4f5c6c84df6c4e6d681c7540859f03d72e1574db6739d27f7e2cf748349bfcb4"
         }
       },
       "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
@@ -288,14 +288,14 @@
     {
       "id": "ISSUE-007",
       "taskIds": [],
-      "attempts": 1,
+      "attempts": 3,
       "status": "resolved",
-      "evidence": "需求与迭代归属已同步spec r14/design r6/architecture r6/API r5/data-model r6/state-review r12，见changes/requirement-iteration-model.md",
-      "nextAction": "实现时验证需求移动与任务创建/迭代关闭并发、Unicode/索引迁移及关闭原子性；当前仅文档修订"
+      "evidence": "需求迭代文档复核后补齐结转任务的动作条件、空计划删除与范围事件外键的一致性、Requirement/Task响应归属及只读快照标识；见changes/requirement-iteration-model.md与ST-54～56；仅文档完成",
+      "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "需求与迭代归属已按SRC-025同步到spec r14/design r6/architecture r6/API r5/data-model r6/state-review r12；当前业务权限、状态、MySQL并发/迁移、七牛/模型与容量性能仍按REQ/AC实现验收。V11-16方案已归档，待按后续开发节奏排期，本轮不启动实施。",
-  "updatedAt": "2026-10-28T18:54:39+08:00",
+  "nextAction": "需求迭代文档已补齐重开归属、全量结转、执行态动作边界、空计划删除和读取响应，沿用现有状态/请求字段/表；按REQ/AC实现并验证数据库/接口/浏览器及并发。V11-16仍待后续排期。",
+  "updatedAt": "2026-10-28T20:31:54+08:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -362,7 +362,7 @@
   "requirementIterationModel": {
     "status": "completed",
     "source": "SRC-025",
-    "scope": "Specification, design, architecture, API, logical model and state review only",
+    "scope": "Specification, design, architecture, API, logical model and state review only; corrections for reopening, carry-over actions, empty planned iteration deletion and response completeness",
     "change": "changes/requirement-iteration-model.md",
     "evidence": "evidence/requirement-iteration-model-validation.json",
     "logicalTableCount": 35,
@@ -380,5 +380,26 @@
     "evidence": "evidence/developer-assistant-v1.1-validation.json",
     "runtimeVerified": false,
     "v1LogicalTableCount": 35
+  },
+  "performanceBoundaries": {
+    "source": "SRC-026",
+    "status": "documented",
+    "scope": "Technical design and development constraints only; virtual task lists and board columns required",
+    "change": "changes/performance-boundaries.md",
+    "evidence": "evidence/performance-boundaries-validation.json",
+    "implementationStarted": false,
+    "runtimeVerified": false,
+    "previousEvidence": "Earlier validation reports retain their original input hashes; see current performance evidence for supplemented documents."
+  },
+  "databaseBootstrap": {
+    "status": "initialized",
+    "scope": "Prisma 6 integration and empty development database initialization only",
+    "change": "changes/database-bootstrap.md",
+    "evidence": "evidence/database-bootstrap-validation.json",
+    "databaseVersion": "8.0.30-cynos",
+    "applicationTables": 35,
+    "prismaMigrationTables": 1,
+    "businessRuntimeVerified": false,
+    "productionMySQL84Verified": false
   }
 }

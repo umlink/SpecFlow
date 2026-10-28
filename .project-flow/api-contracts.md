@@ -25,10 +25,17 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 ### 基本响应对象
 
 - Project：`id,key,name,description,startDate,endDate,status,leader,version`；无项目内容权的管理元数据响应不含完成率/任务/工时等聚合。
-- Requirement：`id,projectId,title,descriptionMd,priority,status,assignee,version,createdBy,createdAt,updatedAt`；Task 加 `requirementId,iterationId,estimateHours,dueDate,blockedReason`；引用字段为授权的简要对象或 null。
+- Requirement：`id,projectId,title,descriptionMd,priority,status,assignee,iterationId,hasCloseSnapshot,version,createdBy,createdAt,updatedAt`；Task 沿用公共字段并加 `requirementId,estimateHours,dueDate,blockedReason`。iterationId 为当前实际归属的字符串 ID 或 null；终态任务返回自身保留的原迭代，不从需求覆盖。hasCloseSnapshot 为只读布尔值，映射各自的 has_close_snapshot；列表/详情及写入响应均返回，客户端创建/修改该标识拒绝。它只表示历史删除保护，不能替代权限及其他删除条件校验。引用字段为授权的简要对象或 null。
 - Iteration：`id,name,goalMd,status,plannedStartDate,plannedEndDate,actualStartedAt,actualEndedAt,version,currentExecution`；历史关闭记录独立读取，不用当前值覆盖。
 - TimeEntry：`id,projectId,taskId,user,workDate,hours,note,version`；普通成员的非本人条目根本不返回，不能只清空 note 假装已隔离。
 - Attachment：`id,fileName,mimeType,sizeBytes,status,referenceType,contentPath`；不返回 storageKey、AK/SK 或七牛 URL。contentPath 为相对应用路径，图片组件通过认证 fetch Blob 使用。
+
+### 列表性能补充（SRC-026）
+
+- Requirement/Task 列表返回相应摘要：沿基本响应对象去掉 `descriptionMd`，Task 同时去掉 `blockedReason` 正文；状态、迭代、删除保护、版本、负责人等展示字段保留。详情/写响应仍按原完整对象定义。不得通过列表预取评论、附件内容和完整历史。
+- 任务默认排序 `updatedAt DESC,id DESC`；游标绑定排序与筛选。看板每列按单一status分别请求当前任务列表，独立nextCursor/hasMore/精确total；不新增看板聚合API。列表和精确total的过滤/授权及一致性读要求见 [架构 §4.4](architecture.md#44-必须落实的性能边界src-026)，total始终为全部匹配数，不是当前页或剩余页数。
+- 资源满额429沿 RATE_LIMITED并带Retry-After；DB不可用/池耗尽503沿 DEPENDENCY_UNAVAILABLE。查询预算耗尽504 QUERY_TIMEOUT，不返回部分列表/假总数；前端保留筛选，显式重试，不无界自动重发。文件/导出已输出字节后的错误仍中断传输，不拼接新Problem Details。
+- 正式虚拟列表配合服务端每页默认20/最多100；不改变精确total、权限、幂等或批量原子命令。当前尚无业务DTO/OpenAPI，不改存活探针生成物；实现相关端点时同批导出摘要、错误和Retry-After契约并生成前端类型。
 
 ## 2. 全局认证与恢复（REQ-001）
 
@@ -93,28 +100,28 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 | GET/PATCH/DELETE `P/requirements/{id}` | 详情 / version+可编辑字段 / version →结果 | 删除权按 B-01/04；has_close_snapshot=true 时禁止物理删除，返回409 STATE_CONFLICT 并提示取消；任务解绑不删任务，自身评论/引用清理；有当前迭代时写 requirement removed 范围事件；不能 Patch status 或 iterationId，迭代归属用专用动作 |
 | POST `P/requirements/{id}/move-iteration` | version,iterationId(null) + Idempotency-Key →Requirement | 项目成员；目标须同项目 planned/active 或 null；需求须为未完成状态，done/cancelled 须先重开；锁项目/需求/涉及任务后事务执行，未完成执行态任务同事务跟随，终态任务保留原迭代；写范围事件和审计；来源为已完成迭代时拒绝，须先重开需求 |
 | POST `P/requirements/{id}/transition` | version,to,confirmCompletion? →Requirement | 草案/确认/实现中可互转或完成；有未完成/无有效任务时须显式确认；进入 in_progress 时需求必须已排期；完成/取消起点须专用动作 |
-| POST `P/requirements/{id}/cancel`、`/reopen` | version,confirm 或 version,target →Requirement | 取消不自动改任务；取消重开只能 draft，完成重开选 draft/confirmed/in_progress；从已完成迭代重开先清空迭代归属，且 target 只能 draft/confirmed，进入 in_progress 须先排期 |
+| POST `P/requirements/{id}/cancel`、`/reopen` | version,confirm 或 version,target →Requirement | 取消不自动改任务；取消重开只能 draft，完成重开选 draft/confirmed/in_progress；从已完成迭代重开先清空归属且禁止直接到 in_progress；其他情况保留当前归属（可空），进入 in_progress 须已排期；重开时同事务对齐全部未完成任务的迭代，终态任务及所有任务状态不变，变更写范围事件/审计；仅重开迭代不触发对齐 |
 | GET `P/requirements/{id}/history` | →状态事件列表 | 成员；真实变化，无伪状态历史 |
 | GET/POST `P/tasks` | 状态/优先级/负责人/需求/迭代/日期游标列表 / TaskCreate →Task | TaskCreate=title,descriptionMd,priority,assigneeId?,estimateHours?,dueDate?,requirementId?,iterationId?,attachments,confirmCompletedRequirement?；无需求时 iterationId 可空或 planned/active；有需求时服务端取 requirement.iterationId，传入不一致返回400 TASK_ITERATION_MISMATCH；需求未排期却带 iterationId 返回400 REQUIREMENT_NOT_PLANNED；需求当前迭代为 completed 时拒绝新建任务，须先重开需求，再按排期规则移入开放迭代；创建 todo |
 | GET/PATCH/DELETE `P/tasks/{id}` | 详情 / version+非状态字段 / version | 同项目关系；取消需求不能新关联；完成需求须明确确认保留完成或先重开；有需求任务不能直接改 iterationId；改 requirementId 仅限目标需求与任务当前迭代一致或同为未排期，否则先移动需求；终态任务不得改 requirementId/iterationId；无需求任务可改 iterationId；有工时或has_close_snapshot=true不能物理删；曾入快照后重开/移出仍禁删 |
-| POST `P/tasks/{id}/transition` | version,to,blockedReason? →Task | 执行态互转/完成；进入 blocked 必填原因，终态不能直接切换 |
-| POST `P/tasks/{id}/cancel`、`/reopen` | version,confirm →Task | 重开固定 todo；闭迭代原子清归属，开放迭代保留；不自动改需求 |
+| POST `P/tasks/{id}/transition` | version,to,blockedReason? →Task | 执行态互转/完成；进入 blocked 必填原因，终态不能直接切换；关联需求 done/cancelled 且 requirement.iterationId 非空、task.iterationId 为空时，互转/完成返回409 STATE_CONFLICT且不改任务，提示先重开需求对齐归属；事务内锁定重验需求/任务，取消及普通内容/评论/附件/工时维护仍按各自规则 |
+| POST `P/tasks/{id}/cancel`、`/reopen` | version,confirm →Task | 重开固定 todo；有需求时取需求当前迭代（可空），若需求仍属 completed 迭代则409 STATE_CONFLICT，提示先重开需求，任务状态/归属均不变；无需求时原迭代关闭则清空、开放或空则保留；事务内重验需求及迭代，归属变化记范围事件/审计；不自动改需求或旧快照 |
 | GET `P/tasks/{id}/history` | →状态事件列表 | 留原任务版本/时刻；用户不可篡改历史 |
 | GET/POST `P/comments` | documentType,documentId / 同前+bodyMd,mentions,attachments →Comment | 评论业务入口仅 requirement/task；解析 @ 必须与当前项目成员一致，不允许任意 userId 通知 |
 | PATCH/DELETE `P/comments/{id}` | version,bodyMd,mentions,attachments / version | 本人编辑/删；PM 可删他人但不可冒充编辑；编辑只给新增 @ 发提及 |
 | DELETE `P/attachment-references/{id}` | version（所属文档）→204 | 普通 mount 解绑，授权按附件/挂载所属对象；inline 必须通过编辑正文移除，不清其他文档引用 |
 
-正文保存的 attachments 为 `{mountIds:[id...]}`；inline 引用从 Markdown 解析，客户端额外传值不能扩大绑定。引用差异、正文、版本、@和通知同事务。字段清空显式传 null，未传表示不改；空字符串不冒充 null。任务当前归属变更仍受执行态/目标迭代开放规则；需求移动引起的任务跟随只能通过 move-iteration 执行，不开放通用批量编辑。
+正文保存的 attachments 为 `{mountIds:[id...]}`；inline 引用从 Markdown 解析，客户端额外传值不能扩大绑定。引用差异、正文、版本、@和通知同事务。字段清空显式传 null，未传表示不改；空字符串不冒充 null。任务当前归属变更仍受执行态/目标迭代开放规则；需求移动引起的任务跟随通过 move-iteration 执行，任务/需求重开的归属对齐通过各自 reopen 执行，不开放通用批量编辑。
 
 ## 6. 迭代、工时与报表（REQ-014/017）
 
 | 方法 / 路径 | 输入 → 输出 | 规则 |
 | --- | --- | --- |
 | GET/POST `P/iterations` | 列表 / name,goalMd,plannedStartDate,plannedEndDate,attachments →Iteration | 项目成员读、PM 创建；初始 planned |
-| GET/PATCH/DELETE `P/iterations/{id}` | 详情 / version+计划字段 / version | PM 写；completed 只读；仅从未开始且无任务、无需求 planned 可删除；详情返回需求/任务计数 |
+| GET/PATCH/DELETE `P/iterations/{id}` | 详情 / version+计划字段 / version | PM 写；completed 只读；仅从未开始且无任务、无需求 planned 可删除；即使曾有对象后已移空仍可删，原范围事件保留稳定迭代 ID，不以外键阻断；详情返回需求/任务计数 |
 | POST `P/iterations/{id}/start`、`/reopen` | version →Iteration | PM；先锁同一项目行，再锁定当前读active迭代，已有active返回409；重开新段，不拉回结转的任务或需求 |
 | GET `P/iterations/{id}/close-preview` | →version,summaryHash,需求完成/未完成/剩余、任务完成/取消/剩余、工时口径 | PM；只读确认依据，不修改状态 |
-| POST `P/iterations/{id}/close` | version,summaryHash,confirmCarryOver=true →Iteration,closeSnapshotId | PM；锁项目后重算确认依据，变动409 CONTEXT_CHANGED；快照及全部快照任务/需求has_close_snapshot=true、未完成需求及其未完成任务及已完成/已取消需求下仍未完成的任务移出、完成/取消需求与终态任务保留、迭代状态/事件同事务 |
+| POST `P/iterations/{id}/close` | version,summaryHash,confirmCarryOver=true →Iteration,closeSnapshotId | PM；锁项目后重算确认依据，变动409 CONTEXT_CHANGED；快照及全部快照任务/需求has_close_snapshot=true、该迭代内未完成需求及全部执行态任务移出（含无需求任务，不改需求/任务状态）、完成/取消需求与终态任务保留、迭代状态/事件同事务 |
 | GET `P/iterations/{id}/burndown` | closeSeq? →本段或历史曲线/口径 | 成员；closed 曲线来自不可变快照，当前无未来实际点；单位仅任务数 |
 | GET `P/iterations/{id}/closes`、`/closes/{seq}` | →关闭记录列表/不可变快照 | 成员；快照含需求与任务计数/清单；不提供编辑/覆盖/版本比较 |
 | GET/POST `P/time-entries` | 区间/taskId/userId? / taskId?,userId?,workDate,hours,note →TimeEntry | 普通仅本人；PM 可维护本项目其他成员；历史成员可修正旧工时，不能借此恢复项目资格 |
@@ -130,7 +137,7 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 | --- | --- | --- |
 | GET `T/ai/availability` | →三能力可用状态/可公开失败原因 | 正常成员；不返回提供商地址、Key、管理员设置 |
 | POST `P/requirements/{id}/breakdown-requests` | sourceVersion + Idempotency-Key →requestId,sourceVersion,drafts | 成员；200只给本次临时结果，结构符合初次2–8；输入预算先检查；不创建任务 |
-| POST `P/requirements/{id}/confirm-breakdown` | requestId,sourceVersion,tasks[1..8],confirmCompletedRequirement? +新确认幂等键 →createdTasks | 源版本/作用域/请求未失效/开关有效；源取消/变更拒绝；创建任务继承需求的当前迭代，需求未排期时任务也为未排期；全部任务、confirmed_at与幂等结果同事务；不同键重复确认409 ALREADY_CONFIRMED |
+| POST `P/requirements/{id}/confirm-breakdown` | requestId,sourceVersion,tasks[1..8],confirmCompletedRequirement? +新确认幂等键 →createdTasks | 源版本/作用域/请求未失效/开关有效；源取消/变更拒绝；创建任务继承需求的当前迭代，需求未排期时任务也为未排期；沿用手工创建的同项目/开放迭代校验，不接受与需求不一致的 iterationId，需求仍属 completed 迭代时拒绝；全部任务、confirmed_at与幂等结果同事务；不同键重复确认409 ALREADY_CONFIRMED |
 | POST `P/weekly-report-requests` | periodStart,periodEnd + Idempotency-Key →requestId,status,reportId? | 成员；同步受预算等待，重复处理中202，成功200；未来日期/超预算先拒绝；无事实200 status=empty，不调模型 |
 | GET `P/weekly-report-requests/{requestId}` | →processing/success/failed/invalid,reportId?,errorCode? | 仅原发起人且仍有项目权；过期条件失败；其他成员从成功历史看报告，不读他人处理中请求 |
 | GET `P/weekly-report-requests/by-key/{key}` | →同上或404 | 为首次 POST 网络不明时用原键回查；只匹配本人 weekly_report，未知键不自动发新请求 |

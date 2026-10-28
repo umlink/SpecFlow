@@ -29,4 +29,4 @@
 
 ## 当前阶段
 
-已建立前后端最小工程与实际 package scripts；框架初始化范围、验证和限制见 [.project-flow/changes/framework-bootstrap.md](.project-flow/changes/framework-bootstrap.md)。业务模块、认证和数据库尚未接入；后续按用例建立目录和验证，不从框架通过推导业务验收通过。本文件不授权部署或推送。
+已建立前后端最小工程与实际 package scripts；框架初始化范围、验证和限制见 [.project-flow/changes/framework-bootstrap.md](.project-flow/changes/framework-bootstrap.md)。已接入 Prisma 6 并初始化开发库35表，见 [.project-flow/changes/database-bootstrap.md](.project-flow/changes/database-bootstrap.md)；业务模块和认证尚未接入；后续按用例建立目录和验证，不从框架通过推导业务验收通过。本文件不授权部署或推送。

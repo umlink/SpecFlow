@@ -78,7 +78,7 @@ src/
 - 先做页面局部组件；至少两个真实上下文具有相同责任/交互时再抽共享组件。共享组件通过明确 props/回调传数据，不自行读取项目 store 或调用具体 feature 请求。
 - shadcn 原子组件放 ui；通用反馈/布局放 common；可复用状态展示、Markdown、安全图片等放 business。表单业务字段与规则留在 feature，不为减少几行 JSX 制作万能配置引擎。
 - 使用函数组件和 Hooks；派生值渲染时计算，用户动作进事件处理器。Effect 只同步外部系统，依赖完整并清理请求/订阅；业务写入不放挂载 Effect，StrictMode 下不能重复提交。
-- 稳定业务 ID 作列表 key；避免原地修改 state/缓存。性能优化先有实际问题再 memo/虚拟化；语义化控件、Label、键盘和焦点按组件能力实现。
+- 稳定业务 ID 作列表 key；避免原地修改 state/缓存。正式任务表格与看板列必须使用 TanStack Virtual 3（按 [架构 §4.4](../../.project-flow/architecture.md#44-必须落实的性能边界src-026)）；其他列表按实际规模决定，memo 按测量使用；语义化控件、Label、键盘和焦点按组件能力实现。
 
 ## 5. 样式、安全与验证
 

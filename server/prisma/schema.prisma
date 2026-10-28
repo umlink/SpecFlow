@@ -1,0 +1,892 @@
+// Prisma 6; source: .project-flow/data-model.md r6.
+// IDs are supplied by the application as UUIDv7; no UUIDv4 defaults.
+// Scope/authorization and fixed state transitions remain application responsibilities.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Users {
+  id                                            String                     @id @db.Char(36)
+  email                                         String                     @db.VarChar(255)
+  username                                      String                     @db.VarChar(64)
+  passwordHash                                  String                     @map("password_hash") @db.VarChar(255)
+  displayName                                   String                     @map("display_name") @db.VarChar(100)
+  avatarUrl                                     String?                    @map("avatar_url") @db.VarChar(500)
+  platformRole                                  String                     @default("none") @map("platform_role") @db.VarChar(20)
+  status                                        String                     @default("active") @db.VarChar(20)
+  tokenVersion                                  Int                        @default(0) @map("token_version") @db.UnsignedInt
+  lastLoginAt                                   DateTime?                  @map("last_login_at") @db.DateTime(3)
+  createdAt                                     DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                                     DateTime                   @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantsByOwnerUserId                          Tenants[]                  @relation("tenants_owner_user_id")
+  tenantsByDisabledBy                           Tenants[]                  @relation("tenants_disabled_by")
+  tenantMembersByUserId                         TenantMembers[]            @relation("tenant_members_user_id")
+  invitationsByCreatedBy                        Invitations[]              @relation("invitations_created_by")
+  invitationsByUsedBy                           Invitations[]              @relation("invitations_used_by")
+  refreshTokensByUserId                         RefreshTokens[]            @relation("refresh_tokens_user_id")
+  passwordResetTokensByUserId                   PasswordResetTokens[]      @relation("password_reset_tokens_user_id")
+  passwordResetTokensByCreatedByPlatformAdminId PasswordResetTokens[]      @relation("password_reset_tokens_created_by_platform_admin_id")
+  auditLogsByActorUserId                        AuditLogs[]                @relation("audit_logs_actor_user_id")
+  projectsByLeaderId                            Projects[]                 @relation("projects_leader_id")
+  projectsByArchivedBy                          Projects[]                 @relation("projects_archived_by")
+  projectsByCreatedBy                           Projects[]                 @relation("projects_created_by")
+  projectMembersByUserId                        ProjectMembers[]           @relation("project_members_user_id")
+  projectMemberPeriodsByUserId                  ProjectMemberPeriods[]     @relation("project_member_periods_user_id")
+  requirementsByAssigneeId                      Requirements[]             @relation("requirements_assignee_id")
+  requirementsByCreatedBy                       Requirements[]             @relation("requirements_created_by")
+  requirementStatusHistoryByActorId             RequirementStatusHistory[] @relation("requirement_status_history_actor_id")
+  tasksByAssigneeId                             Tasks[]                    @relation("tasks_assignee_id")
+  tasksByCreatedBy                              Tasks[]                    @relation("tasks_created_by")
+  taskStatusHistoryByActorId                    TaskStatusHistory[]        @relation("task_status_history_actor_id")
+  iterationsByCreatedBy                         Iterations[]               @relation("iterations_created_by")
+  iterationCloseSnapshotsByClosedBy             IterationCloseSnapshots[]  @relation("iteration_close_snapshots_closed_by")
+  iterationScopeEventsByActorId                 IterationScopeEvents[]     @relation("iteration_scope_events_actor_id")
+  commentsByAuthorId                            Comments[]                 @relation("comments_author_id")
+  commentsByDeletedBy                           Comments[]                 @relation("comments_deleted_by")
+  mentionsByMentionedUserId                     Mentions[]                 @relation("mentions_mentioned_user_id")
+  timeEntriesByUserId                           TimeEntries[]              @relation("time_entries_user_id")
+  timeEntriesByCreatedBy                        TimeEntries[]              @relation("time_entries_created_by")
+  timeEntriesByUpdatedBy                        TimeEntries[]              @relation("time_entries_updated_by")
+  timeEntryDailyTotalsByUserId                  TimeEntryDailyTotals[]     @relation("time_entry_daily_totals_user_id")
+  attachmentsByUploaderId                       Attachments[]              @relation("attachments_uploader_id")
+  attachmentReferencesByCreatedBy               AttachmentReferences[]     @relation("attachment_references_created_by")
+  notificationsByUserId                         Notifications[]            @relation("notifications_user_id")
+  notificationsByActorId                        Notifications[]            @relation("notifications_actor_id")
+  notificationPreferencesByUserId               NotificationPreferences[]  @relation("notification_preferences_user_id")
+  weeklyReportsByGeneratedBy                    WeeklyReports[]            @relation("weekly_reports_generated_by")
+  aiFeatureConfigsByUpdatedBy                   AiFeatureConfigs[]         @relation("ai_feature_configs_updated_by")
+  aiRequestsByUserId                            AiRequests[]               @relation("ai_requests_user_id")
+  idempotencyKeysByUserId                       IdempotencyKeys[]          @relation("idempotency_keys_user_id")
+
+  @@unique([email], map: "uk_users_email")
+  @@unique([username], map: "uk_users_username")
+  @@index([status], map: "idx_users_status")
+  @@map("users")
+}
+
+model Tenants {
+  id                                 String                     @id @db.Char(36)
+  name                               String                     @db.VarChar(120)
+  slug                               String                     @db.VarChar(64)
+  status                             String                     @default("pending") @db.VarChar(20)
+  ownerUserId                        String?                    @map("owner_user_id") @db.Char(36)
+  createdAt                          DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                          DateTime                   @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  activatedAt                        DateTime?                  @map("activated_at") @db.DateTime(3)
+  disabledAt                         DateTime?                  @map("disabled_at") @db.DateTime(3)
+  disabledBy                         String?                    @map("disabled_by") @db.Char(36)
+  version                            Int                        @default(0) @db.UnsignedInt
+  ownerUserIdRelation                Users?                     @relation("tenants_owner_user_id", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  disabledByRelation                 Users?                     @relation("tenants_disabled_by", fields: [disabledBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenantMembersByTenantId            TenantMembers[]            @relation("tenant_members_tenant_id")
+  invitationsByTenantId              Invitations[]              @relation("invitations_tenant_id")
+  tenantSettingsByTenantId           TenantSettings?            @relation("tenant_settings_tenant_id")
+  auditLogsByTenantId                AuditLogs[]                @relation("audit_logs_tenant_id")
+  projectsByTenantId                 Projects[]                 @relation("projects_tenant_id")
+  projectMembersByTenantId           ProjectMembers[]           @relation("project_members_tenant_id")
+  projectMemberPeriodsByTenantId     ProjectMemberPeriods[]     @relation("project_member_periods_tenant_id")
+  requirementsByTenantId             Requirements[]             @relation("requirements_tenant_id")
+  requirementStatusHistoryByTenantId RequirementStatusHistory[] @relation("requirement_status_history_tenant_id")
+  tasksByTenantId                    Tasks[]                    @relation("tasks_tenant_id")
+  taskStatusHistoryByTenantId        TaskStatusHistory[]        @relation("task_status_history_tenant_id")
+  iterationsByTenantId               Iterations[]               @relation("iterations_tenant_id")
+  iterationCloseSnapshotsByTenantId  IterationCloseSnapshots[]  @relation("iteration_close_snapshots_tenant_id")
+  iterationScopeEventsByTenantId     IterationScopeEvents[]     @relation("iteration_scope_events_tenant_id")
+  commentsByTenantId                 Comments[]                 @relation("comments_tenant_id")
+  mentionsByTenantId                 Mentions[]                 @relation("mentions_tenant_id")
+  timeEntriesByTenantId              TimeEntries[]              @relation("time_entries_tenant_id")
+  timeEntryDailyTotalsByTenantId     TimeEntryDailyTotals[]     @relation("time_entry_daily_totals_tenant_id")
+  attachmentsByTenantId              Attachments[]              @relation("attachments_tenant_id")
+  attachmentReferencesByTenantId     AttachmentReferences[]     @relation("attachment_references_tenant_id")
+  notificationsByTenantId            Notifications[]            @relation("notifications_tenant_id")
+  notificationPreferencesByTenantId  NotificationPreferences[]  @relation("notification_preferences_tenant_id")
+  weeklyReportsByTenantId            WeeklyReports[]            @relation("weekly_reports_tenant_id")
+  aiProvidersByTenantId              AiProviders[]              @relation("ai_providers_tenant_id")
+  aiFeatureConfigsByTenantId         AiFeatureConfigs[]         @relation("ai_feature_configs_tenant_id")
+  aiRequestsByTenantId               AiRequests[]               @relation("ai_requests_tenant_id")
+  aiAttemptsByTenantId               AiAttempts[]               @relation("ai_attempts_tenant_id")
+  aiUsageMonthlyByTenantId           AiUsageMonthly[]           @relation("ai_usage_monthly_tenant_id")
+  idempotencyKeysByTenantId          IdempotencyKeys[]          @relation("idempotency_keys_tenant_id")
+
+  @@unique([slug], map: "uk_tenants_slug")
+  @@index([status], map: "idx_tenants_status")
+  @@index([ownerUserId], map: "idx_tenants_owner")
+  @@map("tenants")
+}
+
+model TenantMembers {
+  id               String    @id @db.Char(36)
+  tenantId         String    @map("tenant_id") @db.Char(36)
+  userId           String    @map("user_id") @db.Char(36)
+  role             String    @db.VarChar(20)
+  status           String    @default("active") @db.VarChar(20)
+  joinedAt         DateTime  @map("joined_at") @db.DateTime(3)
+  removedAt        DateTime? @map("removed_at") @db.DateTime(3)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation Tenants   @relation("tenant_members_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userIdRelation   Users     @relation("tenant_members_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, userId], map: "uk_tenant_members")
+  @@index([userId], map: "idx_tm_user")
+  @@index([tenantId, status], map: "idx_tm_tenant_status")
+  @@map("tenant_members")
+}
+
+model Invitations {
+  id                String    @id @db.Char(36)
+  tenantId          String    @map("tenant_id") @db.Char(36)
+  type              String    @db.VarChar(20)
+  email             String    @db.VarChar(255)
+  tokenHash         String    @map("token_hash") @db.Char(64)
+  status            String    @default("pending") @db.VarChar(20)
+  expiresAt         DateTime  @map("expires_at") @db.DateTime(3)
+  createdBy         String    @map("created_by") @db.Char(36)
+  usedBy            String?   @map("used_by") @db.Char(36)
+  usedAt            DateTime? @map("used_at") @db.DateTime(3)
+  revokedAt         DateTime? @map("revoked_at") @db.DateTime(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation  Tenants   @relation("invitations_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByRelation Users     @relation("invitations_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usedByRelation    Users?    @relation("invitations_used_by", fields: [usedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tokenHash], map: "uk_invitations_token")
+  @@index([tenantId, status], map: "idx_invitations_tenant")
+  @@index([email], map: "idx_invitations_email")
+  @@map("invitations")
+}
+
+model RefreshTokens {
+  id               String    @id @db.Char(36)
+  userId           String    @map("user_id") @db.Char(36)
+  tokenHash        String    @map("token_hash") @db.Char(64)
+  familyId         String    @map("family_id") @db.Char(36)
+  expiresAt        DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt        DateTime? @map("revoked_at") @db.DateTime(3)
+  replacedById     String?   @map("replaced_by_id") @db.Char(36)
+  userTokenVersion Int       @map("user_token_version") @db.UnsignedInt
+  userAgent        String?   @map("user_agent") @db.VarChar(255)
+  ip               String?   @db.VarChar(45)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  userIdRelation   Users     @relation("refresh_tokens_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tokenHash], map: "uk_refresh_token")
+  @@index([userId, expiresAt], map: "idx_refresh_user")
+  @@index([familyId], map: "idx_refresh_family")
+  @@map("refresh_tokens")
+}
+
+model PasswordResetTokens {
+  id                               String    @id @db.Char(36)
+  userId                           String    @map("user_id") @db.Char(36)
+  tokenHash                        String    @map("token_hash") @db.Char(64)
+  expiresAt                        DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt                           DateTime? @map("used_at") @db.DateTime(3)
+  revokedAt                        DateTime? @map("revoked_at") @db.DateTime(3)
+  createdByPlatformAdminId         String    @map("created_by_platform_admin_id") @db.Char(36)
+  createdAt                        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  userIdRelation                   Users     @relation("password_reset_tokens_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByPlatformAdminIdRelation Users     @relation("password_reset_tokens_created_by_platform_admin_id", fields: [createdByPlatformAdminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tokenHash], map: "uk_reset_token")
+  @@index([userId, expiresAt], map: "idx_reset_user")
+  @@map("password_reset_tokens")
+}
+
+model TenantSettings {
+  tenantId                     String   @id @map("tenant_id") @db.Char(36)
+  timezone                     String   @default("Asia/Shanghai") @db.VarChar(64)
+  riskOverloadTaskCount        Int      @default(5) @map("risk_overload_task_count") @db.UnsignedInt
+  riskOverloadHours            Decimal  @default(40) @map("risk_overload_hours") @db.Decimal(6, 2)
+  riskDueSoonDays              Int      @default(7) @map("risk_due_soon_days") @db.UnsignedInt
+  riskCompletionThreshold      Decimal  @default(0.8000) @map("risk_completion_threshold") @db.Decimal(5, 4)
+  riskOvertimeMultiplier       Decimal  @default(1.20) @map("risk_overtime_multiplier") @db.Decimal(4, 2)
+  timesheetStepHours           Decimal  @default(0.50) @map("timesheet_step_hours") @db.Decimal(4, 2)
+  timesheetDailyMaxHours       Decimal  @default(24.00) @map("timesheet_daily_max_hours") @db.Decimal(5, 2)
+  timesheetEditWindowDays      Int      @default(7) @map("timesheet_edit_window_days") @db.UnsignedInt
+  workdays                     Json     @default("[1,2,3,4,5]")
+  standardDailyHours           Decimal  @default(8.00) @map("standard_daily_hours") @db.Decimal(4, 2)
+  notificationDefaults         Json     @map("notification_defaults")
+  aiEnabled                    Boolean  @default(false) @map("ai_enabled")
+  allowTimeAggregationExternal Boolean  @default(false) @map("allow_time_aggregation_external")
+  aiMonthlyQuota               Int      @default(1000000) @map("ai_monthly_quota") @db.UnsignedInt
+  version                      Int      @default(0) @db.UnsignedInt
+  updatedAt                    DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation             Tenants  @relation("tenant_settings_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("tenant_settings")
+}
+
+model AuditLogs {
+  id                  String   @id @db.Char(36)
+  tenantId            String?  @map("tenant_id") @db.Char(36)
+  actorUserId         String?  @map("actor_user_id") @db.Char(36)
+  action              String   @db.VarChar(64)
+  objectType          String   @map("object_type") @db.VarChar(32)
+  objectId            String?  @map("object_id") @db.Char(36)
+  result              String   @db.VarChar(16)
+  ip                  String?  @db.VarChar(45)
+  userAgent           String?  @map("user_agent") @db.VarChar(255)
+  metadata            Json
+  createdAt           DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation    Tenants? @relation("audit_logs_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorUserIdRelation Users?   @relation("audit_logs_actor_user_id", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, createdAt], map: "idx_audit_tenant_time")
+  @@index([actorUserId, createdAt], map: "idx_audit_actor_time")
+  @@index([action], map: "idx_audit_action")
+  @@map("audit_logs")
+}
+
+model AuthRateLimits {
+  keyHash      String   @map("key_hash") @db.Char(64)
+  windowStart  DateTime @map("window_start") @db.DateTime(3)
+  scope        String   @db.VarChar(16)
+  failureCount Int      @default(0) @map("failure_count") @db.UnsignedInt
+  expiresAt    DateTime @map("expires_at") @db.DateTime(3)
+
+  @@id([keyHash, windowStart])
+  @@index([expiresAt], map: "idx_auth_rate_expires")
+  @@map("auth_rate_limits")
+}
+
+model Projects {
+  id                              String                 @id @db.Char(36)
+  tenantId                        String                 @map("tenant_id") @db.Char(36)
+  key                             String                 @db.VarChar(16)
+  name                            String                 @db.VarChar(120)
+  description                     String?                @db.Text
+  status                          String                 @default("active") @db.VarChar(20)
+  leaderId                        String                 @map("leader_id") @db.Char(36)
+  startDate                       DateTime?              @map("start_date") @db.Date
+  endDate                         DateTime?              @map("end_date") @db.Date
+  archivedAt                      DateTime?              @map("archived_at") @db.DateTime(3)
+  archivedBy                      String?                @map("archived_by") @db.Char(36)
+  createdBy                       String                 @map("created_by") @db.Char(36)
+  version                         Int                    @default(0) @db.UnsignedInt
+  createdAt                       DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                       DateTime               @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation                Tenants                @relation("projects_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  leaderIdRelation                Users                  @relation("projects_leader_id", fields: [leaderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  archivedByRelation              Users?                 @relation("projects_archived_by", fields: [archivedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByRelation               Users                  @relation("projects_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectMembersByProjectId       ProjectMembers[]       @relation("project_members_project_id")
+  projectMemberPeriodsByProjectId ProjectMemberPeriods[] @relation("project_member_periods_project_id")
+  requirementsByProjectId         Requirements[]         @relation("requirements_project_id")
+  tasksByProjectId                Tasks[]                @relation("tasks_project_id")
+  taskStatusHistoryByProjectId    TaskStatusHistory[]    @relation("task_status_history_project_id")
+  iterationsByProjectId           Iterations[]           @relation("iterations_project_id")
+  commentsByProjectId             Comments[]             @relation("comments_project_id")
+  timeEntriesByProjectId          TimeEntries[]          @relation("time_entries_project_id")
+  attachmentsByProjectId          Attachments[]          @relation("attachments_project_id")
+  attachmentReferencesByProjectId AttachmentReferences[] @relation("attachment_references_project_id")
+  notificationsByProjectId        Notifications[]        @relation("notifications_project_id")
+  weeklyReportsByProjectId        WeeklyReports[]        @relation("weekly_reports_project_id")
+  aiRequestsByProjectId           AiRequests[]           @relation("ai_requests_project_id")
+
+  @@unique([tenantId, key], map: "uk_projects_tenant_key")
+  @@index([tenantId, status], map: "idx_projects_tenant_status")
+  @@index([leaderId], map: "idx_projects_leader")
+  @@map("projects")
+}
+
+model ProjectMembers {
+  id                String    @id @db.Char(36)
+  tenantId          String    @map("tenant_id") @db.Char(36)
+  projectId         String    @map("project_id") @db.Char(36)
+  userId            String    @map("user_id") @db.Char(36)
+  role              String    @db.VarChar(20)
+  status            String    @default("active") @db.VarChar(20)
+  joinedAt          DateTime  @map("joined_at") @db.DateTime(3)
+  removedAt         DateTime? @map("removed_at") @db.DateTime(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation  Tenants   @relation("project_members_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation Projects  @relation("project_members_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userIdRelation    Users     @relation("project_members_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([projectId, userId], map: "uk_project_members")
+  @@index([userId], map: "idx_pm_user")
+  @@index([tenantId, userId], map: "idx_pm_tenant")
+  @@map("project_members")
+}
+
+model ProjectMemberPeriods {
+  id                String    @id @db.Char(36)
+  tenantId          String    @map("tenant_id") @db.Char(36)
+  projectId         String    @map("project_id") @db.Char(36)
+  userId            String    @map("user_id") @db.Char(36)
+  joinedAt          DateTime  @map("joined_at") @db.DateTime(3)
+  leftAt            DateTime? @map("left_at") @db.DateTime(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation  Tenants   @relation("project_member_periods_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation Projects  @relation("project_member_periods_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userIdRelation    Users     @relation("project_member_periods_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, projectId, userId, joinedAt], map: "idx_pmp_project_user")
+  @@index([tenantId, userId, leftAt], map: "idx_pmp_user_left")
+  @@map("project_member_periods")
+}
+
+model Requirements {
+  id                                      String                     @id @db.Char(36)
+  tenantId                                String                     @map("tenant_id") @db.Char(36)
+  projectId                               String                     @map("project_id") @db.Char(36)
+  iterationId                             String?                    @map("iteration_id") @db.Char(36)
+  title                                   String                     @db.VarChar(200)
+  descriptionMd                           String?                    @map("description_md") @db.MediumText
+  priority                                String                     @db.VarChar(8)
+  status                                  String                     @default("draft") @db.VarChar(20)
+  assigneeId                              String?                    @map("assignee_id") @db.Char(36)
+  hasCloseSnapshot                        Boolean                    @default(false) @map("has_close_snapshot")
+  createdBy                               String                     @map("created_by") @db.Char(36)
+  version                                 Int                        @default(0) @db.UnsignedInt
+  createdAt                               DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                               DateTime                   @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation                        Tenants                    @relation("requirements_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation                       Projects                   @relation("requirements_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  iterationIdRelation                     Iterations?                @relation("requirements_iteration_id", fields: [iterationId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  assigneeIdRelation                      Users?                     @relation("requirements_assignee_id", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByRelation                       Users                      @relation("requirements_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requirementStatusHistoryByRequirementId RequirementStatusHistory[] @relation("requirement_status_history_requirement_id")
+  tasksByRequirementId                    Tasks[]                    @relation("tasks_requirement_id")
+
+  @@index([tenantId, projectId, status], map: "idx_req_project_status")
+  @@index([tenantId, projectId, iterationId], map: "idx_req_project_iteration")
+  @@index([tenantId, projectId, assigneeId], map: "idx_req_project_assignee")
+  @@index([tenantId, projectId, updatedAt], map: "idx_req_project_updated")
+  @@fulltext([title, descriptionMd], map: "ft_req_text")
+  @@map("requirements")
+}
+
+model RequirementStatusHistory {
+  id                    String       @id @db.Char(36)
+  tenantId              String       @map("tenant_id") @db.Char(36)
+  requirementId         String       @map("requirement_id") @db.Char(36)
+  fromStatus            String?      @map("from_status") @db.VarChar(20)
+  toStatus              String       @map("to_status") @db.VarChar(20)
+  actorId               String       @map("actor_id") @db.Char(36)
+  note                  String?      @db.VarChar(255)
+  createdAt             DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation      Tenants      @relation("requirement_status_history_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requirementIdRelation Requirements @relation("requirement_status_history_requirement_id", fields: [requirementId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  actorIdRelation       Users        @relation("requirement_status_history_actor_id", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, requirementId, createdAt], map: "idx_rsh_req_time")
+  @@map("requirement_status_history")
+}
+
+model Tasks {
+  id                    String        @id @db.Char(36)
+  tenantId              String        @map("tenant_id") @db.Char(36)
+  projectId             String        @map("project_id") @db.Char(36)
+  requirementId         String?       @map("requirement_id") @db.Char(36)
+  iterationId           String?       @map("iteration_id") @db.Char(36)
+  title                 String        @db.VarChar(200)
+  descriptionMd         String?       @map("description_md") @db.MediumText
+  priority              String        @db.VarChar(8)
+  status                String        @default("todo") @db.VarChar(20)
+  assigneeId            String?       @map("assignee_id") @db.Char(36)
+  estimateHours         Decimal?      @map("estimate_hours") @db.Decimal(6, 2)
+  dueDate               DateTime?     @map("due_date") @db.Date
+  blockedReason         String?       @map("blocked_reason") @db.Text
+  hasCloseSnapshot      Boolean       @default(false) @map("has_close_snapshot")
+  createdBy             String        @map("created_by") @db.Char(36)
+  version               Int           @default(0) @db.UnsignedInt
+  createdAt             DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime      @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation      Tenants       @relation("tasks_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation     Projects      @relation("tasks_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requirementIdRelation Requirements? @relation("tasks_requirement_id", fields: [requirementId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  iterationIdRelation   Iterations?   @relation("tasks_iteration_id", fields: [iterationId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  assigneeIdRelation    Users?        @relation("tasks_assignee_id", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByRelation     Users         @relation("tasks_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  timeEntriesByTaskId   TimeEntries[] @relation("time_entries_task_id")
+
+  @@index([tenantId, projectId, status], map: "idx_tasks_project_status")
+  @@index([tenantId, projectId, iterationId], map: "idx_tasks_project_iteration")
+  @@index([tenantId, assigneeId, status], map: "idx_tasks_assignee_status")
+  @@index([tenantId, projectId, dueDate], map: "idx_tasks_project_due")
+  @@index([tenantId, projectId, updatedAt], map: "idx_tasks_project_updated")
+  @@index([tenantId, requirementId], map: "idx_tasks_requirement")
+  @@fulltext([title, descriptionMd], map: "ft_task_text")
+  @@map("tasks")
+}
+
+model TaskStatusHistory {
+  id                String   @id @db.Char(36)
+  tenantId          String   @map("tenant_id") @db.Char(36)
+  taskId            String   @map("task_id") @db.Char(36)
+  projectId         String   @map("project_id") @db.Char(36)
+  taskVersion       Int      @map("task_version") @db.UnsignedInt
+  fromStatus        String?  @map("from_status") @db.VarChar(20)
+  toStatus          String   @map("to_status") @db.VarChar(20)
+  actorId           String   @map("actor_id") @db.Char(36)
+  metadata          Json
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation  Tenants  @relation("task_status_history_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation Projects @relation("task_status_history_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorIdRelation   Users    @relation("task_status_history_actor_id", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([taskId, taskVersion], map: "uk_tsh_task_version")
+  @@index([tenantId, taskId, createdAt], map: "idx_tsh_task_time")
+  @@index([tenantId, createdAt], map: "idx_tsh_tenant_time")
+  @@map("task_status_history")
+}
+
+model Iterations {
+  id                                   String                    @id @db.Char(36)
+  tenantId                             String                    @map("tenant_id") @db.Char(36)
+  projectId                            String                    @map("project_id") @db.Char(36)
+  name                                 String                    @db.VarChar(120)
+  goalMd                               String?                   @map("goal_md") @db.MediumText
+  status                               String                    @default("planned") @db.VarChar(20)
+  plannedStartDate                     DateTime                  @map("planned_start_date") @db.Date
+  plannedEndDate                       DateTime                  @map("planned_end_date") @db.Date
+  actualStartedAt                      DateTime?                 @map("actual_started_at") @db.DateTime(3)
+  actualEndedAt                        DateTime?                 @map("actual_ended_at") @db.DateTime(3)
+  createdBy                            String                    @map("created_by") @db.Char(36)
+  version                              Int                       @default(0) @db.UnsignedInt
+  createdAt                            DateTime                  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                            DateTime                  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  requirementsByIterationId            Requirements[]            @relation("requirements_iteration_id")
+  tasksByIterationId                   Tasks[]                   @relation("tasks_iteration_id")
+  tenantIdRelation                     Tenants                   @relation("iterations_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation                    Projects                  @relation("iterations_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByRelation                    Users                     @relation("iterations_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  iterationCloseSnapshotsByIterationId IterationCloseSnapshots[] @relation("iteration_close_snapshots_iteration_id")
+
+  @@index([tenantId, projectId, status], map: "idx_iter_project_status")
+  @@index([tenantId, projectId, plannedStartDate, plannedEndDate], map: "idx_iter_project_dates")
+  @@map("iterations")
+}
+
+model IterationCloseSnapshots {
+  id                        String     @id @db.Char(36)
+  tenantId                  String     @map("tenant_id") @db.Char(36)
+  iterationId               String     @map("iteration_id") @db.Char(36)
+  closeSeq                  Int        @map("close_seq") @db.UnsignedInt
+  executionStartedAt        DateTime   @map("execution_started_at") @db.DateTime(3)
+  executionEndedAt          DateTime   @map("execution_ended_at") @db.DateTime(3)
+  completedCount            Int        @map("completed_count") @db.UnsignedInt
+  cancelledCount            Int        @map("cancelled_count") @db.UnsignedInt
+  remainingCount            Int        @map("remaining_count") @db.UnsignedInt
+  requirementCount          Int        @map("requirement_count") @db.UnsignedInt
+  completedRequirementCount Int        @map("completed_requirement_count") @db.UnsignedInt
+  cancelledRequirementCount Int        @map("cancelled_requirement_count") @db.UnsignedInt
+  remainingRequirementCount Int        @map("remaining_requirement_count") @db.UnsignedInt
+  estimateHours             Decimal    @map("estimate_hours") @db.Decimal(12, 2)
+  actualHours               Decimal    @map("actual_hours") @db.Decimal(12, 2)
+  snapshotJson              Json       @map("snapshot_json")
+  closedBy                  String     @map("closed_by") @db.Char(36)
+  closedAt                  DateTime   @map("closed_at") @db.DateTime(3)
+  createdAt                 DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation          Tenants    @relation("iteration_close_snapshots_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  iterationIdRelation       Iterations @relation("iteration_close_snapshots_iteration_id", fields: [iterationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  closedByRelation          Users      @relation("iteration_close_snapshots_closed_by", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([iterationId, closeSeq], map: "uk_iter_close")
+  @@index([tenantId, closedAt], map: "idx_close_tenant")
+  @@map("iteration_close_snapshots")
+}
+
+model IterationScopeEvents {
+  id               String   @id @db.Char(36)
+  tenantId         String   @map("tenant_id") @db.Char(36)
+  iterationId      String   @map("iteration_id") @db.Char(36)
+  objectType       String   @map("object_type") @db.VarChar(16)
+  taskId           String?  @map("task_id") @db.Char(36)
+  requirementId    String?  @map("requirement_id") @db.Char(36)
+  eventType        String   @map("event_type") @db.VarChar(24)
+  effectiveDate    DateTime @map("effective_date") @db.Date
+  actorId          String   @map("actor_id") @db.Char(36)
+  metadata         Json
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation Tenants  @relation("iteration_scope_events_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorIdRelation  Users    @relation("iteration_scope_events_actor_id", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, iterationId, effectiveDate], map: "idx_scope_iter_date")
+  @@index([taskId], map: "idx_scope_task")
+  @@index([requirementId], map: "idx_scope_requirement")
+  @@map("iteration_scope_events")
+}
+
+model Comments {
+  id                  String     @id @db.Char(36)
+  tenantId            String     @map("tenant_id") @db.Char(36)
+  projectId           String     @map("project_id") @db.Char(36)
+  documentType        String     @map("document_type") @db.VarChar(20)
+  documentId          String     @map("document_id") @db.Char(36)
+  authorId            String     @map("author_id") @db.Char(36)
+  bodyMd              String     @map("body_md") @db.MediumText
+  version             Int        @default(0) @db.UnsignedInt
+  createdAt           DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime   @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt           DateTime?  @map("deleted_at") @db.DateTime(3)
+  deletedBy           String?    @map("deleted_by") @db.Char(36)
+  tenantIdRelation    Tenants    @relation("comments_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation   Projects   @relation("comments_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  authorIdRelation    Users      @relation("comments_author_id", fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  deletedByRelation   Users?     @relation("comments_deleted_by", fields: [deletedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  mentionsByCommentId Mentions[] @relation("mentions_comment_id")
+
+  @@index([tenantId, projectId, documentType, documentId, createdAt], map: "idx_comments_doc")
+  @@index([tenantId, authorId], map: "idx_comments_author")
+  @@fulltext([bodyMd], map: "ft_comment_text")
+  @@map("comments")
+}
+
+model Mentions {
+  id                      String   @id @db.Char(36)
+  tenantId                String   @map("tenant_id") @db.Char(36)
+  commentId               String   @map("comment_id") @db.Char(36)
+  mentionedUserId         String   @map("mentioned_user_id") @db.Char(36)
+  createdAt               DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation        Tenants  @relation("mentions_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  commentIdRelation       Comments @relation("mentions_comment_id", fields: [commentId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  mentionedUserIdRelation Users    @relation("mentions_mentioned_user_id", fields: [mentionedUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([commentId, mentionedUserId], map: "uk_mentions")
+  @@index([tenantId, mentionedUserId, createdAt], map: "idx_mentions_user")
+  @@map("mentions")
+}
+
+model TimeEntries {
+  id                String   @id @db.Char(36)
+  tenantId          String   @map("tenant_id") @db.Char(36)
+  projectId         String   @map("project_id") @db.Char(36)
+  taskId            String?  @map("task_id") @db.Char(36)
+  userId            String   @map("user_id") @db.Char(36)
+  workDate          DateTime @map("work_date") @db.Date
+  hours             Decimal  @db.Decimal(4, 2)
+  note              String?  @db.VarChar(500)
+  createdBy         String   @map("created_by") @db.Char(36)
+  updatedBy         String   @map("updated_by") @db.Char(36)
+  version           Int      @default(0) @db.UnsignedInt
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation  Tenants  @relation("time_entries_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation Projects @relation("time_entries_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  taskIdRelation    Tasks?   @relation("time_entries_task_id", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userIdRelation    Users    @relation("time_entries_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByRelation Users    @relation("time_entries_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedByRelation Users    @relation("time_entries_updated_by", fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, projectId, workDate], map: "idx_te_project_date")
+  @@index([tenantId, userId, workDate], map: "idx_te_user_date")
+  @@index([tenantId, taskId], map: "idx_te_task")
+  @@index([tenantId, projectId, userId, workDate], map: "idx_te_project_user_date")
+  @@map("time_entries")
+}
+
+model TimeEntryDailyTotals {
+  tenantId         String   @map("tenant_id") @db.Char(36)
+  userId           String   @map("user_id") @db.Char(36)
+  workDate         DateTime @map("work_date") @db.Date
+  totalHours       Decimal  @default(0) @map("total_hours") @db.Decimal(5, 2)
+  version          Int      @default(0) @db.UnsignedInt
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation Tenants  @relation("time_entry_daily_totals_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userIdRelation   Users    @relation("time_entry_daily_totals_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, userId, workDate])
+  @@index([tenantId, workDate], map: "idx_tedt_tenant_date")
+  @@map("time_entry_daily_totals")
+}
+
+model Attachments {
+  id                                 String                 @id @db.Char(36)
+  tenantId                           String                 @map("tenant_id") @db.Char(36)
+  projectId                          String                 @map("project_id") @db.Char(36)
+  uploaderId                         String                 @map("uploader_id") @db.Char(36)
+  storageKey                         String                 @map("storage_key") @db.VarChar(500)
+  originalName                       String                 @map("original_name") @db.VarChar(255)
+  mimeType                           String                 @map("mime_type") @db.VarChar(120)
+  sizeBytes                          BigInt                 @map("size_bytes") @db.UnsignedBigInt
+  sha256                             String?                @db.Char(64)
+  status                             String                 @default("temp") @db.VarChar(16)
+  uploadCompletedAt                  DateTime?              @map("upload_completed_at") @db.DateTime(3)
+  expiresAt                          DateTime?              @map("expires_at") @db.DateTime(3)
+  activatedAt                        DateTime?              @map("activated_at") @db.DateTime(3)
+  deletedAt                          DateTime?              @map("deleted_at") @db.DateTime(3)
+  cleanedAt                          DateTime?              @map("cleaned_at") @db.DateTime(3)
+  createdAt                          DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                          DateTime               @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation                   Tenants                @relation("attachments_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation                  Projects               @relation("attachments_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  uploaderIdRelation                 Users                  @relation("attachments_uploader_id", fields: [uploaderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  attachmentReferencesByAttachmentId AttachmentReferences[] @relation("attachment_references_attachment_id")
+
+  @@unique([storageKey], map: "uk_attachments_storage")
+  @@index([tenantId, projectId, status], map: "idx_att_project")
+  @@index([tenantId, uploaderId, status], map: "idx_att_uploader")
+  @@index([status, expiresAt], map: "idx_att_expires")
+  @@map("attachments")
+}
+
+model AttachmentReferences {
+  id                   String      @id @db.Char(36)
+  tenantId             String      @map("tenant_id") @db.Char(36)
+  projectId            String      @map("project_id") @db.Char(36)
+  attachmentId         String      @map("attachment_id") @db.Char(36)
+  documentType         String      @map("document_type") @db.VarChar(20)
+  documentId           String      @map("document_id") @db.Char(36)
+  referenceType        String      @default("mount") @map("reference_type") @db.VarChar(16)
+  createdBy            String      @map("created_by") @db.Char(36)
+  createdAt            DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation     Tenants     @relation("attachment_references_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation    Projects    @relation("attachment_references_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  attachmentIdRelation Attachments @relation("attachment_references_attachment_id", fields: [attachmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByRelation    Users       @relation("attachment_references_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([attachmentId, documentType, documentId, referenceType], map: "uk_att_ref")
+  @@index([tenantId, projectId, documentType, documentId], map: "idx_att_ref_doc")
+  @@index([attachmentId], map: "idx_att_ref_attachment")
+  @@map("attachment_references")
+}
+
+model Notifications {
+  id                String    @id @db.Char(36)
+  tenantId          String    @map("tenant_id") @db.Char(36)
+  userId            String    @map("user_id") @db.Char(36)
+  type              String    @db.VarChar(24)
+  actorId           String?   @map("actor_id") @db.Char(36)
+  projectId         String    @map("project_id") @db.Char(36)
+  documentType      String    @map("document_type") @db.VarChar(20)
+  documentId        String    @map("document_id") @db.Char(36)
+  titleSnapshot     String?   @map("title_snapshot") @db.VarChar(200)
+  bodySnapshot      String?   @map("body_snapshot") @db.VarChar(500)
+  dedupeKey         String    @map("dedupe_key") @db.VarChar(160)
+  sourceDeletedAt   DateTime? @map("source_deleted_at") @db.DateTime(3)
+  readAt            DateTime? @map("read_at") @db.DateTime(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation  Tenants   @relation("notifications_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userIdRelation    Users     @relation("notifications_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorIdRelation   Users?    @relation("notifications_actor_id", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation Projects  @relation("notifications_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, userId, dedupeKey], map: "uk_notifications_dedupe")
+  @@index([tenantId, userId, createdAt], map: "idx_notif_user_time")
+  @@index([tenantId, userId, readAt], map: "idx_notif_user_unread")
+  @@index([tenantId, userId, type], map: "idx_notif_type")
+  @@map("notifications")
+}
+
+model NotificationPreferences {
+  id               String   @id @db.Char(36)
+  tenantId         String   @map("tenant_id") @db.Char(36)
+  userId           String   @map("user_id") @db.Char(36)
+  type             String   @db.VarChar(24)
+  enabled          Boolean  @default(true)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation Tenants  @relation("notification_preferences_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userIdRelation   Users    @relation("notification_preferences_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, userId, type], map: "uk_notif_pref")
+  @@map("notification_preferences")
+}
+
+model WeeklyReports {
+  id                  String     @id @db.Char(36)
+  tenantId            String     @map("tenant_id") @db.Char(36)
+  projectId           String     @map("project_id") @db.Char(36)
+  periodStart         DateTime   @map("period_start") @db.Date
+  periodEnd           DateTime   @map("period_end") @db.Date
+  contentMd           String     @map("content_md") @db.MediumText
+  statsJson           Json       @map("stats_json")
+  aiRequestId         String     @map("ai_request_id") @db.Char(36)
+  providerName        String?    @map("provider_name") @db.VarChar(120)
+  model               String?    @db.VarChar(120)
+  generatedBy         String     @map("generated_by") @db.Char(36)
+  generatedAt         DateTime   @map("generated_at") @db.DateTime(3)
+  createdAt           DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation    Tenants    @relation("weekly_reports_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation   Projects   @relation("weekly_reports_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aiRequestIdRelation AiRequests @relation("weekly_reports_ai_request_id", fields: [aiRequestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  generatedByRelation Users      @relation("weekly_reports_generated_by", fields: [generatedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([aiRequestId], map: "uk_report_ai_request")
+  @@index([tenantId, projectId, generatedAt], map: "idx_reports_project_time")
+  @@map("weekly_reports")
+}
+
+model AiProviders {
+  id                           String             @id @db.Char(36)
+  tenantId                     String             @map("tenant_id") @db.Char(36)
+  name                         String             @db.VarChar(120)
+  baseUrl                      String             @map("base_url") @db.VarChar(500)
+  apiKeyCiphertext             String             @map("api_key_ciphertext") @db.Text
+  apiKeyIv                     String             @map("api_key_iv") @db.VarChar(64)
+  apiKeyTag                    String             @map("api_key_tag") @db.VarChar(64)
+  keyVersion                   Int                @default(1) @map("key_version") @db.UnsignedInt
+  enabled                      Boolean            @default(true)
+  timeoutMs                    Int                @default(60000) @map("timeout_ms") @db.UnsignedInt
+  version                      Int                @default(0) @db.UnsignedInt
+  createdAt                    DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                    DateTime           @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation             Tenants            @relation("ai_providers_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aiFeatureConfigsByProviderId AiFeatureConfigs[] @relation("ai_feature_configs_provider_id")
+  aiRequestsByProviderId       AiRequests[]       @relation("ai_requests_provider_id")
+  aiAttemptsByProviderId       AiAttempts[]       @relation("ai_attempts_provider_id")
+
+  @@unique([tenantId, name], map: "uk_ai_provider_name")
+  @@index([tenantId, enabled], map: "idx_ai_provider_enabled")
+  @@map("ai_providers")
+}
+
+model AiFeatureConfigs {
+  id                          String       @id @db.Char(36)
+  tenantId                    String       @map("tenant_id") @db.Char(36)
+  feature                     String       @db.VarChar(32)
+  enabled                     Boolean      @default(false)
+  providerId                  String?      @map("provider_id") @db.Char(36)
+  model                       String?      @db.VarChar(120)
+  temperature                 Decimal?     @db.Decimal(3, 2)
+  maxOutputTokens             Int          @default(4096) @map("max_output_tokens") @db.UnsignedInt
+  promptTemplate              String?      @map("prompt_template") @db.MediumText
+  version                     Int          @default(0) @db.UnsignedInt
+  updatedBy                   String?      @map("updated_by") @db.Char(36)
+  createdAt                   DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                   DateTime     @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation            Tenants      @relation("ai_feature_configs_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  providerIdRelation          AiProviders? @relation("ai_feature_configs_provider_id", fields: [providerId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  updatedByRelation           Users?       @relation("ai_feature_configs_updated_by", fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aiRequestsByFeatureConfigId AiRequests[] @relation("ai_requests_feature_config_id")
+
+  @@unique([tenantId, feature], map: "uk_ai_feature")
+  @@index([providerId], map: "idx_ai_feature_provider")
+  @@map("ai_feature_configs")
+}
+
+model AiRequests {
+  id                         String            @id @db.Char(36)
+  tenantId                   String            @map("tenant_id") @db.Char(36)
+  userId                     String            @map("user_id") @db.Char(36)
+  projectId                  String?           @map("project_id") @db.Char(36)
+  sourceRequirementId        String?           @map("source_requirement_id") @db.Char(36)
+  sourceVersion              Int?              @map("source_version") @db.UnsignedInt
+  feature                    String            @db.VarChar(32)
+  requestKey                 String            @map("request_key") @db.VarChar(64)
+  requestParamsJson          Json              @map("request_params_json")
+  requestMonth               String            @map("request_month") @db.Char(7)
+  usesTimeAggregation        Boolean           @default(false) @map("uses_time_aggregation")
+  status                     String            @db.VarChar(16)
+  inputHash                  String            @map("input_hash") @db.Char(64)
+  providerId                 String?           @map("provider_id") @db.Char(36)
+  featureConfigId            String?           @map("feature_config_id") @db.Char(36)
+  model                      String?           @db.VarChar(120)
+  deadlineAt                 DateTime          @map("deadline_at") @db.DateTime(3)
+  confirmedAt                DateTime?         @map("confirmed_at") @db.DateTime(3)
+  errorCode                  String?           @map("error_code") @db.VarChar(64)
+  startedAt                  DateTime?         @map("started_at") @db.DateTime(3)
+  finishedAt                 DateTime?         @map("finished_at") @db.DateTime(3)
+  createdAt                  DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  weeklyReportsByAiRequestId WeeklyReports?    @relation("weekly_reports_ai_request_id")
+  tenantIdRelation           Tenants           @relation("ai_requests_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userIdRelation             Users             @relation("ai_requests_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation          Projects?         @relation("ai_requests_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  providerIdRelation         AiProviders?      @relation("ai_requests_provider_id", fields: [providerId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  featureConfigIdRelation    AiFeatureConfigs? @relation("ai_requests_feature_config_id", fields: [featureConfigId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  aiAttemptsByAiRequestId    AiAttempts[]      @relation("ai_attempts_ai_request_id")
+
+  @@unique([tenantId, userId, feature, requestKey], map: "uk_ai_request")
+  @@index([tenantId, status, createdAt], map: "idx_ai_req_status")
+  @@map("ai_requests")
+}
+
+model AiAttempts {
+  id                   String       @id @db.Char(36)
+  tenantId             String       @map("tenant_id") @db.Char(36)
+  aiRequestId          String       @map("ai_request_id") @db.Char(36)
+  feature              String       @db.VarChar(32)
+  usageMonth           String       @map("usage_month") @db.Char(7)
+  usageTimezone        String       @map("usage_timezone") @db.VarChar(64)
+  estimatedInputTokens Int          @map("estimated_input_tokens") @db.UnsignedInt
+  outputBudgetTokens   Int          @map("output_budget_tokens") @db.UnsignedInt
+  providerId           String?      @map("provider_id") @db.Char(36)
+  providerLabel        String?      @map("provider_label") @db.VarChar(120)
+  attemptNo            Int          @map("attempt_no") @db.UnsignedInt
+  status               String       @db.VarChar(16)
+  httpStatus           Int?         @map("http_status")
+  latencyMs            Int?         @map("latency_ms") @db.UnsignedInt
+  startedAt            DateTime     @map("started_at") @db.DateTime(3)
+  finishedAt           DateTime?    @map("finished_at") @db.DateTime(3)
+  promptTokens         Int?         @map("prompt_tokens") @db.UnsignedInt
+  completionTokens     Int?         @map("completion_tokens") @db.UnsignedInt
+  totalTokens          Int?         @map("total_tokens") @db.UnsignedInt
+  estimatedUsage       Boolean      @default(false) @map("estimated_usage")
+  errorCode            String?      @map("error_code") @db.VarChar(64)
+  createdAt            DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation     Tenants      @relation("ai_attempts_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aiRequestIdRelation  AiRequests   @relation("ai_attempts_ai_request_id", fields: [aiRequestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  providerIdRelation   AiProviders? @relation("ai_attempts_provider_id", fields: [providerId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+
+  @@unique([aiRequestId, attemptNo], map: "uk_ai_attempt")
+  @@index([tenantId, createdAt], map: "idx_ai_attempt_tenant_time")
+  @@index([tenantId, feature, createdAt], map: "idx_ai_attempt_feature")
+  @@map("ai_attempts")
+}
+
+model AiUsageMonthly {
+  tenantId            String   @map("tenant_id") @db.Char(36)
+  month               String   @db.Char(7)
+  feature             String   @db.VarChar(32)
+  callCount           Int      @map("call_count") @db.UnsignedInt
+  attemptCount        Int      @map("attempt_count") @db.UnsignedInt
+  successCount        Int      @map("success_count") @db.UnsignedInt
+  successfulCallCount Int      @map("successful_call_count") @db.UnsignedInt
+  promptTokens        BigInt   @map("prompt_tokens") @db.UnsignedBigInt
+  completionTokens    BigInt   @map("completion_tokens") @db.UnsignedBigInt
+  totalTokens         BigInt   @map("total_tokens") @db.UnsignedBigInt
+  estimatedTokens     BigInt   @map("estimated_tokens") @db.UnsignedBigInt
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation    Tenants  @relation("ai_usage_monthly_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, month, feature])
+  @@map("ai_usage_monthly")
+}
+
+model Jobs {
+  id             String    @id @db.Char(36)
+  type           String    @db.VarChar(40)
+  payloadJson    Json      @map("payload_json")
+  status         String    @db.VarChar(16)
+  runAt          DateTime  @map("run_at") @db.DateTime(3)
+  lockedBy       String?   @map("locked_by") @db.VarChar(64)
+  lockedAt       DateTime? @map("locked_at") @db.DateTime(3)
+  runToken       String?   @map("run_token") @db.Char(36)
+  leaseExpiresAt DateTime? @map("lease_expires_at") @db.DateTime(3)
+  attempts       Int       @default(0) @db.UnsignedInt
+  maxAttempts    Int       @default(5) @map("max_attempts") @db.UnsignedInt
+  lastError      String?   @map("last_error") @db.Text
+  dedupeKey      String?   @map("dedupe_key") @db.VarChar(160)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([dedupeKey], map: "uk_jobs_dedupe")
+  @@index([status, runAt], map: "idx_jobs_claim")
+  @@index([status, leaseExpiresAt], map: "idx_jobs_expiry")
+  @@map("jobs")
+}
+
+model IdempotencyKeys {
+  id               String   @id @db.Char(36)
+  tenantId         String   @map("tenant_id") @db.Char(36)
+  userId           String   @map("user_id") @db.Char(36)
+  scope            String   @db.VarChar(40)
+  key              String   @db.VarChar(64)
+  requestHash      String   @map("request_hash") @db.Char(64)
+  status           String   @db.VarChar(16)
+  responseJson     Json?    @map("response_json")
+  expiresAt        DateTime @map("expires_at") @db.DateTime(3)
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  tenantIdRelation Tenants  @relation("idempotency_keys_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userIdRelation   Users    @relation("idempotency_keys_user_id", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, userId, scope, key], map: "uk_idem")
+  @@index([expiresAt], map: "idx_idem_expires")
+  @@map("idempotency_keys")
+}

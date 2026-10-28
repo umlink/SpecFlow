@@ -104,6 +104,10 @@
 8. **文件内容校验**：覆盖四类图片、PDF、旧版/新版 Office、TXT/MD/CSV 的正常与伪装样本；检测失败不一律放行或把所有文本拒绝，ZIP 不能仅改扩展名就当 Office。
 9. **CSV 注入**：导出单元格以 `= + - @` 开头时转义，避免 Excel 公式执行。
 
+### 本轮性能收口（SRC-026）
+
+具体锁模式、原子批量SQL、结果/count查询计划、进程及租户资源上限和混合负载按 [架构 §4.4](architecture.md#44-必须落实的性能边界src-026)。仅补必需约束，保留MySQL协调与原技术栈；不新增队列、Redis或通用限流/缓存平台。预算表为首次验证起点，尚未实现配置/业务依赖或运行验收。
+
 ## 7. 建议
 
 - 继续使用 NestJS + MySQL + 七牛 + Nginx，不引入 Redis/FastAPI。
@@ -139,4 +143,4 @@
 
 ### 本次结构收口
 
-对齐 [data-model r6](data-model.md) 与 [architecture r6](architecture.md)，共35张逻辑表。开始/重开/关闭迭代统一先锁项目行，再锁定当前读 active 状态，不设额外守卫表；关闭快照同事务单向设置 tasks/requirements.has_close_snapshot、移出未完成需求及其未完成任务（含已完成/已取消需求下仍未完成的任务），任务工时FK用RESTRICT；曾入快照需求禁止物理删除。需求移动按 project→iteration→requirement→task 顺序加锁，未完成任务跟随，终态需求须先重开；幂等scope用≤40位固定操作码，摘要覆盖真实资源路径/方法/参数/版本；账号规范化见spec B-02。模板自定义状态从可空覆盖派生。成功jobs默认7天清理，未解决failed保留；不扩展任务管理产品。当前只核对文档，真实并发/迁移验收仍待实现。
+对齐 [data-model r6](data-model.md) 与 [architecture r6](architecture.md)，共35张逻辑表。开始/重开/关闭迭代统一先锁项目行，再锁定当前读 active 状态，不设额外守卫表；关闭快照同事务单向设置 tasks/requirements.has_close_snapshot、移出该迭代内未完成需求及全部执行态任务（含无需求任务），任务工时FK用RESTRICT；曾入快照需求禁止物理删除。需求移动按 project→iteration→requirement→task 顺序加锁，未完成任务跟随，终态需求须先重开；任务/需求重开同样按此锁序重验并按 spec B-05 对齐当前归属，写真实范围事件与审计，不改变关联任务状态或旧快照；幂等scope用≤40位固定操作码，摘要覆盖真实资源路径/方法/参数/版本；账号规范化见spec B-02。模板自定义状态从可空覆盖派生。成功jobs默认7天清理，未解决failed保留；不扩展任务管理产品。当前只核对文档，真实并发/迁移验收仍待实现。

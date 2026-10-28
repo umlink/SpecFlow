@@ -1,6 +1,6 @@
 # AIFlow 数据模型与表结构（v1）
 
-- 修订：data-model r6；对齐 [architecture r6](architecture.md) / [API r5](api-contracts.md)。保留 r11 闭环修正、删除保护/幂等/登录标识与快照工时精度；本轮增加需求当前迭代归属、需求范围事件和关闭快照需求口径，共35张逻辑表，仍未生成/执行迁移。上版见 [r5](history/data-model-r5.md)。
+- 修订：data-model r6；对齐 [architecture r6](architecture.md) / [API r5](api-contracts.md)。保留 r11 闭环修正、删除保护/幂等/登录标识与快照工时精度；本轮增加需求当前迭代归属、需求范围事件和关闭快照需求口径，共35张表；现已生成并应用首个Prisma迁移至开发库，见 [初始化记录](changes/database-bootstrap.md)，业务事务/并发仍待实现验证。上版见 [r5](history/data-model-r5.md)。
 - 基线：spec r14（REQ-001～REQ-017、B-01～B-11、AC-001～AC-105）、design r6、tech-selection.md
 - 数据库：MySQL 8.4 LTS / InnoDB / utf8mb4；ORM：Prisma 6
 - 目标：支撑固定权限、固定状态、需求当前迭代归属、迭代关闭快照、工时日上限、七牛稳定引用、AI 请求回查与幂等，不引入 Redis/队列
@@ -362,7 +362,7 @@
 
 索引：`idx_req_project_status(tenant_id,project_id,status)`、`idx_req_project_iteration(tenant_id,project_id,iteration_id)`、`idx_req_project_assignee(tenant_id,project_id,assignee_id)`、`idx_req_project_updated(tenant_id,project_id,updated_at)`。
 FULLTEXT：`ft_req_text(title,description_md)` with ngram；查询必须带 tenant/project 条件。
-规则：需求最多一个当前迭代，可为空（未规划）；进入 in_progress 前必须非空，实现中可因关闭迭代暂时为空；目标迭代须同项目且 planned/active。排入、移出、换迭代在锁项目/需求/涉及任务后事务执行：未完成任务跟随，done/cancelled 任务保留原迭代；终态需求不可直接移动，须先重开；从已完成迭代重开只能到 draft/confirmed，进入 in_progress 须先排期；写范围事件和审计。关闭事务对快照需求集合单向置 has_close_snapshot=1；曾入快照的需求禁止物理删除，使用取消。需求删除先写 requirement removed 范围事件（若有当前迭代），再将 tasks.requirement_id 置空，不删除任务。
+规则：需求最多一个当前迭代，可为空（未规划）；进入 in_progress 前必须非空，实现中可因关闭迭代暂时为空；目标迭代须同项目且 planned/active。排入、移出、换迭代在锁项目/需求/涉及任务后事务执行：未完成任务跟随，done/cancelled 任务保留原迭代；终态需求不可直接移动，须先重开；从已完成迭代重开先清空归属，done 仅可到 draft/confirmed，cancelled 仅可到 draft；其他情况保留当前归属（可空），进入 in_progress 须先排期；需求重开同事务对齐全部未完成任务的 iteration_id，终态任务及所有任务状态不变，实际归属变化写范围事件/审计并使对应对象 version+1；仅重开迭代不拉回任务。关闭事务对快照需求集合单向置 has_close_snapshot=1；曾入快照的需求禁止物理删除，使用取消。需求删除先写 requirement removed 范围事件（若有当前迭代），再将 tasks.requirement_id 置空，不删除任务。
 
 ### 5.4 requirement_status_history
 
@@ -410,7 +410,7 @@ FULLTEXT：`ft_req_text(title,description_md)` with ngram；查询必须带 tena
 `idx_tasks_project_updated(tenant_id,project_id,updated_at)`、
 `idx_tasks_requirement(tenant_id,requirement_id)`。
 FULLTEXT：`ft_task_text(title,description_md)` with ngram。
-说明：有需求的任务执行态 iteration_id 必须等于 requirements.iteration_id，由需求移动事务同步；需求未排期时二者均为空。已完成/已取消需求下因关闭迭代移出的任务可 iteration_id 为空，作为保留需求关联的历史例外，继续执行须先重开需求。锁项目/任务后检查 has_close_snapshot=0 且无 time_entries 才可物理删除；有工时由 FK RESTRICT 再兜底。关闭事务对快照集合单向置标志，实际变化时与归属变更合并使 version+1；重开/移出不清标志，不允许 DTO 批量赋值。
+说明：有需求的任务执行态 iteration_id 必须等于 requirements.iteration_id，由需求移动/重开事务同步；需求未排期时二者均为空。已完成/已取消需求下因关闭迭代移出的任务可 iteration_id 为空，作为保留需求关联的历史例外，执行态互转/完成须先重开需求；取消及内容/评论/附件/真实工时维护仍按各自规则，不新增冻结字段。该例外通过需求 done/cancelled 且需求迭代非空、执行态任务迭代为空判定，状态动作锁定重验后返回409且不修改任务。任务重开有需求时取需求当前 iteration_id（可空），需求仍属 completed 迭代则409 STATE_CONFLICT且不改任务；无需求时原迭代关闭才清空，否则保留。重开共用 project→iteration→requirement→task 锁顺序并重验，归属变化写范围事件/审计，状态与归属合并一次 version+1，旧快照不变。锁项目/任务后检查 has_close_snapshot=0 且无 time_entries 才可物理删除；有工时由 FK RESTRICT 再兜底。关闭事务对快照集合单向置标志，实际变化时与归属变更合并使 version+1；重开/移出不清标志，不允许 DTO 批量赋值。
 
 ### 5.6 task_status_history
 
@@ -486,7 +486,7 @@ FULLTEXT：`ft_task_text(title,description_md)` with ngram。
 | --- | --- | --- |
 | id | CHAR(36) | PK |
 | tenant_id | CHAR(36) | NOT NULL |
-| iteration_id | CHAR(36) | NOT NULL，FK iterations |
+| iteration_id | CHAR(36) | NOT NULL；稳定原迭代标识，不建 FK；删除从未开始的空计划时保留原值 |
 | object_type | VARCHAR(16) | NOT NULL；task/requirement |
 | task_id | CHAR(36) | NULL；任务范围事件时必填，稳定原标识，不建 FK，任务正文删除不置空 |
 | requirement_id | CHAR(36) | NULL；需求范围事件时必填，稳定原标识，不建 FK |
@@ -498,7 +498,7 @@ FULLTEXT：`ft_task_text(title,description_md)` with ngram。
 
 索引：`idx_scope_iter_date(tenant_id,iteration_id,effective_date)`、`idx_scope_task(task_id)`、`idx_scope_requirement(requirement_id)`。
 约束：`object_type=task` 时 task_id 非空且 requirement_id 为空；`object_type=requirement` 时 requirement_id 非空且 task_id 为空（迁移用 CHECK，Prisma 不支持时由服务端校验并在迁移补约束）。
-说明：燃尽只解释 task 事件；需求 added/removed/carried_over 用于需求范围与完成率，需求移动引发的任务移动同时写 task 事件。关闭结转写 carried_over。
+说明：燃尽只解释 task 事件；需求 added/removed/carried_over 用于需求范围与完成率，需求移动引发的任务移动同时写 task 事件。关闭结转写 carried_over。新增范围事件时在既有事务中校验迭代存在及同租户/项目；iteration_id 与 task_id/requirement_id 一样保留稳定历史标识。删除已移空且从未开始的计划迭代不删除事件；历史 ID 不用于绕过现存迭代的访问检查，已删除迭代的业务读取返回404。
 
 ### 6.4 comments
 
@@ -837,6 +837,10 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 - `iteration_close_snapshots.snapshot_json`、`weekly_reports.stats_json` 只读展示，不做跨 JSON 查询。
 - 大表分页：任务/搜索/通知用游标；配置类用 offset；避免深分页。
 
+### 性能实施补充（SRC-026）
+
+表数、ID类型及业务约束保持。现有索引为逻辑候选，首个查询用例按 [架构 §4.4](architecture.md#44-必须落实的性能边界src-026) 的SQL/排序/游标验证执行计划后生成迁移；不预建全部筛选组合。任务按更新时间及id稳定排序，精确count与分页使用同一作用域/过滤，搜索单字与高频词单独测量。原子批量命令在单事务内集合查询/分批SQL，快照保持规定字段并记录字节数，不能逐任务查询工时/历史。锁顺序保留，资格保护共享锁与父级不变量排他锁分别按架构执行。以上尚无SQL/迁移或实测结果。
+
 ## 10. 待确认/实现注意
 
 1. **Owner/Leader/进行中迭代唯一性**：统一用明确用例的短事务/行锁/当前读及并发测试；不加生成列或额外守卫表。禁止绕过同一项目锁直接修改迭代状态。
@@ -857,8 +861,8 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 | --- | --- | --- |
 | 1 | 可编辑对象更新带 `WHERE id=? AND version=?`，成功后 `version+1` | 0 行返回 409，保留输入并提示取最新 |
 | 2 | 工时写入事务内 `INSERT ... ON DUPLICATE KEY UPDATE` 或 `SELECT ... FOR UPDATE` 锁定 `time_entry_daily_totals`，校验跨项目日合计 | 超上限回滚，返回字段级错误；不产生半条记录 |
-| 3 | 开始/关闭/重开锁同一项目行，再锁定读当前active迭代；关闭同事务置任务/需求 has_close_snapshot、写快照、移出未完成需求及剩余任务并更新迭代 | 当前已有进行中返回409 ITERATION_ALREADY_ACTIVE；无部分快照 |
-| 4 | 多对象事务按 `tenant → project → iteration → task → attachment` 顺序加锁；外部调用不持锁；捕获 MySQL 1213/1205 有限重试 2 次 | 重试耗尽返回 409/503；不重复写状态/通知 |
+| 3 | 开始/关闭/重开锁同一项目行，再锁定读当前active迭代；关闭同事务置任务/需求 has_close_snapshot、写快照、移出该迭代内未完成需求及全部执行态任务（含无需求任务）并更新迭代 | 当前已有进行中返回409 ITERATION_ALREADY_ACTIVE；无部分快照 |
+| 4 | 多对象事务按 `tenant → project → iteration → requirement → task → attachment` 顺序加锁；外部调用不持锁；捕获 MySQL 1213/1205 有限重试 2 次 | 重试耗尽返回 409/503；不重复写状态/通知 |
 | 5 | DB 任务用 `SKIP LOCKED` 领取，写 `run_token + lease_expires_at`；通知/审计与业务同事务，唯一键去重 | 迟到执行不得覆盖新状态；重复触发不重复通知 |
 
 ### 关键并发测试（五条核心场景，非验收上限）

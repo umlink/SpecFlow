@@ -9,6 +9,17 @@ describe('environment configuration', () => {
     expect(() => validateEnvironment({ PORT: 0 })).toThrow('PORT');
   });
 
+  it('rejects invalid database URLs without disclosing credentials', () => {
+    const secret = 'postgresql://private-user:private-password@localhost/db';
+    expect(() => validateEnvironment({ DATABASE_URL: secret })).toThrow(
+      'Invalid environment configuration: DATABASE_URL',
+    );
+    expect(() => validateEnvironment({ DATABASE_URL: secret })).not.toThrow('private-password');
+    expect(
+      validateEnvironment({ DATABASE_URL: 'mysql://user:password@localhost:3306/dev' }),
+    ).toHaveProperty('DATABASE_URL');
+  });
+
   it('normalizes an explicit valid port and preserves safe defaults', () => {
     expect(validateEnvironment({ PORT: '3100' })).toMatchObject({
       PORT: 3100,

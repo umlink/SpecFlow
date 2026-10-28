@@ -10,6 +10,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { ProblemFilter } from './common/filters/problem.filter.js';
 import { validateEnvironment } from './config/environment.js';
 import type { Environment } from './config/environment.js';
+import { DatabaseModule } from './infrastructure/database/database.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
@@ -34,6 +35,7 @@ import { HealthModule } from './modules/health/health.module.js';
         },
       }),
     }),
+    DatabaseModule,
     HealthModule,
   ],
   providers: [

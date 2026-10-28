@@ -1,7 +1,7 @@
 # AIFlow 数据模型与表结构（v1）
 
 - 修订：data-model r5；对齐 [architecture r5](architecture.md) / [API r4](api-contracts.md)。保留 r11 闭环修正，补齐删除保护/幂等/登录标识，精简重复关联与可选表；共35张逻辑表，仍未生成/执行迁移。本轮扩大迭代关闭快照两列工时合计精度，上版见 [r4](history/data-model-r4.md)。
-- 基线：spec r12（REQ-001～REQ-017、B-01～B-11、AC-001～AC-103）、design r5、tech-selection.md
+- 基线：spec r13（REQ-001～REQ-017、B-01～B-11、AC-001～AC-103）、design r5、tech-selection.md
 - 数据库：MySQL 8.4 LTS / InnoDB / utf8mb4；ORM：Prisma 6
 - 目标：支撑固定权限、固定状态、迭代关闭快照、工时日上限、七牛稳定引用、AI 请求回查与幂等，不引入 Redis/队列
 - 说明：本文是逻辑表结构；最终以 `server/prisma/schema.prisma` 与迁移文件为准。未写真实凭据。
@@ -886,7 +886,6 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 
 保留项目成员区间、工时日合计、AI尝试/月汇总及认证窗口；移除可选守卫/执行历史表，模板自定义状态派生、周报仅一条关联，共35张。jobs保留当前状态/次数/最后错误；成功任务默认7天后可清，未解决失败不自动丢弃；过程日志按部署保留策略有限保存，不代替审计。
 
+## 13. v1.1编码助手接入（方案已归档，待实施）
 
-
-
-
+当前v1表清单及字段保持35张。[V11-16方案](changes/developer-assistant-v1.1.md)仅规划v1.1新增personal_access_tokens，存用户/组织/项目、令牌摘要/识别前缀、固定范围、签发凭据版本、期限及撤销/使用时刻；组织设置增加独立接入开关。该未来表不计入本节v1清单/主键计数，未生成Prisma/SQL或迁移。完成摘要复用评论、来源复用审计，不新增执行/确认/同步历史表；详细职责以归档方案为准。

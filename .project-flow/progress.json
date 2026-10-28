@@ -5,7 +5,7 @@
   "phase": "architect",
   "status": "awaiting_approval",
   "revisions": {
-    "spec": 12,
+    "spec": 13,
     "design": 5,
     "architecture": 5,
     "plan": 0
@@ -15,8 +15,8 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 12,
-          "sha256": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b"
+          "revision": 13,
+          "sha256": "961f7aac7dab2a8b0c0495fed3a8b0849dec5c491405f22c514361aa5efefed7"
         }
       },
       "evidence": [
@@ -30,7 +30,9 @@
         "changes/product-closure-r11.md",
         "changes/runtime-baseline.md",
         "changes/snapshot-hours-precision.md",
-        "evidence/snapshot-hours-precision-validation.json"
+        "evidence/snapshot-hours-precision-validation.json",
+        "changes/developer-assistant-v1.1.md",
+        "evidence/developer-assistant-v1.1-validation.json"
       ],
       "historicalEvidence": [
         "validation-r10.json",
@@ -38,14 +40,14 @@
         "evidence/product-closure-r11-validation.json",
         "evidence/runtime-baseline-validation.json"
       ],
-      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending"
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred"
     },
     "design": {
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 12,
-          "sha256": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b"
+          "revision": 13,
+          "sha256": "961f7aac7dab2a8b0c0495fed3a8b0849dec5c491405f22c514361aa5efefed7"
         }
       },
       "evidence": [
@@ -53,13 +55,15 @@
         "changes/product-closure-r11.md",
         "changes/runtime-baseline.md",
         "changes/snapshot-hours-precision.md",
-        "evidence/snapshot-hours-precision-validation.json"
+        "evidence/snapshot-hours-precision-validation.json",
+        "changes/developer-assistant-v1.1.md",
+        "evidence/developer-assistant-v1.1-validation.json"
       ],
-      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending",
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
       "outputs": {
         "design.md": {
           "revision": 5,
-          "sha256": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30"
+          "sha256": "39f8437f4a7813d6bb084db3540281726283b9b106c218ca9e5c59d511ad4bb1"
         }
       },
       "historicalEvidence": [
@@ -71,16 +75,16 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 12,
-          "sha256": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b"
+          "revision": 13,
+          "sha256": "961f7aac7dab2a8b0c0495fed3a8b0849dec5c491405f22c514361aa5efefed7"
         },
         "design": {
           "revision": 5,
-          "sha256": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30"
+          "sha256": "39f8437f4a7813d6bb084db3540281726283b9b106c218ca9e5c59d511ad4bb1"
         },
         "dataModel": {
           "revision": 5,
-          "sha256": "bf0053e7adb1b4997b4adde25e3930346fec46dd1206a8fc4ecbff412dd85fd4"
+          "sha256": "dea950f66f592aea1ceb6679e18e073c8b21535c96fa3f5c57bc79990da52e50"
         },
         "backendTooling": {
           "revision": 4,
@@ -100,23 +104,25 @@
         "changes/product-closure-r11.md",
         "changes/runtime-baseline.md",
         "changes/snapshot-hours-precision.md",
-        "evidence/snapshot-hours-precision-validation.json"
+        "evidence/snapshot-hours-precision-validation.json",
+        "changes/developer-assistant-v1.1.md",
+        "evidence/developer-assistant-v1.1-validation.json"
       ],
       "outputs": {
         "architecture.md": {
           "revision": 5,
-          "sha256": "52f4f9318dd64d5f00d397da577bb81db47c612cac8453b810822680e5b8a758"
+          "sha256": "8c7dcead7d35dd19258b30ec1a6f89733c717bbd021dd60b7ef5969e9a7aab9f"
         },
         "api-contracts.md": {
           "revision": 4,
-          "sha256": "7607e9353c8f17205c1f1a7abd91aeb73736126c163456a0977405c8c4c060bf"
+          "sha256": "8c1b376550536f0086adc1962b2bc9cda3657229ae7063d95bbf62339e9891c8"
         },
         "data-model.md": {
           "revision": 5,
-          "sha256": "bf0053e7adb1b4997b4adde25e3930346fec46dd1206a8fc4ecbff412dd85fd4"
+          "sha256": "dea950f66f592aea1ceb6679e18e073c8b21535c96fa3f5c57bc79990da52e50"
         }
       },
-      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending",
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
       "historicalEvidence": [
         "changes/architecture-v1.md",
         "evidence/architecture-r1-validation.json",
@@ -267,8 +273,8 @@
       "nextAction": "业务实现时验证真实MySQL大合计、两位小数与关闭原子性；当前未做数据库运行验收"
     }
   ],
-  "nextAction": "ISSUE-006设计缺口已修正，两列合计DECIMAL(12,2)；当前业务权限、状态、MySQL并发/迁移、七牛/模型与容量性能仍按原REQ/AC实现验收。",
-  "updatedAt": "2026-10-28T17:42:51+08:00",
+  "nextAction": "ISSUE-006设计缺口已修正，两列合计DECIMAL(12,2)；当前业务权限、状态、MySQL并发/迁移、七牛/模型与容量性能仍按原REQ/AC实现验收。 V11-16方案已归档，待按后续开发节奏排期，本轮不启动实施。",
+  "updatedAt": "2026-10-28T18:03:52+08:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -331,5 +337,17 @@
     "change": "changes/snapshot-hours-precision.md",
     "evidence": "evidence/snapshot-hours-precision-validation.json",
     "businessRuntimeVerified": false
+  },
+  "roadmapDocumentation": {
+    "feature": "V11-16",
+    "source": "SRC-024",
+    "priority": "high within v1.1",
+    "status": "documented",
+    "implementationStatus": "not_started",
+    "schedulingStatus": "deferred_to_development_cadence",
+    "change": "changes/developer-assistant-v1.1.md",
+    "evidence": "evidence/developer-assistant-v1.1-validation.json",
+    "runtimeVerified": false,
+    "v1LogicalTableCount": 35
   }
 }

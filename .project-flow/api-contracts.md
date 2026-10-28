@@ -1,6 +1,6 @@
 # AIFlow API 实现契约
 
-- 修订：api-contracts r4；基线 spec r12 / design r5 / [architecture r5](architecture.md) / data-model r5；上版见 [r3](history/api-contracts-r3.md)。本文件为后端 DTO/Controller 的实现输入，不是已生成或已联调的 OpenAPI。
+- 修订：api-contracts r4；基线 spec r13 / design r5 / [architecture r5](architecture.md) / data-model r5；上版见 [r3](history/api-contracts-r3.md)。本文件为后端 DTO/Controller 的实现输入，不是已生成或已联调的 OpenAPI。
 - 前缀 `/api`；生产同源 HTTPS。表中 `T=/tenants/{tenantId}`，`P=T/projects/{projectId}`，`id` 均在所属资源路径下。T 必须与 access 当前作用域一致；不能凭路径切组织。
 - 业务状态与权限采用 B-01/B-05/B-09/B-10/B-11；下表缩写 PM=项目负责人或已加入项目的组织 Owner/Admin，OA=组织 Owner/Admin。组织管理权不自动给项目内容权。
 
@@ -194,3 +194,7 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 每个 Controller 导出稳定 operationId、请求/成功/错误响应 schema、access/CSRF约束；OpenAPI 中明确 202/204/流式响应，生成器不能把文件下载当 JSON。API 名称变化同步本文、DTO/Controller、导出与调用，不另手写前端业务类型。
 
 验证优先四类：同作用域成功与越权/归档拒绝；旧版本/非法状态/同键异参；DB持久化与并发；模型/云错误的真实HTTP映射。所有17个REQ的模块与验收映射见 architecture §8，字段长度/数量/枚举在实际 Zod schema 中实施并导出；本轮未声称这些端点已存在。
+
+## 12. v1.1编码助手接入（方案已归档，待实施）
+
+当前v1路径与字段保持；[V11-16方案](changes/developer-assistant-v1.1.md)规划单一 `/api/mcp` Streamable HTTP入口及七个固定工具，使用个人项目令牌，身份从令牌取，不要求浏览器Cookie/JWT登录会话。允许读有权项目背景/需求/迭代/任务，状态写入收窄到本人选中任务；复用版本、真实资源摘要幂等及稳定错误码，完成记录与状态原子提交。没有通用Patch、删除、取消、重开、改派或迭代关闭工具。具体工具输入/输出职责与失败路径只在归档方案维护；当前OpenAPI与生成类型不添加占位端点，不把JSON-RPC id当业务幂等键。

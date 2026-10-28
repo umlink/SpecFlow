@@ -223,7 +223,7 @@ export function TasksPage({
       {filtered.length === 0 ? (
         <EmptyFilter
           onReset={() => {
-              setParams({}, { replace: true, flushSync: true });
+            setParams({}, { replace: true, flushSync: true });
           }}
         />
       ) : view === 'board' ? (

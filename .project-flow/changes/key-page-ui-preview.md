@@ -21,4 +21,11 @@
 
 ## 验证结果
 
-进行中，完成后记录真实结果。设计产物位于 `docs/prototype/web/`，应用源代码位于 web。
+- `pnpm --dir web typecheck`：通过；最终 `build` 再次执行TS构建及Vite生产构建，通过。
+- `pnpm --dir web lint`：通过；没有新增规则例外。RHF订阅改用useWatch，避免Compiler兼容警告。
+- `pnpm --dir web test`：现有1个测试文件、2项测试通过；不等于新增页面的业务验收。
+- 浏览器：24项交互、四页16项状态、三档桌面12组布局核对；无页面console error；证据位于 `docs/prototype/web/design/ui-verification.json` 及同目录截图。
+- 检查生产输出未包含原型task ID、pv-app或演示文案，开发预览未进入生产包。
+- zero-to-design doctor通过；字体/布局机械扫描建议项已人工解释，见实现契约。
+- 完整Playwright E2E套件未运行；没有数据库、真实鉴权、并发、七牛或模型联调。本轮不将预览校验计为真实业务AC通过。
+- 用户对首版四页选择“保持当前方向”。设计产物位于 `docs/prototype/web/`，应用源代码位于 web；本次未修改server。

@@ -1,6 +1,6 @@
 # AIFlow 技术方案
 
-- 修订：architecture r5，2026-10-28；输入为 spec r12 / design r5、data-model r5 及 backend-tooling r4；上版见 [r4](history/architecture-r4.md)。
+- 修订：architecture r5，2026-10-28；输入为 spec r13 / design r5、data-model r5 及 backend-tooling r4；上版见 [r4](history/architecture-r4.md)。
 - 范围：v1 技术设计与结构修正；SRC-023 同步已初始化的新版本。已存在最小应用与存活探针 OpenAPI；业务模块、数据库迁移、部署和云联调尚未完成。
 - 工作区状态：web/server 已出现 package.json 与工程初始化文件，进度/实际运行证据由 [工程初始化变更](changes/framework-bootstrap.md) 维护；本轮仅核对产品契约，不重跑或接管工程初始化。实际 Git 查询均回溯工作区根，与两独立仓库的目标布局有差异；保留现有文件/暂存区，不擅自拆仓或迁移历史。
 - 权威顺序：业务以 [spec](spec.md) 为准；本方案确定模块和关键机制，[API 契约](api-contracts.md) 确定 HTTP/字段，[数据模型](data-model.md) 确定逻辑持久化；生成 DTO/OpenAPI/Prisma 时必须一并核对，不能用某个技术文档改变产品规则。
@@ -237,3 +237,7 @@ ADR 为现有产品规则的工程选择；未经用户逐项审阅的新文案�
 r3 结构文档的历史核对见 [结构优化验证](evidence/data-model-refinement-validation.json)，变更见 [本轮 SDD](changes/data-model-refinement.md)。 六项产品闭环的续检、验收映射及当时输入摘要见 [产品闭环核对](evidence/product-closure-r11-validation.json) 与 [闭环变更](changes/product-closure-r11.md)；旧报告按其记录的文件摘要解释。原 r1/r2 及既有验证记录保留供追溯，不代表当前已运行验收。历史输入快照只供追溯，不替代当前文件。r4 技术版本同步及当时摘要见 [本轮验证](evidence/runtime-baseline-validation.json)。
 
 官方事实依据：[NestJS Modules](https://docs.nestjs.com/modules)、[Prisma 6 MySQL 映射](https://docs.prisma.io/docs/orm/v6/overview/databases/mysql#native-type-mappings)、[MySQL 8.4 锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)、[OpenAI Node SDK v5 重试/超时](https://github.com/openai/openai-node/blob/v5.0.0/README.md#retries)。用户后续要求使用最新 Nest CLI，框架已更新为 NestJS 12/配套 Fastify 5；原生 Zod/Swagger 和检查见 [初始化记录](changes/framework-bootstrap.md)。业务架构和数据库方案尚待实现验证。
+
+## 10. v1.1编码助手接入（方案已归档，待实施）
+
+保持本文当前v1架构修订；SRC-024的 [V11-16归档方案](changes/developer-assistant-v1.1.md) 是未来增量，不代表已实现。后续在既有NestJS应用内加薄MCP适配、项目范围个人令牌和统一开发Skill，复用业务Service/授权/事务/版本/幂等；不新增微服务、向量库、消息队列或编码运行平台。只读项目上下文与本人写入分开授权，终态不连带更新需求/迭代；确认由客户端/Skill承担，服务端仍按当前资格与版本决定是否提交。接入不属于现有三项AI业务能力，也不使用其提供商或配额。现有ADR对v1仍有效，不把未来接入作为已完成的ADR实现。

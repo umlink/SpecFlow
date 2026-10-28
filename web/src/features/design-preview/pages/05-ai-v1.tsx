@@ -221,7 +221,10 @@ export function AiPage({
 }) {
   const [active, setActive] = useState<AbilityId>('breakdown');
   const [dirty, setDirty] = useState(false);
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname,
+  );
   const [requested, setRequested] = useState<AbilityId | null>(null);
   const [info, setInfo] = useState<'provider' | 'usage' | null>(null);
   const ability = abilities.find((item) => item.id === active) ?? abilities[0];
@@ -288,7 +291,22 @@ export function AiPage({
         <Check size={15} />
         <span>提示词配置仅影响后续调用，历史报告与已创建任务保持不变。</span>
       </div>
-      {blocker.state === 'blocked' && <Modal title="离开前要放弃修改吗？" subtitle="当前能力配置尚未保存，离开后未保存内容将丢失。" onClose={() => blocker.reset()}><footer className="pv-form-footer"><Button type="button" variant="outline" onClick={() => blocker.reset()}>继续编辑</Button><Button type="button" onClick={() => blocker.proceed()}>放弃并离开</Button></footer></Modal>}
+      {blocker.state === 'blocked' && (
+        <Modal
+          title="离开前要放弃修改吗？"
+          subtitle="当前能力配置尚未保存，离开后未保存内容将丢失。"
+          onClose={() => blocker.reset()}
+        >
+          <footer className="pv-form-footer">
+            <Button type="button" variant="outline" onClick={() => blocker.reset()}>
+              继续编辑
+            </Button>
+            <Button type="button" onClick={() => blocker.proceed()}>
+              放弃并离开
+            </Button>
+          </footer>
+        </Modal>
+      )}
       {requested && (
         <Modal
           title="放弃未保存的修改？"

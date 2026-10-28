@@ -1,0 +1,165 @@
+{
+  "date": "2026-10-28",
+  "kind": "Local UI preview; no business API, persistence or authorization acceptance",
+  "browser": "Codex in-app browser; Ego screenshots timed out",
+  "checks": [
+    "任务筛选空态",
+    "详情查询参数",
+    "详情全屏",
+    "Esc先退出全屏",
+    "Esc再关闭详情",
+    "关闭详情保留搜索条件",
+    "新建任务字段校验",
+    "新建任务本地成功反馈",
+    "未来日期禁止录入",
+    "工时最小值拒绝",
+    "工时步长拒绝并保留输入",
+    "工时日合计上限拒绝",
+    "工时录入后网格合计更新",
+    "未知提示词变量拒绝",
+    "切换能力取消后保留草稿",
+    "演示配置保存后清除脏状态",
+    "恢复提示词不重置模型",
+    "恢复完整内置默认正文",
+    "模板预览仅展开虚拟数据",
+    "恢复默认先标待保存",
+    "错误态恢复后保留草稿",
+    "跨页离开前保护未保存配置",
+    "其他能力模型保持独立",
+    "当前能力配置在预览内保留"
+  ],
+  "states": [
+    "workbench:loading",
+    "workbench:empty",
+    "workbench:error",
+    "workbench:forbidden",
+    "tasks:loading",
+    "tasks:empty",
+    "tasks:error",
+    "tasks:forbidden",
+    "time:loading",
+    "time:empty",
+    "time:error",
+    "time:forbidden",
+    "ai:loading",
+    "ai:empty",
+    "ai:error",
+    "ai:forbidden"
+  ],
+  "layouts": [
+    {
+      "width": 1440,
+      "height": 900,
+      "screen": "workbench",
+      "boardColumns": 0,
+      "outerWidth": 1425,
+      "sidebar": 240,
+      "title": "上午好，林沐"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "screen": "tasks",
+      "boardClient": 1137,
+      "boardColumns": 4,
+      "boardScroll": 1156,
+      "outerWidth": 1425,
+      "sidebar": 240,
+      "title": "AIFlow 研发平台"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "screen": "time",
+      "boardColumns": 0,
+      "outerWidth": 1425,
+      "sidebar": 240,
+      "title": "我的工时"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "screen": "ai",
+      "boardColumns": 0,
+      "outerWidth": 1425,
+      "sidebar": 240,
+      "title": "AI 设置"
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "screen": "workbench",
+      "boardColumns": 0,
+      "outerWidth": 1265,
+      "sidebar": 240,
+      "title": "上午好，林沐"
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "screen": "tasks",
+      "boardClient": 977,
+      "boardColumns": 4,
+      "boardScroll": 1156,
+      "outerWidth": 1265,
+      "sidebar": 240,
+      "title": "AIFlow 研发平台"
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "screen": "time",
+      "boardColumns": 0,
+      "outerWidth": 1265,
+      "sidebar": 240,
+      "title": "我的工时"
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "screen": "ai",
+      "boardColumns": 0,
+      "outerWidth": 1265,
+      "sidebar": 240,
+      "title": "AI 设置"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "screen": "workbench",
+      "boardColumns": 0,
+      "outerWidth": 1009,
+      "sidebar": 64,
+      "title": "上午好，林沐"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "screen": "tasks",
+      "boardClient": 897,
+      "boardColumns": 4,
+      "boardScroll": 1156,
+      "outerWidth": 1009,
+      "sidebar": 64,
+      "title": "AIFlow 研发平台"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "screen": "time",
+      "boardColumns": 0,
+      "outerWidth": 1009,
+      "sidebar": 64,
+      "title": "我的工时"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "screen": "ai",
+      "boardColumns": 0,
+      "outerWidth": 1009,
+      "sidebar": 64,
+      "title": "AI 设置"
+    }
+  ]
+}

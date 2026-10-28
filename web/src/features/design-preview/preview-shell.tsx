@@ -55,14 +55,14 @@ export function DesignPreview() {
     return () => window.clearTimeout(timeout);
   }, [message]);
   const openTask = (id: string) =>
-    setParams((previous) => {
-      const next = new URLSearchParams(previous);
+    setParams(() => {
+      const next = new URLSearchParams(window.location.search);
       next.set('taskId', id);
       return next;
     });
   const closeTask = () =>
-    setParams((previous) => {
-      const next = new URLSearchParams(previous);
+    setParams(() => {
+      const next = new URLSearchParams(window.location.search);
       next.delete('taskId');
       return next;
     });

@@ -136,8 +136,9 @@ export function TasksPage({
   const view = params.get('view') === 'list' ? 'list' : 'board';
   const updateParam = (key: string, value: string) =>
     setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
+      () => {
+        // React Router search updates do not queue like setState; read the committed URL.
+        const next = new URLSearchParams(window.location.search);
         if (value) next.set(key, value);
         else next.delete(key);
         return next;
@@ -222,7 +223,7 @@ export function TasksPage({
       {filtered.length === 0 ? (
         <EmptyFilter
           onReset={() => {
-            setParams({});
+              setParams({}, { replace: true, flushSync: true });
           }}
         />
       ) : view === 'board' ? (

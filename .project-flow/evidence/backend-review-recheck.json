@@ -1,0 +1,238 @@
+{
+  "checkedAt": "2026-10-28T15:44:58.854Z",
+  "head": "1f4238c1880a90be86e35cb0d14c73fcd24ece1c",
+  "node": "v24.22.1",
+  "buildFreshness": [
+    {
+      "source": "server/src/modules/access/access.service.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/tasks/tasks.service.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/projects/projects.service.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/attachments/attachments.service.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/attachments/attachment-document.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/reports/report-facts.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/work-items/work-item-commands.service.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/work-items/dto/work-item-commands.dto.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/comments/comments.service.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/common/filters/problem.filter.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/common/utils/idempotency.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/infrastructure/database/prisma.service.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/exports/exports.controller.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/bootstrap/openapi.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/identity/auth.service.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/ai/ai.service.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    },
+    {
+      "source": "server/src/modules/jobs/job-handler.ts",
+      "builtAtLeastAsRecentlyAsSource": true
+    }
+  ],
+  "boundary": "Service-call instrumentation uses controlled Prisma fixtures; SQL-only mode uses synthetic MySQL CTEs. No business persistence, cloud calls or load test.",
+  "checks": {
+    "R01": {
+      "status": "confirmed_structure_only",
+      "cases": [
+        {
+          "eachObjectCount": 1,
+          "perObjectLockQueries": 3,
+          "exclusiveProject": true,
+          "transactionOptions": null
+        },
+        {
+          "eachObjectCount": 20,
+          "perObjectLockQueries": 60,
+          "exclusiveProject": true,
+          "transactionOptions": null
+        }
+      ],
+      "limitation": "No production timeout or percentile attribution was tested."
+    },
+    "R03": {
+      "status": "confirmed_with_correction",
+      "cases": [
+        {
+          "withAttachment": false,
+          "projectAccessCalls": 2,
+          "scopeSqlQueries": 12
+        },
+        {
+          "withAttachment": true,
+          "projectAccessCalls": 3,
+          "scopeSqlQueries": 18
+        }
+      ]
+    },
+    "R04": {
+      "status": "confirmed",
+      "unchangedActiveAttachments": 100,
+      "attachmentLockQueries": 100,
+      "liveReferenceQueries": 100,
+      "attachmentUpdates": 100,
+      "activationTimestampsReassigned": 100
+    },
+    "R05": {
+      "status": "confirmed_lock_generation",
+      "pureRead": "TasksService.list",
+      "scopeQueries": 6,
+      "shareLockQueries": 6,
+      "limitation": "No real concurrent writer was blocked in this instrumentation."
+    },
+    "R06": {
+      "status": "confirmed_fault_injection",
+      "cases": [
+        {
+          "code": "P2034",
+          "nativeCode": null,
+          "projectAttempts": 1,
+          "commentAttempts": 2,
+          "projectRecovered": false,
+          "commentRecovered": true,
+          "httpStatus": 409
+        },
+        {
+          "code": "P2010",
+          "nativeCode": "1213",
+          "projectAttempts": 1,
+          "commentAttempts": 2,
+          "projectRecovered": false,
+          "commentRecovered": true,
+          "httpStatus": 500
+        },
+        {
+          "code": "P2010",
+          "nativeCode": "1205",
+          "projectAttempts": 1,
+          "commentAttempts": 2,
+          "projectRecovered": false,
+          "commentRecovered": true,
+          "httpStatus": 500
+        }
+      ],
+      "limitation": "Injected engine errors, not a naturally occurring MySQL deadlock."
+    },
+    "R02": {
+      "status": "confirmed_mysql_select",
+      "databaseVersion": "8.0.30-cynos",
+      "method": "Actual reportProgress SQL with the two domain tables replaced by synthetic CTEs. No business rows read or written.",
+      "cases": [
+        {
+          "from": "done",
+          "target": "draft",
+          "expectedReopenedCount": 1,
+          "observedReopenedCount": 1,
+          "itemCount": 1
+        },
+        {
+          "from": "done",
+          "target": "confirmed",
+          "expectedReopenedCount": 1,
+          "observedReopenedCount": 0,
+          "itemCount": 0
+        },
+        {
+          "from": "done",
+          "target": "in_progress",
+          "expectedReopenedCount": 1,
+          "observedReopenedCount": 0,
+          "itemCount": 1
+        }
+      ]
+    }
+  },
+  "contractRecheck": {
+    "liveOperations": 128,
+    "serverSnapshotOperations": 128,
+    "webSnapshotOperations": 128,
+    "missingFromWeb": [],
+    "extraInWeb": [],
+    "serverWebSemanticEqual": true
+  },
+  "csvRecheck": [
+    {
+      "kind": "tasks",
+      "successMedia": ["text/csv"],
+      "forbiddenMedia": ["application/problem+json"],
+      "retryAfterDeclared": true
+    },
+    {
+      "kind": "requirements",
+      "successMedia": ["text/csv"],
+      "forbiddenMedia": ["application/problem+json"],
+      "retryAfterDeclared": true
+    },
+    {
+      "kind": "time-entries",
+      "successMedia": ["text/csv"],
+      "forbiddenMedia": ["application/problem+json"],
+      "retryAfterDeclared": true
+    }
+  ],
+  "stableSourceSnapshot": true,
+  "sourceSha256": {
+    "server/src/modules/access/access.service.ts": "2d8f8b500b4355902719ce9966b4b872e5ecd7a9df44ce9aaeb4a36e2ef98c36",
+    "server/src/modules/tasks/tasks.service.ts": "ba0e738927a1972ad0f79e8387769406f87f513a365ab4e931e0506f3129bbfd",
+    "server/src/modules/projects/projects.service.ts": "4420c2f1466764308db1527e93be27d05cf9f2b4da9b1da6efcf79f74581ce42",
+    "server/src/modules/attachments/attachments.service.ts": "d802f563634d786abde9395f7dbcb3684570726553bf5e6e0d89d28dec4ff4bf",
+    "server/src/modules/attachments/attachment-document.ts": "61e741045eb907812301d25e34c6cc236af4f6de4220bd312e3179338efbd9c4",
+    "server/src/modules/reports/report-facts.ts": "2c586cee29374f17c30f6e465e0175a7e9a50b81efcf93ba8b1c805cff99788d",
+    "server/src/modules/work-items/work-item-commands.service.ts": "177804cf846ee7b552f85c9d9962ebaf56051b817692025e89958d12ffd7fcbe",
+    "server/src/modules/work-items/dto/work-item-commands.dto.ts": "905e84d767550192926bb35c046b0d8a763aa3d9990ffa1d7dfb8fc485c92135",
+    "server/src/modules/comments/comments.service.ts": "0db762ff805cdd1521a2fd6edde59171736948d15acc538d390edd1ab6183073",
+    "server/src/common/filters/problem.filter.ts": "0bd87dc5b3da3bf291de24cdf74536680e8181bdedfd89dcb743de4415fc142c",
+    "server/src/common/utils/idempotency.ts": "f89a612f2fad636100a394c527506b49e835305110bf961d08a7afbd02cfc2bb",
+    "server/src/infrastructure/database/prisma.service.ts": "45fca372d87ac24fad1e9d63f3c24550b4952e919ff7790d8fb24bc54fe5bbf1",
+    "server/src/modules/exports/exports.controller.ts": "68d95ab7d4d9f6a5fb2b6c3020d9689ee3c7c58fa1b3b5daeeeba0a521d21acc",
+    "server/src/bootstrap/openapi.ts": "602e7ce82959f0d4078d8ec1f81fbf0a57ab0310c259dd74bcd9170873014202",
+    "server/src/modules/identity/auth.service.ts": "4f8593bc1facdeca8fbe84c6df73b5b8c8308ca777af9adf1e57eeed956355c6",
+    "server/src/modules/ai/ai.service.ts": "c0348de35775f8bad00c2ace409465d16b9b8c775a9d9cc8cf3e740689456fe4",
+    "server/src/modules/jobs/job-handler.ts": "59225cf2825a962847676671c60636ffa7f3a39f506c3337c8503c95c5e2aaa1",
+    "server/openapi.json": "631cdb2edb01b1573800a8596390875f8febbb3b34b05134665d74e39803f654",
+    "web/openapi.json": "631cdb2edb01b1573800a8596390875f8febbb3b34b05134665d74e39803f654",
+    "web/src/lib/api/schema.d.ts": "a087d5a2c498d50b871422fde359c5307924d761ce4cfff8ad28881184497a86"
+  }
+}

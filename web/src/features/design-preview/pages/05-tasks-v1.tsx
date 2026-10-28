@@ -142,7 +142,7 @@ export function TasksPage({
         else next.delete(key);
         return next;
       },
-      { replace: true },
+      { replace: true, flushSync: true },
     );
   const filtered = tasks.filter(
     (task) =>

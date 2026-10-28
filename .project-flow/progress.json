@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "mode": "controlled",
-  "modeReason": "用户授权扩大迭代快照工时合计精度，保留框架与UI任务更新；本轮仅模型/契约及直接关联文档。",
+  "modeReason": "用户授权将需求改为迭代内交付单元并直接修改当前文档；本轮同步规格、设计、架构、API、数据模型与状态审查，不开发业务功能。",
   "phase": "architect",
   "status": "awaiting_approval",
   "revisions": {
-    "spec": 13,
-    "design": 5,
-    "architecture": 5,
+    "spec": 14,
+    "design": 6,
+    "architecture": 6,
     "plan": 0
   },
   "stages": {
@@ -15,8 +15,8 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 13,
-          "sha256": "961f7aac7dab2a8b0c0495fed3a8b0849dec5c491405f22c514361aa5efefed7"
+          "revision": 14,
+          "sha256": "fcb8b203f1558748d0d876488c08c293efbcfb0df95f18732f8ebdc18ba28f4d"
         }
       },
       "evidence": [
@@ -32,6 +32,8 @@
         "changes/snapshot-hours-precision.md",
         "evidence/snapshot-hours-precision-validation.json",
         "changes/developer-assistant-v1.1.md",
+        "changes/requirement-iteration-model.md",
+        "evidence/requirement-iteration-model-validation.json",
         "evidence/developer-assistant-v1.1-validation.json"
       ],
       "historicalEvidence": [
@@ -46,8 +48,8 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 13,
-          "sha256": "961f7aac7dab2a8b0c0495fed3a8b0849dec5c491405f22c514361aa5efefed7"
+          "revision": 14,
+          "sha256": "fcb8b203f1558748d0d876488c08c293efbcfb0df95f18732f8ebdc18ba28f4d"
         }
       },
       "evidence": [
@@ -57,13 +59,15 @@
         "changes/snapshot-hours-precision.md",
         "evidence/snapshot-hours-precision-validation.json",
         "changes/developer-assistant-v1.1.md",
+        "changes/requirement-iteration-model.md",
+        "evidence/requirement-iteration-model-validation.json",
         "evidence/developer-assistant-v1.1-validation.json"
       ],
       "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
       "outputs": {
         "design.md": {
-          "revision": 5,
-          "sha256": "39f8437f4a7813d6bb084db3540281726283b9b106c218ca9e5c59d511ad4bb1"
+          "revision": 6,
+          "sha256": "2b0cbff0e3fd2adc580907354d347ff42b61e8d94be3d194b1277bfc22bfdc59"
         }
       },
       "historicalEvidence": [
@@ -75,24 +79,24 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 13,
-          "sha256": "961f7aac7dab2a8b0c0495fed3a8b0849dec5c491405f22c514361aa5efefed7"
+          "revision": 14,
+          "sha256": "fcb8b203f1558748d0d876488c08c293efbcfb0df95f18732f8ebdc18ba28f4d"
         },
         "design": {
-          "revision": 5,
-          "sha256": "39f8437f4a7813d6bb084db3540281726283b9b106c218ca9e5c59d511ad4bb1"
+          "revision": 6,
+          "sha256": "2b0cbff0e3fd2adc580907354d347ff42b61e8d94be3d194b1277bfc22bfdc59"
         },
         "dataModel": {
-          "revision": 5,
-          "sha256": "dea950f66f592aea1ceb6679e18e073c8b21535c96fa3f5c57bc79990da52e50"
+          "revision": 6,
+          "sha256": "14de9c1734f3429a01d6b7472909cb2f16479a081f95a421ea5d5e9edb9b143e"
         },
         "backendTooling": {
-          "revision": 4,
-          "sha256": "708b6024283ef1d0ebb28beea4707ed80a23946542777e8a62a5b6d60339c204"
+          "revision": 5,
+          "sha256": "64c2506833383a3853dbe8ab00c35ce852a48ddbdf6c1d131f71dc47116bb967"
         },
         "techSelection": {
-          "revision": 4,
-          "sha256": "4cc54677927a28c782b6bac142db729a14eec1ed92b25f09a0e68b45818f254c"
+          "revision": 5,
+          "sha256": "214d42bfa55cadfe19d727580d6592ad668fa6c7e5cbeee67679886b6a1139ac"
         }
       },
       "evidence": [
@@ -106,20 +110,22 @@
         "changes/snapshot-hours-precision.md",
         "evidence/snapshot-hours-precision-validation.json",
         "changes/developer-assistant-v1.1.md",
+        "changes/requirement-iteration-model.md",
+        "evidence/requirement-iteration-model-validation.json",
         "evidence/developer-assistant-v1.1-validation.json"
       ],
       "outputs": {
         "architecture.md": {
-          "revision": 5,
-          "sha256": "8c7dcead7d35dd19258b30ec1a6f89733c717bbd021dd60b7ef5969e9a7aab9f"
+          "revision": 6,
+          "sha256": "d03ecb1328730ee6d55d7f250102059b7a115f30bf60d20b405e464bcc236caf"
         },
         "api-contracts.md": {
-          "revision": 4,
-          "sha256": "8c1b376550536f0086adc1962b2bc9cda3657229ae7063d95bbf62339e9891c8"
+          "revision": 5,
+          "sha256": "80328cd424068c389b65203d3d3a57d563da6f9a22e812e691096f45b38507d3"
         },
         "data-model.md": {
-          "revision": 5,
-          "sha256": "dea950f66f592aea1ceb6679e18e073c8b21535c96fa3f5c57bc79990da52e50"
+          "revision": 6,
+          "sha256": "14de9c1734f3429a01d6b7472909cb2f16479a081f95a421ea5d5e9edb9b143e"
         }
       },
       "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
@@ -217,6 +223,13 @@
       "decision": "扩大迭代关闭快照两列工时合计精度",
       "evidence": "用户：那就扩大精度",
       "scope": "ISSUE-006；DECIMAL(12,2)，不改变单条规则或统计口径"
+    },
+    {
+      "phase": "architect",
+      "revision": 6,
+      "decision": "项目→迭代→需求→任务：需求可未排期、实现前排入；迭代关闭移出未完成需求与任务；有需求任务迭代必须一致；燃尽仍按任务数；直接修改当前文档",
+      "evidence": "用户：开始按最新的方案进行调整，直接修改原文档即可；此前确认移出到未规划、任务迭代一致、燃尽按任务数",
+      "scope": "SRC-025；spec r14/design r6/architecture r6/API r5/data-model r6/state-review r12；不开发业务功能"
     }
   ],
   "tasks": [],
@@ -271,10 +284,18 @@
       "status": "resolved",
       "evidence": "模型r5/API r4将两列合计扩为DECIMAL(12,2)；设计缺口已修，见changes/snapshot-hours-precision.md",
       "nextAction": "业务实现时验证真实MySQL大合计、两位小数与关闭原子性；当前未做数据库运行验收"
+    },
+    {
+      "id": "ISSUE-007",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "需求与迭代归属已同步spec r14/design r6/architecture r6/API r5/data-model r6/state-review r12，见changes/requirement-iteration-model.md",
+      "nextAction": "实现时验证需求移动与任务创建/迭代关闭并发、Unicode/索引迁移及关闭原子性；当前仅文档修订"
     }
   ],
-  "nextAction": "ISSUE-006设计缺口已修正，两列合计DECIMAL(12,2)；当前业务权限、状态、MySQL并发/迁移、七牛/模型与容量性能仍按原REQ/AC实现验收。 V11-16方案已归档，待按后续开发节奏排期，本轮不启动实施。",
-  "updatedAt": "2026-10-28T18:03:52+08:00",
+  "nextAction": "需求与迭代归属已按SRC-025同步到spec r14/design r6/architecture r6/API r5/data-model r6/state-review r12；当前业务权限、状态、MySQL并发/迁移、七牛/模型与容量性能仍按REQ/AC实现验收。V11-16方案已归档，待按后续开发节奏排期，本轮不启动实施。",
+  "updatedAt": "2026-10-28T18:54:39+08:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -337,6 +358,16 @@
     "change": "changes/snapshot-hours-precision.md",
     "evidence": "evidence/snapshot-hours-precision-validation.json",
     "businessRuntimeVerified": false
+  },
+  "requirementIterationModel": {
+    "status": "completed",
+    "source": "SRC-025",
+    "scope": "Specification, design, architecture, API, logical model and state review only",
+    "change": "changes/requirement-iteration-model.md",
+    "evidence": "evidence/requirement-iteration-model-validation.json",
+    "logicalTableCount": 35,
+    "implementationStarted": false,
+    "runtimeVerified": false
   },
   "roadmapDocumentation": {
     "feature": "V11-16",

@@ -1,9 +1,9 @@
 # AIFlow 数据模型与表结构（v1）
 
-- 修订：data-model r5；对齐 [architecture r5](architecture.md) / [API r4](api-contracts.md)。保留 r11 闭环修正，补齐删除保护/幂等/登录标识，精简重复关联与可选表；共35张逻辑表，仍未生成/执行迁移。本轮扩大迭代关闭快照两列工时合计精度，上版见 [r4](history/data-model-r4.md)。
-- 基线：spec r13（REQ-001～REQ-017、B-01～B-11、AC-001～AC-103）、design r5、tech-selection.md
+- 修订：data-model r6；对齐 [architecture r6](architecture.md) / [API r5](api-contracts.md)。保留 r11 闭环修正、删除保护/幂等/登录标识与快照工时精度；本轮增加需求当前迭代归属、需求范围事件和关闭快照需求口径，共35张逻辑表，仍未生成/执行迁移。上版见 [r5](history/data-model-r5.md)。
+- 基线：spec r14（REQ-001～REQ-017、B-01～B-11、AC-001～AC-105）、design r6、tech-selection.md
 - 数据库：MySQL 8.4 LTS / InnoDB / utf8mb4；ORM：Prisma 6
-- 目标：支撑固定权限、固定状态、迭代关闭快照、工时日上限、七牛稳定引用、AI 请求回查与幂等，不引入 Redis/队列
+- 目标：支撑固定权限、固定状态、需求当前迭代归属、迭代关闭快照、工时日上限、七牛稳定引用、AI 请求回查与幂等，不引入 Redis/队列
 - 说明：本文是逻辑表结构；最终以 `server/prisma/schema.prisma` 与迁移文件为准。未写真实凭据。
 
 ## 1. 通用约定
@@ -60,13 +60,13 @@
 | `projects` | 项目 | 唯一 `(tenant_id,key)`；`status` active/archived；`leader_id`；`version` |
 | `project_members` | 项目成员当前资格 | 唯一 `(project_id,user_id)`；`role` leader/member；`status` active/removed |
 | `project_member_periods` | 项目成员有效区间 | `(tenant_id,project_id,user_id,joined_at)`；`left_at` 为空表示仍在项目；用于历史成员统计 |
-| `requirements` | 需求 | `(tenant_id,project_id,status)`、`(tenant_id,project_id,assignee_id)`；`version` |
+| `requirements` | 需求 | `(tenant_id,project_id,status)`、`(tenant_id,project_id,iteration_id)`、`(tenant_id,project_id,assignee_id)`；`version`；`iteration_id` 可空；`has_close_snapshot` 删除保护 |
 | `requirement_status_history` | 需求状态时间线 | `(tenant_id,requirement_id,created_at)` |
 | `tasks` | 任务 | `(tenant_id,project_id,status)`、`(tenant_id,project_id,iteration_id)`、`(tenant_id,assignee_id,status)`、`(tenant_id,project_id,due_date)`；`version` |
 | `task_status_history` | 任务状态事件 | `(tenant_id,task_id,created_at)`；燃尽/通知依据 |
 | `iterations` | 迭代 | `(tenant_id,project_id,status)`；`version`；一项目最多一进行中由事务保证 |
-| `iteration_close_snapshots` | 迭代关闭快照 | 唯一 `(iteration_id,close_seq)`；JSON 不可变，任务删除保护由 tasks.has_close_snapshot 判断 |
-| `iteration_scope_events` | 迭代范围变化 | `(tenant_id,iteration_id,effective_date)`；新增/移出/结转/重开 |
+| `iteration_close_snapshots` | 迭代关闭快照 | 唯一 `(iteration_id,close_seq)`；JSON 不可变，任务/需求删除保护由各自 has_close_snapshot 判断；含需求/任务计数 |
+| `iteration_scope_events` | 迭代范围变化 | `(tenant_id,iteration_id,effective_date)`；object_type=task/requirement；新增/移出/结转/重开 |
 | `comments` | 需求/任务/迭代/评论附件 | `(tenant_id,document_type,document_id,created_at)`；软删除 |
 | `mentions` | 评论 @ 成员 | 唯一 `(comment_id,mentioned_user_id)`；`(tenant_id,mentioned_user_id)` |
 
@@ -115,7 +115,7 @@
 2. 所有租户业务查询必须带 `tenant_id`；平台管理员查询不含业务表。
 3. `version` 在需求/任务/迭代/工时/项目/租户设置/AI 配置更新时递增；旧版本提交返回 409。
 4. 工时写入在同一事务内锁定 `time_entry_daily_totals(tenant_id,user_id,work_date)`，校验当前租户跨项目日合计；跨租户不汇总。
-5. 关闭时将快照任务集合的 has_close_snapshot 单向置 true、写关闭快照，再移出执行态剩余，全部同事务；标志不能由客户端改/重开清除，快照不回写。删除只需查该标志及现存工时，不扫描快照 JSON。
+5. 关闭时将快照任务/需求集合的 has_close_snapshot 单向置 true、写关闭快照，再移出执行态剩余，全部同事务；标志不能由客户端改/重开清除，快照不回写。删除任务查任务标志及现存工时，删除需求查需求标志，不扫描快照 JSON。
 6. 附件内容只在七牛；Markdown 只保存稳定附件引用（如 `aiflow-attachment:<id>`），不保存七牛签名 URL。
 7. `attachment_references` 有引用时附件不可删除；临时附件超保护期且无引用才进入清理。
 8. AI 请求按 `request_key` 幂等；每次供应商尝试写 `ai_attempts`，月度汇总写 `ai_usage_monthly`；配额在调用前检查，在途可超出。
@@ -349,17 +349,20 @@
 | id | CHAR(36) | PK |
 | tenant_id | CHAR(36) | NOT NULL |
 | project_id | CHAR(36) | NOT NULL，FK projects |
+| iteration_id | CHAR(36) | NULL，FK iterations ON DELETE SET NULL；当前迭代，须同项目 |
 | title | VARCHAR(200) | NOT NULL |
 | description_md | MEDIUMTEXT | NULL；Markdown + 稳定附件引用 |
 | priority | VARCHAR(8) | NOT NULL；P0/P1/P2/P3 |
 | status | VARCHAR(20) | NOT NULL DEFAULT 'draft'；draft/confirmed/in_progress/done/cancelled |
 | assignee_id | CHAR(36) | NULL；须为项目成员 |
+| has_close_snapshot | TINYINT(1) | NOT NULL DEFAULT 0；是否进入过任意关闭快照，只可0→1，删除保护依据 |
 | created_by | CHAR(36) | NOT NULL |
 | version | INT UNSIGNED | NOT NULL DEFAULT 0 |
 | created_at / updated_at | DATETIME(3) | NOT NULL |
 
-索引：`idx_req_project_status(tenant_id,project_id,status)`、`idx_req_project_assignee(tenant_id,project_id,assignee_id)`、`idx_req_project_updated(tenant_id,project_id,updated_at)`。
+索引：`idx_req_project_status(tenant_id,project_id,status)`、`idx_req_project_iteration(tenant_id,project_id,iteration_id)`、`idx_req_project_assignee(tenant_id,project_id,assignee_id)`、`idx_req_project_updated(tenant_id,project_id,updated_at)`。
 FULLTEXT：`ft_req_text(title,description_md)` with ngram；查询必须带 tenant/project 条件。
+规则：需求最多一个当前迭代，可为空（未规划）；进入 in_progress 前必须非空，实现中可因关闭迭代暂时为空；目标迭代须同项目且 planned/active。排入、移出、换迭代在锁项目/需求/涉及任务后事务执行：未完成任务跟随，done/cancelled 任务保留原迭代；终态需求不可直接移动，须先重开；从已完成迭代重开只能到 draft/confirmed，进入 in_progress 须先排期；写范围事件和审计。关闭事务对快照需求集合单向置 has_close_snapshot=1；曾入快照的需求禁止物理删除，使用取消。需求删除先写 requirement removed 范围事件（若有当前迭代），再将 tasks.requirement_id 置空，不删除任务。
 
 ### 5.4 requirement_status_history
 
@@ -407,7 +410,7 @@ FULLTEXT：`ft_req_text(title,description_md)` with ngram；查询必须带 tena
 `idx_tasks_project_updated(tenant_id,project_id,updated_at)`、
 `idx_tasks_requirement(tenant_id,requirement_id)`。
 FULLTEXT：`ft_task_text(title,description_md)` with ngram。
-说明：锁项目/任务后检查 has_close_snapshot=0 且无 time_entries 才可物理删除；有工时由 FK RESTRICT 再兜底。关闭事务对快照集合单向置标志，实际变化时与归属变更合并使 version+1；重开/移出不清标志，不允许 DTO 批量赋值。
+说明：有需求的任务执行态 iteration_id 必须等于 requirements.iteration_id，由需求移动事务同步；需求未排期时二者均为空。已完成/已取消需求下因关闭迭代移出的任务可 iteration_id 为空，作为保留需求关联的历史例外，继续执行须先重开需求。锁项目/任务后检查 has_close_snapshot=0 且无 time_entries 才可物理删除；有工时由 FK RESTRICT 再兜底。关闭事务对快照集合单向置标志，实际变化时与归属变更合并使 version+1；重开/移出不清标志，不允许 DTO 批量赋值。
 
 ### 5.6 task_status_history
 
@@ -461,9 +464,13 @@ FULLTEXT：`ft_task_text(title,description_md)` with ngram。
 | completed_count | INT UNSIGNED | 快照时 completed 数 |
 | cancelled_count | INT UNSIGNED | 快照时 cancelled 数 |
 | remaining_count | INT UNSIGNED | 关闭时被移出的执行态任务数 |
+| requirement_count | INT UNSIGNED | 快照时仍关联的需求数（含终态） |
+| completed_requirement_count | INT UNSIGNED | 快照时 done 需求数 |
+| cancelled_requirement_count | INT UNSIGNED | 快照时 cancelled 需求数 |
+| remaining_requirement_count | INT UNSIGNED | 关闭时被移出的未完成需求数（draft/confirmed/in_progress） |
 | estimate_hours | DECIMAL(12,2) | 快照内有效任务估算合计 |
 | actual_hours | DECIMAL(12,2) | 日期范围内任务累计工时，按明细 id 去重；非执行段独占，不可跨段/迭代相加 |
-| snapshot_json | JSON | 任务清单/状态/估算/实际/范围事件，以及本次执行区段、计划终点、逐日剩余任务曲线；另含 timeBasis=task_work_date_range/dateRange/statsAsOf/nonExclusive=true/timezone；不可变，不只存总数 |
+| snapshot_json | JSON | 需求与任务清单/状态、任务估算/实际/范围事件，以及本次执行区段、计划终点、逐日剩余任务曲线；另含 timeBasis=task_work_date_range/dateRange/statsAsOf/nonExclusive=true/timezone；不可变，不只存总数 |
 | closed_by | CHAR(36) | NOT NULL |
 | closed_at | DATETIME(3) | NOT NULL |
 | created_at | DATETIME(3) | NOT NULL |
@@ -480,15 +487,18 @@ FULLTEXT：`ft_task_text(title,description_md)` with ngram。
 | id | CHAR(36) | PK |
 | tenant_id | CHAR(36) | NOT NULL |
 | iteration_id | CHAR(36) | NOT NULL，FK iterations |
-| task_id | CHAR(36) | NOT NULL；稳定原标识，不建 FK，任务正文删除不置空 |
+| object_type | VARCHAR(16) | NOT NULL；task/requirement |
+| task_id | CHAR(36) | NULL；任务范围事件时必填，稳定原标识，不建 FK，任务正文删除不置空 |
+| requirement_id | CHAR(36) | NULL；需求范围事件时必填，稳定原标识，不建 FK |
 | event_type | VARCHAR(24) | added/removed/carried_over/reopened |
 | effective_date | DATE | 租户日历；范围变化当日生效 |
 | actor_id | CHAR(36) | NOT NULL |
 | metadata | JSON | 原状态、目标迭代、原因等 |
 | created_at | DATETIME(3) | NOT NULL |
 
-索引：`idx_scope_iter_date(tenant_id,iteration_id,effective_date)`、`idx_scope_task(task_id)`。
-说明：燃尽按范围事件解释当天剩余任务数；关闭结转写 carried_over。
+索引：`idx_scope_iter_date(tenant_id,iteration_id,effective_date)`、`idx_scope_task(task_id)`、`idx_scope_requirement(requirement_id)`。
+约束：`object_type=task` 时 task_id 非空且 requirement_id 为空；`object_type=requirement` 时 requirement_id 非空且 task_id 为空（迁移用 CHECK，Prisma 不支持时由服务端校验并在迁移补约束）。
+说明：燃尽只解释 task 事件；需求 added/removed/carried_over 用于需求范围与完成率，需求移动引发的任务移动同时写 task 事件。关闭结转写 carried_over。
 
 ### 6.4 comments
 
@@ -847,7 +857,7 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 | --- | --- | --- |
 | 1 | 可编辑对象更新带 `WHERE id=? AND version=?`，成功后 `version+1` | 0 行返回 409，保留输入并提示取最新 |
 | 2 | 工时写入事务内 `INSERT ... ON DUPLICATE KEY UPDATE` 或 `SELECT ... FOR UPDATE` 锁定 `time_entry_daily_totals`，校验跨项目日合计 | 超上限回滚，返回字段级错误；不产生半条记录 |
-| 3 | 开始/关闭/重开锁同一项目行，再锁定读当前active迭代；关闭同事务置 has_close_snapshot、写快照、移出剩余任务并更新迭代 | 当前已有进行中返回409 ITERATION_ALREADY_ACTIVE；无部分快照 |
+| 3 | 开始/关闭/重开锁同一项目行，再锁定读当前active迭代；关闭同事务置任务/需求 has_close_snapshot、写快照、移出未完成需求及剩余任务并更新迭代 | 当前已有进行中返回409 ITERATION_ALREADY_ACTIVE；无部分快照 |
 | 4 | 多对象事务按 `tenant → project → iteration → task → attachment` 顺序加锁；外部调用不持锁；捕获 MySQL 1213/1205 有限重试 2 次 | 重试耗尽返回 409/503；不重复写状态/通知 |
 | 5 | DB 任务用 `SKIP LOCKED` 领取，写 `run_token + lease_expires_at`；通知/审计与业务同事务，唯一键去重 | 迟到执行不得覆盖新状态；重复触发不重复通知 |
 
@@ -883,6 +893,7 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 | DM-08 任务删除与燃尽历史 | `task_status_history.task_id` 不建 FK/CASCADE；快照 JSON 包含执行区段、计划终点、逐日曲线 |
 | DM-09 任务租约/AI 超期 | jobs 的 run_token/lease_expires_at、请求deadline、attempt前置登记/一次结算；执行过程用 jobId/runToken/attempts 的脱敏结构化日志追溯 |
 | DM-10 附件挂载 vs 内嵌 | `attachment_references.reference_type` 区分 mount/inline；保存/解绑/清理锁同一附件行 |
+| DM-11 需求迭代归属 | `requirements.iteration_id` 可空；移动时未完成任务跟随、终态留原迭代；`iteration_scope_events` 增加 `object_type`/`requirement_id`；关闭快照增加需求计数；`requirements.has_close_snapshot` 仅0→1，曾入快照禁删 |
 
 保留项目成员区间、工时日合计、AI尝试/月汇总及认证窗口；移除可选守卫/执行历史表，模板自定义状态派生、周报仅一条关联，共35张。jobs保留当前状态/次数/最后错误；成功任务默认7天后可清，未解决失败不自动丢弃；过程日志按部署保留策略有限保存，不代替审计。
 

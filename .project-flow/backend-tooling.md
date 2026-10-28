@@ -1,8 +1,8 @@
-# 后端工具评估（spec r12 / design r5）
+# 后端工具评估（spec r14 / design r6）
 
 - 评估日期：2026-10-28
-- 修订：r4；保留通知原子提交、任务恢复、文件识别和 AI 重试边界；SRC-023 同步 NestJS 12/ESM/Vitest 5。框架基础依赖已安装并有最小检查，业务依赖、数据库和云验收尚未完成；见 [版本同步记录](changes/runtime-baseline.md)。
-- 评估输入：spec r12、design r5、tech-selection.md、qiniu-integration.md、ai-prompts.md、state-review.md
+- 修订：r5；保留通知原子提交、任务恢复、文件识别和 AI 重试边界；SRC-025 同步需求迭代归属与范围事件；SRC-023 同步 NestJS 12/ESM/Vitest 5。框架基础依赖已安装并有最小检查，业务依赖、数据库和云验收尚未完成；见 [版本同步记录](changes/runtime-baseline.md)。
+- 评估输入：spec r14、design r6、data-model r6、tech-selection.md、qiniu-integration.md、ai-prompts.md、state-review.md
 - 结论：**不引入 Redis、FastAPI、消息队列、独立搜索引擎或独立 AI 服务**。框架按用户要求更新为 NestJS 12 + 配套 Fastify 5；MySQL 8.4 + Prisma 6 + 七牛 Kodo + Nginx 业务接入选型保留，当前实施见 [初始化记录](changes/framework-bootstrap.md)。
 
 ## 1. 结论摘要
@@ -23,11 +23,11 @@
 | --- | --- | --- |
 | 登录、刷新令牌、邀请、账号恢复 | JWT access 15m + refresh 7d 轮换，refresh/邀请/恢复令牌哈希存 MySQL；Argon2id | 否 |
 | 多租户与权限 | access token 内 tenantId；每次请求/提交重验租户、成员资格、项目权；Prisma 扩展 + 显式条件 | 否 |
-| 项目/需求/任务/迭代 | MySQL 表 + Prisma 事务；固定状态转换表在代码中实现 | 否 |
+| 项目/需求/任务/迭代 | MySQL 表 + Prisma 事务；固定状态转换表在代码中实现；需求带可空当前迭代 | 否 |
 | 保存冲突（B-10） | 每张可编辑表加 `version`，更新 `WHERE version = ?`；冲突返回 409 | 否（schema 设计） |
 | 状态原子/幂等 | MySQL 事务 + 行锁；请求幂等键表 | 否（schema 设计） |
-| 迭代关闭快照 | `IterationCloseSnapshot` 存不可变 JSON + 关键列；当前归属分离 | 否 |
-| 燃尽/范围变化 | `TaskStatusHistory` + 迭代范围事件表；按实际执行区段计算 | 否 |
+| 迭代关闭快照 | `IterationCloseSnapshot` 存不可变 JSON + 关键列（含需求/任务计数）；当前归属分离 | 否 |
+| 燃尽/范围变化 | `TaskStatusHistory` + 迭代范围事件表（object_type=task/requirement）；燃尽只消费 task 事件，需求完成率另算 | 否 |
 | 工时日上限/并发 | `TimeEntryDailyTotal`（租户+成员+日期）行锁，事务内更新；跨项目合计 | 否（schema 设计） |
 | 工时报表/仪表盘 | MySQL 聚合查询 + 组合索引；必要时加项目/成员日汇总表 | 否 |
 | 搜索 | MySQL FULLTEXT ngram + LIKE 兜底；按 tenant/项目权限过滤 | 否；需原生 SQL 迁移与 MySQL ngram 配置 |
@@ -83,7 +83,7 @@
 | `version` 列 | 需求/任务/迭代/工时/AI 配置的保存冲突检测（B-10） |
 | `IdempotencyKey` / `AiRequest` | 周报回查、重复提交、AI 尝试记录与幂等 |
 | `TimeEntryDailyTotal` | 跨项目日上限并发控制和报表加速 |
-| `TaskStatusHistory` + 迭代范围事件 | 燃尽图按实际执行区段计算 |
+| `TaskStatusHistory` + 迭代范围事件 | 燃尽图按实际执行区段计算；需求范围事件只用于需求完成率 |
 | `IterationCloseSnapshot` | 关闭快照不可变，与当前归属分离 |
 | `AttachmentReference` | 文档与附件多引用，保护在用图片 |
 | DB 任务表与执行信息 | 提醒、清理、七牛删除重试、审计清理；状态、执行标识、到期时间、次数与错误必需，执行过程用 jobId/runToken/attemptNo 脱敏结构化日志，v1不建独立执行历史表 |
@@ -139,4 +139,4 @@
 
 ### 本次结构收口
 
-对齐 [data-model r5](data-model.md) 与 [architecture r5](architecture.md)，共35张逻辑表。开始/重开/关闭迭代统一先锁项目行，再锁定当前读 active 状态，不设额外守卫表；关闭快照同事务单向设置 tasks.has_close_snapshot，任务工时FK用RESTRICT。幂等scope用≤40位固定操作码，摘要覆盖真实资源路径/方法/参数/版本；账号规范化见spec B-02。模板自定义状态从可空覆盖派生。成功jobs默认7天清理，未解决failed保留；不扩展任务管理产品。当前只核对文档，真实并发/迁移验收仍待实现。
+对齐 [data-model r6](data-model.md) 与 [architecture r6](architecture.md)，共35张逻辑表。开始/重开/关闭迭代统一先锁项目行，再锁定当前读 active 状态，不设额外守卫表；关闭快照同事务单向设置 tasks/requirements.has_close_snapshot、移出未完成需求及其未完成任务（含已完成/已取消需求下仍未完成的任务），任务工时FK用RESTRICT；曾入快照需求禁止物理删除。需求移动按 project→iteration→requirement→task 顺序加锁，未完成任务跟随，终态需求须先重开；幂等scope用≤40位固定操作码，摘要覆盖真实资源路径/方法/参数/版本；账号规范化见spec B-02。模板自定义状态从可空覆盖派生。成功jobs默认7天清理，未解决failed保留；不扩展任务管理产品。当前只核对文档，真实并发/迁移验收仍待实现。

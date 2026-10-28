@@ -1,6 +1,6 @@
 # AIFlow 技术方案
 
-- 修订：architecture r5，2026-10-28；输入为 spec r13 / design r5、data-model r5 及 backend-tooling r4；上版见 [r4](history/architecture-r4.md)。
+- 修订：architecture r6，2026-10-28；输入为 spec r14 / design r6、data-model r6 及 backend-tooling r5；上版见 [r5](history/architecture-r5.md)。
 - 范围：v1 技术设计与结构修正；SRC-023 同步已初始化的新版本。已存在最小应用与存活探针 OpenAPI；业务模块、数据库迁移、部署和云联调尚未完成。
 - 工作区状态：web/server 已出现 package.json 与工程初始化文件，进度/实际运行证据由 [工程初始化变更](changes/framework-bootstrap.md) 维护；本轮仅核对产品契约，不重跑或接管工程初始化。实际 Git 查询均回溯工作区根，与两独立仓库的目标布局有差异；保留现有文件/暂存区，不擅自拆仓或迁移历史。
 - 权威顺序：业务以 [spec](spec.md) 为准；本方案确定模块和关键机制，[API 契约](api-contracts.md) 确定 HTTP/字段，[数据模型](data-model.md) 确定逻辑持久化；生成 DTO/OpenAPI/Prisma 时必须一并核对，不能用某个技术文档改变产品规则。
@@ -84,15 +84,15 @@ Access/Config/Database 是小型基础 Provider，不是新业务平台；Access
 
 1. **旧内容冲突**：可编辑对象带 version，更新匹配 id/tenant/project/version，成功 version+1；同一事务先验前置权限/归档和状态，失败区分 403/404/409。状态动作不能直接 Patch 任意 status。
 2. **工时日上限**：先按唯一键原子建立日合计行，再锁行；跨项目新增、改日、改成员、删除都与明细同事务。多日按 tenant/user/date 排序锁定，扣旧后检查新值；删除减少总量不因新步长/降低上限被拒。业务总量不跨租户。
-3. **迭代一致性**：开始/重开/关闭都先锁同一 projects 行，再以 SELECT … FOR UPDATE 当前读检查 active 迭代，不能用此前普通 SELECT 的可重复读快照；已有 active 拒绝开始/重开。再锁涉及迭代→按 id 排序任务；关闭写不可变快照并将其中全部任务 has_close_snapshot 置 true，移出执行态剩余、更新迭代、写真实事件/通知同事务。任务重开可清当前归属，但永不清该标记，旧快照不回写。
-4. **短事务与固定顺序**：共享作用域状态行先于对象：tenant/settings/member → project/member → iteration → 按 id 排序的 task → time daily/entry → attachment → request/attempt/通知。不是每次都锁全链，仅锁本次不变量依赖行；多项目升序。纯 DB 事务死锁/锁等待整体回滚后最多重试两次，重验授权和版本；绝不重跑已经发出的模型/七牛请求。
+3. **迭代一致性**：开始/重开/关闭都先锁同一 projects 行，再以 SELECT … FOR UPDATE 当前读检查 active 迭代，不能用此前普通 SELECT 的可重复读快照；已有 active 拒绝开始/重开。再锁涉及迭代→按 id 排序需求→按 id 排序任务；关闭写不可变快照并将其中全部任务/需求 has_close_snapshot 置 true，未完成需求及其未完成任务（含已完成/已取消需求下仍未完成的任务）移出、完成/取消需求与终态任务保留、更新迭代、写真实事件/通知同事务。任务/需求重开可清当前归属，但任务永不清该标记，旧快照不回写。
+4. **短事务与固定顺序**：共享作用域状态行先于对象：tenant/settings/member → project/member → iteration → 按 id 排序的 requirement → task → time daily/entry → attachment → request/attempt/通知。不是每次都锁全链，仅锁本次不变量依赖行；多项目升序。需求移动锁项目/需求/涉及任务并按固定顺序；纯 DB 事务死锁/锁等待整体回滚后最多重试两次，重验授权和版本；绝不重跑已经发出的模型/七牛请求。
 5. **状态和外部执行分开**：通知/审计/幂等完成跟业务同事务；外部调用在事务外。任务用执行标识/到期回收；AI 超期只失败/结算，不能后台续跑。任务至少一次执行、业务幂等，不承诺外部请求恰好一次。
 
 成员撤权、租户停用、归档/恢复和任务分配/上传绑定/AI 最终提交使用相同作用域行锁，避免“提交前查过一次”后被并发绕过。组织启用用 activated_at 是否已赋值恢复 pending/active；组织整体停用不改成员原状态，单独停用/移除会关闭项目有效区间并撤销当前项目资格，恢复不重新打开旧区间。 组织停用/项目归档令作用域全部 temp 附件 deleted；租户/项目成员撤权令该上传人在相应作用域的全部 temp 附件 deleted，与撤权同事务，按附件 id 排序加锁，保留原到期补偿任务。恢复只开放新上传，不重置 deleted。
 
 ### 4.2 历史、统计与搜索
 
-- task_status_history 与 iteration_scope_events 保留稳定 taskId，不随正文删除丢失；排序使用任务版本作为同毫秒的次序依据。范围事件保留进入/移出时状态，燃尽从本段开始时成员/状态基线加每日变化求期末剩余数。理想线基于本段起点到计划结束；过期起步为 0，不生成未来实际点。
+- task_status_history 与 iteration_scope_events 保留稳定 taskId/requirementId，不随正文删除丢失；排序使用任务版本作为同毫秒的次序依据。范围事件按 object_type 区分任务与需求，保留进入/移出时状态；燃尽只消费 task 事件，从本段开始时状态基线加每日变化求期末剩余数，需求完成数/完成率另算。理想线基于本段起点到计划结束；过期起步为 0，不生成未来实际点。
 - 当前迭代 actual_started_at 表示本执行段开始；重开清 actual_ended_at。close_seq 在持有迭代锁后递增，旧段开始/结束和逐日曲线在关闭 JSON 中固定；后续更改计划日期不改旧理想线。
 - 工时明细按 workDate；累计偏差按整个任务去重；取消任务实际保留但与有效执行任务分列。投入参考分母按区间相交的 project_member_periods 或区间有工时的去重成员，不按入离天数折算；离开身份保留，不依赖会清理的审计重建。 迭代工时统一为 B-06“日期范围内任务累计工时”，按唯一 TimeEntry.id 汇总；关闭 JSON 固定 timeBasis=task_work_date_range、dateRange、statsAsOf、nonExclusive=true 及租户时区。重开段或另一迭代可能包含同日同条记录，历史视图不得相加求投入，不标为本段新增工时；项目总量另按唯一明细查询，不增工时归属表。
 - 普通成员仅本人明细及无成员维度的项目/任务聚合；SQL 的 userId/groupBy/导出维度也检查权限，不先把他人明细返回浏览器。周报共享口径对所有发起角色相同，系统算固定数值，模型不能替换。
@@ -102,7 +102,7 @@ Access/Config/Database 是小型基础 Provider，不是新业务平台；Access
 
 跨对象写入检查同 tenant/project；关键关系 FK 约束引用存在，不能把 FK 当作用域授权。nullable 关联先在业务事务解除，不用组合 SET NULL 把非空 tenant/project 一起清空；多态文档引用由保存用例校验。
 
-需求删除解除 task.requirement_id、清自己的评论/引用；锁任务后以 has_close_snapshot 或存在工时拒绝物理删除，time_entries.task_id 的 FK 使用 RESTRICT，工时新增/任务删除共用任务锁。其他任务删除保留最小状态/范围事实；计划迭代仅从未开始且无任务可删。周报仅 weekly_reports.ai_request_id（NOT NULL、UNIQUE、FK RESTRICT）关联请求，通过唯一索引反查 reportId；删除报告保留请求及键，success 无报告时返回 resultUnavailable=true，不能同键再调用。历史作者/操作者 ID 不级联删除，成员离开保存必要显示名，标记已离开。
+需求删除解除 task.requirement_id、清自己的评论/引用；曾进入关闭快照的需求 has_close_snapshot=true 时拒绝物理删除，使用取消。任务锁后以 has_close_snapshot 或存在工时拒绝物理删除，time_entries.task_id 的 FK 使用 RESTRICT，工时新增/任务删除共用任务锁。其他任务删除保留最小状态/范围事实；计划迭代仅从未开始且无任务、无需求可删。需求移动不删除任务，未完成任务同事务跟随、终态任务保留原迭代。周报仅 weekly_reports.ai_request_id（NOT NULL、UNIQUE、FK RESTRICT）关联请求，通过唯一索引反查 reportId；删除报告保留请求及键，success 无报告时返回 resultUnavailable=true，不能同键再调用。历史作者/操作者 ID 不级联删除，成员离开保存必要显示名，标记已离开。
 
 普通短写用 Idempotency-Key 同事务占键、写业务、存成功结果；scope 为不超过 40 字符的固定操作码（如 task.reopen），摘要含方法、含真实资源 ID 的规范路径、规范化 Body 和版本（DELETE 的 version 查询参数也纳入）。同用户/租户/操作/键作用于不同对象或参数返回 409，不能截断 URL；键为 1～64 位可见非空白 ASCII、大小写敏感。重复先授权再回放，无权/已删不返回旧正文。DB 回滚同时回滚占键；不落一个无法恢复的 processing。短写键保留 7 天，过期后只依赖版本与状态保护；AI 请求键随记录保留，不复用。
 
@@ -200,8 +200,8 @@ ADR 为现有产品规则的工程选择；未经用户逐项审阅的新文案�
 | --- | --- | --- |
 | REQ-001 | identity/workspace，API §2/3 | 无组织登录、邀请/恢复/轮换、旧会话撤销 |
 | REQ-002 | workspace，API §4 | 显式成员、归档安全例外、负责人交接 |
-| REQ-003 | work-items，API §5 | 人工状态/取消重开、删除解关联、旧内容冲突 |
-| REQ-004 | work-items，API §5 | 阻塞/终态路径、四列看板、闭迭代重开 |
+| REQ-003 | work-items，API §5 | 人工状态/取消重开、需求排期与移动跟随、删除解关联、旧内容冲突 |
+| REQ-004 | work-items，API §5 | 阻塞/终态路径、四列看板、有需求任务迭代一致、闭迭代重开 |
 | REQ-005 | ai/work-items，API §7 | 2–8 草稿/1–8 确认、源版本、幂等 |
 | REQ-006 | ai/reports，API §7 | 权威数值/共享口径、断线回查、历史不回写 |
 | REQ-007 | insights/ai，API §7 | 规则独立、取消排除、仅手工采纳 |
@@ -211,7 +211,7 @@ ADR 为现有产品规则的工程选择；未经用户逐项审阅的新文案�
 | REQ-011 | workspace，API §3 | 待领取/停用恢复、平台隔离、跨租户拒绝 |
 | REQ-012 | work-items/notifications，API §5/8 | 新增 @、偏好优先、真实事件同事务 |
 | REQ-013 | insights，API §8 | 有权搜索/准确总数、四组及全部任务入口 |
-| REQ-014 | work-items，API §6 | 单 active、范围/状态历史、快照与执行段 |
+| REQ-014 | work-items，API §6 | 单 active、需求与任务范围/状态历史、需求结转、快照与执行段 |
 | REQ-015 | attachments，API §5/10 | 20MB/类型、引用竞争、失权/签名过期/补偿 |
 | REQ-016 | audit/导出，API §8/10 | 平台/租户日志分界、导出维度与公式注入 |
 | REQ-017 | timesheets，API §6 | 日上限/改日期、历史成员、窗口/聚合越权 |
@@ -222,9 +222,13 @@ ADR 为现有产品规则的工程选择；未经用户逐项审阅的新文案�
 
 工程初始化顺序：核实 Git 布局 → 锁定选定主版本可兼容的依赖和 Node/pnpm → 最小入口/质量脚本 → Prisma/原生 SQL 与真实测试库 → Zod/Swagger/Fastify 小验证 → 实际 OpenAPI/客户端生成 → 登录/项目/任务一个纵向用例。Plan 再把本表细化至 AC 和可执行任务；本轮不创建虚假的已运行验证命令或空成功测试。
 
+### 需求与迭代归属
+
+需求当前迭代作为需求表的可空字段，进入实现中前必须非空，实现中可因迭代关闭暂时为空；目标迭代须同项目且 planned/active。需求移动是独立命令，仅未完成需求可移动，锁项目/需求/涉及任务后同事务更新需求、未完成任务和 `iteration_scope_events`；done/cancelled 任务保留原迭代。有需求的任务执行态迭代不单独编辑，创建时从需求派生并以 `TASK_ITERATION_MISMATCH`/`REQUIREMENT_NOT_PLANNED` 拒绝不一致请求；需求当前迭代已完成时拒绝新建任务，须先重开需求。已完成/已取消需求下因关闭迭代移出的未完成任务保留需求关联但无迭代，是执行态迭代一致性的唯一例外，继续执行须先重开需求。迭代关闭先固定需求与任务快照，再移出未完成需求及未完成任务（含已完成/已取消需求下仍未完成的任务）；完成/取消需求与终态任务保留。燃尽仍只消费 task 事件，需求完成数/完成率独立统计。对应 REQ-003/004/014、AC-104/105；真实事务与并发尚未运行验证。
+
 ### 本轮收口用例
 
-除已有并发场景，必须验 AC-031/077/100/101/102/103：双标签同时刷新且组织不同；恢复链接 A/B 替代/消费与改密竞争；旧 pending 邀请与停用/移除/接受竞争；失效上传在恢复后迟到及清理先发生；同日迭代日期累计非独占口径；截止零点/24小时/时区边界。均是后续实际验收要求，不把文档推演标为通过。
+除已有并发场景，必须验 AC-031/077/100/101/102/103/104/105：双标签同时刷新且组织不同；恢复链接 A/B 替代/消费与改密竞争；旧 pending 邀请与停用/移除/接受竞争；失效上传在恢复后迟到及清理先发生；同日迭代日期累计非独占口径；截止零点/24小时/时区边界；需求移动与任务创建/迭代关闭并发；关闭结转与需求重开清空归属。均是后续实际验收要求，不把文档推演标为通过。
 
 ### 快照工时合计精度修正
 

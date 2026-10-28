@@ -1,6 +1,6 @@
 # AIFlow 技术选型确认表
 
-- 修订：tech-selection r4；初始化前见 [技术基线快照](history/tech-selection-before-framework-bootstrap.md)，更早基线见 [历史技术选型](history/tech-selection-before-qiniu.md)
+- 修订：tech-selection r5；同步 spec r14 / design r6 的文档基线引用；初始化前见 [技术基线快照](history/tech-selection-before-framework-bootstrap.md)，更早基线见 [历史技术选型](history/tech-selection-before-qiniu.md)
 - 来源：SRC-004、SRC-006、SRC-010、SRC-013、SRC-014、SRC-017、SRC-018、SRC-019、SRC-023
 - 状态：已确认（2026-10-28）；将写入 architecture.md，并作为 Plan 与验证配置的依据
 - 原则：优先成熟、可维护、少运维；不引入 Redis、消息队列、微服务，除非明确需要
@@ -109,7 +109,7 @@
 - Markdown 编辑器：MDXEditor 3。
 - v1.1：仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15；其余候选移除。
 
-确认日期：2026-10-28。SRC-018 本轮更新 T-12，其他选型保留；实现版本与依赖兼容性在工程初始化时验证。当前架构基于 spec r12 / design r5，不将文档选型等同为真实接入完成。
+确认日期：2026-10-28。SRC-018 本轮更新 T-12，其他选型保留；实现版本与依赖兼容性在工程初始化时验证。当前架构基于 spec r14 / design r6，不将文档选型等同为真实接入完成。
 
 
 ## 7. 本轮接入与 AI 配置约束
@@ -136,7 +136,7 @@
 
 [后端工具评估 r4](backend-tooling.md) 补齐站内通知同事务提交、MySQL 任务执行到期回收、AI 单次尝试/总预算与回查终态、文件分类检测；保留已选技术栈，不全局修改事务隔离级别，不新增 Redis/FastAPI/消息队列。`file-type`、`@nestjs/schedule` 随对应实际用例安装并验证兼容，`csv-stringify` 可选。
 
-[结构评审](data-model-review.md) 的缺口已收口至 [data-model r5](data-model.md)、[architecture r5](architecture.md) 及 [API契约 r4](api-contracts.md)，保持三项 AI 能力与现有首版范围。当前是逻辑设计与契约文档，尚未生成业务 Prisma schema/OpenAPI/迁移或通过真实数据库验证（框架存活探针 OpenAPI 已单独生成）；执行结果见 [结构文档核对](evidence/data-model-refinement-validation.json)。
+[结构评审](data-model-review.md) 的缺口已收口至 [data-model r6](data-model.md)、[architecture r6](architecture.md) 及 [API契约 r5](api-contracts.md)，保持三项 AI 能力与现有首版范围。当前是逻辑设计与契约文档，尚未生成业务 Prisma schema/OpenAPI/迁移或通过真实数据库验证（框架存活探针 OpenAPI 已单独生成）；执行结果见 [结构文档核对](evidence/data-model-refinement-validation.json)。
 
 ## 11. 版本兼容性评估（2026-10-28）
 

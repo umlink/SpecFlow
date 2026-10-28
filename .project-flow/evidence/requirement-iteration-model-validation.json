@@ -1,0 +1,28 @@
+{
+  "change": "changes/requirement-iteration-model.md",
+  "source": "SRC-025",
+  "date": "2026-10-28",
+  "scope": "Documentation only",
+  "checks": {
+    "progressJsonValid": true,
+    "revisions": {
+      "spec": 14,
+      "design": 6,
+      "architecture": 6
+    },
+    "documentHashesMatchProgress": true,
+    "acDefinitions": 101,
+    "acDuplicates": 0,
+    "currentBaselineVersionReferencesUpdated": true,
+    "relativeLinksChecked": true,
+    "gitDiffWhitespaceCheck": "no errors; CRLF conversion warnings only"
+  },
+  "notRun": [
+    "Prisma schema generation and MySQL migration",
+    "API/controller implementation and HTTP acceptance",
+    "Frontend pages or browser interaction acceptance",
+    "Requirement move/task creation/iteration close concurrency",
+    "Database, qiniu or model integration"
+  ],
+  "runtimeVerified": false
+}

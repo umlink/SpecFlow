@@ -1,0 +1,341 @@
+import { createReadStream } from 'node:fs';
+import { open } from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
+import { extname } from 'node:path';
+import { fileTypeFromBuffer } from 'file-type';
+import { openPromise } from 'yauzl';
+import { BusinessError } from '../../common/errors/business-error.js';
+
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+export const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const types: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  xls: 'application/vnd.ms-excel',
+  ppt: 'application/vnd.ms-powerpoint',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  csv: 'text/csv',
+};
+function invalid(): never {
+  throw new BusinessError(400, 'INVALID_FILE_TYPE');
+}
+async function bytes(file: FileHandle, start: number, size: number) {
+  if (start < 0 || size < 0 || size > 256 * 1024) return invalid();
+  const buffer = Buffer.alloc(size);
+  const result = await file.read(buffer, 0, size, start);
+  if (result.bytesRead !== size) return invalid();
+  return buffer;
+}
+function budget(signal: AbortSignal, deadline: number) {
+  signal.throwIfAborted();
+  if (Date.now() > deadline) throw new BusinessError(408, 'FILE_VALIDATION_TIMEOUT');
+}
+
+async function officeZip(path: string, ext: string, signal: AbortSignal, deadline: number) {
+  const main =
+    ext === 'docx'
+      ? 'word/document.xml'
+      : ext === 'xlsx'
+        ? 'xl/workbook.xml'
+        : 'ppt/presentation.xml';
+  const kind =
+    ext === 'docx'
+      ? 'wordprocessingml.document'
+      : ext === 'xlsx'
+        ? 'spreadsheetml.sheet'
+        : 'presentationml.presentation';
+  const archive = await openPromise(path, {
+    lazyEntries: true,
+    autoClose: false,
+    validateEntrySizes: true,
+  });
+  let entries = 0,
+    uncompressed = 0,
+    foundMain = false,
+    foundTypes = false;
+  const names = new Set<string>();
+  try {
+    for await (const entry of archive.eachEntry()) {
+      budget(signal, deadline);
+      uncompressed += entry.uncompressedSize;
+      if (
+        ++entries > 4096 ||
+        uncompressed > 80 * 1024 * 1024 ||
+        (entry.generalPurposeBitFlag & 1) !== 0 ||
+        names.has(entry.fileName)
+      )
+        return invalid();
+      names.add(entry.fileName);
+      if (/vbaProject|\.exe$|\.js$|\.html?$|\.svg$/iu.test(entry.fileName)) return invalid();
+      if (entry.fileName === main && entry.uncompressedSize > 0) foundMain = true;
+      if (entry.fileName !== '[Content_Types].xml') continue;
+      if (entry.uncompressedSize > 256 * 1024) return invalid();
+      const content = await archive.openReadStreamPromise(entry);
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of content) {
+        budget(signal, deadline);
+        if (!Buffer.isBuffer(chunk) || (size += chunk.length) > 256 * 1024) {
+          content.destroy();
+          return invalid();
+        }
+        chunks.push(chunk);
+      }
+      const xml = Buffer.concat(chunks).toString('utf8');
+      if (/<!DOCTYPE|<!ENTITY|macroEnabled/iu.test(xml)) return invalid();
+      // Only inspect bounded package metadata; never extract or inflate the document body.
+      foundTypes =
+        xml.includes('application/vnd.openxmlformats-officedocument.' + kind + '.main+xml') &&
+        xml.includes('/' + main);
+    }
+    if (!foundMain || !foundTypes) return invalid();
+  } finally {
+    archive.close();
+  }
+}
+
+async function oldOffice(
+  file: FileHandle,
+  size: number,
+  ext: string,
+  signal: AbortSignal,
+  deadline: number,
+) {
+  const header = await bytes(file, 0, 512);
+  if (
+    header.subarray(0, 8).toString('hex') !== 'd0cf11e0a1b11ae1' ||
+    header.readUInt16LE(28) !== 0xfffe
+  )
+    return invalid();
+  const sectorSize = 2 ** header.readUInt16LE(30);
+  const version = header.readUInt16LE(26);
+  if (
+    !((version === 3 && sectorSize === 512) || (version === 4 && sectorSize === 4096)) ||
+    size % sectorSize !== 0
+  )
+    return invalid();
+  const sectors = size / sectorSize - 1;
+  const sector = async (id: number) => {
+    budget(signal, deadline);
+    if (id >= sectors) return invalid();
+    return bytes(file, (id + 1) * sectorSize, sectorSize);
+  };
+  const fatCount = header.readUInt32LE(44);
+  const difatCount = header.readUInt32LE(72);
+  if (!fatCount || fatCount > 512 || difatCount > 32) return invalid();
+  const fatIds: number[] = [];
+  for (let i = 0; i < 109; i++) {
+    const id = header.readUInt32LE(76 + i * 4);
+    if (id !== 0xffffffff) fatIds.push(id);
+  }
+  let difat = header.readUInt32LE(68);
+  const seenDifat = new Set<number>();
+  for (let i = 0; i < difatCount; i++) {
+    if (seenDifat.has(difat)) return invalid();
+    seenDifat.add(difat);
+    const data = await sector(difat);
+    for (let p = 0; p < sectorSize - 4; p += 4) {
+      const id = data.readUInt32LE(p);
+      if (id !== 0xffffffff) fatIds.push(id);
+    }
+    difat = data.readUInt32LE(sectorSize - 4);
+  }
+  if (
+    fatIds.length !== fatCount ||
+    new Set(fatIds).size !== fatIds.length ||
+    fatCount * sectorSize > 256 * 1024
+  )
+    return invalid();
+  const fat = Buffer.concat(await Promise.all(fatIds.map(sector)));
+  const next = (id: number) => (id * 4 + 4 <= fat.length ? fat.readUInt32LE(id * 4) : invalid());
+  let directory = header.readUInt32LE(48),
+    count = 0;
+  let main: { start: number; size: number } | undefined,
+    root: { start: number; size: number } | undefined;
+  const seen = new Set<number>();
+  const expected =
+    ext === 'doc'
+      ? ['WordDocument']
+      : ext === 'xls'
+        ? ['Workbook', 'Book']
+        : ['PowerPoint Document'];
+  while (directory !== 0xfffffffe) {
+    if (seen.has(directory) || ++count > 1024) return invalid();
+    seen.add(directory);
+    const data = await sector(directory);
+    for (let p = 0; p < sectorSize; p += 128) {
+      const length = data.readUInt16LE(p + 64);
+      if (length < 2 || length > 64 || length % 2) continue;
+      const name = data.subarray(p, p + length - 2).toString('utf16le');
+      const streamSize = Number(data.readBigUInt64LE(p + 120));
+      if (!Number.isSafeInteger(streamSize) || streamSize > size) return invalid();
+      const stream = { start: data.readUInt32LE(p + 116), size: streamSize };
+      if (data[p + 66] === 5) root = stream;
+      if (data[p + 66] === 2 && expected.includes(name) && streamSize > 0) main = stream;
+    }
+    directory = next(directory);
+  }
+  if (!main || !root) return invalid();
+  const chain = (
+    start: number,
+    length: number,
+    advance: (id: number) => number,
+    maximum: number,
+  ) => {
+    const result: number[] = [],
+      visited = new Set<number>();
+    let id = start;
+    while (id !== 0xfffffffe) {
+      if (id >= maximum || visited.has(id) || result.length >= length) return invalid();
+      visited.add(id);
+      result.push(id);
+      id = advance(id);
+    }
+    if (result.length !== length) return invalid();
+    return result;
+  };
+  let prefix: Buffer;
+  if (main.size >= 4096) {
+    const blocks = chain(main.start, Math.ceil(main.size / sectorSize), next, sectors);
+    const first = blocks[0];
+    if (first === undefined) return invalid();
+    prefix = await sector(first);
+  } else {
+    if (header.readUInt16LE(32) !== 6) return invalid();
+    const miniFatCount = header.readUInt32LE(64);
+    if (!miniFatCount || miniFatCount > 32) return invalid();
+    const miniFatChain = chain(header.readUInt32LE(60), miniFatCount, next, sectors);
+    const miniFat = Buffer.concat(await Promise.all(miniFatChain.map(sector)));
+    const miniNext = (id: number) =>
+      id * 4 + 4 <= miniFat.length ? miniFat.readUInt32LE(id * 4) : invalid();
+    const miniBlocks = chain(
+      main.start,
+      Math.ceil(main.size / 64),
+      miniNext,
+      Math.ceil(root.size / 64),
+    );
+    const rootBlocks = chain(root.start, Math.ceil(root.size / sectorSize), next, sectors);
+    const firstMini = miniBlocks[0];
+    if (firstMini === undefined) return invalid();
+    const rootBlock = rootBlocks[Math.floor((firstMini * 64) / sectorSize)];
+    if (rootBlock === undefined) return invalid();
+    const data = await sector(rootBlock);
+    prefix = data.subarray((firstMini * 64) % sectorSize);
+  }
+  // Distinguish legacy Office streams from a CFB directory whose name was merely forged.
+  if (ext === 'doc' && (prefix.length < 32 || prefix.readUInt16LE(0) !== 0xa5ec)) return invalid();
+  if (
+    ext === 'xls' &&
+    (prefix.length < 8 || ![0x0809, 0x0409, 0x0209, 0x0009].includes(prefix.readUInt16LE(0)))
+  )
+    return invalid();
+  if (ext === 'ppt' && (prefix.length < 8 || prefix.readUInt16LE(2) !== 0x03e8)) return invalid();
+}
+
+async function textFile(path: string, head: Buffer, signal: AbortSignal, deadline: number) {
+  const leading = head
+    .toString('utf8')
+    .replace(/^\uFEFF/u, '')
+    .trimStart();
+  if (/^(?:#!|<\?php|<!doctype\s+html|<html\b|<svg\b|<script\b)/iu.test(leading)) return invalid();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const stream = createReadStream(path, { signal, highWaterMark: 64 * 1024 });
+  try {
+    for await (const chunk of stream) {
+      budget(signal, deadline);
+      if (!Buffer.isBuffer(chunk)) return invalid();
+      const text = decoder.decode(chunk, { stream: true });
+      if (
+        [...text].some((char) => {
+          const code = char.charCodeAt(0);
+          return (code < 32 && ![9, 10, 13].includes(code)) || code === 127;
+        })
+      )
+        return invalid();
+    }
+    decoder.decode();
+  } finally {
+    stream.destroy();
+  }
+}
+
+export async function validateFile(
+  path: string,
+  name: string,
+  declared: string,
+  size: number,
+  signal: AbortSignal,
+): Promise<string> {
+  const ext = extname(name).slice(1).toLowerCase();
+  const mime = types[ext];
+  if (
+    !mime ||
+    !size ||
+    size > MAX_FILE_BYTES ||
+    !name ||
+    name.length > 255 ||
+    [...name].some((char) => char.charCodeAt(0) < 32 || char === '/' || char === '\\')
+  )
+    return invalid();
+  const declaration = declared.split(';')[0]?.trim().toLowerCase();
+  if (
+    declaration !== mime &&
+    declaration !== 'application/octet-stream' &&
+    !(['txt', 'md', 'csv'].includes(ext) && declaration === 'text/plain')
+  )
+    return invalid();
+  const file = await open(path, 'r');
+  const deadline = Date.now() + 5000;
+  try {
+    budget(signal, deadline);
+    const head = await bytes(file, 0, Math.min(size, 8192));
+    if (['docx', 'xlsx', 'pptx'].includes(ext)) await officeZip(path, ext, signal, deadline);
+    else if (['doc', 'xls', 'ppt'].includes(ext))
+      await oldOffice(file, size, ext, signal, deadline);
+    else {
+      const detected = await fileTypeFromBuffer(head);
+      if (['txt', 'md', 'csv'].includes(ext)) {
+        if (detected) return invalid();
+        await textFile(path, head, signal, deadline);
+      } else {
+        if (detected?.mime !== mime) return invalid();
+        const tail = await bytes(file, Math.max(0, size - 1024), Math.min(size, 1024));
+        if (ext === 'pdf' && !/%%EOF\s*$/u.test(tail.toString('latin1'))) return invalid();
+        if ((ext === 'jpg' || ext === 'jpeg') && !tail.subarray(-2).equals(Buffer.from([255, 217])))
+          return invalid();
+        if (
+          ext === 'png' &&
+          (head.length < 24 ||
+            !tail.subarray(-12).equals(Buffer.from('0000000049454e44ae426082', 'hex')))
+        )
+          return invalid();
+        if (ext === 'gif' && tail[tail.length - 1] !== 0x3b) return invalid();
+        if (ext === 'webp' && (head.length < 16 || head.readUInt32LE(4) + 8 !== size))
+          return invalid();
+        if (
+          ext === 'png' &&
+          (head.readUInt32BE(16) * head.readUInt32BE(20) > 40_000_000 ||
+            !head.readUInt32BE(16) ||
+            !head.readUInt32BE(20))
+        )
+          return invalid();
+      }
+    }
+    budget(signal, deadline);
+    return mime;
+  } catch (error) {
+    if (error instanceof BusinessError) throw error;
+    return invalid();
+  } finally {
+    await file.close();
+  }
+}

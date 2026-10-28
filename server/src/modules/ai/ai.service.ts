@@ -1,0 +1,765 @@
+import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
+import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
+import type { AiRequests, AiAttempts } from '@prisma/client';
+import { z } from 'zod';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { requestHash } from '../../common/utils/idempotency.js';
+import { newId } from '../../common/utils/id.js';
+import { todayIn } from '../../common/utils/calendar.js';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { AiRuntime } from '../../infrastructure/ai/ai-runtime.js';
+import { AiProvider, AiProviderError } from '../../infrastructure/ai/ai-provider.js';
+import type { ProviderCall, ProviderResult } from '../../infrastructure/ai/ai-provider.js';
+import { AccessService } from '../access/access.service.js';
+import type { Actor } from '../identity/actor.js';
+import { AiSettingsService } from './ai-settings.service.js';
+import {
+  builtInTemplates,
+  modelInput,
+  readOnlyConstraints,
+  templateVariables,
+} from './templates.js';
+import type { AiFeature } from './templates.js';
+import type { connectionTestSchema } from './dto/ai.dto.js';
+
+export type AiRequestView = {
+  requestId: string;
+  status: 'processing' | 'success' | 'failed' | 'invalid';
+  errorCode?: string;
+  reportId?: string;
+  resultUnavailable?: boolean;
+};
+export type AiGenerateOptions<T> = {
+  feature: AiFeature;
+  projectId: string;
+  key: string;
+  params: Prisma.InputJsonObject;
+  variables: Readonly<Record<string, string>>;
+  outputSchema: z.ZodType<T>;
+  outputInstructions: string;
+  sourceRequirementId?: string;
+  sourceVersion?: number;
+  usesTimeAggregation?: boolean;
+  validateSource?: (tx: Prisma.TransactionClient) => Promise<void>;
+  commit?: (
+    tx: Prisma.TransactionClient,
+    result: T,
+    context: { requestId: string; model: string; providerName: string | null; generatedAt: Date },
+  ) => Promise<void>;
+};
+export type AiGeneration<T> =
+  | ({ replayed: true } & AiRequestView)
+  | { replayed: false; requestId: string; status: 'success'; result: T };
+type FrozenCall = Omit<ProviderCall, 'signal'> & { providerName: string | null };
+type Prepared = { request: AiRequests; attempt: AiAttempts; call: FrozenCall };
+const uint = z.number().int().nonnegative().max(4294967295);
+const usageSchema = z.object({ promptTokens: uint, completionTokens: uint, totalTokens: uint });
+
+@Injectable()
+export class AiService {
+  private readonly logger = new Logger(AiService.name);
+  private active = 0;
+  private readonly activeTenants = new Set<string>();
+  private recovering = false;
+  constructor(
+    private readonly db: PrismaService,
+    private readonly access: AccessService,
+    private readonly settings: AiSettingsService,
+    private readonly runtime: AiRuntime,
+    private readonly provider: AiProvider,
+    private readonly config: ConfigService,
+  ) {}
+
+  private claim(tenantId: string): () => void {
+    if (this.active >= 2 || this.activeTenants.has(tenantId))
+      throw new BusinessError(429, 'RATE_LIMITED');
+    this.active++;
+    this.activeTenants.add(tenantId);
+    return () => {
+      this.active--;
+      this.activeTenants.delete(tenantId);
+    };
+  }
+  private validateKey(key: string) {
+    if (typeof key !== 'string' || !/^[\x21-\x7e]{1,64}$/.test(key))
+      throw new BusinessError(400, 'FIELD_VALIDATION');
+  }
+  private async lockRequest(tx: Prisma.TransactionClient, id: string) {
+    await tx.$queryRaw`SELECT id FROM ai_requests WHERE id=${id} FOR UPDATE`;
+    return tx.aiRequests.findUniqueOrThrow({ where: { id } });
+  }
+  private async existing(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    feature: string,
+    key: string,
+    paramsHash: string,
+    projectId: string | null,
+  ): Promise<AiRequestView | null> {
+    const found = await tx.aiRequests.findUnique({
+      where: {
+        tenantId_userId_feature_requestKey: {
+          tenantId,
+          userId: actor.userId,
+          feature,
+          requestKey: key,
+        },
+      },
+    });
+    if (!found) return null;
+    if (found.projectId !== projectId || requestHash(found.requestParamsJson) !== paramsHash)
+      throw new BusinessError(409, 'IDEMPOTENCY_CONFLICT');
+    return this.view(tx, await this.expire(tx, found));
+  }
+  private async expire(tx: Prisma.TransactionClient, request: AiRequests): Promise<AiRequests> {
+    if (request.status === 'processing' && request.deadlineAt.getTime() <= Date.now()) {
+      await tx.aiRequests.updateMany({
+        where: { id: request.id, status: 'processing', deadlineAt: { lte: new Date() } },
+        data: { status: 'failed', errorCode: 'AI_TIMEOUT', finishedAt: new Date() },
+      });
+      return tx.aiRequests.findUniqueOrThrow({ where: { id: request.id } });
+    }
+    return request;
+  }
+  private async view(tx: Prisma.TransactionClient, row: AiRequests): Promise<AiRequestView> {
+    const status = z.enum(['processing', 'success', 'failed', 'invalid']).parse(row.status);
+    const output: AiRequestView = {
+      requestId: row.id,
+      status,
+      ...(row.errorCode ? { errorCode: row.errorCode } : {}),
+    };
+    if (status === 'success' && row.feature === 'weekly_report') {
+      const report = await tx.weeklyReports.findUnique({
+        where: { aiRequestId: row.id },
+        select: { id: true },
+      });
+      if (report) output.reportId = report.id;
+      else output.resultUnavailable = true;
+    }
+    if (status === 'success' && ['breakdown', 'risk_advice'].includes(row.feature))
+      output.resultUnavailable = true;
+    return output;
+  }
+  async request(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    lookup: { id?: string; key?: string; feature: AiFeature },
+  ): Promise<AiRequestView> {
+    return this.settings.transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      if ((!lookup.id && !lookup.key) || (lookup.id && lookup.key))
+        throw new BusinessError(400, 'FIELD_VALIDATION');
+      const row = await tx.aiRequests.findFirst({
+        where: {
+          ...(lookup.id ? { id: lookup.id } : { requestKey: lookup.key }),
+          tenantId,
+          userId: actor.userId,
+          projectId,
+          feature: lookup.feature,
+        },
+      });
+      if (!row) throw new BusinessError(404, 'NOT_FOUND');
+      return this.view(tx, await this.expire(tx, row));
+    });
+  }
+  private async quota(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    month: string,
+    quota: number,
+  ) {
+    const aggregate = await tx.aiUsageMonthly.aggregate({
+      where: { tenantId, month },
+      _sum: { totalTokens: true },
+    });
+    if ((aggregate._sum.totalTokens ?? 0n) >= BigInt(quota))
+      throw new BusinessError(429, 'AI_QUOTA_EXCEEDED');
+  }
+  private async monthly(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    month: string,
+    feature: string,
+    increments: {
+      callCount?: number;
+      attemptCount?: number;
+      successCount?: number;
+      successfulCallCount?: number;
+      promptTokens?: bigint;
+      completionTokens?: bigint;
+      totalTokens?: bigint;
+      estimatedTokens?: bigint;
+    },
+  ) {
+    const defaults = {
+      callCount: 0,
+      attemptCount: 0,
+      successCount: 0,
+      successfulCallCount: 0,
+      promptTokens: 0n,
+      completionTokens: 0n,
+      totalTokens: 0n,
+      estimatedTokens: 0n,
+    };
+    await tx.aiUsageMonthly.upsert({
+      where: { tenantId_month_feature: { tenantId, month, feature } },
+      create: { tenantId, month, feature, ...defaults, ...increments },
+      update: Object.fromEntries(
+        Object.entries(increments).map(([key, value]) => [key, { increment: value }]),
+      ),
+    });
+  }
+  private async attempt(
+    tx: Prisma.TransactionClient,
+    request: AiRequests,
+    call: FrozenCall,
+    timezone: string,
+    number: number,
+  ): Promise<AiAttempts> {
+    const now = new Date();
+    const usageMonth = todayIn(timezone, now).slice(0, 7);
+    const estimatedInputTokens = Buffer.byteLength(call.system + call.input, 'utf8') + 512;
+    const row = await tx.aiAttempts.create({
+      data: {
+        id: newId(),
+        tenantId: request.tenantId,
+        aiRequestId: request.id,
+        feature: request.feature,
+        usageMonth,
+        usageTimezone: timezone,
+        estimatedInputTokens,
+        outputBudgetTokens: call.maxOutputTokens,
+        providerId: request.providerId,
+        providerLabel: request.feature === 'connection_test' ? 'Connection test' : null,
+        attemptNo: number,
+        status: 'processing',
+        startedAt: now,
+      },
+    });
+    await this.monthly(tx, request.tenantId, usageMonth, request.feature, { attemptCount: 1 });
+    return row;
+  }
+  private async valid(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    request: AiRequests,
+    validateSource?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<string> {
+    if (request.projectId)
+      await this.access.project(actor, request.tenantId, request.projectId, { tx, write: true });
+    else await this.access.tenant(actor, request.tenantId, { tx, manage: true });
+    const settings = await this.settings.lockSettings(tx, request.tenantId);
+    if (request.feature !== 'connection_test') {
+      if (!settings.aiEnabled) throw new BusinessError(409, 'AI_DISABLED');
+      if (request.usesTimeAggregation && !settings.allowTimeAggregationExternal)
+        throw new BusinessError(409, 'AI_TIME_EXTERNAL_DISABLED');
+      const feature = await tx.aiFeatureConfigs.findFirst({
+        where: { id: request.featureConfigId ?? '', tenantId: request.tenantId, enabled: true },
+      });
+      if (!feature) throw new BusinessError(409, 'AI_FEATURE_DISABLED');
+    }
+    if (request.providerId) {
+      const provider = await tx.aiProviders.findFirst({
+        where: {
+          id: request.providerId,
+          tenantId: request.tenantId,
+          ...(request.feature === 'connection_test' ? {} : { enabled: true }),
+        },
+      });
+      if (!provider) throw new BusinessError(409, 'AI_PROVIDER_DISABLED');
+    }
+    if (validateSource) await validateSource(tx);
+    return settings.timezone;
+  }
+  async generate<T>(
+    actor: Actor,
+    tenantId: string,
+    options: AiGenerateOptions<T>,
+  ): Promise<AiGeneration<T>> {
+    this.validateKey(options.key);
+    const allowed = templateVariables[options.feature];
+    if (Object.keys(options.variables).some((key) => !allowed.includes(key)))
+      throw new BusinessError(400, 'AI_INPUT_NOT_ALLOWED');
+    const params = z.record(z.string(), z.json()).parse(options.params);
+    const permittedParams =
+      options.feature === 'breakdown'
+        ? ['projectId', 'sourceRequirementId', 'sourceVersion', 'confirmCompletedRequirement']
+        : options.feature === 'weekly_report'
+          ? ['projectId', 'periodStart', 'periodEnd']
+          : ['projectId', 'riskType', 'subjectId', 'dataAsOf'];
+    if (Object.keys(params).some((key) => !permittedParams.includes(key)))
+      throw new BusinessError(400, 'AI_INPUT_NOT_ALLOWED');
+    const normalizedParams = {
+      ...params,
+      projectId: options.projectId,
+      ...(options.sourceRequirementId ? { sourceRequirementId: options.sourceRequirementId } : {}),
+      ...(options.sourceVersion === undefined ? {} : { sourceVersion: options.sourceVersion }),
+    };
+    const paramsHash = requestHash(normalizedParams);
+    let release: (() => void) | undefined;
+    try {
+      let prepared: Prepared | AiRequestView;
+      try {
+        prepared = await this.settings.transaction(
+          async (tx): Promise<Prepared | AiRequestView> => {
+            await this.access.project(actor, tenantId, options.projectId, { tx, write: true });
+            const replay = await this.existing(
+              tx,
+              actor,
+              tenantId,
+              options.feature,
+              options.key,
+              paramsHash,
+              options.projectId,
+            );
+            if (replay) return replay;
+            const settings = await this.settings.lockSettings(tx, tenantId);
+            if (!settings.aiEnabled) throw new BusinessError(409, 'AI_DISABLED');
+            if (options.usesTimeAggregation && !settings.allowTimeAggregationExternal)
+              throw new BusinessError(409, 'AI_TIME_EXTERNAL_DISABLED');
+            const feature = await tx.aiFeatureConfigs.findUnique({
+              where: { tenantId_feature: { tenantId, feature: options.feature } },
+            });
+            if (!feature?.enabled || !feature.model || !feature.providerId)
+              throw new BusinessError(409, 'AI_FEATURE_DISABLED');
+            const provider = await tx.aiProviders.findFirst({
+              where: { id: feature.providerId, tenantId, enabled: true },
+            });
+            if (!provider) throw new BusinessError(409, 'AI_PROVIDER_DISABLED');
+            const limit = this.runtime.modelLimit(provider.baseUrl, feature.model);
+            const system = readOnlyConstraints + '\n' + options.outputInstructions;
+            const input = modelInput(
+              options.feature,
+              feature.promptTemplate ?? builtInTemplates[options.feature],
+              options.variables,
+            );
+            if (
+              feature.maxOutputTokens > limit.maxOutputTokens ||
+              Buffer.byteLength(system + input, 'utf8') + 512 + feature.maxOutputTokens >
+                limit.contextTokens
+            )
+              throw new BusinessError(400, 'AI_INPUT_TOO_LARGE');
+            if (options.validateSource) await options.validateSource(tx);
+            const requestMonth = todayIn(settings.timezone).slice(0, 7);
+            await this.quota(tx, tenantId, requestMonth, settings.aiMonthlyQuota);
+            const call: FrozenCall = {
+              baseUrl: provider.baseUrl,
+              providerName: provider.name,
+              apiKey: this.runtime.decrypt(provider, tenantId, provider.id),
+              model: feature.model,
+              temperature: feature.temperature?.toNumber() ?? null,
+              maxOutputTokens: feature.maxOutputTokens,
+              timeoutMs: provider.timeoutMs,
+              system,
+              input,
+            };
+            const request = await tx.aiRequests.create({
+              data: {
+                id: newId(),
+                tenantId,
+                userId: actor.userId,
+                projectId: options.projectId,
+                sourceRequirementId: options.sourceRequirementId ?? null,
+                sourceVersion: options.sourceVersion ?? null,
+                feature: options.feature,
+                requestKey: options.key,
+                requestParamsJson: normalizedParams,
+                requestMonth,
+                usesTimeAggregation: options.usesTimeAggregation ?? false,
+                status: 'processing',
+                inputHash: requestHash({ system, input }),
+                providerId: provider.id,
+                featureConfigId: feature.id,
+                model: feature.model,
+                deadlineAt: new Date(Date.now() + provider.timeoutMs * 2 + 5000),
+                startedAt: new Date(),
+              },
+            });
+            release = this.claim(tenantId);
+            await this.monthly(tx, tenantId, requestMonth, options.feature, { callCount: 1 });
+            return {
+              request,
+              call,
+              attempt: await this.attempt(tx, request, call, settings.timezone, 1),
+            };
+          },
+        );
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002')
+          throw error;
+        const replay = await this.settings.transaction(async (tx) => {
+          await this.access.project(actor, tenantId, options.projectId, { tx, write: true });
+          return this.existing(
+            tx,
+            actor,
+            tenantId,
+            options.feature,
+            options.key,
+            paramsHash,
+            options.projectId,
+          );
+        });
+        if (!replay) throw error;
+        return { ...replay, replayed: true };
+      }
+      if (!('request' in prepared)) return { ...prepared, replayed: true };
+      const generated = await this.run(
+        prepared,
+        actor,
+        options.outputSchema,
+        options.validateSource,
+        options.commit,
+      );
+      return {
+        requestId: prepared.request.id,
+        status: 'success',
+        replayed: false,
+        result: generated,
+      };
+    } finally {
+      release?.();
+    }
+  }
+  private async settle(
+    attempt: AiAttempts,
+    result: ProviderResult | null,
+    errorCode: string | null,
+    latencyMs: number,
+    httpStatus: number | null = null,
+  ) {
+    await this.settings.transaction(async (tx) => {
+      await this.lockRequest(tx, attempt.aiRequestId);
+      const usage = result?.usage
+        ? usageSchema.parse(result.usage)
+        : {
+            promptTokens: attempt.estimatedInputTokens,
+            completionTokens: attempt.outputBudgetTokens,
+            totalTokens: attempt.estimatedInputTokens + attempt.outputBudgetTokens,
+          };
+      const changed = await tx.aiAttempts.updateMany({
+        where: { id: attempt.id, status: 'processing', finishedAt: null },
+        data: {
+          status: errorCode ? 'failed' : 'success',
+          finishedAt: new Date(),
+          httpStatus: result?.httpStatus ?? httpStatus,
+          latencyMs,
+          promptTokens: usage.promptTokens,
+          completionTokens: usage.completionTokens,
+          totalTokens: usage.totalTokens,
+          estimatedUsage: !result?.usage,
+          errorCode,
+        },
+      });
+      if (!changed.count) return;
+      await this.monthly(tx, attempt.tenantId, attempt.usageMonth, attempt.feature, {
+        promptTokens: BigInt(usage.promptTokens),
+        completionTokens: BigInt(usage.completionTokens),
+        totalTokens: BigInt(usage.totalTokens),
+        estimatedTokens: result?.usage ? 0n : BigInt(usage.totalTokens),
+        successCount: errorCode ? 0 : 1,
+      });
+    });
+  }
+  private operationError(status: number, code: string, aiRequestId: string) {
+    return new HttpException(
+      { code, aiRequestId, detail: 'The AI operation could not be completed.' },
+      status,
+    );
+  }
+  private async fail(request: AiRequests, code: string, invalid = false) {
+    await this.db.aiRequests.updateMany({
+      where: { id: request.id, status: 'processing' },
+      data: { status: invalid ? 'invalid' : 'failed', errorCode: code, finishedAt: new Date() },
+    });
+  }
+  private async run<T>(
+    prepared: Prepared,
+    actor: Actor,
+    schema: z.ZodType<T>,
+    validateSource?: (tx: Prisma.TransactionClient) => Promise<void>,
+    commit?: AiGenerateOptions<T>['commit'],
+  ): Promise<T> {
+    let attempt = prepared.attempt;
+    for (let number = 1; number <= 2; number++) {
+      const started = Date.now();
+      let result: ProviderResult | null = null;
+      let parsed: T;
+      try {
+        const remaining = prepared.request.deadlineAt.getTime() - Date.now();
+        if (remaining <= 0) throw new AiProviderError('AI_TIMEOUT', false);
+        result = await this.provider.complete({
+          ...prepared.call,
+          timeoutMs: Math.min(prepared.call.timeoutMs, remaining),
+          signal: AbortSignal.timeout(Math.min(prepared.call.timeoutMs, remaining)),
+        });
+        let json: unknown;
+        try {
+          json = JSON.parse(result.content);
+        } catch {
+          throw new AiProviderError('AI_OUTPUT_INVALID', false, 200);
+        }
+        const checked = schema.safeParse(json);
+        if (!checked.success) throw new AiProviderError('AI_OUTPUT_INVALID', false, 200);
+        parsed = checked.data;
+        await this.settle(attempt, result, null, Date.now() - started);
+      } catch (error) {
+        const failure =
+          error instanceof AiProviderError ? error : new AiProviderError('UPSTREAM_ERROR', false);
+        await this.settle(attempt, result, failure.code, Date.now() - started, failure.httpStatus);
+        if (failure.retryable && number < 2 && prepared.request.deadlineAt.getTime() > Date.now()) {
+          try {
+            attempt = await this.settings.transaction(async (tx) => {
+              const timezone = await this.valid(tx, actor, prepared.request, validateSource);
+              const row = await this.lockRequest(tx, prepared.request.id);
+              if (row.status !== 'processing' || row.deadlineAt.getTime() <= Date.now())
+                throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+              return this.attempt(tx, row, prepared.call, timezone, 2);
+            });
+            continue;
+          } catch {
+            await this.fail(prepared.request, 'AI_REQUEST_INVALIDATED', true);
+            throw this.operationError(409, 'AI_REQUEST_INVALIDATED', prepared.request.id);
+          }
+        }
+        await this.fail(prepared.request, failure.code);
+        throw this.operationError(
+          failure.code === 'AI_TIMEOUT' ? 504 : 502,
+          failure.code,
+          prepared.request.id,
+        );
+      }
+      try {
+        if (prepared.request.deadlineAt.getTime() <= Date.now())
+          throw this.operationError(504, 'AI_TIMEOUT', prepared.request.id);
+        await this.settings.transaction(async (tx) => {
+          await this.valid(tx, actor, prepared.request, validateSource);
+          const row = await this.lockRequest(tx, prepared.request.id);
+          if (row.status !== 'processing') throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+          if (row.deadlineAt.getTime() <= Date.now())
+            throw this.operationError(504, 'AI_TIMEOUT', row.id);
+          const generatedAt = new Date();
+          if (commit)
+            await commit(tx, parsed, {
+              requestId: row.id,
+              model: prepared.call.model,
+              providerName: prepared.call.providerName,
+              generatedAt,
+            });
+          const finishedAt = new Date();
+          const committed = await tx.aiRequests.updateMany({
+            where: { id: row.id, status: 'processing', deadlineAt: { gt: finishedAt } },
+            data: { status: 'success', errorCode: null, finishedAt },
+          });
+          if (committed.count !== 1) throw this.operationError(504, 'AI_TIMEOUT', row.id);
+          await this.monthly(tx, row.tenantId, row.requestMonth, row.feature, {
+            successfulCallCount: 1,
+          });
+        });
+        return parsed;
+      } catch (error) {
+        const code =
+          error instanceof HttpException
+            ? z.object({ code: z.string() }).parse(error.getResponse()).code
+            : 'AI_REQUEST_INVALIDATED';
+        await this.fail(prepared.request, code, code !== 'AI_TIMEOUT');
+        if (error instanceof HttpException)
+          throw this.operationError(error.getStatus(), code, prepared.request.id);
+        throw error;
+      }
+    }
+    throw new BusinessError(502, 'UPSTREAM_ERROR');
+  }
+  async connectionTest(
+    actor: Actor,
+    tenantId: string,
+    body: z.infer<typeof connectionTestSchema>,
+    key: string,
+  ) {
+    this.validateKey(key);
+    // Candidate secret is represented only by an irreversible digest, never persisted.
+    const params = {
+      providerId: body.providerId ?? null,
+      version: body.version ?? null,
+      candidateBaseUrl: body.candidateBaseUrl ?? null,
+      candidateKeyHash:
+        body.candidateApiKey === undefined ? null : requestHash(body.candidateApiKey),
+      model: body.model,
+      timeoutSeconds: body.timeoutSeconds,
+    };
+    const paramsHash = requestHash(params);
+    let release: (() => void) | undefined;
+    let prepared: Prepared | AiRequestView;
+    try {
+      try {
+        prepared = await this.settings.transaction(async (tx) => {
+          await this.access.tenant(actor, tenantId, { tx, manage: true });
+          const replay = await this.existing(
+            tx,
+            actor,
+            tenantId,
+            'connection_test',
+            key,
+            paramsHash,
+            null,
+          );
+          if (replay) return replay;
+          const settings = await this.settings.lockSettings(tx, tenantId);
+          let baseUrl = body.candidateBaseUrl ?? '';
+          let apiKey = body.candidateApiKey ?? '';
+          let providerId: string | null = null;
+          let timeoutMs = body.timeoutSeconds * 1000;
+          if (body.providerId) {
+            const provider = await tx.aiProviders.findFirst({
+              where: { id: body.providerId, tenantId },
+            });
+            if (!provider) throw new BusinessError(404, 'NOT_FOUND');
+            if (provider.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+            baseUrl = provider.baseUrl;
+            apiKey = this.runtime.decrypt(provider, tenantId, provider.id);
+            providerId = provider.id;
+            timeoutMs = Math.min(timeoutMs, provider.timeoutMs);
+          }
+          const limit = this.runtime.modelLimit(baseUrl, body.model);
+          const call: FrozenCall = {
+            baseUrl,
+            providerName: 'Connection test',
+            apiKey,
+            model: body.model,
+            temperature: null,
+            maxOutputTokens: Math.min(32, limit.maxOutputTokens),
+            timeoutMs,
+            system:
+              'Return a JSON object with a single boolean field ok set to true. Do not use tools.',
+            input: 'Connection test. Return {"ok":true}.',
+          };
+          if (
+            Buffer.byteLength(call.system + call.input) + 512 + call.maxOutputTokens >
+            limit.contextTokens
+          )
+            throw new BusinessError(400, 'AI_INPUT_TOO_LARGE');
+          const month = todayIn(settings.timezone).slice(0, 7);
+          await this.quota(tx, tenantId, month, settings.aiMonthlyQuota);
+          const request = await tx.aiRequests.create({
+            data: {
+              id: newId(),
+              tenantId,
+              userId: actor.userId,
+              feature: 'connection_test',
+              requestKey: key,
+              requestParamsJson: params,
+              requestMonth: month,
+              status: 'processing',
+              inputHash: requestHash({ system: call.system, input: call.input }),
+              providerId,
+              model: call.model,
+              deadlineAt: new Date(Date.now() + timeoutMs * 2 + 5000),
+              startedAt: new Date(),
+            },
+          });
+          release = this.claim(tenantId);
+          await this.monthly(tx, tenantId, month, 'connection_test', { callCount: 1 });
+          return {
+            request,
+            call,
+            attempt: await this.attempt(tx, request, call, settings.timezone, 1),
+          };
+        });
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002')
+          throw error;
+        const replay = await this.settings.transaction(async (tx) => {
+          await this.access.tenant(actor, tenantId, { tx, manage: true });
+          return this.existing(tx, actor, tenantId, 'connection_test', key, paramsHash, null);
+        });
+        if (!replay) throw error;
+        prepared = replay;
+      }
+      if (!('request' in prepared)) {
+        if (prepared.status === 'failed' || prepared.status === 'invalid')
+          throw this.operationError(
+            prepared.status === 'invalid' ? 409 : prepared.errorCode === 'AI_TIMEOUT' ? 504 : 502,
+            prepared.errorCode ?? 'AI_REQUEST_INVALIDATED',
+            prepared.requestId,
+          );
+        return {
+          requestId: prepared.requestId,
+          status: prepared.status,
+          latencyMs: null,
+          errorCode: prepared.errorCode ?? null,
+        };
+      }
+      const started = Date.now();
+      await this.run(prepared, actor, z.object({ ok: z.literal(true) }));
+      return {
+        requestId: prepared.request.id,
+        status: 'success' as const,
+        latencyMs: Date.now() - started,
+        errorCode: null,
+      };
+    } finally {
+      release?.();
+    }
+  }
+  @Interval(10000)
+  async recoverExpired(): Promise<void> {
+    if (this.config.get<unknown>('NODE_ENV') === 'test' || this.recovering) return;
+    this.recovering = true;
+    try {
+      await this.recover();
+    } catch (error) {
+      this.logger.warn({
+        event: 'ai.recovery.failed',
+        errorType: error instanceof Error ? error.name : 'UnknownError',
+      });
+    } finally {
+      this.recovering = false;
+    }
+  }
+  async recover(limit = 100, tenantId?: string): Promise<number> {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+      throw new BusinessError(400, 'FIELD_VALIDATION');
+    const now = new Date();
+    // Separate active-state indexes avoid rescanning immutable success history.
+    const requests = await this.db.aiRequests.findMany({
+      where: { status: 'processing', deadlineAt: { lte: now }, ...(tenantId ? { tenantId } : {}) },
+      orderBy: { deadlineAt: 'asc' },
+      take: limit,
+      select: { id: true },
+    });
+    const pending = await this.db.aiAttempts.findMany({
+      where: {
+        status: 'processing',
+        finishedAt: null,
+        aiRequestIdRelation: { deadlineAt: { lte: now } },
+        ...(tenantId ? { tenantId } : {}),
+      },
+      orderBy: { startedAt: 'asc' },
+      take: limit,
+      select: { aiRequestId: true },
+    });
+    const ids = [
+      ...new Set([...requests.map((row) => row.id), ...pending.map((row) => row.aiRequestId)]),
+    ].slice(0, limit);
+    for (const id of ids) {
+      await this.settings.transaction(async (tx) => {
+        const row = await this.lockRequest(tx, id);
+        await this.expire(tx, row);
+      });
+      const attempts = await this.db.aiAttempts.findMany({
+        where: { aiRequestId: id, status: 'processing', finishedAt: null },
+      });
+      for (const attempt of attempts)
+        await this.settle(
+          attempt,
+          null,
+          'AI_INTERRUPTED',
+          Math.max(0, Date.now() - attempt.startedAt.getTime()),
+        );
+    }
+    return ids.length;
+  }
+}

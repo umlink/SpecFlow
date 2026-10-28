@@ -1,0 +1,621 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import type { Projects } from '@prisma/client';
+import { z } from 'zod';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
+import type { Actor } from '../identity/actor.js';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { newId } from '../../common/utils/id.js';
+import { calendarDate } from '../../common/utils/calendar.js';
+import { writeAudit } from '../../common/utils/audit.js';
+import { idempotent } from '../../common/utils/idempotency.js';
+import {
+  projectResponseSchema,
+  memberResponseSchema,
+  emptyResultSchema,
+} from './dto/projects.dto.js';
+import type { ProjectCreate, ProjectPatch } from './dto/projects.dto.js';
+
+@Injectable()
+export class ProjectsService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly access: AccessService,
+  ) {}
+
+  private async response(sql: Prisma.TransactionClient, row: Projects) {
+    const leader = await sql.users.findUniqueOrThrow({
+      where: { id: row.leaderId },
+      select: { id: true, displayName: true },
+    });
+    return projectResponseSchema.parse({
+      id: row.id,
+      key: row.key,
+      name: row.name,
+      description: row.description,
+      startDate: row.startDate?.toISOString().slice(0, 10) ?? null,
+      endDate: row.endDate?.toISOString().slice(0, 10) ?? null,
+      status: row.status,
+      leader,
+      version: row.version,
+    });
+  }
+  private dates(start: Date | null, end: Date | null) {
+    if (start && end && end < start)
+      throw new BusinessError(400, 'FIELD_VALIDATION', 'Project end cannot precede start.');
+  }
+  private keyInput(
+    actor: Actor,
+    tenantId: string,
+    scope: string,
+    key: string,
+    path: string,
+    body: unknown,
+    method = 'POST',
+  ) {
+    if (typeof key !== 'string' || !/^[\x21-\x7e]{1,64}$/.test(key))
+      throw new BusinessError(400, 'FIELD_VALIDATION', 'Idempotency-Key is required.');
+    return {
+      userId: actor.userId,
+      tenantId,
+      scope,
+      key,
+      path: '/api/tenants/' + tenantId + path,
+      body,
+      method,
+    };
+  }
+
+  async create(actor: Actor, tenantId: string, input: ProjectCreate, key: string) {
+    try {
+      return await this.db.$transaction(async (tx) => {
+        await this.access.tenant(actor, tenantId, { tx });
+        return idempotent(
+          tx,
+          {
+            ...this.keyInput(actor, tenantId, 'project.create', key, '/projects', input),
+            validateReplay: async (result: z.infer<typeof projectResponseSchema>) => {
+              await this.access.project(actor, tenantId, result.id, { tx });
+            },
+          },
+          projectResponseSchema,
+          async () => {
+            const startDate = input.startDate ? calendarDate(input.startDate) : null,
+              endDate = input.endDate ? calendarDate(input.endDate) : null;
+            this.dates(startDate, endDate);
+            const project = await tx.projects.create({
+              data: {
+                id: newId(),
+                tenantId,
+                key: input.key,
+                name: input.name,
+                description: input.description ?? null,
+                startDate,
+                endDate,
+                leaderId: actor.userId,
+                createdBy: actor.userId,
+              },
+            });
+            await tx.projectMembers.create({
+              data: {
+                id: newId(),
+                tenantId,
+                projectId: project.id,
+                userId: actor.userId,
+                role: 'leader',
+                status: 'active',
+                joinedAt: new Date(),
+              },
+            });
+            await tx.projectMemberPeriods.create({
+              data: {
+                id: newId(),
+                tenantId,
+                projectId: project.id,
+                userId: actor.userId,
+                joinedAt: new Date(),
+              },
+            });
+            await writeAudit(tx, {
+              tenantId,
+              actorUserId: actor.userId,
+              action: 'project.create',
+              objectType: 'project',
+              objectId: project.id,
+            });
+            return this.response(tx, project);
+          },
+        );
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new BusinessError(409, 'STATE_CONFLICT', 'Project key already exists.');
+      throw error;
+    }
+  }
+
+  async list(
+    actor: Actor,
+    tenantId: string,
+    input: { offset: number; limit: number; status: 'active' | 'archived' },
+  ) {
+    return this.db.$transaction(async (tx) => {
+      const scope = await this.access.tenant(actor, tenantId, { tx });
+      const where: Prisma.ProjectsWhereInput = {
+        tenantId,
+        status: input.status,
+        ...(!['owner', 'admin'].includes(scope.member.role)
+          ? { projectMembersByProjectId: { some: { userId: actor.userId, status: 'active' } } }
+          : {}),
+      };
+      const rows = await tx.projects.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: input.offset,
+        take: input.limit,
+      });
+      const leaders = await tx.users.findMany({
+        where: { id: { in: rows.map((row) => row.leaderId) } },
+        select: { id: true, displayName: true },
+      });
+      const items = rows.map((row) =>
+        projectResponseSchema.parse({
+          id: row.id,
+          key: row.key,
+          name: row.name,
+          description: row.description,
+          status: row.status,
+          version: row.version,
+          startDate: row.startDate?.toISOString().slice(0, 10) ?? null,
+          endDate: row.endDate?.toISOString().slice(0, 10) ?? null,
+          leader: leaders.find((user) => user.id === row.leaderId),
+        }),
+      );
+      return {
+        items,
+        total: await tx.projects.count({ where }),
+        offset: input.offset,
+        limit: input.limit,
+      };
+    });
+  }
+
+  async get(actor: Actor, tenantId: string, projectId: string, management = false) {
+    await this.access.project(actor, tenantId, projectId, {
+      manage: management,
+      requireContent: !management,
+    });
+    return this.response(
+      this.db,
+      await this.db.projects.findUniqueOrThrow({ where: { id: projectId, tenantId } }),
+    );
+  }
+
+  async patch(actor: Actor, tenantId: string, projectId: string, input: ProjectPatch) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        manage: true,
+        requireContent: false,
+        write: true,
+        exclusiveProject: true,
+      });
+      const current = await tx.projects.findUniqueOrThrow({ where: { id: projectId, tenantId } });
+      const startDate =
+        input.startDate === undefined
+          ? current.startDate
+          : input.startDate
+            ? calendarDate(input.startDate)
+            : null;
+      const endDate =
+        input.endDate === undefined
+          ? current.endDate
+          : input.endDate
+            ? calendarDate(input.endDate)
+            : null;
+      this.dates(startDate, endDate);
+      if (current.version !== input.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      const updated = await tx.projects.update({
+        where: { id: projectId, version: input.version },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          startDate,
+          endDate,
+          version: { increment: 1 },
+        },
+      });
+      await writeAudit(tx, {
+        tenantId,
+        actorUserId: actor.userId,
+        action: 'project.update',
+        objectType: 'project',
+        objectId: projectId,
+      });
+      return this.response(tx, updated);
+    });
+  }
+
+  async lifecycle(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    version: number,
+    operation: 'archive' | 'restore',
+    key: string,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        manage: true,
+        requireContent: false,
+        exclusiveProject: true,
+      });
+      return idempotent(
+        tx,
+        this.keyInput(
+          actor,
+          tenantId,
+          'project.' + operation,
+          key,
+          '/projects/' + projectId + '/' + operation,
+          { version },
+        ),
+        projectResponseSchema,
+        async () => {
+          const row = await tx.projects.findUniqueOrThrow({ where: { id: projectId, tenantId } });
+          if (row.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+          if (row.status !== (operation === 'archive' ? 'active' : 'archived'))
+            throw new BusinessError(409, 'STATE_CONFLICT');
+          const updated = await tx.projects.update({
+            where: { id: projectId, version },
+            data: {
+              status: operation === 'archive' ? 'archived' : 'active',
+              archivedAt: operation === 'archive' ? new Date() : null,
+              archivedBy: operation === 'archive' ? actor.userId : null,
+              version: { increment: 1 },
+            },
+          });
+          if (operation === 'archive') await this.invalidate(tx, tenantId, projectId);
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'project.' + operation,
+            objectType: 'project',
+            objectId: projectId,
+          });
+          return this.response(tx, updated);
+        },
+      );
+    });
+  }
+
+  private async invalidate(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    projectId: string,
+    userId?: string,
+  ) {
+    const attachments = await tx.attachments.findMany({
+      where: { tenantId, projectId, status: 'temp', ...(userId ? { uploaderId: userId } : {}) },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    for (const row of attachments)
+      await tx.$queryRaw`SELECT id FROM attachments WHERE id=${row.id} FOR UPDATE`;
+    await tx.attachments.updateMany({
+      where: { id: { in: attachments.map((row) => row.id) } },
+      data: { status: 'deleted', deletedAt: new Date() },
+    });
+    await tx.aiRequests.updateMany({
+      where: {
+        tenantId,
+        projectId,
+        ...(userId ? { userId } : {}),
+        OR: [
+          { status: 'processing' },
+          { status: 'success', feature: 'breakdown', confirmedAt: null },
+        ],
+      },
+      data: { status: 'invalid', errorCode: 'SCOPE_INVALIDATED', finishedAt: new Date() },
+    });
+  }
+
+  async members(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    input: { offset: number; limit: number; q?: string },
+    candidates = false,
+  ) {
+    await this.access.project(actor, tenantId, projectId, {
+      manage: !candidates,
+      requireContent: candidates,
+    });
+    const where: Prisma.ProjectMembersWhereInput = {
+      tenantId,
+      projectId,
+      status: 'active',
+      ...(input.q || candidates
+        ? {
+            userIdRelation: {
+              ...(candidates ? { status: 'active' } : {}),
+              ...(input.q ? { displayName: { contains: input.q } } : {}),
+            },
+          }
+        : {}),
+    };
+    const [rows, total] = await this.db.$transaction([
+      this.db.projectMembers.findMany({
+        where,
+        include: { userIdRelation: { select: { displayName: true } } },
+        orderBy: { id: 'asc' },
+        skip: input.offset,
+        take: input.limit,
+      }),
+      this.db.projectMembers.count({ where }),
+    ]);
+    return {
+      items: rows.map((row) =>
+        memberResponseSchema.parse({
+          id: row.id,
+          userId: row.userId,
+          role: row.role,
+          status: row.status,
+          displayName: row.userIdRelation.displayName,
+          joinedAt: row.joinedAt.toISOString(),
+        }),
+      ),
+      total,
+      offset: input.offset,
+      limit: input.limit,
+    };
+  }
+
+  private async targetAccount(tx: Prisma.TransactionClient, actor: Actor, userId: string) {
+    await this.access.account(actor, { tx });
+    const [target] = z
+      .array(z.object({ status: z.string() }))
+      .parse(await tx.$queryRaw`SELECT status FROM users WHERE id=${userId} FOR SHARE`);
+    if (target?.status !== 'active')
+      throw new BusinessError(400, 'FIELD_VALIDATION', 'Target account must be active.');
+  }
+
+  private async target(tx: Prisma.TransactionClient, tenantId: string, userId: string) {
+    const rows = z
+      .array(z.object({ status: z.string() }))
+      .parse(
+        await tx.$queryRaw`SELECT status FROM tenant_members WHERE tenant_id=${tenantId} AND user_id=${userId} FOR SHARE`,
+      );
+    if (rows[0]?.status !== 'active')
+      throw new BusinessError(400, 'FIELD_VALIDATION', 'Target must be an active tenant member.');
+  }
+
+  async addMember(actor: Actor, tenantId: string, projectId: string, userId: string, key: string) {
+    return this.db.$transaction(async (tx) => {
+      await this.targetAccount(tx, actor, userId);
+      await this.access.tenant(actor, tenantId, { tx });
+      await this.target(tx, tenantId, userId);
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        manage: true,
+        requireContent: false,
+        exclusiveProject: true,
+      });
+      return idempotent(
+        tx,
+        this.keyInput(
+          actor,
+          tenantId,
+          'project.member.add',
+          key,
+          '/projects/' + projectId + '/members',
+          { userId },
+        ),
+        memberResponseSchema,
+        async () => {
+          const old = await tx.projectMembers.findUnique({
+            where: { projectId_userId: { projectId, userId } },
+          });
+          if (old?.status === 'active') throw new BusinessError(409, 'ALREADY_MEMBER');
+          const now = new Date();
+          const row = await tx.projectMembers.upsert({
+            where: { projectId_userId: { projectId, userId } },
+            create: {
+              id: newId(),
+              tenantId,
+              projectId,
+              userId,
+              role: 'member',
+              status: 'active',
+              joinedAt: now,
+            },
+            update: { role: 'member', status: 'active', joinedAt: now, removedAt: null },
+          });
+          await tx.projectMemberPeriods.create({
+            data: { id: newId(), tenantId, projectId, userId, joinedAt: now },
+          });
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'project.member.add',
+            objectType: 'project',
+            objectId: projectId,
+            metadata: { userId },
+          });
+          const user = await tx.users.findUniqueOrThrow({
+            where: { id: userId },
+            select: { displayName: true },
+          });
+          return {
+            ...user,
+            id: row.id,
+            userId,
+            role: row.role,
+            status: row.status,
+            joinedAt: row.joinedAt.toISOString(),
+          };
+        },
+      );
+    });
+  }
+
+  async transfer(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    userId: string,
+    version: number,
+    key: string,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.targetAccount(tx, actor, userId);
+      await this.access.tenant(actor, tenantId, { tx });
+      await this.target(tx, tenantId, userId);
+      const scope = await this.access.project(actor, tenantId, projectId, {
+        tx,
+        manage: true,
+        requireContent: false,
+        exclusiveProject: true,
+      });
+      return idempotent(
+        tx,
+        this.keyInput(
+          actor,
+          tenantId,
+          'project.leader.transfer',
+          key,
+          '/projects/' + projectId + '/leader-transfer',
+          { targetUserId: userId, version },
+        ),
+        projectResponseSchema,
+        async () => {
+          if (scope.project.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+          const target = await tx.projectMembers.findUnique({
+            where: { projectId_userId: { projectId, userId } },
+          });
+          if (target?.status !== 'active') throw new BusinessError(400, 'FIELD_VALIDATION');
+          await tx.projectMembers.updateMany({
+            where: { tenantId, projectId, status: 'active', role: 'leader' },
+            data: { role: 'member' },
+          });
+          await tx.projectMembers.update({ where: { id: target.id }, data: { role: 'leader' } });
+          const updated = await tx.projects.update({
+            where: { id: projectId, version },
+            data: { leaderId: userId, version: { increment: 1 } },
+          });
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'project.leader.transfer',
+            objectType: 'project',
+            objectId: projectId,
+          });
+          return this.response(tx, updated);
+        },
+      );
+    });
+  }
+
+  async remove(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    userId: string,
+    confirm: boolean,
+    key: string,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.tenant(actor, tenantId, { tx });
+      const scope = await this.access.project(actor, tenantId, projectId, {
+        tx,
+        manage: true,
+        requireContent: false,
+        exclusiveProject: true,
+      });
+      if (scope.project.leaderId === userId)
+        throw new BusinessError(409, 'STATE_CONFLICT', 'Transfer the project leader first.');
+      return idempotent(
+        tx,
+        this.keyInput(
+          actor,
+          tenantId,
+          'project.member.remove',
+          key,
+          '/projects/' + projectId + '/members/' + userId,
+          { confirmUnassign: confirm },
+          'DELETE',
+        ),
+        emptyResultSchema,
+        async () => {
+          const membership = await tx.projectMembers.findUnique({
+            where: { projectId_userId: { projectId, userId } },
+          });
+          if (!membership || membership.status !== 'active')
+            throw new BusinessError(404, 'NOT_FOUND');
+          const requirements = await tx.requirements.findMany({
+            where: {
+              tenantId,
+              projectId,
+              assigneeId: userId,
+              status: { notIn: ['done', 'cancelled'] },
+            },
+            orderBy: { id: 'asc' },
+            select: { id: true },
+          });
+          const tasks = await tx.tasks.findMany({
+            where: {
+              tenantId,
+              projectId,
+              assigneeId: userId,
+              status: { notIn: ['done', 'cancelled'] },
+            },
+            orderBy: { id: 'asc' },
+            select: { id: true },
+          });
+          if ((requirements.length || tasks.length) && !confirm)
+            throw new BusinessError(
+              409,
+              'STATE_CONFLICT',
+              'Reassign or explicitly confirm unassignment.',
+            );
+          for (const item of requirements)
+            await tx.$queryRaw`SELECT id FROM requirements WHERE id=${item.id} FOR UPDATE`;
+          for (const item of tasks)
+            await tx.$queryRaw`SELECT id FROM tasks WHERE id=${item.id} FOR UPDATE`;
+          await tx.requirements.updateMany({
+            where: { id: { in: requirements.map((row) => row.id) } },
+            data: { assigneeId: null, version: { increment: 1 } },
+          });
+          await tx.tasks.updateMany({
+            where: { id: { in: tasks.map((row) => row.id) } },
+            data: { assigneeId: null, version: { increment: 1 } },
+          });
+          await tx.projectMembers.update({
+            where: { id: membership.id },
+            data: { status: 'removed', removedAt: new Date() },
+          });
+          await tx.projectMemberPeriods.updateMany({
+            where: { tenantId, projectId, userId, leftAt: null },
+            data: { leftAt: new Date() },
+          });
+          await this.invalidate(tx, tenantId, projectId, userId);
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'project.member.remove',
+            objectType: 'project',
+            objectId: projectId,
+            metadata: {
+              userId,
+              unassignedTasks: tasks.length,
+              unassignedRequirements: requirements.length,
+            },
+          });
+          return {};
+        },
+      );
+    });
+  }
+}

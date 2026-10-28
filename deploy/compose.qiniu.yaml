@@ -1,0 +1,11 @@
+x-qiniu: &qiniu
+  QINIU_ACCESS_KEY: ${QINIU_ACCESS_KEY:?set deployment access key}
+  QINIU_SECRET_KEY: ${QINIU_SECRET_KEY:?set deployment secret key}
+  QINIU_BUCKET: ${QINIU_BUCKET:?set private bucket}
+  QINIU_REGION: ${QINIU_REGION:?set bucket region}
+  QINIU_PRIVATE_DOMAIN: ${QINIU_PRIVATE_DOMAIN:?set private HTTPS resource domain}
+services:
+  server1:
+    environment: *qiniu
+  server2:
+    environment: *qiniu

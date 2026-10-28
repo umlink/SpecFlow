@@ -1,67 +1,58 @@
 # AIFlow Server
 
-使用最新 Nest CLI（本次解析为 12.0.11）生成 ESM 工程，采用 NestJS 12.3.2 + 配套 Fastify 5.12.7、TypeScript 6、Vitest 5。沿项目规范使用 ESLint；不启用 CLI 的外部 Observe/部署服务。
+NestJS 12 / Fastify 5 / Prisma 6 / MySQL。TypeScript strict、ESM、Zod 4及Vitest；版本以package.json和锁文件为准。业务接口按模块实现和真实测试，完整交付状态见[后端计划](../.project-flow/backend-plan.md)，不从工程构建通过推导所有验收已通过。
 
-## 启动
+## 本地启动
 
-最低支持 Node 22 LTS；当前锁定 Node 22.23.4、pnpm 10.33.4。
+Node 22 LTS，仓库.nvmrc固定22.23.4；本轮实际工具链为兼容的Node24.22.1/pnpm10.33.4。
 
-```powershell
-nvm use 22.23.4
+```sh
 pnpm install --frozen-lockfile
-Copy-Item .env.example .env
+cp .env.example .env
+# 编辑.env，配置本机数据库及独立随机JWT/CSRF密钥
+pnpm db:generate
+pnpm db:migrate:deploy
 pnpm start:dev
 ```
 
-默认监听 127.0.0.1:3000。运行时配置统一由 ConfigModule 校验。生产构建启动：
+默认127.0.0.1:3000。生产构建使用`pnpm build && pnpm start`；生产要求DATABASE_URL、认证密钥和HTTPS APP_ORIGIN。可选AI/七牛未配置时文本接口仍可运行；空可选Key不要作为生效环境变量。
 
-```powershell
-pnpm build
-pnpm start
+- `/api/health/live`：仅进程；不访问数据库或外部服务。
+- `/api/health/ready`：真实MySQL SELECT 1；数据库不可达503，不探测七牛/模型。
+- 全局认证默认保护业务接口；当前资格在服务端重验。
+- 错误返回Problem Details；CSV使用text/csv流，中途失败终止连接。
+- `TRUST_PROXY_CIDRS=[]`默认不信任转发头；部署仅信任专用Nginx地址，不直接公开server端口。
+
+## 初始化与数据库
+
+```sh
+pnpm db:validate
+pnpm db:check
+pnpm db:migrate:status
+pnpm platform:init
+# 可选：设置DEMO_OWNER_PASSWORD后，显式新增独立演示组织
+pnpm seed:demo
 ```
 
-## 当前接口
+平台初始化/恢复从环境读取凭据，不在启动时覆盖账号。`seed:demo`仅新增固定演示组织`aiflow-demo`，重复执行不重置密码、角色、项目状态或用户编辑内容；与已有身份/标识冲突时失败，不覆盖真实记录。
 
-- GET /api/health/live：仅表示应用进程存活。
-- 未知查询字段返回 400 FIELD_VALIDATION；未实现路由返回 404。
-- 错误使用 application/problem+json，包含 code/requestId；日志不记录查询值或认证头。
-- 已接入 Prisma 6.19.3 与共享 PrismaService；尚无 JWT/业务授权、七牛、AI 或后台任务，也没有数据库 readiness HTTP 接口。
+35表及迁移保留历史，使用`migrate deploy`发布，不对共享环境reset/db push。生产迁移单独使用DDL账号、运行服务使用DML账号。数据库连接池示例每副本10；副本总连接另计迁移和运维余量。当前本机开发/测试连接实际为connection_limit=10、pool_timeout=2、connect_timeout=10；Compose独立配置connect_timeout=3，不能将部署模板视为本机配置已变更。
 
-Zod 4 作为输入/输出 schema，使用 NestJS 12 内置 StandardSchemaValidationPipe、StandardSchemaSerializerInterceptor 以及 Swagger 12 的 standardSchema 支持，不安装仅声明支持 Nest 11 的 nestjs-zod。
+集成测试只允许显式TEST_DATABASE_URL指向`krflow_test`或`krflow_test_*`，测试只清理各自fixture。当前真实测试库为CynosDB MySQL8.0.30，不能代替生产MySQL8.4验证。
 
 ## 验证与契约
 
-```powershell
-pnpm lint
+```sh
 pnpm typecheck
+pnpm lint
 pnpm format:check
 pnpm test
 pnpm test:e2e
+pnpm test:integration
 pnpm build
 pnpm openapi:export
 ```
 
-HTTP 测试使用真实 Nest/Fastify 生命周期与 inject。OpenAPI 3.1 从实际 Controller/schema 导出至 openapi.json；导出不监听端口或访问数据库/云服务。前端需同步快照后生成类型。
+OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前端按导出快照生成类型。真实MySQL与并发、七牛/模型桩、外部真实联调、浏览器和容量测试分别记录。
 
-## 数据库与 Prisma 6
-
-先将连接串配置到本机 `.env` 的 `DATABASE_URL`（Git已忽略），不要提交真实凭据。凭据中的保留字符按URL规则编码；连接池上限通过 `connection_limit` 设置，示例为每副本10。连接加密能力由实例和连接参数决定，不能把Prisma连接成功等同于TLS已启用。
-
-```sh
-pnpm install --frozen-lockfile
-pnpm db:generate
-pnpm db:validate
-pnpm db:check
-pnpm db:migrate:status
-pnpm db:migrate:deploy
-```
-
-`db:check`只读输出库名、版本、字符集和表名，不输出连接串。首次空库应用已提交迁移 `20261028000100_initial_schema`，建立35张表及Prisma迁移记录；没有默认账号或演示数据。已有库先核对迁移来源和备份，不运行reset/db push。后续开发生成新迁移使用 `pnpm db:migrate:dev --name <change>`，须指向可丢弃的开发库及独立shadow库，不能对共享实例其他数据库运行reset。
-
-schema是Prisma类型和结构的来源，ID由业务层按UUIDv7提供。初始迁移另含Prisma不能表达的ngram解析器、列比较规则和CHECK，后续迁移须复核并保留，不覆盖已应用迁移。应用模块按需导入DatabaseModule取得同一PrismaService；懒连接保障OpenAPI导出/进程存活不要求数据库在线，首次业务查询仍必须处理数据库故障。事务默认maxWait=200ms、timeout=5s，批量原子用例可按架构单独配置，不持事务等待外部网络。
-
-本次实测开发库为腾讯云CynosDB MySQL `8.0.30-cynos`，ngram_token_size=2；与文档生产MySQL 8.4基线不同，8.4部署/性能与并发仍待另验。实现及检查结果见 [数据库初始化记录](../.project-flow/changes/database-bootstrap.md)。本机验证使用兼容的Node 24.22.1/pnpm 10.33.4，未改仓库.nvmrc；原指定22.23.4本轮nvm下载未成功。
-
-Testcontainers与seed随业务用例建立；业务开发仍须遵守默认认证和实时授权要求。
-
-开发规范见 [docs/development.md](docs/development.md)，版本以 package.json 和 pnpm-lock.yaml 为准。
+[Compose、HTTPS、备份恢复和退出流程](../deploy/README.md) · [开发规范](docs/development.md)

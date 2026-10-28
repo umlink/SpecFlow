@@ -1,0 +1,568 @@
+import { inlineAttachmentIds } from '../attachments/markdown-references.js';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { newId } from '../../common/utils/id.js';
+import { idempotent } from '../../common/utils/idempotency.js';
+import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
+import { todayIn, calendarDate } from '../../common/utils/calendar.js';
+import { writeAudit } from '../../common/utils/audit.js';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
+import { AttachmentsService } from '../attachments/attachments.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import type { Actor } from '../identity/actor.js';
+import { qualifiedAssignee, openIteration, scopeEvent } from '../work-items/work-item-policy.js';
+import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
+import * as dto from './dto/tasks.dto.js';
+const summarySelect = {
+  requirementId: true,
+  estimateHours: true,
+  dueDate: true,
+  id: true,
+  projectId: true,
+  title: true,
+  priority: true,
+  status: true,
+  assigneeIdRelation: { select: { id: true, displayName: true } },
+  iterationId: true,
+  hasCloseSnapshot: true,
+  version: true,
+  createdByRelation: { select: { id: true, displayName: true } },
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.TasksSelect;
+const detailSelect = {
+  ...summarySelect,
+  descriptionMd: true,
+  blockedReason: true,
+} satisfies Prisma.TasksSelect;
+type Summary = Prisma.TasksGetPayload<{ select: typeof summarySelect }>;
+type Detail = Prisma.TasksGetPayload<{ select: typeof detailSelect }>;
+function summary(row: Summary) {
+  return dto.taskSummary.parse({
+    requirementId: row.requirementId,
+    estimateHours: row.estimateHours?.toFixed(2) ?? null,
+    dueDate: row.dueDate?.toISOString().slice(0, 10) ?? null,
+    id: row.id,
+    projectId: row.projectId,
+    title: row.title,
+    priority: row.priority,
+    status: row.status,
+    assignee: row.assigneeIdRelation,
+    iterationId: row.iterationId,
+    hasCloseSnapshot: row.hasCloseSnapshot,
+    version: row.version,
+    createdBy: row.createdByRelation,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  });
+}
+function detail(row: Detail) {
+  return { ...summary(row), descriptionMd: row.descriptionMd, blockedReason: row.blockedReason };
+}
+@Injectable()
+export class TasksService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly access: AccessService,
+    private readonly attachments: AttachmentsService,
+    private readonly notifications: NotificationsService,
+  ) {}
+  async list(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    query: z.infer<typeof dto.taskQuery>,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      const binding = {
+        tenantId,
+        projectId,
+        resource: 'tasks',
+        requirementId: query.requirementId ?? null,
+        dueFrom: query.dueFrom ?? null,
+        dueTo: query.dueTo ?? null,
+        sort: 'updatedAt_desc_id_desc',
+        status: query.status ?? null,
+        priority: query.priority ?? null,
+        assigneeId: query.assigneeId ?? null,
+        unassigned: query.unassigned ?? false,
+        iterationId: query.iterationId ?? null,
+        unplanned: query.unplanned ?? false,
+      };
+      const cursor = decodeCursor(query.cursor, binding);
+      const where: Prisma.TasksWhereInput = {
+        tenantId,
+        projectId,
+        ...(query.requirementId ? { requirementId: query.requirementId } : {}),
+        ...(query.dueFrom || query.dueTo
+          ? {
+              dueDate: {
+                ...(query.dueFrom ? { gte: calendarDate(query.dueFrom) } : {}),
+                ...(query.dueTo ? { lte: calendarDate(query.dueTo) } : {}),
+              },
+            }
+          : {}),
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.priority ? { priority: query.priority } : {}),
+        ...(query.unassigned
+          ? { assigneeId: null }
+          : query.assigneeId
+            ? { assigneeId: query.assigneeId }
+            : {}),
+        ...(query.unplanned
+          ? { iterationId: null }
+          : query.iterationId
+            ? { iterationId: query.iterationId }
+            : {}),
+      };
+      const position = cursor
+        ? {
+            OR: [{ updatedAt: { lt: cursor.at } }, { updatedAt: cursor.at, id: { lt: cursor.id } }],
+          }
+        : {};
+      const [rows, total] = await Promise.all([
+        tx.tasks.findMany({
+          where: { AND: [where, position] },
+          select: summarySelect,
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          take: query.limit + 1,
+        }),
+        tx.tasks.count({ where }),
+      ]);
+      const items = rows.slice(0, query.limit),
+        last = items.at(-1),
+        hasMore = rows.length > query.limit;
+      return {
+        items: items.map(summary),
+        total,
+        pageInfo: {
+          hasMore,
+          nextCursor:
+            hasMore && last ? encodeCursor({ at: last.updatedAt, id: last.id }, binding) : null,
+        },
+      };
+    });
+  }
+  async responseInTransaction(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+  ) {
+    await this.access.project(actor, tenantId, projectId, { tx });
+    const row = await tx.tasks.findFirst({
+      where: { tenantId, projectId, id },
+      select: detailSelect,
+    });
+    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    return detail(row);
+  }
+  async get(actor: Actor, tenantId: string, projectId: string, id: string) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      const row = await tx.tasks.findFirst({
+        where: { id, tenantId, projectId },
+        select: detailSelect,
+      });
+      if (!row) throw new BusinessError(404, 'NOT_FOUND');
+      return detail(row);
+    });
+  }
+  private async requirement(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    projectId: string,
+    id: string,
+  ) {
+    const [row] = z
+      .array(z.object({ id: z.string(), iterationId: z.string().nullable(), status: z.string() }))
+      .parse(
+        await tx.$queryRaw`SELECT id,iteration_id AS iterationId,status FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR SHARE`,
+      );
+    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    return row;
+  }
+  async create(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    body: dto.TaskCreate,
+    key: string,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      return idempotent(
+        tx,
+        {
+          tenantId,
+          userId: actor.userId,
+          scope: 'task.create',
+          key,
+          method: 'POST',
+          path: `/tenants/${tenantId}/projects/${projectId}/tasks`,
+          body: {
+            ...body,
+            descriptionMd: body.descriptionMd ?? null,
+            assigneeId: body.assigneeId ?? null,
+            requirementId: body.requirementId ?? null,
+            iterationId: body.iterationId ?? null,
+            estimateHours: body.estimateHours ?? null,
+            dueDate: body.dueDate ?? null,
+            confirmCompletedRequirement: body.confirmCompletedRequirement ?? false,
+          },
+          validateReplay: async (result) => {
+            if (
+              !(await tx.tasks.findFirst({
+                where: { tenantId, projectId, id: result.id },
+                select: { id: true },
+              }))
+            )
+              throw new BusinessError(404, 'NOT_FOUND');
+          },
+        },
+        dto.taskResponse,
+        () => this.createInTransaction(tx, actor, tenantId, projectId, body),
+      );
+    });
+  }
+  /** Shared by manual creation and confirmed AI drafts; no external I/O or nested transaction. */
+  async createInTransaction(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    input: dto.TaskCreate,
+  ): Promise<dto.TaskResponse> {
+    const body = dto.taskCreate.parse(input);
+    await this.access.project(actor, tenantId, projectId, { tx, write: true });
+    await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
+    let iterationId = body.iterationId ?? null;
+    // Project scope is already held; lock iteration before requirement to preserve global order.
+    if (body.requirementId) {
+      const [hint] = z
+        .array(z.object({ iterationId: z.string().nullable() }))
+        .parse(
+          await tx.$queryRaw`SELECT iteration_id AS iterationId FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${body.requirementId}`,
+        );
+      if (hint?.iterationId) await openIteration(tx, tenantId, projectId, hint.iterationId);
+      const requirement = await this.requirement(tx, tenantId, projectId, body.requirementId);
+      if (requirement.status === 'cancelled')
+        throw new BusinessError(409, 'STATE_CONFLICT', 'Requirement is cancelled.');
+      if (requirement.status === 'done' && !body.confirmCompletedRequirement)
+        throw new BusinessError(409, 'CONFIRMATION_REQUIRED');
+      if (body.iterationId !== undefined && body.iterationId !== requirement.iterationId)
+        throw new BusinessError(
+          400,
+          requirement.iterationId ? 'TASK_ITERATION_MISMATCH' : 'REQUIREMENT_NOT_PLANNED',
+        );
+      iterationId = requirement.iterationId;
+      await openIteration(tx, tenantId, projectId, iterationId);
+    } else await openIteration(tx, tenantId, projectId, iterationId);
+    const row = await tx.tasks.create({
+      data: {
+        id: newId(),
+        tenantId,
+        projectId,
+        title: body.title,
+        descriptionMd: body.descriptionMd ?? null,
+        priority: body.priority,
+        assigneeId: body.assigneeId ?? null,
+        requirementId: body.requirementId ?? null,
+        iterationId,
+        estimateHours:
+          body.estimateHours === undefined || body.estimateHours === null
+            ? null
+            : new Prisma.Decimal(body.estimateHours),
+        dueDate: body.dueDate ? calendarDate(body.dueDate) : null,
+        createdBy: actor.userId,
+      },
+      select: detailSelect,
+    });
+    const settings = await tx.tenantSettings.findUniqueOrThrow({
+      where: { tenantId },
+      select: { timezone: true },
+    });
+    const effectiveDate = calendarDate(todayIn(settings.timezone));
+    await tx.taskStatusHistory.create({
+      data: {
+        id: newId(),
+        tenantId,
+        projectId,
+        taskId: row.id,
+        taskVersion: 0,
+        fromStatus: null,
+        toStatus: 'todo',
+        actorId: actor.userId,
+        metadata: { effectiveDate: effectiveDate.toISOString().slice(0, 10) },
+      },
+    });
+    if (iterationId) {
+      await scopeEvent(tx, {
+        tenantId,
+        iterationId,
+        objectType: 'task',
+        objectId: row.id,
+        eventType: 'added',
+        actorId: actor.userId,
+        effectiveDate,
+      });
+    }
+    const inlineIds = inlineAttachmentIds(row.descriptionMd ?? '');
+    // A new document has no previous references to reconcile. Keep Markdown
+    // validation, and skip redundant qualification/source queries when empty.
+    if (body.attachments.mountIds.length || inlineIds.length)
+      await this.attachments.syncReferences(
+        tx,
+        actor,
+        { tenantId, projectId, documentType: 'task', documentId: row.id },
+        { mountIds: body.attachments.mountIds, markdown: row.descriptionMd ?? '' },
+      );
+    if (body.assigneeId)
+      await this.notifications.emit(tx, {
+        eventId: 'task.create.' + row.id,
+        tenantId,
+        projectId,
+        type: 'task_assigned',
+        documentType: 'task',
+        documentId: row.id,
+        title: row.title,
+        actorId: actor.userId,
+        recipientIds: [body.assigneeId],
+      });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId: actor.userId,
+      action: 'task.create',
+      objectType: 'task',
+      objectId: row.id,
+    });
+    return detail(row);
+  }
+  async patch(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    body: z.infer<typeof dto.taskPatch>,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      const relations = body.requirementId !== undefined || body.iterationId !== undefined;
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        write: true,
+        exclusiveProject: relations,
+      });
+      await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
+      // Relationship changes protect a parent invariant from the start; ordinary content edits use shared project locks.
+      let targetRequirement: Awaited<ReturnType<TasksService['requirement']>> | null = null;
+      if (relations) {
+        const hint = await tx.tasks.findFirst({
+          where: { tenantId, projectId, id },
+          select: { requirementId: true, iterationId: true },
+        });
+        if (!hint) throw new BusinessError(404, 'NOT_FOUND');
+        const requirementId =
+          body.requirementId === undefined ? hint.requirementId : body.requirementId;
+        if (body.iterationId) await openIteration(tx, tenantId, projectId, body.iterationId);
+        if (requirementId)
+          targetRequirement = await this.requirement(tx, tenantId, projectId, requirementId);
+      }
+      await tx.$queryRaw`SELECT id FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
+      const old = await tx.tasks.findFirst({
+        where: { tenantId, projectId, id },
+        select: { ...detailSelect, assigneeId: true },
+      });
+      if (!old) throw new BusinessError(404, 'NOT_FOUND');
+      if (old.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      const requirementId =
+        body.requirementId === undefined ? old.requirementId : body.requirementId;
+      let iterationId = body.iterationId === undefined ? old.iterationId : body.iterationId;
+      const changedRequirement = requirementId !== old.requirementId;
+      if (
+        ['done', 'cancelled'].includes(old.status) &&
+        (changedRequirement || iterationId !== old.iterationId)
+      )
+        throw new BusinessError(409, 'STATE_CONFLICT');
+      if (targetRequirement) {
+        if (changedRequirement) {
+          if (targetRequirement.status === 'cancelled')
+            throw new BusinessError(409, 'STATE_CONFLICT');
+          if (targetRequirement.status === 'done' && !body.confirmCompletedRequirement)
+            throw new BusinessError(409, 'CONFIRMATION_REQUIRED');
+          if (targetRequirement.iterationId !== old.iterationId)
+            throw new BusinessError(
+              400,
+              targetRequirement.iterationId ? 'TASK_ITERATION_MISMATCH' : 'REQUIREMENT_NOT_PLANNED',
+            );
+          await openIteration(tx, tenantId, projectId, targetRequirement.iterationId);
+        }
+        if (body.iterationId !== undefined && body.iterationId !== old.iterationId)
+          throw new BusinessError(400, 'TASK_ITERATION_MISMATCH');
+        iterationId = old.iterationId;
+      }
+      if (!targetRequirement && iterationId !== old.iterationId)
+        await openIteration(tx, tenantId, projectId, iterationId);
+      const row = await tx.tasks.update({
+        where: { id, version: body.version },
+        data: {
+          ...(body.title === undefined ? {} : { title: body.title }),
+          ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
+          ...(body.priority === undefined ? {} : { priority: body.priority }),
+          ...(body.assigneeId === undefined ? {} : { assigneeId: body.assigneeId }),
+          ...(body.estimateHours === undefined
+            ? {}
+            : {
+                estimateHours:
+                  body.estimateHours === null ? null : new Prisma.Decimal(body.estimateHours),
+              }),
+          ...(body.dueDate === undefined
+            ? {}
+            : { dueDate: body.dueDate ? calendarDate(body.dueDate) : null }),
+          requirementId,
+          iterationId,
+          version: { increment: 1 },
+        },
+        select: detailSelect,
+      });
+      if (iterationId !== old.iterationId) {
+        const settings = await tx.tenantSettings.findUniqueOrThrow({
+            where: { tenantId },
+            select: { timezone: true },
+          }),
+          effectiveDate = calendarDate(todayIn(settings.timezone));
+        if (old.iterationId)
+          await scopeEvent(tx, {
+            tenantId,
+            iterationId: old.iterationId,
+            objectType: 'task',
+            objectId: id,
+            eventType: 'removed',
+            actorId: actor.userId,
+            effectiveDate,
+          });
+        if (iterationId)
+          await scopeEvent(tx, {
+            tenantId,
+            iterationId,
+            objectType: 'task',
+            objectId: id,
+            eventType: 'added',
+            actorId: actor.userId,
+            effectiveDate,
+          });
+      }
+      if (body.attachments || body.descriptionMd !== undefined) {
+        const mountIds =
+          body.attachments?.mountIds ??
+          (
+            await tx.attachmentReferences.findMany({
+              where: {
+                tenantId,
+                projectId,
+                documentType: 'task',
+                documentId: id,
+                referenceType: 'mount',
+              },
+              select: { attachmentId: true },
+            })
+          ).map((ref) => ref.attachmentId);
+        await this.attachments.syncReferences(
+          tx,
+          actor,
+          { tenantId, projectId, documentType: 'task', documentId: id },
+          { mountIds, markdown: row.descriptionMd ?? '' },
+        );
+      }
+      if (body.assigneeId !== undefined && old.assigneeId !== body.assigneeId)
+        await this.notifications.emit(tx, {
+          eventId: `task.assignment.${id}.${row.version}`,
+          tenantId,
+          projectId,
+          type: 'task_assigned',
+          documentType: 'task',
+          documentId: id,
+          title: row.title,
+          actorId: actor.userId,
+          recipientIds: [old.assigneeId, body.assigneeId].filter((id): id is string => id !== null),
+        });
+      await writeAudit(tx, {
+        tenantId,
+        actorUserId: actor.userId,
+        action: 'task.update',
+        objectType: 'task',
+        objectId: id,
+      });
+      return detail(row);
+    });
+  }
+  async history(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    query: z.infer<typeof historyQuery>,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      if (
+        !(await tx.tasks.findFirst({
+          where: { tenantId, projectId, id },
+          select: { id: true },
+        }))
+      )
+        throw new BusinessError(404, 'NOT_FOUND');
+      const binding = {
+          tenantId,
+          projectId,
+          id,
+          resource: 'task-history',
+          sort: 'createdAt_desc_id_desc',
+        },
+        cursor = decodeCursor(query.cursor, binding),
+        where = { tenantId, taskId: id };
+      const position = cursor
+        ? {
+            OR: [{ createdAt: { lt: cursor.at } }, { createdAt: cursor.at, id: { lt: cursor.id } }],
+          }
+        : {};
+      const [rows, total] = await Promise.all([
+        tx.taskStatusHistory.findMany({
+          where: { AND: [where, position] },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: query.limit + 1,
+          select: {
+            id: true,
+            fromStatus: true,
+            toStatus: true,
+            actorIdRelation: { select: { id: true, displayName: true } },
+            createdAt: true,
+          },
+        }),
+        tx.taskStatusHistory.count({ where }),
+      ]);
+      const items = rows.slice(0, query.limit),
+        last = items.at(-1),
+        hasMore = rows.length > query.limit;
+      return historyResponse.parse({
+        items: items.map((row) => ({
+          id: row.id,
+          fromStatus: row.fromStatus,
+          toStatus: row.toStatus,
+          actor: row.actorIdRelation,
+          createdAt: row.createdAt.toISOString(),
+        })),
+        total,
+        pageInfo: {
+          hasMore,
+          nextCursor:
+            hasMore && last ? encodeCursor({ at: last.createdAt, id: last.id }, binding) : null,
+        },
+      });
+    });
+  }
+}

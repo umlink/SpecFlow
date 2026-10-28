@@ -1,0 +1,232 @@
+import { Injectable } from '@nestjs/common';
+import { Readable } from 'node:stream';
+import { finished } from 'node:stream/promises';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { calendarDate } from '../../common/utils/calendar.js';
+import { runHeavyQuery } from '../../common/utils/query-budget.js';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
+import type { Actor } from '../identity/actor.js';
+import { taskExportQuery, requirementExportQuery, timeExportQuery } from './dto/exports.dto.js';
+import { csvRow, csvChunks } from './csv.js';
+type TaskQuery = z.infer<typeof taskExportQuery>;
+type RequirementQuery = z.infer<typeof requirementExportQuery>;
+type TimeQuery = z.infer<typeof timeExportQuery>;
+export type ExportInput =
+  | { kind: 'tasks'; query: TaskQuery }
+  | { kind: 'requirements'; query: RequirementQuery }
+  | { kind: 'time-entries'; query: TimeQuery };
+type Row = { id: string; cells: (string | number | null)[] };
+const workRow = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.string(),
+  priority: z.string(),
+  assigneeId: z.string().nullable(),
+  displayName: z.string().nullable(),
+  iterationId: z.string().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+const decimal = z
+  .union([z.string(), z.number(), z.instanceof(Prisma.Decimal)])
+  .transform((value) => new Prisma.Decimal(value));
+const taskRow = workRow.extend({
+  requirementId: z.string().nullable(),
+  estimate: decimal.nullable(),
+  dueDate: z.date().nullable(),
+});
+const timeRow = z.object({
+  id: z.string(),
+  taskId: z.string().nullable(),
+  userId: z.string(),
+  displayName: z.string(),
+  workDate: z.date(),
+  hours: decimal,
+  note: z.string().nullable(),
+});
+@Injectable()
+export class ExportsService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly access: AccessService,
+  ) {}
+  private fields(q: TaskQuery | RequirementQuery): Prisma.Sql {
+    return Prisma.sql`${q.status ? Prisma.sql`AND x.status=${q.status}` : Prisma.empty} ${q.priority ? Prisma.sql`AND x.priority=${q.priority}` : Prisma.empty} ${q.unassigned ? Prisma.sql`AND x.assignee_id IS NULL` : q.assigneeId ? Prisma.sql`AND x.assignee_id=${q.assigneeId}` : Prisma.empty} ${q.unplanned ? Prisma.sql`AND x.iteration_id IS NULL` : q.iterationId ? Prisma.sql`AND x.iteration_id=${q.iterationId}` : Prisma.empty}`;
+  }
+  private async batch(
+    actor: Actor,
+    tid: string,
+    pid: string,
+    input: ExportInput,
+    after: string | null,
+    createdBefore: Date,
+  ): Promise<Row[]> {
+    const { kind, query: q } = input;
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tid, pid, {
+        tx,
+        ...(kind === 'time-entries' ? { manage: true } : {}),
+      });
+      const common = Prisma.sql`x.tenant_id=${tid} AND x.project_id=${pid} AND x.created_at<=${createdBefore} ${after ? Prisma.sql`AND x.id>${after}` : Prisma.empty}`;
+      if (kind === 'time-entries') {
+        const query = q;
+        if (query.startDate > query.endDate) throw new BusinessError(400, 'FIELD_VALIDATION');
+        const rows = z
+          .array(timeRow)
+          .parse(
+            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ x.id,x.task_id AS taskId,x.user_id AS userId,u.display_name AS displayName,x.work_date AS workDate,x.hours,x.note FROM time_entries x INNER JOIN users u ON u.id=x.user_id WHERE ${common} AND x.work_date>=${calendarDate(query.startDate)} AND x.work_date<=${calendarDate(query.endDate)} ${query.taskId ? Prisma.sql`AND x.task_id=${query.taskId}` : Prisma.empty} ${query.userId ? Prisma.sql`AND x.user_id=${query.userId}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
+          );
+        return rows.map((row) => ({
+          id: row.id,
+          cells: [
+            row.id,
+            pid,
+            row.taskId,
+            row.userId,
+            row.displayName,
+            row.workDate.toISOString().slice(0, 10),
+            row.hours.toFixed(2),
+            row.note,
+          ],
+        }));
+      }
+      const query = q;
+      const filters = this.fields(query),
+        select = Prisma.sql`x.id,x.title,x.status,x.priority,x.assignee_id AS assigneeId,u.display_name AS displayName,x.iteration_id AS iterationId,x.created_at AS createdAt,x.updated_at AS updatedAt`;
+      if (kind === 'tasks') {
+        const t = q;
+        const rows = z
+          .array(taskRow)
+          .parse(
+            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select},x.requirement_id AS requirementId,x.estimate_hours AS estimate,x.due_date AS dueDate FROM tasks x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ${t.requirementId ? Prisma.sql`AND x.requirement_id=${t.requirementId}` : Prisma.empty} ${t.dueFrom ? Prisma.sql`AND x.due_date>=${calendarDate(t.dueFrom)}` : Prisma.empty} ${t.dueTo ? Prisma.sql`AND x.due_date<=${calendarDate(t.dueTo)}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
+          );
+        return rows.map((row) => ({
+          id: row.id,
+          cells: [
+            row.id,
+            pid,
+            row.title,
+            row.status,
+            row.priority,
+            row.assigneeId,
+            row.displayName,
+            row.iterationId,
+            row.requirementId,
+            row.estimate === null ? null : row.estimate.toFixed(2),
+            row.dueDate?.toISOString().slice(0, 10) ?? null,
+            row.createdAt.toISOString(),
+            row.updatedAt.toISOString(),
+          ],
+        }));
+      }
+      const rows = z
+        .array(workRow)
+        .parse(
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select} FROM requirements x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ORDER BY x.id LIMIT ${query.limit}`,
+        );
+      return rows.map((row) => ({
+        id: row.id,
+        cells: [
+          row.id,
+          pid,
+          row.title,
+          row.status,
+          row.priority,
+          row.assigneeId,
+          row.displayName,
+          row.iterationId,
+          row.createdAt.toISOString(),
+          row.updatedAt.toISOString(),
+        ],
+      }));
+    });
+  }
+  async open(actor: Actor, tid: string, pid: string, input: ExportInput): Promise<Readable> {
+    const { kind, query: q } = input;
+    await this.access.project(actor, tid, pid, {
+      ...(kind === 'time-entries' ? { manage: true } : {}),
+    });
+    let resolveReady: (stream: Readable) => void = () => {},
+      rejectReady: (error: unknown) => void = () => {};
+    const ready = new Promise<Readable>((resolve, reject) => {
+      resolveReady = resolve;
+      rejectReady = reject;
+    });
+    let stream: Readable | undefined,
+      inFlight: Promise<Row[]> | null = null;
+    void runHeavyQuery(tid, async () => {
+      const createdBefore = new Date();
+      inFlight = this.batch(actor, tid, pid, input, null, createdBefore);
+      const first = await inFlight;
+      const header =
+        kind === 'tasks'
+          ? [
+              'id',
+              'projectId',
+              'title',
+              'status',
+              'priority',
+              'assigneeId',
+              'assigneeName',
+              'iterationId',
+              'requirementId',
+              'estimateHours',
+              'dueDate',
+              'createdAt',
+              'updatedAt',
+            ]
+          : kind === 'requirements'
+            ? [
+                'id',
+                'projectId',
+                'title',
+                'status',
+                'priority',
+                'assigneeId',
+                'assigneeName',
+                'iterationId',
+                'createdAt',
+                'updatedAt',
+              ]
+            : ['id', 'projectId', 'taskId', 'userId', 'displayName', 'workDate', 'hours', 'note'];
+      const batch = (after: string) => {
+        inFlight = this.batch(actor, tid, pid, input, after, createdBefore);
+        return inFlight;
+      };
+      async function* generate() {
+        yield '\uFEFF' + csvRow(header);
+        let rows = first;
+        while (rows.length) {
+          for (const row of rows) {
+            if (stream?.destroyed) return;
+            yield csvRow(row.cells);
+          }
+          if (rows.length < q.limit) return;
+          const last = rows.at(-1);
+          if (!last) return;
+          rows = await batch(last.id);
+        }
+      }
+      stream = Readable.from(csvChunks(generate()), {
+        objectMode: false,
+        highWaterMark: 16 * 1024,
+      });
+      resolveReady(stream);
+      try {
+        await finished(stream);
+      } catch {
+        /* Fastify aborts the response; never append a JSON error after CSV bytes. */
+      }
+      // A disconnect can close the stream during an awaited DB read. Keep admission
+      // until that actual query settles; no transaction waits for a slow consumer.
+      if (inFlight !== null) await inFlight.catch(() => undefined);
+    }).catch((error: unknown) => {
+      if (stream) stream.destroy(error instanceof Error ? error : new Error('Export failed'));
+      rejectReady(error);
+    });
+    return ready;
+  }
+}

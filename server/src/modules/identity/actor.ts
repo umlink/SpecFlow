@@ -1,0 +1,26 @@
+import { createParamDecorator } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
+import { BusinessError } from '../../common/errors/business-error.js';
+
+export interface Actor {
+  userId: string;
+  sessionId: string;
+  tokenVersion: number;
+  tenantId: string | null;
+  platformRole: string; // From current DB state, never an old JWT role.
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    actor?: Actor;
+  }
+}
+
+export const CurrentActor = createParamDecorator(
+  (_value: unknown, context: ExecutionContext): Actor => {
+    const actor = context.switchToHttp().getRequest<FastifyRequest>().actor;
+    if (!actor) throw new BusinessError(401, 'AUTH_REQUIRED');
+    return actor;
+  },
+);

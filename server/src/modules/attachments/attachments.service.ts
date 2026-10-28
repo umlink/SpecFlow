@@ -1,0 +1,677 @@
+import { Injectable } from '@nestjs/common';
+import type { OnModuleInit } from '@nestjs/common';
+import type { Multipart } from '@fastify/multipart';
+import { Prisma } from '@prisma/client';
+import type { Attachments } from '@prisma/client';
+import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, rm, readdir, lstat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { z } from 'zod';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { newId } from '../../common/utils/id.js';
+import { writeAudit } from '../../common/utils/audit.js';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { StorageProvider } from '../../infrastructure/storage/storage.provider.js';
+import { AccessService } from '../access/access.service.js';
+import type { Actor } from '../identity/actor.js';
+import { jobHandler } from '../jobs/job-handler.js';
+import { JobsScheduler } from '../jobs/jobs.scheduler.js';
+import {
+  attachmentDocument,
+  documentTable,
+  hasLiveReference,
+  requireDocumentEdit,
+} from './attachment-document.js';
+import type { AttachmentDocument } from './attachment-document.js';
+import { referenceInputSchema } from './dto/attachments.dto.js';
+import { inlineAttachmentIds } from './markdown-references.js';
+import { IMAGE_MIMES, MAX_FILE_BYTES, validateFile } from './file-validation.js';
+
+const TEMP_LIFETIME = 24 * 60 * 60 * 1000;
+const TEMP_PREFIX = 'krflow-upload-';
+const jobPayload = z.object({ attachmentId: z.uuidv7() }).strict();
+const lockedAttachmentSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  uploaderId: z.string(),
+  storageKey: z.string(),
+  originalName: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.bigint(),
+  sha256: z.string().nullable(),
+  status: z.string(),
+  uploadCompletedAt: z.date().nullable(),
+  expiresAt: z.date().nullable(),
+  activatedAt: z.date().nullable(),
+  deletedAt: z.date().nullable(),
+  cleanedAt: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
+const refSchema = z.object({ id: z.string(), attachmentId: z.string(), referenceType: z.string() });
+type Sql = Prisma.TransactionClient;
+
+@Injectable()
+export class AttachmentsService implements OnModuleInit {
+  private uploads = 0;
+  private reads = 0;
+  private readonly tenantUploads = new Map<string, number>();
+  private readonly tenantReads = new Map<string, number>();
+
+  constructor(
+    private readonly db: PrismaService,
+    private readonly access: AccessService,
+    private readonly storage: StorageProvider,
+    private readonly scheduler: JobsScheduler,
+  ) {}
+
+  async onModuleInit() {
+    const handlers = this.handlers();
+    this.scheduler.register('attachment_temp_cleanup', handlers.attachment_temp_cleanup);
+    this.scheduler.register('attachment_delete_retry', handlers.attachment_delete_retry);
+    // Only stale, application-owned receive spools, never shared storage or business files.
+    for (const entry of await readdir(tmpdir(), { withFileTypes: true })) {
+      if (!entry.isDirectory() || !entry.name.startsWith(TEMP_PREFIX)) continue;
+      const path = join(tmpdir(), entry.name);
+      try {
+        if ((await lstat(path)).mtimeMs < Date.now() - 3600_000)
+          await rm(path, { recursive: true, force: true });
+      } catch {
+        /* Another instance may have removed the same abandoned spool. */
+      }
+    }
+  }
+
+  private available() {
+    if (!this.storage.configured()) throw new BusinessError(503, 'STORAGE_NOT_CONFIGURED');
+  }
+  private slot(kind: 'upload' | 'read', tenantId: string) {
+    const map = kind === 'upload' ? this.tenantUploads : this.tenantReads;
+    const current = kind === 'upload' ? this.uploads : this.reads;
+    if (
+      current >= (kind === 'upload' ? 2 : 4) ||
+      (map.get(tenantId) ?? 0) >= (kind === 'upload' ? 1 : 2)
+    )
+      throw new BusinessError(429, 'FILE_CAPACITY_EXCEEDED');
+    if (kind === 'upload') this.uploads++;
+    else this.reads++;
+    map.set(tenantId, (map.get(tenantId) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (kind === 'upload') this.uploads--;
+      else this.reads--;
+      const count = (map.get(tenantId) ?? 1) - 1;
+      if (count) map.set(tenantId, count);
+      else map.delete(tenantId);
+    };
+  }
+
+  private view(row: Attachments) {
+    return {
+      id: row.id,
+      originalName: row.originalName,
+      mimeType: row.mimeType,
+      sizeBytes: Number(row.sizeBytes),
+      uploaderId: row.uploaderId,
+      status: row.status,
+      expiresAt: row.status === 'temp' ? (row.expiresAt?.toISOString() ?? null) : null,
+      createdAt: row.createdAt.toISOString(),
+      contentPath: `/api/tenants/${row.tenantId}/projects/${row.projectId}/attachments/${row.id}/content`,
+      stableReference: 'aiflow-attachment:' + row.id,
+    };
+  }
+
+  private async locked(tx: Sql, tenantId: string, projectId: string, id: string) {
+    // Read the data with the lock, not a later Prisma snapshot read under REPEATABLE READ.
+    const [row] = z.array(lockedAttachmentSchema).parse(
+      await tx.$queryRaw`
+      SELECT id,tenant_id AS tenantId,project_id AS projectId,uploader_id AS uploaderId,
+      storage_key AS storageKey,original_name AS originalName,mime_type AS mimeType,size_bytes AS sizeBytes,
+      sha256,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
+      deleted_at AS deletedAt,cleaned_at AS cleanedAt,created_at AS createdAt,updated_at AS updatedAt
+      FROM attachments WHERE id=${id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`,
+    );
+    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    return row;
+  }
+
+  private currentRefs(tx: Sql, doc: AttachmentDocument) {
+    return tx.$queryRaw`SELECT id,attachment_id AS attachmentId,reference_type AS referenceType FROM attachment_references
+      WHERE tenant_id=${doc.tenantId} AND project_id=${doc.projectId} AND document_type=${doc.documentType} AND document_id=${doc.documentId} FOR SHARE`.then(
+      (rows) => z.array(refSchema).parse(rows),
+    );
+  }
+
+  private async referenced(tx: Sql, id: string) {
+    const rows = await tx.$queryRaw<
+      unknown[]
+    >`SELECT id FROM attachment_references WHERE attachment_id=${id} LIMIT 1 FOR SHARE`;
+    return rows.length > 0;
+  }
+
+  private async queueDelete(tx: Sql, id: string) {
+    // A late cloud completion must reopen even an already-succeeded/running delete. The old
+    // worker then loses its runToken CAS; the new attempt deletes the same immutable Key.
+    await tx.jobs.upsert({
+      where: { dedupeKey: 'attachment.delete.' + id },
+      create: {
+        id: newId(),
+        type: 'attachment_delete_retry',
+        payloadJson: { attachmentId: id },
+        status: 'pending',
+        runAt: new Date(),
+        dedupeKey: 'attachment.delete.' + id,
+      },
+      update: {
+        status: 'pending',
+        runAt: new Date(),
+        attempts: 0,
+        runToken: null,
+        lockedBy: null,
+        lockedAt: null,
+        leaseExpiresAt: null,
+        lastError: null,
+      },
+    });
+  }
+
+  private async invalidate(id: string, tenantId: string, projectId: string) {
+    await this.db.$transaction(async (tx) => {
+      const row = await this.locked(tx, tenantId, projectId, id);
+      if (row.status === 'active') return;
+      await tx.attachments.update({
+        where: { id },
+        data: { status: 'deleted', deletedAt: row.deletedAt ?? new Date(), cleanedAt: null },
+      });
+      await this.queueDelete(tx, id);
+    });
+  }
+
+  async upload(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    parts: AsyncIterableIterator<Multipart>,
+    requestSignal: AbortSignal,
+  ) {
+    await this.access.project(actor, tenantId, projectId, { write: true });
+    this.available();
+    const release = this.slot('upload', tenantId);
+    const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(30_000)]);
+    let directory: string | undefined, intentId: string | undefined;
+    try {
+      directory = await mkdtemp(join(tmpdir(), TEMP_PREFIX));
+      const path = join(directory, 'payload');
+      let name: string | undefined,
+        declaration: string | undefined,
+        size = 0;
+      const hash = createHash('sha256');
+      for await (const part of parts) {
+        signal.throwIfAborted();
+        if (part.type !== 'file' || part.fieldname !== 'file' || name !== undefined) {
+          if (part.type === 'file') part.file.destroy();
+          throw new BusinessError(400, 'INVALID_MULTIPART');
+        }
+        name = part.filename;
+        declaration = part.mimetype;
+        const meter = new Transform({
+          transform(chunk: unknown, _encoding, callback) {
+            if (!Buffer.isBuffer(chunk))
+              return callback(new BusinessError(400, 'INVALID_MULTIPART'));
+            size += chunk.length;
+            if (size > MAX_FILE_BYTES) return callback(new BusinessError(413, 'FILE_TOO_LARGE'));
+            hash.update(chunk);
+            callback(null, chunk);
+          },
+        });
+        await pipeline(part.file, meter, createWriteStream(path, { flags: 'wx', mode: 0o600 }), {
+          signal,
+        });
+        if (part.file.truncated) throw new BusinessError(413, 'FILE_TOO_LARGE');
+      }
+      if (name === undefined || declaration === undefined)
+        throw new BusinessError(400, 'INVALID_MULTIPART');
+      const mime = await validateFile(path, name, declaration, size, signal);
+      const id = newId();
+      const expiresAt = new Date(Date.now() + TEMP_LIFETIME);
+      const storageKey = `tenants/${tenantId}/projects/${projectId}/${id}/${newId()}`;
+      await this.db.$transaction(async (tx) => {
+        await this.access.project(actor, tenantId, projectId, { tx, write: true });
+        await tx.attachments.create({
+          data: {
+            id,
+            tenantId,
+            projectId,
+            uploaderId: actor.userId,
+            storageKey,
+            originalName: name,
+            mimeType: mime,
+            sizeBytes: size,
+            sha256: hash.digest('hex'),
+            expiresAt,
+          },
+        });
+        await tx.jobs.create({
+          data: {
+            id: newId(),
+            type: 'attachment_temp_cleanup',
+            payloadJson: { attachmentId: id },
+            status: 'pending',
+            runAt: expiresAt,
+            dedupeKey: 'attachment.temp.' + id,
+          },
+        });
+      });
+      intentId = id;
+      await this.storage.upload(storageKey, path, mime, signal);
+      try {
+        return await this.db.$transaction(async (tx) => {
+          await this.access.project(actor, tenantId, projectId, { tx, write: true });
+          const row = await this.locked(tx, tenantId, projectId, id);
+          if (
+            row.status !== 'temp' ||
+            row.uploadCompletedAt ||
+            !row.expiresAt ||
+            row.expiresAt <= new Date()
+          )
+            throw new BusinessError(409, 'UPLOAD_INVALIDATED');
+          const completed = await tx.attachments.updateMany({
+            where: { id, status: 'temp', uploadCompletedAt: null },
+            data: { uploadCompletedAt: new Date() },
+          });
+          if (completed.count !== 1) throw new BusinessError(409, 'UPLOAD_INVALIDATED');
+          const result = await tx.attachments.findUniqueOrThrow({ where: { id } });
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'attachment.upload',
+            objectType: 'attachment',
+            objectId: id,
+          });
+          return this.view(result);
+        });
+      } catch (error) {
+        // Archive/revoke/disable win even if immediately undone before the SDK settles.
+        if (error instanceof BusinessError) throw new BusinessError(409, 'UPLOAD_INVALIDATED');
+        throw error;
+      }
+    } catch (error) {
+      if (intentId) {
+        try {
+          await this.invalidate(intentId, tenantId, projectId);
+        } catch {
+          /* Original durable expiry intent survives a database outage. */
+        }
+      }
+      if (error instanceof BusinessError) throw error;
+      if (signal.aborted) throw new BusinessError(408, 'UPLOAD_ABORTED');
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        typeof error.code === 'string' &&
+        error.code.startsWith('FST_')
+      )
+        throw new BusinessError(error.code.includes('TOO_LARGE') ? 413 : 400, 'INVALID_MULTIPART');
+      throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
+    } finally {
+      try {
+        if (directory) await rm(directory, { recursive: true, force: true });
+      } finally {
+        release();
+      }
+    }
+  }
+
+  async list(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    query: Pick<AttachmentDocument, 'documentType' | 'documentId'>,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      await attachmentDocument(tx, { tenantId, projectId, ...query });
+      const refs = await tx.attachmentReferences.findMany({
+        where: {
+          tenantId,
+          projectId,
+          ...query,
+          attachmentIdRelation: { status: 'active', uploadCompletedAt: { not: null } },
+        },
+        include: { attachmentIdRelation: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: 201,
+      });
+      return {
+        items: refs.map((ref) => ({
+          ...this.view(ref.attachmentIdRelation),
+          referenceId: ref.id,
+          referenceType: ref.referenceType,
+        })),
+      };
+    });
+  }
+
+  private async readable(actor: Actor, tenantId: string, projectId: string, id: string) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      const row = await tx.attachments.findFirst({
+        where: { id, tenantId, projectId, uploadCompletedAt: { not: null } },
+      });
+      if (!row || row.status === 'deleted') throw new BusinessError(404, 'NOT_FOUND');
+      if (row.status === 'temp') {
+        if (row.uploaderId !== actor.userId || !row.expiresAt || row.expiresAt <= new Date())
+          throw new BusinessError(404, 'NOT_FOUND');
+      } else if (row.status !== 'active' || !(await hasLiveReference(tx, tenantId, projectId, id)))
+        throw new BusinessError(404, 'NOT_FOUND');
+      return row;
+    });
+  }
+
+  async content(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    requestSignal: AbortSignal,
+  ) {
+    const row = await this.readable(actor, tenantId, projectId, id);
+    this.available();
+    const release = this.slot('read', tenantId);
+    try {
+      const stream = await this.storage.read(row.storageKey, requestSignal);
+      stream.once('close', release);
+      stream.once('end', release);
+      stream.once('error', release);
+      try {
+        await this.readable(actor, tenantId, projectId, id);
+      } catch (error) {
+        stream.destroy();
+        throw error;
+      }
+      if (stream.destroyed) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
+      return {
+        stream,
+        mimeType: row.mimeType,
+        originalName: row.originalName,
+        size: Number(row.sizeBytes),
+      };
+    } catch (error) {
+      release();
+      if (error instanceof BusinessError) throw error;
+      throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
+    }
+  }
+
+  async delete(actor: Actor, tenantId: string, projectId: string, id: string) {
+    await this.db.$transaction(async (tx) => {
+      const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      const row = await this.locked(tx, tenantId, projectId, id);
+      const manager =
+        ['owner', 'admin'].includes(scope.member.role) ||
+        (scope.project.leaderId === actor.userId && scope.projectMember?.role === 'leader');
+      if (row.uploaderId !== actor.userId && !manager) throw new BusinessError(403, 'FORBIDDEN');
+      if (row.status === 'deleted') return;
+      if (await this.referenced(tx, id)) throw new BusinessError(409, 'ATTACHMENT_IN_USE');
+      await tx.attachments.update({
+        where: { id },
+        data: { status: 'deleted', deletedAt: new Date() },
+      });
+      await this.queueDelete(tx, id);
+      await writeAudit(tx, {
+        tenantId,
+        actorUserId: actor.userId,
+        action: 'attachment.delete',
+        objectType: 'attachment',
+        objectId: id,
+      });
+    });
+  }
+
+  private async orphan(tx: Sql, id: string) {
+    if (await this.referenced(tx, id)) return;
+    await tx.attachments.updateMany({
+      where: { id, status: { not: 'deleted' } },
+      data: { status: 'deleted', deletedAt: new Date() },
+    });
+    await this.queueDelete(tx, id);
+  }
+
+  /** Caller locks/authorizes the real source document first. No external I/O occurs here. */
+  async syncReferences(
+    tx: Sql,
+    actor: Actor,
+    document: AttachmentDocument,
+    input: { mountIds: readonly string[]; markdown: string },
+  ): Promise<void> {
+    const parsed = referenceInputSchema.parse(input);
+    const scope = await this.access.project(actor, document.tenantId, document.projectId, {
+      tx,
+      write: true,
+    });
+    const source = await attachmentDocument(tx, document, true);
+    requireDocumentEdit(actor, document, source, scope);
+    const inline = new Set(inlineAttachmentIds(parsed.markdown));
+    const mounts = new Set(parsed.mountIds);
+    const refs = await this.currentRefs(tx, document);
+    const ids = [...new Set([...inline, ...mounts, ...refs.map((r) => r.attachmentId)])].sort();
+    for (const id of ids) {
+      const row = await this.locked(tx, document.tenantId, document.projectId, id);
+      if (!inline.has(id) && !mounts.has(id)) continue;
+      if (!row.uploadCompletedAt || row.status === 'deleted')
+        throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
+      if (
+        row.status === 'temp' &&
+        (row.uploaderId !== actor.userId || !row.expiresAt || row.expiresAt <= new Date())
+      )
+        throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
+      if (
+        row.status === 'active' &&
+        !(await hasLiveReference(tx, document.tenantId, document.projectId, id))
+      )
+        throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
+      if (inline.has(id) && !IMAGE_MIMES.has(row.mimeType))
+        throw new BusinessError(400, 'INLINE_IMAGE_REQUIRED');
+    }
+    for (const ref of refs)
+      if (!(ref.referenceType === 'inline' ? inline : mounts).has(ref.attachmentId))
+        await tx.attachmentReferences.delete({ where: { id: ref.id } });
+    for (const [kind, wanted] of [
+      ['mount', mounts],
+      ['inline', inline],
+    ] as const)
+      for (const id of wanted) {
+        if (!refs.some((ref) => ref.attachmentId === id && ref.referenceType === kind))
+          await tx.attachmentReferences.create({
+            data: {
+              id: newId(),
+              ...document,
+              attachmentId: id,
+              referenceType: kind,
+              createdBy: actor.userId,
+            },
+          });
+        await tx.attachments.update({
+          where: { id },
+          data: { status: 'active', activatedAt: new Date(), expiresAt: null },
+        });
+      }
+    for (const id of ids) if (!mounts.has(id) && !inline.has(id)) await this.orphan(tx, id);
+  }
+
+  /** Source deletion permission and source row locks belong to the calling document service. */
+  async removeDocumentReferences(
+    tx: Sql,
+    actor: Actor,
+    document: AttachmentDocument,
+  ): Promise<void> {
+    await this.access.project(actor, document.tenantId, document.projectId, { tx, write: true });
+    await attachmentDocument(tx, document);
+    const refs = await this.currentRefs(tx, document);
+    const ids = [...new Set(refs.map((r) => r.attachmentId))].sort();
+    for (const id of ids) await this.locked(tx, document.tenantId, document.projectId, id);
+    await tx.attachmentReferences.deleteMany({ where: document });
+    for (const id of ids) await this.orphan(tx, id);
+  }
+
+  /** Parent deletion can remove many comments atomically without one query chain per comment. */
+  async removeCommentDocumentReferences(
+    tx: Sql,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    parentType: 'requirement' | 'task',
+    parentId: string,
+  ): Promise<void> {
+    await this.access.project(actor, tenantId, projectId, { tx, write: true });
+    const rows = z.array(z.object({ id: z.string() })).parse(
+      await tx.$queryRaw`
+        SELECT r.attachment_id AS id FROM attachment_references r JOIN comments c ON c.id=r.document_id AND c.tenant_id=r.tenant_id AND c.project_id=r.project_id
+      WHERE r.tenant_id=${tenantId} AND r.project_id=${projectId} AND r.document_type='comment'
+      AND c.document_type=${parentType} AND c.document_id=${parentId} AND c.deleted_at IS NULL ORDER BY r.attachment_id FOR SHARE`,
+    );
+    if (!rows.length) return;
+    const ids = [...new Set(rows.map((row) => row.id))];
+    await tx.$queryRaw`SELECT id FROM attachments WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+    await tx.$executeRaw`DELETE r FROM attachment_references r JOIN comments c ON c.id=r.document_id AND c.tenant_id=r.tenant_id AND c.project_id=r.project_id
+      WHERE r.tenant_id=${tenantId} AND r.project_id=${projectId} AND r.document_type='comment'
+      AND c.document_type=${parentType} AND c.document_id=${parentId} AND c.deleted_at IS NULL`;
+    const orphaned = z.array(z.object({ id: z.string() })).parse(
+      await tx.$queryRaw`SELECT a.id FROM attachments a LEFT JOIN attachment_references r ON r.attachment_id=a.id
+      WHERE a.tenant_id=${tenantId} AND a.project_id=${projectId} AND a.id IN (${Prisma.join(ids)})
+      AND r.id IS NULL ORDER BY a.id FOR UPDATE`,
+    );
+    if (!orphaned.length) return;
+    await tx.attachments.updateMany({
+      where: {
+        id: { in: orphaned.map((row) => row.id) },
+        tenantId,
+        projectId,
+        status: { not: 'deleted' },
+      },
+      data: { status: 'deleted', deletedAt: new Date() },
+    });
+    const values = orphaned.map(
+      (row) =>
+        Prisma.sql`(${newId()},'attachment_delete_retry',JSON_OBJECT('attachmentId',${row.id}),'pending',UTC_TIMESTAMP(3),${'attachment.delete.' + row.id},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    );
+    await tx.$executeRaw`INSERT INTO jobs(id,type,payload_json,status,run_at,dedupe_key,created_at,updated_at)
+      VALUES ${Prisma.join(values)} ON DUPLICATE KEY UPDATE status='pending',run_at=UTC_TIMESTAMP(3),attempts=0,
+      run_token=NULL,locked_by=NULL,locked_at=NULL,lease_expires_at=NULL,last_error=NULL,updated_at=UTC_TIMESTAMP(3)`;
+  }
+
+  async unlink(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    referenceId: string,
+    version: number,
+  ) {
+    await this.db.$transaction(async (tx) => {
+      const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      const ref = await tx.attachmentReferences.findFirst({
+        where: { id: referenceId, tenantId, projectId },
+      });
+      if (!ref) throw new BusinessError(404, 'NOT_FOUND');
+      const document: AttachmentDocument = {
+        tenantId,
+        projectId,
+        documentType: z
+          .enum(['requirement', 'task', 'iteration', 'comment'])
+          .parse(ref.documentType),
+        documentId: ref.documentId,
+      };
+      const source = await attachmentDocument(tx, document, true);
+      requireDocumentEdit(actor, document, source, scope);
+      if (source.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (ref.referenceType !== 'mount')
+        throw new BusinessError(409, 'INLINE_REFERENCE_REQUIRES_DOCUMENT_EDIT');
+      await this.locked(tx, tenantId, projectId, ref.attachmentId);
+      const deleted = await tx.attachmentReferences.deleteMany({
+        where: { id: referenceId, tenantId, projectId },
+      });
+      if (!deleted.count) throw new BusinessError(409, 'VERSION_CONFLICT');
+      const table = documentTable(document.documentType);
+      await tx.$executeRaw`UPDATE ${table} SET version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=${document.documentId} AND tenant_id=${tenantId} AND project_id=${projectId}`;
+      await this.orphan(tx, ref.attachmentId);
+      await writeAudit(tx, {
+        tenantId,
+        actorUserId: actor.userId,
+        action: 'attachment.unlink',
+        objectType: document.documentType,
+        objectId: document.documentId,
+        metadata: { attachmentId: ref.attachmentId },
+      });
+    });
+  }
+
+  /** Central JobsService owns claiming, cancellation and the final runToken CAS. */
+  handlers() {
+    const cleanup = (temporary: boolean) =>
+      jobHandler({
+        payload: jobPayload,
+        execute: async ({ attachmentId }, { id: jobId, runToken, signal }) => {
+          this.available();
+          const candidate = await this.db.$transaction(async (tx) => {
+            const [initial] = z
+              .array(z.object({ tenantId: z.string(), projectId: z.string() }))
+              .parse(
+                await tx.$queryRaw`
+            SELECT tenant_id AS tenantId,project_id AS projectId FROM attachments WHERE id=${attachmentId} FOR UPDATE`,
+              );
+            if (!initial) return null;
+            const row = await this.locked(tx, initial.tenantId, initial.projectId, attachmentId);
+            if (row.status === 'active' || (await this.referenced(tx, attachmentId))) return null;
+            if (temporary && row.status === 'temp' && row.expiresAt && row.expiresAt > new Date())
+              throw new BusinessError(409, 'TEMP_ATTACHMENT_PROTECTED');
+            await tx.attachments.update({
+              where: { id: attachmentId },
+              data: { status: 'deleted', deletedAt: row.deletedAt ?? new Date() },
+            });
+            return row;
+          });
+          if (!candidate) return;
+          await this.storage.delete(candidate.storageKey, signal);
+          // Earlier probes cannot finalize an unfinished upload. Keep the original expiry job;
+          // a late SDK success also reopens the delete job, even after an earlier absence.
+          if (
+            !candidate.uploadCompletedAt &&
+            candidate.expiresAt &&
+            candidate.expiresAt > new Date()
+          ) {
+            // A deliberately early probe must preserve the original deadline, without
+            // exhausting its retry allowance before the delayed upload can settle.
+            await this.db
+              .$executeRaw`UPDATE jobs SET status='pending',run_at=${candidate.expiresAt},
+            attempts=IF(attempts>0,attempts-1,0),locked_by=NULL,locked_at=NULL,
+            run_token=NULL,lease_expires_at=NULL,last_error='UPLOAD_STILL_PENDING',updated_at=UTC_TIMESTAMP(3)
+            WHERE id=${jobId} AND status='running' AND run_token=${runToken} AND lease_expires_at>UTC_TIMESTAMP(3)`;
+            throw new BusinessError(409, 'UPLOAD_STILL_PENDING');
+          }
+          return async (tx: Sql) => {
+            const row = await this.locked(
+              tx,
+              candidate.tenantId,
+              candidate.projectId,
+              attachmentId,
+            );
+            if (row.status !== 'deleted' || (await this.referenced(tx, attachmentId)))
+              throw new BusinessError(409, 'CLEANUP_STATE_CHANGED');
+            await tx.attachments.update({
+              where: { id: attachmentId },
+              data: { cleanedAt: new Date() },
+            });
+          };
+        },
+      });
+    return { attachment_temp_cleanup: cleanup(true), attachment_delete_retry: cleanup(false) };
+  }
+}

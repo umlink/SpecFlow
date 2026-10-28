@@ -1,0 +1,54 @@
+import { z } from 'zod';
+import {
+  prioritySchema,
+  markdownSchema,
+  attachmentsSchema,
+  commonResponse,
+  pageQuery,
+} from '../../work-items/work-item.dto.js';
+export const requirementStatus = z.enum(['draft', 'confirmed', 'in_progress', 'done', 'cancelled']);
+export const requirementCreate = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+  descriptionMd: markdownSchema.nullable().optional(),
+  priority: prioritySchema.default('P2'),
+  assigneeId: z.uuid().nullable().optional(),
+  iterationId: z.uuid().nullable().optional(),
+  attachments: attachmentsSchema.default({ mountIds: [] }),
+});
+export const requirementPatch = z.strictObject({
+  version: z.number().int().nonnegative(),
+  title: z.string().trim().min(1).max(200).optional(),
+  descriptionMd: markdownSchema.nullable().optional(),
+  priority: prioritySchema.optional(),
+  assigneeId: z.uuid().nullable().optional(),
+  attachments: attachmentsSchema.optional(),
+});
+export const requirementQuery = z
+  .strictObject({
+    ...pageQuery,
+    status: requirementStatus.optional(),
+    priority: prioritySchema.optional(),
+    assigneeId: z.uuid().optional(),
+    unassigned: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional(),
+    iterationId: z.uuid().optional(),
+    unplanned: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional(),
+  })
+  .refine(
+    (value) => !(value.unplanned && value.iterationId) && !(value.unassigned && value.assigneeId),
+    'Conflicting filters',
+  );
+export const requirementSummary = z.strictObject({ ...commonResponse, status: requirementStatus });
+export const requirementResponse = requirementSummary.extend({
+  descriptionMd: z.string().nullable(),
+});
+export const requirementList = z.strictObject({
+  items: z.array(requirementSummary),
+  total: z.number().int().nonnegative(),
+  pageInfo: z.strictObject({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
+});

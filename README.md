@@ -6,7 +6,7 @@
 
 [项目定位](#项目定位) · [功能范围](#功能范围) · [技术架构](#技术架构) · [本地开发](#本地开发) · [开发与验证](#开发与验证) · [文档导航](#文档导航)
 
-> **当前阶段：工程初始化中。** 产品规格、界面设计、架构与数据模型已形成文档；前后端工程、健康检查与契约生成链正在落地。本文中的业务能力属于 v1 目标，不能视为已经实现或完成验收。运行与构建结果以实际检查及[初始化记录](.project-flow/changes/framework-bootstrap.md)为准。
+> **当前阶段：后端接口按模块开发并进行真实数据库自测，前端仍为工程壳。** 已实现接口以实际Controller和生成契约为准；跨模块总回归、浏览器、真实云联调及容量/多副本部署验收分别记录，不能将单模块自测视为全部交付完成。部署运行入口见[运行与恢复](deploy/README.md)。
 
 ## 项目定位
 
@@ -231,6 +231,8 @@ pnpm --dir web test:e2e
 | 私有附件与图片访问           | [七牛接入约束](.project-flow/qiniu-integration.md)                                                      |
 | 工作流与跨应用契约协作       | [共享开发约定](.project-flow/development.md)                                                            |
 | 前端 / 后端编码要求          | [前端规范](web/docs/development.md) · [后端规范](server/docs/development.md)                            |
+| 后端接口全集核对             | [API契约及接口清单](.project-flow/evidence/api-inventory.json)                                          |
+| 部署运行与恢复               | [Compose、HTTPS、探针和备份恢复](deploy/README.md)                                                      |
 | 工程初始化与验证进度         | [初始化变更记录](.project-flow/changes/framework-bootstrap.md)                                          |
 
 当前文档作为实现依据；`history/` 中的内容用于追溯，不替代当前规格。部分阶段文档尚保留初始化前的快照描述，判断工程现状时需结合实际源码、`package.json` 与初始化记录。

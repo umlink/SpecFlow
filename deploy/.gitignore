@@ -1,0 +1,5 @@
+*.env
+*.cnf
+*.pem
+*.key
+/backups/

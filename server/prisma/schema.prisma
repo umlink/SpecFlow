@@ -794,6 +794,7 @@ model AiRequests {
 
   @@unique([tenantId, userId, feature, requestKey], map: "uk_ai_request")
   @@index([tenantId, status, createdAt], map: "idx_ai_req_status")
+  @@index([status, deadlineAt], map: "idx_ai_req_recovery")
   @@map("ai_requests")
 }
 
@@ -827,6 +828,7 @@ model AiAttempts {
   @@unique([aiRequestId, attemptNo], map: "uk_ai_attempt")
   @@index([tenantId, createdAt], map: "idx_ai_attempt_tenant_time")
   @@index([tenantId, feature, createdAt], map: "idx_ai_attempt_feature")
+  @@index([status, startedAt], map: "idx_ai_attempt_recovery")
   @@map("ai_attempts")
 }
 

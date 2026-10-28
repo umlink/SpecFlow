@@ -4,7 +4,18 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 export function createOpenApiDocument(app: NestFastifyApplication) {
   const config = new DocumentBuilder()
     .setTitle('AIFlow API')
-    .setDescription('Framework bootstrap: process liveness, no business APIs yet.')
+    .setDescription('AIFlow v1 API; only implemented controller operations are exported.')
+    .addBearerAuth()
+    .addCookieAuth(
+      'aiflow_refresh',
+      {
+        type: 'apiKey',
+        in: 'cookie',
+        description:
+          'HttpOnly refresh cookie managed by login/refresh; send with same-origin credentials. Access tokens do not replace this cookie.',
+      },
+      'refreshCookie',
+    )
     .setVersion('0.1.0')
     .setOpenAPIVersion('3.1.0')
     .build();

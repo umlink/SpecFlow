@@ -1,3 +1,23 @@
+import { AiWeeklyReportsModule } from './modules/ai/ai-weekly-reports.module.js';
+import { AiRiskAdviceModule } from './modules/ai/ai-risk-advice.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
+import { ExportsModule } from './modules/exports/exports.module.js';
+import { CommentsModule } from './modules/comments/comments.module.js';
+import { AiBreakdownModule } from './modules/ai/ai-breakdown.module.js';
+import { WorkItemsModule } from './modules/work-items/work-items.module.js';
+import { InsightsModule } from './modules/insights/insights.module.js';
+import { TasksModule } from './modules/tasks/tasks.module.js';
+import { AiModule } from './modules/ai/ai.module.js';
+import { RequirementsModule } from './modules/requirements/requirements.module.js';
+import { TimesheetsModule } from './modules/timesheets/timesheets.module.js';
+import { IterationsModule } from './modules/iterations/iterations.module.js';
+import { AttachmentsModule } from './modules/attachments/attachments.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { JobsModule } from './modules/jobs/jobs.module.js';
+import { ScheduleModule } from '@nestjs/schedule';
+import { WorkspaceModule } from './modules/workspace/workspace.module.js';
+import { ProjectsModule } from './modules/projects/projects.module.js';
+import { RecoveryModule } from './modules/recovery/recovery.module.js';
 import {
   BadRequestException,
   Module,
@@ -11,6 +31,7 @@ import { ProblemFilter } from './common/filters/problem.filter.js';
 import { validateEnvironment } from './config/environment.js';
 import type { Environment } from './config/environment.js';
 import { DatabaseModule } from './infrastructure/database/database.module.js';
+import { IdentityModule } from './modules/identity/identity.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
@@ -37,6 +58,27 @@ import { HealthModule } from './modules/health/health.module.js';
     }),
     DatabaseModule,
     HealthModule,
+    IdentityModule,
+    WorkspaceModule,
+    ScheduleModule.forRoot(),
+    JobsModule,
+    NotificationsModule,
+    AttachmentsModule,
+    IterationsModule,
+    RequirementsModule,
+    TasksModule,
+    WorkItemsModule,
+    CommentsModule,
+    AiModule,
+    AiBreakdownModule,
+    AiWeeklyReportsModule,
+    AiRiskAdviceModule,
+    TimesheetsModule,
+    InsightsModule,
+    AuditModule,
+    ExportsModule,
+    ProjectsModule,
+    RecoveryModule,
   ],
   providers: [
     {

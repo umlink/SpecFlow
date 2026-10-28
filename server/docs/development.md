@@ -1,6 +1,6 @@
 # NestJS 开发规范（精简版）
 
-用户已确认采用最新 Nest CLI 初始化；当前为 NestJS 12 + 配套 Fastify 5、TypeScript 6、ESM/Vitest，Zod 4 使用框架内置 Standard Schema 与 Swagger 12 集成。Prisma 6/MySQL 8.4、七牛仍为后续业务接入选型。按官方 Module/Controller/Provider/DI、Guard/Pipe/Filter/Interceptor 分工，目录按实际用例建立，版本以 package.json/lockfile 为准。
+用户已确认采用最新 Nest CLI 初始化；当前为 NestJS 12 + 配套 Fastify 5、TypeScript 6、ESM/Vitest，Zod 4 使用框架内置 Standard Schema 与 Swagger 12 集成。Prisma 6及业务模块已接入，当前真实开发/测试库为CynosDB MySQL8.0.30；生产MySQL8.4基线保留，实际容器验证待验。七牛SDK与业务边界已实现并有桩验证，真实云联调待验。按官方 Module/Controller/Provider/DI、Guard/Pipe/Filter/Interceptor 分工，目录按实际用例建立，版本以 package.json/lockfile 为准。
 
 ## 1. 启动与目录
 

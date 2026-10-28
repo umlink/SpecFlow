@@ -1,0 +1,338 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Test } from '@nestjs/testing';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { JwtService } from '@nestjs/jwt';
+import { AppModule } from '../src/app.module.js';
+import { setupApp } from '../src/bootstrap/setup-app.js';
+import { InsightsModule } from '../src/modules/insights/insights.module.js';
+import {
+  workbenchResponseSchema,
+  myTasksResponseSchema,
+  searchResponseSchema,
+} from '../src/modules/insights/dto/workbench-search.dto.js';
+import { newId } from '../src/common/utils/id.js';
+import { calendarDate, todayIn } from '../src/common/utils/calendar.js';
+import { testDatabase } from './support/database.js';
+const db = testDatabase(),
+  tenantId = newId(),
+  otherTenant = newId(),
+  userId = newId(),
+  owner = newId(),
+  p1 = newId(),
+  hidden = newId(),
+  archived = newId(),
+  requirement = newId(),
+  literal = newId();
+const tokens = new Map<string, string>();
+let app: NestFastifyApplication;
+const today = todayIn('Asia/Shanghai'),
+  shift = (n: number) => {
+    const d = calendarDate(today);
+    d.setUTCDate(d.getUTCDate() + n);
+    return calendarDate(d.toISOString().slice(0, 10));
+  };
+function get(path: string, user = userId, tid = tenantId) {
+  return app.inject({
+    method: 'GET',
+    url: '/api/tenants/' + tid + path,
+    headers: { authorization: 'Bearer ' + tokens.get(user) },
+  });
+}
+beforeAll(async () => {
+  const module = await Test.createTestingModule({ imports: [AppModule, InsightsModule] }).compile();
+  app = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
+    logger: false,
+  });
+  await setupApp(app);
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  for (const id of [userId, owner]) {
+    await db.users.create({
+      data: {
+        id,
+        email: id + '@workbench.test',
+        username: id,
+        passwordHash: 'fixture',
+        displayName: id,
+      },
+    });
+    const sid = newId();
+    await db.refreshTokens.create({
+      data: {
+        id: newId(),
+        userId: id,
+        familyId: sid,
+        tokenHash: newId().replaceAll('-', '').padEnd(64, '0'),
+        userTokenVersion: 0,
+        expiresAt: new Date(Date.now() + 86400000),
+      },
+    });
+    tokens.set(
+      id,
+      await new JwtService().signAsync(
+        { sub: id, sid, tokenVersion: 0, tenantId },
+        {
+          secret: process.env.JWT_ACCESS_SECRET,
+          algorithm: 'HS256',
+          issuer: 'aiflow',
+          audience: 'aiflow-web',
+          expiresIn: 900,
+        },
+      ),
+    );
+  }
+  for (const id of [tenantId, otherTenant])
+    await db.tenants.create({
+      data: { id, name: 'Workbench', slug: id, ownerUserId: owner, status: 'active' },
+    });
+  await db.tenantSettings.create({ data: { tenantId, notificationDefaults: {} } });
+  for (const id of [userId, owner])
+    await db.tenantMembers.create({
+      data: {
+        id: newId(),
+        tenantId,
+        userId: id,
+        role: id === owner ? 'owner' : 'member',
+        status: 'active',
+        joinedAt: new Date(),
+      },
+    });
+  for (const id of [p1, hidden, archived])
+    await db.projects.create({
+      data: {
+        id,
+        tenantId,
+        key: id.slice(-12),
+        name: 'Project ' + id,
+        leaderId: owner,
+        createdBy: owner,
+        status: id === archived ? 'archived' : 'active',
+      },
+    });
+  for (const id of [p1, archived])
+    await db.projectMembers.create({
+      data: {
+        id: newId(),
+        tenantId,
+        projectId: id,
+        userId,
+        role: 'member',
+        status: 'active',
+        joinedAt: new Date(),
+      },
+    });
+  for (let i = 0; i < 7; i++)
+    await db.tasks.create({
+      data: {
+        id: newId(),
+        tenantId,
+        projectId: p1,
+        title: '敏捷逾期 ' + i,
+        descriptionMd: '**plain excerpt**',
+        status: 'todo',
+        priority: 'P1',
+        assigneeId: userId,
+        dueDate: shift(-1),
+        createdBy: owner,
+      },
+    });
+  for (const [name, status, date, pid] of [
+    ['today', 'todo', shift(0), p1],
+    ['next', 'in_progress', shift(7), p1],
+    ['far', 'blocked', shift(8), p1],
+    ['none', 'todo', null, p1],
+    ['done', 'done', shift(-1), p1],
+    ['cancel', 'cancelled', shift(-1), p1],
+    ['hidden', 'todo', shift(0), hidden],
+    ['archived', 'todo', shift(0), archived],
+  ] as const)
+    await db.tasks.create({
+      data: {
+        id: newId(),
+        tenantId,
+        projectId: pid,
+        title: '敏捷 ' + name,
+        priority: 'P1',
+        status,
+        assigneeId: userId,
+        dueDate: date,
+        createdBy: owner,
+      },
+    });
+  await db.tasks.create({
+    data: {
+      id: literal,
+      tenantId,
+      projectId: p1,
+      title: 'literal %_ token',
+      priority: 'P1',
+      status: 'done',
+      createdBy: owner,
+    },
+  });
+  await db.requirements.create({
+    data: {
+      id: requirement,
+      tenantId,
+      projectId: p1,
+      title: '敏捷需求',
+      descriptionMd: '<b>body</b>',
+      priority: 'P1',
+      assigneeId: userId,
+      createdBy: owner,
+    },
+  });
+  for (const [documentId, deletedAt] of [
+    [requirement, null],
+    [requirement, new Date()],
+    [newId(), null],
+  ] as const)
+    await db.comments.create({
+      data: {
+        id: newId(),
+        tenantId,
+        projectId: p1,
+        documentType: 'requirement',
+        documentId,
+        authorId: userId,
+        bodyMd: '敏捷讨论 **text**',
+        deletedAt,
+      },
+    });
+});
+afterAll(async () => {
+  await app?.close();
+  await db.$transaction(async (tx) => {
+    await tx.comments.deleteMany({ where: { tenantId } });
+    await tx.tasks.deleteMany({ where: { tenantId } });
+    await tx.requirements.deleteMany({ where: { tenantId } });
+    await tx.projectMembers.deleteMany({ where: { tenantId } });
+    await tx.projects.deleteMany({ where: { tenantId } });
+    await tx.tenantSettings.deleteMany({ where: { tenantId } });
+    await tx.tenantMembers.deleteMany({ where: { tenantId } });
+    await tx.tenants.deleteMany({ where: { id: { in: [tenantId, otherTenant] } } });
+    await tx.refreshTokens.deleteMany({ where: { userId: { in: [userId, owner] } } });
+    await tx.users.deleteMany({ where: { id: { in: [userId, owner] } } });
+  });
+  await db.$disconnect();
+});
+describe('workbench and search real Fastify/MySQL', () => {
+  it('returns exact four groups capped at five and includes farther dates in all tasks', async () => {
+    const response = await get('/workbench');
+    expect(response.statusCode, response.body).toBe(200);
+    const data = workbenchResponseSchema.parse(response.json<unknown>());
+    expect(data.groups.overdue.count).toBe(7);
+    expect(data.groups.overdue.items).toHaveLength(5);
+    expect(data.groups.today.count).toBe(1);
+    expect(data.groups.next7Days.count).toBe(1);
+    expect(data.groups.noDueDate.count).toBe(1);
+    expect(data.allTasksTotal).toBe(11);
+    expect(data.requirements.total).toBe(1);
+    expect(data.recent.every((row) => row.project.id === p1)).toBe(true);
+    let url = '/my-tasks?limit=3',
+      total = 0;
+    const seen = new Set<string>();
+    for (let page = 0; page < 5; page++) {
+      const response = await get(url);
+      expect(response.statusCode, response.body).toBe(200);
+      const data = myTasksResponseSchema.parse(response.json<unknown>());
+      expect(data.total).toBe(11);
+      for (const row of data.items) {
+        expect(seen.has(row.id)).toBe(false);
+        seen.add(row.id);
+      }
+      total += data.items.length;
+      if (!data.pageInfo.nextCursor) break;
+      url = '/my-tasks?limit=3&cursor=' + data.pageInfo.nextCursor;
+    }
+    expect(total).toBe(11);
+  });
+  it('uses real Chinese FULLTEXT with exact total and includes accessible archived content', async () => {
+    const response = await get('/search?q=' + encodeURIComponent('敏捷') + '&limit=2');
+    expect(response.statusCode, response.body).toBe(200);
+    const data = searchResponseSchema.parse(response.json<unknown>());
+    expect(data.mode).toBe('fulltext');
+    expect(data.ngramTokenSize).toBe(2);
+    expect(data.total).toBe(16);
+    expect(data.items).toHaveLength(2);
+    const rest = searchResponseSchema.parse(
+      (
+        await get(
+          '/search?q=' +
+            encodeURIComponent('敏捷') +
+            '&limit=100&cursor=' +
+            data.pageInfo.nextCursor,
+        )
+      ).json<unknown>(),
+    );
+    expect(rest.total).toBe(16);
+    expect(new Set([...data.items, ...rest.items].map((row) => row.id)).size).toBe(16);
+    expect([...data.items, ...rest.items].some((row) => row.project.id === archived)).toBe(true);
+    expect([...data.items, ...rest.items].every((row) => row.project.id !== hidden)).toBe(true);
+    expect((await get('/search?q=other&cursor=' + data.pageInfo.nextCursor)).statusCode).toBe(400);
+  });
+  it('supports single-character LIKE fallback and escapes wildcard input literally', async () => {
+    const short = searchResponseSchema.parse(
+      (await get('/search?q=' + encodeURIComponent('敏'))).json<unknown>(),
+    );
+    expect(short.mode).toBe('like');
+    expect(short.total).toBe(16);
+    const special = searchResponseSchema.parse(
+      (await get('/search?q=' + encodeURIComponent('%_'))).json<unknown>(),
+    );
+    expect(special.mode).toBe('like');
+    expect(special.total).toBe(1);
+    expect(special.items[0]?.id).toBe(literal);
+    expect(
+      searchResponseSchema.parse(
+        (await get('/search?q=' + encodeURIComponent("' OR 1=1 --"))).json<unknown>(),
+      ).total,
+    ).toBe(0);
+  });
+  it('filters soft-deleted comments and missing sources, with no raw markdown excerpt', async () => {
+    const response = await get('/search?q=' + encodeURIComponent('敏捷') + '&type=comment');
+    expect(response.statusCode, response.body).toBe(200);
+    const data = searchResponseSchema.parse(response.json<unknown>());
+    expect(data.total).toBe(1);
+    expect(data.items[0]?.documentId).toBe(requirement);
+    expect(data.items[0]?.excerpt).not.toContain('**');
+    await db.requirements.delete({ where: { id: requirement } });
+    expect(
+      searchResponseSchema.parse(
+        (await get('/search?q=' + encodeURIComponent('敏捷') + '&type=comment')).json<unknown>(),
+      ).total,
+    ).toBe(0);
+  });
+  it('rechecks project/tenant qualification on every page and does not bypass Owner content access', async () => {
+    expect(
+      searchResponseSchema.parse(
+        (await get('/search?q=' + encodeURIComponent('敏捷'), owner)).json<unknown>(),
+      ).total,
+    ).toBe(0);
+    expect((await get('/workbench', userId, otherTenant)).statusCode).toBe(403);
+    const first = searchResponseSchema.parse(
+      (await get('/search?q=' + encodeURIComponent('敏捷') + '&limit=1')).json<unknown>(),
+    );
+    await db.projectMembers.update({
+      where: { projectId_userId: { projectId: p1, userId } },
+      data: { status: 'removed' },
+    });
+    const rest = searchResponseSchema.parse(
+      (
+        await get(
+          '/search?q=' + encodeURIComponent('敏捷') + '&cursor=' + first.pageInfo.nextCursor,
+        )
+      ).json<unknown>(),
+    );
+    expect(rest.items.every((row) => row.project.id === archived)).toBe(true);
+    expect(rest.total).toBe(1);
+    expect(
+      workbenchResponseSchema.parse((await get('/workbench')).json<unknown>()).allTasksTotal,
+    ).toBe(0);
+    await db.projectMembers.update({
+      where: { projectId_userId: { projectId: p1, userId } },
+      data: { status: 'active' },
+    });
+  });
+});

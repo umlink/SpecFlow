@@ -1,0 +1,595 @@
+import { CommentsService } from '../comments/comments.service.js';
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { newId, setEventId } from '../../common/utils/id.js';
+import { idempotent } from '../../common/utils/idempotency.js';
+import { writeAudit } from '../../common/utils/audit.js';
+import { calendarDate, todayIn } from '../../common/utils/calendar.js';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
+import { AttachmentsService } from '../attachments/attachments.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { RequirementsService } from '../requirements/requirements.service.js';
+import { TasksService } from '../tasks/tasks.service.js';
+import { requirementResponse } from '../requirements/dto/requirements.dto.js';
+import { taskResponse } from '../tasks/dto/tasks.dto.js';
+import type { Actor } from '../identity/actor.js';
+import { openIteration, scopeEvent } from './work-item-policy.js';
+import * as dto from './dto/work-item-commands.dto.js';
+type Tx = Prisma.TransactionClient;
+const executing = ['todo', 'in_progress', 'blocked'];
+const unfinishedRequirements = ['draft', 'confirmed', 'in_progress'];
+const counter = z
+  .union([z.number(), z.bigint()])
+  .transform(Number)
+  .pipe(z.number().int().nonnegative());
+const rowSchema = z.object({
+  id: z.string(),
+  version: counter,
+  status: z.string(),
+  iterationId: z.string().nullable(),
+  assigneeId: z.string().nullable(),
+  createdBy: z.string(),
+  title: z.string(),
+  requirementId: z.string().nullable().optional(),
+  blockedReason: z.string().nullable().optional(),
+  hasCloseSnapshot: z.union([z.boolean(), z.number(), z.bigint()]).transform(Boolean),
+});
+type Row = z.infer<typeof rowSchema>;
+@Injectable()
+export class WorkItemCommandsService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly access: AccessService,
+    private readonly attachments: AttachmentsService,
+    private readonly notifications: NotificationsService,
+    private readonly requirements: RequirementsService,
+    private readonly tasks: TasksService,
+    private readonly comments: CommentsService,
+  ) {}
+  private async requirement(
+    tx: Tx,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    exclusive = true,
+  ) {
+    const [row] = z
+      .array(rowSchema)
+      .parse(
+        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} ${exclusive ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`,
+      );
+    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    return row;
+  }
+  private async task(tx: Tx, tenantId: string, projectId: string, id: string) {
+    const [hint] = z
+      .array(z.object({ requirementId: z.string().nullable() }))
+      .parse(
+        await tx.$queryRaw`SELECT requirement_id AS requirementId FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id}`,
+      );
+    let requirement: Row | null = null;
+    if (hint?.requirementId)
+      requirement = await this.requirement(tx, tenantId, projectId, hint.requirementId, false);
+    const [row] = z
+      .array(rowSchema)
+      .parse(
+        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot,requirement_id AS requirementId,blocked_reason AS blockedReason FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
+      );
+    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    return { row, requirement };
+  }
+  private async date(tx: Tx, tenantId: string) {
+    const settings = await tx.tenantSettings.findUniqueOrThrow({
+      where: { tenantId },
+      select: { timezone: true },
+    });
+    return calendarDate(todayIn(settings.timezone));
+  }
+  private input(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    type: 'requirement' | 'task',
+    action: string,
+    key: string,
+    body: unknown,
+  ) {
+    return {
+      tenantId,
+      userId: actor.userId,
+      scope: `${type}.${action}`,
+      key,
+      method: 'POST',
+      path: `/tenants/${tenantId}/projects/${projectId}/${type}s/${id}/${action}`,
+      body,
+    };
+  }
+  private version(row: Row, version: number) {
+    if (row.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+  }
+  private async notify(
+    tx: Tx,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    row: Row,
+    type: 'requirement' | 'task',
+    version: number,
+  ) {
+    await this.notifications.emit(tx, {
+      eventId: `${type}.status.${row.id}.${version}`,
+      tenantId,
+      projectId,
+      type: 'status_changed',
+      documentType: type,
+      documentId: row.id,
+      title: row.title,
+      actorId: actor.userId,
+      recipientIds: [row.createdBy, ...(row.assigneeId ? [row.assigneeId] : [])],
+    });
+  }
+  async requirementState(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    action: 'transition' | 'cancel' | 'reopen',
+    body:
+      | z.infer<typeof dto.requirementTransition>
+      | z.infer<typeof dto.cancelBody>
+      | z.infer<typeof dto.requirementReopen>,
+    key: string,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        write: true,
+        exclusiveProject: action === 'reopen',
+      });
+      if (action === 'reopen')
+        await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`;
+      const row = await this.requirement(tx, tenantId, projectId, id);
+      return idempotent(
+        tx,
+        this.input(actor, tenantId, projectId, id, 'requirement', action, key, body),
+        requirementResponse,
+        async () => {
+          this.version(row, body.version);
+          let target: string,
+            iterationId = row.iterationId;
+          if (action === 'cancel') {
+            dto.cancelBody.parse(body);
+            if (row.status === 'cancelled')
+              return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+            target = 'cancelled';
+          } else if (action === 'reopen') {
+            const input = dto.requirementReopen.parse(body);
+            if (
+              !['done', 'cancelled'].includes(row.status) ||
+              (row.status === 'cancelled' && input.target !== 'draft')
+            )
+              throw new BusinessError(409, 'STATE_CONFLICT');
+            target = input.target;
+            if (iterationId) {
+              const iteration = await tx.iterations.findFirst({
+                where: { id: iterationId, tenantId, projectId },
+                select: { status: true },
+              });
+              if (iteration?.status === 'completed') iterationId = null;
+            }
+          } else {
+            const input = dto.requirementTransition.parse(body);
+            if (!unfinishedRequirements.includes(row.status))
+              throw new BusinessError(409, 'STATE_CONFLICT');
+            target = input.to;
+            if (target === row.status)
+              return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+            if (target === 'done') {
+              const groups = await tx.tasks.groupBy({
+                by: ['status'],
+                where: { tenantId, projectId, requirementId: id },
+                _count: true,
+              });
+              const valid = groups
+                  .filter((group) => group.status !== 'cancelled')
+                  .reduce((sum, group) => sum + group._count, 0),
+                remaining = groups
+                  .filter((group) => executing.includes(group.status))
+                  .reduce((sum, group) => sum + group._count, 0);
+              if ((!valid || remaining > 0) && !input.confirmCompletion)
+                throw new BusinessError(409, 'CONFIRMATION_REQUIRED');
+            }
+          }
+          if (target === 'in_progress') {
+            if (!iterationId) throw new BusinessError(400, 'REQUIREMENT_NOT_PLANNED');
+            await openIteration(tx, tenantId, projectId, iterationId);
+          }
+          const effectiveDate = await this.date(tx, tenantId);
+          if (action === 'reopen')
+            await this.alignTasks(tx, actor, tenantId, projectId, id, iterationId, effectiveDate);
+          if (iterationId !== row.iterationId)
+            await this.requirementScope(
+              tx,
+              actor,
+              tenantId,
+              projectId,
+              row,
+              iterationId,
+              effectiveDate,
+            );
+          await tx.requirements.update({
+            where: { id, version: row.version },
+            data: { status: target, iterationId, version: { increment: 1 } },
+          });
+          await tx.requirementStatusHistory.create({
+            data: {
+              id: newId(),
+              tenantId,
+              requirementId: id,
+              fromStatus: row.status,
+              toStatus: target,
+              actorId: actor.userId,
+            },
+          });
+          await this.notify(tx, actor, tenantId, projectId, row, 'requirement', row.version + 1);
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'requirement.' + action,
+            objectType: 'requirement',
+            objectId: id,
+            metadata: { from: row.status, to: target },
+          });
+          return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+        },
+      );
+    });
+  }
+  private async requirementScope(
+    tx: Tx,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    row: Row,
+    target: string | null,
+    effectiveDate: Date,
+  ) {
+    if (row.iterationId)
+      await scopeEvent(tx, {
+        tenantId,
+        iterationId: row.iterationId,
+        objectType: 'requirement',
+        objectId: row.id,
+        eventType: 'removed',
+        actorId: actor.userId,
+        effectiveDate,
+      });
+    if (target)
+      await scopeEvent(tx, {
+        tenantId,
+        iterationId: target,
+        objectType: 'requirement',
+        objectId: row.id,
+        eventType: 'added',
+        actorId: actor.userId,
+        effectiveDate,
+      });
+  }
+  private async alignTasks(
+    tx: Tx,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    requirementId: string,
+    target: string | null,
+    effectiveDate: Date,
+  ) {
+    await tx.$queryRaw`SELECT COUNT(*) AS count FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND requirement_id=${requirementId} AND status IN ('todo','in_progress','blocked') FOR UPDATE`;
+    const filter = Prisma.sql`t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.requirement_id=${requirementId} AND t.status IN ('todo','in_progress','blocked') AND NOT(t.iteration_id <=> ${target})`;
+    await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`t.id`)},${tenantId},t.iteration_id,'task',t.id,NULL,'removed',${effectiveDate},${actor.userId},JSON_OBJECT('reason','requirement_alignment'),UTC_TIMESTAMP(3) FROM tasks t WHERE ${filter} AND t.iteration_id IS NOT NULL`;
+    if (target)
+      await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`t.id`)},${tenantId},${target},'task',t.id,NULL,'added',${effectiveDate},${actor.userId},JSON_OBJECT('reason','requirement_alignment'),UTC_TIMESTAMP(3) FROM tasks t WHERE ${filter}`;
+    await tx.$executeRaw`UPDATE tasks t SET iteration_id=${target},version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE ${filter}`;
+  }
+  async moveRequirement(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    body: z.infer<typeof dto.requirementMove>,
+    key: string,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        write: true,
+        exclusiveProject: true,
+      });
+      await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`;
+      await openIteration(tx, tenantId, projectId, body.iterationId);
+      const row = await this.requirement(tx, tenantId, projectId, id);
+      return idempotent(
+        tx,
+        this.input(actor, tenantId, projectId, id, 'requirement', 'move-iteration', key, body),
+        requirementResponse,
+        async () => {
+          this.version(row, body.version);
+          if (!unfinishedRequirements.includes(row.status))
+            throw new BusinessError(409, 'STATE_CONFLICT');
+          if (row.iterationId) await openIteration(tx, tenantId, projectId, row.iterationId);
+          if (row.iterationId === body.iterationId)
+            return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+          const effectiveDate = await this.date(tx, tenantId);
+          await this.alignTasks(
+            tx,
+            actor,
+            tenantId,
+            projectId,
+            id,
+            body.iterationId,
+            effectiveDate,
+          );
+          await this.requirementScope(
+            tx,
+            actor,
+            tenantId,
+            projectId,
+            row,
+            body.iterationId,
+            effectiveDate,
+          );
+          await tx.requirements.update({
+            where: { id, version: row.version },
+            data: { iterationId: body.iterationId, version: { increment: 1 } },
+          });
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'requirement.move_iteration',
+            objectType: 'requirement',
+            objectId: id,
+            metadata: { from: row.iterationId, to: body.iterationId },
+          });
+          return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+        },
+      );
+    });
+  }
+  async taskState(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    action: 'transition' | 'cancel' | 'reopen',
+    body:
+      | z.infer<typeof dto.taskTransition>
+      | z.infer<typeof dto.cancelBody>
+      | z.infer<typeof dto.taskReopen>,
+    key: string,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        write: true,
+        exclusiveProject: action === 'reopen',
+      });
+      if (action === 'reopen')
+        await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`;
+      const { row, requirement } = await this.task(tx, tenantId, projectId, id);
+      return idempotent(
+        tx,
+        this.input(actor, tenantId, projectId, id, 'task', action, key, body),
+        taskResponse,
+        async () => {
+          this.version(row, body.version);
+          let target: string,
+            iterationId = row.iterationId,
+            reason = row.blockedReason ?? null;
+          if (action === 'reopen') {
+            dto.taskReopen.parse(body);
+            if (!['done', 'cancelled'].includes(row.status))
+              throw new BusinessError(409, 'STATE_CONFLICT');
+            target = 'todo';
+            reason = null;
+            if (requirement) {
+              iterationId = requirement.iterationId;
+              if (iterationId) await openIteration(tx, tenantId, projectId, iterationId);
+            } else if (iterationId) {
+              const iteration = await tx.iterations.findFirst({
+                where: { tenantId, projectId, id: iterationId },
+                select: { status: true },
+              });
+              if (iteration?.status === 'completed') iterationId = null;
+            }
+          } else {
+            if (!executing.includes(row.status)) throw new BusinessError(409, 'STATE_CONFLICT');
+            if (action === 'cancel') {
+              dto.cancelBody.parse(body);
+              target = 'cancelled';
+            } else {
+              const input = dto.taskTransition.parse(body);
+              target = input.to;
+              if (
+                requirement &&
+                ['done', 'cancelled'].includes(requirement.status) &&
+                requirement.iterationId &&
+                !row.iterationId
+              )
+                throw new BusinessError(
+                  409,
+                  'STATE_CONFLICT',
+                  'Reopen the requirement to align the carried-over task.',
+                );
+              if (target === row.status)
+                return this.tasks.responseInTransaction(tx, actor, tenantId, projectId, id);
+              if (target === 'blocked') {
+                if (!input.blockedReason)
+                  throw new BusinessError(400, 'FIELD_VALIDATION', 'Blocked reason is required.');
+                reason = input.blockedReason;
+              }
+            }
+          }
+          const effectiveDate = await this.date(tx, tenantId);
+          if (iterationId !== row.iterationId) {
+            if (row.iterationId)
+              await scopeEvent(tx, {
+                tenantId,
+                iterationId: row.iterationId,
+                objectType: 'task',
+                objectId: id,
+                eventType: 'removed',
+                actorId: actor.userId,
+                effectiveDate,
+              });
+            if (iterationId)
+              await scopeEvent(tx, {
+                tenantId,
+                iterationId,
+                objectType: 'task',
+                objectId: id,
+                eventType: 'added',
+                actorId: actor.userId,
+                effectiveDate,
+              });
+          }
+          await tx.tasks.update({
+            where: { id, version: row.version },
+            data: { status: target, iterationId, blockedReason: reason, version: { increment: 1 } },
+          });
+          await tx.taskStatusHistory.create({
+            data: {
+              id: newId(),
+              tenantId,
+              projectId,
+              taskId: id,
+              taskVersion: row.version + 1,
+              fromStatus: row.status,
+              toStatus: target,
+              actorId: actor.userId,
+              metadata: {
+                effectiveDate: effectiveDate.toISOString().slice(0, 10),
+                blockedReason: reason,
+                fromIterationId: row.iterationId,
+                toIterationId: iterationId,
+              },
+            },
+          });
+          await this.notify(tx, actor, tenantId, projectId, row, 'task', row.version + 1);
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'task.' + action,
+            objectType: 'task',
+            objectId: id,
+            metadata: { from: row.status, to: target },
+          });
+          return this.tasks.responseInTransaction(tx, actor, tenantId, projectId, id);
+        },
+      );
+    });
+  }
+  async remove(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    type: 'requirement' | 'task',
+    version: number,
+    key: string,
+  ) {
+    return this.db.$transaction(
+      async (tx) => {
+        const scope = await this.access.project(actor, tenantId, projectId, {
+          tx,
+          write: true,
+          exclusiveProject: true,
+        });
+        await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`;
+        const row =
+          type === 'requirement'
+            ? await this.requirement(tx, tenantId, projectId, id)
+            : (await this.task(tx, tenantId, projectId, id)).row;
+        if (
+          row.createdBy !== actor.userId &&
+          scope.project.leaderId !== actor.userId &&
+          !['owner', 'admin'].includes(scope.member.role)
+        )
+          throw new BusinessError(403, 'FORBIDDEN');
+        return idempotent(
+          tx,
+          {
+            ...this.input(actor, tenantId, projectId, id, type, 'delete', key, { version }),
+            method: 'DELETE',
+            path: `/tenants/${tenantId}/projects/${projectId}/${type}s/${id}`,
+          },
+          z.strictObject({}),
+          async () => {
+            this.version(row, version);
+            if (row.hasCloseSnapshot)
+              throw new BusinessError(
+                409,
+                'STATE_CONFLICT',
+                'Closed snapshot history must be preserved.',
+              );
+            if (
+              type === 'task' &&
+              (await tx.timeEntries.count({ where: { tenantId, projectId, taskId: id } }))
+            )
+              throw new BusinessError(409, 'STATE_CONFLICT', 'Task has recorded time.');
+            await this.comments.removeForDocument(tx, actor, tenantId, projectId, type, id);
+            await this.attachments.removeDocumentReferences(tx, actor, {
+              tenantId,
+              projectId,
+              documentType: type,
+              documentId: id,
+            });
+            if (row.iterationId)
+              await scopeEvent(tx, {
+                tenantId,
+                iterationId: row.iterationId,
+                objectType: type,
+                objectId: id,
+                eventType: 'removed',
+                actorId: actor.userId,
+                effectiveDate: await this.date(tx, tenantId),
+              });
+            await tx.notifications.updateMany({
+              where: { tenantId, projectId, documentType: type, documentId: id },
+              data: { sourceDeletedAt: new Date(), titleSnapshot: null, bodySnapshot: null },
+            });
+            if (type === 'requirement') {
+              await tx.aiRequests.updateMany({
+                where: {
+                  tenantId,
+                  projectId,
+                  sourceRequirementId: id,
+                  confirmedAt: null,
+                  status: { in: ['processing', 'success'] },
+                },
+                data: { status: 'invalid', finishedAt: new Date(), errorCode: 'SOURCE_DELETED' },
+              });
+              await tx.tasks.updateMany({
+                where: { tenantId, projectId, requirementId: id },
+                data: { requirementId: null, version: { increment: 1 } },
+              });
+              await tx.requirements.delete({ where: { id, version } });
+            } else await tx.tasks.delete({ where: { id, version } });
+            await writeAudit(tx, {
+              tenantId,
+              actorUserId: actor.userId,
+              action: type + '.delete',
+              objectType: type,
+              objectId: id,
+            });
+            return {};
+          },
+        );
+      },
+      { maxWait: 200, timeout: 10000 },
+    );
+  }
+}

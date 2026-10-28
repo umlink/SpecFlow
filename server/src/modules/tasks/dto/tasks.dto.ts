@@ -1,0 +1,84 @@
+import { z } from 'zod';
+import { Prisma } from '@prisma/client';
+import {
+  prioritySchema,
+  markdownSchema,
+  dateSchema,
+  attachmentsSchema,
+  commonResponse,
+  pageQuery,
+} from '../../work-items/work-item.dto.js';
+export const taskStatus = z.enum(['todo', 'in_progress', 'blocked', 'done', 'cancelled']);
+const estimate = z
+  .string()
+  .regex(/^(0|[1-9]\d{0,3})(\.\d{1,2})?$/)
+  .refine((value) => new Prisma.Decimal(value).greaterThan(0), 'Estimate must be positive');
+export const taskCreate = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+  descriptionMd: markdownSchema.nullable().optional(),
+  priority: prioritySchema.default('P2'),
+  assigneeId: z.uuid().nullable().optional(),
+  requirementId: z.uuid().nullable().optional(),
+  iterationId: z.uuid().nullable().optional(),
+  estimateHours: estimate.nullable().optional(),
+  dueDate: dateSchema.nullable().optional(),
+  attachments: attachmentsSchema.default({ mountIds: [] }),
+  confirmCompletedRequirement: z.boolean().optional(),
+});
+export const taskPatch = z.strictObject({
+  version: z.number().int().nonnegative(),
+  title: z.string().trim().min(1).max(200).optional(),
+  descriptionMd: markdownSchema.nullable().optional(),
+  priority: prioritySchema.optional(),
+  assigneeId: z.uuid().nullable().optional(),
+  requirementId: z.uuid().nullable().optional(),
+  iterationId: z.uuid().nullable().optional(),
+  estimateHours: estimate.nullable().optional(),
+  dueDate: dateSchema.nullable().optional(),
+  attachments: attachmentsSchema.optional(),
+  confirmCompletedRequirement: z.boolean().optional(),
+});
+export const taskQuery = z
+  .strictObject({
+    ...pageQuery,
+    status: taskStatus.optional(),
+    priority: prioritySchema.optional(),
+    assigneeId: z.uuid().optional(),
+    unassigned: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional(),
+    requirementId: z.uuid().optional(),
+    iterationId: z.uuid().optional(),
+    unplanned: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional(),
+    dueFrom: dateSchema.optional(),
+    dueTo: dateSchema.optional(),
+  })
+  .refine(
+    (value) =>
+      !(value.unplanned && value.iterationId) &&
+      !(value.unassigned && value.assigneeId) &&
+      (!value.dueFrom || !value.dueTo || value.dueFrom <= value.dueTo),
+    'Conflicting filters',
+  );
+export const taskSummary = z.strictObject({
+  ...commonResponse,
+  status: taskStatus,
+  requirementId: z.uuid().nullable(),
+  estimateHours: z.string().nullable(),
+  dueDate: z.string().nullable(),
+});
+export const taskResponse = taskSummary.extend({
+  descriptionMd: z.string().nullable(),
+  blockedReason: z.string().nullable(),
+});
+export const taskList = z.strictObject({
+  items: z.array(taskSummary),
+  total: z.number().int().nonnegative(),
+  pageInfo: z.strictObject({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
+});
+export type TaskCreate = z.infer<typeof taskCreate>;
+export type TaskResponse = z.infer<typeof taskResponse>;

@@ -1,0 +1,782 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Test } from '@nestjs/testing';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { JwtService } from '@nestjs/jwt';
+import { readFile, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { Readable } from 'node:stream';
+import { AppModule } from '../src/app.module.js';
+import { setupApp } from '../src/bootstrap/setup-app.js';
+import { BusinessError } from '../src/common/errors/business-error.js';
+import { newId } from '../src/common/utils/id.js';
+import { StorageProvider } from '../src/infrastructure/storage/storage.provider.js';
+import { AuthService } from '../src/modules/identity/auth.service.js';
+import type { Actor } from '../src/modules/identity/actor.js';
+import { AccessService } from '../src/modules/access/access.service.js';
+import { AttachmentsService } from '../src/modules/attachments/attachments.service.js';
+import {
+  attachmentSchema,
+  attachmentListSchema,
+} from '../src/modules/attachments/dto/attachments.dto.js';
+import type { AttachmentDocument } from '../src/modules/attachments/attachment-document.js';
+import { JobsService } from '../src/modules/jobs/jobs.service.js';
+import { ProjectsService } from '../src/modules/projects/projects.service.js';
+import { testDatabase } from './support/database.js';
+
+// Small, uncompressed ZIP fixtures with real central-directory metadata (not a mocked parser).
+function zip(entries: Record<string, string>) {
+  const locals: Buffer[] = [],
+    central: Buffer[] = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(entries)) {
+    const filename = Buffer.from(name),
+      data = Buffer.from(text);
+    let crc = 0xffffffff;
+    for (const byte of data) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(filename.length, 26);
+    const row = Buffer.alloc(46);
+    row.writeUInt32LE(0x02014b50);
+    row.writeUInt16LE(20, 4);
+    row.writeUInt16LE(20, 6);
+    row.writeUInt32LE(crc, 16);
+    row.writeUInt32LE(data.length, 20);
+    row.writeUInt32LE(data.length, 24);
+    row.writeUInt16LE(filename.length, 28);
+    row.writeUInt32LE(offset, 42);
+    locals.push(local, filename, data);
+    central.push(row, filename);
+    offset += local.length + filename.length + data.length;
+  }
+  const index = Buffer.concat(central),
+    end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(Object.keys(entries).length, 8);
+  end.writeUInt16LE(Object.keys(entries).length, 10);
+  end.writeUInt32LE(index.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, index, end]);
+}
+function cfb(ext: 'doc' | 'xls' | 'ppt') {
+  const file = Buffer.alloc(2560),
+    header = file.subarray(0, 512),
+    fat = file.subarray(512, 1024),
+    directory = file.subarray(1024, 1536),
+    mini = file.subarray(2048);
+  header.set(Buffer.from('d0cf11e0a1b11ae1', 'hex'));
+  header.writeUInt16LE(3, 26);
+  header.writeUInt16LE(0xfffe, 28);
+  header.writeUInt16LE(9, 30);
+  header.writeUInt16LE(6, 32);
+  header.writeUInt32LE(1, 44);
+  header.writeUInt32LE(1, 48);
+  header.writeUInt32LE(4096, 56);
+  header.writeUInt32LE(3, 60);
+  header.writeUInt32LE(1, 64);
+  header.writeUInt32LE(0xfffffffe, 68);
+  for (let i = 76; i < 512; i += 4) header.writeUInt32LE(0xffffffff, i);
+  header.writeUInt32LE(0, 76);
+  fat.fill(255);
+  fat.writeUInt32LE(0xfffffffd, 0);
+  for (const i of [4, 8, 12]) fat.writeUInt32LE(0xfffffffe, i);
+  const entry = (offset: number, name: string, type: number, start: number, size: number) => {
+    const encoded = Buffer.from(name + '\0', 'utf16le');
+    directory.set(encoded, offset);
+    directory.writeUInt16LE(encoded.length, offset + 64);
+    directory[offset + 66] = type;
+    directory.writeUInt32LE(start, offset + 116);
+    directory.writeBigUInt64LE(BigInt(size), offset + 120);
+  };
+  entry(0, 'Root Entry', 5, 2, 512);
+  entry(
+    128,
+    ext === 'doc' ? 'WordDocument' : ext === 'xls' ? 'Workbook' : 'PowerPoint Document',
+    2,
+    0,
+    64,
+  );
+  mini.fill(255);
+  mini.writeUInt32LE(0xfffffffe, 0);
+  if (ext === 'doc') file.writeUInt16LE(0xa5ec, 1536);
+  else if (ext === 'xls') file.writeUInt16LE(0x0809, 1536);
+  else file.writeUInt16LE(0x03e8, 1538);
+  return file;
+}
+
+class Cloud extends StorageProvider {
+  enabled = true;
+  failDelete = false;
+  failUpload = false;
+  failRead = false;
+  pause: Promise<void> | undefined;
+  started: ((key: string) => void) | undefined;
+  objects = new Map<string, Buffer>();
+  deletes: string[] = [];
+  configured() {
+    return this.enabled;
+  }
+  async upload(key: string, path: string, _mime: string, _signal: AbortSignal) {
+    this.started?.(key);
+    await this.pause;
+    if (this.failUpload) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
+    this.objects.set(key, await readFile(path));
+  }
+  read(key: string, _signal: AbortSignal): Promise<Readable> {
+    const value = this.objects.get(key);
+    if (!value) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
+    const stream = Readable.from([value]);
+    if (this.failRead) queueMicrotask(() => stream.destroy(new Error('Upstream read failed')));
+    return Promise.resolve(stream);
+  }
+  async delete(key: string, _signal: AbortSignal) {
+    await Promise.resolve();
+    this.deletes.push(key);
+    if (this.failDelete) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
+    this.objects.delete(key);
+  }
+}
+const cloud = new Cloud();
+const db = testDatabase();
+const users: string[] = [];
+const projects: string[] = [];
+const tokens = new Map<string, string>();
+const actors = new Map<string, Actor>();
+let app: NestFastifyApplication,
+  tenantId: string,
+  leader: string,
+  uploader: string,
+  member: string,
+  outsider: string;
+const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDN8AAAAASUVORK5CYII=',
+  'base64',
+);
+function actor(userId = uploader) {
+  const value = actors.get(userId);
+  if (!value) throw new Error('Missing actor fixture');
+  return value;
+}
+function url(projectId: string, path: string) {
+  return `/api/tenants/${tenantId}/projects/${projectId}${path}`;
+}
+function request(
+  method: 'GET' | 'POST' | 'DELETE',
+  projectId: string,
+  path: string,
+  userId = uploader,
+) {
+  return app.inject({
+    method,
+    url: url(projectId, path),
+    headers: { authorization: 'Bearer ' + tokens.get(userId) },
+  });
+}
+function upload(
+  projectId: string,
+  name = 'pixel.png',
+  mime = 'image/png',
+  content: Buffer = png,
+  userId = uploader,
+) {
+  const boundary = 'boundary' + newId();
+  const payload = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${mime}\r\n\r\n`,
+    ),
+    content,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  return app.inject({
+    method: 'POST',
+    url: url(projectId, '/attachments'),
+    headers: {
+      authorization: 'Bearer ' + tokens.get(userId),
+      'content-type': 'multipart/form-data; boundary=' + boundary,
+    },
+    payload,
+  });
+}
+async function attachment(projectId: string, name?: string, mime?: string, content?: Buffer) {
+  const result = await upload(projectId, name, mime, content);
+  expect(result.statusCode, result.body).toBe(201);
+  return attachmentSchema.parse(result.json<unknown>());
+}
+async function project() {
+  const id = newId();
+  projects.push(id);
+  await db.projects.create({
+    data: {
+      id,
+      tenantId,
+      key: 'A' + projects.length,
+      name: 'Attachment fixture',
+      leaderId: leader,
+      createdBy: leader,
+    },
+  });
+  await db.projectMembers.createMany({
+    data: [leader, uploader, member].map((userId) => ({
+      id: newId(),
+      tenantId,
+      projectId: id,
+      userId,
+      role: userId === leader ? 'leader' : 'member',
+      joinedAt: new Date(),
+    })),
+  });
+  return id;
+}
+async function document(projectId: string): Promise<AttachmentDocument> {
+  const documentId = newId();
+  await db.requirements.create({
+    data: {
+      id: documentId,
+      tenantId,
+      projectId,
+      title: 'Source',
+      priority: 'medium',
+      createdBy: uploader,
+    },
+  });
+  return { tenantId, projectId, documentType: 'requirement', documentId };
+}
+async function save(doc: AttachmentDocument, mountIds: string[], markdown = '', userId = uploader) {
+  return db.$transaction(async (tx) => {
+    await app
+      .get(AccessService)
+      .project(actor(userId), tenantId, doc.projectId, { tx, write: true });
+    await tx.$queryRaw`SELECT id FROM requirements WHERE id=${doc.documentId} AND project_id=${doc.projectId} FOR UPDATE`;
+    await app
+      .get(AttachmentsService)
+      .syncReferences(tx, actor(userId), doc, { mountIds, markdown });
+    await tx.requirements.update({
+      where: { id: doc.documentId },
+      data: { descriptionMd: markdown, version: { increment: 1 } },
+    });
+  });
+}
+async function runJob(
+  attachmentId: string,
+  type: 'attachment_temp_cleanup' | 'attachment_delete_retry',
+) {
+  const key =
+    (type === 'attachment_temp_cleanup' ? 'attachment.temp.' : 'attachment.delete.') + attachmentId;
+  const job = await db.jobs.findUniqueOrThrow({ where: { dedupeKey: key } });
+  const token = newId();
+  await db.jobs.update({
+    where: { id: job.id },
+    data: { status: 'running', runToken: token, leaseExpiresAt: new Date(Date.now() + 60_000) },
+  });
+  const handler = app.get(AttachmentsService).handlers()[type];
+  try {
+    const commit = await handler.run(job.payloadJson, {
+      id: job.id,
+      runToken: token,
+      signal: new AbortController().signal,
+    });
+    return await app
+      .get(JobsService)
+      .complete({ id: job.id, runToken: token }, commit ?? undefined);
+  } catch (error) {
+    await app.get(JobsService).fail({ id: job.id, runToken: token }, 'CLEANUP_FAILED');
+    throw error;
+  }
+}
+
+beforeAll(async () => {
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(StorageProvider)
+    .useValue(cloud)
+    .compile();
+  app = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
+    logger: false,
+  });
+  await setupApp(app);
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  const passwordHash = await app.get(AuthService).hashPassword('Attachments-test-only-42!');
+  leader = newId();
+  uploader = newId();
+  member = newId();
+  outsider = newId();
+  users.push(leader, uploader, member, outsider);
+  await db.users.createMany({
+    data: users.map((id) => ({
+      id,
+      email: id + '@attachments.test',
+      username: id,
+      passwordHash,
+      displayName: 'Attachment test',
+    })),
+  });
+  tenantId = newId();
+  await db.tenants.create({
+    data: {
+      id: tenantId,
+      name: 'Attachments test',
+      slug: tenantId,
+      status: 'active',
+      ownerUserId: leader,
+      activatedAt: new Date(),
+    },
+  });
+  for (const userId of users) {
+    await db.tenantMembers.create({
+      data: {
+        id: newId(),
+        tenantId,
+        userId,
+        role: userId === leader ? 'owner' : 'member',
+        joinedAt: new Date(),
+      },
+    });
+    const sid = newId();
+    await db.refreshTokens.create({
+      data: {
+        id: newId(),
+        userId,
+        familyId: sid,
+        tokenHash: newId().replaceAll('-', '').padEnd(64, '0'),
+        userTokenVersion: 0,
+        expiresAt: new Date(Date.now() + 86400000),
+      },
+    });
+    const token = await new JwtService().signAsync(
+      { sub: userId, sid, tokenVersion: 0, tenantId },
+      {
+        secret: process.env.JWT_ACCESS_SECRET,
+        algorithm: 'HS256',
+        issuer: 'aiflow',
+        audience: 'aiflow-web',
+        expiresIn: 900,
+      },
+    );
+    tokens.set(userId, token);
+    actors.set(userId, await app.get(AuthService).authenticate(token));
+  }
+});
+afterAll(async () => {
+  await app?.close();
+  if (tenantId)
+    await db.$transaction(async (tx) => {
+      const files = await tx.attachments.findMany({ where: { tenantId }, select: { id: true } });
+      await tx.jobs.deleteMany({
+        where: {
+          dedupeKey: {
+            in: files.flatMap((file) => [
+              'attachment.temp.' + file.id,
+              'attachment.delete.' + file.id,
+            ]),
+          },
+        },
+      });
+      await tx.attachmentReferences.deleteMany({ where: { tenantId } });
+      await tx.attachments.deleteMany({ where: { tenantId } });
+      await tx.auditLogs.deleteMany({ where: { tenantId } });
+      await tx.idempotencyKeys.deleteMany({ where: { tenantId } });
+      await tx.comments.deleteMany({ where: { tenantId } });
+      await tx.requirements.deleteMany({ where: { tenantId } });
+      await tx.projectMembers.deleteMany({ where: { tenantId } });
+      await tx.projectMemberPeriods.deleteMany({ where: { tenantId } });
+      await tx.projects.deleteMany({ where: { tenantId } });
+      await tx.tenantMembers.deleteMany({ where: { tenantId } });
+      await tx.tenants.delete({ where: { id: tenantId } });
+      await tx.refreshTokens.deleteMany({ where: { userId: { in: users } } });
+      await tx.users.deleteMany({ where: { id: { in: users } } });
+    });
+  await db.$disconnect();
+});
+
+describe('attachments real Fastify/MySQL with only storage replaced', () => {
+  it('contains an upstream read failure during final scope checking without an unhandled error or leaked slot', async () => {
+    const pid = await project(),
+      file = await attachment(pid);
+    cloud.failRead = true;
+    try {
+      const result = await request('GET', pid, '/attachments/' + file.id + '/content');
+      expect(result.statusCode, result.body).toBe(503);
+      expect(result.body).not.toContain('Upstream read failed');
+    } finally {
+      cloud.failRead = false;
+    }
+    expect((await request('GET', pid, '/attachments/' + file.id + '/content')).statusCode).toBe(
+      200,
+    );
+  });
+  it('streams validated uploads with a durable intent, private proxy and uploader-only drafts', async () => {
+    const pid = await project();
+    const item = await attachment(pid);
+    const row = await db.attachments.findUniqueOrThrow({ where: { id: item.id } });
+    expect(row.uploadCompletedAt).not.toBeNull();
+    expect(row.sha256).toHaveLength(64);
+    expect(
+      await db.jobs.count({
+        where: { dedupeKey: 'attachment.temp.' + item.id, status: 'pending' },
+      }),
+    ).toBe(1);
+    const content = await request('GET', pid, '/attachments/' + item.id + '/content');
+    expect(content.statusCode, content.body).toBe(200);
+    expect(content.rawPayload).toEqual(png);
+    expect(content.headers['cache-control']).toBe('private, no-store');
+    expect(content.headers.location).toBeUndefined();
+    expect(
+      (await request('GET', pid, '/attachments/' + item.id + '/content', member)).statusCode,
+    ).toBe(404);
+    expect(
+      (await request('GET', pid, '/attachments/' + item.id + '/content', outsider)).statusCode,
+    ).toBe(404);
+    expect(
+      (await request('GET', pid, '/attachments?documentType=requirement&documentId=' + newId()))
+        .statusCode,
+    ).toBe(404);
+  });
+  it('requires current scope and configuration and bounds actual bytes at exactly 20 MiB', async () => {
+    const pid = await project();
+    expect((await upload(pid, 'pixel.png', 'image/png', png, outsider)).statusCode).toBe(404);
+    cloud.enabled = false;
+    expect((await upload(pid)).statusCode).toBe(503);
+    cloud.enabled = true;
+    const text = Buffer.alloc(20 * 1024 * 1024, 0x61);
+    const large = await attachment(pid, 'large.txt', 'text/plain', text);
+    expect(large.sizeBytes).toBe(text.length);
+    const tooLarge = await upload(
+      pid,
+      'large.txt',
+      'text/plain',
+      Buffer.concat([text, Buffer.from('x')]),
+    );
+    expect(tooLarge.statusCode, tooLarge.body).toBe(413);
+    const download = await request('GET', pid, '/attachments/' + large.id + '/content');
+    expect(download.headers['content-disposition']).toMatch(/^attachment;/u);
+    expect(download.rawPayload.length).toBe(text.length);
+  });
+  it('rejects disguised files, binary text, truncated images and plain ZIPs without leaving spools or intents', async () => {
+    const pid = await project();
+    const before = (await readdir(tmpdir())).filter((x) => x.startsWith('krflow-upload-')).sort();
+    for (const [name, mime, data] of [
+      ['fake.png', 'image/png', Buffer.from('<svg><script/></svg>')],
+      ['fake.txt', 'text/plain', Buffer.from([77, 90, 0, 0, 1])],
+      ['fake.md', 'text/markdown', Buffer.from('<html>script</html>')],
+      ['fake.png', 'image/png', png.subarray(0, png.length - 4)],
+      ['fake.doc', 'application/msword', Buffer.from('WordDocument')],
+      [
+        'fake.docx',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        Buffer.from('PK\x03\x04no office container'),
+      ],
+    ] as const)
+      expect((await upload(pid, name, mime, data)).statusCode).toBe(400);
+    expect(await db.attachments.count({ where: { projectId: pid } })).toBe(0);
+    expect((await readdir(tmpdir())).filter((x) => x.startsWith('krflow-upload-')).sort()).toEqual(
+      before,
+    );
+  });
+  it('inspects bounded Office ZIP and legacy CFB containers and accepts UTF-8 CSV', async () => {
+    const pid = await project();
+    for (const [ext, main, kind, mime] of [
+      [
+        'docx',
+        'word/document.xml',
+        'wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      ],
+      [
+        'xlsx',
+        'xl/workbook.xml',
+        'spreadsheetml.sheet',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ],
+      [
+        'pptx',
+        'ppt/presentation.xml',
+        'presentationml.presentation',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      ],
+    ] as const) {
+      const content = zip({
+        '[Content_Types].xml': `<Types><Override PartName="/${main}" ContentType="application/vnd.openxmlformats-officedocument.${kind}.main+xml"/></Types>`,
+        [main]: '<document/>',
+      });
+      await attachment(pid, 'office.' + ext, mime, content);
+      expect(
+        (await upload(pid, 'arbitrary.' + ext, mime, zip({ 'payload.txt': 'plain zip' })))
+          .statusCode,
+      ).toBe(400);
+    }
+    for (const [ext, mime] of [
+      ['doc', 'application/msword'],
+      ['xls', 'application/vnd.ms-excel'],
+      ['ppt', 'application/vnd.ms-powerpoint'],
+    ] as const)
+      await attachment(pid, 'office.' + ext, mime, cfb(ext));
+    expect(
+      (await upload(pid, 'disguised.xls', 'application/vnd.ms-excel', cfb('doc'))).statusCode,
+    ).toBe(400);
+    await attachment(pid, '数据.csv', 'text/csv', Buffer.from('名称,值\n正常,1\n'));
+    expect(
+      (await upload(pid, 'invalid.txt', 'text/plain', Buffer.from([0xc3, 0x28]))).statusCode,
+    ).toBe(400);
+  });
+  it('parses real markdown references, keeps independent bindings, blocks inline deletion and rejects foreign files', async () => {
+    const pid = await project(),
+      other = await project();
+    const a = await document(pid),
+      b = await document(pid),
+      foreign = await document(other);
+    const image = await attachment(pid);
+    await save(a, [image.id], `![pixel](aiflow-attachment:${image.id})`);
+    await save(b, [], `![pixel][p]\n\n[p]: aiflow-attachment:${image.id}`, member);
+    expect(
+      (await request('GET', pid, '/attachments/' + image.id + '/content', member)).statusCode,
+    ).toBe(200);
+    expect((await request('DELETE', pid, '/attachments/' + image.id)).statusCode).toBe(409);
+    await expect(save(foreign, [], `![x](aiflow-attachment:${image.id})`)).rejects.toBeInstanceOf(
+      BusinessError,
+    );
+    const listed = await request(
+      'GET',
+      pid,
+      '/attachments?documentType=requirement&documentId=' + a.documentId,
+    );
+    const refs = attachmentListSchema.parse(listed.json<unknown>()).items;
+    const inline = refs.find((x) => x.referenceType === 'inline'),
+      mount = refs.find((x) => x.referenceType === 'mount');
+    if (!inline || !mount) throw new Error('Missing references');
+    expect(
+      (await request('DELETE', pid, '/attachment-references/' + inline.referenceId + '?version=1'))
+        .statusCode,
+    ).toBe(409);
+    expect(
+      (await request('DELETE', pid, '/attachment-references/' + mount.referenceId + '?version=0'))
+        .statusCode,
+    ).toBe(409);
+    expect(
+      (await request('DELETE', pid, '/attachment-references/' + mount.referenceId + '?version=1'))
+        .statusCode,
+    ).toBe(204);
+    await save(
+      a,
+      [],
+      '`![code](aiflow-attachment:' +
+        image.id +
+        ')`\n\n```md\n![code](aiflow-attachment:' +
+        image.id +
+        ')\n```',
+    );
+    expect(await db.attachmentReferences.count({ where: { attachmentId: image.id } })).toBe(1);
+    expect((await db.attachments.findUniqueOrThrow({ where: { id: image.id } })).status).toBe(
+      'active',
+    );
+    await save(b, [], '', member);
+    expect((await request('GET', pid, '/attachments/' + image.id + '/content')).statusCode).toBe(
+      404,
+    );
+    expect((await db.attachments.findUniqueOrThrow({ where: { id: image.id } })).status).toBe(
+      'deleted',
+    );
+  });
+  it('rolls back document and reference changes together and refuses nonimage inline content', async () => {
+    const pid = await project(),
+      doc = await document(pid);
+    const text = await attachment(pid, 'notes.md', 'text/markdown', Buffer.from('# Notes'));
+    await expect(save(doc, [], `![text](aiflow-attachment:${text.id})`)).rejects.toBeInstanceOf(
+      BusinessError,
+    );
+    expect(
+      (await db.requirements.findUniqueOrThrow({ where: { id: doc.documentId } })).version,
+    ).toBe(0);
+    expect(await db.attachmentReferences.count({ where: { attachmentId: text.id } })).toBe(0);
+    await save(doc, [text.id]);
+    expect((await db.attachments.findUniqueOrThrow({ where: { id: text.id } })).status).toBe(
+      'active',
+    );
+  });
+  it('immediately denies deleted content and durably retries physical deletion using the same Key', async () => {
+    const pid = await project(),
+      file = await attachment(pid);
+    const row = await db.attachments.findUniqueOrThrow({ where: { id: file.id } });
+    expect((await request('DELETE', pid, '/attachments/' + file.id, member)).statusCode).toBe(403);
+    expect((await request('DELETE', pid, '/attachments/' + file.id)).statusCode).toBe(204);
+    expect((await request('GET', pid, '/attachments/' + file.id + '/content')).statusCode).toBe(
+      404,
+    );
+    cloud.failDelete = true;
+    await expect(runJob(file.id, 'attachment_delete_retry')).rejects.toBeInstanceOf(BusinessError);
+    cloud.failDelete = false;
+    expect(cloud.objects.has(row.storageKey)).toBe(true);
+    expect(await runJob(file.id, 'attachment_delete_retry')).toBe(true);
+    expect(cloud.objects.has(row.storageKey)).toBe(false);
+    expect(
+      (await db.attachments.findUniqueOrThrow({ where: { id: file.id } })).cleanedAt,
+    ).not.toBeNull();
+    expect(await runJob(file.id, 'attachment_delete_retry')).toBe(true);
+  });
+  it('rolls back cleanup metadata when the job lease token was replaced', async () => {
+    const pid = await project(),
+      file = await attachment(pid);
+    await request('DELETE', pid, '/attachments/' + file.id);
+    const job = await db.jobs.findUniqueOrThrow({
+        where: { dedupeKey: 'attachment.delete.' + file.id },
+      }),
+      old = newId();
+    await db.jobs.update({
+      where: { id: job.id },
+      data: { status: 'running', runToken: old, leaseExpiresAt: new Date(Date.now() + 60000) },
+    });
+    const commit = await app
+      .get(AttachmentsService)
+      .handlers()
+      .attachment_delete_retry.run(job.payloadJson, {
+        id: job.id,
+        runToken: old,
+        signal: new AbortController().signal,
+      });
+    await db.jobs.update({ where: { id: job.id }, data: { runToken: newId() } });
+    expect(
+      await app.get(JobsService).complete({ id: job.id, runToken: old }, commit ?? undefined),
+    ).toBe(false);
+    expect(
+      (await db.attachments.findUniqueOrThrow({ where: { id: file.id } })).cleanedAt,
+    ).toBeNull();
+    expect(await runJob(file.id, 'attachment_delete_retry')).toBe(true);
+  });
+  it('arbitrates expiry cleanup against saving and keeps active multi-document content', async () => {
+    const pid = await project(),
+      doc = await document(pid);
+    const file = await attachment(pid);
+    await db.attachments.update({
+      where: { id: file.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    const results = await Promise.allSettled([
+      save(doc, [file.id]),
+      runJob(file.id, 'attachment_temp_cleanup'),
+    ]);
+    expect(results[0]?.status).toBe('rejected');
+    expect((await db.attachments.findUniqueOrThrow({ where: { id: file.id } })).status).toBe(
+      'deleted',
+    );
+    const active = await attachment(pid);
+    await save(doc, [active.id]);
+    expect(await runJob(active.id, 'attachment_temp_cleanup')).toBe(true);
+    expect((await request('GET', pid, '/attachments/' + active.id + '/content')).statusCode).toBe(
+      200,
+    );
+  });
+  it('never revives an invalidated intent after early absent cleanup, restore and late cloud success', async () => {
+    const pid = await project();
+    let finish: (() => void) | undefined, started: ((key: string) => void) | undefined;
+    cloud.pause = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const entered = new Promise<string>((resolve) => {
+      started = resolve;
+    });
+    cloud.started = (key) => started?.(key);
+    const pending = upload(pid);
+    try {
+      const key = await entered;
+      const row = await db.attachments.findUniqueOrThrow({ where: { storageKey: key } });
+      expect(row.uploadCompletedAt).toBeNull();
+      expect((await upload(pid)).statusCode).toBe(429);
+      await app.get(ProjectsService).lifecycle(actor(leader), tenantId, pid, 0, 'archive', newId());
+      expect((await db.attachments.findUniqueOrThrow({ where: { id: row.id } })).status).toBe(
+        'deleted',
+      );
+      await expect(runJob(row.id, 'attachment_temp_cleanup')).rejects.toBeInstanceOf(BusinessError);
+      expect(
+        (await db.jobs.findUniqueOrThrow({ where: { dedupeKey: 'attachment.temp.' + row.id } }))
+          .status,
+      ).toBe('pending');
+      await app.get(ProjectsService).lifecycle(actor(leader), tenantId, pid, 1, 'restore', newId());
+      finish?.();
+      const response = await pending;
+      expect(response.statusCode, response.body).toBe(409);
+      expect(response.json<{ code: string }>().code).toBe('UPLOAD_INVALIDATED');
+      expect((await db.attachments.findUniqueOrThrow({ where: { id: row.id } })).status).toBe(
+        'deleted',
+      );
+      expect((await request('GET', pid, '/attachments/' + row.id + '/content')).statusCode).toBe(
+        404,
+      );
+      // The late successful SDK response reopens a durable delete even after the early absence.
+      await db.attachments.update({
+        where: { id: row.id },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+      expect(await runJob(row.id, 'attachment_delete_retry')).toBe(true);
+      expect(cloud.objects.has(key)).toBe(false);
+    } finally {
+      finish?.();
+      cloud.pause = undefined;
+      cloud.started = undefined;
+      await pending;
+    }
+  });
+  it('retains failure compensation and rejects orphaned source content after its document disappears', async () => {
+    const pid = await project();
+    cloud.failUpload = true;
+    expect((await upload(pid)).statusCode).toBe(503);
+    cloud.failUpload = false;
+    const failed = await db.attachments.findFirstOrThrow({ where: { projectId: pid } });
+    expect(failed.status).toBe('deleted');
+    expect(
+      await db.jobs.count({
+        where: {
+          dedupeKey: { in: ['attachment.temp.' + failed.id, 'attachment.delete.' + failed.id] },
+        },
+      }),
+    ).toBe(2);
+    const doc = await document(pid),
+      image = await attachment(pid);
+    await save(doc, [image.id]);
+    await db.requirements.delete({ where: { id: doc.documentId } });
+    expect((await request('GET', pid, '/attachments/' + image.id + '/content')).statusCode).toBe(
+      404,
+    );
+    expect(
+      (
+        await request(
+          'GET',
+          pid,
+          '/attachments?documentType=requirement&documentId=' + doc.documentId,
+        )
+      ).statusCode,
+    ).toBe(404);
+  });
+  it('uses current membership, preserves other documents on source deletion and freezes archived writes', async () => {
+    const pid = await project(),
+      a = await document(pid),
+      b = await document(pid),
+      image = await attachment(pid);
+    await save(a, [image.id]);
+    await save(b, [image.id], '', member);
+    await db.$transaction(async (tx) => {
+      await app.get(AccessService).project(actor(), tenantId, pid, { tx, write: true });
+      await tx.$queryRaw`SELECT id FROM requirements WHERE id=${a.documentId} FOR UPDATE`;
+      await app.get(AttachmentsService).removeDocumentReferences(tx, actor(), a);
+      await tx.requirements.delete({ where: { id: a.documentId } });
+    });
+    expect(await db.attachmentReferences.count({ where: { attachmentId: image.id } })).toBe(1);
+    await app.get(ProjectsService).remove(actor(leader), tenantId, pid, member, false, newId());
+    expect(
+      (await request('GET', pid, '/attachments/' + image.id + '/content', member)).statusCode,
+    ).toBe(404);
+    await app.get(ProjectsService).lifecycle(actor(leader), tenantId, pid, 0, 'archive', newId());
+    expect((await request('GET', pid, '/attachments/' + image.id + '/content')).statusCode).toBe(
+      200,
+    );
+    expect((await request('DELETE', pid, '/attachments/' + image.id)).statusCode).toBe(409);
+    expect((await upload(pid)).statusCode).toBe(409);
+  });
+});

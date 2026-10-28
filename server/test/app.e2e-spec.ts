@@ -15,7 +15,7 @@ describe('Fastify and generated contract', () => {
     app = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
       logger: false,
     });
-    setupApp(app);
+    await setupApp(app);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });
@@ -40,8 +40,8 @@ describe('Fastify and generated contract', () => {
     expect(response.body).not.toContain('secret');
   });
 
-  it('returns an actual 404 for routes that have not been implemented', async () => {
-    const response = await app.inject({ method: 'GET', url: '/api/health/ready' });
+  it('returns an actual 404 for unknown routes', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/health/not-implemented' });
     expect(response.statusCode).toBe(404);
     expect(problemSchema.parse(response.json<unknown>()).code).toBe('NOT_FOUND');
   });
@@ -49,6 +49,29 @@ describe('Fastify and generated contract', () => {
   it('exports the real path, operation and response schema as OpenAPI 3.1', () => {
     const document = createOpenApiDocument(app);
     expect(document.openapi).toBe('3.1.0');
+    for (const path of [
+      '/api/auth/register',
+      '/api/auth/login',
+      '/api/auth/refresh',
+      '/api/auth/logout',
+      '/api/auth/change-password',
+      '/api/auth/password-resets/complete',
+    ]) {
+      const parameters = document.paths[path]?.post?.parameters ?? [];
+      expect(parameters).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ in: 'header', name: 'X-CSRF-Token', required: true }),
+          expect.objectContaining({ in: 'header', name: 'Origin', required: true }),
+        ]),
+      );
+    }
+    expect(document.paths['/api/auth/refresh']?.post?.security).toEqual([{ refreshCookie: [] }]);
+    expect(document.components?.securitySchemes?.refreshCookie).toMatchObject({
+      type: 'apiKey',
+      in: 'cookie',
+      name: 'aiflow_refresh',
+    });
+
     expect(document.paths['/api/health/live']?.get?.operationId).toBe('getLiveness');
     expect(document.paths['/api/health/live']?.get?.responses).toHaveProperty('400');
     expect(document.paths['/api/health/live']?.get?.responses).toHaveProperty('200');

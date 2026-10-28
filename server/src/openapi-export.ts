@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import 'reflect-metadata';
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -13,7 +14,9 @@ async function exportOpenApi(): Promise<void> {
     logger: false,
   });
   try {
-    setupApp(app);
+    // Contract export must never start background DB/cloud work.
+    app.get(ConfigService).set('NODE_ENV', 'test');
+    await setupApp(app);
     await app.init();
     await writeFile(
       resolve('openapi.json'),

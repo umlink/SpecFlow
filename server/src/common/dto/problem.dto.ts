@@ -16,6 +16,7 @@ export const problemSchema = z.strictObject({
   instance: z.string(),
   code: z.string(),
   requestId: z.string(),
+  aiRequestId: z.uuid().optional(),
   errors: validationIssuesSchema.optional(),
 });
 

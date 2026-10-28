@@ -1,0 +1,141 @@
+import { z } from 'zod';
+import { calendarDate } from '../../../common/utils/calendar.js';
+const date = z.string().refine((value) => {
+  try {
+    calendarDate(value);
+    return true;
+  } catch {
+    return false;
+  }
+}, 'Invalid calendar date');
+const decimal = z.string().regex(/^\d{1,10}(\.\d{1,2})?$/);
+const entryFields = {
+  taskId: z.uuid().nullable().optional(),
+  userId: z.uuid().optional(),
+  workDate: date,
+  hours: decimal,
+  note: z.string().max(500).nullable().optional(),
+};
+export const entryCreateSchema = z.strictObject(entryFields);
+export const entryPatchSchema = z.strictObject({
+  taskId: entryFields.taskId,
+  userId: entryFields.userId,
+  workDate: date.optional(),
+  hours: decimal.optional(),
+  note: entryFields.note,
+  version: z.number().int().nonnegative().max(4294967295),
+});
+export const entryDeleteSchema = z.strictObject({
+  version: z.coerce.number().int().nonnegative().max(4294967295),
+});
+const rangeFields = { startDate: date, endDate: date };
+export const entriesQuerySchema = z.strictObject({
+  ...rangeFields,
+  userId: z.uuid().optional(),
+  taskId: z.uuid().optional(),
+  cursor: z.string().max(2000).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+export const summaryQuerySchema = z.strictObject({
+  ...rangeFields,
+  userId: z.uuid().optional(),
+  taskId: z.uuid().optional(),
+  groupBy: z.enum(['none', 'task', 'user']).default('none'),
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+export const myTimeQuerySchema = z
+  .strictObject({
+    ...rangeFields,
+    projectId: z.uuid().optional(),
+    offset: z.coerce.number().int().min(0).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .refine((input) => {
+    try {
+      const days =
+        (calendarDate(input.endDate).getTime() - calendarDate(input.startDate).getTime()) /
+        86400000;
+      return days >= 0 && days < 7;
+    } catch {
+      return false;
+    }
+  }, 'my-time accepts at most 7 calendar days');
+
+export const entryResponseSchema = z.strictObject({
+  id: z.uuid(),
+  projectId: z.uuid(),
+  taskId: z.uuid().nullable(),
+  user: z.strictObject({ id: z.uuid(), displayName: z.string() }),
+  workDate: date,
+  hours: z.string(),
+  note: z.string().nullable(),
+  version: z.number().int(),
+});
+export const entriesListSchema = z.strictObject({
+  items: z.array(entryResponseSchema),
+  pageInfo: z.strictObject({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
+  total: z.number().int(),
+});
+const aggregate = z.strictObject({ taskId: z.uuid().nullable(), hours: z.string() });
+const cumulative = z.strictObject({
+  taskCount: z.number().int(),
+  estimateHours: z.string(),
+  actualHours: z.string(),
+  deviationHours: z.string(),
+  deviationApplicable: z.boolean(),
+});
+export const summaryResponseSchema = z.strictObject({
+  dateRange: z.strictObject(rangeFields),
+  timezone: z.string(),
+  statsAsOf: z.string(),
+  interval: z.strictObject({
+    totalHours: z.string(),
+    taskHours: z.string(),
+    nonTaskHours: z.string(),
+    cancelledTaskHours: z.string(),
+    byTask: z.array(aggregate),
+    groupCount: z.number().int(),
+  }),
+  cumulative: z.strictObject({
+    label: z.literal('整个任务累计'),
+    selectionBasis: z.enum(['project_tasks', 'explicit_task', 'member_historical_entries']),
+    active: cumulative,
+    cancelled: cumulative,
+    unestimated: cumulative,
+  }),
+  reference: z.strictObject({
+    memberCount: z.number().int(),
+    workdayCount: z.number().int(),
+    standardDailyHours: z.string(),
+    capacityHours: z.string(),
+    ratio: z.string().nullable(),
+    basis: z.literal('uniform_work_schedule'),
+  }),
+  members: z.array(z.strictObject({ userId: z.uuid(), hours: z.string() })).optional(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+});
+export const myTimeResponseSchema = z.strictObject({
+  dateRange: z.strictObject(rangeFields),
+  timezone: z.string(),
+  rows: z.array(
+    z.strictObject({
+      projectId: z.uuid(),
+      taskId: z.uuid().nullable(),
+      hoursByDate: z.record(z.string(), z.string()),
+      totalHours: z.string(),
+    }),
+  ),
+  totalRows: z.number().int(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+  dailyTotals: z.record(z.string(), z.string()),
+  totalHours: z.string(),
+});
+export type EntryCreate = z.infer<typeof entryCreateSchema>;
+export type EntryPatch = z.infer<typeof entryPatchSchema>;
+export type EntryResponse = z.infer<typeof entryResponseSchema>;
+export type EntriesQuery = z.infer<typeof entriesQuerySchema>;
+export type SummaryQuery = z.infer<typeof summaryQuerySchema>;
+export type MyTimeQuery = z.infer<typeof myTimeQuerySchema>;

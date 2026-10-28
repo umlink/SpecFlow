@@ -1,0 +1,232 @@
+import { beforeAll, afterAll, describe, it, expect } from 'vitest';
+import { scopedFixture } from './support/scoped-fixture.js';
+import type { ScopedFixture } from './support/scoped-fixture.js';
+import { newId } from '../src/common/utils/id.js';
+import * as dto from '../src/modules/tasks/dto/tasks.dto.js';
+let f: ScopedFixture;
+beforeAll(async () => {
+  f = await scopedFixture();
+});
+afterAll(async () => {
+  await f?.cleanup();
+});
+async function create(extra: object = {}) {
+  const r = await f.request(f.member, 'POST', '/tasks', {
+    title: 'Task',
+    descriptionMd: 'Body',
+    ...extra,
+  });
+  expect(r.statusCode, r.body).toBe(201);
+  return dto.taskResponse.parse(r.json<unknown>());
+}
+async function iteration() {
+  const id = newId();
+  await f.db.iterations.create({
+    data: {
+      id,
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      name: 'Plan',
+      plannedStartDate: new Date('2026-10-01'),
+      plannedEndDate: new Date('2026-10-28'),
+      createdBy: f.leader.userId,
+    },
+  });
+  return id;
+}
+async function requirement(iterationId: string | null = null, status = 'draft') {
+  const id = newId();
+  await f.db.requirements.create({
+    data: {
+      id,
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      iterationId,
+      status,
+      title: 'Requirement',
+      priority: 'P2',
+      createdBy: f.member.userId,
+    },
+  });
+  return id;
+}
+describe('tasks basic APIs and relationship invariants', () => {
+  it('creates todo with optional estimate and iteration, preserves decimal strings and history', async () => {
+    const row = await create({
+      estimateHours: '0.25',
+      assigneeId: f.leader.userId,
+      dueDate: '2026-10-28',
+    });
+    expect(row.status).toBe('todo');
+    expect(row.estimateHours).toBe('0.25');
+    expect(row.iterationId).toBeNull();
+    expect(row.hasCloseSnapshot).toBe(false);
+    expect(row.blockedReason).toBeNull();
+    expect(
+      await f.db.taskStatusHistory.count({
+        where: { taskId: row.id, taskVersion: 0, toStatus: 'todo' },
+      }),
+    ).toBe(1);
+    for (const estimateHours of ['0', '-1', '1.001', '10000'])
+      expect(
+        (await f.request(f.member, 'POST', '/tasks', { title: 'Bad', estimateHours })).statusCode,
+      ).toBe(400);
+  });
+  it('inherits requirement iteration and rejects unplanned/mismatched associations', async () => {
+    const iid = await iteration(),
+      rid = await requirement(iid);
+    expect((await create({ requirementId: rid })).iterationId).toBe(iid);
+    expect(
+      (
+        await f.request(f.member, 'POST', '/tasks', {
+          title: 'Bad',
+          requirementId: rid,
+          iterationId: null,
+        })
+      ).statusCode,
+    ).toBe(400);
+    const unplanned = await requirement();
+    const response = await f.request(f.member, 'POST', '/tasks', {
+      title: 'Bad',
+      requirementId: unplanned,
+      iterationId: iid,
+    });
+    expect(response.statusCode, response.body).toBe(400);
+    expect(response.json<{ code: string }>().code).toBe('REQUIREMENT_NOT_PLANNED');
+  });
+  it('requires explicit confirmation on completed requirement and rejects cancelled/closed sources', async () => {
+    const iid = await iteration(),
+      rid = await requirement(iid, 'done');
+    expect(
+      (
+        await f.request(f.member, 'POST', '/tasks', {
+          title: 'Needs confirmation',
+          requirementId: rid,
+        })
+      ).statusCode,
+    ).toBe(409);
+    await create({ requirementId: rid, confirmCompletedRequirement: true });
+    await f.db.iterations.update({ where: { id: iid }, data: { status: 'completed' } });
+    expect(
+      (
+        await f.request(f.member, 'POST', '/tasks', {
+          title: 'Closed',
+          requirementId: rid,
+          confirmCompletedRequirement: true,
+        })
+      ).statusCode,
+    ).toBe(409);
+    const cancelled = await requirement(null, 'cancelled');
+    expect(
+      (
+        await f.request(f.member, 'POST', '/tasks', {
+          title: 'Cancelled',
+          requirementId: cancelled,
+        })
+      ).statusCode,
+    ).toBe(409);
+  });
+  it('protects task relationship edits, allows standalone scheduling and facts on terminal tasks', async () => {
+    const iid = await iteration(),
+      rid = await requirement(iid),
+      row = await create();
+    expect(
+      (await f.request(f.member, 'PATCH', '/tasks/' + row.id, { version: 0, requirementId: rid }))
+        .statusCode,
+    ).toBe(400);
+    const scheduled = await f.request(f.member, 'PATCH', '/tasks/' + row.id, {
+      version: 0,
+      iterationId: iid,
+    });
+    expect(scheduled.statusCode, scheduled.body).toBe(200);
+    expect(
+      (await f.request(f.member, 'PATCH', '/tasks/' + row.id, { version: 1, requirementId: rid }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await f.request(f.member, 'PATCH', '/tasks/' + row.id, { version: 2, iterationId: null }))
+        .statusCode,
+    ).toBe(400);
+    await f.db.tasks.update({ where: { id: row.id }, data: { status: 'done' } });
+    expect(
+      (await f.request(f.member, 'PATCH', '/tasks/' + row.id, { version: 2, requirementId: null }))
+        .statusCode,
+    ).toBe(409);
+    const facts = await f.request(f.member, 'PATCH', '/tasks/' + row.id, {
+      version: 2,
+      estimateHours: null,
+      descriptionMd: '',
+      dueDate: null,
+    });
+    expect(facts.statusCode, facts.body).toBe(200);
+    expect(dto.taskResponse.parse(facts.json<unknown>()).status).toBe('done');
+  });
+  it('provides separate status pagination, exact total, minimal summary and stable bound cursors', async () => {
+    await create();
+    await create();
+    const response = await f.request(f.member, 'GET', '/tasks?status=todo&limit=1');
+    expect(response.statusCode, response.body).toBe(200);
+    const page = dto.taskList.parse(response.json<unknown>());
+    expect(page.total).toBeGreaterThan(1);
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).not.toHaveProperty('descriptionMd');
+    expect(page.items[0]).not.toHaveProperty('blockedReason');
+    const next = await f.request(
+      f.member,
+      'GET',
+      '/tasks?status=todo&limit=1&cursor=' + page.pageInfo.nextCursor,
+    );
+    const data = dto.taskList.parse(next.json<unknown>());
+    expect(data.total).toBe(page.total);
+    expect(data.items[0]?.id).not.toBe(page.items[0]?.id);
+    expect(
+      (await f.request(f.member, 'GET', '/tasks?status=done&cursor=' + page.pageInfo.nextCursor))
+        .statusCode,
+    ).toBe(400);
+  });
+  it('deduplicates creation, prevents same-version overwrites and refuses replay after deletion', async () => {
+    const key = newId(),
+      body = { title: 'Idempotent' };
+    const responses = await Promise.all([
+      f.request(f.member, 'POST', '/tasks', body, key),
+      f.request(f.member, 'POST', '/tasks', body, key),
+    ]);
+    expect(responses.map((r) => r.statusCode)).toEqual([201, 201]);
+    const row = dto.taskResponse.parse(responses[0]?.json<unknown>());
+    expect(responses[0]?.body).toBe(responses[1]?.body);
+    const updates = await Promise.all([
+      f.request(f.member, 'PATCH', '/tasks/' + row.id, { version: 0, title: 'one' }),
+      f.request(f.member, 'PATCH', '/tasks/' + row.id, { version: 0, title: 'two' }),
+    ]);
+    expect(updates.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    await f.db.tasks.delete({ where: { id: row.id } });
+    expect((await f.request(f.member, 'POST', '/tasks', body, key)).statusCode).toBe(404);
+  });
+  it('rejects cross-scope, invalid assignee, protected fields and rolls back attachment errors', async () => {
+    expect((await f.request(f.outsider, 'GET', '/tasks')).statusCode).toBe(404);
+    expect(
+      (await f.request(f.member, 'POST', '/tasks', { title: 'Bad', assigneeId: f.outsider.userId }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await f.request(f.member, 'POST', '/tasks', { title: 'Bad', status: 'done' })).statusCode,
+    ).toBe(400);
+    const count = await f.db.tasks.count({ where: { tenantId: f.tenantId } });
+    expect(
+      (
+        await f.request(f.member, 'POST', '/tasks', {
+          title: 'Bad',
+          attachments: { mountIds: [newId()] },
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(await f.db.tasks.count({ where: { tenantId: f.tenantId } })).toBe(count);
+    const row = await create();
+    await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
+    expect(
+      (await f.request(f.member, 'PATCH', '/tasks/' + row.id, { version: 0, title: 'Blocked' }))
+        .statusCode,
+    ).toBe(409);
+    expect((await f.request(f.member, 'GET', '/tasks/' + row.id)).statusCode).toBe(200);
+  });
+});

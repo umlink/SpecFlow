@@ -1,0 +1,148 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import type { Actor } from '../identity/actor.js';
+
+const counterSchema = z
+  .union([z.number().int(), z.bigint()])
+  .transform(Number)
+  .pipe(z.number().int().nonnegative().max(4294967295));
+const accountSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  tokenVersion: counterSchema,
+  platformRole: z.string(),
+});
+const tenantSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  status: z.string(),
+  ownerUserId: z.string().nullable(),
+  version: counterSchema,
+});
+const memberSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  status: z.string(),
+  role: z.string(),
+});
+const projectSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  status: z.string(),
+  leaderId: z.string(),
+  version: counterSchema,
+  name: z.string(),
+});
+export type AccountContext = z.infer<typeof accountSchema>;
+export type TenantContext = {
+  tenant: z.infer<typeof tenantSchema>;
+  member: z.infer<typeof memberSchema>;
+};
+export type ProjectContext = TenantContext & {
+  project: z.infer<typeof projectSchema>;
+  projectMember: z.infer<typeof memberSchema> | null;
+};
+type TransactionOptions = { tx?: Prisma.TransactionClient };
+
+@Injectable()
+export class AccessService {
+  constructor(private readonly db: PrismaService) {}
+
+  async account(actor: Actor, options: TransactionOptions = {}): Promise<AccountContext> {
+    const sql = options.tx ?? this.db;
+    const lock = options.tx ? Prisma.sql`FOR SHARE` : Prisma.empty;
+    const [user] = z
+      .array(accountSchema)
+      .parse(
+        await sql.$queryRaw`SELECT id,status,token_version AS tokenVersion,platform_role AS platformRole FROM users WHERE id=${actor.userId} ${lock}`,
+      );
+    if (!user || user.status !== 'active' || user.tokenVersion !== actor.tokenVersion)
+      throw new BusinessError(401, 'AUTH_REQUIRED');
+    const sessions = z
+      .array(z.object({ id: z.string() }))
+      .parse(
+        await sql.$queryRaw`SELECT id FROM refresh_tokens WHERE user_id=${actor.userId} AND family_id=${actor.sessionId} AND user_token_version=${actor.tokenVersion} AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(3) ${lock}`,
+      );
+    if (!sessions.length) throw new BusinessError(401, 'AUTH_REQUIRED');
+    return user;
+  }
+
+  async tenant(
+    actor: Actor,
+    tenantId: string,
+    options: TransactionOptions & { manage?: boolean; exclusiveTenant?: boolean } = {},
+  ): Promise<TenantContext> {
+    await this.account(actor, options);
+    if (actor.tenantId !== tenantId) throw new BusinessError(403, 'FORBIDDEN');
+    const sql = options.tx ?? this.db;
+    const lock = options.tx
+      ? options.exclusiveTenant
+        ? Prisma.sql`FOR UPDATE`
+        : Prisma.sql`FOR SHARE`
+      : Prisma.empty;
+    const [tenant] = z
+      .array(tenantSchema)
+      .parse(
+        await sql.$queryRaw`SELECT id,name,status,owner_user_id AS ownerUserId,version FROM tenants WHERE id=${tenantId} ${lock}`,
+      );
+    if (!tenant) throw new BusinessError(404, 'NOT_FOUND');
+    if (tenant.status !== 'active') throw new BusinessError(403, 'TENANT_DISABLED');
+    const memberLock = options.tx ? Prisma.sql`FOR SHARE` : Prisma.empty;
+    const [member] = z
+      .array(memberSchema)
+      .parse(
+        await sql.$queryRaw`SELECT id,user_id AS userId,status,role FROM tenant_members WHERE tenant_id=${tenantId} AND user_id=${actor.userId} ${memberLock}`,
+      );
+    if (!member || member.status !== 'active') throw new BusinessError(403, 'MEMBERSHIP_INACTIVE');
+    if (options.manage && !['owner', 'admin'].includes(member.role))
+      throw new BusinessError(403, 'FORBIDDEN');
+    return { tenant, member };
+  }
+
+  async project(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    options: TransactionOptions & {
+      write?: boolean;
+      manage?: boolean;
+      requireContent?: boolean;
+      exclusiveProject?: boolean;
+    } = {},
+  ): Promise<ProjectContext> {
+    const scope = await this.tenant(actor, tenantId, { tx: options.tx });
+    const sql = options.tx ?? this.db;
+    const lock = options.tx
+      ? options.exclusiveProject
+        ? Prisma.sql`FOR UPDATE`
+        : Prisma.sql`FOR SHARE`
+      : Prisma.empty;
+    const [project] = z
+      .array(projectSchema)
+      .parse(
+        await sql.$queryRaw`SELECT id,tenant_id AS tenantId,status,leader_id AS leaderId,version,name FROM projects WHERE id=${projectId} AND tenant_id=${tenantId} ${lock}`,
+      );
+    if (!project) throw new BusinessError(404, 'NOT_FOUND');
+    const memberLock = options.tx ? Prisma.sql`FOR SHARE` : Prisma.empty;
+    const [membership] = z
+      .array(memberSchema)
+      .parse(
+        await sql.$queryRaw`SELECT id,user_id AS userId,status,role FROM project_members WHERE project_id=${projectId} AND tenant_id=${tenantId} AND user_id=${actor.userId} ${memberLock}`,
+      );
+    const projectMember = membership?.status === 'active' ? membership : null;
+    if (options.requireContent !== false && !projectMember)
+      throw new BusinessError(404, 'NOT_FOUND');
+    const canManage =
+      ['owner', 'admin'].includes(scope.member.role) ||
+      (projectMember?.role === 'leader' && project.leaderId === actor.userId);
+    if (options.manage && !canManage) throw new BusinessError(403, 'FORBIDDEN');
+    if (options.requireContent === false && !options.manage && !projectMember)
+      throw new BusinessError(404, 'NOT_FOUND');
+    if (options.write && project.status !== 'active')
+      throw new BusinessError(409, 'PROJECT_ARCHIVED');
+    return { ...scope, project, projectMember };
+  }
+}

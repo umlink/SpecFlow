@@ -29,4 +29,4 @@
 
 ## 当前阶段
 
-已建立前后端最小工程与实际 package scripts；框架初始化范围、验证和限制见 [.project-flow/changes/framework-bootstrap.md](.project-flow/changes/framework-bootstrap.md)。已接入 Prisma 6 并初始化开发库35表，见 [.project-flow/changes/database-bootstrap.md](.project-flow/changes/database-bootstrap.md)；业务模块和认证尚未接入；后续按用例建立目录和验证，不从框架通过推导业务验收通过。本文件不授权部署或推送。
+已建立前后端工程、Prisma 6/MySQL及35表；认证、组织/项目、工作项/迭代、工时、通知、AI与报告、查询/导出等后端模块已按用例实现并进行分模块真实数据库自测，实际范围和总回归见[后端计划](.project-flow/backend-plan.md)及各changes记录。前端业务页面仍待开发；Docker/MySQL8.4多副本、真实云联调、恢复演练与容量验收分别核对，不能从接口存在或构建通过推导产品全部验收通过。生成契约由Controller/Zod导出，不手改生成物。本文件不授权部署或推送。

@@ -1,0 +1,63 @@
+import { Prisma } from '@prisma/client';
+import { newId } from '../../common/utils/id.js';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { z } from 'zod';
+// Scope rows are held by AccessService throughout the caller's transaction.
+export async function qualifiedAssignee(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  id: string | null | undefined,
+) {
+  if (!id) return;
+  const rows = await tx.$queryRaw<
+    unknown[]
+  >`SELECT pm.id FROM project_members pm JOIN tenant_members tm ON tm.tenant_id=pm.tenant_id AND tm.user_id=pm.user_id JOIN users u ON u.id=pm.user_id WHERE pm.tenant_id=${tenantId} AND pm.project_id=${projectId} AND pm.user_id=${id} AND pm.status='active' AND tm.status='active' AND u.status='active' FOR SHARE`;
+  if (!rows.length)
+    throw new BusinessError(400, 'FIELD_VALIDATION', 'Assignee must be a current project member.');
+}
+export async function openIteration(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  id: string | null | undefined,
+) {
+  if (!id) return;
+  const [row] = z
+    .array(z.object({ status: z.string() }))
+    .parse(
+      await tx.$queryRaw`SELECT status FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR SHARE`,
+    );
+  if (!row) throw new BusinessError(404, 'NOT_FOUND');
+  if (!['planned', 'active'].includes(row.status))
+    throw new BusinessError(409, 'STATE_CONFLICT', 'Iteration is completed.');
+}
+export async function scopeEvent(
+  tx: Prisma.TransactionClient,
+  input: {
+    tenantId: string;
+    iterationId: string;
+    objectType: 'requirement' | 'task';
+    objectId: string;
+    eventType: 'added' | 'removed' | 'carried_over' | 'reopened';
+    actorId: string;
+    effectiveDate: Date;
+    metadata?: Prisma.InputJsonObject;
+  },
+) {
+  return tx.iterationScopeEvents.create({
+    data: {
+      id: newId(),
+      tenantId: input.tenantId,
+      iterationId: input.iterationId,
+      objectType: input.objectType,
+      ...(input.objectType === 'task'
+        ? { taskId: input.objectId }
+        : { requirementId: input.objectId }),
+      eventType: input.eventType,
+      actorId: input.actorId,
+      effectiveDate: input.effectiveDate,
+      metadata: input.metadata ?? {},
+    },
+  });
+}

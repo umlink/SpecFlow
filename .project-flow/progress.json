@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
   "mode": "controlled",
-  "modeReason": "用户授权将需求改为迭代内交付单元并直接修改当前文档；本轮同步规格、设计、架构、API、数据模型与状态审查，不开发业务功能。",
-  "phase": "architect",
-  "status": "awaiting_approval",
+  "modeReason": "用户明确先完成v1全部后端接口；建立按用例执行的后端优先计划，前端页面后置，保留契约同步和全部安全/状态约束。",
+  "phase": "build",
+  "status": "in_progress",
   "revisions": {
     "spec": 14,
     "design": 6,
     "architecture": 6,
-    "plan": 0
+    "plan": 1,
+    "api": 6
   },
   "stages": {
     "analyze": {
@@ -138,12 +139,35 @@
       ]
     },
     "plan": {
-      "status": "pending",
-      "inputs": {},
-      "evidence": []
+      "status": "completed",
+      "inputs": {
+        "spec": {
+          "sha256": "e021a640021fbd2fb19ef1704727ca018a1b972d21cff5ee7d3c7d75603dec44"
+        },
+        "apiContracts": {
+          "sha256": "b432f003a634f8ff83b0f03c543208d5240affa5b6a2b25a68529e2e3716508d"
+        },
+        "architecture": {
+          "sha256": "2c9f88512db4e924f76ae364d734584c20c43cf9849ad20eafe3e82093b7d8ca"
+        },
+        "dataModel": {
+          "sha256": "4f5c6c84df6c4e6d681c7540859f03d72e1574db6739d27f7e2cf748349bfcb4"
+        }
+      },
+      "evidence": [
+        "backend-plan.md",
+        "evidence/backend-plan-validation.json"
+      ],
+      "completionScope": "Backend API planning only; no business endpoints implemented in this turn",
+      "outputs": {
+        "backend-plan.md": {
+          "revision": 1,
+          "sha256": "af496f52ec15714df062d53efc40e1dcb7a3c0dcf5ad9514fac47db6174869e7"
+        }
+      }
     },
     "build": {
-      "status": "pending",
+      "status": "in_progress",
       "inputs": {},
       "evidence": []
     },
@@ -232,7 +256,432 @@
       "scope": "SRC-025；spec r14/design r6/architecture r6/API r5/data-model r6/state-review r12；不开发业务功能"
     }
   ],
-  "tasks": [],
+  "tasks": [
+    {
+      "id": "BE-00",
+      "title": "Prisma接入及空库初始化",
+      "status": "completed",
+      "dependsOn": [],
+      "requirements": [
+        "REQ-010"
+      ],
+      "evidence": [
+        "changes/database-bootstrap.md",
+        "evidence/database-bootstrap-validation.json"
+      ],
+      "completionScope": "Database prerequisite only"
+    },
+    {
+      "id": "BE-01",
+      "title": "真实测试库与最小业务基础",
+      "status": "completed",
+      "dependsOn": [
+        "BE-00"
+      ],
+      "requirements": [
+        "REQ-010",
+        "REQ-016"
+      ],
+      "evidence": [
+        "changes/backend-foundation.md"
+      ]
+    },
+    {
+      "id": "BE-02",
+      "title": "全局认证与会话",
+      "status": "completed",
+      "dependsOn": [
+        "BE-01"
+      ],
+      "requirements": [
+        "REQ-001"
+      ],
+      "evidence": [
+        "changes/identity-auth.md"
+      ]
+    },
+    {
+      "id": "BE-03",
+      "title": "平台初始化与账号恢复",
+      "status": "completed",
+      "dependsOn": [
+        "BE-02"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-011",
+        "REQ-016"
+      ],
+      "evidence": [
+        "changes/account-recovery.md"
+      ]
+    },
+    {
+      "id": "BE-04",
+      "title": "组织生命周期与邀请成员",
+      "status": "completed",
+      "dependsOn": [
+        "BE-02"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-011"
+      ],
+      "evidence": [
+        "changes/workspace.md"
+      ]
+    },
+    {
+      "id": "BE-05",
+      "title": "项目与实时作用域授权",
+      "status": "completed",
+      "dependsOn": [
+        "BE-02"
+      ],
+      "requirements": [
+        "REQ-002",
+        "REQ-011"
+      ],
+      "evidence": [
+        "changes/project-access.md"
+      ]
+    },
+    {
+      "id": "BE-06",
+      "title": "同事务通知与数据库任务基础",
+      "status": "completed",
+      "dependsOn": [
+        "BE-05"
+      ],
+      "requirements": [
+        "REQ-012",
+        "REQ-010",
+        "REQ-016"
+      ],
+      "partialEvidence": [
+        "changes/jobs-core.md"
+      ],
+      "evidence": [
+        "changes/jobs-core.md",
+        "changes/notification-core.md"
+      ]
+    },
+    {
+      "id": "BE-07",
+      "title": "七牛附件与引用服务",
+      "status": "completed",
+      "dependsOn": [
+        "BE-05",
+        "BE-06"
+      ],
+      "requirements": [
+        "REQ-015"
+      ],
+      "evidence": [
+        "changes/attachments.md"
+      ]
+    },
+    {
+      "id": "BE-08",
+      "title": "迭代计划与基本维护",
+      "status": "completed",
+      "dependsOn": [
+        "BE-05",
+        "BE-07"
+      ],
+      "requirements": [
+        "REQ-014"
+      ],
+      "evidence": [
+        "changes/iteration-maintenance.md"
+      ]
+    },
+    {
+      "id": "BE-09",
+      "title": "需求基础接口",
+      "status": "completed",
+      "dependsOn": [
+        "BE-05",
+        "BE-07",
+        "BE-08"
+      ],
+      "requirements": [
+        "REQ-003"
+      ],
+      "evidence": [
+        "changes/requirements-basic.md"
+      ]
+    },
+    {
+      "id": "BE-10",
+      "title": "任务基础接口",
+      "status": "completed",
+      "dependsOn": [
+        "BE-05",
+        "BE-07",
+        "BE-08",
+        "BE-09"
+      ],
+      "requirements": [
+        "REQ-004"
+      ],
+      "evidence": [
+        "changes/tasks-basic.md"
+      ]
+    },
+    {
+      "id": "BE-11",
+      "title": "需求任务状态与迭代原子闭环",
+      "status": "completed",
+      "dependsOn": [
+        "BE-06",
+        "BE-08",
+        "BE-09",
+        "BE-10"
+      ],
+      "requirements": [
+        "REQ-003",
+        "REQ-004",
+        "REQ-014"
+      ],
+      "evidence": [
+        "changes/work-item-state-closure.md"
+      ]
+    },
+    {
+      "id": "BE-12",
+      "title": "评论与提及",
+      "status": "completed",
+      "dependsOn": [
+        "BE-06",
+        "BE-07",
+        "BE-09",
+        "BE-10",
+        "BE-11"
+      ],
+      "requirements": [
+        "REQ-012",
+        "REQ-015"
+      ],
+      "evidence": [
+        "changes/comments-mentions.md"
+      ]
+    },
+    {
+      "id": "BE-13",
+      "title": "工时与聚合",
+      "status": "completed",
+      "dependsOn": [
+        "BE-05",
+        "BE-01"
+      ],
+      "requirements": [
+        "REQ-017",
+        "REQ-008",
+        "REQ-014"
+      ],
+      "integrationGate": "BE-11 closure/real-time-entry concurrency regression remains mandatory after both modules",
+      "evidence": [
+        "changes/timesheets.md"
+      ]
+    },
+    {
+      "id": "BE-14",
+      "title": "仪表盘与确定性风险",
+      "status": "completed",
+      "dependsOn": [
+        "BE-05",
+        "BE-06",
+        "BE-13"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-008"
+      ],
+      "integrationGate": "BE-11/BE-12 real mutation integration regression remains required; HTTP implementation is not a query dependency.",
+      "evidence": [
+        "changes/insights.md"
+      ]
+    },
+    {
+      "id": "BE-15",
+      "title": "工作台与搜索",
+      "status": "completed",
+      "dependsOn": [
+        "BE-05",
+        "BE-06",
+        "BE-13"
+      ],
+      "requirements": [
+        "REQ-013"
+      ],
+      "integrationGate": "BE-11/BE-12 real mutation integration regression remains required; HTTP implementation is not a query dependency.",
+      "evidence": [
+        "changes/workbench-search.md"
+      ]
+    },
+    {
+      "id": "BE-16",
+      "title": "通知读取偏好与截止提醒",
+      "status": "completed",
+      "dependsOn": [
+        "BE-05",
+        "BE-06"
+      ],
+      "requirements": [
+        "REQ-012"
+      ],
+      "integrationGate": "BE-11/BE-12 real mutation integration regression remains required; HTTP implementation is not a query dependency.",
+      "evidence": [
+        "changes/notification-reads-reminders.md"
+      ]
+    },
+    {
+      "id": "BE-17",
+      "title": "审计读取与CSV导出",
+      "status": "completed",
+      "dependsOn": [
+        "BE-04",
+        "BE-11",
+        "BE-12",
+        "BE-13"
+      ],
+      "requirements": [
+        "REQ-016"
+      ],
+      "evidence": [
+        "changes/audit-exports.md"
+      ]
+    },
+    {
+      "id": "BE-18",
+      "title": "AI管理配置与调用基础",
+      "status": "completed",
+      "dependsOn": [
+        "BE-04",
+        "BE-05",
+        "BE-06"
+      ],
+      "requirements": [
+        "REQ-009"
+      ],
+      "evidence": [
+        "changes/ai-foundation.md"
+      ]
+    },
+    {
+      "id": "BE-19",
+      "title": "AI拆解与人工确认",
+      "status": "completed",
+      "dependsOn": [
+        "BE-11",
+        "BE-18"
+      ],
+      "requirements": [
+        "REQ-005"
+      ],
+      "evidence": [
+        "changes/ai-breakdown.md"
+      ]
+    },
+    {
+      "id": "BE-20",
+      "title": "周报生成回查与历史",
+      "status": "completed",
+      "dependsOn": [
+        "BE-06",
+        "BE-13",
+        "BE-14",
+        "BE-18"
+      ],
+      "requirements": [
+        "REQ-006"
+      ],
+      "evidence": [
+        "changes/weekly-reports.md"
+      ]
+    },
+    {
+      "id": "BE-21",
+      "title": "AI风险建议",
+      "status": "completed",
+      "dependsOn": [
+        "BE-14",
+        "BE-18"
+      ],
+      "requirements": [
+        "REQ-007"
+      ],
+      "evidence": [
+        "changes/risk-advice.md"
+      ]
+    },
+    {
+      "id": "BE-22",
+      "title": "跨模块安全与竞态总回归",
+      "status": "in_progress",
+      "dependsOn": [
+        "BE-07",
+        "BE-11",
+        "BE-12",
+        "BE-13",
+        "BE-16",
+        "BE-17",
+        "BE-19",
+        "BE-20",
+        "BE-21",
+        "BE-15"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-011",
+        "REQ-015",
+        "REQ-017"
+      ]
+    },
+    {
+      "id": "BE-23",
+      "title": "就绪探针与运行交付",
+      "status": "completed",
+      "dependsOn": [
+        "BE-22"
+      ],
+      "requirements": [
+        "REQ-010"
+      ],
+      "evidence": [
+        "changes/runtime-delivery.md"
+      ]
+    },
+    {
+      "id": "BE-24",
+      "title": "接口全集与性能交付核对",
+      "status": "in_progress",
+      "dependsOn": [
+        "BE-23"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-006",
+        "REQ-007",
+        "REQ-008",
+        "REQ-009",
+        "REQ-010",
+        "REQ-011",
+        "REQ-012",
+        "REQ-013",
+        "REQ-014",
+        "REQ-015",
+        "REQ-016",
+        "REQ-017"
+      ]
+    }
+  ],
   "budget": {
     "maxFixIterations": 3
   },
@@ -294,8 +743,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "需求迭代文档已补齐重开归属、全量结转、执行态动作边界、空计划删除和读取响应，沿用现有状态/请求字段/表；按REQ/AC实现并验证数据库/接口/浏览器及并发。V11-16仍待后续排期。",
-  "updatedAt": "2026-10-28T20:31:54+08:00",
+  "nextAction": "128个v1后端操作已实现并逐模块自测；最终全量回归、20万任务/100万工时容量与契约清单核对进行中。",
+  "updatedAt": "2026-10-28",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -401,5 +850,14 @@
     "prismaMigrationTables": 1,
     "businessRuntimeVerified": false,
     "productionMySQL84Verified": false
+  },
+  "backendImplementation": {
+    "operations": 128,
+    "scope": "v1 backend interfaces; frontend pages deferred",
+    "status": "final_verification",
+    "realExternalAiVerified": false,
+    "realQiniuVerified": false,
+    "composeRuntimeVerified": false,
+    "productionMysql84Verified": false
   }
 }

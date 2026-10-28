@@ -1,0 +1,25 @@
+import { z } from 'zod';
+
+export const notificationTypeSchema = z.enum([
+  'task_assigned',
+  'status_changed',
+  'comment',
+  'mention',
+  'due_reminder',
+  'weekly_report',
+]);
+export type NotificationType = z.infer<typeof notificationTypeSchema>;
+export const notificationEventSchema = z.strictObject({
+  eventId: z.string().min(1).max(160),
+  tenantId: z.uuid(),
+  projectId: z.uuid(),
+  type: notificationTypeSchema,
+  documentType: z.enum(['requirement', 'task', 'comment', 'weekly_report']),
+  documentId: z.uuid(),
+  title: z.string().max(200),
+  body: z.string().max(500).optional(),
+  actorId: z.uuid().nullable(),
+  recipientIds: z.array(z.uuid()).max(300),
+  mentionIds: z.array(z.uuid()).max(300).optional(),
+});
+export type NotificationEvent = z.infer<typeof notificationEventSchema>;

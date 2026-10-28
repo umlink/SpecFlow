@@ -1,0 +1,74 @@
+{
+  "checkedAt": "2026-10-28T15:48:00+08:00",
+  "scope": "Current-document structure/reference checks and documented state scenario coverage only; no runtime application, API, browser, Qiniu or model tests",
+  "baseline": {
+    "spec": 10,
+    "design": 4,
+    "specSha256": "bba4e2be1ea7ce31c5c07c23cad19281360da6c3a621b59849abb57006e687c9"
+  },
+  "counts": {
+    "requirements": 17,
+    "activeAcceptanceCriteria": 96,
+    "nonFunctionalRequirements": 14,
+    "documentedStateScenarios": 27,
+    "checkedCurrentLocalLinks": 25
+  },
+  "changedRequirements": [
+    "REQ-001",
+    "REQ-011",
+    "REQ-002",
+    "REQ-003",
+    "REQ-004",
+    "REQ-005",
+    "REQ-006",
+    "REQ-007",
+    "REQ-009",
+    "REQ-012",
+    "REQ-014",
+    "REQ-017",
+    "REQ-015",
+    "REQ-016"
+  ],
+  "changedExistingAcceptanceCriteria": [
+    "AC-040",
+    "AC-032",
+    "AC-007",
+    "AC-010",
+    "AC-014",
+    "AC-018",
+    "AC-043",
+    "AC-044",
+    "AC-049",
+    "AC-050",
+    "AC-051",
+    "AC-052",
+    "AC-071",
+    "AC-079"
+  ],
+  "changedNonFunctionalRequirements": [
+    "NFR-007"
+  ],
+  "newAcceptanceCriteria": [
+    "AC-092",
+    "AC-093",
+    "AC-094",
+    "AC-095",
+    "AC-096",
+    "AC-097",
+    "AC-098",
+    "AC-099",
+    "AC-100"
+  ],
+  "checks": {
+    "uniqueIds": true,
+    "completeReqAcReferences": true,
+    "uiAcMappedExceptDeployment": true,
+    "historyPreserved": true,
+    "defaultPromptBodiesPreserved": true,
+    "progressSpecHashMatches": true,
+    "tablesAndCurrentLocalLinksValid": true
+  },
+  "activeOpenSpecChanges": [],
+  "errors": [],
+  "passed": true
+}

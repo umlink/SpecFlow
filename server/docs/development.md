@@ -1,0 +1,94 @@
+# NestJS 开发规范（精简版）
+
+适用 NestJS 11 + Fastify 5、Prisma 6/MySQL 8.4、Zod/nestjs-zod、Swagger、pino 与七牛云。按官方 Module/Controller/Provider/DI、Guard/Pipe/Filter/Interceptor 分工，结合产品做最小实现；不把官网最新包直接引入已选主版本。以下目录是初始化目标，实际按需建立。
+
+## 1. 启动与目录
+
+`main.ts` 仅创建 NestFastifyApplication、调用统一 setupApp 并 listen；`bootstrap/setup-app.ts` 装配前缀、CORS、安全/校验/错误处理和日志；`app.module.ts` 仅聚合模块。HTTP 测试调用同一 setupApp，避免测试与生产遗漏全局守卫/校验。需要 DI 的增强器在模块以 APP_GUARD/APP_PIPE/APP_FILTER/APP_INTERCEPTOR 注册一次，避免重复执行。
+
+```text
+src/
+  main.ts
+  app.module.ts
+  bootstrap/setup-app.ts
+  config/                       # 环境校验、类型化配置
+  common/
+    decorators/                 # Public/CurrentActor 等跨模块边界
+    guards/                     # 全局身份/粗粒度角色检查
+    pipes/                      # 公共输入转换/校验适配
+    filters/                    # 统一 Problem Details
+    interceptors/               # requestId/观测等横切处理
+    types/                      # ActorContext 等稳定类型
+  infrastructure/
+    database/prisma.service.ts
+    ai/                         # 外部模型协议适配
+    storage/                    # 七牛 SDK 薄适配，不含业务授权
+  modules/
+    tasks/
+      tasks.module.ts
+      tasks.controller.ts
+      tasks.service.ts
+      tasks.policy.ts           # 对象授权确有复用时建立
+      dto/                      # 输入 schema/DTO 与响应定义
+      tasks.service.spec.ts
+test/                           # 集成/E2E
+prisma/
+  schema.prisma
+  migrations/
+```
+
+`prisma/` 与集成/E2E 的 `test/` 位于仓库根，单元测试邻近实现。业务域按 auth、tenants、projects、tasks、iterations 等实际用例建立，不强制每张表一个模块。
+
+- Controller：HTTP 路径/状态、DTO、ActorContext、调用 Service；不访问 Prisma、七牛或模型 SDK。
+- Service：校验业务条件、授权/状态、编排数据操作、事务与审计；简单场景直接注入 PrismaService。仅查询明显复杂/重复时再提专用查询或仓储，不预建通用仓储与基类。
+- Provider：通过构造器 DI；模块只 exports 真正需要的能力，调用者显式 imports。先拆职责解决循环依赖，不用 forwardRef 掩盖互相写业务规则，也不将所有模块设 Global。
+- Singleton 服务无可变 request/user/tenant 字段；ActorContext 显式传入用例。跨模块只调用其公开服务/契约，当前模块拥有本域写规则；跨域原子用例由明确编排者管理事务并传事务上下文，不绕开对方授权/状态检查。
+- 文件沿 Nest 风格 kebab-case + 后缀 `.module/.controller/.service/.dto/.spec.ts`，类 PascalCase、方法 camelCase；私有实现不从全局 index.ts 任意暴露。
+
+## 2. 请求分工、DTO 与响应
+
+- Middleware 负责 requestId 等基础信息；Guard 验证身份和入口权限；Pipe 解析/校验参数；Service 判断对象授权与业务状态；Filter 映射异常；Interceptor 做观测等横切处理。业务规则不塞进装饰器或通用拦截器。
+- 默认全局认证，只用明确 Public 标记开放登录/注册/邀请/恢复等端点；平台/组织/项目权限分开。Guard 先认证后授权，通过 Nest DI 注册，有集成测试证明真实顺序。
+- Body/Query/Param 都定义运行时校验；既有 Zod schema 使用 nestjs-zod DTO/pipe 适配，初始化验证它与 Nest/Swagger 的兼容；不再同时维护一套 class-validator 规则。启用严格字段策略，受保护的 tenantId/role 等不能通过 body 批量赋值。
+- DTO class 和 DI token 等需要运行时存在的对象用值导入，只有纯类型用 import type，不能让类型擦除破坏反射/校验。
+- 查询参数明确数字/布尔/日期转换与边界；分页大小、排序字段白名单及同项目关联在服务端校验。输入实体与更新允许字段分开，Patch 不能靠 Partial 数据库实体替代规则。
+- 接口前缀统一 /api；资源路径复数，用明确命令表达 reopen/archive/close 等受限动作，不开放任意 status 更新绕过状态表。具体路径和 version/idempotency 字段在功能契约中定义。
+- 返回显式响应 DTO/select/mapper，绝不直接返回含凭据的数据库整行；响应 schema 与 OpenAPI 同源。成功对象/分页按契约；Filter 返回 Problem Details 和稳定错误 code/requestId，不把失败包装成 HTTP 200。
+- 外部 AI/七牛返回 401/403 是上游调用失败或配置问题，不直接转为用户会话失效；转成明确业务/上游错误。未知错误对外不暴露堆栈、SQL、密钥或文件路径。
+- 原生 Fastify request/reply 只在适配边界使用；普通 Controller 返回对象，流式下载按已锁版本能力使用 StreamableFile/正确流响应，不让通用 JSON 包装破坏流。
+
+## 3. 租户、权限与状态
+
+- ActorContext 来自验证后的身份；token 的 tenantId 是作用域线索，当前租户状态、成员资格和项目访问必须实时查询/校验，不能信任旧 JWT 角色或客户端传的 tenantId。
+- 所有对象读写、列表、count、聚合、搜索、导出、附件、AI 输入与结果都带作用域；读 ID 时在查询中绑定 tenant/project，不先按全局 ID 取内容再交前端过滤。
+- 对象授权和状态条件在 Service 中统一，后台任务/模块间调用也走同一规则。成员筛选/聚合维度是一项授权，不只限制备注字段；平台身份不获得业务读取权。
+- 按产品状态表显式实现动作；归档业务只读但允许安全权限管理/交接；闭迭代任务重开清空当前归属、历史快照不变。这些产品规则从有效 spec 读取，不在本文复制状态枚举。
+- 更新带版本条件，冲突返回 409 并保留已成功数据。状态/归属/快照/必要审计及通知事件一起原子提交；幂等标识绑定租户、操作者、操作与输入，同标识不同输入冲突，不能复用他人结果。
+- 操作提交时重验权限与归档/源状态，通过短事务、条件更新/必要锁保证竞态一致；仅在 Controller 事先查一次不满足要求。同状态或同请求重放不制造新事件、不回滚后续状态。
+
+## 4. 数据、外部服务与配置
+
+- 生产变更使用 Prisma migrations；已应用迁移不可改写，修正用新迁移；部署单独执行迁移而非各副本竞争启动迁移。db push/reset/清库只用于明确可丢弃环境，演示 seed 独立且幂等。
+- 列表有上限与稳定排序，组合索引依据真实 tenant/project 查询，关键统计在数据库聚合；避免 N+1/全表加载。工时用精确表示计算，日期/时间和序列化按跨仓契约。
+- 事务只包短数据库操作；不在事务内等待模型或七牛。云操作成功但本地提交失败登记补偿，删除先逻辑不可读再幂等物理清理；多实例任务用已选 MySQL 协调，不把锁或会话仅存在进程内。
+- Fastify 5 上传沿已选 @fastify/multipart，明确文件/请求/反向代理大小限额，实际字节类型检查及取消清理；不要照抄 Express/Multer 上传代码或 Nest 新版本特有 multipart API。七牛 SDK 仅存取流/对象，业务访问仍在附件服务，浏览器不获存储签名地址。
+- 模型协议放基础适配，输入白名单、模板默认/覆盖、额度、请求回查及输出校验放业务模块。内置默认模板是随构建发布的只读资源，构建须包含并可加载；不让组织自定义改内置值。
+- ConfigModule/ConfigService 统一配置入口，环境在启动时校验；DB/JWT/主密钥等核心必需配置错误则失败。七牛/AI 尚未配置是产品允许状态，文本业务仍能启动，相关能力明确不可用；启用后再校验完整配置。
+- 日志用 pino，记录 requestId、必要 actor/tenant、动作、耗时和结果；密码/token/Key/签名 URL/业务正文脱敏。审计与调试日志分开，异常保留可定位信息而不向用户泄露细节。
+
+## 5. 测试与质量
+
+- 单元测试邻近实现；仓库根 test/ 放集成/E2E。Nest TestingModule 通过 DI 替换真正外部边界；MySQL 事务/索引/隔离验证用真实测试库/Testcontainers，不能用 SQLite 或纯 Mock 证明等价。
+- Fastify HTTP 测试复用 setupApp、初始化 Fastify 并在结束 close；对测试工具的适配按实际依赖验证，能用原生 inject 就优先用；若用 Supertest 也必须走真实 Fastify 生命周期。
+- 权限、状态、工时、幂等改动覆盖成功/拒绝路径；对同版本双写、日上限并发、归档/失权与提交竞争补针对性集成测试。文件/模型用桩测失败边界，真实联调另报结果。
+- ESLint 9 flat config + typescript-eslint 类型检查规则，TS strict，异步不能悬空；Prettier 管格式。核心契约/数据库不变量的测试优先于生成无意义覆盖率。
+- Swagger 导出与前端生成类型同批同步；请求/响应 schema 有契约验证。命令与 SDD 见 [共享约定](../../.project-flow/development.md)；当前无 package.json，脚本与实际工程初始化同时建立。
+
+## 官方依据与项目裁剪
+
+- [NestJS 11 Modules](https://docs.nestjs.com/v11/modules)、[Controllers](https://docs.nestjs.com/v11/controllers)：参考模块封装与 HTTP 分工；本项目使用按业务域聚合的目录和最少必要层次。
+- [NestJS 11 Pipes](https://docs.nestjs.com/v11/pipes)：官方展示 Zod 自定义校验方式；nestjs-zod 是本项目已选的社区适配，不冒充 Nest 默认 DTO 方案。
+- [NestJS Guards](https://docs.nestjs.com/guards)、[NestJS 11 Configuration](https://docs.nestjs.com/v11/techniques/configuration)：参考守卫生命周期、DI 和配置入口；固定业务权限、配置可选性以产品规格为准。
+- [NestJS 当前上传文档](https://docs.nestjs.com/techniques/file-upload) 已包含较新主版本能力，参考时必须检查版本；本项目仍按已选 NestJS 11/Fastify 5 使用 @fastify/multipart，不自动升级框架或套新 API。
+
+核对日期：2026-10-28。Repository 提取门槛、租户隔离、响应错误契约、幂等事务和七牛链路是本项目决定，Nest 官方不替项目规定这些业务细节。

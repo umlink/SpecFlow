@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "mode": "controlled",
+  "modeReason": "用户未指定执行模式，且尚无已批准的完整产品方案；按 controlled 模式逐阶段确认后推进",
+  "phase": "design",
+  "status": "awaiting_approval",
+  "revisions": { "spec": 8, "design": 2, "architecture": 0, "plan": 0 },
+  "stages": {
+    "analyze": {
+      "status": "completed",
+      "inputs": {
+        "spec": { "revision": 8, "sha256": "76c0a99f5ff5a943c948f1c43132c20014df353e06d34c134b7c5424d1c8af24" }
+      },
+      "evidence": ["product-review.md", "scope-candidates.md", "tech-selection.md"]
+    },
+    "design": {
+      "status": "in_progress",
+      "inputs": {
+        "spec": { "revision": 8, "sha256": "76c0a99f5ff5a943c948f1c43132c20014df353e06d34c134b7c5424d1c8af24" }
+      },
+      "evidence": ["design.md"]
+    },
+    "architect": { "status": "pending", "inputs": {}, "evidence": [] },
+    "plan": { "status": "pending", "inputs": {}, "evidence": [] },
+    "build": { "status": "pending", "inputs": {}, "evidence": [] },
+    "verify": { "status": "pending", "inputs": {}, "evidence": [] }
+  },
+  "approvals": [
+    {
+      "phase": "analyze",
+      "revision": 5,
+      "decision": "产品定位认可；v1 仅纳入工时与 Markdown；需求/迭代统一 Markdown 编辑器；前端使用 shadcn/ui（base 默认色系）",
+      "evidence": "用户在 2026-10-28 的 AskUserQuestion 回答与补充消息",
+      "scope": "定位、v1 范围、编辑器与前端 UI 基线"
+    },
+    {
+      "phase": "analyze",
+      "revision": 6,
+      "decision": "工时 0.5h 起步、单日最大 24h，步长/日上限/编辑窗口后台可配置",
+      "evidence": "用户 2026-10-28 消息：0.5 小时起步，单日最大 24 小时，具体多少可后台设置",
+      "scope": "工时参数规则"
+    },
+    {
+      "phase": "analyze",
+      "revision": 7,
+      "decision": "前端/后端/工程化技术选型全部按推荐确认；Vite 使用 8；v1.1 仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15，其余候选移除",
+      "evidence": "用户 2026-10-28 的 AskUserQuestion 回答与补充消息",
+      "scope": "技术选型、v1.1 路线图"
+    },
+    {
+      "phase": "analyze",
+      "revision": 8,
+      "decision": "任务详情采用可全屏弹窗；Markdown 支持内嵌图片；视觉 base 中性色；紧凑表格 + 舒适详情",
+      "evidence": "用户 2026-10-28 的 AskUserQuestion 回答",
+      "scope": "Design 交互与内嵌图片；design r2 待确认"
+    }
+  ],
+  "tasks": [],
+  "budget": { "maxFixIterations": 3 },
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "用户确认工时 0.5h 起步、单日上限 24h、参数后台可配置",
+      "nextAction": "已写入 REQ-017、AC-067/068、NFR-013"
+    },
+    {
+      "id": "ISSUE-002",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "用户确认 v1.1 仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15",
+      "nextAction": "已写入 scope-candidates.md 与 spec r8"
+    },
+    {
+      "id": "ISSUE-003",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "用户确认前端/后端/工程化全部按推荐，Vite 8，MDXEditor 3",
+      "nextAction": "已写入 tech-selection.md 与 spec r8"
+    }
+  ],
+  "nextAction": "等待用户确认 design r2（任务详情可全屏弹窗、Markdown 内嵌图片、base 中性色、紧凑表格 + 舒适详情）；确认后进入 Architect",
+  "updatedAt": "2026-10-28T15:03:26+08:00"
+}

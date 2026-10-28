@@ -1,0 +1,111 @@
+# AIFlow 技术选型确认表
+
+- 来源：SRC-004、SRC-006、SRC-010、SRC-013、SRC-014
+- 状态：已确认（2026-10-28）；将写入 architecture.md，并作为 Plan 与验证配置的依据
+- 原则：优先成熟、可维护、少运维；不引入 Redis、消息队列、微服务，除非明确需要
+
+## 1. 已确认的技术决策
+
+| 领域 | 决策 | 来源 |
+| --- | --- | --- |
+| 仓库 | `web/` 与 `server/` 两个独立 Git 仓库，根目录仅放流程文档 | SRC-004、SRC-005 |
+| 前端 | React + TypeScript | SRC-004 |
+| 后端 | Node.js + NestJS + Fastify | SRC-004、SRC-006 |
+| 数据库 | MySQL 8 | SRC-006 |
+| UI | shadcn/ui + Tailwind CSS，base 默认色系 | SRC-013 |
+| Markdown | 需求与迭代统一 Markdown 编辑器 | SRC-013 |
+| 部署 | Docker Compose，MySQL + 多 server 副本 + Nginx | SRC-010 |
+| 多租户/多实例 | 租户隔离；服务无状态，共享 MySQL 与附件存储 | SRC-006 |
+
+## 2. 前端选型（已确认）
+
+| 领域 | 推荐 | 备选 | 说明 |
+| --- | --- | --- | --- |
+| 运行时 | Node.js 24 LTS | Node.js 22 LTS | 24 为当前 LTS；22 更保守 |
+| 语言 | TypeScript 5.x，strict | — | 前后端统一类型 |
+| 包管理 | pnpm 10 | npm 10 | pnpm 节省磁盘、锁文件稳定 |
+| 构建 | Vite 8 | — | 用户确认使用 Vite 8；与 React 19 生态匹配 |
+| 框架 | React 19 | — | 已确认 React |
+| 路由 | React Router 7 | TanStack Router | React Router 资料多、团队上手快 |
+| 服务端状态 | TanStack Query 5 | SWR | 缓存、重试、失效、无限滚动 |
+| 客户端状态 | Zustand 5 | React Context | 仅存 UI 状态，避免全局滥用 |
+| 表单 | React Hook Form 7 + Zod 4 | Formik + Yup | 与 shadcn Form 集成好 |
+| 表格 | TanStack Table 8 | AG Grid | shadcn Data Table 基于 TanStack Table |
+| 拖拽 | dnd-kit 6 | react-beautiful-dnd | 看板拖拽，维护活跃 |
+| 图表 | Recharts 3 | ECharts | shadcn charts 默认 Recharts |
+| 图标 | lucide-react | — | shadcn 默认图标库 |
+| 提示 | sonner | — | shadcn 推荐 toast |
+| 日期 | date-fns 4 + date-fns-tz 3 | Day.js | 时区与本地化 |
+| Markdown 渲染 | react-markdown 10 + remark-gfm 4 + rehype-sanitize 6 | marked + DOMPurify | 渲染与 XSS 过滤分离 |
+| Markdown 编辑器 | MDXEditor 3（推荐） | Milkdown 7、TipTap 3、textarea+预览 | 见第 4 节对比 |
+| HTTP 客户端 | openapi-fetch + openapi-typescript 7 | Axios + 手写类型 | 从 OpenAPI 生成类型，减少漂移 |
+| 测试 | Vitest 3 + React Testing Library 16 | Jest + RTL | 与 Vite 同源，速度快 |
+| E2E | Playwright 1.5x | Cypress | 跨浏览器、截图与追踪 |
+
+## 3. 后端与数据选型（已确认）
+
+| 领域 | 推荐 | 备选 | 说明 |
+| --- | --- | --- | --- |
+| 框架 | NestJS 11 + Fastify 5 | Express 适配器 | 已确认 Fastify；性能与生态兼顾 |
+| ORM | Prisma 6 | TypeORM、Drizzle | 迁移、类型、可读性平衡 |
+| 数据库 | MySQL 8.4 LTS | MySQL 8.0 | 8.4 为 LTS，窗口函数与 JSON 支持完善 |
+| 校验 | Zod 4 + nestjs-zod | class-validator | Zod 可前后端共享；不兼容时回退 class-validator |
+| API 文档 | @nestjs/swagger 11，OpenAPI 3.1 | 手写 OpenAPI | 生成前端类型与接口文档 |
+| 认证 | Argon2id + JWT access 15m + refresh 7d 轮换 | bcrypt + session | refresh 哈希存库，httpOnly Cookie |
+| 多租户 | access token 内含 tenantId；切换组织重新签发 | 请求头 tenantId | 避免客户端伪造租户 |
+| 后台任务 | MySQL 任务表 + `SELECT ... FOR UPDATE SKIP LOCKED` | BullMQ + Redis | 不引入 Redis，满足多实例幂等 |
+| 搜索 | MySQL FULLTEXT ngram + LIKE 兜底 | Meilisearch | 中文搜索可用，零额外组件 |
+| 文件 | @fastify/multipart + 本地共享卷 / S3 SDK v3 | 仅本地卷 | 多实例必须共享卷 |
+| AI | openai Node SDK 5，可配 baseURL | 自研 fetch 封装 | 兼容 OpenAI 协议；超时/重试/用量 |
+| 密钥加密 | Node crypto AES-256-GCM + 环境主密钥 | KMS | 私有化部署无需外部 KMS |
+| 日志 | pino 9 + nestjs-pino 4 | Winston | 结构化 JSON、requestId |
+| 限流/安全 | @fastify/helmet、cors、rate-limit、csrf-protection | 自研中间件 | 登录限流另用数据库计数 |
+| ID | UUIDv7 | 自增 ID、CUID2 | 时间有序、不可枚举 |
+| 错误格式 | RFC 7807 Problem Details | 自定义 code/message | 前后端统一错误处理 |
+| 分页 | 任务/搜索用游标，配置类用 offset | 全 offset | 20 万任务下避免深分页 |
+| 测试 | Jest 30 + Supertest 7 + Testcontainers 10 | Vitest + 自建 MySQL | 集成测试用真实 MySQL |
+| 代码质量 | ESLint 9 + Prettier 3 + Husky 9 + lint-staged 16 | Biome | 与 Nest/React 生态兼容 |
+| CI | GitHub Actions | GitLab CI | 需确认代码托管平台 |
+| 部署 | Docker Compose + Nginx 1.27 + MySQL 8.4 + 2 副本 | K8s | 已确认 Compose |
+
+## 4. Markdown 编辑器对比与推荐
+
+| 方案 | 类型 | 优点 | 风险 | 适用判断 |
+| --- | --- | --- | --- | --- |
+| **MDXEditor 3（推荐）** | React Markdown WYSIWYG，Lexical 内核 | Markdown 原生存储；工具栏、标题/列表/表格/代码块/链接；支持源码模式与插件；React 组件集成直接 | 需要定制 shadcn/Tailwind 样式；禁用 MDX/JSX 以避免执行风险 | v1 最匹配：Markdown 为主、无需实时协同 |
+| Milkdown 7 | ProseMirror WYSIWYG Markdown | 插件体系强、编辑体验好、Markdown 原生 | 学习曲线与包体较大；主题定制成本高 | 需要更强编辑器扩展时再考虑 |
+| TipTap 3 | 富文本编辑器，Markdown 通过扩展 | 生态最大；未来做实时协同/评论锚点更顺 | 不是 Markdown 原生；Markdown 序列化需额外配置；包体较大 | 若 v2 要做实时协同，可提前选它 |
+| CodeMirror 6 | Markdown 源码编辑器 | 轻量、可控、开发者友好 | 非 WYSIWYG，产品/测试用户上手成本高 | 技术文档场景，不适合需求/迭代主编辑器 |
+| textarea + react-markdown | 纯文本 + 预览 | 最简单、风险最低 | 无工具栏、无所见即所得 | 兜底方案，不作为主选 |
+
+**推荐结论：MDXEditor 3。** 需求描述、迭代目标/说明统一使用该组件；任务描述与评论复用。存储 Markdown 源文，渲染统一走 `react-markdown + remark-gfm + rehype-sanitize`，禁止原始 HTML 与 JSX 执行。
+
+## 5. 取舍点（均已确认）
+
+| 编号 | 取舍 | 推荐 | 备选 | 影响 |
+| --- | --- | --- | --- | --- |
+| T-01 | Node 版本 | Node.js 24 LTS（已确认） | Node.js 22 LTS | 运行时与 Docker 基础镜像 |
+| T-02 | ORM | Prisma 6 | TypeORM / Drizzle | 迁移方式、类型体验、学习成本 |
+| T-03 | MySQL 版本 | 8.4 LTS | 8.0 | 镜像版本、窗口函数/JSON 能力 |
+| T-04 | API 校验 | Zod 4 + nestjs-zod | class-validator | 是否共享前后端 schema |
+| T-05 | Markdown 编辑器 | MDXEditor 3 | Milkdown / TipTap / textarea | 需求与迭代编辑体验 |
+| T-06 | 包管理 | pnpm 10 | npm | 安装速度、锁文件、CI 缓存 |
+| T-07 | CI 平台 | GitHub Actions | GitLab CI / 本地脚本 | 流水线配置与凭据 |
+| T-08 | 后端测试 | Jest + Supertest + Testcontainers | Vitest + 自建 MySQL | 集成测试真实度与速度 |
+| T-09 | 前端测试 | Vitest + RTL + Playwright | Jest + Cypress | 单测与 E2E 体验 |
+| T-10 | 搜索 | MySQL FULLTEXT ngram | Meilisearch | 中文搜索效果与额外组件 |
+| T-11 | 后台任务 | MySQL 锁任务表 | BullMQ + Redis | 是否引入 Redis |
+| T-12 | 附件存储 | 本地共享卷 + S3 适配 | 仅本地卷 | 多实例部署与运维 |
+| T-13 | 认证 | JWT + refresh 轮换 + httpOnly Cookie | Session + Redis | 多实例无状态 |
+| T-14 | 代码质量 | ESLint + Prettier + Husky | Biome | 规则生态与团队习惯 |
+
+## 6. 确认结果
+
+- 前端：全部按推荐确认（React 19、Vite 8、TypeScript 5、shadcn/ui + Tailwind 4、TanStack Query、RHF + Zod、TanStack Table、dnd-kit、Recharts、MDXEditor 3、openapi-fetch）。
+- 后端与数据：全部按推荐确认（Node 24 LTS、NestJS 11 + Fastify 5、Prisma 6、MySQL 8.4 LTS、Zod + nestjs-zod、Swagger/OpenAPI、Argon2id + JWT、pino、MySQL 任务表、FULLTEXT ngram、共享卷 + S3 适配）。
+- 工程化：全部按推荐确认（pnpm 10、Jest/Supertest/Testcontainers、Vitest/RTL/Playwright、GitHub Actions、ESLint/Prettier/Husky、Docker Compose）。
+- Markdown 编辑器：MDXEditor 3。
+- v1.1：仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15；其余候选移除。
+
+确认日期：2026-10-28。下一步写入 `architecture.md`。
+

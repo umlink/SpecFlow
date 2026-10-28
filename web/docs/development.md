@@ -1,0 +1,99 @@
+# 前端开发规范（精简版）
+
+适用 React 19 + TypeScript + Vite 8、React Router 7 Data Mode、shadcn/ui/Tailwind、TanStack Query、RHF/Zod、openapi-fetch。这是本项目的工程约定；阿里与官方资料是依据，不意味着引入 Umi/Ant Design Pro 或改现有选型。以下目录是初始化目标，实际按需建立。
+
+## 1. 入口与目录
+
+入口链：`index.html → src/main.tsx → app/app.tsx`。main 只导入全局样式并挂载 React root/StrictMode；app 组合 providers 与 RouterProvider；providers 只初始化一次 QueryClient 等全局设施。路由、请求及业务初始化不堆进 main。
+
+```text
+src/
+  main.tsx
+  app/
+    app.tsx
+    providers.tsx
+    router.tsx                 # 唯一路由装配与菜单元信息
+    layouts/                   # 全局账号、组织、项目、平台布局/守卫
+  features/
+    tasks/
+      pages/task-list-page.tsx
+      components/task-form.tsx
+      api.ts                   # 调用统一 client，不再封装 HTTP
+      queries.ts               # keys、queryOptions、mutation hooks
+      schemas.ts               # 表单/UI 校验；不复制服务端业务规则
+      index.ts                 # 确有跨 feature 使用时才建立公共出口
+  components/
+    ui/                        # shadcn 基础组件
+    common/                    # EmptyState、ErrorState 等通用 UI
+    business/                  # 真正跨 feature 的业务展示组件
+  hooks/                       # 不依赖具体 feature 的公共 hook
+  lib/
+    api/client.ts              # openapi-fetch、认证/错误/取消处理
+    api/schema.d.ts            # 从 OpenAPI 生成，禁止手工修改
+    paths.ts                   # 统一路径构建，供路由与页面使用
+    permissions.ts             # 纯展示权限判断，输入来自后端
+  stores/                      # 确需跨页面的少量客户端 UI 状态
+  styles/globals.css           # Tailwind 与主题 token
+  test/                        # 共享测试 setup/fixtures
+```
+
+- 依赖方向：app → features → 公共 components/hooks/lib；公共层不导入 features/app。feature 内相对导入，跨 feature 只用明确公共出口；多个 feature 互相编排放 app 的组合页，避免环依赖。
+- `@/` 仅映射本仓 src，TypeScript/Vite/测试工具保持同一解析；基础组件别名与 shadcn 配置一致，不跨仓用相对路径导入服务端源码。
+- 业务代码按功能聚合，查询、表单、组件与页面同 feature；复杂性确实增长再拆文件。不要再建一套全局 services/models/pages 与 feature 重复承载职责。
+- 文件/目录 kebab-case，React 组件和类型 PascalCase，变量/函数 camelCase，hook 以 use 开头。沿用现有 shadcn 生成命名，不为一致性重命名依赖文件；优先具名导出，路由 lazy 适配明确导出，避免跨层 barrel 导致循环。
+
+## 2. 页面、路由与导航
+
+使用 createBrowserRouter/RouterProvider，集中在 app/router.tsx 装配 feature 页面并按路由懒加载；菜单读取同份 name/icon/access 元信息。页面不再创建自己的 BrowserRouter，也不在各处维护路径字符串副本。
+
+| 路由层 | 内容与边界 |
+| --- | --- |
+| 公开 | 登录/注册、邀请接受、账号恢复；令牌不写日志/查询缓存 |
+| 全局账号 | 组织选择/无组织/不可用组织；正常账号不能因一个组织停用退出 |
+| `/platform/*` | 平台管理，按平台身份，不嵌入租户业务布局 |
+| `/organizations/:tenantId/*` | 工作台、我的工时、搜索、通知、组织设置 |
+| `.../projects/:projectId/*` | 概览、需求、任务、迭代、风险、周报、工时、设置 |
+
+- 具体路径通过 lib/paths.ts 构建；URL 的 tenantId/projectId 是待访问上下文，须经后端确认/组织切换换取相符上下文。无权页面停止业务请求，显示对应原因，不循环跳登录。
+- 任务详情用 `?taskId=<id>` 深链可全屏弹窗；直接打开与刷新均先加载所属项目再校验任务。关闭只移除 taskId，保留筛选/分页；浏览器返回和未保存确认行为一致。
+- 状态/负责人/迭代筛选、排序及分页由 URL 表达并校验默认值；局部 tab、临时表单、上传状态留在局部组件。未保存离页确认统一复用，不靠多个不同实现。
+- 路由错误边界处理懒加载/未知异常；页面显式覆盖加载、空、失败、无权、只读。归档与终态动作直接遵循规格允许表，不在前端发明新状态或自动联动。
+
+## 3. 数据与请求
+
+链路固定为：页面/业务 hook → feature api → lib/api/client → 服务端。TanStack Query 管服务端数据；RHF 管表单；Zustand 只管确需共享的 UI 状态。一个数据来源不同时复制到 Query、store 和 local state。
+
+- client 统一 base URL（默认同源 /api）、认证、超时/AbortSignal、Problem Details 归一和 requestId；页面不直接 fetch/Axios，不用全局拦截器写业务提示或擅自跳页面。
+- access token 按认证方案在内存持有，refresh 交 HttpOnly Cookie；不把长期令牌、模型/七牛 Key 写 localStorage 或 VITE_*。Cookie 刷新链路按部署明确 credentials/CSRF 与 CORS。
+- 认证阶段 401 统一 single-flight 刷新，最多重放一次明确可重放的请求；刷新明确认证失败才结束会话。网络/5xx/409 保留身份、页面和编辑内容；403 保留全局登录，进入无权/组织停用反馈并清理受限查询缓存，不继续显示已撤权内容；上游模型错误不能触发登出。不可确认是否已执行的写请求先按幂等标识/结果查询处理，文件流不盲目重放。
+- Query key 必含数据依赖：如 `[tenantId, projectId, 'tasks', filters]`；组织资源省 projectId，全局/平台资源用独立命名空间。queryFn 传递 signal；切换上下文取消旧请求并隔离/清理对应缓存，不用上一租户 placeholderData。旧 mutation 响应不更新新上下文 UI。
+- 成功 mutation 按本次作用域失效相关 keys；默认写操作 retry=false。只读查询仅对临时网络/5xx 至多重试一次，401/403/404/409/参数错误不重试；主动取消或切上下文的 Abort 不重试、不弹失败 toast；AI 生成用显式 mutation，周报按原请求回查，不因组件挂载自动生成。
+- 表单字段错误留在表单；409 保留本人输入并说明版本/状态冲突，不能以重新 refetch 自动重置脏表单。相同错误只在负责该交互的一层提示一次。
+- OpenAPI 类型只从 schema.d.ts 引用，外部不可信值校验后使用；生成接口类型不等于运行时验证。成功对象/分页和错误形状按契约，不把错误统一转成空数组或假成功。
+
+## 4. 权限与公共组件
+
+- 前端权限用于入口/按钮反馈，后端是授权依据。用后端明确角色/能力结果形成统一 can(action, context) 展示判断；未知/加载中按无权处理，不根据浏览器存储旧角色或对象 ID 推测权限。
+- 组织、平台、项目权限分开；Owner/Admin 不自动能读所有项目。归档仍可安全管理成员访问，业务写只读；普通成员的工时报表成员维度和他人筛选同时隐藏/禁用，接口也必须拒绝。
+- 先做页面局部组件；至少两个真实上下文具有相同责任/交互时再抽共享组件。共享组件通过明确 props/回调传数据，不自行读取项目 store 或调用具体 feature 请求。
+- shadcn 原子组件放 ui；通用反馈/布局放 common；可复用状态展示、Markdown、安全图片等放 business。表单业务字段与规则留在 feature，不为减少几行 JSX 制作万能配置引擎。
+- 使用函数组件和 Hooks；派生值渲染时计算，用户动作进事件处理器。Effect 只同步外部系统，依赖完整并清理请求/订阅；业务写入不放挂载 Effect，StrictMode 下不能重复提交。
+- 稳定业务 ID 作列表 key；避免原地修改 state/缓存。性能优化先有实际问题再 memo/虚拟化；语义化控件、Label、键盘和焦点按组件能力实现。
+
+## 5. 样式、安全与验证
+
+- Tailwind + 主题 CSS 变量，复用已确认 base 色系和组件；全局样式仅 reset/token，局部样式留组件。优先现有 token，不在组件散写重复色值。
+- Markdown 统一安全渲染和协议白名单，图片只走内部受保护附件引用；使用 Blob/Object URL 时正确释放，失权或切组织清理，不留公共地址。
+- UI Mock 放开发/测试边界，遵循契约且生产默认关闭；不把静态数据伪装真实持久化。
+- ESLint 9 flat config 至少落实 typescript-eslint 推荐/类型检查规则、react-hooks 推荐和基础 a11y；unsafe Promise/any 等按项目边界约束，格式交 Prettier；用 no-restricted-imports 等轻量规则约束公共层反向导入，例外局部记录原因。
+- 单元/组件测试邻近 feature，公共 setup 放 src/test，E2E 放 e2e；重点验证保存冲突/保留草稿、权限反馈、上下文切换与关键用户流程，不为简单透传组件写镜像测试。
+- 实际命令与 SDD 验证要求见 [共享约定](../../.project-flow/development.md)。工程未初始化前不声称 lint/build/API 生成可运行；本次只落地规范和格式配置。
+
+## 依据及裁剪
+
+- [阿里 F2E TypeScript](https://github.com/alibaba/f2e-spec/blob/main/docs/coding/typescript.md)、[React 规约](https://github.com/alibaba/f2e-spec/blob/main/docs/coding/react.md)：参考类型与组件/Hook 编码原则；不复制其中旧依赖版本、类组件或框架配置。
+- [React Effect 指南](https://react.dev/learn/you-might-not-need-an-effect)：用于区分派生计算、事件和外部同步。
+- [React Router 7 Data Routing](https://reactrouter.com/7.18.5/start/data/routing)：本项目用其嵌套路由与数据路由入口，业务请求由 Query 统一缓存，避免 loader 和组件重复取数。
+- [TanStack Query query keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)：参考 key 的数据依赖表达；具体租户作用域、重试与认证是本项目决定。
+
+核对日期：2026-10-28。目录、提取门槛、认证重放与质量要求均为本项目裁剪；遇资料与已锁依赖不一致，先验证兼容性。

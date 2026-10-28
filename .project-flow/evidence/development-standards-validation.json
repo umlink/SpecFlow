@@ -1,0 +1,51 @@
+{
+  "checkedAt": "2026-10-28T16:02:21+08:00",
+  "scope": "Development standards and editor/formatter configuration only",
+  "documents": [
+    {
+      "path": "AGENTS.md",
+      "lines": 32,
+      "bytes": 3452
+    },
+    {
+      "path": "web/AGENTS.md",
+      "lines": 16,
+      "bytes": 2174
+    },
+    {
+      "path": "server/AGENTS.md",
+      "lines": 16,
+      "bytes": 2157
+    },
+    {
+      "path": ".project-flow/development.md",
+      "lines": 72,
+      "bytes": 5903
+    },
+    {
+      "path": "web/docs/development.md",
+      "lines": 99,
+      "bytes": 10413
+    },
+    {
+      "path": "server/docs/development.md",
+      "lines": 94,
+      "bytes": 10584
+    }
+  ],
+  "checkedLocalLinks": 29,
+  "configFiles": 6,
+  "checks": {
+    "threeScopedAgentsPresent": true,
+    "utf8LfAndFinalNewline": true,
+    "formatterJsonParses": true,
+    "editorFormatterSettingsAgree": true,
+    "productSpecUnchanged": true,
+    "browserResearchCompleted": true
+  },
+  "notRun": [
+    "Application lint/typecheck/build/test/API generation: neither repository has package.json or installed application dependencies"
+  ],
+  "errors": [],
+  "passed": true
+}

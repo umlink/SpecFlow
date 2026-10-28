@@ -1,6 +1,6 @@
 # AIFlow API 实现契约
 
-- 修订：api-contracts r3；基线 spec r11 / design r5 / [architecture r3](architecture.md) / data-model r4；上版见 [r2](history/api-contracts-r2.md)。本文件为后端 DTO/Controller 的实现输入，不是已生成或已联调的 OpenAPI。
+- 修订：api-contracts r4；基线 spec r12 / design r5 / [architecture r5](architecture.md) / data-model r5；上版见 [r3](history/api-contracts-r3.md)。本文件为后端 DTO/Controller 的实现输入，不是已生成或已联调的 OpenAPI。
 - 前缀 `/api`；生产同源 HTTPS。表中 `T=/tenants/{tenantId}`，`P=T/projects/{projectId}`，`id` 均在所属资源路径下。T 必须与 access 当前作用域一致；不能凭路径切组织。
 - 业务状态与权限采用 B-01/B-05/B-09/B-10/B-11；下表缩写 PM=项目负责人或已加入项目的组织 Owner/Admin，OA=组织 Owner/Admin。组织管理权不自动给项目内容权。
 
@@ -9,7 +9,7 @@
 | 契约 | 字段/规则 |
 | --- | --- |
 | ID、时间 | UUIDv7 字符串；事件 ISO 8601 UTC，日期 YYYY-MM-DD。tenant/project/user 只取验证上下文/白名单路径参数，不允许 Body 越权赋值 |
-| 工时 | estimateHours/hours/aggregateHours 均十进制字符串，空估算为 null；最多两位小数，范围/步长与 DECIMAL/组织设置一致，不用 JS 浮点判上限 |
+| 工时 | estimateHours/hours/aggregateHours 均十进制字符串，空估算为 null；最多两位小数。单条工时/任务估算沿用各字段范围及组织设置；迭代关闭预览/快照的估算合计与实际工时合计按 DECIMAL(12,2)，范围0～9999999999.99h，不能套用单条上限、截断或钳制；精确十进制求和/序列化，不用 JS 浮点判上限 |
 | 文本 | title≤200、项目/迭代名≤120、备注≤500，沿模型长度；Markdown utf8 预算由 DTO/请求限制明确，返回 FIELD_VALIDATION，不能静默截断；禁止原始 HTML/JSX 执行，图片仅稳定附件引用 |
 | 写入版本 | Patch/状态/删除携带 version 整数≥0；DELETE 使用查询参数 `?version=n`。状态单独 action，不接受普通 Patch.status；受保护字段严格拒绝 |
 | 幂等 | 创建/状态/删除关键写带 Idempotency-Key（1～64 位可见非空白 ASCII，大小写敏感）；scope 是≤40位固定操作码，如 task.reopen；摘要覆盖方法、含真实资源ID的规范路径、规范化Body与版本（含DELETE查询version）。纯读取不带幂等键；同键不同对象/参数409；同次操作保留键，明确新操作用新键 |

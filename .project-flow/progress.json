@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "mode": "controlled",
-  "modeReason": "用户授权六项产品闭环修复及续检；保留最新SRC-022结构裁剪与其他工作区更新。本轮仅交付产品文档及静态证据，工程初始化另由changes/framework-bootstrap.md维护，不据此宣称业务实现通过。",
+  "modeReason": "用户授权扩大迭代快照工时合计精度，保留框架与UI任务更新；本轮仅模型/契约及直接关联文档。",
   "phase": "architect",
   "status": "awaiting_approval",
   "revisions": {
-    "spec": 11,
+    "spec": 12,
     "design": 5,
-    "architecture": 3,
+    "architecture": 5,
     "plan": 0
   },
   "stages": {
@@ -15,8 +15,8 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 11,
-          "sha256": "ad8366bcaf613af443f6b291ed9ee32df802c923f36f2293aa4fb5ae8776c3fd"
+          "revision": 12,
+          "sha256": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b"
         }
       },
       "evidence": [
@@ -28,57 +28,67 @@
         "ai-prompts.md",
         "qiniu-integration.md",
         "changes/product-closure-r11.md",
-        "evidence/product-closure-r11-validation.json"
+        "changes/runtime-baseline.md",
+        "changes/snapshot-hours-precision.md",
+        "evidence/snapshot-hours-precision-validation.json"
       ],
       "historicalEvidence": [
         "validation-r10.json",
-        "evidence/data-model-refinement-validation.json"
+        "evidence/data-model-refinement-validation.json",
+        "evidence/product-closure-r11-validation.json",
+        "evidence/runtime-baseline-validation.json"
       ],
-      "completionScope": "Current product/design/technical documents only; six closure rules and linked acceptance definitions rechecked, no business runtime acceptance"
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending"
     },
     "design": {
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 11,
-          "sha256": "ad8366bcaf613af443f6b291ed9ee32df802c923f36f2293aa4fb5ae8776c3fd"
+          "revision": 12,
+          "sha256": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b"
         }
       },
       "evidence": [
         "design.md",
         "changes/product-closure-r11.md",
-        "evidence/product-closure-r11-validation.json"
+        "changes/runtime-baseline.md",
+        "changes/snapshot-hours-precision.md",
+        "evidence/snapshot-hours-precision-validation.json"
       ],
-      "completionScope": "Current product/design/technical documents only; six closure rules and linked acceptance definitions rechecked, no business runtime acceptance",
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending",
       "outputs": {
         "design.md": {
           "revision": 5,
           "sha256": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30"
         }
-      }
+      },
+      "historicalEvidence": [
+        "evidence/product-closure-r11-validation.json",
+        "evidence/runtime-baseline-validation.json"
+      ]
     },
     "architect": {
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 11,
-          "sha256": "ad8366bcaf613af443f6b291ed9ee32df802c923f36f2293aa4fb5ae8776c3fd"
+          "revision": 12,
+          "sha256": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b"
         },
         "design": {
           "revision": 5,
           "sha256": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30"
         },
         "dataModel": {
-          "revision": 4,
-          "sha256": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef"
+          "revision": 5,
+          "sha256": "bf0053e7adb1b4997b4adde25e3930346fec46dd1206a8fc4ecbff412dd85fd4"
         },
         "backendTooling": {
-          "revision": 3,
-          "sha256": "b9803e91154d3d88618ea326ad5f6074012fb1d1c743198f4abdb49535e531b5"
+          "revision": 4,
+          "sha256": "708b6024283ef1d0ebb28beea4707ed80a23946542777e8a62a5b6d60339c204"
         },
         "techSelection": {
-          "revision": 3,
-          "sha256": "b4a2b2f67b579571209403b8fd80c57a9faf949d009301e007f2ce8e21a06969"
+          "revision": 4,
+          "sha256": "4cc54677927a28c782b6bac142db729a14eec1ed92b25f09a0e68b45818f254c"
         }
       },
       "evidence": [
@@ -88,27 +98,31 @@
         "data-model-review.md",
         "changes/data-model-refinement.md",
         "changes/product-closure-r11.md",
-        "evidence/product-closure-r11-validation.json"
+        "changes/runtime-baseline.md",
+        "changes/snapshot-hours-precision.md",
+        "evidence/snapshot-hours-precision-validation.json"
       ],
       "outputs": {
         "architecture.md": {
-          "revision": 3,
-          "sha256": "5f47247143719621c4a0ed12a4662852f2800fdfa8d17602a67572bd1b52fa3a"
+          "revision": 5,
+          "sha256": "52f4f9318dd64d5f00d397da577bb81db47c612cac8453b810822680e5b8a758"
         },
         "api-contracts.md": {
-          "revision": 3,
-          "sha256": "fac430faa28cc09552b33b29fda3e3fbaaba0229d7ba7ac3c7dafb3c160d68de"
+          "revision": 4,
+          "sha256": "7607e9353c8f17205c1f1a7abd91aeb73736126c163456a0977405c8c4c060bf"
         },
         "data-model.md": {
-          "revision": 4,
-          "sha256": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef"
+          "revision": 5,
+          "sha256": "bf0053e7adb1b4997b4adde25e3930346fec46dd1206a8fc4ecbff412dd85fd4"
         }
       },
-      "completionScope": "Current product/design/technical documents only; six closure rules and linked acceptance definitions rechecked, no business runtime acceptance",
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending",
       "historicalEvidence": [
         "changes/architecture-v1.md",
         "evidence/architecture-r1-validation.json",
-        "evidence/data-model-refinement-validation.json"
+        "evidence/data-model-refinement-validation.json",
+        "evidence/product-closure-r11-validation.json",
+        "evidence/runtime-baseline-validation.json"
       ]
     },
     "plan": {
@@ -183,6 +197,20 @@
       "decision": "确认后端工具评估：不引入 Redis/FastAPI；进入 Architect 设计表结构",
       "evidence": "用户 2026-10-28 消息：确认，现在可以设计表结构了吗？",
       "scope": "Design 完成；Architect 数据模型与表结构设计"
+    },
+    {
+      "phase": "architect",
+      "revision": 4,
+      "decision": "同步现有初始化的新版本框架和关联技术规范",
+      "evidence": "用户：那就同步改为新版本",
+      "scope": "SRC-023；技术基线文档同步，不扩展业务或部署范围"
+    },
+    {
+      "phase": "architect",
+      "revision": 5,
+      "decision": "扩大迭代关闭快照两列工时合计精度",
+      "evidence": "用户：那就扩大精度",
+      "scope": "ISSUE-006；DECIMAL(12,2)，不改变单条规则或统计口径"
     }
   ],
   "tasks": [],
@@ -229,10 +257,18 @@
       "status": "resolved",
       "evidence": "本轮问题已明确到 B-05/B-09/B-10/B-11 与 AC-092～100，state-review.md 记录组合场景期望",
       "nextAction": "实现时验证状态转换/竞态/权限/幂等及模型七牛实际行为"
+    },
+    {
+      "id": "ISSUE-006",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "模型r5/API r4将两列合计扩为DECIMAL(12,2)；设计缺口已修，见changes/snapshot-hours-precision.md",
+      "nextAction": "业务实现时验证真实MySQL大合计、两位小数与关闭原子性；当前未做数据库运行验收"
     }
   ],
-  "nextAction": "本轮六项产品闭环文档已收口；基线spec r11/design r5/architecture r3/API r3/data-model r4，共35表，当前静态证据见evidence/product-closure-r11-validation.json。工程初始化已出现package.json，由其变更独立记录实际检查；后续业务开发落实AC-031/077/100～103及38个状态场景，本轮未执行运行验收。",
-  "updatedAt": "2026-10-28T17:15:09+08:00",
+  "nextAction": "ISSUE-006设计缺口已修正，两列合计DECIMAL(12,2)；当前业务权限、状态、MySQL并发/迁移、七牛/模型与容量性能仍按原REQ/AC实现验收。",
+  "updatedAt": "2026-10-28T17:42:51+08:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -276,6 +312,24 @@
     "preservedUpdates": [
       "SRC-022 data-model refinement",
       "framework-bootstrap worktree files"
-    ]
+    ],
+    "evidenceHistorical": true,
+    "currentEvidence": "evidence/snapshot-hours-precision-validation.json"
+  },
+  "runtimeBaseline": {
+    "status": "completed",
+    "source": "SRC-023",
+    "change": "changes/runtime-baseline.md",
+    "evidence": "evidence/runtime-baseline-validation.json",
+    "scope": "Documentation sync with minimal framework checks",
+    "businessRuntimeVerified": false,
+    "evidenceHistorical": true
+  },
+  "snapshotHoursPrecision": {
+    "status": "completed",
+    "scope": "Logical model and contract documentation only",
+    "change": "changes/snapshot-hours-precision.md",
+    "evidence": "evidence/snapshot-hours-precision-validation.json",
+    "businessRuntimeVerified": false
   }
 }

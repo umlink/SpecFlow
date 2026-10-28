@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "mode": "controlled",
+  "modeReason": "用户SRC-023授权同步已初始化的新版本技术基线；保留其他任务的工程和UI变更；业务开发和部署不由本次同步推导授权。",
+  "phase": "architect",
+  "status": "awaiting_approval",
+  "revisions": {
+    "spec": 12,
+    "design": 5,
+    "architecture": 4,
+    "plan": 0
+  },
+  "stages": {
+    "analyze": {
+      "status": "completed",
+      "inputs": {
+        "spec": {
+          "revision": 12,
+          "sha256": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b"
+        }
+      },
+      "evidence": [
+        "product-review.md",
+        "prd-review.md",
+        "state-review.md",
+        "scope-candidates.md",
+        "tech-selection.md",
+        "ai-prompts.md",
+        "qiniu-integration.md",
+        "changes/product-closure-r11.md",
+        "changes/runtime-baseline.md",
+        "evidence/runtime-baseline-validation.json"
+      ],
+      "historicalEvidence": [
+        "validation-r10.json",
+        "evidence/data-model-refinement-validation.json",
+        "evidence/product-closure-r11-validation.json"
+      ],
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending"
+    },
+    "design": {
+      "status": "completed",
+      "inputs": {
+        "spec": {
+          "revision": 12,
+          "sha256": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b"
+        }
+      },
+      "evidence": [
+        "design.md",
+        "changes/product-closure-r11.md",
+        "changes/runtime-baseline.md",
+        "evidence/runtime-baseline-validation.json"
+      ],
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending",
+      "outputs": {
+        "design.md": {
+          "revision": 5,
+          "sha256": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30"
+        }
+      },
+      "historicalEvidence": [
+        "evidence/product-closure-r11-validation.json"
+      ]
+    },
+    "architect": {
+      "status": "completed",
+      "inputs": {
+        "spec": {
+          "revision": 12,
+          "sha256": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b"
+        },
+        "design": {
+          "revision": 5,
+          "sha256": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30"
+        },
+        "dataModel": {
+          "revision": 4,
+          "sha256": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef"
+        },
+        "backendTooling": {
+          "revision": 4,
+          "sha256": "c2eac1e8fda344b34ffe8429597d2fba54177c58b644df2bbfa27ba30fb0260d"
+        },
+        "techSelection": {
+          "revision": 4,
+          "sha256": "83deb22498af3d82f91210817e2125dcb710bf47868947ad0ccff6d42723f0c1"
+        }
+      },
+      "evidence": [
+        "architecture.md",
+        "api-contracts.md",
+        "data-model.md",
+        "data-model-review.md",
+        "changes/data-model-refinement.md",
+        "changes/product-closure-r11.md",
+        "changes/runtime-baseline.md",
+        "evidence/runtime-baseline-validation.json"
+      ],
+      "outputs": {
+        "architecture.md": {
+          "revision": 4,
+          "sha256": "4ee2375ade2e93531aec35c574e5fcf3bc85eb4e7aee5c7d1fe6d3a7b64569a4"
+        },
+        "api-contracts.md": {
+          "revision": 3,
+          "sha256": "fac430faa28cc09552b33b29fda3e3fbaaba0229d7ba7ac3c7dafb3c160d68de"
+        },
+        "data-model.md": {
+          "revision": 4,
+          "sha256": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef"
+        }
+      },
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending",
+      "historicalEvidence": [
+        "changes/architecture-v1.md",
+        "evidence/architecture-r1-validation.json",
+        "evidence/data-model-refinement-validation.json",
+        "evidence/product-closure-r11-validation.json"
+      ]
+    },
+    "plan": {
+      "status": "pending",
+      "inputs": {},
+      "evidence": []
+    },
+    "build": {
+      "status": "pending",
+      "inputs": {},
+      "evidence": []
+    },
+    "verify": {
+      "status": "pending",
+      "inputs": {},
+      "evidence": []
+    }
+  },
+  "approvals": [
+    {
+      "phase": "analyze",
+      "revision": 5,
+      "decision": "产品定位认可；v1 仅纳入工时与 Markdown；需求/迭代统一 Markdown 编辑器；前端使用 shadcn/ui（base 默认色系）",
+      "evidence": "用户在 2026-10-28 的 AskUserQuestion 回答与补充消息",
+      "scope": "定位、v1 范围、编辑器与前端 UI 基线"
+    },
+    {
+      "phase": "analyze",
+      "revision": 6,
+      "decision": "工时 0.5h 起步、单日最大 24h，步长/日上限/编辑窗口后台可配置",
+      "evidence": "用户 2026-10-28 消息：0.5 小时起步，单日最大 24 小时，具体多少可后台设置",
+      "scope": "工时参数规则"
+    },
+    {
+      "phase": "analyze",
+      "revision": 7,
+      "decision": "前端/后端/工程化技术选型全部按推荐确认；Vite 使用 8；v1.1 仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15，其余候选移除",
+      "evidence": "用户 2026-10-28 的 AskUserQuestion 回答与补充消息",
+      "scope": "技术选型、v1.1 路线图"
+    },
+    {
+      "phase": "analyze",
+      "revision": 8,
+      "decision": "任务详情采用可全屏弹窗；Markdown 支持内嵌图片；视觉 base 中性色；紧凑表格 + 舒适详情",
+      "evidence": "用户 2026-10-28 的 AskUserQuestion 回答",
+      "scope": "Design 交互与内嵌图片；design r2 待确认"
+    },
+    {
+      "phase": "analyze",
+      "revision": 9,
+      "decision": "按本轮推荐策略补齐固定权限/账号恢复/状态/数据保留/迭代与工时统计/AI 边界；文件上传改七牛云；明确三能力设置及独立业务决策提示词、变量校验、虚拟预览、恢复默认和只读系统边界。",
+      "evidence": "本轮用户消息：产品方案就按你推荐策略来吧，然后文件上传先接入七牛云；AI能力的设置需要明确一下可以设置哪些功能；还有一些需要Ai决策的提示词配置是不是也需要配置呀。",
+      "scope": "产品策略与七牛选型；未代表代码、真实云接入或视觉验收完成"
+    },
+    {
+      "phase": "analyze",
+      "revision": 9,
+      "decision": "明确三能力必须有不可被自定义覆盖的完整内置默认提示词；一键还原当前编辑内容，保存成功生效，不改变其他能力、组织与模型参数。",
+      "evidence": "本轮用户消息：需要有默认提示词，方便改坏后一键还原。",
+      "scope": "r9 提示词恢复规则补充，未进行应用实现"
+    },
+    {
+      "phase": "analyze",
+      "revision": 10,
+      "decision": "落实整体评审五项边界与三项澄清，重点明确需求/任务/迭代及项目/组织/成员/邀请/文件状态；归档保留安全访问管理例外，固定状态转换与跨对象约束，维持首版范围。",
+      "evidence": "用户：开始优化修正，同时需要再重点关注下各种状态流转上是否合理。随后再次要求：修正。",
+      "scope": "spec r10/design r4 产品规则与文档修正；不代表代码/视觉/联调验收完成"
+    },
+    {
+      "phase": "design",
+      "revision": 4,
+      "decision": "确认后端工具评估：不引入 Redis/FastAPI；进入 Architect 设计表结构",
+      "evidence": "用户 2026-10-28 消息：确认，现在可以设计表结构了吗？",
+      "scope": "Design 完成；Architect 数据模型与表结构设计"
+    },
+    {
+      "phase": "architect",
+      "revision": 4,
+      "decision": "同步现有初始化的新版本框架和关联技术规范",
+      "evidence": "用户：那就同步改为新版本",
+      "scope": "SRC-023；技术基线文档同步，不扩展业务或部署范围"
+    }
+  ],
+  "tasks": [],
+  "budget": {
+    "maxFixIterations": 3
+  },
+  "issues": [
+    {
+      "id": "ISSUE-001",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "用户确认工时 0.5h 起步、单日上限 24h、参数后台可配置",
+      "nextAction": "已写入 REQ-017、AC-067/068、NFR-013"
+    },
+    {
+      "id": "ISSUE-002",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "用户确认 v1.1 仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15",
+      "nextAction": "已写入 scope-candidates.md 与 spec r8"
+    },
+    {
+      "id": "ISSUE-003",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "用户确认前端/后端/工程化全部按推荐，Vite 8，MDXEditor 3",
+      "nextAction": "已写入 tech-selection.md 与 spec r8"
+    },
+    {
+      "id": "ISSUE-004",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "审查规则已落实 spec r9/B-01～B-08、AI 设置清单及 AC-075～091，design r3/技术选型同步",
+      "nextAction": "实现后执行对应验收，不能以文档修订代替真实联调"
+    },
+    {
+      "id": "ISSUE-005",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "resolved",
+      "evidence": "本轮问题已明确到 B-05/B-09/B-10/B-11 与 AC-092～100，state-review.md 记录组合场景期望",
+      "nextAction": "实现时验证状态转换/竞态/权限/幂等及模型七牛实际行为"
+    },
+    {
+      "id": "ISSUE-006",
+      "taskIds": [],
+      "attempts": 1,
+      "status": "open",
+      "evidence": "data-model.md §6.2 聚合DECIMAL(8,2)小于NFR-005内合法估算/工时合计；见changes/runtime-baseline.md",
+      "nextAction": "单独扩大两列聚合精度并验证真实MySQL大合计关闭快照；本次版本同步未改表结构"
+    }
+  ],
+  "nextAction": "技术基线已同步spec r12/architecture r4；框架类型及4项HTTP测试、前端类型与API快照检查通过。仍须收口关闭快照DECIMAL(8,2)聚合容量缺口，然后按原REQ/AC进行业务、MySQL、云服务与并发验收。",
+  "updatedAt": "2026-10-28T17:38:06+08:00",
+  "engineeringStandards": {
+    "revision": 1,
+    "updatedAt": "2026-10-28T16:01:47+08:00",
+    "status": "documented",
+    "evidence": [
+      "../AGENTS.md",
+      "../web/AGENTS.md",
+      "../server/AGENTS.md",
+      "development.md",
+      "../web/docs/development.md",
+      "../server/docs/development.md"
+    ],
+    "formatConfigs": "web/server .editorconfig + .prettierrc.json + .prettierignore",
+    "toolingStatus": "web/server package.json and bootstrap files are present; concrete commands/results belong to changes/framework-bootstrap.md. This task runs documentation checks only; no business/DB/cloud acceptance claimed."
+  },
+  "documentRefinement": {
+    "status": "completed",
+    "source": "SRC-022",
+    "change": "changes/data-model-refinement.md",
+    "evidence": "evidence/data-model-refinement-validation.json",
+    "logicalTableCount": 35,
+    "implementationStarted": false,
+    "runtimeVerified": false
+  },
+  "productClosure": {
+    "status": "completed",
+    "source": "SRC-021",
+    "change": "changes/product-closure-r11.md",
+    "evidence": "evidence/product-closure-r11-validation.json",
+    "scope": "Documentation only",
+    "acceptance": [
+      "AC-031",
+      "AC-077",
+      "AC-100",
+      "AC-101",
+      "AC-102",
+      "AC-103"
+    ],
+    "logicalTableCount": 35,
+    "businessRuntimeVerified": false,
+    "preservedUpdates": [
+      "SRC-022 data-model refinement",
+      "framework-bootstrap worktree files"
+    ],
+    "evidenceHistorical": true,
+    "currentEvidence": "evidence/runtime-baseline-validation.json"
+  },
+  "runtimeBaseline": {
+    "status": "completed",
+    "source": "SRC-023",
+    "change": "changes/runtime-baseline.md",
+    "evidence": "evidence/runtime-baseline-validation.json",
+    "scope": "Documentation sync with minimal framework checks",
+    "businessRuntimeVerified": false
+  }
+}

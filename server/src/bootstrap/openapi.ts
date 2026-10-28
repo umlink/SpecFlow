@@ -6,8 +6,25 @@ export function createOpenApiDocument(app: NestFastifyApplication) {
     .setTitle('AIFlow API')
     .setDescription('Framework bootstrap: process liveness, no business APIs yet.')
     .setVersion('0.1.0')
+    .setOpenAPIVersion('3.1.0')
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  document.openapi = '3.1.0';
+  // Swagger's Standard Schema response converter defaults to JSON. Error bodies
+  // use the same schema but the Problem Details media type emitted by our filter.
+  for (const path of Object.values(document.paths)) {
+    for (const method of ['get', 'post', 'put', 'patch', 'delete', 'options', 'head'] as const) {
+      const operation = path[method];
+      if (!operation) continue;
+      for (const [status, response] of Object.entries(operation.responses)) {
+        if (!response || Number(status) < 400 || Number(status) > 599 || '$ref' in response)
+          continue;
+        const json = response.content?.['application/json'];
+        if (json && response.content) {
+          response.content['application/problem+json'] = json;
+          delete response.content['application/json'];
+        }
+      }
+    }
+  }
   return document;
 }

@@ -1,9 +1,9 @@
-# 后端工具评估（spec r11 / design r5）
+# 后端工具评估（spec r12 / design r5）
 
 - 评估日期：2026-10-28
-- 修订：r3；已修正通知原子提交、任务恢复、文件识别和 AI 重试边界。本文为实现约束，尚未安装依赖或验证运行行为。
-- 评估输入：spec r11、design r5、tech-selection.md、qiniu-integration.md、ai-prompts.md、state-review.md
-- 结论：**不引入 Redis、FastAPI、消息队列、独立搜索引擎或独立 AI 服务**。保留 NestJS 11 + Fastify 5 + MySQL 8.4 + Prisma 6 + 七牛 Kodo + Nginx；仅新增少量普通依赖。
+- 修订：r4；保留通知原子提交、任务恢复、文件识别和 AI 重试边界；SRC-023 同步 NestJS 12/ESM/Vitest 5。框架基础依赖已安装并有最小检查，业务依赖、数据库和云验收尚未完成；见 [版本同步记录](changes/runtime-baseline.md)。
+- 评估输入：spec r12、design r5、tech-selection.md、qiniu-integration.md、ai-prompts.md、state-review.md
+- 结论：**不引入 Redis、FastAPI、消息队列、独立搜索引擎或独立 AI 服务**。框架按用户要求更新为 NestJS 12 + 配套 Fastify 5；MySQL 8.4 + Prisma 6 + 七牛 Kodo + Nginx 业务接入选型保留，当前实施见 [初始化记录](changes/framework-bootstrap.md)。
 
 ## 1. 结论摘要
 
@@ -42,7 +42,7 @@
 | CSV 导出 | 流式生成 CSV；可选 `csv-stringify`，并处理公式注入 | 可选新增 |
 | 健康检查/日志 | `/health/live`、`/health/ready`；pino 结构化日志 | 否 |
 | 多实例 | 无状态；共享 MySQL 与七牛；DB 锁任务；Nginx 负载均衡 | 否 |
-| 测试 | Jest + Supertest + Testcontainers MySQL；七牛/模型用桩或联调环境 | 否 |
+| 测试 | ESM/Vitest 5 + Fastify inject；持久化阶段接 MySQL 容器，七牛/模型用桩或联调环境 | 否 |
 
 ## 3. Redis 逐项判断
 
@@ -139,4 +139,4 @@
 
 ### 本次结构收口
 
-对齐 [data-model r4](data-model.md) 与 [architecture r3](architecture.md)，共35张逻辑表。开始/重开/关闭迭代统一先锁项目行，再锁定当前读 active 状态，不设额外守卫表；关闭快照同事务单向设置 tasks.has_close_snapshot，任务工时FK用RESTRICT。幂等scope用≤40位固定操作码，摘要覆盖真实资源路径/方法/参数/版本；账号规范化见spec B-02。模板自定义状态从可空覆盖派生。成功jobs默认7天清理，未解决failed保留；不扩展任务管理产品。当前只核对文档，真实并发/迁移验收仍待实现。
+对齐 [data-model r5](data-model.md) 与 [architecture r5](architecture.md)，共35张逻辑表。开始/重开/关闭迭代统一先锁项目行，再锁定当前读 active 状态，不设额外守卫表；关闭快照同事务单向设置 tasks.has_close_snapshot，任务工时FK用RESTRICT。幂等scope用≤40位固定操作码，摘要覆盖真实资源路径/方法/参数/版本；账号规范化见spec B-02。模板自定义状态从可空覆盖派生。成功jobs默认7天清理，未解决failed保留；不扩展任务管理产品。当前只核对文档，真实并发/迁移验收仍待实现。

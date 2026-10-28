@@ -1,0 +1,187 @@
+{
+  "checkedAt": "2026-10-28T17:39:21+08:00",
+  "scope": "Technical document sync; minimal framework runtime checks only",
+  "baseline": {
+    "spec": 12,
+    "design": 5,
+    "architecture": 4,
+    "apiContracts": 3,
+    "dataModel": 4,
+    "backendTooling": 4,
+    "techSelection": 4,
+    "logicalTables": 35
+  },
+  "checks": {
+    "requirements_acceptance_counts": {
+      "passed": true,
+      "detail": {
+        "requirements": 17,
+        "activeAcceptance": 99
+      }
+    },
+    "active_acceptance_mapped_to_requirements": {
+      "passed": true,
+      "detail": []
+    },
+    "no_missing_acceptance_references": {
+      "passed": true,
+      "detail": []
+    },
+    "38_state_scenarios": {
+      "passed": true,
+      "detail": 38
+    },
+    "new_baseline_declared": {
+      "passed": true,
+      "detail": null
+    },
+    "native_schema_chain": {
+      "passed": true,
+      "detail": null
+    },
+    "historical_baseline_preserved": {
+      "passed": true,
+      "detail": null
+    },
+    "six_closure_statements_preserved": {
+      "passed": true,
+      "detail": {
+        "documented_iteration_date_total": [],
+        "documented_cross_tab_refresh": [],
+        "documented_reset_revocation": [],
+        "documented_invitation_revocation": [],
+        "documented_upload_invalidation": [],
+        "documented_due_date_boundary": []
+      }
+    },
+    "business_design_and_prompt_files_unchanged": {
+      "passed": true,
+      "detail": []
+    },
+    "local_link_targets": {
+      "passed": true,
+      "detail": {
+        "count": 84,
+        "errors": []
+      }
+    },
+    "markdown_table_widths": {
+      "passed": true,
+      "detail": []
+    },
+    "progress_input_output_hashes": {
+      "passed": true,
+      "detail": []
+    },
+    "installed_versions_match_package": {
+      "passed": true,
+      "detail": {
+        "web": {
+          "typescript": "5.9.3",
+          "vitest": "5.0.5",
+          "eslint": "9.39.5",
+          "react": "19.3.1",
+          "vite": "8.3.5",
+          "openapi-typescript": "7.13.0",
+          "openapi-fetch": "0.17.0"
+        },
+        "server": {
+          "@nestjs/common": "12.3.2",
+          "@nestjs/core": "12.3.2",
+          "@nestjs/platform-fastify": "12.3.2",
+          "@nestjs/swagger": "12.0.5",
+          "@nestjs/cli": "12.0.11",
+          "fastify": "5.12.7",
+          "typescript": "6.0.3",
+          "vitest": "5.0.5",
+          "eslint": "10.13.0",
+          "zod": "4.6.7"
+        }
+      }
+    },
+    "git_diff_check": {
+      "passed": true,
+      "detail": "warning: in the working copy of '.project-flow/architecture.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/backend-tooling.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/changes/framework-bootstrap.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/development.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/progress.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/spec.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/tech-selection.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/version-compatibility-review.md', LF will be replaced by CRLF the next time Git touches it\n"
+    },
+    "validation_inputs_stable": {
+      "passed": true,
+      "detail": null
+    }
+  },
+  "documentChecksPassed": true,
+  "runtimeChecks": [
+    {
+      "cwd": "server",
+      "command": "pnpm typecheck",
+      "exitCode": 0
+    },
+    {
+      "cwd": "server",
+      "command": "pnpm test:e2e",
+      "exitCode": 0,
+      "passedTests": 4
+    },
+    {
+      "cwd": "web",
+      "command": "pnpm typecheck",
+      "exitCode": 0
+    },
+    {
+      "cwd": "web",
+      "command": "pnpm api:check",
+      "exitCode": 0
+    }
+  ],
+  "runtimeScope": "Minimal liveness/schema/error/OpenAPI framework, not business functions",
+  "businessRuntimeVerified": false,
+  "openFindings": [
+    {
+      "id": "ISSUE-006",
+      "file": "data-model.md",
+      "columns": [
+        "iteration_close_snapshots.estimate_hours",
+        "iteration_close_snapshots.actual_hours"
+      ],
+      "reason": "DECIMAL(8,2) cannot contain legal aggregate within NFR-005 capacity",
+      "fixed": false
+    }
+  ],
+  "notRun": [
+    "Complete application lint/build/browser checks in this task",
+    "MySQL/Prisma migrations and concurrency",
+    "Business authorization, state and statistics runtime acceptance",
+    "Qiniu, AI providers, multi-instance deployment and load tests"
+  ],
+  "files": {
+    "spec.md": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b",
+    "architecture.md": "4ee2375ade2e93531aec35c574e5fcf3bc85eb4e7aee5c7d1fe6d3a7b64569a4",
+    "backend-tooling.md": "c2eac1e8fda344b34ffe8429597d2fba54177c58b644df2bbfa27ba30fb0260d",
+    "tech-selection.md": "83deb22498af3d82f91210817e2125dcb710bf47868947ad0ccff6d42723f0c1",
+    "version-compatibility-review.md": "a6f510b224e6d21f3aa08f4d883814cc275f63985fdaefa4eec8c00da1c9bce0",
+    "development.md": "1a37842f9ec748e773c1416a30c97ffa4a0320db8013e6f070eb3cc54c4a7fd4",
+    "design.md": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30",
+    "api-contracts.md": "fac430faa28cc09552b33b29fda3e3fbaaba0229d7ba7ac3c7dafb3c160d68de",
+    "data-model.md": "c05d068e55d67c6d3323ab91a192a6c00359832e113c8ddf75a9cabfac6940ef",
+    "state-review.md": "ff18eaabe028b7dbcae8dc0f88cbbc570d7b4352e09d961a0fcd96d8f9524911",
+    "prd-review.md": "331aef9c0e9ad7909838bcf182684858919306786557a7ef9d470544eaf5c313",
+    "ai-prompts.md": "aaefc927aff101de1ca674085339923a65723cf9415b4eac437d82c4d6f53451",
+    "qiniu-integration.md": "28a3b74dabbaa88bbe8d9aef1cd42718f6616f34bd7bb5f66153075dfc280656",
+    "changes/runtime-baseline.md": "32de55e1e5a63e87d118bf0f2ba096e2bf2167de1cc56fd4b398070d1d145fc6",
+    "progress.json": "4b7354a90981da4d24e49cf3627bc2655fd895ef6c442b8748b7ccaaba078e38"
+  },
+  "runtimeInputFiles": {
+    "server/package.json": "9ef7856f27ac78f061ca55e5d52b0a350f982270ee7641318bd36e9339982033",
+    "server/pnpm-lock.yaml": "6d9c5bb5b059bf7f5fd92f987ead09ddebfa8cbc038e5b82de2cb24e8ae6c66e",
+    "server/src/app.module.ts": "ebca6bed39e2e47a9c9ce378a100250757a775706c86e08a378444f23b4eb9bb",
+    "server/test/app.e2e-spec.ts": "7e19857dcf52e7f4f5cb38a9131f2d929c71afc08ace0ed237a363d8c68e1b68",
+    "server/openapi.json": "6f94d5531061e9291bb68d4e1eaa16b6b72e6fbe16fc1ba223e92bc0f86d8b00",
+    "web/package.json": "7b7f438a6c5fcf735c2c0690da1cf784e1e5e9ba500d7c4329eaf6f601284993",
+    "web/pnpm-lock.yaml": "c1c261a4667df867d212bfd607c06c29a9a82fc38d2b392d18ae7690fe612198",
+    "web/openapi.json": "6f94d5531061e9291bb68d4e1eaa16b6b72e6fbe16fc1ba223e92bc0f86d8b00",
+    "web/src/lib/api/schema.d.ts": "130103aa4c28ff79c30477d66a882987a46121e5d34ded28df73eead6db699d7"
+  },
+  "historicalEvidence": [
+    "evidence/product-closure-r11-validation.json",
+    "evidence/data-model-refinement-validation.json"
+  ]
+}

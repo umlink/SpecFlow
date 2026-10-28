@@ -6,7 +6,16 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'coverage/**', 'node_modules/**', 'src/lib/api/schema.d.ts', 'playwright-report/**', 'test-results/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'coverage/**',
+      'node_modules/**',
+      'src/lib/api/schema.d.ts',
+      'playwright-report/**',
+      'test-results/**',
+    ],
+  },
   eslint.configs.recommended,
   { languageOptions: { globals: globals.node } },
   {
@@ -22,7 +31,10 @@ export default tseslint.config(
   {
     files: ['src/{components,hooks,lib}/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: ['@/features/*', '@/app/*', '**/features/**', '**/app/**'] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: ['@/features/*', '@/app/*', '**/features/**', '**/app/**'] },
+      ],
     },
   },
   prettier,

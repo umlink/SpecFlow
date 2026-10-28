@@ -15,7 +15,10 @@ async function exportOpenApi(): Promise<void> {
   try {
     setupApp(app);
     await app.init();
-    await writeFile(resolve('openapi.json'), JSON.stringify(createOpenApiDocument(app), null, 2) + '\n');
+    await writeFile(
+      resolve('openapi.json'),
+      JSON.stringify(createOpenApiDocument(app), null, 2) + '\n',
+    );
   } finally {
     await app.close();
   }

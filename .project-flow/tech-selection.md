@@ -1,16 +1,16 @@
 # AIFlow 技术选型确认表
 
-- 修订：tech-selection r3；旧基线见 [历史技术选型](history/tech-selection-before-qiniu.md)
-- 来源：SRC-004、SRC-006、SRC-010、SRC-013、SRC-014、SRC-017、SRC-018、SRC-019
+- 修订：tech-selection r4；初始化前见 [技术基线快照](history/tech-selection-before-framework-bootstrap.md)，更早基线见 [历史技术选型](history/tech-selection-before-qiniu.md)
+- 来源：SRC-004、SRC-006、SRC-010、SRC-013、SRC-014、SRC-017、SRC-018、SRC-019、SRC-023
 - 状态：已确认（2026-10-28）；将写入 architecture.md，并作为 Plan 与验证配置的依据
 - 原则：优先成熟、可维护、少运维；不引入 Redis、消息队列、微服务，除非明确需要
-- 补充约束（2026-10-28）：用户明确最低支持 Node.js 22 LTS，使用仍受支持的 LTS 版本线；更高版本须已进入 LTS 并完成兼容验证。原 Node 24 LTS 仍可作为推荐。升级候选与具体小版本下限见 [版本兼容性评估](version-compatibility-review.md)，候选尚未替换本表已确认主版本。
+- 本轮确认（2026-10-28）：最低支持 Node.js 22 LTS；用户要求采用最新 Nest CLI 和配套 Fastify。当前锁定 Node 22.23.4、pnpm 10.33.4、NestJS 12.3.2/Fastify 5.12.7/Swagger 12.0.5、后端 TypeScript 6/Vitest 5；前端保留 TypeScript 5。其他候选见 [版本评估](version-compatibility-review.md)，实施和验证见 [初始化记录](changes/framework-bootstrap.md)。
 
 ## 1. 已确认的技术决策
 
 | 领域 | 决策 | 来源 |
 | --- | --- | --- |
-| 仓库 | `web/` 与 `server/` 两个独立 Git 仓库，根目录仅放流程文档 | SRC-004、SRC-005 |
+| 仓库 | 目标为两个独立仓库；当前 web/server 由根 Git 仓库管理，本轮保留布局；各应用独立 package/lockfile | SRC-004、SRC-005；本轮实查 |
 | 前端 | React + TypeScript | SRC-004 |
 | 后端 | Node.js + NestJS + Fastify | SRC-004、SRC-006 |
 | 数据库 | MySQL 8 | SRC-006 |
@@ -23,8 +23,8 @@
 
 | 领域 | 推荐 | 备选 | 说明 |
 | --- | --- | --- | --- |
-| 运行时 | Node.js 24 LTS | Node.js 22 LTS | 最低支持 22 LTS；具体小版本下限按依赖兼容性锁定 |
-| 语言 | TypeScript 5.x，strict | — | 前后端统一类型 |
+| 运行时 | Node.js 22.23.4 LTS（当前固定） | 兼容的 Node.js 24 LTS | 最低支持 22 LTS；开发与 CI 使用 .nvmrc，其他环境须满足完整依赖下限并验证 |
+| 语言 | 前端 TypeScript 5.9，strict | — | OpenAPI 生成器声明支持 TS 5；后端独立使用 TS 6，类型通过契约传递 |
 | 包管理 | pnpm 10 | npm 10 | pnpm 节省磁盘、锁文件稳定 |
 | 构建 | Vite 8 | — | 用户确认使用 Vite 8；与 React 19 生态匹配 |
 | 框架 | React 19 | — | 已确认 React |
@@ -41,18 +41,18 @@
 | Markdown 渲染 | react-markdown 10 + remark-gfm 4 + rehype-sanitize 6 | marked + DOMPurify | 渲染与 XSS 过滤分离 |
 | Markdown 编辑器 | MDXEditor 3（推荐） | Milkdown 7、TipTap 3、textarea+预览 | 见第 4 节对比 |
 | HTTP 客户端 | openapi-fetch + openapi-typescript 7 | Axios + 手写类型 | 从 OpenAPI 生成类型，减少漂移 |
-| 测试 | Vitest 3 + React Testing Library 16 | Jest + RTL | 与 Vite 同源，速度快 |
-| E2E | Playwright 1.5x | Cypress | 跨浏览器、截图与追踪 |
+| 测试 | Vitest 5 + React Testing Library 16 | Jest + RTL | 明确支持 Vite 8，已建立实际测试脚本 |
+| E2E | Playwright 1.64.1 | Cypress | 跨浏览器、截图与追踪 |
 
 ## 3. 后端与数据选型（已确认）
 
 | 领域 | 推荐 | 备选 | 说明 |
 | --- | --- | --- | --- |
-| 框架 | NestJS 11 + Fastify 5 | Express 适配器 | 已确认 Fastify；性能与生态兼顾 |
+| 框架 | NestJS 12.3.2 + Fastify 5.12.7 | Express 适配器 | 最新 CLI 本次解析为 12.0.11；Fastify 与平台适配器配套 |
 | ORM | Prisma 6 | TypeORM、Drizzle | 迁移、类型、可读性平衡 |
 | 数据库 | MySQL 8.4 LTS | MySQL 8.0 | 8.4 为 LTS，窗口函数与 JSON 支持完善 |
-| 校验 | Zod 4 + nestjs-zod | class-validator | Zod 可前后端共享；不兼容时回退 class-validator |
-| API 文档 | @nestjs/swagger 11，OpenAPI 3.1 | 手写 OpenAPI | 生成前端类型与接口文档 |
+| 校验 | Zod 4 + NestJS 12 原生 Standard Schema | class-validator | 输入/输出校验及 Swagger 同源，移除旧 nestjs-zod |
+| API 文档 | @nestjs/swagger 12.0.5，OpenAPI 3.1 | 手写 OpenAPI | 框架最小契约已导出并生成前端类型 |
 | 认证 | Argon2id + JWT access 15m + refresh 7d 轮换 | bcrypt + session | refresh 哈希存库，httpOnly Cookie |
 | 多租户 | access token 内含 tenantId；切换组织重新签发 | 请求头 tenantId | 避免客户端伪造租户 |
 | 后台任务 | MySQL 任务表 + `SELECT ... FOR UPDATE SKIP LOCKED` | BullMQ + Redis | 不引入 Redis，满足多实例幂等 |
@@ -60,13 +60,13 @@
 | 文件 | @fastify/multipart + 七牛云官方 Node.js SDK（qiniu）+ Kodo 私有 Bucket | 后续再评估其他存储，v1 不实现 | 服务端代理上传/鉴权取流；多副本使用相同配置，无附件共享卷 |
 | AI | openai Node SDK 5，可配 baseURL | 自研 fetch 封装 | 兼容 OpenAI 协议；超时/重试/用量 |
 | 密钥加密 | Node crypto AES-256-GCM + 环境主密钥 | KMS | 私有化部署无需外部 KMS |
-| 日志 | pino 9 + nestjs-pino 4 | Winston | 结构化 JSON、requestId |
+| 日志 | pino 10 + pino-http 11 + nestjs-pino 5 | Winston | 配套支持 Nest 12，结构化 JSON、requestId 与脱敏 |
 | 限流/安全 | @fastify/helmet、cors、rate-limit、csrf-protection | 自研中间件 | 登录限流另用数据库计数 |
 | ID | UUIDv7 | 自增 ID、CUID2 | 时间有序、不可枚举 |
 | 错误格式 | RFC 7807 Problem Details | 自定义 code/message | 前后端统一错误处理 |
 | 分页 | 任务/搜索用游标，配置类用 offset | 全 offset | 20 万任务下避免深分页 |
-| 测试 | Jest 30 + Supertest 7 + Testcontainers 10 | Vitest + 自建 MySQL | 集成测试用真实 MySQL |
-| 代码质量 | ESLint 9 + Prettier 3 + Husky 9 + lint-staged 16 | Biome | 与 Nest/React 生态兼容 |
+| 测试 | CLI 默认 ESM/Vitest 5 + Fastify inject；持久化时再接 MySQL 容器 | 自建 MySQL | 保留 Node 22 LTS 支持，不受 Jest 加载 Nest 12 ESM 要求 Node 24.9+ 的限制 |
+| 代码质量 | 前端 ESLint 9 / 后端 ESLint 10 + Prettier 3；提交钩子随策略建立 | Biome | 后端沿项目 ESLint 规范调整 CLI 默认 Oxlint；前端保留 a11y 插件兼容版本 |
 | CI | GitHub Actions | GitLab CI | 需确认代码托管平台 |
 | 部署 | Docker Compose + Nginx 1.27 + MySQL 8.4 + 2 副本 | K8s | 已确认 Compose |
 
@@ -86,14 +86,14 @@
 
 | 编号 | 取舍 | 推荐 | 备选 | 影响 |
 | --- | --- | --- | --- | --- |
-| T-01 | Node 版本 | Node.js 24 LTS（已确认） | Node.js 22 LTS | 运行时与 Docker 基础镜像 |
+| T-01 | Node 版本 | 当前 Node.js 22.23.4 LTS，最低支持 22 LTS | 兼容的 Node.js 24 LTS | 源码 .nvmrc 与实际依赖下限优先；部署镜像待目标环境验证 |
 | T-02 | ORM | Prisma 6 | TypeORM / Drizzle | 迁移方式、类型体验、学习成本 |
 | T-03 | MySQL 版本 | 8.4 LTS | 8.0 | 镜像版本、窗口函数/JSON 能力 |
-| T-04 | API 校验 | Zod 4 + nestjs-zod | class-validator | 是否共享前后端 schema |
+| T-04 | API 校验 | Zod 4 + NestJS 12 原生 Standard Schema | class-validator | schema/运行时校验/契约同源 |
 | T-05 | Markdown 编辑器 | MDXEditor 3 | Milkdown / TipTap / textarea | 需求与迭代编辑体验 |
 | T-06 | 包管理 | pnpm 10 | npm | 安装速度、锁文件、CI 缓存 |
 | T-07 | CI 平台 | GitHub Actions | GitLab CI / 本地脚本 | 流水线配置与凭据 |
-| T-08 | 后端测试 | Jest + Supertest + Testcontainers | Vitest + 自建 MySQL | 集成测试真实度与速度 |
+| T-08 | 后端测试 | ESM/Vitest + Fastify inject；MySQL 容器随用例接入 | 自建 MySQL | 沿 CLI 默认测试工具，保留 Node 22 LTS 支持 |
 | T-09 | 前端测试 | Vitest + RTL + Playwright | Jest + Cypress | 单测与 E2E 体验 |
 | T-10 | 搜索 | MySQL FULLTEXT ngram | Meilisearch | 中文搜索效果与额外组件 |
 | T-11 | 后台任务 | MySQL 锁任务表 | BullMQ + Redis | 是否引入 Redis |
@@ -104,12 +104,12 @@
 ## 6. 确认结果
 
 - 前端：全部按推荐确认（React 19、Vite 8、TypeScript 5、shadcn/ui + Tailwind 4、TanStack Query、RHF + Zod、TanStack Table、dnd-kit、Recharts、MDXEditor 3、openapi-fetch）。
-- 后端与数据：全部按推荐确认（Node 24 LTS、NestJS 11 + Fastify 5、Prisma 6、MySQL 8.4 LTS、Zod + nestjs-zod、Swagger/OpenAPI、Argon2id + JWT、pino、MySQL 任务表、FULLTEXT ngram、七牛云 Kodo 私有空间与官方 Node.js SDK）。
-- 工程化：全部按推荐确认（pnpm 10、Jest/Supertest/Testcontainers、Vitest/RTL/Playwright、GitHub Actions、ESLint/Prettier/Husky、Docker Compose）。
+- 后端与数据：本轮更新为最低 Node 22 LTS、最新 Nest CLI/NestJS 12、配套 Fastify 5、Zod 原生 Standard Schema/Swagger 12；Prisma 6、MySQL 8.4、JWT、MySQL 任务表、FULLTEXT ngram、七牛等后续业务选型保留，尚未实施。
+- 工程化：pnpm 10、前后端 Vitest、前端 RTL/Playwright、分应用 ESLint/Prettier；CI、提交钩子、Docker Compose 和数据库容器随实际交付用例建立。
 - Markdown 编辑器：MDXEditor 3。
 - v1.1：仅保留 V11-02、V11-06、V11-07、V11-13、V11-14、V11-15；其余候选移除。
 
-确认日期：2026-10-28。SRC-018 本轮更新 T-12，其他选型保留；实现版本与依赖兼容性在工程初始化时验证。下一步架构基于 spec r11 / design r5，不将文档选型等同为真实接入完成。
+确认日期：2026-10-28。SRC-018 本轮更新 T-12，其他选型保留；实现版本与依赖兼容性在工程初始化时验证。当前架构基于 spec r12 / design r5，不将文档选型等同为真实接入完成。
 
 
 ## 7. 本轮接入与 AI 配置约束
@@ -134,12 +134,12 @@
 
 ## 10. 后端工具与结构评审（2026-10-28）
 
-[后端工具评估 r3](backend-tooling.md) 补齐站内通知同事务提交、MySQL 任务执行到期回收、AI 单次尝试/总预算与回查终态、文件分类检测；保留已选技术栈，不全局修改事务隔离级别，不新增 Redis/FastAPI/消息队列。`file-type`、`@nestjs/schedule` 随对应实际用例安装并验证兼容，`csv-stringify` 可选。
+[后端工具评估 r4](backend-tooling.md) 补齐站内通知同事务提交、MySQL 任务执行到期回收、AI 单次尝试/总预算与回查终态、文件分类检测；保留已选技术栈，不全局修改事务隔离级别，不新增 Redis/FastAPI/消息队列。`file-type`、`@nestjs/schedule` 随对应实际用例安装并验证兼容，`csv-stringify` 可选。
 
-[结构评审](data-model-review.md) 的缺口已收口至 [data-model r4](data-model.md)、[architecture r3](architecture.md) 及 [API契约 r3](api-contracts.md)，保持三项 AI 能力与现有首版范围。当前是逻辑设计与契约文档，尚未生成 Prisma schema/OpenAPI/迁移或通过真实数据库验证；执行结果见 [结构文档核对](evidence/data-model-refinement-validation.json)。
+[结构评审](data-model-review.md) 的缺口已收口至 [data-model r5](data-model.md)、[architecture r5](architecture.md) 及 [API契约 r4](api-contracts.md)，保持三项 AI 能力与现有首版范围。当前是逻辑设计与契约文档，尚未生成业务 Prisma schema/OpenAPI/迁移或通过真实数据库验证（框架存活探针 OpenAPI 已单独生成）；执行结果见 [结构文档核对](evidence/data-model-refinement-validation.json)。
 
 ## 11. 版本兼容性评估（2026-10-28）
 
-[版本兼容性评估 r1](version-compatibility-review.md) 归档本轮官方文档与 npm 发布元数据核对：最低支持 Node.js 22 LTS 时可同主版本更新的依赖、跨主版本成组候选、TypeScript/NestJS/Swagger/ESLint 的支持边界、部署环境候选及初始化验证顺序。
+[版本兼容性记录 r2](version-compatibility-review.md) 记录已安装的新版本组合及实际最小框架检查；原官方文档/npm 元数据候选分析移入历史快照，未采纳候选不覆盖当前 package/lockfile。
 
-现阶段建议保留 TypeScript 5.9、NestJS 11、Swagger 11 和前端 ESLint 9；Prisma 7 在 MySQL 接入验证后再确定。其他跨主版本候选也须在正式采纳时同步本表及受影响规范，不能把本次分析归档视为已升级或已通过构建/联调。
+用户后续明确使用最新 Nest CLI，已采纳 NestJS 12/Swagger 12/后端 TS 6、原生 Standard Schema/ESM/Vitest；前端 TS 5.9/ESLint 9 保留。该决定取代原评估的 Nest 11 建议。Prisma 7 仍须另行 MySQL 验证，框架通过不代表业务或云服务验收。

@@ -1,6 +1,6 @@
 # NestJS 开发规范（精简版）
 
-适用 NestJS 11 + Fastify 5、Prisma 6/MySQL 8.4、Zod/nestjs-zod、Swagger、pino 与七牛云。按官方 Module/Controller/Provider/DI、Guard/Pipe/Filter/Interceptor 分工，结合产品做最小实现；不把官网最新包直接引入已选主版本。以下目录是初始化目标，实际按需建立。
+用户已确认采用最新 Nest CLI 初始化；当前为 NestJS 12 + 配套 Fastify 5、TypeScript 6、ESM/Vitest，Zod 4 使用框架内置 Standard Schema 与 Swagger 12 集成。Prisma 6/MySQL 8.4、七牛仍为后续业务接入选型。按官方 Module/Controller/Provider/DI、Guard/Pipe/Filter/Interceptor 分工，目录按实际用例建立，版本以 package.json/lockfile 为准。
 
 ## 1. 启动与目录
 
@@ -49,7 +49,7 @@ prisma/
 
 - Middleware 负责 requestId 等基础信息；Guard 验证身份和入口权限；Pipe 解析/校验参数；Service 判断对象授权与业务状态；Filter 映射异常；Interceptor 做观测等横切处理。业务规则不塞进装饰器或通用拦截器。
 - 默认全局认证，只用明确 Public 标记开放登录/注册/邀请/恢复等端点；平台/组织/项目权限分开。Guard 先认证后授权，通过 Nest DI 注册，有集成测试证明真实顺序。
-- Body/Query/Param 都定义运行时校验；既有 Zod schema 使用 nestjs-zod DTO/pipe 适配，初始化验证它与 Nest/Swagger 的兼容；不再同时维护一套 class-validator 规则。启用严格字段策略，受保护的 tenantId/role 等不能通过 body 批量赋值。
+- Body/Query/Param 都定义 Zod schema，通过参数装饰器的 schema 选项和内置 StandardSchemaValidationPipe 校验；响应用 StandardSchemaSerializerInterceptor/SerializeOptions，Swagger 用同份 schema 生成契约。不再安装旧 nestjs-zod 或同时维护 class-validator 规则。启用严格字段策略，受保护的 tenantId/role 等不能通过 body 批量赋值。
 - DTO class 和 DI token 等需要运行时存在的对象用值导入，只有纯类型用 import type，不能让类型擦除破坏反射/校验。
 - 查询参数明确数字/布尔/日期转换与边界；分页大小、排序字段白名单及同项目关联在服务端校验。输入实体与更新允许字段分开，Patch 不能靠 Partial 数据库实体替代规则。
 - 接口前缀统一 /api；资源路径复数，用明确命令表达 reopen/archive/close 等受限动作，不开放任意 status 更新绕过状态表。具体路径和 version/idempotency 字段在功能契约中定义。
@@ -81,15 +81,15 @@ prisma/
 - 单元测试邻近实现；仓库根 test/ 放集成/E2E。Nest TestingModule 通过 DI 替换真正外部边界；MySQL 事务/索引/隔离验证用真实测试库/Testcontainers，不能用 SQLite 或纯 Mock 证明等价。
 - Fastify HTTP 测试复用 setupApp、初始化 Fastify 并在结束 close；对测试工具的适配按实际依赖验证，能用原生 inject 就优先用；若用 Supertest 也必须走真实 Fastify 生命周期。
 - 权限、状态、工时、幂等改动覆盖成功/拒绝路径；对同版本双写、日上限并发、归档/失权与提交竞争补针对性集成测试。文件/模型用桩测失败边界，真实联调另报结果。
-- ESLint 9 flat config + typescript-eslint 类型检查规则，TS strict，异步不能悬空；Prettier 管格式。核心契约/数据库不变量的测试优先于生成无意义覆盖率。
-- Swagger 导出与前端生成类型同批同步；请求/响应 schema 有契约验证。命令与 SDD 见 [共享约定](../../.project-flow/development.md)；当前无 package.json，脚本与实际工程初始化同时建立。
+- ESLint 10 flat config + typescript-eslint 类型检查规则，TS strict，异步不能悬空；Prettier 管格式。ESM 测试沿最新 CLI 使用 Vitest，保留 Node 22 LTS 支持。核心契约/数据库不变量的测试优先于生成无意义覆盖率。
+- Swagger 导出与前端生成类型同批同步；请求/响应 schema 有契约验证。命令与 SDD 见 [共享约定](../../.project-flow/development.md)；实际脚本与初始化范围见 package.json、README.md。
 
 ## 官方依据与项目裁剪
 
-- [NestJS 11 Modules](https://docs.nestjs.com/v11/modules)、[Controllers](https://docs.nestjs.com/v11/controllers)：参考模块封装与 HTTP 分工；本项目使用按业务域聚合的目录和最少必要层次。
-- [NestJS 11 Pipes](https://docs.nestjs.com/v11/pipes)：官方展示 Zod 自定义校验方式；nestjs-zod 是本项目已选的社区适配，不冒充 Nest 默认 DTO 方案。
-- [NestJS Guards](https://docs.nestjs.com/guards)、[NestJS 11 Configuration](https://docs.nestjs.com/v11/techniques/configuration)：参考守卫生命周期、DI 和配置入口；固定业务权限、配置可选性以产品规格为准。
-- [NestJS 当前上传文档](https://docs.nestjs.com/techniques/file-upload) 已包含较新主版本能力，参考时必须检查版本；本项目仍按已选 NestJS 11/Fastify 5 使用 @fastify/multipart，不自动升级框架或套新 API。
+- [NestJS Modules](https://docs.nestjs.com/modules)、[Controllers](https://docs.nestjs.com/controllers)：参考 NestJS 12 模块封装与 HTTP 分工，按业务域聚合最少必要层次。
+- [内置 Standard Schema 校验](https://docs.nestjs.com/techniques/validation)、[序列化](https://docs.nestjs.com/techniques/serialization)、[Swagger 集成](https://docs.nestjs.com/openapi/introduction)：Zod schema 为唯一来源。
+- [NestJS Guards](https://docs.nestjs.com/guards)、[Configuration](https://docs.nestjs.com/techniques/configuration)：参考守卫生命周期、DI 和配置入口，固定业务权限及配置可选性以规格为准。
+- [NestJS 12 迁移指南](https://docs.nestjs.com/migration-guide)：框架、适配器、CLI、TypeScript 和测试工具配套核对；本项目使用 ESM/Vitest 保持 Node 22 LTS 支持。
 
 核对日期：2026-10-28。Repository 提取门槛、租户隔离、响应错误契约、幂等事务和七牛链路是本项目决定，Nest 官方不替项目规定这些业务细节。
 

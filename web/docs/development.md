@@ -46,13 +46,13 @@ src/
 
 使用 createBrowserRouter/RouterProvider，集中在 app/router.tsx 装配 feature 页面并按路由懒加载；菜单读取同份 name/icon/access 元信息。页面不再创建自己的 BrowserRouter，也不在各处维护路径字符串副本。
 
-| 路由层 | 内容与边界 |
-| --- | --- |
-| 公开 | 登录/注册、邀请接受、账号恢复；令牌不写日志/查询缓存 |
-| 全局账号 | 组织选择/无组织/不可用组织；正常账号不能因一个组织停用退出 |
-| `/platform/*` | 平台管理，按平台身份，不嵌入租户业务布局 |
-| `/organizations/:tenantId/*` | 工作台、我的工时、搜索、通知、组织设置 |
-| `.../projects/:projectId/*` | 概览、需求、任务、迭代、风险、周报、工时、设置 |
+| 路由层                       | 内容与边界                                                 |
+| ---------------------------- | ---------------------------------------------------------- |
+| 公开                         | 登录/注册、邀请接受、账号恢复；令牌不写日志/查询缓存       |
+| 全局账号                     | 组织选择/无组织/不可用组织；正常账号不能因一个组织停用退出 |
+| `/platform/*`                | 平台管理，按平台身份，不嵌入租户业务布局                   |
+| `/organizations/:tenantId/*` | 工作台、我的工时、搜索、通知、组织设置                     |
+| `.../projects/:projectId/*`  | 概览、需求、任务、迭代、风险、周报、工时、设置             |
 
 - 具体路径通过 lib/paths.ts 构建；URL 的 tenantId/projectId 是待访问上下文，须经后端确认/组织切换换取相符上下文。无权页面停止业务请求，显示对应原因，不循环跳登录。
 - 任务详情用 `?taskId=<id>` 深链可全屏弹窗；直接打开与刷新均先加载所属项目再校验任务。关闭只移除 taskId，保留筛选/分页；浏览器返回和未保存确认行为一致。
@@ -87,7 +87,7 @@ src/
 - UI Mock 放开发/测试边界，遵循契约且生产默认关闭；不把静态数据伪装真实持久化。
 - ESLint 9 flat config 至少落实 typescript-eslint 推荐/类型检查规则、react-hooks 推荐和基础 a11y；unsafe Promise/any 等按项目边界约束，格式交 Prettier；用 no-restricted-imports 等轻量规则约束公共层反向导入，例外局部记录原因。
 - 单元/组件测试邻近 feature，公共 setup 放 src/test，E2E 放 e2e；重点验证保存冲突/保留草稿、权限反馈、上下文切换与关键用户流程，不为简单透传组件写镜像测试。
-- 实际命令与 SDD 验证要求见 [共享约定](../../.project-flow/development.md)。工程未初始化前不声称 lint/build/API 生成可运行；本次只落地规范和格式配置。
+- 实际命令见 package.json，SDD 验证要求见 [共享约定](../../.project-flow/development.md)。最小工程已初始化，业务 feature 仍按用例建立；命令执行结果见 [初始化记录](../../.project-flow/changes/framework-bootstrap.md)。
 
 ## 依据及裁剪
 

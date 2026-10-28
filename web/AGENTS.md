@@ -13,4 +13,4 @@
 - 前端只读取受保护的内部附件引用，不持有七牛或模型密钥；Markdown 用统一安全渲染；生成 API 类型通过命令更新。
 - 变更按 [简单 SDD](../.project-flow/development.md) 对应已有 REQ/AC，验证实际 lint/typecheck/build 及受影响交互；缺 scripts/依赖时先落实工程或说明限制，不冒充通过。
 
-当前没有应用 package.json；规范中的目录和脚本是初始化目标。完成标准是行为、契约和相关验证相符，不是把目录创建齐。
+已有最小入口、路由、shadcn/Tailwind、API 类型生成和检查脚本；命令以 package.json 为准。业务 feature 目录仍按实际用例建立，框架验收不代表业务已完成。

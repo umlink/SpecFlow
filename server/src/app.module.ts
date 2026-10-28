@@ -1,4 +1,9 @@
-import { BadRequestException, Module, StandardSchemaSerializerInterceptor, StandardSchemaValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException,
+  Module,
+  StandardSchemaSerializerInterceptor,
+  StandardSchemaValidationPipe,
+} from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
@@ -32,16 +37,24 @@ import { HealthModule } from './modules/health/health.module.js';
     HealthModule,
   ],
   providers: [
-    { provide: APP_PIPE, useFactory: () => new StandardSchemaValidationPipe({
-      exceptionFactory: (issues) => new BadRequestException({
-        code: 'FIELD_VALIDATION',
-        errors: issues.map((issue) => ({
-          path: issue.path?.map((part) => String(typeof part === 'object' ? part.key : part)).join('.') ?? '',
-          code: 'INVALID_VALUE',
-          message: 'Invalid value.',
-        })),
-      }),
-    }) },
+    {
+      provide: APP_PIPE,
+      useFactory: () =>
+        new StandardSchemaValidationPipe({
+          exceptionFactory: (issues) =>
+            new BadRequestException({
+              code: 'FIELD_VALIDATION',
+              errors: issues.map((issue) => ({
+                path:
+                  issue.path
+                    ?.map((part) => String(typeof part === 'object' ? part.key : part))
+                    .join('.') ?? '',
+                code: 'INVALID_VALUE',
+                message: 'Invalid value.',
+              })),
+            }),
+        }),
+    },
     { provide: APP_INTERCEPTOR, useClass: StandardSchemaSerializerInterceptor },
     { provide: APP_FILTER, useClass: ProblemFilter },
   ],

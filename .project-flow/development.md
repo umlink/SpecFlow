@@ -37,7 +37,7 @@
 
 ## 2. API 契约：一条来源链
 
-1. `server/` 的 Zod DTO/响应定义及真实 Controller 是 API 来源；用 Swagger 导出 `server/openapi.json`，覆盖路径、operationId、成功/错误响应和鉴权。
+1. `server/` 的 Zod schema/响应定义及真实 Controller 是 API 来源；NestJS 12 原生 Standard Schema 校验/序列化与 Swagger 12 共用 schema，导出 `server/openapi.json`，覆盖路径、operationId、成功/错误响应和鉴权。
 2. `web/` 从确定的 OpenAPI 快照生成 `src/lib/api/schema.d.ts`，用 openapi-fetch 调用；生成文件标明输入版本/摘要，不手写接口副本或从后端源码跨仓导入。
 3. 跨仓改接口时同批交付 DTO/Controller、OpenAPI 快照、前端生成类型、调用与验证。先确定契约再并行实现页面，不依赖运行中的线上接口才能生成类型。
 4. Mock 使用同一契约和独立开关，仅开发/测试启用；不把模拟权限、统计或静态成功响应作为完成真实功能的证据。
@@ -50,16 +50,16 @@ ID 使用字符串；事件时刻传 ISO 8601 UTC；工作日期/截止日期传
 
 ## 3. 验证要求与命令
 
-当前两个仓库尚无 package.json，下列是首次初始化必须建立的脚本契约，尚不是已可执行命令。之后以各 package.json 为准；改命令时同步本节。
+前后端已建立独立 package.json 和 lockfile，当前由根 Git 仓库管理。已实现命令以各 package.json 为准；数据库与演示数据命令随持久化用例建立，不设置占位成功脚本。初始化验证见 [执行记录](changes/framework-bootstrap.md)。
 
 | 范围 | 目标脚本 | 必须验证的内容 |
 | --- | --- | --- |
-| 两仓 | `lint`、`typecheck`、`format:check`、`build` | ESLint 9 flat config、TS strict、Prettier、实际生产构建 |
+| 两应用 | `lint`、`typecheck`、`format:check`、`build` | 前端 ESLint 9/后端 ESLint 10 flat config、TS strict、Prettier、实际生产构建 |
 | web | `dev`、`test`、`test:e2e`、`api:generate` | Vitest/RTL 的关键交互，Playwright 相关主流程，契约类型生成 |
-| server | `start:dev`、`test`、`test:e2e`、`openapi:export` | Jest、真实 MySQL 集成与 Fastify HTTP 行为，契约导出 |
-| server | `db:migrate:dev`、`db:migrate:deploy`、`seed:demo` | 开发生成迁移、部署应用已提交迁移、独立演示数据幂等 |
+| server | `start:dev`、`test`、`test:e2e`、`openapi:export` | CLI 默认 ESM/Vitest、真实 Fastify HTTP 行为与契约导出；MySQL 集成随持久化建立 |
+| server 后续 | `db:migrate:dev`、`db:migrate:deploy`、`seed:demo`（未建立） | 开发生成迁移、部署应用已提交迁移、独立演示数据幂等 |
 
-- 每仓执行自己的 pnpm 命令并提交自己的 lockfile；根目录不建虚假统一 package 或把两仓改成 monorepo。
+- 每应用执行自己的 pnpm 命令并维护自己的 lockfile；根目录不建统一应用 package，不自动改变 Git 布局或引入 monorepo 构建系统。
 - 先运行本次必要检查；权限/状态/工时修改至少覆盖一个拒绝路径及真实持久化，跨租户和并发不变量用针对性集成测试验证。
 - UI 修改检查当前设计的三档桌面视口；仅单元测试不替代关键交互或视觉核对。文案/纯文档改动验证结构与链接即可。
 - API 导出须与实际 schema 一致，类型生成可复现；导出过程不访问真实 AI/七牛或生产业务数据。私有云凭据和测试容器缺失时如实记录验证限制。
@@ -69,4 +69,4 @@ ID 使用字符串；事件时刻传 ISO 8601 UTC；工作日期/截止日期传
 
 按首次实现任务落地：固定 Node/pnpm 与依赖版本 → 最小入口和配置 → lint/typecheck/build/test → 验证 Zod/Swagger/Fastify 兼容 → 最小 API 契约生成 → 一个有权限和错误反馈的页面纵向切片。按需加目录，不生成尚无用例的空模块。
 
-共享 `.project-flow` 文档当前在两个子仓之外；跨仓交付清单必须含共享规格变更，不能只报告某一个子仓的提交。此约定沿用现有仓库布局。
+共享 `.project-flow` 文档位于应用目录之外，当前也由根 Git 仓库管理；交付清单必须含共享规格变更。以后独立拆仓时仍保留这份跨应用交付要求。

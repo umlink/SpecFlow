@@ -1,98 +1,48 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# AIFlow Server
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+使用最新 Nest CLI（本次解析为 12.0.11）生成 ESM 工程，采用 NestJS 12.3.2 + 配套 Fastify 5.12.7、TypeScript 6、Vitest 5。沿项目规范使用 ESLint；不启用 CLI 的外部 Observe/部署服务。
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## 启动
 
-## Description
+最低支持 Node 22 LTS；当前锁定 Node 22.23.4、pnpm 10.33.4。
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ pnpm install
+```powershell
+nvm use 22.23.4
+pnpm install --frozen-lockfile
+Copy-Item .env.example .env
+pnpm start:dev
 ```
 
-## Compile and run the project
+默认监听 127.0.0.1:3000。运行时配置统一由 ConfigModule 校验。生产构建启动：
 
-```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+```powershell
+pnpm build
+pnpm start
 ```
 
-## Run tests
+## 当前接口
 
-```bash
-# unit tests
-$ pnpm run test
+- GET /api/health/live：仅表示应用进程存活。
+- 未知查询字段返回 400 FIELD_VALIDATION；未实现路由返回 404。
+- 错误使用 application/problem+json，包含 code/requestId；日志不记录查询值或认证头。
+- 当前没有数据库、JWT/业务授权、七牛、AI 或后台任务；没有数据库 readiness 接口。
 
-# e2e tests
-$ pnpm run test:e2e
+Zod 4 作为输入/输出 schema，使用 NestJS 12 内置 StandardSchemaValidationPipe、StandardSchemaSerializerInterceptor 以及 Swagger 12 的 standardSchema 支持，不安装仅声明支持 Nest 11 的 nestjs-zod。
 
-# test coverage
-$ pnpm run test:cov
+## 验证与契约
+
+```powershell
+pnpm lint
+pnpm typecheck
+pnpm format:check
+pnpm test
+pnpm test:e2e
+pnpm build
+pnpm openapi:export
 ```
 
-## Deployment
+HTTP 测试使用真实 Nest/Fastify 生命周期与 inject。OpenAPI 3.1 从实际 Controller/schema 导出至 openapi.json；导出不监听端口或访问数据库/云服务。前端需同步快照后生成类型。
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+数据库迁移、Testcontainers、seed 脚本随持久化用例建立；本工程没有占位成功命令。业务开发仍须遵守默认认证和实时授权要求。
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+开发规范见 [docs/development.md](docs/development.md)，版本以 package.json 和 pnpm-lock.yaml 为准。

@@ -52,6 +52,21 @@ describe('Fastify and generated contract', () => {
     expect(document.paths['/api/health/live']?.get?.operationId).toBe('getLiveness');
     expect(document.paths['/api/health/live']?.get?.responses).toHaveProperty('400');
     expect(document.paths['/api/health/live']?.get?.responses).toHaveProperty('200');
+    expect(document.paths['/api/health/live']?.get?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            properties: {
+              status: { type: 'string', enum: ['ok'] },
+            },
+          },
+        },
+      },
+    });
+    expect(document.paths['/api/health/live']?.get?.responses['400']).toHaveProperty(
+      'content.application/problem+json',
+    );
   });
 });
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

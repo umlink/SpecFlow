@@ -1,7 +1,7 @@
 # AIFlow 数据模型与表结构（v1）
 
-- 修订：data-model r4；对齐 [architecture r3](architecture.md) / [API r3](api-contracts.md)。保留 r11 闭环修正，补齐删除保护/幂等/登录标识，精简重复关联与可选表；共35张逻辑表，仍未生成/执行迁移。上版见 [r3](history/data-model-r3.md)。
-- 基线：spec r11（REQ-001～REQ-017、B-01～B-11、AC-001～AC-103）、design r5、tech-selection.md
+- 修订：data-model r5；对齐 [architecture r5](architecture.md) / [API r4](api-contracts.md)。保留 r11 闭环修正，补齐删除保护/幂等/登录标识，精简重复关联与可选表；共35张逻辑表，仍未生成/执行迁移。本轮扩大迭代关闭快照两列工时合计精度，上版见 [r4](history/data-model-r4.md)。
+- 基线：spec r12（REQ-001～REQ-017、B-01～B-11、AC-001～AC-103）、design r5、tech-selection.md
 - 数据库：MySQL 8.4 LTS / InnoDB / utf8mb4；ORM：Prisma 6
 - 目标：支撑固定权限、固定状态、迭代关闭快照、工时日上限、七牛稳定引用、AI 请求回查与幂等，不引入 Redis/队列
 - 说明：本文是逻辑表结构；最终以 `server/prisma/schema.prisma` 与迁移文件为准。未写真实凭据。
@@ -16,7 +16,7 @@
 | 乐观锁 | 可编辑对象带 `version INT UNSIGNED NOT NULL DEFAULT 0`，更新 `WHERE version = ?` |
 | 软删除 | 评论、附件使用 deleted_at；通知无删除入口，按源可用性显示占位；需求/任务按 B-04 物理删除或取消，项目只归档 |
 | 枚举 | 使用 `VARCHAR(32)` + Zod 运行时枚举校验；Prisma 字段用 `String @db.VarChar`，不使用 Prisma enum 生成 MySQL ENUM，避免两套映射 |
-| 金额/工时 | `DECIMAL(6,2)`；工时步长与日上限按租户设置校验 |
+| 金额/工时 | 以各字段定义为准；单条工时/估算保留原精度，迭代关闭快照工时合计用 `DECIMAL(12,2)`；工时步长与日上限按租户设置校验 |
 | JSON | 用于不可变快照、审计、固定设置、类型化任务参数、幂等响应；作用域/状态/检索字段独立列，不保存 AI 凭据/完整提示词 |
 | 外键 | 关键关系建 FK；历史/审计保留优先 `RESTRICT` 或 `SET NULL`，删除由应用事务控制 |
 | 搜索 | `requirements`、`tasks`、`comments` 建 FULLTEXT ngram 索引；Prisma 不支持时用原生迁移 |
@@ -461,8 +461,8 @@ FULLTEXT：`ft_task_text(title,description_md)` with ngram。
 | completed_count | INT UNSIGNED | 快照时 completed 数 |
 | cancelled_count | INT UNSIGNED | 快照时 cancelled 数 |
 | remaining_count | INT UNSIGNED | 关闭时被移出的执行态任务数 |
-| estimate_hours | DECIMAL(8,2) | 快照内有效任务估算合计 |
-| actual_hours | DECIMAL(8,2) | 日期范围内任务累计工时，按明细 id 去重；非执行段独占，不可跨段/迭代相加 |
+| estimate_hours | DECIMAL(12,2) | 快照内有效任务估算合计 |
+| actual_hours | DECIMAL(12,2) | 日期范围内任务累计工时，按明细 id 去重；非执行段独占，不可跨段/迭代相加 |
 | snapshot_json | JSON | 任务清单/状态/估算/实际/范围事件，以及本次执行区段、计划终点、逐日剩余任务曲线；另含 timeBasis=task_work_date_range/dateRange/statsAsOf/nonExclusive=true/timezone；不可变，不只存总数 |
 | closed_by | CHAR(36) | NOT NULL |
 | closed_at | DATETIME(3) | NOT NULL |
@@ -470,6 +470,8 @@ FULLTEXT：`ft_task_text(title,description_md)` with ngram。
 
 约束：`uk_iter_close(iteration_id,close_seq)`；索引 `idx_close_tenant(tenant_id,closed_at)`。
 说明：快照写入后不随补记工时、成员离开、任务重开变化；重开迭代后再关闭生成新 `close_seq`。
+
+`estimate_hours` / `actual_hours` 合计范围为 0～9,999,999,999.99h，保留两位小数；精确十进制求和并以十进制字符串序列化，不能复用单条工时/估算的上限校验或截断/钳制合计。按 NFR-005 的20万任务及单任务最大9,999.99h估算，最大合计1,999,998,000h，落在此范围内；100万条单条最大99.99h工时的粗上界99,990,000h亦在范围内。最小修正与后续数据库验收见 [精度修正](changes/snapshot-hours-precision.md)。
 
 ### 6.3 iteration_scope_events
 

@@ -1,7 +1,7 @@
 # AIFlow 技术方案
 
-- 修订：architecture r3，2026-10-28；输入为 spec r11 / design r5、data-model r4 及 backend-tooling r3；上版见 [r2](history/architecture-r2.md)。
-- 范围：v1 技术设计与结构修正；采用用户已确认的技术基线，未初始化应用、安装依赖、生成 OpenAPI/迁移、部署或真实联调。
+- 修订：architecture r5，2026-10-28；输入为 spec r12 / design r5、data-model r5 及 backend-tooling r4；上版见 [r4](history/architecture-r4.md)。
+- 范围：v1 技术设计与结构修正；SRC-023 同步已初始化的新版本。已存在最小应用与存活探针 OpenAPI；业务模块、数据库迁移、部署和云联调尚未完成。
 - 工作区状态：web/server 已出现 package.json 与工程初始化文件，进度/实际运行证据由 [工程初始化变更](changes/framework-bootstrap.md) 维护；本轮仅核对产品契约，不重跑或接管工程初始化。实际 Git 查询均回溯工作区根，与两独立仓库的目标布局有差异；保留现有文件/暂存区，不擅自拆仓或迁移历史。
 - 权威顺序：业务以 [spec](spec.md) 为准；本方案确定模块和关键机制，[API 契约](api-contracts.md) 确定 HTTP/字段，[数据模型](data-model.md) 确定逻辑持久化；生成 DTO/OpenAPI/Prisma 时必须一并核对，不能用某个技术文档改变产品规则。
 - 开发入口：[简单 SDD](development.md)、[前端规范](../web/docs/development.md)、[后端规范](../server/docs/development.md)。原数据模型评审及收口见 [评审](data-model-review.md)。
@@ -64,7 +64,7 @@ Access/Config/Database 是小型基础 Provider，不是新业务平台；Access
 
 ## 3. 身份、作用域与 HTTP 契约
 
-完整资源、字段、校验和错误见 [API 契约](api-contracts.md)。前后端单一生成链：后端 Zod DTO/Controller/响应 schema → server/openapi.json → web 生成 schema.d.ts → openapi-fetch。本文与 API 文档是实现前的输入，不手工伪造“已生成”的 OpenAPI 或前端类型。
+完整资源、字段、校验和错误见 [API 契约](api-contracts.md)。前后端单一生成链：后端 Zod 4 schema/Controller → NestJS 12 原生 Standard Schema 输入校验/响应序列化 → Swagger 12/OpenAPI 3.1 → server/openapi.json → web 生成 schema.d.ts → openapi-fetch。最小存活探针已按此链路生成，业务 API 文档仍为实现输入；生成物通过命令更新。
 
 - 邮箱与用户名统一 trim + lowercase 后存储、唯一校验和查询；用户名为 1～64 字符，禁止 @ 和内部空白。identifier 含 @ 仅查 email，否则仅查 username，不做 OR 兜底；邀请邮箱、平台账号初始化和恢复查询共用该规则，不修改密码内容。
 - access JWT 15 分钟，包含 sub、tokenVersion、sid=refresh family、可选 tenantId；refresh 为随机令牌，哈希存库、7 天并轮换。access 仅内存，refresh 仅 HttpOnly/Secure/SameSite Cookie。无组织账号能使用全局路由；业务路径 tenantId 必须等于已签发作用域且资格有效，不能仅信 URL 或旧角色。
@@ -216,7 +216,7 @@ ADR 为现有产品规则的工程选择；未经用户逐项审阅的新文案�
 | REQ-016 | audit/导出，API §8/10 | 平台/租户日志分界、导出维度与公式注入 |
 | REQ-017 | timesheets，API §6 | 日上限/改日期、历史成员、窗口/聚合越权 |
 
-验证分层：纯规则单元（状态/步长/统计/模板）→真实 MySQL 集成（FK/版本/事务/日上限/单 active 当前读/领取回收）→Fastify HTTP（复用 setupApp、init/ready/close）→前端交互/Playwright → 双副本 Compose + 七牛/模型桩故障 → 实际七牛/模型联调及固定数据负载。Mock 不能证明数据库或云验收；工程命令以 [开发约定](development.md#3-验证要求与命令) 的初始化目标为准，当前均未运行。
+验证分层：纯规则单元（状态/步长/统计/模板）→真实 MySQL 集成（FK/版本/事务/日上限/单 active 当前读/领取回收）→Fastify HTTP（复用 setupApp、init/ready/close）→前端交互/Playwright → 双副本 Compose + 七牛/模型桩故障 → 实际七牛/模型联调及固定数据负载。Mock 不能证明数据库或云验收；工程命令以实际 package scripts 与 [开发约定](development.md#3-验证要求与命令) 为准；框架范围已运行的检查见 [版本同步记录](changes/runtime-baseline.md)，上述业务、数据库和云服务验收尚未执行。
 
 并发以现有五条核心场景优先，再覆盖撤权与提交、AI 超期/迟到、首次日合计与跨日修改、刷新与恢复竞争这些具体不变量；不是每张表造测试，也不把“只测五条”当验收上限。NFR-005 记录硬件/池/并发/分布/保留量/冷热状态，不能宣称单租户达标就代表 50 租户满载。
 
@@ -226,10 +226,14 @@ ADR 为现有产品规则的工程选择；未经用户逐项审阅的新文案�
 
 除已有并发场景，必须验 AC-031/077/100/101/102/103：双标签同时刷新且组织不同；恢复链接 A/B 替代/消费与改密竞争；旧 pending 邀请与停用/移除/接受竞争；失效上传在恢复后迟到及清理先发生；同日迭代日期累计非独占口径；截止零点/24小时/时区边界。均是后续实际验收要求，不把文档推演标为通过。
 
+### 快照工时合计精度修正
+
+按用户“那就扩大精度”的授权，迭代关闭快照 estimate_hours / actual_hours 扩为 DECIMAL(12,2)，合计仍精确计算并以十进制字符串返回；单条范围、组织日上限、日期口径和关闭事务不变。对应 REQ-014/017、AC-050/081/101、NFR-005，见 [变更与验收](changes/snapshot-hours-precision.md)。当前仅模型/契约修正，真实 MySQL 写入与关闭原子性仍待实现验证。
+
 ## 9. 剩余输入与证据
 
 没有未决产品状态/权限策略；实施所需的真实七牛资源、模型兼容地址/Key、HTTPS 域名、CI/部署凭据与运行资源由部署方提供，不写进仓库，不阻塞本轮文档交付。版本兼容、上传格式检测、数据库竞争与性能是工程初始化/验收的真实风险，不能由技术设计宣布通过。
 
-当前 r3 文档核对见 [结构优化验证](evidence/data-model-refinement-validation.json)，变更见 [本轮 SDD](changes/data-model-refinement.md)。 六项产品闭环的续检、验收映射及当前输入摘要见 [产品闭环核对](evidence/product-closure-r11-validation.json) 与 [闭环变更](changes/product-closure-r11.md)；旧报告按其记录的文件摘要解释。原 r1/r2 及既有验证记录保留供追溯，不代表当前已运行验收。历史输入快照只供追溯，不替代当前文件。
+r3 结构文档的历史核对见 [结构优化验证](evidence/data-model-refinement-validation.json)，变更见 [本轮 SDD](changes/data-model-refinement.md)。 六项产品闭环的续检、验收映射及当时输入摘要见 [产品闭环核对](evidence/product-closure-r11-validation.json) 与 [闭环变更](changes/product-closure-r11.md)；旧报告按其记录的文件摘要解释。原 r1/r2 及既有验证记录保留供追溯，不代表当前已运行验收。历史输入快照只供追溯，不替代当前文件。r4 技术版本同步及当时摘要见 [本轮验证](evidence/runtime-baseline-validation.json)。
 
-官方事实依据：[NestJS Modules](https://docs.nestjs.com/modules)、[Prisma 6 MySQL 映射](https://docs.prisma.io/docs/orm/v6/overview/databases/mysql#native-type-mappings)、[MySQL 8.4 锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)、[OpenAI Node SDK v5 重试/超时](https://github.com/openai/openai-node/blob/v5.0.0/README.md#retries)。Nest 最新文档仅核对模块/DI 概念；已选 Nest 11 的实际 API/插件必须在初始化验证，不采用较新主版本特性。
+官方事实依据：[NestJS Modules](https://docs.nestjs.com/modules)、[Prisma 6 MySQL 映射](https://docs.prisma.io/docs/orm/v6/overview/databases/mysql#native-type-mappings)、[MySQL 8.4 锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)、[OpenAI Node SDK v5 重试/超时](https://github.com/openai/openai-node/blob/v5.0.0/README.md#retries)。用户后续要求使用最新 Nest CLI，框架已更新为 NestJS 12/配套 Fastify 5；原生 Zod/Swagger 和检查见 [初始化记录](changes/framework-bootstrap.md)。业务架构和数据库方案尚待实现验证。

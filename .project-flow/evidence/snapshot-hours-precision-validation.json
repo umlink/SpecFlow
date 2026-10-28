@@ -1,0 +1,120 @@
+{
+  "checkedAt": "2026-10-28T17:43:22+08:00",
+  "scope": "Logical model/contract precision fix and exact arithmetic document verification only",
+  "baseline": {
+    "spec": 12,
+    "design": 5,
+    "architecture": 5,
+    "apiContracts": 4,
+    "dataModel": 5
+  },
+  "checks": {
+    "decimal_capacity": {
+      "passed": true,
+      "detail": {
+        "legal_estimate_total": "1000000",
+        "legal_actual_total": "1314000",
+        "capacity_estimate_ceiling": "1999998000.00",
+        "capacity_actual_coarse_ceiling": "99990000.00"
+      }
+    },
+    "decimal_scale_and_boundary": {
+      "passed": true,
+      "detail": {
+        "max": "9999999999.99",
+        "firstOverflow": "10000000000.00",
+        "method": "Python Decimal mathematical representation only; no MySQL execution"
+      }
+    },
+    "both_snapshot_columns_expanded": {
+      "passed": true,
+      "detail": null
+    },
+    "only_two_decimal_column_types_changed": {
+      "passed": true,
+      "detail": [
+        {
+          "old": [
+            "estimate_hours",
+            "DECIMAL(8,2)"
+          ],
+          "new": [
+            "estimate_hours",
+            "DECIMAL(12,2)"
+          ]
+        },
+        {
+          "old": [
+            "actual_hours",
+            "DECIMAL(8,2)"
+          ],
+          "new": [
+            "actual_hours",
+            "DECIMAL(12,2)"
+          ]
+        }
+      ]
+    },
+    "aggregate_contract_explicit": {
+      "passed": true,
+      "detail": null
+    },
+    "business_spec_ui_state_unchanged": {
+      "passed": true,
+      "detail": [
+        "spec.md",
+        "design.md",
+        "state-review.md"
+      ]
+    },
+    "requirements_acceptance_unchanged": {
+      "passed": true,
+      "detail": {
+        "requirements": 17,
+        "activeAcceptance": 99
+      }
+    },
+    "document_tables_and_local_links": {
+      "passed": true,
+      "detail": {
+        "checkedLinks": 67,
+        "errors": []
+      }
+    },
+    "progress_hashes_and_issue_status": {
+      "passed": true,
+      "detail": []
+    },
+    "git_diff_check": {
+      "passed": true,
+      "detail": "warning: in the working copy of '.project-flow/api-contracts.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/architecture.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/backend-tooling.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/changes/framework-bootstrap.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/data-model.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/development.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/progress.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/spec.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/tech-selection.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of '.project-flow/version-compatibility-review.md', LF will be replaced by CRLF the next time Git touches it\n"
+    },
+    "inputs_stable": {
+      "passed": true,
+      "detail": null
+    }
+  },
+  "documentChecksPassed": true,
+  "businessRuntimeVerified": false,
+  "databaseVerified": false,
+  "notRun": [
+    "MySQL/Prisma boundary and atomic close tests: no business schema/migrations/close implementation yet",
+    "Application lint/build/test: documentation-only change, no application source modified"
+  ],
+  "files": {
+    "data-model.md": "bf0053e7adb1b4997b4adde25e3930346fec46dd1206a8fc4ecbff412dd85fd4",
+    "api-contracts.md": "7607e9353c8f17205c1f1a7abd91aeb73736126c163456a0977405c8c4c060bf",
+    "architecture.md": "52f4f9318dd64d5f00d397da577bb81db47c612cac8453b810822680e5b8a758",
+    "tech-selection.md": "4cc54677927a28c782b6bac142db729a14eec1ed92b25f09a0e68b45818f254c",
+    "backend-tooling.md": "708b6024283ef1d0ebb28beea4707ed80a23946542777e8a62a5b6d60339c204",
+    "progress.json": "eb3d6815c0d84857ffcd37c2d064e1a69da228672a1d77b07549f849b225d82f",
+    "changes/snapshot-hours-precision.md": "cb14b572c887666224ccb5edf2aa1a4308e211eb8e6e6c0f4f736ea5209e42a9",
+    "spec.md": "66ab6756f9fff98deb719470cf165cc4165435d0fdfd465af87ab82260bcc84b",
+    "design.md": "1afd54088ca7a54c04d32a286f3338c1d83c207153153e07108d9a6a125b9a30",
+    "state-review.md": "ff18eaabe028b7dbcae8dc0f88cbbc570d7b4352e09d961a0fcd96d8f9524911"
+  },
+  "historicalEvidence": [
+    "evidence/runtime-baseline-validation.json",
+    "evidence/product-closure-r11-validation.json"
+  ]
+}

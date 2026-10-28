@@ -7,6 +7,7 @@ import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId } from '../../common/utils/id.js';
+import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { calendarDate } from '../../common/utils/calendar.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { idempotent } from '../../common/utils/idempotency.js';
@@ -69,7 +70,7 @@ export class ProjectsService {
 
   async create(actor: Actor, tenantId: string, input: ProjectCreate, key: string) {
     try {
-      return await this.db.$transaction(async (tx) => {
+      return await dbTransaction(this.db, async (tx) => {
         await this.access.tenant(actor, tenantId, { tx });
         return idempotent(
           tx,
@@ -140,7 +141,7 @@ export class ProjectsService {
     tenantId: string,
     input: { offset: number; limit: number; status: 'active' | 'archived' },
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       const scope = await this.access.tenant(actor, tenantId, { tx });
       const where: Prisma.ProjectsWhereInput = {
         tenantId,
@@ -193,7 +194,7 @@ export class ProjectsService {
   }
 
   async patch(actor: Actor, tenantId: string, projectId: string, input: ProjectPatch) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, {
         tx,
         manage: true,
@@ -245,7 +246,7 @@ export class ProjectsService {
     operation: 'archive' | 'restore',
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, {
         tx,
         manage: true,
@@ -297,17 +298,10 @@ export class ProjectsService {
     projectId: string,
     userId?: string,
   ) {
-    const attachments = await tx.attachments.findMany({
-      where: { tenantId, projectId, status: 'temp', ...(userId ? { uploaderId: userId } : {}) },
-      orderBy: { id: 'asc' },
-      select: { id: true },
-    });
-    for (const row of attachments)
-      await tx.$queryRaw`SELECT id FROM attachments WHERE id=${row.id} FOR UPDATE`;
-    await tx.attachments.updateMany({
-      where: { id: { in: attachments.map((row) => row.id) } },
-      data: { status: 'deleted', deletedAt: new Date() },
-    });
+    // Same scope is held exclusively by archive/revocation. One ordered set
+    // update retains every immutable storageKey and its original expiry job.
+    await tx.$executeRaw`UPDATE attachments SET status='deleted',deleted_at=UTC_TIMESTAMP(3),updated_at=UTC_TIMESTAMP(3)
+      WHERE tenant_id=${tenantId} AND project_id=${projectId} AND status='temp' ${userId ? Prisma.sql`AND uploader_id=${userId}` : Prisma.empty} ORDER BY id`;
     await tx.aiRequests.updateMany({
       where: {
         tenantId,
@@ -393,7 +387,7 @@ export class ProjectsService {
   }
 
   async addMember(actor: Actor, tenantId: string, projectId: string, userId: string, key: string) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.targetAccount(tx, actor, userId);
       await this.access.tenant(actor, tenantId, { tx });
       await this.target(tx, tenantId, userId);
@@ -469,7 +463,7 @@ export class ProjectsService {
     version: number,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.targetAccount(tx, actor, userId);
       await this.access.tenant(actor, tenantId, { tx });
       await this.target(tx, tenantId, userId);
@@ -526,96 +520,90 @@ export class ProjectsService {
     confirm: boolean,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
-      await this.access.tenant(actor, tenantId, { tx });
-      const scope = await this.access.project(actor, tenantId, projectId, {
-        tx,
-        manage: true,
-        requireContent: false,
-        exclusiveProject: true,
-      });
-      if (scope.project.leaderId === userId)
-        throw new BusinessError(409, 'STATE_CONFLICT', 'Transfer the project leader first.');
-      return idempotent(
-        tx,
-        this.keyInput(
-          actor,
-          tenantId,
-          'project.member.remove',
-          key,
-          '/projects/' + projectId + '/members/' + userId,
-          { confirmUnassign: confirm },
-          'DELETE',
-        ),
-        emptyResultSchema,
-        async () => {
-          const membership = await tx.projectMembers.findUnique({
-            where: { projectId_userId: { projectId, userId } },
-          });
-          if (!membership || membership.status !== 'active')
-            throw new BusinessError(404, 'NOT_FOUND');
-          const requirements = await tx.requirements.findMany({
-            where: {
-              tenantId,
-              projectId,
-              assigneeId: userId,
-              status: { notIn: ['done', 'cancelled'] },
-            },
-            orderBy: { id: 'asc' },
-            select: { id: true },
-          });
-          const tasks = await tx.tasks.findMany({
-            where: {
-              tenantId,
-              projectId,
-              assigneeId: userId,
-              status: { notIn: ['done', 'cancelled'] },
-            },
-            orderBy: { id: 'asc' },
-            select: { id: true },
-          });
-          if ((requirements.length || tasks.length) && !confirm)
-            throw new BusinessError(
-              409,
-              'STATE_CONFLICT',
-              'Reassign or explicitly confirm unassignment.',
-            );
-          for (const item of requirements)
-            await tx.$queryRaw`SELECT id FROM requirements WHERE id=${item.id} FOR UPDATE`;
-          for (const item of tasks)
-            await tx.$queryRaw`SELECT id FROM tasks WHERE id=${item.id} FOR UPDATE`;
-          await tx.requirements.updateMany({
-            where: { id: { in: requirements.map((row) => row.id) } },
-            data: { assigneeId: null, version: { increment: 1 } },
-          });
-          await tx.tasks.updateMany({
-            where: { id: { in: tasks.map((row) => row.id) } },
-            data: { assigneeId: null, version: { increment: 1 } },
-          });
-          await tx.projectMembers.update({
-            where: { id: membership.id },
-            data: { status: 'removed', removedAt: new Date() },
-          });
-          await tx.projectMemberPeriods.updateMany({
-            where: { tenantId, projectId, userId, leftAt: null },
-            data: { leftAt: new Date() },
-          });
-          await this.invalidate(tx, tenantId, projectId, userId);
-          await writeAudit(tx, {
+    return dbTransaction(
+      this.db,
+      async (tx) => {
+        await this.access.tenant(actor, tenantId, { tx });
+        const scope = await this.access.project(actor, tenantId, projectId, {
+          tx,
+          manage: true,
+          requireContent: false,
+          exclusiveProject: true,
+        });
+        if (scope.project.leaderId === userId)
+          throw new BusinessError(409, 'STATE_CONFLICT', 'Transfer the project leader first.');
+        return idempotent(
+          tx,
+          this.keyInput(
+            actor,
             tenantId,
-            actorUserId: actor.userId,
-            action: 'project.member.remove',
-            objectType: 'project',
-            objectId: projectId,
-            metadata: {
-              userId,
-              unassignedTasks: tasks.length,
-              unassignedRequirements: requirements.length,
-            },
-          });
-          return {};
-        },
-      );
-    });
+            'project.member.remove',
+            key,
+            '/projects/' + projectId + '/members/' + userId,
+            { confirmUnassign: confirm },
+            'DELETE',
+          ),
+          emptyResultSchema,
+          async () => {
+            const membership = await tx.projectMembers.findUnique({
+              where: { projectId_userId: { projectId, userId } },
+            });
+            if (!membership || membership.status !== 'active')
+              throw new BusinessError(404, 'NOT_FOUND');
+            const requirementWhere = {
+              tenantId,
+              projectId,
+              assigneeId: userId,
+              status: { notIn: ['done', 'cancelled'] },
+            };
+            const taskWhere = {
+              tenantId,
+              projectId,
+              assigneeId: userId,
+              status: { notIn: ['done', 'cancelled'] },
+            };
+            if (
+              !confirm &&
+              ((await tx.requirements.count({ where: requirementWhere })) ||
+                (await tx.tasks.count({ where: taskWhere })))
+            )
+              throw new BusinessError(
+                409,
+                'STATE_CONFLICT',
+                'Reassign or explicitly confirm unassignment.',
+              );
+            // Updates take locks in the fixed requirement -> task -> attachment
+            // order, with no per-object SQL or unbounded ID parameter arrays.
+            const unassignedRequirements =
+              await tx.$executeRaw`UPDATE requirements SET assignee_id=NULL,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND assignee_id=${userId} AND status NOT IN ('done','cancelled') ORDER BY id`;
+            const unassignedTasks =
+              await tx.$executeRaw`UPDATE tasks SET assignee_id=NULL,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND assignee_id=${userId} AND status NOT IN ('done','cancelled') ORDER BY id`;
+            await tx.projectMembers.update({
+              where: { id: membership.id },
+              data: { status: 'removed', removedAt: new Date() },
+            });
+            await tx.projectMemberPeriods.updateMany({
+              where: { tenantId, projectId, userId, leftAt: null },
+              data: { leftAt: new Date() },
+            });
+            await this.invalidate(tx, tenantId, projectId, userId);
+            await writeAudit(tx, {
+              tenantId,
+              actorUserId: actor.userId,
+              action: 'project.member.remove',
+              objectType: 'project',
+              objectId: projectId,
+              metadata: {
+                userId,
+                unassignedTasks,
+                unassignedRequirements,
+              },
+            });
+            return {};
+          },
+        );
+      },
+      { maxWait: 200, timeout: 10000 },
+    );
   }
 }

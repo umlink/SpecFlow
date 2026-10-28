@@ -1,0 +1,76 @@
+[
+  {
+    "force": "",
+    "mode": "EXPLAIN ",
+    "wallMs": 50,
+    "plan": [
+      {
+        "f0": "1",
+        "f1": "SIMPLE",
+        "f2": "tasks",
+        "f3": null,
+        "f4": "ref",
+        "f5": "idx_tasks_project_iteration,idx_tasks_assignee_status,idx_tasks_project_due,idx_tasks_project_updated,idx_tasks_requirement,tasks_project_id_fkey,tasks_iteration_id_fkey,idx_tasks_project_status",
+        "f6": "tasks_iteration_id_fkey",
+        "f7": "145",
+        "f8": "const",
+        "f9": "75778",
+        "f10": 19.504005432128906,
+        "f11": "Using where"
+      }
+    ]
+  },
+  {
+    "force": "",
+    "mode": "EXPLAIN ANALYZE ",
+    "wallMs": 322,
+    "plan": [
+      {
+        "f0": "-> Filter: ((tasks.tenant_id = '01a18315-1419-762f-822d-1ad7527f6277') and (tasks.project_id = '01a18315-1419-762f-822d-1ed56b0ebb9c'))  (cost=4632.47 rows=14780) (actual time=0.439..270.985 rows=40000 loops=1)\n    -> Index lookup on tasks using tasks_iteration_id_fkey (iteration_id='01a18315-da1f-700f-b3f1-241df863ee92')  (cost=4632.47 rows=75778) (actual time=0.437..245.138 rows=40000 loops=1)\n"
+      }
+    ]
+  },
+  {
+    "force": "",
+    "mode": "actual",
+    "wallMs": 3096,
+    "rows": 40000
+  },
+  {
+    "force": " FORCE INDEX (idx_tasks_project_iteration)",
+    "mode": "EXPLAIN ",
+    "wallMs": 42,
+    "plan": [
+      {
+        "f0": "1",
+        "f1": "SIMPLE",
+        "f2": "tasks",
+        "f3": null,
+        "f4": "ref",
+        "f5": "idx_tasks_project_iteration",
+        "f6": "idx_tasks_project_iteration",
+        "f7": "433",
+        "f8": "const,const,const",
+        "f9": "1299",
+        "f10": 100,
+        "f11": null
+      }
+    ]
+  },
+  {
+    "force": " FORCE INDEX (idx_tasks_project_iteration)",
+    "mode": "EXPLAIN ANALYZE ",
+    "wallMs": 322,
+    "plan": [
+      {
+        "f0": "-> Index lookup on tasks using idx_tasks_project_iteration (tenant_id='01a18315-1419-762f-822d-1ad7527f6277', project_id='01a18315-1419-762f-822d-1ed56b0ebb9c', iteration_id='01a18315-da1f-700f-b3f1-241df863ee92')  (cost=454.65 rows=1299) (actual time=0.436..266.189 rows=40000 loops=1)\n"
+      }
+    ]
+  },
+  {
+    "force": " FORCE INDEX (idx_tasks_project_iteration)",
+    "mode": "actual",
+    "wallMs": 3030,
+    "rows": 40000
+  }
+]

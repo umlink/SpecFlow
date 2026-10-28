@@ -30,5 +30,5 @@ export async function taskHoursInRange(
 
 /** Shared whole-task cumulative basis; the caller adds status/selection rules. */
 export function taskHourTotalsSql(tenantId: string, projectId: string): Prisma.Sql {
-  return Prisma.sql`SELECT task_id,SUM(hours) AS actual FROM time_entries WHERE tenant_id=${tenantId} AND project_id=${projectId} AND task_id IS NOT NULL GROUP BY task_id`;
+  return Prisma.sql`SELECT task_id,SUM(hours) AS actual FROM time_entries FORCE INDEX (idx_te_project_task_hours) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND task_id IS NOT NULL GROUP BY task_id`;
 }

@@ -8,7 +8,7 @@
     "spec": 14,
     "design": 6,
     "architecture": 6,
-    "plan": 1,
+    "plan": 2,
     "api": 6
   },
   "stages": {
@@ -89,7 +89,7 @@
         },
         "dataModel": {
           "revision": 6,
-          "sha256": "4f5c6c84df6c4e6d681c7540859f03d72e1574db6739d27f7e2cf748349bfcb4"
+          "sha256": "ac58222e1eb052b45be4643ce0babe2c6ae7b93532d730c36676826d8798b5fa"
         },
         "backendTooling": {
           "revision": 5,
@@ -118,15 +118,15 @@
       "outputs": {
         "architecture.md": {
           "revision": 6,
-          "sha256": "2c9f88512db4e924f76ae364d734584c20c43cf9849ad20eafe3e82093b7d8ca"
+          "sha256": "07f30eec7fdea02d1c1c78bb24370193cf2570697928a8bd00306f7a6d477982"
         },
         "api-contracts.md": {
-          "revision": 5,
-          "sha256": "b432f003a634f8ff83b0f03c543208d5240affa5b6a2b25a68529e2e3716508d"
+          "revision": 6,
+          "sha256": "f4fb7b7999ee2fa7d0fa12d1925ad5018a0ba2737f9c61448afe8c50544ecd77"
         },
         "data-model.md": {
           "revision": 6,
-          "sha256": "4f5c6c84df6c4e6d681c7540859f03d72e1574db6739d27f7e2cf748349bfcb4"
+          "sha256": "ac58222e1eb052b45be4643ce0babe2c6ae7b93532d730c36676826d8798b5fa"
         }
       },
       "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
@@ -145,13 +145,13 @@
           "sha256": "e021a640021fbd2fb19ef1704727ca018a1b972d21cff5ee7d3c7d75603dec44"
         },
         "apiContracts": {
-          "sha256": "b432f003a634f8ff83b0f03c543208d5240affa5b6a2b25a68529e2e3716508d"
+          "sha256": "f4fb7b7999ee2fa7d0fa12d1925ad5018a0ba2737f9c61448afe8c50544ecd77"
         },
         "architecture": {
-          "sha256": "2c9f88512db4e924f76ae364d734584c20c43cf9849ad20eafe3e82093b7d8ca"
+          "sha256": "07f30eec7fdea02d1c1c78bb24370193cf2570697928a8bd00306f7a6d477982"
         },
         "dataModel": {
-          "sha256": "4f5c6c84df6c4e6d681c7540859f03d72e1574db6739d27f7e2cf748349bfcb4"
+          "sha256": "ac58222e1eb052b45be4643ce0babe2c6ae7b93532d730c36676826d8798b5fa"
         }
       },
       "evidence": [
@@ -161,15 +161,19 @@
       "completionScope": "Backend API planning only; no business endpoints implemented in this turn",
       "outputs": {
         "backend-plan.md": {
-          "revision": 1,
-          "sha256": "af496f52ec15714df062d53efc40e1dcb7a3c0dcf5ad9514fac47db6174869e7"
+          "revision": 2,
+          "sha256": "fd79c7f1b2211a7af45586153ff04efeaf073fdb717b4c4c1c1e8b8587552fab"
         }
       }
     },
     "build": {
       "status": "in_progress",
       "inputs": {},
-      "evidence": []
+      "evidence": [
+        "changes/backend-delivery.md",
+        "evidence/backend-final-validation.json"
+      ],
+      "completionScope": "Backend interfaces implemented and functionally verified; frontend business pages deferred and production/performance acceptance incomplete."
     },
     "verify": {
       "status": "pending",
@@ -619,7 +623,7 @@
     {
       "id": "BE-22",
       "title": "跨模块安全与竞态总回归",
-      "status": "in_progress",
+      "status": "completed",
       "dependsOn": [
         "BE-07",
         "BE-11",
@@ -638,6 +642,14 @@
         "REQ-011",
         "REQ-015",
         "REQ-017"
+      ],
+      "completionScope": "Backend regression and precise combinations completed; ST21/ST29 browser portions explicitly deferred.",
+      "evidence": [
+        "changes/backend-security-review.md",
+        "changes/backend-review-fixes.md",
+        "changes/db-transaction-retry.md",
+        "evidence/backend-state-scenarios.json",
+        "evidence/backend-final-validation.json"
       ]
     },
     {
@@ -657,7 +669,7 @@
     {
       "id": "BE-24",
       "title": "接口全集与性能交付核对",
-      "status": "in_progress",
+      "status": "partial",
       "dependsOn": [
         "BE-23"
       ],
@@ -679,6 +691,23 @@
         "REQ-015",
         "REQ-016",
         "REQ-017"
+      ],
+      "completionScope": "128 interfaces and generated contract verified; real capacity cases measured/cleaned; NFR latency and multi-replica/cloud acceptance remain incomplete.",
+      "evidence": [
+        "changes/backend-delivery.md",
+        "changes/backend-capacity-baseline.md",
+        "changes/search-like-performance.md",
+        "changes/statistics-query-performance.md",
+        "evidence/api-inventory.json",
+        "evidence/performance-iteration-close.json",
+        "evidence/performance-fixture-cleanup.json",
+        "evidence/backend-final-validation.json"
+      ],
+      "remaining": [
+        "NFR005 task/search/dashboard/member-group latency acceptance",
+        "MySQL8.4 and Docker two/five replica mixed load",
+        "50-tenant cold/hot sustained load",
+        "Real Qiniu/model/TLS and backup restore acceptance"
       ]
     }
   ],
@@ -743,8 +772,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "128个v1后端操作已实现并逐模块自测；最终全量回归、20万任务/100万工时容量与契约清单核对进行中。",
-  "updatedAt": "2026-10-28",
+  "nextAction": "v1全部128后端接口和功能回归已完成，可进入前端接口联调；BE-24仍须处理未达NFR延迟、容器多副本/8.4/50租户负载、真实云/TLS与恢复验收。前端虚拟列表及跨标签行为按后置范围继续。",
+  "updatedAt": "2026-10-29",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -854,10 +883,28 @@
   "backendImplementation": {
     "operations": 128,
     "scope": "v1 backend interfaces; frontend pages deferred",
-    "status": "final_verification",
+    "status": "interfaces_implemented_and_backend_verified",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
-    "productionMysql84Verified": false
+    "productionMysql84Verified": false,
+    "paths": 102,
+    "initialFinalFullSuite": {
+      "passed": 238,
+      "failed": 0,
+      "skippedOptIn": 2
+    },
+    "additionalExactIntegrationTests": 14,
+    "scenarioEvidence": {
+      "backend": 54,
+      "newExactCombinations": 16,
+      "relatedExistingModuleMappings": 38,
+      "frontendPartial": 2
+    },
+    "allPerformanceTargetsMet": false,
+    "databaseMigrationsApplied": 5,
+    "validation": "evidence/backend-final-validation.json",
+    "delivery": "changes/backend-delivery.md",
+    "verifiedAt": "2026-10-28T17:07:53.365498+00:00"
   }
 }

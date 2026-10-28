@@ -10,7 +10,7 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
     const url = config.get('DATABASE_URL', { infer: true });
     super({
       ...(url ? { datasourceUrl: url } : {}),
-      transactionOptions: { maxWait: 200, timeout: 5000 },
+      transactionOptions: { maxWait: 200, timeout: 5000, isolationLevel: 'RepeatableRead' },
     });
     // Connect lazily so OpenAPI export and the liveness probe need no database.
     // Use one exported provider; never create a client per request or feature.

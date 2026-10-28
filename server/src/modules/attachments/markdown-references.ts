@@ -26,7 +26,7 @@ export function inlineAttachmentIds(markdown: string): string[] {
     if (!url.toLowerCase().startsWith('aiflow-attachment:')) continue;
     const result = z.uuidv7().safeParse(url.slice('aiflow-attachment:'.length));
     if (!result.success) throw new BusinessError(400, 'INVALID_ATTACHMENT_REFERENCE');
-    ids.add(result.data);
+    ids.add(result.data.toLowerCase());
   }
   if (ids.size > 100) throw new BusinessError(400, 'TOO_MANY_ATTACHMENTS');
   return [...ids];

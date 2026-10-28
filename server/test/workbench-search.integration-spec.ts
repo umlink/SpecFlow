@@ -284,6 +284,38 @@ describe('workbench and search real Fastify/MySQL', () => {
     expect(special.mode).toBe('like');
     expect(special.total).toBe(1);
     expect(special.items[0]?.id).toBe(literal);
+    for (const [type, total] of [
+      ['task', 14],
+      ['requirement', 1],
+      ['comment', 1],
+    ] as const) {
+      const filtered = await get('/search?q=' + encodeURIComponent('敏') + '&type=' + type);
+      expect(filtered.statusCode, filtered.body).toBe(200);
+      expect(searchResponseSchema.parse(filtered.json<unknown>()).total).toBe(total);
+    }
+    const zero = await get('/search?q=' + encodeURIComponent('🦄'));
+    expect(zero.statusCode, zero.body).toBe(200);
+    expect(searchResponseSchema.parse(zero.json<unknown>()).total).toBe(0);
+    // A legitimate cursor can become empty after a concurrent edit moves the
+    // remaining hit ahead of it; total still counts every current match.
+    const page = searchResponseSchema.parse(
+      (await get('/search?q=' + encodeURIComponent('敏') + '&limit=15')).json<unknown>(),
+    );
+    if (!page.pageInfo.nextCursor) throw new Error('Expected a second LIKE page');
+    const nextUrl =
+      '/search?q=' + encodeURIComponent('敏') + '&limit=15&cursor=' + page.pageInfo.nextCursor;
+    const tail = searchResponseSchema.parse((await get(nextUrl)).json<unknown>()).items[0];
+    if (!tail) throw new Error('Expected the final LIKE hit');
+    const updatedAt = new Date(Date.now() + 1000);
+    if (tail.type === 'task')
+      await db.tasks.update({ where: { id: tail.id }, data: { updatedAt } });
+    else if (tail.type === 'requirement')
+      await db.requirements.update({ where: { id: tail.id }, data: { updatedAt } });
+    else await db.comments.update({ where: { id: tail.id }, data: { updatedAt } });
+    const emptyPage = searchResponseSchema.parse((await get(nextUrl)).json<unknown>());
+    expect(emptyPage.items).toHaveLength(0);
+    expect(emptyPage.total).toBe(16);
+
     expect(
       searchResponseSchema.parse(
         (await get('/search?q=' + encodeURIComponent("' OR 1=1 --"))).json<unknown>(),

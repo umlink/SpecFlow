@@ -294,4 +294,123 @@ describe('iteration execution, snapshots and burndown', () => {
     expect(response.json<{ code: string }>().code).toBe('FIELD_VALIDATION');
     expect(await f.db.iterationCloseSnapshots.count({ where: { iterationId: row.id } })).toBe(0);
   });
+  it('reconstructs multi-day scope/status interleavings and legacy date buckets without clamping', async () => {
+    const row = await iteration();
+    await f.db.iterations.update({
+      where: { id: row.id },
+      data: {
+        status: 'active',
+        actualStartedAt: new Date('2026-10-20T00:00:00Z'),
+        plannedEndDate: new Date('2026-10-30'),
+      },
+    });
+    const id = newId(),
+      legacyId = newId();
+    await f.db.tasks.createMany({
+      data: [id, legacyId].map((id) => ({
+        id,
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        iterationId: row.id,
+        title: 'Timeline',
+        status: id === legacyId ? 'done' : 'todo',
+        priority: 'P2',
+        createdBy: f.member.userId,
+      })),
+    });
+    const transitions = [
+      ['2026-10-20', null, 'todo'],
+      ['2026-10-21', 'todo', 'done'],
+      ['2026-10-22', 'done', 'todo'],
+      ['2026-10-25', 'todo', 'cancelled'],
+      ['2026-10-26', 'cancelled', 'todo'],
+    ];
+    for (const [version, event] of transitions.entries()) {
+      const [date, fromStatus, toStatus] = event;
+      if (!date || !toStatus) throw new Error('Fixture');
+      await f.db.taskStatusHistory.create({
+        data: {
+          id: newId(),
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          taskId: id,
+          taskVersion: version,
+          fromStatus: fromStatus ?? null,
+          toStatus,
+          actorId: f.member.userId,
+          createdAt: new Date(date + 'T01:00:00Z'),
+          metadata: { effectiveDate: date },
+        },
+      });
+    }
+    for (const [date, eventType] of [
+      ['2026-10-20', 'added'],
+      ['2026-10-23', 'removed'],
+      ['2026-10-24', 'added'],
+    ]) {
+      if (!date || !eventType) throw new Error('Fixture');
+      await f.db.iterationScopeEvents.create({
+        data: {
+          id: newId(),
+          tenantId: f.tenantId,
+          iterationId: row.id,
+          objectType: 'task',
+          taskId: id,
+          eventType,
+          effectiveDate: calendarDate(date),
+          actorId: f.member.userId,
+          createdAt: new Date(date + 'T02:00:00Z'),
+          metadata: {},
+        },
+      });
+    }
+    for (const [version, date, toStatus] of [
+      [0, '2026-10-20', 'todo'],
+      [1, '2026-10-21', 'done'],
+    ] as const) {
+      await f.db.taskStatusHistory.create({
+        data: {
+          id: newId(),
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          taskId: legacyId,
+          taskVersion: version,
+          fromStatus: version ? 'todo' : null,
+          toStatus,
+          actorId: f.member.userId,
+          createdAt: new Date(date + 'T01:00:00Z'),
+          metadata: {},
+        },
+      });
+    }
+    await f.db.iterationScopeEvents.create({
+      data: {
+        id: newId(),
+        tenantId: f.tenantId,
+        iterationId: row.id,
+        objectType: 'task',
+        taskId: legacyId,
+        eventType: 'added',
+        effectiveDate: calendarDate('2026-10-20'),
+        actorId: f.member.userId,
+        createdAt: new Date('2026-10-20T02:00:00Z'),
+        metadata: {},
+      },
+    });
+    const response = await f.request(f.member, 'GET', `/iterations/${row.id}/burndown`);
+    expect(response.statusCode, response.body).toBe(200);
+    const data = dto.burndownResponse.parse(response.json<unknown>());
+    expect(data.historyInsufficient).toBe(false);
+    const actual = new Map(data.points.map((point) => [point.date, point.remaining]));
+    for (const [date, value] of [
+      ['2026-10-20', 2],
+      ['2026-10-21', 0],
+      ['2026-10-22', 1],
+      ['2026-10-23', 0],
+      ['2026-10-24', 1],
+      ['2026-10-25', 0],
+      ['2026-10-26', 1],
+    ] as const)
+      expect(actual.get(date)).toBe(value);
+  });
 });

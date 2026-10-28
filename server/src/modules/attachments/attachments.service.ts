@@ -24,6 +24,7 @@ import {
   attachmentDocument,
   documentTable,
   hasLiveReference,
+  hasLiveReferences,
   requireDocumentEdit,
 } from './attachment-document.js';
 import type { AttachmentDocument } from './attachment-document.js';
@@ -142,6 +143,20 @@ export class AttachmentsService implements OnModuleInit {
     return row;
   }
 
+  private async lockedMany(tx: Sql, tenantId: string, projectId: string, ids: readonly string[]) {
+    if (!ids.length) return [];
+    const rows = z.array(lockedAttachmentSchema).parse(
+      await tx.$queryRaw`
+      SELECT id,tenant_id AS tenantId,project_id AS projectId,uploader_id AS uploaderId,
+      storage_key AS storageKey,original_name AS originalName,mime_type AS mimeType,size_bytes AS sizeBytes,
+      sha256,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
+      deleted_at AS deletedAt,cleaned_at AS cleanedAt,created_at AS createdAt,updated_at AS updatedAt
+      FROM attachments FORCE INDEX(PRIMARY) WHERE id IN (${Prisma.join(ids)}) AND tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`,
+    );
+    if (rows.length !== ids.length) throw new BusinessError(404, 'NOT_FOUND');
+    return rows;
+  }
+
   private currentRefs(tx: Sql, doc: AttachmentDocument) {
     return tx.$queryRaw`SELECT id,attachment_id AS attachmentId,reference_type AS referenceType FROM attachment_references
       WHERE tenant_id=${doc.tenantId} AND project_id=${doc.projectId} AND document_type=${doc.documentType} AND document_id=${doc.documentId} FOR SHARE`.then(
@@ -159,27 +174,18 @@ export class AttachmentsService implements OnModuleInit {
   private async queueDelete(tx: Sql, id: string) {
     // A late cloud completion must reopen even an already-succeeded/running delete. The old
     // worker then loses its runToken CAS; the new attempt deletes the same immutable Key.
-    await tx.jobs.upsert({
-      where: { dedupeKey: 'attachment.delete.' + id },
-      create: {
-        id: newId(),
-        type: 'attachment_delete_retry',
-        payloadJson: { attachmentId: id },
-        status: 'pending',
-        runAt: new Date(),
-        dedupeKey: 'attachment.delete.' + id,
-      },
-      update: {
-        status: 'pending',
-        runAt: new Date(),
-        attempts: 0,
-        runToken: null,
-        lockedBy: null,
-        lockedAt: null,
-        leaseExpiresAt: null,
-        lastError: null,
-      },
-    });
+    await this.queueDeleteMany(tx, [id]);
+  }
+
+  private async queueDeleteMany(tx: Sql, ids: readonly string[]) {
+    if (!ids.length) return;
+    const values = ids.map(
+      (id) =>
+        Prisma.sql`(${newId()},'attachment_delete_retry',JSON_OBJECT('attachmentId',${id}),'pending',UTC_TIMESTAMP(3),${'attachment.delete.' + id},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
+    );
+    await tx.$executeRaw`INSERT INTO jobs(id,type,payload_json,status,run_at,dedupe_key,created_at,updated_at)
+      VALUES ${Prisma.join(values)} ON DUPLICATE KEY UPDATE status='pending',run_at=UTC_TIMESTAMP(3),attempts=0,
+      run_token=NULL,locked_by=NULL,locked_at=NULL,lease_expires_at=NULL,last_error=NULL,updated_at=UTC_TIMESTAMP(3)`;
   }
 
   private async invalidate(id: string, tenantId: string, projectId: string) {
@@ -436,13 +442,27 @@ export class AttachmentsService implements OnModuleInit {
     });
   }
 
-  private async orphan(tx: Sql, id: string) {
-    if (await this.referenced(tx, id)) return;
+  private async orphanMany(tx: Sql, tenantId: string, projectId: string, ids: readonly string[]) {
+    if (!ids.length) return;
+    const rows = z.array(z.object({ id: z.string() })).parse(
+      await tx.$queryRaw`
+      SELECT a.id FROM attachments a LEFT JOIN attachment_references r ON r.attachment_id=a.id
+      WHERE a.tenant_id=${tenantId} AND a.project_id=${projectId} AND a.id IN (${Prisma.join(ids)}) AND r.id IS NULL ORDER BY a.id FOR SHARE`,
+    );
+    if (!rows.length) return;
     await tx.attachments.updateMany({
-      where: { id, status: { not: 'deleted' } },
+      where: {
+        id: { in: rows.map((row) => row.id) },
+        tenantId,
+        projectId,
+        status: { not: 'deleted' },
+      },
       data: { status: 'deleted', deletedAt: new Date() },
     });
-    await this.queueDelete(tx, id);
+    await this.queueDeleteMany(
+      tx,
+      rows.map((row) => row.id),
+    );
   }
 
   /** Caller locks/authorizes the real source document first. No external I/O occurs here. */
@@ -460,51 +480,83 @@ export class AttachmentsService implements OnModuleInit {
     const source = await attachmentDocument(tx, document, true);
     requireDocumentEdit(actor, document, source, scope);
     const inline = new Set(inlineAttachmentIds(parsed.markdown));
-    const mounts = new Set(parsed.mountIds);
+    const mounts = new Set(parsed.mountIds.map((id) => id.toLowerCase()));
     const refs = await this.currentRefs(tx, document);
-    const ids = [...new Set([...inline, ...mounts, ...refs.map((r) => r.attachmentId)])].sort();
-    for (const id of ids) {
-      const row = await this.locked(tx, document.tenantId, document.projectId, id);
+    const ids = [
+      ...new Set([...inline, ...mounts, ...refs.map((r) => r.attachmentId.toLowerCase())]),
+    ].sort();
+    const rows = await this.lockedMany(tx, document.tenantId, document.projectId, ids);
+    const activeIds = rows
+      .filter((row) => row.status === 'active' && (mounts.has(row.id) || inline.has(row.id)))
+      .map((row) => row.id);
+    const live = await hasLiveReferences(tx, document.tenantId, document.projectId, activeIds);
+    for (const row of rows) {
+      const id = row.id;
       if (!inline.has(id) && !mounts.has(id)) continue;
-      if (!row.uploadCompletedAt || row.status === 'deleted')
+      if (!row.uploadCompletedAt || !['temp', 'active'].includes(row.status))
         throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
       if (
         row.status === 'temp' &&
         (row.uploaderId !== actor.userId || !row.expiresAt || row.expiresAt <= new Date())
       )
         throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
-      if (
-        row.status === 'active' &&
-        !(await hasLiveReference(tx, document.tenantId, document.projectId, id))
-      )
+      if (row.status === 'active' && !live.has(id))
         throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
       if (inline.has(id) && !IMAGE_MIMES.has(row.mimeType))
         throw new BusinessError(400, 'INLINE_IMAGE_REQUIRED');
     }
-    for (const ref of refs)
-      if (!(ref.referenceType === 'inline' ? inline : mounts).has(ref.attachmentId))
-        await tx.attachmentReferences.delete({ where: { id: ref.id } });
+    const removed = refs.filter(
+      (ref) =>
+        !(ref.referenceType === 'inline' ? inline : mounts).has(ref.attachmentId.toLowerCase()),
+    );
+    if (removed.length)
+      await tx.attachmentReferences.deleteMany({
+        where: {
+          id: { in: removed.map((ref) => ref.id) },
+          tenantId: document.tenantId,
+          projectId: document.projectId,
+        },
+      });
+    const existing = new Set(
+      refs.map((ref) => ref.attachmentId.toLowerCase() + ':' + ref.referenceType),
+    );
+    const added: Prisma.AttachmentReferencesCreateManyInput[] = [];
     for (const [kind, wanted] of [
       ['mount', mounts],
       ['inline', inline],
     ] as const)
       for (const id of wanted) {
-        if (!refs.some((ref) => ref.attachmentId === id && ref.referenceType === kind))
-          await tx.attachmentReferences.create({
-            data: {
-              id: newId(),
-              ...document,
-              attachmentId: id,
-              referenceType: kind,
-              createdBy: actor.userId,
-            },
+        if (!existing.has(id + ':' + kind))
+          added.push({
+            id: newId(),
+            ...document,
+            attachmentId: id,
+            referenceType: kind,
+            createdBy: actor.userId,
           });
-        await tx.attachments.update({
-          where: { id },
-          data: { status: 'active', activatedAt: new Date(), expiresAt: null },
-        });
       }
-    for (const id of ids) if (!mounts.has(id) && !inline.has(id)) await this.orphan(tx, id);
+    if (added.length) await tx.attachmentReferences.createMany({ data: added });
+    const tempIds = rows
+      .filter((row) => row.status === 'temp' && (mounts.has(row.id) || inline.has(row.id)))
+      .map((row) => row.id);
+    if (tempIds.length) {
+      const now = new Date();
+      const changed = await tx.attachments.updateMany({
+        where: {
+          id: { in: tempIds },
+          tenantId: document.tenantId,
+          projectId: document.projectId,
+          status: 'temp',
+          uploadCompletedAt: { not: null },
+          expiresAt: { gt: now },
+        },
+        data: { status: 'active', activatedAt: now, expiresAt: null },
+      });
+      if (changed.count !== tempIds.length) throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
+    }
+    await this.orphanMany(tx, document.tenantId, document.projectId, [
+      ...new Set(removed.map((ref) => ref.attachmentId.toLowerCase())),
+    ]);
   }
 
   /** Source deletion permission and source row locks belong to the calling document service. */
@@ -517,9 +569,9 @@ export class AttachmentsService implements OnModuleInit {
     await attachmentDocument(tx, document);
     const refs = await this.currentRefs(tx, document);
     const ids = [...new Set(refs.map((r) => r.attachmentId))].sort();
-    for (const id of ids) await this.locked(tx, document.tenantId, document.projectId, id);
+    await this.lockedMany(tx, document.tenantId, document.projectId, ids);
     await tx.attachmentReferences.deleteMany({ where: document });
-    for (const id of ids) await this.orphan(tx, id);
+    await this.orphanMany(tx, document.tenantId, document.projectId, ids);
   }
 
   /** Parent deletion can remove many comments atomically without one query chain per comment. */
@@ -544,28 +596,7 @@ export class AttachmentsService implements OnModuleInit {
     await tx.$executeRaw`DELETE r FROM attachment_references r JOIN comments c ON c.id=r.document_id AND c.tenant_id=r.tenant_id AND c.project_id=r.project_id
       WHERE r.tenant_id=${tenantId} AND r.project_id=${projectId} AND r.document_type='comment'
       AND c.document_type=${parentType} AND c.document_id=${parentId} AND c.deleted_at IS NULL`;
-    const orphaned = z.array(z.object({ id: z.string() })).parse(
-      await tx.$queryRaw`SELECT a.id FROM attachments a LEFT JOIN attachment_references r ON r.attachment_id=a.id
-      WHERE a.tenant_id=${tenantId} AND a.project_id=${projectId} AND a.id IN (${Prisma.join(ids)})
-      AND r.id IS NULL ORDER BY a.id FOR UPDATE`,
-    );
-    if (!orphaned.length) return;
-    await tx.attachments.updateMany({
-      where: {
-        id: { in: orphaned.map((row) => row.id) },
-        tenantId,
-        projectId,
-        status: { not: 'deleted' },
-      },
-      data: { status: 'deleted', deletedAt: new Date() },
-    });
-    const values = orphaned.map(
-      (row) =>
-        Prisma.sql`(${newId()},'attachment_delete_retry',JSON_OBJECT('attachmentId',${row.id}),'pending',UTC_TIMESTAMP(3),${'attachment.delete.' + row.id},UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
-    );
-    await tx.$executeRaw`INSERT INTO jobs(id,type,payload_json,status,run_at,dedupe_key,created_at,updated_at)
-      VALUES ${Prisma.join(values)} ON DUPLICATE KEY UPDATE status='pending',run_at=UTC_TIMESTAMP(3),attempts=0,
-      run_token=NULL,locked_by=NULL,locked_at=NULL,lease_expires_at=NULL,last_error=NULL,updated_at=UTC_TIMESTAMP(3)`;
+    await this.orphanMany(tx, tenantId, projectId, ids);
   }
 
   async unlink(
@@ -601,7 +632,7 @@ export class AttachmentsService implements OnModuleInit {
       if (!deleted.count) throw new BusinessError(409, 'VERSION_CONFLICT');
       const table = documentTable(document.documentType);
       await tx.$executeRaw`UPDATE ${table} SET version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=${document.documentId} AND tenant_id=${tenantId} AND project_id=${projectId}`;
-      await this.orphan(tx, ref.attachmentId);
+      await this.orphanMany(tx, tenantId, projectId, [ref.attachmentId]);
       await writeAudit(tx, {
         tenantId,
         actorUserId: actor.userId,

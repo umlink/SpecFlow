@@ -406,7 +406,7 @@ model Tasks {
   createdByRelation     Users         @relation("tasks_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   timeEntriesByTaskId   TimeEntries[] @relation("time_entries_task_id")
 
-  @@index([tenantId, projectId, status], map: "idx_tasks_project_status")
+  @@index([tenantId, projectId, status, estimateHours], map: "idx_tasks_project_status")
   @@index([tenantId, projectId, iterationId], map: "idx_tasks_project_iteration")
   @@index([tenantId, assigneeId, status], map: "idx_tasks_assignee_status")
   @@index([tenantId, projectId, dueDate], map: "idx_tasks_project_due")
@@ -579,6 +579,7 @@ model TimeEntries {
   @@index([tenantId, userId, workDate], map: "idx_te_user_date")
   @@index([tenantId, taskId], map: "idx_te_task")
   @@index([tenantId, projectId, userId, workDate], map: "idx_te_project_user_date")
+  @@index([tenantId, projectId, taskId, workDate, hours, createdAt], map: "idx_te_project_task_hours")
   @@map("time_entries")
 }
 

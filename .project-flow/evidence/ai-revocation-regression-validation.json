@@ -1,0 +1,61 @@
+{
+  "recordedAt": "2026-10-28T15:28:41.143Z",
+  "task": "BE-22",
+  "status": "passed",
+  "command": "pnpm exec vitest run --config vitest.config.integration.ts test/ai-revocation-regression.integration-spec.ts --reporter=json --outputFile=../.project-flow/evidence/ai-revocation-regression-results.json",
+  "result": {
+    "tests": 3,
+    "passed": 3,
+    "failed": 0,
+    "failedSuites": 0
+  },
+  "boundaries": {
+    "http": "Real Nest/Fastify routes, guards, validation and services",
+    "database": "Dedicated guarded TEST_DATABASE_URL MySQL schema",
+    "externalModel": "Only AiProvider replaced by a controllable paused stub"
+  },
+  "scenarios": [
+    {
+      "title": "deletes the actual source requirement while breakdown is running and refuses old create/generate/confirm replays",
+      "status": "passed",
+      "durationMs": 7541.107709
+    },
+    {
+      "title": "disables and re-enables the actual tenant while a member weekly report is running without reviving the request",
+      "status": "passed",
+      "durationMs": 4740.222083000001
+    },
+    {
+      "title": "removes the ordinary report creator through workspace APIs while a provider is paused and preserves only usage",
+      "status": "passed",
+      "durationMs": 4484.354374999999
+    }
+  ],
+  "asserted": {
+    "sourceDeletedBeforeModelReturn": true,
+    "tenantDisabledThenReenabledBeforeModelReturn": true,
+    "ordinaryMemberCreatorRemovedBeforeModelReturn": true,
+    "invalidatedBeforeProviderRelease": true,
+    "lateResultsCannotCreateTasksOrReports": true,
+    "deletedBodyNotReturnedByOldCreateGenerateConfirmKeys": true,
+    "spentActualTokensRecordedExactlyOnce": true,
+    "reportCreationNotificationsAbsent": true,
+    "globalAccountUnaffectedByTenantMemberRemoval": true
+  },
+  "checks": {
+    "typescript": "passed",
+    "targetedEslint": "passed",
+    "prettier": "passed"
+  },
+  "sourceHashes": {
+    "server/test/ai-revocation-regression.integration-spec.ts": "e20efa03fd7ae4777b95899bdac2ae0d3d5382bf07a4b384583beb94824b696c",
+    "server/src/modules/ai/ai.service.ts": "c0348de35775f8bad00c2ace409465d16b9b8c775a9d9cc8cf3e740689456fe4",
+    "server/src/modules/work-items/work-item-commands.service.ts": "177804cf846ee7b552f85c9d9962ebaf56051b817692025e89958d12ffd7fcbe",
+    "server/src/modules/workspace/workspace.service.ts": "50dd1edf0f1cf094847b26dc4043464905ccb66a0726bd5cf7a74dd7c5d46843",
+    ".project-flow/evidence/ai-revocation-regression-results.json": "02bad32c385e670d749c92979fc7abc0257767b14fb07b66bfef0909a057d114"
+  },
+  "limitations": [
+    "This is external-provider-stub concurrency regression, not a real model quality test.",
+    "This result is separate from the root full-suite run that was already started."
+  ]
+}

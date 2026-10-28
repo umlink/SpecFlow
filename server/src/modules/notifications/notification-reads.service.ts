@@ -48,7 +48,7 @@ export class NotificationReadsService {
     };
     const cursor = decodeCursor(query.cursor, binding);
     return this.db.$transaction(async (tx) => {
-      await this.access.tenant(actor, tenantId, { tx });
+      await this.access.tenant(actor, tenantId, { tx, protect: false });
       const filters = Prisma.sql`n.tenant_id=${tenantId} AND n.user_id=${actor.userId}
         ${query.type ? Prisma.sql`AND n.type=${query.type}` : Prisma.empty}
         ${query.unread === undefined ? Prisma.empty : query.unread ? Prisma.sql`AND n.read_at IS NULL` : Prisma.sql`AND n.read_at IS NOT NULL`}`;
@@ -111,7 +111,7 @@ export class NotificationReadsService {
 
   async unreadCount(actor: Actor, tenantId: string) {
     return this.db.$transaction(async (tx) => {
-      await this.access.tenant(actor, tenantId, { tx });
+      await this.access.tenant(actor, tenantId, { tx, protect: false });
       return {
         count: await tx.notifications.count({
           where: { tenantId, userId: actor.userId, readAt: null },
@@ -160,7 +160,7 @@ export class NotificationReadsService {
   }
   async preferences(actor: Actor, tenantId: string) {
     return this.db.$transaction(async (tx) => {
-      await this.access.tenant(actor, tenantId, { tx });
+      await this.access.tenant(actor, tenantId, { tx, protect: false });
       return this.preferencesIn(tx, actor, tenantId);
     });
   }

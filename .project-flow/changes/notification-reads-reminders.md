@@ -37,4 +37,4 @@
 - `pnpm test:integration test/notification-reads.integration-spec.ts test/notifications.integration-spec.ts test/jobs.integration-spec.ts`：29/29 通过（40.54秒，新模块10、原通知8、原 Jobs11）。全部使用独立 krflow_test，不 mock 数据库；清理全局 handler 的测试先断言过滤条件不涉及其他 fixture，再只清本文件标记的记录。
 - 覆盖：本人/组织列表与精确游标、源/资格占位、不可用通知已读、readAt 单向、个人偏好优先、外字段拒绝、0/24小时和 DST/跳日、两事务同事件仅一通知、改时区不重复、当前负责人/归档/终态/资格/偏好重验、旧 runToken 全事务回滚、200条续页持久游标和多生产者 dedupe、成功7日清理不丢失败记录。
 - 并发测试预热两个真实测试池连接；远程冷 TCP 建连可能超过既有200ms事务准入预算，未通过放宽生产预算掩盖连接等待。最后响应对齐通用 pageInfo 契约后，本模块10/10再次通过（22.50秒）；全量 typecheck/build、定向 ESLint/Prettier 和 diff 检查通过。
-- 当前每实例共用既有单槽/每秒 Jobs poll。测试证明数据库并发/幂等，不声称 Compose 多副本吞吐或 NFR-005 满容量提醒已压测；大量同日截止任务的队列容量/时效需随交付负载演练验证，不把29项功能测试视作该性能目标通过。
+- 当前每实例共用既有单执行槽；每秒 Jobs poll 在750ms预算内顺序 drain 最多20个任务，保留无重叠执行与等实际handler结束后释放。测试证明数据库并发/幂等，不声称 Compose 多副本吞吐或 NFR-005 满容量提醒已压测；大量同日截止任务和云清理混合队列容量/时效仍需负载演练，不把29项功能测试视作该性能目标通过。

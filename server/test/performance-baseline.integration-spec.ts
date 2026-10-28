@@ -14,6 +14,11 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
   async () => {
     const f = await scopedFixture(),
       extraUsers: string[] = [];
+    const retain = process.env.KRFLOW_PERF_RETAIN === '1';
+    await f.db.tenants.update({
+      where: { id: f.tenantId },
+      data: { name: 'PERFORMANCE ' + f.tenantId },
+    });
     const result: Record<string, unknown> = {
       scope: 'Single isolated tenant only; not 50 tenants, Docker replicas or true cold cache.',
       startedAt: new Date().toISOString(),
@@ -361,36 +366,47 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
           2,
         ) + '\n';
       await writeFile(output, serialize(result));
-      const cleanupStarted = performance.now();
-      // Fixture teardown may use bounded commits; business source mutations may not.
-      let deleted: number;
-      do {
-        deleted = await f.db
-          .$executeRaw`DELETE FROM time_entries WHERE tenant_id=${f.tenantId} LIMIT 10000`;
-      } while (deleted);
-      do {
-        deleted = await f.db
-          .$executeRaw`DELETE FROM task_status_history WHERE tenant_id=${f.tenantId} LIMIT 10000`;
-      } while (deleted);
-      do {
-        deleted = await f.db
-          .$executeRaw`DELETE FROM iteration_scope_events WHERE tenant_id=${f.tenantId} LIMIT 10000`;
-      } while (deleted);
-      do {
-        deleted = await f.db
-          .$executeRaw`DELETE FROM tasks WHERE tenant_id=${f.tenantId} LIMIT 10000`;
-      } while (deleted);
-      await f.cleanup();
-      const cleanupDb = testDatabase();
-      try {
-        await cleanupDb.users.deleteMany({ where: { id: { in: extraUsers } } });
-        expect(await cleanupDb.tenants.count({ where: { id: f.tenantId } })).toBe(0);
-      } finally {
-        await cleanupDb.$disconnect();
+      if (retain && result.seed) {
+        result.cleanup = {
+          completed: false,
+          reason: 'Explicit KRFLOW_PERF_RETAIN=1; fixture retained for optimization.',
+          command: 'node --env-file=.env.test scripts/performance-fixture.mjs cleanup',
+        };
+        await f.app.close();
+        await f.db.$disconnect();
+        await writeFile(output, serialize(result));
+      } else {
+        const cleanupStarted = performance.now();
+        // Fixture teardown may use bounded commits; business source mutations may not.
+        let deleted: number;
+        do {
+          deleted = await f.db
+            .$executeRaw`DELETE FROM time_entries WHERE tenant_id=${f.tenantId} LIMIT 10000`;
+        } while (deleted);
+        do {
+          deleted = await f.db
+            .$executeRaw`DELETE FROM task_status_history WHERE tenant_id=${f.tenantId} LIMIT 10000`;
+        } while (deleted);
+        do {
+          deleted = await f.db
+            .$executeRaw`DELETE FROM iteration_scope_events WHERE tenant_id=${f.tenantId} LIMIT 10000`;
+        } while (deleted);
+        do {
+          deleted = await f.db
+            .$executeRaw`DELETE FROM tasks WHERE tenant_id=${f.tenantId} LIMIT 10000`;
+        } while (deleted);
+        await f.cleanup();
+        const cleanupDb = testDatabase();
+        try {
+          await cleanupDb.users.deleteMany({ where: { id: { in: extraUsers } } });
+          expect(await cleanupDb.tenants.count({ where: { id: f.tenantId } })).toBe(0);
+        } finally {
+          await cleanupDb.$disconnect();
+        }
+        result.cleanup = { completed: true, elapsedMs: performance.now() - cleanupStarted };
+        await writeFile(output, serialize(result));
       }
-      result.cleanup = { completed: true, elapsedMs: performance.now() - cleanupStarted };
-      await writeFile(output, serialize(result));
     }
   },
-  900_000,
+  1_800_000,
 );

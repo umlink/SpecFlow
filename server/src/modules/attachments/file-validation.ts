@@ -40,6 +40,103 @@ function budget(signal: AbortSignal, deadline: number) {
   if (Date.now() > deadline) throw new BusinessError(408, 'FILE_VALIDATION_TIMEOUT');
 }
 
+function imageSize(width: number, height: number) {
+  if (!width || !height || width > 16384 || height > 16384 || width * height > 40_000_000)
+    throw new BusinessError(
+      400,
+      'IMAGE_DIMENSIONS_EXCEEDED',
+      'Image dimensions exceed the 16384-side / 40-million-pixel budget.',
+    );
+}
+
+async function imageDimensions(
+  file: FileHandle,
+  head: Buffer,
+  mime: string,
+  size: number,
+  signal: AbortSignal,
+  deadline: number,
+) {
+  if (mime === 'image/png') {
+    if (
+      head.length < 24 ||
+      head.readUInt32BE(8) !== 13 ||
+      head.toString('ascii', 12, 16) !== 'IHDR'
+    )
+      return invalid();
+    imageSize(head.readUInt32BE(16), head.readUInt32BE(20));
+    return;
+  }
+  if (mime === 'image/gif') {
+    if (head.length < 10) return invalid();
+    imageSize(head.readUInt16LE(6), head.readUInt16LE(8));
+    return;
+  }
+  if (mime === 'image/jpeg') {
+    let position = 2;
+    for (let scanned = 0; scanned < 4096 && position + 4 <= size; scanned++) {
+      budget(signal, deadline);
+      const marker = await bytes(file, position, 2);
+      if (marker[0] !== 255) return invalid();
+      const type = marker[1];
+      if (type === undefined) return invalid();
+      if (type === 255) {
+        position++;
+        continue;
+      }
+      if (type === 0 || type === 0xda || type === 0xd9) return invalid();
+      if (type === 0x01 || (type >= 0xd0 && type <= 0xd8)) {
+        position += 2;
+        continue;
+      }
+      const length = (await bytes(file, position + 2, 2)).readUInt16BE();
+      if (length < 2 || position + 2 + length > size) return invalid();
+      if (type >= 0xc0 && type <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(type)) {
+        if (length < 8) return invalid();
+        const frame = await bytes(file, position + 4, 5);
+        imageSize(frame.readUInt16BE(3), frame.readUInt16BE(1));
+        return;
+      }
+      position += 2 + length;
+    }
+    return invalid();
+  }
+  if (mime === 'image/webp') {
+    let position = 12;
+    for (let scanned = 0; scanned < 4096 && position + 8 <= size; scanned++) {
+      budget(signal, deadline);
+      const chunk = await bytes(file, position, 8),
+        length = chunk.readUInt32LE(4),
+        kind = chunk.toString('ascii', 0, 4);
+      if (position + 8 + length > size) return invalid();
+      if (kind === 'VP8X') {
+        if (length < 10) return invalid();
+        const data = await bytes(file, position + 8, 10);
+        imageSize(data.readUIntLE(4, 3) + 1, data.readUIntLE(7, 3) + 1);
+        return;
+      }
+      if (kind === 'VP8 ') {
+        if (length < 10) return invalid();
+        const data = await bytes(file, position + 8, 10);
+        if (data.subarray(3, 6).toString('hex') !== '9d012a') return invalid();
+        imageSize(data.readUInt16LE(6) & 0x3fff, data.readUInt16LE(8) & 0x3fff);
+        return;
+      }
+      if (kind === 'VP8L') {
+        if (length < 5) return invalid();
+        const data = await bytes(file, position + 8, 5);
+        if (data[0] !== 0x2f) return invalid();
+        const packed = data.readUInt32LE(1);
+        if (packed >>> 29 !== 0) return invalid();
+        imageSize((packed & 0x3fff) + 1, ((packed >>> 14) & 0x3fff) + 1);
+        return;
+      }
+      position += 8 + length + (length % 2);
+    }
+    return invalid();
+  }
+}
+
 async function officeZip(path: string, ext: string, signal: AbortSignal, deadline: number) {
   const main =
     ext === 'docx'
@@ -321,13 +418,7 @@ export async function validateFile(
         if (ext === 'gif' && tail[tail.length - 1] !== 0x3b) return invalid();
         if (ext === 'webp' && (head.length < 16 || head.readUInt32LE(4) + 8 !== size))
           return invalid();
-        if (
-          ext === 'png' &&
-          (head.readUInt32BE(16) * head.readUInt32BE(20) > 40_000_000 ||
-            !head.readUInt32BE(16) ||
-            !head.readUInt32BE(20))
-        )
-          return invalid();
+        if (IMAGE_MIMES.has(mime)) await imageDimensions(file, head, mime, size, signal, deadline);
       }
     }
     budget(signal, deadline);

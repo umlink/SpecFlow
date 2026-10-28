@@ -370,4 +370,87 @@ describe('project access with real Fastify/MySQL', () => {
     expect((await request('GET', owner, '/' + row.id + '/management')).statusCode).toBe(403);
     await db.tenants.update({ where: { id: tenantId }, data: { status: 'active' } });
   });
+  it('revokes a member with large assignment sets atomically without per-object locks', async () => {
+    const row = await project();
+    expect(
+      (await request('POST', leader, '/' + row.id + '/members', { userId: member })).statusCode,
+    ).toBe(201);
+    await db.requirements.createMany({
+      data: Array.from({ length: 1000 }, (_, i) => ({
+        id: newId(),
+        tenantId,
+        projectId: row.id,
+        title: 'Bulk requirement ' + i,
+        priority: 'P2',
+        assigneeId: member,
+        createdBy: leader,
+      })),
+    });
+    await db.tasks.createMany({
+      data: Array.from({ length: 1000 }, (_, i) => ({
+        id: newId(),
+        tenantId,
+        projectId: row.id,
+        title: 'Bulk task ' + i,
+        priority: 'P2',
+        assigneeId: member,
+        createdBy: leader,
+      })),
+    });
+    const terminalId = newId();
+    await db.tasks.create({
+      data: {
+        id: terminalId,
+        tenantId,
+        projectId: row.id,
+        title: 'Historical done',
+        priority: 'P2',
+        status: 'done',
+        assigneeId: member,
+        createdBy: leader,
+      },
+    });
+    await db.attachments.createMany({
+      data: Array.from({ length: 100 }, () => {
+        const id = newId();
+        return {
+          id,
+          tenantId,
+          projectId: row.id,
+          uploaderId: member,
+          storageKey: 'bulk/' + id,
+          originalName: 'draft.txt',
+          mimeType: 'text/plain',
+          sizeBytes: 1n,
+          status: 'temp',
+          expiresAt: new Date(Date.now() + 86400000),
+        };
+      }),
+    });
+    expect((await request('DELETE', leader, '/' + row.id + '/members/' + member)).statusCode).toBe(
+      409,
+    );
+    const response = await request(
+      'DELETE',
+      leader,
+      '/' + row.id + '/members/' + member + '?confirmUnassign=true',
+    );
+    expect(response.statusCode, response.body).toBe(204);
+    expect(
+      await db.tasks.count({
+        where: { tenantId, projectId: row.id, status: 'todo', assigneeId: null, version: 1 },
+      }),
+    ).toBe(1000);
+    expect(
+      await db.requirements.count({
+        where: { tenantId, projectId: row.id, assigneeId: null, version: 1 },
+      }),
+    ).toBe(1000);
+    expect((await db.tasks.findUniqueOrThrow({ where: { id: terminalId } })).assigneeId).toBe(
+      member,
+    );
+    expect(
+      await db.attachments.count({ where: { tenantId, projectId: row.id, status: 'deleted' } }),
+    ).toBe(100);
+  });
 });

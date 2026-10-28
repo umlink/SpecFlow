@@ -1,3 +1,4 @@
+import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { inlineAttachmentIds } from '../attachments/markdown-references.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -194,7 +195,7 @@ export class TasksService {
     body: dto.TaskCreate,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true });
       return idempotent(
         tx,
@@ -226,7 +227,7 @@ export class TasksService {
           },
         },
         dto.taskResponse,
-        () => this.createInTransaction(tx, actor, tenantId, projectId, body),
+        () => this.createAuthorizedInTransaction(tx, actor, tenantId, projectId, body),
       );
     });
   }
@@ -238,8 +239,17 @@ export class TasksService {
     projectId: string,
     input: dto.TaskCreate,
   ): Promise<dto.TaskResponse> {
-    const body = dto.taskCreate.parse(input);
     await this.access.project(actor, tenantId, projectId, { tx, write: true });
+    return this.createAuthorizedInTransaction(tx, actor, tenantId, projectId, input);
+  }
+  private async createAuthorizedInTransaction(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    input: dto.TaskCreate,
+  ): Promise<dto.TaskResponse> {
+    const body = dto.taskCreate.parse(input);
     await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
     let iterationId = body.iterationId ?? null;
     // Project scope is already held; lock iteration before requirement to preserve global order.
@@ -350,7 +360,7 @@ export class TasksService {
     id: string,
     body: z.infer<typeof dto.taskPatch>,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       const relations = body.requirementId !== undefined || body.iterationId !== undefined;
       await this.access.project(actor, tenantId, projectId, {
         tx,

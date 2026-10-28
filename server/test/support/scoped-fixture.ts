@@ -7,14 +7,17 @@ import { AuthService } from '../../src/modules/identity/auth.service.js';
 import type { Actor } from '../../src/modules/identity/actor.js';
 import { newId } from '../../src/common/utils/id.js';
 import { testDatabase } from './database.js';
+import { StorageProvider } from '../../src/infrastructure/storage/storage.provider.js';
 
 // Real DB fixtures and real AuthGuard. No business service is replaced.
-export async function scopedFixture() {
+export async function scopedFixture(storage?: StorageProvider) {
   const db = testDatabase(),
     tenantId = newId(),
     projectId = newId(),
     users: string[] = [];
-  const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  if (storage) builder.overrideProvider(StorageProvider).useValue(storage);
+  const module = await builder.compile();
   const app = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
     logger: false,
   });

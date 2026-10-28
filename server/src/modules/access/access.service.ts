@@ -45,7 +45,7 @@ export type ProjectContext = TenantContext & {
   project: z.infer<typeof projectSchema>;
   projectMember: z.infer<typeof memberSchema> | null;
 };
-type TransactionOptions = { tx?: Prisma.TransactionClient };
+type TransactionOptions = { tx?: Prisma.TransactionClient; protect?: boolean };
 
 @Injectable()
 export class AccessService {
@@ -53,7 +53,7 @@ export class AccessService {
 
   async account(actor: Actor, options: TransactionOptions = {}): Promise<AccountContext> {
     const sql = options.tx ?? this.db;
-    const lock = options.tx ? Prisma.sql`FOR SHARE` : Prisma.empty;
+    const lock = options.tx && options.protect !== false ? Prisma.sql`FOR SHARE` : Prisma.empty;
     const [user] = z
       .array(accountSchema)
       .parse(
@@ -75,14 +75,16 @@ export class AccessService {
     tenantId: string,
     options: TransactionOptions & { manage?: boolean; exclusiveTenant?: boolean } = {},
   ): Promise<TenantContext> {
-    await this.account(actor, options);
+    const protect = options.protect !== false || options.manage || options.exclusiveTenant;
+    await this.account(actor, { ...options, protect: Boolean(protect) });
     if (actor.tenantId !== tenantId) throw new BusinessError(403, 'FORBIDDEN');
     const sql = options.tx ?? this.db;
-    const lock = options.tx
-      ? options.exclusiveTenant
-        ? Prisma.sql`FOR UPDATE`
-        : Prisma.sql`FOR SHARE`
-      : Prisma.empty;
+    const lock =
+      options.tx && protect
+        ? options.exclusiveTenant
+          ? Prisma.sql`FOR UPDATE`
+          : Prisma.sql`FOR SHARE`
+        : Prisma.empty;
     const [tenant] = z
       .array(tenantSchema)
       .parse(
@@ -90,7 +92,7 @@ export class AccessService {
       );
     if (!tenant) throw new BusinessError(404, 'NOT_FOUND');
     if (tenant.status !== 'active') throw new BusinessError(403, 'TENANT_DISABLED');
-    const memberLock = options.tx ? Prisma.sql`FOR SHARE` : Prisma.empty;
+    const memberLock = options.tx && protect ? Prisma.sql`FOR SHARE` : Prisma.empty;
     const [member] = z
       .array(memberSchema)
       .parse(
@@ -113,20 +115,24 @@ export class AccessService {
       exclusiveProject?: boolean;
     } = {},
   ): Promise<ProjectContext> {
-    const scope = await this.tenant(actor, tenantId, { tx: options.tx });
+    // A consistent read transaction is not a write authorization lock. Writes
+    // always retain shared protection until commit, even if protect:false was supplied.
+    const protect = Boolean(options.write || options.exclusiveProject || options.protect);
+    const scope = await this.tenant(actor, tenantId, { tx: options.tx, protect });
     const sql = options.tx ?? this.db;
-    const lock = options.tx
-      ? options.exclusiveProject
-        ? Prisma.sql`FOR UPDATE`
-        : Prisma.sql`FOR SHARE`
-      : Prisma.empty;
+    const lock =
+      options.tx && protect
+        ? options.exclusiveProject
+          ? Prisma.sql`FOR UPDATE`
+          : Prisma.sql`FOR SHARE`
+        : Prisma.empty;
     const [project] = z
       .array(projectSchema)
       .parse(
         await sql.$queryRaw`SELECT id,tenant_id AS tenantId,status,leader_id AS leaderId,version,name FROM projects WHERE id=${projectId} AND tenant_id=${tenantId} ${lock}`,
       );
     if (!project) throw new BusinessError(404, 'NOT_FOUND');
-    const memberLock = options.tx ? Prisma.sql`FOR SHARE` : Prisma.empty;
+    const memberLock = options.tx && protect ? Prisma.sql`FOR SHARE` : Prisma.empty;
     const [membership] = z
       .array(memberSchema)
       .parse(

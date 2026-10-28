@@ -456,5 +456,12 @@
     "signalsCount": 0,
     "voluntaryContextSwitches": 8,
     "involuntaryContextSwitches": 91919
+  },
+  "cleanup": {
+    "completed": true,
+    "at": "2026-10-28T17:02:02.049Z",
+    "command": "scripts/performance-fixture.mjs cleanup",
+    "verifiedAllZero": true,
+    "countsEvidence": "performance-fixture-cleanup.json"
   }
 }

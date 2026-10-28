@@ -1,0 +1,367 @@
+{
+  "at": "2026-10-28T16:30:21.203Z",
+  "scope": "Standalone application-identical context SQL with MAX_EXECUTION_TIME(2000), outside interactive transaction; read-only; not a production budget change",
+  "compiledSha256": "6e8a1aa663fa8c1a7adb28eefc0b396eb99971f53074a69af753e27a894228d6",
+  "attempts": [
+    {
+      "wallMs": 6702.130040999999,
+      "summaryHash": "4edcbbc60934b09d2e93cb87dc04bbc6f147e35f7a19014c5ce742f12a5947a6",
+      "queries": [
+        {
+          "kind": "json-summary",
+          "wallMs": 5949.617458000001,
+          "rows": 1,
+          "jsonBytes": 5591782
+        },
+        {
+          "kind": "other",
+          "wallMs": 40.09858299999996,
+          "rows": 0,
+          "jsonBytes": null
+        }
+      ],
+      "events": [
+        {
+          "kind": "other",
+          "durationMs": 438
+        },
+        {
+          "kind": "json-summary",
+          "durationMs": 5894
+        },
+        {
+          "kind": "other",
+          "durationMs": 39
+        }
+      ]
+    },
+    {
+      "wallMs": 5688.420459,
+      "summaryHash": "4edcbbc60934b09d2e93cb87dc04bbc6f147e35f7a19014c5ce742f12a5947a6",
+      "queries": [
+        {
+          "kind": "json-summary",
+          "wallMs": 5393.394209,
+          "rows": 1,
+          "jsonBytes": 5591782
+        },
+        {
+          "kind": "other",
+          "wallMs": 18.46875,
+          "rows": 0,
+          "jsonBytes": null
+        }
+      ],
+      "events": [
+        {
+          "kind": "other",
+          "durationMs": 18
+        },
+        {
+          "kind": "json-summary",
+          "durationMs": 5339
+        },
+        {
+          "kind": "other",
+          "durationMs": 17
+        }
+      ]
+    }
+  ],
+  "cpu": [
+    {
+      "function": "(idle)",
+      "url": "",
+      "line": -1,
+      "milliseconds": 11807.169
+    },
+    {
+      "function": "canonical",
+      "url": "file:///Users/krlin/KRFlow/server/dist/common/utils/idempotency.js",
+      "line": 5,
+      "milliseconds": 103.334
+    },
+    {
+      "function": "(garbage collector)",
+      "url": "",
+      "line": -1,
+      "milliseconds": 75.166
+    },
+    {
+      "function": "inst._zod.parse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 1722,
+      "milliseconds": 58.916
+    },
+    {
+      "function": "$queryRaw",
+      "url": "file:///Users/krlin/KRFlow/server/scripts/performance-iteration-diagnostics.mjs",
+      "line": 43,
+      "milliseconds": 30.25
+    },
+    {
+      "function": "post",
+      "url": "node:inspector",
+      "line": 114,
+      "milliseconds": 26.292
+    },
+    {
+      "function": "(program)",
+      "url": "",
+      "line": -1,
+      "milliseconds": 21.876
+    },
+    {
+      "function": "parseEngineResponse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@6.0.3__typescript@6.0.3/node_modules/@prisma/client/runtime/library.js",
+      "line": 111,
+      "milliseconds": 21.042
+    },
+    {
+      "function": "inst._zod.check",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/schemas.js",
+      "line": 1501,
+      "milliseconds": 19.332
+    },
+    {
+      "function": "i",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@6.0.3__typescript@6.0.3/node_modules/@prisma/client/runtime/library.js",
+      "line": 20,
+      "milliseconds": 18.792
+    },
+    {
+      "function": "iterationContext",
+      "url": "file:///Users/krlin/KRFlow/server/dist/modules/iterations/iteration-queries.js",
+      "line": 25,
+      "milliseconds": 16.792
+    },
+    {
+      "function": "wrapped",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/memoizer.js",
+      "line": 230,
+      "milliseconds": 16.084
+    },
+    {
+      "function": "gn",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@6.0.3__typescript@6.0.3/node_modules/@prisma/client/runtime/library.js",
+      "line": 20,
+      "milliseconds": 15.375
+    },
+    {
+      "function": "update",
+      "url": "node:internal/crypto/hash",
+      "line": 185,
+      "milliseconds": 13.5
+    },
+    {
+      "function": "y",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@6.0.3__typescript@6.0.3/node_modules/@prisma/client/runtime/library.js",
+      "line": 20,
+      "milliseconds": 13.374
+    },
+    {
+      "function": "inst._zod.parse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 2302,
+      "milliseconds": 13.209
+    },
+    {
+      "function": "inst._zod.parse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 1264,
+      "milliseconds": 11.667
+    },
+    {
+      "function": "m.toFixed",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@6.0.3__typescript@6.0.3/node_modules/@prisma/client/runtime/library.js",
+      "line": 20,
+      "milliseconds": 11.084
+    },
+    {
+      "function": "",
+      "url": "",
+      "line": -1,
+      "milliseconds": 9.041
+    },
+    {
+      "function": "m.plus.m.add",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@6.0.3__typescript@6.0.3/node_modules/@prisma/client/runtime/library.js",
+      "line": 20,
+      "milliseconds": 9.041
+    },
+    {
+      "function": "",
+      "url": "file:///Users/krlin/KRFlow/server/dist/common/utils/idempotency.js",
+      "line": 13,
+      "milliseconds": 8.499
+    },
+    {
+      "function": "Ms",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@6.0.3__typescript@6.0.3/node_modules/@prisma/client/runtime/library.js",
+      "line": 20,
+      "milliseconds": 8.415
+    },
+    {
+      "function": "",
+      "url": "file:///Users/krlin/KRFlow/server/dist/modules/iterations/iteration-queries.js",
+      "line": 49,
+      "milliseconds": 8.167
+    },
+    {
+      "function": "inst._zod.parse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 158,
+      "milliseconds": 7.623
+    },
+    {
+      "function": "update",
+      "url": "",
+      "line": -1,
+      "milliseconds": 7.375
+    },
+    {
+      "function": "",
+      "url": "",
+      "line": 2,
+      "milliseconds": 7.25
+    },
+    {
+      "function": "inst._zod.parse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 1198,
+      "milliseconds": 6.083
+    },
+    {
+      "function": "runChecks",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 33,
+      "milliseconds": 6
+    },
+    {
+      "function": "inst._zod.run",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 96,
+      "milliseconds": 4.584
+    },
+    {
+      "function": "inst._zod.parse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 2600,
+      "milliseconds": 4.543
+    },
+    {
+      "function": "",
+      "url": "file:///Users/krlin/KRFlow/server/dist/modules/iterations/iteration-queries.js",
+      "line": 17,
+      "milliseconds": 4.542
+    },
+    {
+      "function": "inst._zod.check",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/checks.js",
+      "line": 361,
+      "milliseconds": 4.25
+    },
+    {
+      "function": "inst._zod.parse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 855,
+      "milliseconds": 3.249
+    },
+    {
+      "function": "RegExp: ^\\d+(?:\\.\\d+)?$",
+      "url": "",
+      "line": -1,
+      "milliseconds": 3.042
+    },
+    {
+      "function": "todayIn",
+      "url": "file:///Users/krlin/KRFlow/server/dist/common/utils/calendar.js",
+      "line": 10,
+      "milliseconds": 2.834
+    },
+    {
+      "function": "",
+      "url": "file:///Users/krlin/KRFlow/server/dist/modules/iterations/iteration-queries.js",
+      "line": 72,
+      "milliseconds": 1.542
+    },
+    {
+      "function": "capSize",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 819,
+      "milliseconds": 1.542
+    },
+    {
+      "function": "",
+      "url": "file:///Users/krlin/KRFlow/server/dist/modules/iterations/iteration-queries.js",
+      "line": 70,
+      "milliseconds": 1.542
+    },
+    {
+      "function": "_executeRequest",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@6.0.3__typescript@6.0.3/node_modules/@prisma/client/runtime/library.js",
+      "line": 129,
+      "milliseconds": 1.541
+    },
+    {
+      "function": "RegExp: ^-?\\d+(?:\\.\\d+)?$",
+      "url": "",
+      "line": -1,
+      "milliseconds": 1.541
+    },
+    {
+      "function": "",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@6.0.3__typescript@6.0.3/node_modules/@prisma/client/runtime/library.js",
+      "line": 120,
+      "milliseconds": 1.5
+    },
+    {
+      "function": "wrapped",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/memoizer.js",
+      "line": 208,
+      "milliseconds": 1.5
+    },
+    {
+      "function": "",
+      "url": "file:///Users/krlin/KRFlow/server/dist/modules/iterations/iteration-queries.js",
+      "line": 13,
+      "milliseconds": 1.5
+    },
+    {
+      "function": "inst._zod.parse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 634,
+      "milliseconds": 1.5
+    },
+    {
+      "function": "alloc",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/memoizer.js",
+      "line": 193,
+      "milliseconds": 1.5
+    },
+    {
+      "function": "",
+      "url": "file:///Users/krlin/KRFlow/server/dist/modules/iterations/iteration-queries.js",
+      "line": 69,
+      "milliseconds": 1.458
+    },
+    {
+      "function": "inst._zod.parse",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 746,
+      "milliseconds": 1.375
+    },
+    {
+      "function": "handleArrayResult",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/schemas.js",
+      "line": 845,
+      "milliseconds": 0.209
+    },
+    {
+      "function": "isPlainObject",
+      "url": "file:///Users/krlin/KRFlow/server/node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/util.js",
+      "line": 235,
+      "milliseconds": 0.042
+    }
+  ]
+}

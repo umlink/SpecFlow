@@ -1,3 +1,4 @@
+import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -157,7 +158,7 @@ export class RequirementsService {
     body: z.infer<typeof dto.requirementCreate>,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true });
       await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
       await openIteration(tx, tenantId, projectId, body.iterationId);
@@ -264,7 +265,7 @@ export class RequirementsService {
     id: string,
     body: z.infer<typeof dto.requirementPatch>,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true });
       await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
       await tx.$queryRaw`SELECT id FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;

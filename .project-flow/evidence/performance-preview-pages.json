@@ -1,0 +1,175 @@
+[
+  {
+    "limit": 2000,
+    "count": 40000,
+    "wallMs": 3764,
+    "queries": [
+      {
+        "wallMs": 248,
+        "rows": 2000
+      },
+      {
+        "wallMs": 188,
+        "rows": 2000
+      },
+      {
+        "wallMs": 189,
+        "rows": 2000
+      },
+      {
+        "wallMs": 325,
+        "rows": 2000
+      },
+      {
+        "wallMs": 226,
+        "rows": 2000
+      },
+      {
+        "wallMs": 205,
+        "rows": 2000
+      },
+      {
+        "wallMs": 173,
+        "rows": 2000
+      },
+      {
+        "wallMs": 154,
+        "rows": 2000
+      },
+      {
+        "wallMs": 166,
+        "rows": 2000
+      },
+      {
+        "wallMs": 170,
+        "rows": 2000
+      },
+      {
+        "wallMs": 143,
+        "rows": 2000
+      },
+      {
+        "wallMs": 125,
+        "rows": 2000
+      },
+      {
+        "wallMs": 151,
+        "rows": 2000
+      },
+      {
+        "wallMs": 165,
+        "rows": 2000
+      },
+      {
+        "wallMs": 188,
+        "rows": 2000
+      },
+      {
+        "wallMs": 170,
+        "rows": 2000
+      },
+      {
+        "wallMs": 145,
+        "rows": 2000
+      },
+      {
+        "wallMs": 196,
+        "rows": 2000
+      },
+      {
+        "wallMs": 230,
+        "rows": 2000
+      },
+      {
+        "wallMs": 186,
+        "rows": 2000
+      },
+      {
+        "wallMs": 21,
+        "rows": 0
+      }
+    ]
+  },
+  {
+    "limit": 4000,
+    "count": 40000,
+    "wallMs": 4137,
+    "queries": [
+      {
+        "wallMs": 513,
+        "rows": 4000
+      },
+      {
+        "wallMs": 486,
+        "rows": 4000
+      },
+      {
+        "wallMs": 423,
+        "rows": 4000
+      },
+      {
+        "wallMs": 425,
+        "rows": 4000
+      },
+      {
+        "wallMs": 273,
+        "rows": 4000
+      },
+      {
+        "wallMs": 249,
+        "rows": 4000
+      },
+      {
+        "wallMs": 496,
+        "rows": 4000
+      },
+      {
+        "wallMs": 473,
+        "rows": 4000
+      },
+      {
+        "wallMs": 399,
+        "rows": 4000
+      },
+      {
+        "wallMs": 374,
+        "rows": 4000
+      },
+      {
+        "wallMs": 26,
+        "rows": 0
+      }
+    ]
+  },
+  {
+    "limit": 8000,
+    "count": 40000,
+    "wallMs": 2857,
+    "queries": [
+      {
+        "wallMs": 591,
+        "rows": 8000
+      },
+      {
+        "wallMs": 524,
+        "rows": 8000
+      },
+      {
+        "wallMs": 740,
+        "rows": 8000
+      },
+      {
+        "wallMs": 571,
+        "rows": 8000
+      },
+      {
+        "wallMs": 405,
+        "rows": 8000
+      },
+      {
+        "wallMs": 26,
+        "rows": 0
+      }
+    ]
+  }
+]

@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-10-28T15:21:44.096792+00:00",
+  "generatedAt": "2026-10-28T16:54:41.826212+00:00",
   "scope": "v1 api-contracts sections 2-10 vs generated OpenAPI and TypeScript Controller metadata; v1.1 MCP intentionally excluded",
   "sources": {
     "contracts": ".project-flow/api-contracts.md",
-    "contractsSha256": "27ccfcb8eae7f2929acbe9d261a0f418a499e2eb07b5030bc50d6256fd72dde1",
+    "contractsSha256": "f4fb7b7999ee2fa7d0fa12d1925ad5018a0ba2737f9c61448afe8c50544ecd77",
     "openapi": "server/openapi.json",
-    "openapiSha256": "9ae2bdb98353c9389e0ac499691ae78e2e280a1c81aa610e38213ddb012f41aa",
+    "openapiSha256": "631cdb2edb01b1573800a8596390875f8febbb3b34b05134665d74e39803f654",
     "controllerCount": 26
   },
   "summary": {
@@ -42,153 +42,8 @@
       "exportTimeEntriesCsv": "text/csv",
       "getAttachmentContent": "application/octet-stream"
     },
-    "unresolvedFindings": [
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTasksCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportRequirementsCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      },
-      {
-        "operationId": "exportTimeEntriesCsv",
-        "issue": "error is not Problem Details media"
-      }
-    ],
-    "passed": false
+    "unresolvedFindings": [],
+    "passed": true
   },
   "clarifications": {
     "idempotency": "Required only where declared; auth/session/token consumption, workspace qualification/one-time secret issuance, notification setting/read and attachment intent/state/document-version commands use their specific transactional guards. Never cache plaintext invitation/reset links for generic replay. See API section 1.",
@@ -3378,7 +3233,7 @@
       },
       "controller": {
         "path": "server/src/modules/exports/exports.controller.ts",
-        "line": 49
+        "line": 48
       },
       "jwtPublic": false,
       "security": [
@@ -3424,7 +3279,7 @@
       },
       "controller": {
         "path": "server/src/modules/exports/exports.controller.ts",
-        "line": 31
+        "line": 30
       },
       "jwtPublic": false,
       "security": [
@@ -3473,7 +3328,7 @@
       },
       "controller": {
         "path": "server/src/modules/exports/exports.controller.ts",
-        "line": 67
+        "line": 66
       },
       "jwtPublic": false,
       "security": [

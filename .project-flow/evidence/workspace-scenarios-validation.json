@@ -1,0 +1,96 @@
+{
+  "checkedAt": "2026-10-28T17:02:56.000Z",
+  "suite": "workspace exact state scenarios",
+  "success": true,
+  "passed": 4,
+  "failed": 0,
+  "skipped": 0,
+  "kind": "real Fastify/setupApp/AuthGuard/Services/MySQL; no business rule replacement",
+  "mapping": [
+    {
+      "scenario": "ST-13",
+      "testCount": 1,
+      "proof": [
+        "Disable ordinary member before organization disable/enable; membership remains disabled",
+        "Explicit member restore keeps former project grant removed and member period closed",
+        "Exact pre-revocation bearer token reused; user/global session still active; project access denied"
+      ]
+    },
+    {
+      "scenario": "ST-14",
+      "testCount": 1,
+      "proof": [
+        "Pending organization restored as pending after owner invite expires during disable",
+        "Expired old invite rejected without activating organization or granting membership",
+        "Replacement bound to different target email; original email rejected; intended target becomes sole owner atomically"
+      ]
+    },
+    {
+      "scenario": "ST-31",
+      "testCount": 2,
+      "operations": ["disable", "remove"],
+      "proof": [
+        "Live API first rejects invitations for active membership",
+        "Explicit legacy pending DB row, actual revocation tenant lock, and acceptance initial pending read/account check before queued tenant lock",
+        "After release, real acceptance rereads revoked invitation and fails INVALID_INVITATION",
+        "Restore never reactivates old invitation/project grant; removed user must accept a fresh invite as member"
+      ]
+    }
+  ],
+  "timingControl": {
+    "mechanism": "Passthrough AccessService spy invokes original checks/locking and only then pauses",
+    "waitDeadlineMs": 3000,
+    "finallyReleasesAndAwaitsAllRequests": true,
+    "businessChecksStubbed": false
+  },
+  "fixture": {
+    "legacyPendingExplicitlySeeded": true,
+    "onlyExpiryOfOwnOwnerInvitationSetToPast": true,
+    "processClockUnchanged": true,
+    "isolatedUserTenantProjectIds": true,
+    "cleanupOwnIdsAndPlatformActorAuditOnly": true
+  },
+  "checks": {
+    "targetEslint": "passed",
+    "globalTypecheck": "passed",
+    "prettier": "passed"
+  },
+  "reports": {
+    "original": "workspace-scenarios-results.json",
+    "sdd": "../changes/workspace-state-scenarios.md"
+  },
+  "limitations": [
+    "Added after first final full suite; not counted among its 238 passed tests",
+    "Backend only; no frontend cross-tab/browser or production multi-replica proof"
+  ],
+  "files": [
+    {
+      "file": "server/test/workspace-scenarios.integration-spec.ts",
+      "sha256": "acd5460a5e0aa662febb7cb545f1cb3ae87e0c557a8d6c0db5844fa71394e1be"
+    },
+    {
+      "file": "server/src/modules/workspace/workspace.service.ts",
+      "sha256": "50dd1edf0f1cf094847b26dc4043464905ccb66a0726bd5cf7a74dd7c5d46843"
+    },
+    {
+      "file": "server/src/modules/workspace/workspace.controller.ts",
+      "sha256": "7736eaebf232c7745258b548ef97cf7601e329938f3c503fd276c63c7c0fec5b"
+    },
+    {
+      "file": "server/src/modules/workspace/platform-tenants.controller.ts",
+      "sha256": "960df9fbce58a5c285e53b65f00b82a6c552f3154e773023880800f66125ae6b"
+    },
+    {
+      "file": "server/src/modules/workspace/workspace-global.controller.ts",
+      "sha256": "bd604bea8542870275b9f964ea7cd3aa4d0cdae4c0310eb40b03609ecf7e3b20"
+    },
+    {
+      "file": "server/src/modules/access/access.service.ts",
+      "sha256": "d76dc4316036940f340cfeac4f613b5cc19343802b6f544578756b0154f7008d"
+    },
+    {
+      "file": "server/src/modules/identity/auth.service.ts",
+      "sha256": "4f8593bc1facdeca8fbe84c6df73b5b8c8308ca777af9adf1e57eeed956355c6"
+    }
+  ]
+}

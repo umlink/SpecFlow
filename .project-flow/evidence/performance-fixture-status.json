@@ -1,0 +1,12 @@
+{
+  "tenantId": "01a18315-1419-762f-822d-1ad7527f6277",
+  "at": "2026-10-28T17:02:02.053Z",
+  "phase": "cleaned",
+  "cleanup": {
+    "completed": true,
+    "at": "2026-10-28T17:02:02.049Z",
+    "command": "scripts/performance-fixture.mjs cleanup"
+  },
+  "verifiedAllZero": true,
+  "countsEvidence": "performance-fixture-cleanup.json"
+}

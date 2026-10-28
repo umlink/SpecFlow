@@ -1,0 +1,28 @@
+{
+  "at": "2026-10-28T17:06:49.007Z",
+  "scope": "ST54 done/cancelled exact same-task flows; real Fastify/guards/MySQL, only external object storage replaced; no business implementation changes",
+  "node": "v24.22.1",
+  "sourceSha256": {
+    "test/carried-task-facts.integration-spec.ts": "7fa9a01b263102987e03ca67023be5d8a7409a03aa41e089cc2d5fc4d00bb083",
+    "test/attachments.integration-spec.ts": "e27a056af6de951af4186e641d47714efe49037fcef8b82862ab596b38b2130d",
+    "test/support/fake-storage.ts": "4f0446c2499a699f9ed37298cc5608806c67940a1eecf70ae5e822f459ff6f97",
+    "test/support/scoped-fixture.ts": "da446c05fd707e9bbe5ab5a479835fe3d3d6bf8839e4daccb3251a3639c7f65e"
+  },
+  "report": "carried-task-facts-results.json",
+  "newExactCases": 2,
+  "originalAttachmentCasesRevalidated": 16,
+  "passed": 18,
+  "failed": 0,
+  "success": true,
+  "checks": {
+    "typecheck": "passed by this task",
+    "scopedEslint": "passed by this task",
+    "scopedPrettier": "passed by this task",
+    "gitDiffCheck": "passed by this task"
+  },
+  "limitations": [
+    "No real Qiniu call",
+    "Global scenario mapping maintained by root",
+    "These add 2 exact cases after consolidated suite; 16 original attachment cases are reruns"
+  ]
+}

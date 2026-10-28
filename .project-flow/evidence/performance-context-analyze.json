@@ -1,0 +1,17 @@
+{
+  "at": "2026-10-28T16:02:49.856Z",
+  "scope": "Real DB diagnostic only; application budget remains 2s; EXPLAIN 5s may be partial.",
+  "statements": [
+    {
+      "index": 0,
+      "applicationWallMs": 2075.534125,
+      "explainWallMs": 1020.6497080000008,
+      "plan": [
+        {
+          "f0": "-> Nested loop left join  (cost=49869876.26 rows=497848543) (actual time=554.260..969.075 rows=40000 loops=1)\n    -> Filter: ((t.tenant_id = '01a18315-1419-762f-822d-1ad7527f6277') and (t.project_id = '01a18315-1419-762f-822d-1ed56b0ebb9c'))  (cost=6302.29 rows=31478) (actual time=0.587..275.548 rows=40000 loops=1)\n        -> Index lookup on t using tasks_iteration_id_fkey (iteration_id='01a18315-da1f-700f-b3f1-241df863ee92')  (cost=6302.29 rows=75778) (actual time=0.584..248.485 rows=40000 loops=1)\n    -> Index lookup on a using <auto_key0> (task_id=t.id)  (actual time=0.017..0.017 rows=1 loops=40000)\n        -> Materialize  (cost=35251.45..35251.45 rows=15816) (actual time=553.658..553.658 rows=40000 loops=1)\n            -> Group aggregate: sum(time_entries.hours)  (cost=33669.87 rows=15816) (actual time=0.079..357.865 rows=40000 loops=1)\n                -> Filter: ((time_entries.work_date between '2025-10-01 00:00:00.000000' and '2026-10-29 00:00:00.000000') and (time_entries.created_at <= TIMESTAMP'2026-10-28 16:02:49.856'))  (cost=32088.29 rows=15816) (actual time=0.068..261.790 rows=200000 loops=1)\n                    -> Covering index lookup on time_entries using idx_te_project_task_hours (tenant_id='01a18315-1419-762f-822d-1ad7527f6277', project_id='01a18315-1419-762f-822d-1ed56b0ebb9c')  (cost=32088.29 rows=427112) (actual time=0.067..230.431 rows=200000 loops=1)\n"
+        }
+      ]
+    }
+  ],
+  "applicationResult": "P2010"
+}

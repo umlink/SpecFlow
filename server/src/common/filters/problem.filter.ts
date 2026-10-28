@@ -5,6 +5,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { fieldValidationSchema } from '../dto/problem.dto.js';
+import { isRetryableDbTransactionError } from '../utils/db-transaction.js';
 import type { Problem } from '../dto/problem.dto.js';
 
 @Injectable()
@@ -41,7 +42,8 @@ export class ProblemFilter implements ExceptionFilter {
       typeof databaseCode === 'string' &&
       ['P1001', 'P1002', 'P1008', 'P1017', 'P2024', 'P2028'].includes(databaseCode);
     const integrityFailure =
-      typeof databaseCode === 'string' && ['P2002', 'P2003', 'P2034'].includes(databaseCode);
+      isRetryableDbTransactionError(exception) ||
+      (typeof databaseCode === 'string' && ['P2002', 'P2003'].includes(databaseCode));
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
@@ -104,6 +106,16 @@ export class ProblemFilter implements ExceptionFilter {
       problem.aiRequestId = business.data.aiRequestId;
     if (validation.success) {
       problem.errors = validation.data.errors;
+    }
+    if (integrityFailure) {
+      this.logger.warn(
+        {
+          databaseCode,
+          nativeCode: queryMetadata?.success ? queryMetadata.data.code : undefined,
+          requestId: request.id,
+        },
+        'Database write conflict',
+      );
     }
     if (status >= 500) {
       this.logger.error(

@@ -1,0 +1,146 @@
+{
+  "scope": "Single-tenant real Fastify/MySQL recheck; serial admitted requests; first-observed separated, not a controlled cold-cache or multi-replica SLA.",
+  "group": "iterations",
+  "at": "2026-10-28T16:41:12.902Z",
+  "tenantId": "01a18315-1419-762f-822d-1ad7527f6277",
+  "projectId": "01a18315-1419-762f-822d-1ed56b0ebb9c",
+  "counts": {
+    "tasks": 200000,
+    "entries": 1000000
+  },
+  "compiledSha256": {
+    "modules/insights/workbench-search.service.js": "c730f3e4c0c49bf739caedca3a55ec9f7b22c503140204da3dca9e9903237d91",
+    "modules/insights/literal-search-query.js": "5e55c4ebed7dfa1141b89ec13106662bcaad4122bb6f9f0ab93ad7cf734e1fd9",
+    "modules/insights/insights.service.js": "a1a7d50b87adb2db81e0dfdbf7c0b243a0b5d4dea5eff059d08791fb10490dfa",
+    "modules/timesheets/timesheets.service.js": "57de61c85c929f1ced97e772b7eaa232731d7fed8bc058c665e7dece637bf6a3",
+    "modules/timesheets/timesheet-queries.js": "5290b520945c8ebafc86f7bf8c0263051bf4ff0a9b7ae77b0f3351a0ef125fc8",
+    "modules/timesheets/project-time-facts.js": "fb0a1bc6ac8c3f380fcfa77afb1713a41e77339993830b0063d4155acd61f100",
+    "modules/iterations/iteration-queries.js": "5aa2b0a0ab653f0673ab097d6f516c9cfd5827c920d915701604a8d3fa27e3e7"
+  },
+  "memory": {
+    "rss": 582533120,
+    "heapTotal": 226279424,
+    "heapUsed": 67512528,
+    "external": 4877732,
+    "arrayBuffers": 738343
+  },
+  "resourceUsage": {
+    "userCPUTime": 5567431,
+    "systemCPUTime": 429852,
+    "maxRSS": 622048,
+    "sharedMemorySize": 0,
+    "unsharedDataSize": 0,
+    "unsharedStackSize": 0,
+    "minorPageFault": 59158,
+    "majorPageFault": 93,
+    "swappedOut": 0,
+    "fsRead": 0,
+    "fsWrite": 0,
+    "ipcSent": 282,
+    "ipcReceived": 4520,
+    "signalsCount": 0,
+    "voluntaryContextSwitches": 18,
+    "involuntaryContextSwitches": 8416
+  },
+  "results": [
+    {
+      "name": "iteration-detail",
+      "targetMs": null,
+      "firstObserved": {
+        "ms": 2097.908625,
+        "status": 200,
+        "bytes": 912,
+        "errorCode": null
+      },
+      "samples": [
+        {
+          "ms": 1411.0031669999998,
+          "status": 200,
+          "bytes": 912,
+          "errorCode": null
+        },
+        {
+          "ms": 1413.0682909999996,
+          "status": 200,
+          "bytes": 912,
+          "errorCode": null
+        },
+        {
+          "ms": 1429.850958,
+          "status": 200,
+          "bytes": 912,
+          "errorCode": null
+        }
+      ],
+      "p95Ms": 1429.850958,
+      "allSuccess": true,
+      "meetsObservedTarget": null
+    },
+    {
+      "name": "iteration-close-preview",
+      "targetMs": null,
+      "firstObserved": {
+        "ms": 5533.1248749999995,
+        "status": 504,
+        "bytes": 337,
+        "errorCode": "QUERY_TIMEOUT"
+      },
+      "samples": [
+        {
+          "ms": 4719.2744999999995,
+          "status": 200,
+          "bytes": 625,
+          "errorCode": null
+        },
+        {
+          "ms": 6229.684208999999,
+          "status": 200,
+          "bytes": 625,
+          "errorCode": null
+        },
+        {
+          "ms": 6051.55125,
+          "status": 200,
+          "bytes": 625,
+          "errorCode": null
+        }
+      ],
+      "p95Ms": 6229.684208999999,
+      "allSuccess": false,
+      "meetsObservedTarget": null
+    },
+    {
+      "name": "iteration-burndown",
+      "targetMs": null,
+      "firstObserved": {
+        "ms": 3818.1371249999975,
+        "status": 200,
+        "bytes": 30002,
+        "errorCode": null
+      },
+      "samples": [
+        {
+          "ms": 3771.0743749999965,
+          "status": 200,
+          "bytes": 30002,
+          "errorCode": null
+        },
+        {
+          "ms": 3741.069040999995,
+          "status": 200,
+          "bytes": 30002,
+          "errorCode": null
+        },
+        {
+          "ms": 3748.0679999999993,
+          "status": 200,
+          "bytes": 30002,
+          "errorCode": null
+        }
+      ],
+      "p95Ms": 3771.0743749999965,
+      "allSuccess": true,
+      "meetsObservedTarget": null
+    }
+  ]
+}

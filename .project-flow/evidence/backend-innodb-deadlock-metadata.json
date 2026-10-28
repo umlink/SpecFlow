@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2026-10-28T17:02:18.853Z",
+  "source": "SHOW ENGINE INNODB STATUS; raw content parsed only in memory",
+  "latestDetectedDeadlock": {
+    "timestampAsReportedByEngine": "2026-10-29 00:57:25",
+    "timezone": "engine-local, not established",
+    "testSchemaTables": ["iteration_scope_events", "tasks"],
+    "rolledBackOperation": "INSERT",
+    "mentionsGap": true,
+    "mentionsInsertIntention": true,
+    "mentionsForeignKey": false,
+    "otherSchemaContentOmitted": false
+  },
+  "limitations": [
+    "Historical latest event only; no requestId correlation. Does not establish the cause of the earlier HTTP409.",
+    "No raw SQL, parameters, row data, transaction IDs or other-schema names emitted."
+  ]
+}

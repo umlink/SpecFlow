@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId } from '../../common/utils/id.js';
+import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { idempotent } from '../../common/utils/idempotency.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
@@ -52,25 +53,8 @@ export class CommentsService {
     private readonly attachments: AttachmentsService,
     private readonly notifications: NotificationsService,
   ) {}
-  private async transaction<T>(action: (tx: Tx) => Promise<T>): Promise<T> {
-    for (let attempt = 0; ; attempt++)
-      try {
-        return await this.db.$transaction(action);
-      } catch (error) {
-        const native =
-          error instanceof Prisma.PrismaClientKnownRequestError
-            ? z
-                .object({ code: z.union([z.string(), z.number()]).transform(String) })
-                .safeParse(error.meta)
-            : null;
-        const retry =
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          (error.code === 'P2034' ||
-            (error.code === 'P2010' &&
-              native?.success &&
-              ['1213', '1205'].includes(native.data.code)));
-        if (!retry || attempt >= 2) throw error;
-      }
+  private transaction<T>(action: (tx: Tx) => Promise<T>): Promise<T> {
+    return dbTransaction(this.db, action);
   }
   private async source(tx: Tx, tenantId: string, projectId: string, type: SourceType, id: string) {
     const [row] = z

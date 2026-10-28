@@ -10,8 +10,13 @@ const taskRow = z.object({
   title: z.string(),
   status: z.string(),
   version: z.union([z.number(), z.bigint()]).transform(Number),
-  estimate: z.instanceof(Prisma.Decimal).nullable(),
-  actual: z.instanceof(Prisma.Decimal),
+  estimate: z
+    .union([z.instanceof(Prisma.Decimal), z.string().regex(/^\d+(?:\.\d+)?$/)])
+    .transform((value) => new Prisma.Decimal(value))
+    .nullable(),
+  actual: z
+    .union([z.instanceof(Prisma.Decimal), z.string().regex(/^\d+(?:\.\d+)?$/)])
+    .transform((value) => new Prisma.Decimal(value)),
 });
 const reqRow = z.object({
   id: z.string(),
@@ -33,12 +38,36 @@ export async function iterationContext(
   });
   const startDate = todayIn(timezone, iteration.actualStartedAt),
     endDate = todayIn(timezone, statsAsOf);
-  const tasks = z.array(taskRow).parse(
+  const taskMetadata: Omit<z.infer<typeof taskRow>, 'actual'>[] = [];
+  let afterId: string | null = null;
+  // Bulk snapshots use bounded keyset reads, all in the same transaction/view.
+  // The public DB link needs seconds for 40k rows; each 8k statement stays bounded.
+  for (;;) {
+    const page = z.array(taskRow.omit({ actual: true })).parse(
+      await tx.$queryRaw`
+      SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,title,status,version,estimate_hours AS estimate FROM tasks FORCE INDEX (idx_tasks_project_iteration)
+      WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${iteration.id}
+      ${afterId ? Prisma.sql`AND id>${afterId}` : Prisma.empty} ORDER BY id LIMIT 8000`,
+    );
+    taskMetadata.push(...page);
+    const last = page.at(-1);
+    if (page.length < 8000 || !last) break;
+    afterId = last.id;
+  }
+  const hourRows = z.array(z.object({ id: z.string(), actual: taskRow.shape.actual })).parse(
     await tx.$queryRaw`
- SELECT /*+ MAX_EXECUTION_TIME(2000) */ t.id,t.title,t.status,t.version,t.estimate_hours AS estimate,COALESCE(a.actual,0.00) AS actual FROM tasks t
- LEFT JOIN (SELECT task_id,SUM(hours) actual FROM time_entries WHERE tenant_id=${tenantId} AND project_id=${projectId} AND work_date BETWEEN ${calendarDate(startDate)} AND ${calendarDate(endDate)} AND created_at<=${statsAsOf} GROUP BY task_id) a ON a.task_id=t.id
- WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${iteration.id} ORDER BY t.id`,
+   SELECT /*+ MAX_EXECUTION_TIME(2000) */ h.task_id AS id,h.actual FROM
+   (SELECT task_id,SUM(hours) AS actual FROM time_entries FORCE INDEX (idx_te_project_task_hours)
+    WHERE tenant_id=${tenantId} AND project_id=${projectId} AND work_date BETWEEN ${calendarDate(startDate)} AND ${calendarDate(endDate)} AND created_at<=${statsAsOf} AND task_id IS NOT NULL GROUP BY task_id) h
+   INNER JOIN tasks t ON t.id=h.task_id AND t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${iteration.id}`,
   );
+  const actualByTask = new Map(hourRows.map((row) => [row.id, row.actual]));
+  // Two collection reads avoid one large JSON/protocol conversion. Both use the
+  // same protected read view and cutoff; no per-task queries or large ID arrays.
+  const tasks = taskMetadata.map((row) => ({
+    ...row,
+    actual: actualByTask.get(row.id) ?? new Prisma.Decimal(0),
+  }));
   const requirements = z
     .array(reqRow)
     .parse(
@@ -156,7 +185,7 @@ export async function iterationBurndown(
   const [missing] = z
     .array(z.object({ count: numberValue }))
     .parse(
-      await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS count FROM (SELECT t.id FROM tasks t WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${iteration.id} AND NOT EXISTS(SELECT 1 FROM iteration_scope_events e WHERE e.tenant_id=${tenantId} AND e.iteration_id=${iteration.id} AND e.task_id=t.id) UNION SELECT m.task_id FROM (${members}) m WHERE NOT EXISTS(SELECT 1 FROM task_status_history h WHERE h.tenant_id=${tenantId} AND h.task_id=m.task_id)) absent`,
+      await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS count FROM (SELECT t.id FROM tasks t FORCE INDEX (idx_tasks_project_iteration) WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${iteration.id} AND NOT EXISTS(SELECT 1 FROM iteration_scope_events e WHERE e.tenant_id=${tenantId} AND e.iteration_id=${iteration.id} AND e.task_id=t.id) UNION SELECT m.task_id FROM (${members}) m WHERE NOT EXISTS(SELECT 1 FROM task_status_history h WHERE h.tenant_id=${tenantId} AND h.task_id=m.task_id)) absent`,
     );
   if (missing && missing.count > 0)
     return {
@@ -166,23 +195,32 @@ export async function iterationBurndown(
       points: days.map((date) => ({ date, remaining: null })),
       idealPoints: [],
     };
-  // Scope changes contribute only when the task is executable at that instant.
-  // Status changes contribute only while the latest scope event is an addition.
-  // Queries aggregate event deltas in MySQL; no per-task history queries or event
-  // arrays are loaded into the application, including physically deleted tasks.
-  const scopeDeltas = Prisma.sql`SELECT e.created_at AS at,e.effective_date AS effective_date,
- ((e.event_type IN ('added','reopened'))-COALESCE((SELECT p.event_type IN ('added','reopened') FROM iteration_scope_events p WHERE p.tenant_id=e.tenant_id AND p.iteration_id=e.iteration_id AND p.task_id=e.task_id AND (p.created_at<e.created_at OR (p.created_at=e.created_at AND p.id<e.id)) ORDER BY p.created_at DESC,p.id DESC LIMIT 1),0))*
- COALESCE((SELECT h.to_status IN ('todo','in_progress','blocked') FROM task_status_history h WHERE h.tenant_id=e.tenant_id AND h.task_id=e.task_id AND (h.created_at<e.created_at OR (h.created_at=e.created_at AND h.id<=e.id)) ORDER BY h.created_at DESC,h.id DESC LIMIT 1),0) AS delta
- FROM iteration_scope_events e WHERE e.tenant_id=${tenantId} AND e.iteration_id=${iteration.id} AND e.object_type='task' AND e.created_at<=${statsAsOf}`;
-  const statusDeltas = Prisma.sql`SELECT h.created_at AS at,JSON_UNQUOTE(JSON_EXTRACT(h.metadata,'$.effectiveDate')) AS effective_date,((h.to_status IN ('todo','in_progress','blocked'))-COALESCE(h.from_status IN ('todo','in_progress','blocked'),0))*COALESCE((SELECT e.event_type IN ('added','reopened') FROM iteration_scope_events e WHERE e.tenant_id=h.tenant_id AND e.iteration_id=${iteration.id} AND e.task_id=h.task_id AND (e.created_at<h.created_at OR (e.created_at=h.created_at AND e.id<=h.id)) ORDER BY e.created_at DESC,e.id DESC LIMIT 1),0) AS delta FROM task_status_history h INNER JOIN (${members}) m ON m.task_id=h.task_id WHERE h.tenant_id=${tenantId} AND h.project_id=${projectId} AND h.created_at<=${statsAsOf}`;
-  const changes = Prisma.sql`${scopeDeltas} UNION ALL ${statusDeltas}`;
+  // Reconstruct both independent state values with window groups. This visits
+  // the scope/status streams once instead of probing predecessor indexes for
+  // every event; all-history membership still includes physically deleted tasks.
+  const stream = Prisma.sql`
+   SELECT UUID_TO_BIN(e.task_id,0) AS task_id,UUID_TO_BIN(e.id,0) AS id,e.created_at AS at,e.effective_date AS effective_date,(e.event_type IN ('added','reopened')) AS scope_value,CAST(NULL AS SIGNED) AS state_value
+   FROM iteration_scope_events e WHERE e.tenant_id=${tenantId} AND e.iteration_id=${iteration.id} AND e.object_type='task' AND e.created_at<=${statsAsOf}
+   UNION ALL
+   SELECT UUID_TO_BIN(h.task_id,0) AS task_id,UUID_TO_BIN(h.id,0) AS id,h.created_at AS at,JSON_UNQUOTE(JSON_EXTRACT(h.metadata,'$.effectiveDate')) AS effective_date,CAST(NULL AS SIGNED) AS scope_value,(h.to_status IN ('todo','in_progress','blocked')) AS state_value
+   FROM task_status_history h INNER JOIN (${members}) m ON m.task_id=h.task_id WHERE h.tenant_id=${tenantId} AND h.project_id=${projectId} AND h.created_at<=${statsAsOf}`;
   const rows = z
     .array(z.object({ day: z.string().nullable(), delta: numberValue, initial: numberValue }))
     .parse(
       await tx.$queryRaw`
- WITH bounds AS (${bounds}), changes AS (${changes})
- SELECT /*+ MAX_EXECUTION_TIME(2000) */ b.day,COALESCE(SUM(c.delta),0) AS delta,COALESCE(SUM(IF(c.at<=${iteration.actualStartedAt},c.delta,0)),0) AS initial
- FROM changes c LEFT JOIN bounds b ON (c.effective_date IS NOT NULL AND c.effective_date=b.day) OR (c.effective_date IS NULL AND c.at>=b.start_at AND c.at<b.end_at) WHERE c.effective_date IS NULL OR c.effective_date<=${end} GROUP BY b.day`,
+ WITH bounds AS (${bounds}), event_stream AS (${stream}),
+ ordered_stream AS (SELECT *,ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY at,id) AS seq FROM event_stream),
+ event_states AS (SELECT task_id,seq,at,effective_date,
+ MOD(COALESCE(MAX(CASE WHEN scope_value IS NOT NULL THEN seq*2+scope_value END) OVER latest,0),2)*MOD(COALESCE(MAX(CASE WHEN state_value IS NOT NULL THEN seq*2+state_value END) OVER latest,0),2) AS remaining
+ FROM ordered_stream WINDOW latest AS (PARTITION BY task_id ORDER BY seq ROWS UNBOUNDED PRECEDING)),
+ changes AS (SELECT at,effective_date,CAST(remaining AS SIGNED)-LAG(CAST(remaining AS SIGNED),1,0) OVER (PARTITION BY task_id ORDER BY seq) AS delta FROM event_states)
+ SELECT /*+ MAX_EXECUTION_TIME(3000) */ day,SUM(delta) AS delta,SUM(initial) AS initial FROM (
+ SELECT CASE WHEN c.effective_date<${start} THEN NULL ELSE c.effective_date END AS day,SUM(c.delta) AS delta,SUM(IF(c.at<=${iteration.actualStartedAt},c.delta,0)) AS initial
+ FROM changes c WHERE c.effective_date IS NOT NULL AND c.effective_date<=${end} GROUP BY day
+ UNION ALL
+ SELECT b.day,SUM(c.delta) AS delta,SUM(IF(c.at<=${iteration.actualStartedAt},c.delta,0)) AS initial
+ FROM changes c LEFT JOIN bounds b ON c.at>=b.start_at AND c.at<b.end_at WHERE c.effective_date IS NULL GROUP BY b.day
+ ) daily_buckets GROUP BY day`,
     );
   const buckets = new Map(rows.map((row) => [row.day, row.delta]));
   let remaining = buckets.get(null) ?? 0;
@@ -315,7 +353,7 @@ export async function iterationStatistics(
     .parse(
       await tx.$queryRaw`
  SELECT /*+ MAX_EXECUTION_TIME(2000) */ t.status,COUNT(*) AS count,SUM(t.estimate_hours IS NULL) AS unestimated,COALESCE(SUM(t.estimate_hours),0.00) AS estimate,COALESCE(SUM(a.actual),0.00) AS actual FROM tasks t LEFT JOIN
- (SELECT task_id,SUM(hours) AS actual FROM time_entries WHERE tenant_id=${tenantId} AND project_id=${projectId} AND work_date BETWEEN ${calendarDate(startDate)} AND ${calendarDate(endDate)} AND created_at<=${statsAsOf} GROUP BY task_id) a ON a.task_id=t.id WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${iteration.id} GROUP BY t.status`,
+ (SELECT task_id,SUM(hours) AS actual FROM time_entries FORCE INDEX (idx_te_project_task_hours) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND work_date BETWEEN ${calendarDate(startDate)} AND ${calendarDate(endDate)} AND created_at<=${statsAsOf} GROUP BY task_id) a ON a.task_id=t.id WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${iteration.id} GROUP BY t.status`,
     );
   const reqs = await tx.requirements.groupBy({
     by: ['status'],

@@ -9,6 +9,8 @@ import { runHeavyQuery } from '../../common/utils/query-budget.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
+import { literalSearchQuery } from './literal-search-query.js';
+import type { SearchPosition } from './literal-search-query.js';
 import { searchTypeSchema } from './dto/workbench-search.dto.js';
 import type { MyTasksQuery, SearchQuery } from './dto/workbench-search.dto.js';
 const n = z
@@ -24,6 +26,18 @@ const taskRow = z.object({
   priority: z.string(),
   dueDate: z.date().nullable(),
   updatedAt: z.date(),
+});
+const searchRow = z.object({
+  id: z.string(),
+  type: searchTypeSchema,
+  projectId: z.string(),
+  projectName: z.string(),
+  title: z.string(),
+  status: z.string(),
+  excerpt: z.string(),
+  updatedAt: z.date(),
+  documentType: z.enum(['task', 'requirement']),
+  documentId: z.string(),
 });
 const day = (date: Date) => date.toISOString().slice(0, 10);
 const taskDto = (row: z.infer<typeof taskRow>) => ({
@@ -173,17 +187,10 @@ export class WorkbenchSearchService {
       };
     });
   }
-  private searchSql(actor: Actor, tid: string, input: SearchQuery, fulltext: boolean): Prisma.Sql {
-    const like = '%' + input.q.replace(/[=%_]/g, '=$&') + '%';
-    const taskMatch = fulltext
-      ? Prisma.sql`MATCH(t.title,t.description_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`
-      : Prisma.sql`(t.title LIKE ${like} ESCAPE '=' OR t.description_md LIKE ${like} ESCAPE '=')`;
-    const requirementMatch = fulltext
-      ? Prisma.sql`MATCH(r.title,r.description_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`
-      : Prisma.sql`(r.title LIKE ${like} ESCAPE '=' OR r.description_md LIKE ${like} ESCAPE '=')`;
-    const commentMatch = fulltext
-      ? Prisma.sql`MATCH(c.body_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`
-      : Prisma.sql`c.body_md LIKE ${like} ESCAPE '='`;
+  private fullTextSearchSql(actor: Actor, tid: string, input: SearchQuery): Prisma.Sql {
+    const taskMatch = Prisma.sql`MATCH(t.title,t.description_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`;
+    const requirementMatch = Prisma.sql`MATCH(r.title,r.description_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`;
+    const commentMatch = Prisma.sql`MATCH(c.body_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`;
     const branches: Prisma.Sql[] = [];
     if (!input.type || input.type === 'task')
       branches.push(
@@ -200,9 +207,9 @@ export class WorkbenchSearchService {
     return Prisma.join(branches, ' UNION ALL ');
   }
   async search(actor: Actor, tid: string, input: SearchQuery) {
-    await this.access.tenant(actor, tid);
     return runHeavyQuery(tid, () =>
       this.db.$transaction(async (tx) => {
+        await this.access.tenant(actor, tid, { tx, protect: false });
         const tokenSize =
           z
             .array(z.object({ size: n }))
@@ -216,7 +223,7 @@ export class WorkbenchSearchService {
           q: input.q,
           type: input.type ?? null,
         });
-        let cursor: { at: Date; id: string; type: string } | null = null;
+        let cursor: SearchPosition | null = null;
         if (input.cursor) {
           try {
             const data = z
@@ -233,31 +240,28 @@ export class WorkbenchSearchService {
             throw new BusinessError(400, 'FIELD_VALIDATION', 'Invalid search cursor.');
           }
         }
-        const source = this.searchSql(actor, tid, input, fulltext);
-        const rows = z
-          .array(
-            z.object({
-              id: z.string(),
-              type: searchTypeSchema,
-              projectId: z.string(),
-              projectName: z.string(),
-              title: z.string(),
-              status: z.string(),
-              excerpt: z.string(),
-              updatedAt: z.date(),
-              documentType: z.enum(['task', 'requirement']),
-              documentId: z.string(),
-            }),
-          )
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (${source}) source ${cursor ? Prisma.sql`WHERE updatedAt<${cursor.at} OR (updatedAt=${cursor.at} AND id<${cursor.id}) OR (updatedAt=${cursor.at} AND id=${cursor.id} AND type>${cursor.type})` : Prisma.empty} ORDER BY updatedAt DESC,id DESC,type LIMIT ${input.limit + 1}`,
-          );
-        const total =
-          z
-            .array(z.object({ n }))
+        let rows: z.infer<typeof searchRow>[];
+        let total: number;
+        if (fulltext) {
+          const source = this.fullTextSearchSql(actor, tid, input);
+          rows = z
+            .array(searchRow)
             .parse(
-              await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM (${source}) source`,
-            )[0]?.n ?? 0;
+              await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (${source}) source ${cursor ? Prisma.sql`WHERE updatedAt<${cursor.at} OR(updatedAt=${cursor.at} AND id<${cursor.id}) OR(updatedAt=${cursor.at} AND id=${cursor.id} AND type>${cursor.type})` : Prisma.empty} ORDER BY updatedAt DESC,id DESC,type LIMIT ${input.limit + 1}`,
+            );
+          total =
+            z
+              .array(z.object({ n }))
+              .parse(
+                await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM (${source}) source`,
+              )[0]?.n ?? 0;
+        } else {
+          const records = z
+            .array(z.object({ total: n, id: z.string().nullable() }).passthrough())
+            .parse(await tx.$queryRaw(literalSearchQuery(actor.userId, tid, input, cursor)));
+          total = records[0]?.total ?? 0;
+          rows = records.filter((row) => row.id !== null).map((row) => searchRow.parse(row));
+        }
         const visible = rows.slice(0, input.limit),
           last = visible.at(-1),
           hasMore = rows.length > input.limit;

@@ -1,3 +1,4 @@
+import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { iterationStatistics } from './iteration-queries.js';
 import { iterationSummary } from './dto/iteration-statistics.dto.js';
 import { runHeavyQuery } from '../../common/utils/query-budget.js';
@@ -250,7 +251,7 @@ export class IterationsService {
     body: IterationCreate,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true, manage: true });
       return idempotent(
         tx,
@@ -305,7 +306,7 @@ export class IterationsService {
     });
   }
   async patch(actor: Actor, tenantId: string, projectId: string, id: string, body: IterationPatch) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true, manage: true });
       const row = await this.row(tx, tenantId, projectId, id, true);
       if (row.status === 'completed') throw new BusinessError(409, 'STATE_CONFLICT');
@@ -365,7 +366,7 @@ export class IterationsService {
     version: number,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true, manage: true });
       const row = await this.row(tx, tenantId, projectId, id, true);
       await idempotent(

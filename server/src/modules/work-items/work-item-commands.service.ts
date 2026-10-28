@@ -1,3 +1,4 @@
+import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { CommentsService } from '../comments/comments.service.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -144,7 +145,7 @@ export class WorkItemCommandsService {
       | z.infer<typeof dto.requirementReopen>,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
@@ -303,7 +304,7 @@ export class WorkItemCommandsService {
     body: z.infer<typeof dto.requirementMove>,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
@@ -371,7 +372,7 @@ export class WorkItemCommandsService {
       | z.infer<typeof dto.taskReopen>,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
@@ -501,7 +502,8 @@ export class WorkItemCommandsService {
     version: number,
     key: string,
   ) {
-    return this.db.$transaction(
+    return dbTransaction(
+      this.db,
       async (tx) => {
         const scope = await this.access.project(actor, tenantId, projectId, {
           tx,

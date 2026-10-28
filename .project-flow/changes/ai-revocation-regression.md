@@ -2,7 +2,7 @@
 
 ## 目标与边界
 
-关联B-01/05/07/09/10、AC-093/097，验证已自测的AI与需求删除/组织停用/成员移除在真实HTTP和MySQL下组合执行。仅替换外部模型Provider为可控暂停桩；不改工作项/Workspace业务规则。
+关联REQ-005/006/011、B-01/05/07/09/10、AC-093/097，验证已自测的AI与需求删除/组织停用/成员移除在真实HTTP和MySQL下组合执行。仅替换外部模型Provider为可控暂停桩；不改工作项/Workspace业务规则。
 
 ## 行为与验收
 
@@ -18,4 +18,4 @@
 
 ## 验证结果
 
-进行中。
+定向真实Fastify/MySQL三场景3/3通过，JSON报告success=true、failedSuites=0，场景时间合计16.77s；TypeScript、目标ESLint与Prettier通过。原始结果见[evidence](../evidence/ai-revocation-regression-results.json)，边界/断言及文件hash见[validation](../evidence/ai-revocation-regression-validation.json)。初轮仅afterAll遗漏平台操作tenantId=null审计的actor外键，已修为自身tenant/actor范围清理并清除该次专属fixture后复跑通过。业务实现没有修改；此结果独立于已启动的根总suite统计，不合并冒充其覆盖。

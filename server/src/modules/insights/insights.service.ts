@@ -8,6 +8,8 @@ import { runHeavyQuery } from '../../common/utils/query-budget.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
+import { projectHoursSql, mapProjectTimeFacts } from '../timesheets/project-time-facts.js';
+import type { ProjectTimeRange } from '../timesheets/project-time-facts.js';
 import { taskHourTotalsSql } from '../timesheets/timesheet-queries.js';
 import { riskItemSchema, riskTypes, riskTypeSchema } from './dto/insights.dto.js';
 import type { RiskQuery, DashboardQuery } from './dto/insights.dto.js';
@@ -40,7 +42,6 @@ const rawRisk = z.object({
   actualHours: amount.nullable(),
   deviationHours: amount.nullable(),
 });
-const zero = () => new Prisma.Decimal(0);
 const day = (date: Date) => date.toISOString().slice(0, 10);
 @Injectable()
 export class InsightsService {
@@ -62,18 +63,49 @@ export class InsightsService {
       overtimeMultiplier: s.riskOvertimeMultiplier.toFixed(2),
     };
   }
-  private riskSql(tid: string, pid: string, s: Settings): Prisma.Sql {
+  private riskCandidatesSql(
+    tid: string,
+    pid: string,
+    s: Settings,
+    hours: Prisma.Sql = taskHourTotalsSql(tid, pid),
+    taskSource?: Prisma.Sql,
+  ): Prisma.Sql {
     const today = calendarDate(todayIn(s.timezone)),
       end = new Date(today);
     end.setUTCDate(end.getUTCDate() + s.riskDueSoonDays);
-    // Every branch has an explicit tenant/project predicate; numbers remain DECIMAL.
+    // taskSource is the already-scoped dashboard CTE, never a client input.
+    const taskTable = taskSource ? Prisma.sql`(${taskSource})` : Prisma.sql`tasks`;
+    const scope = taskSource
+      ? Prisma.sql`1=1`
+      : Prisma.sql`t.tenant_id=${tid} AND t.project_id=${pid}`;
+    const overtime = taskSource
+      ? Prisma.sql`SELECT 'overtime',t.id,NULL,NULL,t.estimate_hours,t.actual,t.actual-t.estimate_hours FROM ${taskTable} t WHERE ${scope} AND t.status IN ('todo','in_progress','blocked') AND t.estimate_hours>0 AND t.actual>t.estimate_hours*${s.riskOvertimeMultiplier}`
+      : Prisma.sql`SELECT 'overtime',t.id,NULL,NULL,t.estimate_hours,h.actual,h.actual-t.estimate_hours FROM tasks t FORCE INDEX (idx_tasks_project_status) INNER JOIN (${hours}) h ON h.task_id=t.id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN ('todo','in_progress','blocked') AND t.estimate_hours>0 AND h.actual>t.estimate_hours*${s.riskOvertimeMultiplier}`;
+    const overload = Prisma.sql`SELECT 'overload',t.assignee_id,COUNT(*),SUM(CASE WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 1 ELSE 0 END),SUM(COALESCE(t.estimate_hours,0)),NULL,NULL FROM ${taskTable} t WHERE ${scope} AND t.assignee_id IS NOT NULL AND t.status IN ('todo','in_progress','blocked') GROUP BY t.assignee_id HAVING COUNT(*)>${s.riskOverloadTaskCount} OR SUM(COALESCE(t.estimate_hours,0))>${s.riskOverloadHours}`;
+    const completion = Prisma.sql`SELECT SUM(t.status='done')/NULLIF(SUM(t.status<>'cancelled'),0) FROM ${taskTable} t WHERE ${scope}`;
     return Prisma.sql`
-   SELECT 'overdue' AS type,t.id AS subjectId,t.title,'task' AS subjectType,t.assignee_id AS assigneeId,u.display_name AS displayName,t.due_date AS dueDate,NULL AS blockedReason,NULL AS taskCount,NULL AS unestimatedTaskCount,t.estimate_hours AS estimateHours,NULL AS actualHours,NULL AS deviationHours FROM tasks t LEFT JOIN users u ON u.id=t.assignee_id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN ('todo','in_progress','blocked') AND t.due_date<${today}
-   UNION ALL SELECT 'blocked',t.id,t.title,'task',t.assignee_id,u.display_name,t.due_date,LEFT(t.blocked_reason,500),NULL,NULL,t.estimate_hours,NULL,NULL FROM tasks t LEFT JOIN users u ON u.id=t.assignee_id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status='blocked'
-   UNION ALL SELECT 'overload',t.assignee_id,MAX(u.display_name),'user',t.assignee_id,MAX(u.display_name),NULL,NULL,COUNT(*),SUM(CASE WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 1 ELSE 0 END),SUM(COALESCE(t.estimate_hours,0)),NULL,NULL FROM tasks t INNER JOIN users u ON u.id=t.assignee_id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN ('todo','in_progress','blocked') GROUP BY t.assignee_id HAVING COUNT(*)>${s.riskOverloadTaskCount} OR SUM(COALESCE(t.estimate_hours,0))>${s.riskOverloadHours}
-   UNION ALL SELECT 'requirement_without_tasks',r.id,r.title,'requirement',r.assignee_id,u.display_name,NULL,NULL,NULL,NULL,NULL,NULL,NULL FROM requirements r LEFT JOIN users u ON u.id=r.assignee_id WHERE r.tenant_id=${tid} AND r.project_id=${pid} AND r.status='confirmed' AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.requirement_id=r.id AND t.status<>'cancelled')
-   UNION ALL SELECT 'project_due',p.id,p.name,'project',NULL,NULL,p.end_date,NULL,NULL,NULL,NULL,NULL,NULL FROM projects p WHERE p.tenant_id=${tid} AND p.id=${pid} AND p.end_date>=${today} AND p.end_date<=${end} AND COALESCE((SELECT SUM(t.status='done')/NULLIF(SUM(t.status<>'cancelled'),0) FROM tasks t WHERE t.tenant_id=${tid} AND t.project_id=${pid}),0)<${s.riskCompletionThreshold}
-   UNION ALL SELECT 'overtime',t.id,t.title,'task',t.assignee_id,u.display_name,t.due_date,NULL,NULL,NULL,t.estimate_hours,h.actual,h.actual-t.estimate_hours FROM tasks t INNER JOIN (${taskHourTotalsSql(tid, pid)}) h ON h.task_id=t.id LEFT JOIN users u ON u.id=t.assignee_id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN ('todo','in_progress','blocked') AND t.estimate_hours>0 AND h.actual>t.estimate_hours*${s.riskOvertimeMultiplier}`;
+      SELECT 'overdue' AS type,t.id AS subjectId,NULL AS taskCount,NULL AS unestimatedTaskCount,NULL AS estimateHours,NULL AS actualHours,NULL AS deviationHours FROM ${taskTable} t WHERE ${scope} AND t.status IN ('todo','in_progress','blocked') AND t.due_date<${today}
+      UNION ALL SELECT 'blocked',t.id,NULL,NULL,NULL,NULL,NULL FROM ${taskTable} t WHERE ${scope} AND t.status='blocked'
+      UNION ALL ${overload}
+      UNION ALL SELECT 'requirement_without_tasks',r.id,NULL,NULL,NULL,NULL,NULL FROM requirements r WHERE r.tenant_id=${tid} AND r.project_id=${pid} AND r.status='confirmed' AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.requirement_id=r.id AND t.status<>'cancelled')
+      UNION ALL SELECT 'project_due',p.id,NULL,NULL,NULL,NULL,NULL FROM projects p WHERE p.tenant_id=${tid} AND p.id=${pid} AND p.end_date>=${today} AND p.end_date<=${end} AND COALESCE((${completion}),0)<${s.riskCompletionThreshold}
+      UNION ALL ${overtime}`;
+  }
+  private riskDetailsSql(tid: string, pid: string, candidates: Prisma.Sql): Prisma.Sql {
+    return Prisma.sql`SELECT c.type,c.subjectId,COALESCE(t.title,r.title,subject_user.display_name,p.name) AS title,
+      CASE WHEN c.type='overload' THEN 'user' WHEN c.type='project_due' THEN 'project' WHEN c.type='requirement_without_tasks' THEN 'requirement' ELSE 'task' END AS subjectType,
+      COALESCE(t.assignee_id,r.assignee_id,CASE WHEN c.type='overload' THEN c.subjectId ELSE NULL END) AS assigneeId,assignee.display_name AS displayName,
+      COALESCE(t.due_date,p.end_date) AS dueDate,CASE WHEN c.type='blocked' THEN LEFT(t.blocked_reason,500) ELSE NULL END AS blockedReason,
+      c.taskCount,c.unestimatedTaskCount,COALESCE(c.estimateHours,t.estimate_hours) AS estimateHours,c.actualHours,c.deviationHours
+      FROM (${candidates}) c
+      LEFT JOIN tasks t ON c.type IN ('overdue','blocked','overtime') AND t.id=c.subjectId AND t.tenant_id=${tid} AND t.project_id=${pid}
+      LEFT JOIN requirements r ON c.type='requirement_without_tasks' AND r.id=c.subjectId AND r.tenant_id=${tid} AND r.project_id=${pid}
+      LEFT JOIN projects p ON c.type='project_due' AND p.id=c.subjectId AND p.tenant_id=${tid}
+      LEFT JOIN users subject_user ON c.type='overload' AND subject_user.id=c.subjectId
+      LEFT JOIN users assignee ON assignee.id=COALESCE(t.assignee_id,r.assignee_id,CASE WHEN c.type='overload' THEN c.subjectId ELSE NULL END)`;
+  }
+  private riskSql(tid: string, pid: string, s: Settings): Prisma.Sql {
+    return this.riskDetailsSql(tid, pid, this.riskCandidatesSql(tid, pid, s));
   }
   private async risksIn(
     tx: Prisma.TransactionClient,
@@ -86,7 +118,7 @@ export class InsightsService {
     const counts = Object.fromEntries(riskTypes.map((type) => [type, 0]));
     if (archived)
       return { items: [], total: 0, counts, pageInfo: { hasMore: false, nextCursor: null } };
-    const source = this.riskSql(tid, pid, s),
+    const source = this.riskCandidatesSql(tid, pid, s),
       where = query.type ? Prisma.sql`type=${query.type}` : Prisma.sql`1=1`;
     const binding = requestHash({ tenantId: tid, projectId: pid, type: query.type ?? null });
     let cursor: { type: string; id: string } | null = null;
@@ -101,17 +133,22 @@ export class InsightsService {
         throw new BusinessError(400, 'FIELD_VALIDATION', 'Invalid risk cursor.');
       }
     }
-    const rows = z
-      .array(rawRisk)
-      .parse(
-        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (${source}) r WHERE ${where} ${cursor ? Prisma.sql`AND (type>${cursor.type} OR (type=${cursor.type} AND subjectId>${cursor.id}))` : Prisma.empty} ORDER BY type,subjectId LIMIT ${query.limit + 1}`,
-      );
-    const grouped = z
-      .array(z.object({ type: riskTypeSchema, n }))
-      .parse(
-        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ type,COUNT(*) AS n FROM (${source}) r GROUP BY type`,
-      );
-    for (const row of grouped) counts[row.type] = row.n;
+    const countRow = z.object({ rowKind: z.literal('count'), type: riskTypeSchema, n });
+    const itemRow = rawRisk.extend({ rowKind: z.literal('item') });
+    const result = z.array(z.discriminatedUnion('rowKind', [countRow, itemRow])).parse(
+      await tx.$queryRaw`
+      WITH risk_candidates AS (${source}), selected AS (SELECT * FROM risk_candidates WHERE ${where} ${cursor ? Prisma.sql`AND (type>${cursor.type} OR (type=${cursor.type} AND subjectId>${cursor.id}))` : Prisma.empty} ORDER BY type,subjectId LIMIT ${query.limit + 1})
+      SELECT /*+ MAX_EXECUTION_TIME(2000) */ 'count' AS rowKind,type,COUNT(*) AS n,
+        NULL AS subjectId,NULL AS title,NULL AS subjectType,NULL AS assigneeId,NULL AS displayName,NULL AS dueDate,NULL AS blockedReason,NULL AS taskCount,NULL AS unestimatedTaskCount,NULL AS estimateHours,NULL AS actualHours,NULL AS deviationHours
+      FROM risk_candidates GROUP BY type
+      UNION ALL
+      SELECT 'item',type,NULL,subjectId,title,subjectType,assigneeId,displayName,dueDate,blockedReason,taskCount,unestimatedTaskCount,estimateHours,actualHours,deviationHours
+      FROM (${this.riskDetailsSql(tid, pid, Prisma.sql`SELECT * FROM selected`)}) page`,
+    );
+    for (const row of result) if (row.rowKind === 'count') counts[row.type] = row.n;
+    const rows = result
+      .filter((row): row is z.infer<typeof itemRow> => row.rowKind === 'item')
+      .sort((a, b) => a.type.localeCompare(b.type) || a.subjectId.localeCompare(b.subjectId));
     const visible = rows.slice(0, query.limit),
       hasMore = rows.length > query.limit,
       last = visible.at(-1);
@@ -237,17 +274,138 @@ export class InsightsService {
       )),
     };
   }
+  private async dashboardTimeAndRisks(
+    tx: Prisma.TransactionClient,
+    tid: string,
+    pid: string,
+    settings: Settings,
+    range: ProjectTimeRange,
+    archived: boolean,
+    query: DashboardQuery,
+  ) {
+    const counts = Object.fromEntries(riskTypes.map((type) => [type, 0]));
+    // Reuse one transaction-local projection; title/body/name are fetched only for the page.
+    const taskSource = Prisma.sql`SELECT /*+ NO_MERGE(tf) */ * FROM task_facts tf`;
+    const candidates = archived
+      ? Prisma.sql`SELECT 'blocked' AS type,'' AS subjectId,NULL AS taskCount,NULL AS unestimatedTaskCount,NULL AS estimateHours,NULL AS actualHours,NULL AS deviationHours WHERE FALSE`
+      : this.riskCandidatesSql(tid, pid, settings, Prisma.empty, taskSource);
+    const rows = z
+      .array(
+        z.object({
+          kind: z.enum(['time', 'risk-count', 'risk', 'status', 'load', 'load-count']),
+          payload: z.unknown(),
+        }),
+      )
+      .parse(
+        await tx.$queryRaw`
+      WITH project_hours AS (${projectHoursSql(tid, pid, range)}),
+      task_facts AS (
+        SELECT t.id,t.status,t.assignee_id,t.due_date,t.estimate_hours,COALESCE(h.actual,0) AS actual,
+          COALESCE(h.intervalHours,0) AS intervalHours,COALESCE(h.intervalRecords,0) AS intervalRecords
+        FROM tasks t LEFT JOIN project_hours h ON h.task_id=t.id
+        WHERE t.tenant_id=${tid} AND t.project_id=${pid}
+      ),time_facts AS (
+        SELECT CASE WHEN t.status='cancelled' THEN 'cancelled' WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 'unestimated' ELSE 'active' END AS bucket,
+          COUNT(*) AS taskCount,COALESCE(SUM(CASE WHEN t.estimate_hours>0 THEN t.estimate_hours ELSE 0 END),0) AS estimate,
+          SUM(t.actual) AS actual,COALESCE(SUM(CASE WHEN t.estimate_hours>0 THEN t.actual-t.estimate_hours ELSE 0 END),0) AS deviation,
+          SUM(t.intervalHours) AS intervalHours,SUM(t.intervalRecords>0) AS intervalGroups
+        FROM (${taskSource}) t GROUP BY bucket
+        UNION ALL SELECT 'nonTask',0,0,0,0,intervalHours,intervalRecords>0 FROM project_hours WHERE task_id IS NULL
+      ),load_facts AS (
+        SELECT t.assignee_id AS userId,COUNT(*) AS taskCount,SUM(t.estimate_hours IS NULL OR t.estimate_hours<=0) AS unestimatedTaskCount,COALESCE(SUM(t.estimate_hours),0) AS estimateHours
+        FROM (${taskSource}) t WHERE t.status IN ('todo','in_progress','blocked') GROUP BY t.assignee_id
+      ),selected_load AS (SELECT * FROM load_facts ORDER BY userId LIMIT ${query.loadLimit} OFFSET ${query.loadOffset}),
+      risk_candidates AS (${candidates}),selected AS (SELECT * FROM risk_candidates ORDER BY type,subjectId LIMIT 5)
+      SELECT /*+ MAX_EXECUTION_TIME(2000) */ 'time' AS kind,JSON_OBJECT('bucket',bucket,'taskCount',taskCount,'estimate',CAST(estimate AS CHAR),'actual',CAST(actual AS CHAR),'deviation',CAST(deviation AS CHAR),'intervalHours',CAST(intervalHours AS CHAR),'intervalGroups',intervalGroups) AS payload FROM time_facts
+      UNION ALL SELECT 'status',JSON_OBJECT('status',t.status,'count',COUNT(*)) FROM (${taskSource}) t GROUP BY t.status
+      UNION ALL SELECT 'load-count',JSON_OBJECT('n',COUNT(*)) FROM load_facts
+      UNION ALL SELECT 'load',JSON_OBJECT('userId',l.userId,'displayName',u.display_name,'taskCount',l.taskCount,'unestimatedTaskCount',l.unestimatedTaskCount,'estimateHours',CAST(l.estimateHours AS CHAR)) FROM selected_load l LEFT JOIN users u ON u.id=l.userId
+      UNION ALL SELECT 'risk-count',JSON_OBJECT('type',type,'n',COUNT(*)) FROM risk_candidates GROUP BY type
+      UNION ALL SELECT 'risk',JSON_OBJECT('type',type,'subjectId',subjectId,'title',title,'subjectType',subjectType,'assigneeId',assigneeId,'displayName',displayName,'dueDate',DATE_FORMAT(dueDate,'%Y-%m-%d'),'blockedReason',blockedReason,'taskCount',taskCount,'unestimatedTaskCount',unestimatedTaskCount,'estimateHours',CAST(estimateHours AS CHAR),'actualHours',CAST(actualHours AS CHAR),'deviationHours',CAST(deviationHours AS CHAR)) FROM (${this.riskDetailsSql(tid, pid, Prisma.sql`SELECT * FROM selected`)}) page`,
+      );
+    const payload = (value: unknown): unknown =>
+      typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
+    for (const row of rows.filter((row) => row.kind === 'risk-count')) {
+      const parsed = z.object({ type: riskTypeSchema, n }).parse(payload(row.payload));
+      counts[parsed.type] = parsed.n;
+    }
+    const riskRows = rows
+      .filter((row) => row.kind === 'risk')
+      .map((row) => {
+        const parsed = rawRisk
+          .omit({ dueDate: true })
+          .extend({ dueDate: z.string().nullable() })
+          .parse(payload(row.payload));
+        return { ...parsed, dueDate: parsed.dueDate ? calendarDate(parsed.dueDate) : null };
+      })
+      .sort((a, b) => a.type.localeCompare(b.type) || a.subjectId.localeCompare(b.subjectId));
+    return {
+      statusRows: rows
+        .filter((row) => row.kind === 'status')
+        .map((row) => z.object({ status: z.string(), count: n }).parse(payload(row.payload))),
+      loadRows: rows
+        .filter((row) => row.kind === 'load')
+        .map((row) =>
+          z
+            .object({
+              userId: z.string().nullable(),
+              displayName: z.string().nullable(),
+              taskCount: n,
+              unestimatedTaskCount: n,
+              estimateHours: amount,
+            })
+            .parse(payload(row.payload)),
+        )
+        .sort((a, b) => (a.userId ?? '').localeCompare(b.userId ?? '')),
+      totalLoad:
+        rows
+          .filter((row) => row.kind === 'load-count')
+          .map((row) => z.object({ n }).parse(payload(row.payload)))[0]?.n ?? 0,
+      timeFacts: mapProjectTimeFacts(
+        rows.filter((row) => row.kind === 'time').map((row) => payload(row.payload)),
+      ),
+      risk: {
+        counts,
+        total: Object.values(counts).reduce((a, b) => a + b, 0),
+        items: riskRows.map((row) =>
+          riskItemSchema.parse({
+            type: row.type,
+            subject: { id: row.subjectId, title: row.title, type: row.subjectType },
+            assignee: row.assigneeId
+              ? { id: row.assigneeId, displayName: row.displayName ?? '' }
+              : null,
+            dueDate: row.dueDate ? day(row.dueDate) : null,
+            blockedReason: row.blockedReason,
+            taskCount: row.taskCount,
+            unestimatedTaskCount: row.unestimatedTaskCount,
+            estimateHours: row.estimateHours?.toFixed(2) ?? null,
+            actualHours: row.actualHours?.toFixed(2) ?? null,
+            deviationHours: row.deviationHours?.toFixed(2) ?? null,
+          }),
+        ),
+      },
+    };
+  }
   async dashboard(actor: Actor, tid: string, pid: string, query: DashboardQuery) {
-    await this.access.project(actor, tid, pid);
     return runHeavyQuery(tid, () =>
       this.db.$transaction(async (tx) => {
         const scope = await this.access.project(actor, tid, pid, { tx }),
           s = await this.settings(tx, tid),
           dataAsOf = new Date().toISOString();
-        const statusRows = z
-          .array(z.object({ status: z.string(), count: n }))
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ status,COUNT(*) AS count FROM tasks WHERE tenant_id=${tid} AND project_id=${pid} GROUP BY status`,
+        const today = calendarDate(todayIn(s.timezone)),
+          monday = new Date(today);
+        monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+        const sunday = new Date(monday);
+        sunday.setUTCDate(sunday.getUTCDate() + 6);
+        const { timeFacts, risk, statusRows, loadRows, totalLoad } =
+          await this.dashboardTimeAndRisks(
+            tx,
+            tid,
+            pid,
+            s,
+            { startDate: day(monday), endDate: day(sunday) },
+            scope.project.status === 'archived',
+            query,
           );
         const statusDistribution = Object.fromEntries(
           ['todo', 'in_progress', 'blocked', 'done', 'cancelled'].map((status) => [status, 0]),
@@ -258,58 +416,6 @@ export class InsightsService {
           effective = statusRows
             .filter((row) => row.status !== 'cancelled')
             .reduce((a, b) => a + b.count, 0);
-        const loadRows = z
-          .array(
-            z.object({
-              userId: z.string().nullable(),
-              displayName: z.string().nullable(),
-              taskCount: n,
-              unestimatedTaskCount: n,
-              estimateHours: amount,
-            }),
-          )
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ t.assignee_id AS userId,MAX(u.display_name) AS displayName,COUNT(*) AS taskCount,SUM(CASE WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 1 ELSE 0 END) AS unestimatedTaskCount,COALESCE(SUM(t.estimate_hours),0) AS estimateHours FROM tasks t LEFT JOIN users u ON u.id=t.assignee_id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN ('todo','in_progress','blocked') GROUP BY t.assignee_id ORDER BY t.assignee_id LIMIT ${query.loadLimit} OFFSET ${query.loadOffset}`,
-          );
-        const totalLoad =
-          z
-            .array(z.object({ n }))
-            .parse(
-              await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM (SELECT assignee_id FROM tasks WHERE tenant_id=${tid} AND project_id=${pid} AND status IN ('todo','in_progress','blocked') GROUP BY assignee_id) x`,
-            )[0]?.n ?? 0;
-        const today = calendarDate(todayIn(s.timezone)),
-          monday = new Date(today);
-        monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
-        const sunday = new Date(monday);
-        sunday.setUTCDate(sunday.getUTCDate() + 6);
-        const [interval] = z
-          .array(z.object({ total: amount, task: amount, nonTask: amount, cancelled: amount }))
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COALESCE(SUM(e.hours),0) AS total,COALESCE(SUM(CASE WHEN e.task_id IS NOT NULL AND t.status<>'cancelled' THEN e.hours ELSE 0 END),0) AS task,COALESCE(SUM(CASE WHEN e.task_id IS NULL THEN e.hours ELSE 0 END),0) AS nonTask,COALESCE(SUM(CASE WHEN t.status='cancelled' THEN e.hours ELSE 0 END),0) AS cancelled FROM time_entries e LEFT JOIN tasks t ON t.id=e.task_id WHERE e.tenant_id=${tid} AND e.project_id=${pid} AND e.work_date>=${monday} AND e.work_date<=${sunday}`,
-          );
-        const cumulative = z
-          .array(
-            z.object({
-              bucket: z.string(),
-              taskCount: n,
-              estimate: amount,
-              actual: amount,
-              deviation: amount,
-            }),
-          )
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ CASE WHEN t.status='cancelled' THEN 'cancelled' WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 'unestimated' ELSE 'active' END AS bucket,COUNT(*) AS taskCount,COALESCE(SUM(t.estimate_hours),0) AS estimate,COALESCE(SUM(h.actual),0) AS actual,COALESCE(SUM(CASE WHEN t.estimate_hours>0 THEN COALESCE(h.actual,0)-t.estimate_hours ELSE 0 END),0) AS deviation FROM tasks t LEFT JOIN (${taskHourTotalsSql(tid, pid)}) h ON h.task_id=t.id WHERE t.tenant_id=${tid} AND t.project_id=${pid} GROUP BY bucket`,
-          );
-        const bucket = (name: string) => {
-          const row = cumulative.find((item) => item.bucket === name);
-          return {
-            taskCount: row?.taskCount ?? 0,
-            estimateHours: (row?.estimate ?? zero()).toFixed(2),
-            actualHours: (row?.actual ?? zero()).toFixed(2),
-            deviationHours: (row?.deviation ?? zero()).toFixed(2),
-            deviationApplicable: name !== 'unestimated' && (row?.estimate ?? zero()).gt(0),
-          };
-        };
         const recent = z
           .array(
             z.object({
@@ -321,16 +427,8 @@ export class InsightsService {
             }),
           )
           .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (SELECT 'task' AS type,id,title,status,updated_at AS updatedAt FROM tasks WHERE tenant_id=${tid} AND project_id=${pid} UNION ALL SELECT 'requirement',id,title,status,updated_at FROM requirements WHERE tenant_id=${tid} AND project_id=${pid}) r ORDER BY updatedAt DESC,id DESC LIMIT 10`,
+            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM ((SELECT 'task' AS type,id,title,status,updated_at AS updatedAt FROM tasks WHERE tenant_id=${tid} AND project_id=${pid} ORDER BY updated_at DESC,id DESC LIMIT 10) UNION ALL (SELECT 'requirement',id,title,status,updated_at FROM requirements WHERE tenant_id=${tid} AND project_id=${pid} ORDER BY updated_at DESC,id DESC LIMIT 10)) r ORDER BY updatedAt DESC,id DESC LIMIT 10`,
           );
-        const risk = await this.risksIn(
-          tx,
-          tid,
-          pid,
-          s,
-          { limit: 5 },
-          scope.project.status === 'archived',
-        );
         return {
           projectId: pid,
           dataAsOf,
@@ -351,15 +449,15 @@ export class InsightsService {
           },
           time: {
             dateRange: { startDate: day(monday), endDate: day(sunday) },
-            totalHours: (interval?.total ?? zero()).toFixed(2),
-            taskHours: (interval?.task ?? zero()).toFixed(2),
-            nonTaskHours: (interval?.nonTask ?? zero()).toFixed(2),
-            cancelledTaskHours: (interval?.cancelled ?? zero()).toFixed(2),
+            totalHours: timeFacts.interval.totalHours,
+            taskHours: timeFacts.interval.taskHours,
+            nonTaskHours: timeFacts.interval.nonTaskHours,
+            cancelledTaskHours: timeFacts.interval.cancelledTaskHours,
             cumulative: {
               label: '整个任务累计' as const,
-              active: bucket('active'),
-              cancelled: bucket('cancelled'),
-              unestimated: bucket('unestimated'),
+              active: timeFacts.cumulative.active,
+              cancelled: timeFacts.cumulative.cancelled,
+              unestimated: timeFacts.cumulative.unestimated,
             },
           },
           recent: recent.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() })),

@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
+import { PrismaClient } from '@prisma/client';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { JwtService } from '@nestjs/jwt';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { Readable } from 'node:stream';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/bootstrap/setup-app.js';
 import { BusinessError } from '../src/common/errors/business-error.js';
@@ -23,6 +23,7 @@ import type { AttachmentDocument } from '../src/modules/attachments/attachment-d
 import { JobsService } from '../src/modules/jobs/jobs.service.js';
 import { ProjectsService } from '../src/modules/projects/projects.service.js';
 import { testDatabase } from './support/database.js';
+import { FakeStorage } from './support/fake-storage.js';
 
 // Small, uncompressed ZIP fixtures with real central-directory metadata (not a mocked parser).
 function zip(entries: Record<string, string>) {
@@ -113,39 +114,7 @@ function cfb(ext: 'doc' | 'xls' | 'ppt') {
   return file;
 }
 
-class Cloud extends StorageProvider {
-  enabled = true;
-  failDelete = false;
-  failUpload = false;
-  failRead = false;
-  pause: Promise<void> | undefined;
-  started: ((key: string) => void) | undefined;
-  objects = new Map<string, Buffer>();
-  deletes: string[] = [];
-  configured() {
-    return this.enabled;
-  }
-  async upload(key: string, path: string, _mime: string, _signal: AbortSignal) {
-    this.started?.(key);
-    await this.pause;
-    if (this.failUpload) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
-    this.objects.set(key, await readFile(path));
-  }
-  read(key: string, _signal: AbortSignal): Promise<Readable> {
-    const value = this.objects.get(key);
-    if (!value) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
-    const stream = Readable.from([value]);
-    if (this.failRead) queueMicrotask(() => stream.destroy(new Error('Upstream read failed')));
-    return Promise.resolve(stream);
-  }
-  async delete(key: string, _signal: AbortSignal) {
-    await Promise.resolve();
-    this.deletes.push(key);
-    if (this.failDelete) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
-    this.objects.delete(key);
-  }
-}
-const cloud = new Cloud();
+const cloud = new FakeStorage();
 const db = testDatabase();
 const users: string[] = [];
 const projects: string[] = [];
@@ -398,6 +367,181 @@ afterAll(async () => {
 });
 
 describe('attachments real Fastify/MySQL with only storage replaced', () => {
+  it('saves 100 existing references within the 5s transaction budget without changing first activation or existing reference IDs', async () => {
+    const pid = await project(),
+      doc = await document(pid),
+      other = await document(pid),
+      ids = Array.from({ length: 100 }, () => newId()),
+      activatedAt = new Date('2025-01-01T00:00:00Z');
+    await db.attachments.createMany({
+      data: ids.map((id) => ({
+        id,
+        tenantId,
+        projectId: pid,
+        uploaderId: uploader,
+        storageKey: 'bulk-existing/' + id,
+        originalName: 'pixel.png',
+        mimeType: 'image/png',
+        sizeBytes: 68,
+        status: 'active',
+        uploadCompletedAt: activatedAt,
+        activatedAt,
+      })),
+    });
+    await db.attachmentReferences.createMany({
+      data: ids.map((attachmentId) => ({ id: newId(), ...doc, attachmentId, createdBy: uploader })),
+    });
+    const before = await db.attachments.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, activatedAt: true, updatedAt: true },
+        orderBy: { id: 'asc' },
+      }),
+      refs = await db.attachmentReferences.findMany({
+        where: doc,
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      });
+    let statements = 0;
+    const testUrl = process.env.TEST_DATABASE_URL;
+    if (!testUrl) throw new Error('Missing validated test database URL');
+    const traced = new PrismaClient({
+      datasourceUrl: testUrl,
+      log: [{ level: 'query', emit: 'event' }],
+    });
+    traced.$on('query', () => statements++);
+    const started = Date.now();
+    try {
+      await traced.$transaction(
+        async (tx) => {
+          await app.get(AccessService).project(actor(), tenantId, pid, { tx, write: true });
+          await tx.$queryRaw`SELECT id FROM requirements WHERE id=${doc.documentId} FOR UPDATE`;
+          await app
+            .get(AttachmentsService)
+            .syncReferences(tx, actor(), doc, { mountIds: ids, markdown: '' });
+          await tx.requirements.update({
+            where: { id: doc.documentId },
+            data: { version: { increment: 1 } },
+          });
+        },
+        { timeout: 5000, maxWait: 5000 },
+      );
+    } finally {
+      await traced.$disconnect();
+    }
+    const elapsedMs = Date.now() - started;
+    expect(statements).toBeLessThanOrEqual(25);
+    expect(elapsedMs).toBeLessThan(5000);
+    expect(
+      await db.attachments.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, activatedAt: true, updatedAt: true },
+        orderBy: { id: 'asc' },
+      }),
+    ).toEqual(before);
+    expect(
+      await db.attachmentReferences.findMany({
+        where: doc,
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      }),
+    ).toEqual(refs);
+    const first = ids[0];
+    if (!first) throw new Error('Missing file fixture');
+    await db.attachmentReferences.create({
+      data: { id: newId(), ...other, attachmentId: first, createdBy: uploader },
+    });
+    await save(doc, []);
+    expect(await db.attachments.count({ where: { id: { in: ids }, status: 'deleted' } })).toBe(99);
+    expect((await db.attachments.findUniqueOrThrow({ where: { id: first } })).status).toBe(
+      'active',
+    );
+    expect(
+      await db.jobs.count({
+        where: { dedupeKey: { in: ids.map((id) => 'attachment.delete.' + id) } },
+      }),
+    ).toBe(99);
+    process.stdout.write(
+      JSON.stringify({
+        case: '100 active references',
+        sqlOperations: statements,
+        elapsedMs,
+      }) + '\n',
+    );
+  });
+  it('activates 100 completed temporary files in one transaction and atomically refuses an expired batch', async () => {
+    const pid = await project(),
+      doc = await document(pid),
+      ids = Array.from({ length: 100 }, () => newId());
+    await db.attachments.createMany({
+      data: ids.map((id) => ({
+        id,
+        tenantId,
+        projectId: pid,
+        uploaderId: uploader,
+        storageKey: 'bulk-temp/' + id,
+        originalName: 'pixel.png',
+        mimeType: 'image/png',
+        sizeBytes: 68,
+        uploadCompletedAt: new Date(),
+        expiresAt: new Date(Date.now() + 86400000),
+      })),
+    });
+    const started = Date.now();
+    await db.$transaction(
+      (tx) =>
+        app
+          .get(AttachmentsService)
+          .syncReferences(tx, actor(), doc, { mountIds: ids, markdown: '' }),
+      { timeout: 5000, maxWait: 5000 },
+    );
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(
+      await db.attachments.count({
+        where: { id: { in: ids }, status: 'active', activatedAt: { not: null }, expiresAt: null },
+      }),
+    ).toBe(100);
+    expect(await db.attachmentReferences.count({ where: { documentId: doc.documentId } })).toBe(
+      100,
+    );
+    const expired = newId(),
+      other = await document(pid);
+    await db.attachments.create({
+      data: {
+        id: expired,
+        tenantId,
+        projectId: pid,
+        uploaderId: uploader,
+        storageKey: 'bulk-expired/' + expired,
+        originalName: 'pixel.png',
+        mimeType: 'image/png',
+        sizeBytes: 68,
+        uploadCompletedAt: new Date(),
+        expiresAt: new Date(Date.now() - 1),
+      },
+    });
+    await expect(save(other, [...ids.slice(0, 99), expired])).rejects.toBeInstanceOf(BusinessError);
+    expect(await db.attachmentReferences.count({ where: { documentId: other.documentId } })).toBe(
+      0,
+    );
+    expect(
+      (await db.requirements.findUniqueOrThrow({ where: { id: other.documentId } })).version,
+    ).toBe(0);
+  });
+  it('serializes temp binding against deletion without reviving a deleted file', async () => {
+    const pid = await project(),
+      doc = await document(pid),
+      file = await attachment(pid);
+    const outcomes = await Promise.allSettled([
+      save(doc, [file.id]),
+      app.get(AttachmentsService).delete(actor(), tenantId, pid, file.id),
+    ]);
+    expect(outcomes.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const row = await db.attachments.findUniqueOrThrow({ where: { id: file.id } }),
+      count = await db.attachmentReferences.count({ where: { attachmentId: file.id } });
+    expect(row.status === 'active' ? count === 1 : row.status === 'deleted' && count === 0).toBe(
+      true,
+    );
+  });
   it('contains an upstream read failure during final scope checking without an unhandled error or leaked slot', async () => {
     const pid = await project(),
       file = await attachment(pid);

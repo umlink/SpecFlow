@@ -403,7 +403,7 @@ FULLTEXT：`ft_req_text(title,description_md)` with ngram；查询必须带 tena
 | created_at / updated_at | DATETIME(3) | NOT NULL |
 
 索引：
-`idx_tasks_project_status(tenant_id,project_id,status)`、
+`idx_tasks_project_status(tenant_id,project_id,status,estimate_hours)`、
 `idx_tasks_project_iteration(tenant_id,project_id,iteration_id)`、
 `idx_tasks_assignee_status(tenant_id,assignee_id,status)`、
 `idx_tasks_project_due(tenant_id,project_id,due_date)`、
@@ -553,7 +553,9 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 `idx_te_project_date(tenant_id,project_id,work_date)`、
 `idx_te_user_date(tenant_id,user_id,work_date)`、
 `idx_te_task(tenant_id,task_id)`、
-`idx_te_project_user_date(tenant_id,project_id,user_id,work_date)`。
+`idx_te_project_user_date(tenant_id,project_id,user_id,work_date)`、
+`idx_te_project_task_hours(tenant_id,project_id,task_id,work_date,hours,created_at)`。
+容量实测后的覆盖索引见 [BE-24](changes/backend-capacity-baseline.md)：工时新增一条范围明确的覆盖索引，任务扩展既有状态索引末列，保留初始与中间迁移历史；未预建所有筛选组合。
 说明：未来日期拒绝；跨项目日上限由 `time_entry_daily_totals` 事务锁保证；归档项目拒绝补记。关联任务的新增/改关联先按固定顺序锁涉及任务行并重验存在与作用域，与任务删除共用任务锁；FK RESTRICT 不代替权限校验。
 
 ### 6.7 time_entry_daily_totals

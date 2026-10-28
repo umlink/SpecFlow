@@ -1,0 +1,114 @@
+{
+  "checkedAt": "2026-10-28T16:23:32.079Z",
+  "scope": "R06 pure database bounded retry and stable HTTP conflicts",
+  "policy": {
+    "maxRetries": 2,
+    "maxAttempts": 3,
+    "retry": ["Prisma P2034", "Prisma P2010 meta.code 1213 or 1205"],
+    "noRetry": [
+      "VERSION_CONFLICT",
+      "STATE_CONFLICT business error",
+      "FORBIDDEN",
+      "P2002",
+      "P2003",
+      "P2028",
+      "P2010 3024/1317/other",
+      "arbitrary object error shape"
+    ],
+    "freshTransactionAndCallbackEachAttempt": true,
+    "externalNetworkWrapped": false,
+    "projectReadArrayTransactionUnchanged": true,
+    "removeTransactionOptions": {
+      "maxWait": 200,
+      "timeout": 10000
+    }
+  },
+  "unit": {
+    "success": true,
+    "passed": 17,
+    "failed": 0,
+    "evidence": "db-transaction-unit-results.json",
+    "kind": "fault injection only; no database"
+  },
+  "integration": {
+    "success": true,
+    "passed": 28,
+    "failed": 0,
+    "evidence": "db-transaction-regression-results.json",
+    "layers": [
+      {
+        "kind": "real MySQL deadlock",
+        "scenario": "Opposing FOR UPDATE rows cause InnoDB deadlock, both logical mutations succeed using 3 total tx attempts; both counters equal 2."
+      },
+      {
+        "kind": "real MySQL transaction + injected P2010 1205",
+        "scenario": "All 3 write attempts roll back; persisted row count 0."
+      },
+      {
+        "kind": "real Fastify/ProblemFilter + injected errors",
+        "count": 7,
+        "scenario": "1213/1205/P2034 ->409 STATE_CONFLICT, business version/permission and query timeout retain distinct codes; private engine text not leaked."
+      },
+      {
+        "kind": "existing real HTTP/MySQL regression",
+        "files": [
+          "projects.integration-spec.ts",
+          "comments.integration-spec.ts"
+        ],
+        "count": 19
+      }
+    ]
+  },
+  "checks": {
+    "targetEslint": "passed",
+    "prettier": "passed",
+    "diffCheck": "passed",
+    "globalTypecheck": "passed after attachment test owner repaired extended transaction type mismatch",
+    "globalEslint": "passed",
+    "productionBuild": "passed"
+  },
+  "limitations": [
+    "MySQL 8.0.30-cynos krflow_test only; no production MySQL8.4/multi-replica validation",
+    "Lock-wait timeout limit is fault injected, not a naturally observed engine timeout",
+    "No real external AI/storage calls",
+    "No claim of production natural deadlock rate or latency SLA"
+  ],
+  "files": [
+    {
+      "path": "server/src/common/utils/db-transaction.ts",
+      "sha256": "fe5aa54db606176a9d50150ce630d3b92ef634c2b6d1a4746479f2719343868a"
+    },
+    {
+      "path": "server/src/common/utils/db-transaction.spec.ts",
+      "sha256": "a14554307399745eef5ee8d728d1e8941daf23a93e5101b11c92d9cbdb6b925b"
+    },
+    {
+      "path": "server/src/modules/comments/comments.service.ts",
+      "sha256": "c8e8c96d5a0ab1ecdca4a4011bc9cb877022c8cd1132a7f203ea5e85718a6eaf"
+    },
+    {
+      "path": "server/src/modules/projects/projects.service.ts",
+      "sha256": "175c56a2354cb91765c6359267bbe0e33c51af646d92b92aa56cdb552eade1ab"
+    },
+    {
+      "path": "server/src/common/filters/problem.filter.ts",
+      "sha256": "bea29eaf921ccc36bae2b02ecd885b3da75ce1eea61e1c2cbfe5f2d87393d1e1"
+    },
+    {
+      "path": "server/test/db-transaction.integration-spec.ts",
+      "sha256": "ab72a6da7ed7481e7f8580b1e1eb179d525392f5b9f4c58c0a93a44dbdcb223d"
+    }
+  ],
+  "commands": {
+    "unit": "pnpm exec vitest run src/common/utils/db-transaction.spec.ts",
+    "integration": "pnpm exec vitest run --config vitest.config.integration.ts test/projects.integration-spec.ts test/comments.integration-spec.ts test/db-transaction.integration-spec.ts",
+    "quality": [
+      "pnpm lint",
+      "pnpm build",
+      "pnpm typecheck",
+      "targeted Prettier check",
+      "git diff --check"
+    ]
+  },
+  "typecheckRecheckedAt": "2026-10-28T16:43:01.302Z"
+}

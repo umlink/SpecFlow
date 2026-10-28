@@ -1,3 +1,4 @@
+import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { IterationCloseSnapshots } from '@prisma/client';
@@ -57,7 +58,8 @@ export class IterationExecutionService {
     private readonly iterations: IterationsService,
   ) {}
   private async row(tx: Tx, tenantId: string, projectId: string, id: string, exclusive = false) {
-    await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} ${exclusive ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`;
+    if (exclusive)
+      await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
     const row = await tx.iterations.findFirst({ where: { tenantId, projectId, id } });
     if (!row) throw new BusinessError(404, 'NOT_FOUND');
     return row;
@@ -90,7 +92,7 @@ export class IterationExecutionService {
     body: z.infer<typeof dto.executionCommand>,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
+    return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
@@ -136,13 +138,21 @@ export class IterationExecutionService {
   }
   async preview(actor: Actor, tenantId: string, projectId: string, id: string) {
     return runHeavyQuery(tenantId, () =>
-      this.db.$transaction(async (tx) => {
-        await this.access.project(actor, tenantId, projectId, { tx, manage: true, write: true });
-        const row = await this.row(tx, tenantId, projectId, id);
-        if (row.status !== 'active') throw new BusinessError(409, 'STATE_CONFLICT');
-        const context = await iterationContext(tx, tenantId, projectId, row, new Date());
-        return { version: row.version, summaryHash: context.summaryHash, summary: context.summary };
-      }),
+      this.db.$transaction(
+        async (tx) => {
+          const scope = await this.access.project(actor, tenantId, projectId, { tx, manage: true });
+          if (scope.project.status !== 'active') throw new BusinessError(409, 'PROJECT_ARCHIVED');
+          const row = await this.row(tx, tenantId, projectId, id);
+          if (row.status !== 'active') throw new BusinessError(409, 'STATE_CONFLICT');
+          const context = await iterationContext(tx, tenantId, projectId, row, new Date());
+          return {
+            version: row.version,
+            summaryHash: context.summaryHash,
+            summary: context.summary,
+          };
+        },
+        { maxWait: 200, timeout: 10000 },
+      ),
     );
   }
   async close(
@@ -154,7 +164,8 @@ export class IterationExecutionService {
     key: string,
   ) {
     return runHeavyQuery(tenantId, () =>
-      this.db.$transaction(
+      dbTransaction(
+        this.db,
         async (tx) => {
           await this.access.project(actor, tenantId, projectId, {
             tx,
@@ -204,6 +215,9 @@ export class IterationExecutionService {
               });
               const s = context.summary;
               await tx.iterationCloseSnapshots.create({
+                // Do not read the multi-megabyte JSON snapshot back after insertion.
+                // The response uses only the already allocated snapshot ID.
+                select: { id: true },
                 data: {
                   id: snapshotId,
                   tenantId,
@@ -262,7 +276,10 @@ export class IterationExecutionService {
             },
           );
         },
-        { maxWait: 200, timeout: 10000 },
+        // A measured 40k-task snapshot plus set-based carry-over exceeds the
+        // initial 10s bulk budget over the remote DB link. Keep this command
+        // bounded without weakening atomicity or ordinary transaction budgets.
+        { maxWait: 200, timeout: 30000 },
       ),
     );
   }
@@ -293,16 +310,23 @@ export class IterationExecutionService {
   async closeDetail(actor: Actor, tenantId: string, projectId: string, id: string, seq: number) {
     if (!Number.isSafeInteger(seq) || seq < 1 || seq > 4294967295)
       throw new BusinessError(400, 'FIELD_VALIDATION');
-    return this.db.$transaction(async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx });
-      await this.row(tx, tenantId, projectId, id);
-      const row = await tx.iterationCloseSnapshots.findFirst({
-        where: { tenantId, iterationId: id, closeSeq: seq },
-        select: { ...closeSelect, snapshotJson: true },
-      });
-      if (!row) throw new BusinessError(404, 'NOT_FOUND');
-      return { ...closeView(row), snapshot: dto.snapshotBody.parse(row.snapshotJson) };
-    });
+    return runHeavyQuery(tenantId, () =>
+      this.db.$transaction(
+        async (tx) => {
+          await this.access.project(actor, tenantId, projectId, { tx });
+          await this.row(tx, tenantId, projectId, id);
+          const row = await tx.iterationCloseSnapshots.findFirst({
+            where: { tenantId, iterationId: id, closeSeq: seq },
+            select: { ...closeSelect, snapshotJson: true },
+          });
+          if (!row) throw new BusinessError(404, 'NOT_FOUND');
+          return { ...closeView(row), snapshot: dto.snapshotBody.parse(row.snapshotJson) };
+        },
+        // This explicit full-snapshot read has the same measured bulk transfer
+        // cost as preview; both consume a heavy-query slot and remain bounded.
+        { maxWait: 200, timeout: 10000 },
+      ),
+    );
   }
   async burndown(
     actor: Actor,
@@ -316,17 +340,15 @@ export class IterationExecutionService {
         await this.access.project(actor, tenantId, projectId, { tx });
         const row = await this.row(tx, tenantId, projectId, id);
         if (query.closeSeq || row.status === 'completed') {
-          const snapshot = await tx.iterationCloseSnapshots.findFirst({
-            where: {
-              tenantId,
-              iterationId: id,
-              ...(query.closeSeq ? { closeSeq: query.closeSeq } : {}),
-            },
-            orderBy: { closeSeq: 'desc' },
-            select: { snapshotJson: true },
-          });
+          const [snapshot] = z.array(z.object({ burndown: dto.burndownResponse })).parse(
+            await tx.$queryRaw`
+              SELECT /*+ MAX_EXECUTION_TIME(2000) */ JSON_EXTRACT(snapshot_json,'$.burndown') AS burndown
+              FROM iteration_close_snapshots WHERE tenant_id=${tenantId} AND iteration_id=${id}
+              ${query.closeSeq ? Prisma.sql`AND close_seq=${query.closeSeq}` : Prisma.empty}
+              ORDER BY close_seq DESC LIMIT 1`,
+          );
           if (!snapshot) throw new BusinessError(404, 'NOT_FOUND');
-          return dto.snapshotBody.parse(snapshot.snapshotJson).burndown;
+          return snapshot.burndown;
         }
         const settings = await tx.tenantSettings.findUniqueOrThrow({
           where: { tenantId },

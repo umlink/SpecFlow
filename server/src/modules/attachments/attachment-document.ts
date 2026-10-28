@@ -77,15 +77,19 @@ export function requireDocumentEdit(
     throw new BusinessError(403, 'FORBIDDEN');
 }
 
-export async function hasLiveReference(
+export async function hasLiveReferences(
   tx: Prisma.TransactionClient,
   tenantId: string,
   projectId: string,
-  attachmentId: string,
+  attachmentIds: readonly string[],
 ) {
-  const rows = await tx.$queryRaw<unknown[]>`
-    SELECT r.id FROM attachment_references r
-    WHERE r.attachment_id=${attachmentId} AND r.tenant_id=${tenantId} AND r.project_id=${projectId}
+  if (!attachmentIds.length) return new Set<string>();
+  const rows = z.array(z.object({ id: z.string() })).parse(
+    await tx.$queryRaw`
+    SELECT /*+ MAX_EXECUTION_TIME(1500) */ a.id FROM attachments a FORCE INDEX(PRIMARY)
+    WHERE a.tenant_id=${tenantId} AND a.project_id=${projectId} AND a.id IN (${Prisma.join(attachmentIds)})
+    AND EXISTS(SELECT 1 FROM attachment_references r
+    WHERE r.attachment_id=a.id AND r.tenant_id=${tenantId} AND r.project_id=${projectId}
     AND (
       (r.document_type='requirement' AND EXISTS(SELECT 1 FROM requirements d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
       (r.document_type='task' AND EXISTS(SELECT 1 FROM tasks d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
@@ -94,6 +98,16 @@ export async function hasLiveReference(
         (d.document_type='requirement' AND EXISTS(SELECT 1 FROM requirements p WHERE p.id=d.document_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id)) OR
         (d.document_type='task' AND EXISTS(SELECT 1 FROM tasks p WHERE p.id=d.document_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id))
       )))
-    ) LIMIT 1 FOR SHARE`;
-  return rows.length > 0;
+    )) FOR SHARE`,
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
+export async function hasLiveReference(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  attachmentId: string,
+) {
+  return (await hasLiveReferences(tx, tenantId, projectId, [attachmentId])).size > 0;
 }

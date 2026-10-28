@@ -1,0 +1,115 @@
+{
+  "scope": "Single-tenant real Fastify/MySQL recheck; serial admitted requests; first-observed separated, not a controlled cold-cache or multi-replica SLA.",
+  "group": "aggregates",
+  "at": "2026-10-28T16:54:37.187Z",
+  "tenantId": "01a18315-1419-762f-822d-1ad7527f6277",
+  "projectId": "01a18315-1419-762f-822d-1ed56b0ebb9c",
+  "counts": {
+    "tasks": 200000,
+    "entries": 1000000
+  },
+  "compiledSha256": {
+    "modules/insights/workbench-search.service.js": "c730f3e4c0c49bf739caedca3a55ec9f7b22c503140204da3dca9e9903237d91",
+    "modules/insights/literal-search-query.js": "5e55c4ebed7dfa1141b89ec13106662bcaad4122bb6f9f0ab93ad7cf734e1fd9",
+    "modules/insights/insights.service.js": "ba309500f044db5835c9decb6f65ac3a03b79f14ab7ede11bf95266d295cd448",
+    "modules/timesheets/timesheets.service.js": "145b783799b7bcfb822c1fd4898c40758e7e4087d5e190b6f949c35704565363",
+    "modules/timesheets/timesheet-queries.js": "5290b520945c8ebafc86f7bf8c0263051bf4ff0a9b7ae77b0f3351a0ef125fc8",
+    "modules/timesheets/project-time-facts.js": "fb0a1bc6ac8c3f380fcfa77afb1713a41e77339993830b0063d4155acd61f100",
+    "modules/iterations/iteration-queries.js": "5aa2b0a0ab653f0673ab097d6f516c9cfd5827c920d915701604a8d3fa27e3e7",
+    "modules/iterations/iteration-execution.service.js": "077fd8515cb2cc684906a58b18df75730e3ae6c0c5b17ea46db6e4a198a0a837",
+    "modules/iterations/iterations.service.js": "8df4fbd6c884dd3de527cc9fa6a28623ba9f89661d0421228402df43931f65cf"
+  },
+  "memory": {
+    "rss": 415268864,
+    "heapTotal": 210698240,
+    "heapUsed": 81590464,
+    "external": 4695726,
+    "arrayBuffers": 550966
+  },
+  "resourceUsage": {
+    "userCPUTime": 1967188,
+    "systemCPUTime": 227551,
+    "maxRSS": 443552,
+    "sharedMemorySize": 0,
+    "unsharedDataSize": 0,
+    "unsharedStackSize": 0,
+    "minorPageFault": 36933,
+    "majorPageFault": 90,
+    "swappedOut": 0,
+    "fsRead": 0,
+    "fsWrite": 0,
+    "ipcSent": 170,
+    "ipcReceived": 197,
+    "signalsCount": 0,
+    "voluntaryContextSwitches": 7,
+    "involuntaryContextSwitches": 4828
+  },
+  "results": [
+    {
+      "name": "dashboard",
+      "targetMs": 1500,
+      "firstObserved": {
+        "ms": 2680.539,
+        "status": 200,
+        "bytes": 7578,
+        "errorCode": null
+      },
+      "samples": [
+        {
+          "ms": 2009.3949169999996,
+          "status": 200,
+          "bytes": 7578,
+          "errorCode": null
+        },
+        {
+          "ms": 1966.8597500000005,
+          "status": 200,
+          "bytes": 7578,
+          "errorCode": null
+        },
+        {
+          "ms": 2041.8906669999997,
+          "status": 200,
+          "bytes": 7578,
+          "errorCode": null
+        }
+      ],
+      "p95Ms": 2041.8906669999997,
+      "allSuccess": true,
+      "meetsObservedTarget": false
+    },
+    {
+      "name": "time-summary",
+      "targetMs": 1500,
+      "firstObserved": {
+        "ms": 1525.4995420000014,
+        "status": 200,
+        "bytes": 929,
+        "errorCode": null
+      },
+      "samples": [
+        {
+          "ms": 1432.9545419999995,
+          "status": 200,
+          "bytes": 929,
+          "errorCode": null
+        },
+        {
+          "ms": 1432.2102079999986,
+          "status": 200,
+          "bytes": 929,
+          "errorCode": null
+        },
+        {
+          "ms": 1473.5260830000007,
+          "status": 200,
+          "bytes": 929,
+          "errorCode": null
+        }
+      ],
+      "p95Ms": 1473.5260830000007,
+      "allSuccess": true,
+      "meetsObservedTarget": true
+    }
+  ]
+}

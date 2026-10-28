@@ -1,0 +1,9 @@
+{
+  "generatedAt": "2026-10-28T16:10:51.338Z",
+  "elapsedMs": 486.98299999999995,
+  "plan": [
+    {
+      "f0": "-> Sort: e.user_id  (actual time=136.513..136.514 rows=20 loops=1)\n    -> Table scan on <temporary>  (actual time=136.449..136.451 rows=20 loops=1)\n        -> Aggregate using temporary table  (actual time=136.448..136.448 rows=20 loops=1)\n            -> Nested loop inner join  (cost=20221.61 rows=402) (actual time=20.024..127.146 rows=13400 loops=1)\n                -> Table scan on selected  (cost=0.14..2.75 rows=20) (actual time=19.778..19.788 rows=20 loops=1)\n                    -> Materialize  (cost=19756.26..19758.87 rows=20) (actual time=19.776..19.776 rows=20 loops=1)\n                        -> Limit: 20 row(s)  (cost=19754.12 rows=20) (actual time=1.058..19.741 rows=20 loops=1)\n                            -> Group (no aggregates)  (cost=19754.12 rows=54880) (actual time=1.057..19.738 rows=20 loops=1)\n                                -> Filter: ((e.work_date >= DATE'2025-10-01') and (e.work_date <= DATE'2026-10-28'))  (cost=14266.15 rows=54880) (actual time=0.146..15.640 rows=13401 loops=1)\n                                    -> Covering index lookup on e using idx_te_project_user_date (tenant_id='01a18315-1419-762f-822d-1ad7527f6277', project_id='01a18315-1419-762f-822d-1ed56b0ebb9c')  (cost=14266.15 rows=494016) (actual time=0.144..13.985 rows=13401 loops=1)\n                -> Index lookup on e using idx_te_project_user_date (tenant_id='01a18315-1419-762f-822d-1ad7527f6277', project_id='01a18315-1419-762f-822d-1ed56b0ebb9c', user_id=selected.user_id), with index condition: ((e.work_date >= DATE'2025-10-01') and (e.work_date <= DATE'2026-10-28'))  (cost=5.04 rows=20) (actual time=0.180..5.329 rows=670 loops=20)\n"
+    }
+  ]
+}

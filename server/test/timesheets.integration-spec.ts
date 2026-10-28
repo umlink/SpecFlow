@@ -283,6 +283,68 @@ describe('timesheets real Fastify/MySQL', () => {
     ).toBe(204);
     expect(await daily(other, shift(-1))).toBe('0.00');
   });
+  it('does not replay deleted time-entry bodies from create or update keys', async () => {
+    const createKey = newId(),
+      updateKey = newId(),
+      body = { hours: '1.50', note: 'private deleted entry' };
+    const row = await create(member, p1, body, createKey),
+      patch = { version: 0, note: 'updated private note' };
+    expect(
+      (await request('PATCH', member, p1, '/time-entries/' + row.id, patch, updateKey)).statusCode,
+    ).toBe(200);
+    expect(
+      (await request('DELETE', member, p1, '/time-entries/' + row.id + '?version=1')).statusCode,
+    ).toBe(204);
+    const created = await request(
+      'POST',
+      member,
+      p1,
+      '/time-entries',
+      { workDate: today, ...body },
+      createKey,
+    );
+    const updated = await request('PATCH', member, p1, '/time-entries/' + row.id, patch, updateKey);
+    expect(created.statusCode).toBe(404);
+    expect(updated.statusCode).toBe(404);
+    expect(created.body + updated.body).not.toContain('private');
+  });
+  it('rechecks current manager and edit-window rights before replaying successful update bodies', async () => {
+    const project = await db.projects.findUniqueOrThrow({ where: { id: p1 } });
+    const assigned = await request('POST', owner, p1, '/leader-transfer', {
+      version: project.version,
+      targetUserId: member,
+    });
+    expect(assigned.statusCode, assigned.body).toBe(200);
+    const keyOther = newId(),
+      keyOld = newId(),
+      patch = { version: 0, note: 'manager-only saved content' };
+    const another = await create(member, p1, { userId: other }),
+      old = await create(member, p1, { workDate: shift(-30) });
+    expect(
+      (await request('PATCH', member, p1, '/time-entries/' + another.id, patch, keyOther))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await request('PATCH', member, p1, '/time-entries/' + old.id, patch, keyOld)).statusCode,
+    ).toBe(200);
+    const restored = await request('POST', owner, p1, '/leader-transfer', {
+      version: project.version + 1,
+      targetUserId: owner,
+    });
+    expect(restored.statusCode, restored.body).toBe(200);
+    const others = await request(
+        'PATCH',
+        member,
+        p1,
+        '/time-entries/' + another.id,
+        patch,
+        keyOther,
+      ),
+      historical = await request('PATCH', member, p1, '/time-entries/' + old.id, patch, keyOld);
+    expect(others.statusCode).toBe(403);
+    expect(historical.statusCode).toBe(403);
+    expect(others.body + historical.body).not.toContain('manager-only');
+  });
   it('enforces own records, inclusive editing window, future dates and current project access', async () => {
     expect(
       (await request('POST', member, p1, '/time-entries', { workDate: shift(-7), hours: '1.00' }))
@@ -457,6 +519,15 @@ describe('timesheets real Fastify/MySQL', () => {
     expect(summary.cumulative.unestimated.actualHours).toBe('1.00');
     expect(summary.cumulative.unestimated.deviationApplicable).toBe(false);
     expect(summary.reference.memberCount).toBe(1);
+    const grouped = summaryResponseSchema.parse(
+      (
+        await request('GET', owner, p1, '/time-summary?' + range(shift(-1)) + '&groupBy=user')
+      ).json<unknown>(),
+    );
+    expect(grouped.interval.groupCount).toBe(2);
+    expect(grouped.members).toHaveLength(2);
+    expect(grouped.reference.memberCount).toBe(3);
+
     expect((await request('GET', member, p1, query.replace(member, other))).statusCode).toBe(403);
     expect(
       (await request('GET', member, p1, '/time-summary?' + range() + '&groupBy=user')).statusCode,

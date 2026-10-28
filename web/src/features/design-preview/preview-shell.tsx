@@ -195,10 +195,11 @@ export function DesignPreview() {
         </div>
         <main className="pv-main" id="preview-main">
           <div className="pv-mobile-note">建议使用 1024px 以上桌面浏览器查看完整界面。</div>
-          {pageState !== 'default' ? (
+          {pageState !== 'default' && (
             <PageState state={pageState} onReset={() => setPageState('default')} />
-          ) : (
-            <>
+          )}
+          {pageState !== 'forbidden' && (
+            <div hidden={pageState !== 'default'}>
               {current.id === 'workbench' && (
                 <WorkbenchPage tasks={tasks} entries={entries} onOpenTask={openTask} />
               )}
@@ -209,7 +210,7 @@ export function DesignPreview() {
                 <TimePage tasks={tasks} entries={entries} onAdd={addTime} />
               )}
               {current.id === 'ai' && <AiPage configs={configs} onSave={saveConfig} />}
-            </>
+            </div>
           )}
         </main>
         <footer className="pv-preview-bar">

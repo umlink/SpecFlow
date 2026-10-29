@@ -6,7 +6,7 @@
 
 [项目定位](#项目定位) · [功能范围](#功能范围) · [技术架构](#技术架构) · [本地开发](#本地开发) · [开发与验证](#开发与验证) · [文档导航](#文档导航)
 
-> **当前阶段：后端接口按模块开发并进行真实数据库自测，前端仍为工程壳。** 已实现接口以实际Controller和生成契约为准；跨模块总回归、浏览器、真实云联调及容量/多副本部署验收分别记录，不能将单模块自测视为全部交付完成。部署运行入口见[运行与恢复](deploy/README.md)。
+> **当前阶段：128个后端接口已实现并进行回归，前端登录与个人工作台已接入真实API。** 已实现接口以实际Controller和生成契约为准；跨模块总回归、浏览器、真实云联调及容量/多副本部署验收分别记录，不能将单模块自测视为全部交付完成。部署运行入口见[运行与恢复](deploy/README.md)。
 
 ## 项目定位
 
@@ -64,17 +64,17 @@ flowchart LR
     API --> Model[配置的 AI 模型服务]
 ```
 
-上图为部署目标，当前尚未交付完整部署编排。
+上图为部署目标，已提供Compose/Nginx配置，实际多副本运行与恢复演练仍待验收。
 
 | 层次           | 当前工程声明 / 目标选型                                                 |
 | -------------- | ----------------------------------------------------------------------- |
 | 运行时         | Node.js 22 LTS 起；当前 `.nvmrc` 固定 `22.23.4`，pnpm `10.33.4`         |
 | 前端基础       | React 19、TypeScript 5.9、Vite 8、React Router 7、TanStack Query 5      |
 | UI 与编辑器    | Tailwind CSS 4、shadcn/ui、MDXEditor 3，按页面需要逐步接入              |
-| 后端基础       | NestJS 11、Fastify 5、Zod 4、nestjs-zod 5、结构化日志                   |
+| 后端基础       | NestJS 12、Fastify 5、TypeScript 6、Zod 4原生schema、结构化日志                   |
 | API 契约       | Controller / Zod → OpenAPI 3.1 → openapi-typescript → openapi-fetch     |
-| 数据与后台处理 | MySQL 8.4 LTS；Prisma 与数据库任务表属于后续落地范围                    |
-| 质量验证       | ESLint 9、Prettier 3、TypeScript strict、Vitest / RTL、Jest、Playwright |
+| 数据与后台处理 | Prisma 6 / MySQL数据库任务；生产8.4目标与当前8.0.30-cynos分列                    |
+| 质量验证       | ESLint 9、Prettier 3、TypeScript strict、Vitest / RTL、Playwright |
 | 部署目标       | Docker Compose、Nginx、MySQL、多个 server 副本                          |
 
 依赖的实际版本以各应用 `package.json` 和锁文件为准；完整选型与兼容性记录见[技术基线](.project-flow/tech-selection.md)及[版本评估](.project-flow/version-compatibility-review.md)。文档中的选型不代表相应模块已经安装或实现。

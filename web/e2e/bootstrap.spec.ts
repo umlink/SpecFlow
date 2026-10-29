@@ -1,31 +1,111 @@
 import { expect, test } from '@playwright/test';
+import { mockApi, tenantA, tenantB } from './support/api-fixture.js';
 
-test('home, route fallback and the real API proxy work together', async ({ page }) => {
+async function login(page: import('@playwright/test').Page) {
+  await page.goto('/login');
+  await page.getByLabel('邮箱或用户名', { exact: true }).fill('member');
+  await page.getByLabel('密码', { exact: true }).fill('correct-password');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '选择你的工作空间' })).toBeVisible();
+  await page.getByRole('button', { name: /星河研发团队/ }).click();
+  await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
+}
+test('login validates fields, preserves invalid credentials, reveals password and explains recovery', async ({
+  page,
+}) => {
+  const api = await mockApi(page);
+  await page.goto('/login');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await expect(page.getByText('请输入邮箱或用户名', { exact: true })).toBeVisible();
+  expect(api.loginCalls).toBe(0);
+  await page.getByLabel('邮箱或用户名', { exact: true }).fill('member');
+  await page.getByLabel('密码', { exact: true }).fill('wrong-password');
+  await page.getByRole('button', { name: '显示密码' }).click();
+  await expect(page.getByLabel('密码', { exact: true })).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await expect(page.getByText('账号或密码不正确，请检查后重试。')).toBeVisible();
+  await expect(page.getByLabel('密码', { exact: true })).toHaveValue('wrong-password');
+  await page.getByRole('button', { name: '忘记密码？' }).click();
+  await expect(page.getByRole('dialog')).toContainText('平台管理员');
+  await page.keyboard.press('Escape');
+  expect(api.loginCalls).toBe(1);
+});
+test('workbench uses real-shaped counts, paginates, reads details, reloads and changes organization scope', async ({
+  page,
+}) => {
+  await mockApi(page);
   const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('让团队协作更有条理');
-  await page.goto('/missing-page');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('页面不存在');
-  await page.getByRole('link', { name: '返回首页' }).click();
-  await expect(page).toHaveURL('/');
-  const response = await page.request.get('/api/health/live');
-  expect(response.status()).toBe(200);
-  const body: unknown = await response.json();
-  expect(body).toEqual({ status: 'ok' });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await login(page);
+  await expect(page.getByRole('tab', { name: /今天.*7/ })).toBeVisible();
+  await page
+    .getByRole('button', { name: /星河 · 今日待办/ })
+    .first()
+    .click();
+  await expect(page.getByRole('dialog')).toContainText('这是只读的任务说明。');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '查看全部', exact: true }).click();
+  await expect(page).toHaveURL(/view=all/);
+  await expect(page.getByText('星河 · 远期任务', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '下一页', exact: true }).click();
+  await expect(page.getByText('星河 · 下一页任务', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('星河 · 下一页任务', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '切换组织', exact: true }).click();
+  await page.getByRole('menuitem', { name: '青屿工作室', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(tenantB + '/workbench$'));
+  await expect(page.getByText('青屿独有 · 今日待办', { exact: true })).toBeVisible();
+  await expect(page.getByText('星河 · 下一页任务', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '账号菜单' }).click();
+  await page.getByRole('menuitem', { name: '退出登录' }).click();
+  await expect(page.getByRole('heading', { name: '欢迎回来', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
-
+test('permission loss removes restricted cached content while keeping the global account', async ({
+  page,
+}) => {
+  const api = await mockApi(page);
+  await login(page);
+  api.workbenchStatus = 403;
+  await page.getByRole('button', { name: '刷新工作台' }).click();
+  await expect(page.getByText('暂时无法访问这些内容')).toBeVisible();
+  await expect(page.getByText('星河 · 今日待办', { exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(tenantA));
+  await page.getByRole('button', { name: '账号菜单' }).click();
+  await expect(page.getByRole('menuitem', { name: '退出登录' })).toBeVisible();
+});
+test('no organizations has a real empty state, and missing routes return to login', async ({
+  page,
+}) => {
+  await mockApi(page, { noTenants: true });
+  await page.goto('/login');
+  await page.getByLabel('邮箱或用户名', { exact: true }).fill('member');
+  await page.getByLabel('密码', { exact: true }).fill('correct-password');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await expect(page.getByText('还没有加入组织', { exact: true })).toBeVisible();
+  await page.goto('/missing-page');
+  await expect(page.getByRole('heading', { name: '页面不存在' })).toBeVisible();
+});
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 1280, height: 720 },
   { width: 1024, height: 768 },
 ]) {
-  test('home remains readable at ' + viewport.width, async ({ page }) => {
+  test('login and workspace stay within ' + viewport.width + 'px', async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await mockApi(page);
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: '欢迎回来', exact: true })).toBeVisible();
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', viewport.width);
-    await page.screenshot({ path: 'test-results/desktop-' + viewport.width + '.png' });
+    await page.screenshot({
+      path: 'test-results/login-' + viewport.width + '.png',
+      fullPage: true,
+    });
+    await login(page);
+    await expect(page.locator('body')).toHaveJSProperty('scrollWidth', viewport.width);
+    await page.screenshot({
+      path: 'test-results/workbench-' + viewport.width + '.png',
+      fullPage: true,
+    });
   });
 }

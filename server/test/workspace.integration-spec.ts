@@ -9,6 +9,7 @@ import type { Actor } from '../src/modules/identity/actor.js';
 import { newId } from '../src/common/utils/id.js';
 import { testDatabase } from './support/database.js';
 import * as dto from '../src/modules/workspace/dto/workspace.dto.js';
+import { tenantSummarySchema } from '../src/modules/identity/dto/auth.dto.js';
 
 const db = testDatabase();
 const users: string[] = [];
@@ -134,6 +135,51 @@ afterAll(async () => {
 });
 
 describe('workspace permissions, invitations and lifecycle', () => {
+  it('serializes a real nonempty three-tenant account list and preserves unavailable statuses without leaking another membership', async () => {
+    const account = await fixture();
+    const expected = [];
+    for (const [index, state] of [
+      { name: 'Active organization', status: 'active', membershipStatus: 'active' },
+      { name: 'Disabled organization', status: 'disabled', membershipStatus: 'active' },
+      { name: 'Disabled membership', status: 'active', membershipStatus: 'disabled' },
+    ].entries()) {
+      const id = newId();
+      tenants.push(id);
+      await db.tenants.create({
+        data: {
+          id,
+          name: state.name,
+          slug: 'ws-' + id,
+          status: state.status,
+          ownerUserId: owner.userId,
+          activatedAt: new Date(),
+        },
+      });
+      await db.tenantMembers.createMany({
+        data: [
+          { id: newId(), tenantId: id, userId: owner.userId, role: 'owner', joinedAt: new Date() },
+          {
+            id: newId(),
+            tenantId: id,
+            userId: account.userId,
+            role: 'member',
+            status: state.membershipStatus,
+            joinedAt: new Date(Date.now() + index),
+          },
+        ],
+      });
+      expected.push({ id, ...state, role: 'member' });
+    }
+    const unrelated = await activated();
+    const result = await request(account, 'GET', '/api/me/tenants');
+    expect(result.statusCode, result.body).toBe(200);
+    expect(tenantSummarySchema.array().parse(result.json<unknown>())).toEqual(expected);
+    expect(result.body).not.toContain(unrelated.id);
+    expect(result.body).not.toContain('fixture-not-used-for-login');
+    const empty = await request(outsider, 'GET', '/api/me/tenants');
+    expect(empty.statusCode, empty.body).toBe(200);
+    expect(empty.json<unknown>()).toEqual([]);
+  });
   it('paginates member and invitation history with exact filtered totals and bounded pages', async () => {
     const { id, actor } = await activated();
     const fixtures = Array.from({ length: 105 }, () => newId());

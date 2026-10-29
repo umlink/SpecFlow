@@ -1,0 +1,29 @@
+{
+  "at": "2026-10-28T23:25:23.884Z",
+  "scope": "Real HTTP against isolated TEST_DATABASE_URL fixture; no UI or mocked response",
+  "observed": [
+    {
+      "route": "GET /api/auth/csrf",
+      "status": 200
+    },
+    {
+      "route": "POST /api/auth/login",
+      "status": 200,
+      "returnedTenantCount": 3
+    },
+    {
+      "route": "GET /api/me",
+      "status": 200
+    },
+    {
+      "route": "GET /api/me/tenants",
+      "status": 500,
+      "code": "INTERNAL_ERROR",
+      "reproducedTwice": true
+    }
+  ],
+  "cause": "Nest 12 native StandardSchemaSerializerInterceptor validates each top-level array item. listMyTenants configured an array schema for each item.",
+  "minimalCorrection": "Use tenantSummarySchema in SerializeOptions; keep the array ApiResponse and actual array contract.",
+  "compiledControllerSha256": "3d23aa3ef16ff894d53b4cef40ee39733b167ff674088ea4d951ef709c55cb6c",
+  "success": false
+}

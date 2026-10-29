@@ -1,9 +1,167 @@
 import createClient from 'openapi-fetch';
+import { z } from 'zod';
 import type { paths } from './schema';
 
+const problemSchema = z.object({
+  code: z.string().regex(/^[A-Z_]+$/),
+  detail: z.string().optional(),
+  requestId: z.string().optional(),
+  errors: z.array(z.object({ path: z.string(), code: z.string(), message: z.string() })).optional(),
+});
+export class ApiError extends Error {
+  readonly status: number | null;
+  readonly code: string;
+  readonly requestId?: string;
+  readonly errors?: z.infer<typeof problemSchema>['errors'];
+  constructor(
+    status: number | null,
+    code: string,
+    message: string,
+    problem?: z.infer<typeof problemSchema>,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.requestId = problem?.requestId;
+    this.errors = problem?.errors;
+  }
+}
+type AuthContext = { token: string | null; scopeVersion: number; tenantId: string | null };
+type AuthHandlers = {
+  context: () => AuthContext;
+  refresh: () => Promise<unknown>;
+  denied: (error: ApiError, tenantId: string | null) => void;
+  expired: () => void;
+};
+let auth: AuthHandlers | undefined;
+export function configureApiAuth(handlers: AuthHandlers): void {
+  auth = handlers;
+}
+const requestContexts = new WeakMap<Request, AuthContext>();
+const responseContexts = new WeakMap<
+  Response,
+  AuthContext & { method: string; signal: AbortSignal }
+>();
+const authPath = (url: string) => new URL(url).pathname.startsWith('/api/auth/');
+const context = (): AuthContext =>
+  auth?.context() ?? { token: null, tenantId: null, scopeVersion: 0 };
 export const apiClient = createClient<paths>({
   baseUrl: window.location.origin,
   credentials: 'same-origin',
+  fetch: async (request: Request) => {
+    const controller = new AbortController();
+    const abort = () => controller.abort(request.signal.reason);
+    if (request.signal.aborted) abort();
+    else request.signal.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(
+      () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
+      15000,
+    );
+    try {
+      return await fetch(new Request(request, { signal: controller.signal }));
+    } finally {
+      clearTimeout(timer);
+      request.signal.removeEventListener('abort', abort);
+    }
+  },
 });
-
-// Generated paths already contain /api, so the base URL contains only the origin.
+apiClient.use({
+  onRequest({ request }) {
+    const current = context();
+    requestContexts.set(request, current);
+    if (new URL(request.url).origin !== window.location.origin)
+      throw new ApiError(null, 'CROSS_ORIGIN_REQUEST', '只能访问同源服务。');
+    if (
+      current.token &&
+      !new Set([
+        '/api/auth/login',
+        '/api/auth/refresh',
+        '/api/auth/logout',
+        '/api/auth/csrf',
+        '/api/auth/register',
+        '/api/auth/password-resets/complete',
+      ]).has(new URL(request.url).pathname)
+    )
+      request.headers.set('Authorization', 'Bearer ' + current.token);
+    return request;
+  },
+  async onResponse({ request, response }) {
+    const sent = requestContexts.get(request) ?? context();
+    responseContexts.set(response, { ...sent, method: request.method, signal: request.signal });
+    if (
+      response.status === 403 &&
+      !authPath(request.url) &&
+      sent.scopeVersion === context().scopeVersion
+    ) {
+      let body: unknown;
+      try {
+        body = await response.clone().json();
+      } catch {
+        body = undefined;
+      }
+      auth?.denied(apiError(response.status, body), sent.tenantId);
+    }
+    return response;
+  },
+});
+type ApiResult = { data?: unknown; error?: unknown; response: Response };
+export function apiError(status: number, body: unknown): ApiError {
+  const parsed = problemSchema.safeParse(body);
+  return new ApiError(
+    status,
+    parsed.success ? parsed.data.code : 'HTTP_ERROR',
+    parsed.success ? (parsed.data.detail ?? '请求未能完成。') : '请求未能完成。',
+    parsed.success ? parsed.data : undefined,
+  );
+}
+export function expectApi<T>(result: ApiResult, schema: z.ZodType<T>): T {
+  if (!result.response.ok) throw apiError(result.response.status, result.error);
+  const parsed = schema.safeParse(result.data);
+  if (!parsed.success)
+    throw new ApiError(
+      result.response.status,
+      'INVALID_RESPONSE',
+      '服务器返回了无法识别的数据，请重试。',
+    );
+  return parsed.data;
+}
+export function networkError(error: unknown): ApiError {
+  return error instanceof ApiError
+    ? error
+    : new ApiError(null, 'NETWORK_ERROR', '网络结果尚未确定，请手动恢复后再试。');
+}
+export function isAbortError(error: unknown): boolean {
+  // Abort exceptions may originate from another window or the fetch runtime.
+  return z.object({ name: z.literal('AbortError') }).safeParse(error).success;
+}
+function stale(): never {
+  throw new DOMException('Session scope changed', 'AbortError');
+}
+/** Only explicit GET/HEAD reads may refresh and replay, once. Writes never enter this helper. */
+export async function readApi<T>(
+  operation: () => Promise<ApiResult>,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const initial = context();
+  try {
+    let result = await operation();
+    const sent = responseContexts.get(result.response);
+    if (initial.scopeVersion !== context().scopeVersion || sent?.signal.aborted) stale();
+    if (result.response.status === 401 && auth && sent && ['GET', 'HEAD'].includes(sent.method)) {
+      if (context().token === initial.token) await auth.refresh();
+      if (initial.scopeVersion !== context().scopeVersion || sent.signal.aborted) stale();
+      result = await operation();
+      if (
+        initial.scopeVersion !== context().scopeVersion ||
+        responseContexts.get(result.response)?.signal.aborted
+      )
+        stale();
+    }
+    if (result.response.status === 401 && auth) auth.expired();
+    return expectApi(result, schema);
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    throw networkError(error);
+  }
+}

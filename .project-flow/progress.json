@@ -171,14 +171,19 @@
       "inputs": {},
       "evidence": [
         "changes/backend-delivery.md",
-        "evidence/backend-final-validation.json"
+        "changes/frontend-login-workbench.md",
+        "evidence/backend-final-validation.json",
+        "evidence/frontend-login-workbench-validation.json"
       ],
-      "completionScope": "Backend interfaces implemented and functionally verified; frontend business pages deferred and production/performance acceptance incomplete."
+      "completionScope": "Backend interfaces and frontend login/organization/workbench slice implemented and verified; remaining frontend and production/performance acceptance incomplete."
     },
     "verify": {
-      "status": "pending",
+      "status": "in_progress",
       "inputs": {},
-      "evidence": []
+      "evidence": [
+        "evidence/backend-final-validation.json",
+        "evidence/frontend-login-workbench-validation.json"
+      ]
     }
   },
   "approvals": [
@@ -709,6 +714,24 @@
         "50-tenant cold/hot sustained load",
         "Real Qiniu/model/TLS and backup restore acceptance"
       ]
+    },
+    {
+      "id": "FE-01",
+      "title": "登录与个人工作台首个前端切片",
+      "status": "completed",
+      "dependsOn": [
+        "BE-22"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-013"
+      ],
+      "evidence": [
+        "changes/frontend-login-workbench.md",
+        "evidence/frontend-login-workbench-validation.json"
+      ],
+      "completionScope": "This slice only; other frontend pages and formal virtualized task table/board remain pending."
     }
   ],
   "budget": {
@@ -772,7 +795,7 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "v1全部128后端接口和功能回归已完成，可进入前端接口联调；BE-24仍须处理未达NFR延迟、容器多副本/8.4/50租户负载、真实云/TLS与恢复验收。前端虚拟列表及跨标签行为按后置范围继续。",
+  "nextAction": "已验证登录、组织选择、工作台与只读事项首切片；后续按用例推进其余前端页面，正式任务表格/看板必须虚拟化。后端既有未达NFR与真实云/多副本/8.4/恢复验收继续单列，不从本切片推出全部完成。",
   "updatedAt": "2026-10-29",
   "engineeringStandards": {
     "revision": 1,
@@ -906,5 +929,33 @@
     "validation": "evidence/backend-final-validation.json",
     "delivery": "changes/backend-delivery.md",
     "verifiedAt": "2026-10-28T17:07:53.365498+00:00"
+  },
+  "frontendImplementation": {
+    "status": "first_vertical_slice_verified",
+    "verifiedAt": "2026-10-28T23:52:20.261561+00:00",
+    "scope": [
+      "login",
+      "organization-selection",
+      "personal-workbench",
+      "bounded-my-task-pagination",
+      "readonly-work-item-panel"
+    ],
+    "routeEntry": "../web/src/app/router.tsx",
+    "unitTestsPassed": 20,
+    "mockBrowserTestsPassed": 7,
+    "realBrowserScenariosPassed": 6,
+    "viewports": [
+      1440,
+      1280,
+      1024
+    ],
+    "fixtureCleanupAllZero": true,
+    "validation": "evidence/frontend-login-workbench-validation.json",
+    "remaining": [
+      "registration/invitations/password-change-and-recovery-forms",
+      "formal-project-and-task-pages/virtual-table-and-board",
+      "other-business-pages",
+      "cross-browser-and-production-load-acceptance"
+    ]
   }
 }

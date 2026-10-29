@@ -10,7 +10,7 @@ describe('generated HTTP client', () => {
       }),
     );
     const result = await apiClient.GET('/api/health/live', {
-      baseUrl: 'http://localhost',
+      baseUrl: window.location.origin,
       signal: controller.signal,
       fetch: fetchMock,
     });
@@ -35,7 +35,7 @@ describe('generated HTTP client', () => {
       requestId: 'test-request',
     };
     const result = await apiClient.GET('/api/health/live', {
-      baseUrl: 'http://localhost',
+      baseUrl: window.location.origin,
       fetch: vi.fn<typeof fetch>().mockResolvedValue(
         new Response(JSON.stringify(problem), {
           status: 400,

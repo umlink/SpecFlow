@@ -18,7 +18,8 @@ export class WorkspaceGlobalController {
   @HttpCode(200)
   @ApiOperation({ operationId: 'listMyTenants' })
   @ApiResponse({ status: 200, standardSchema: z.array(tenantSummarySchema) })
-  @SerializeOptions({ schema: z.array(tenantSummarySchema) })
+  // Nest serializes top-level arrays item by item; OpenAPI still describes the array.
+  @SerializeOptions({ schema: tenantSummarySchema })
   listMyTenants(@CurrentActor() actor: Actor) {
     return this.service.myTenants(actor);
   }

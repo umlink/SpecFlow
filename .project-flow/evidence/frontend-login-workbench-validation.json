@@ -1,0 +1,382 @@
+{
+  "completedAt": "2026-10-28T23:53:02.375716+00:00",
+  "scope": "FE-01 login/organization/workbench only",
+  "baselineHead": "a32f5ba6d03a130738caf2c8b65dd7470e943a64",
+  "checks": {
+    "web": [
+      "typecheck",
+      "lint",
+      "format:check",
+      "build",
+      "api:check"
+    ],
+    "server": [
+      "typecheck",
+      "lint",
+      "build via openapi:export",
+      "openapi:export"
+    ],
+    "unit": {
+      "passed": 20,
+      "failed": 0,
+      "report": "frontend-unit-results.json"
+    },
+    "mockBrowser": {
+      "passed": 7,
+      "failed": 0,
+      "report": "frontend-ui-e2e-results.json",
+      "browser": "Google Chrome headless",
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ]
+    },
+    "realBrowser": {
+      "passedScenarioGroups": 6,
+      "failed": 0,
+      "pageErrors": 0,
+      "report": "frontend-real-browser-results.json",
+      "browser": "Python Playwright Chromium headless",
+      "database": "isolated krflow_test/CynosDB8.0.30",
+      "noBusinessApiMock": true
+    },
+    "backendWorkspace": {
+      "passed": 11,
+      "report": "frontend-workspace-api-results.json"
+    },
+    "contractSnapshotsIdentical": true,
+    "credentialScan": {
+      "files": 592,
+      "matches": []
+    },
+    "ownedServersStopped": {
+      "3001": true,
+      "5173": true
+    },
+    "fixtureResidualsAllZero": true,
+    "gitDiffCheck": "passed",
+    "missingMarkdownTargets": []
+  },
+  "implementedRoutes": [
+    "/login",
+    "/organizations",
+    "/organizations/:tenantId/workbench",
+    "/ (session landing)"
+  ],
+  "routing": "Single createBrowserRouter in app/router.tsx; lazy page modules and separate layouts; app.tsx mounts providers/router",
+  "sourceFiles": [
+    {
+      "file": "server/scripts/browser-fixture.mjs",
+      "sha256": "704042a9d5ca9ea1ec7ddec1f4311af25b232bfe73c13561db5fe210e1bb62bf"
+    },
+    {
+      "file": "server/src/modules/workspace/workspace-global.controller.ts",
+      "sha256": "48ef0eaee7ed8007bb3d313c4ec4b3c29db5d747482dfdd43d2af8a51d2330df"
+    },
+    {
+      "file": "server/test/workspace.integration-spec.ts",
+      "sha256": "2a78d73df75bea41acf82ebe7eb10dc817ea0e00c1b465bb25dbfa11a508ef00"
+    },
+    {
+      "file": "web/e2e/bootstrap.spec.ts",
+      "sha256": "2ee0e760480d28291bc1c70b4bd9a0c4ecd161b1904c203fa743ecf200c38be7"
+    },
+    {
+      "file": "web/e2e/support/api-fixture.ts",
+      "sha256": "6e8a16836cdcdeb0ebe502a65315c933065c02ea7bcefb019fecb9b426b5a7a2"
+    },
+    {
+      "file": "web/playwright.config.ts",
+      "sha256": "fd09848ba54385ee909372319bfef923c4fa6a21bd25276d0aba7ab2864708b4"
+    },
+    {
+      "file": "web/src/app/app.tsx",
+      "sha256": "3fff4373efae1f9bb7b52f0efb639f5bd4f757c1be4b5e2f087c398091f39523"
+    },
+    {
+      "file": "web/src/app/auth-lifecycle.tsx",
+      "sha256": "c4da66d1f915cc6e7a48551730f479ee887a096f7c7efe858f23822530ece9f3"
+    },
+    {
+      "file": "web/src/app/layouts/session-gates.tsx",
+      "sha256": "0add3285df582938d99d845a354e0a0426bf7bee20076d2fe0cb38c2e6e44ef9"
+    },
+    {
+      "file": "web/src/app/layouts/workspace-layout.tsx",
+      "sha256": "f3db5dfc4abf0ac2c398865523b2ddb2fa267eae707e5a64085492ed07cd5e7d"
+    },
+    {
+      "file": "web/src/app/navigation.ts",
+      "sha256": "1749459be4f8b970bd136a53f1c427090671890c8766aac37b044a916defdfac"
+    },
+    {
+      "file": "web/src/app/pages/status-pages.tsx",
+      "sha256": "7576336d1cc3ff24a280cfdfb22b3694595c792b3b7db997b64f1ca7f23b218f"
+    },
+    {
+      "file": "web/src/app/pages/workbench-route-page.tsx",
+      "sha256": "4af4a954b14449ccb37fa7e8d6f32e5fe34b637a81b3851f3230ce9b731050f2"
+    },
+    {
+      "file": "web/src/app/providers.tsx",
+      "sha256": "28e574f5e05cacb83234d1131118160f523236d480e3e0a0d2836be12b93c9e6"
+    },
+    {
+      "file": "web/src/app/router.tsx",
+      "sha256": "392041a5ebab8d01ca556166f09d7b15e95ae30bca60a0e335f0930a0091451f"
+    },
+    {
+      "file": "web/src/components/common/brand.tsx",
+      "sha256": "7c368f7d68d2db5d6042255efbdf13b0b7d2cde0332c048b7e37c9db27b58b5d"
+    },
+    {
+      "file": "web/src/components/ui/alert.tsx",
+      "sha256": "a121ee1c212800bb5017ed0a0923a3c86a7ad74e94efd01229df4459c2cb65f7"
+    },
+    {
+      "file": "web/src/components/ui/avatar.tsx",
+      "sha256": "a9a74e7507ca1b385b9e187af35ccc9e90d76480b192a99d9b852a73c1c6ccb3"
+    },
+    {
+      "file": "web/src/components/ui/badge.tsx",
+      "sha256": "942af8fe1a8d6de352eccf127235d1884b46870f4b680485c7fe9c7e30d5b2d2"
+    },
+    {
+      "file": "web/src/components/ui/button.tsx",
+      "sha256": "4be386b6fa62073e6ce11ff07dc078ae7dcb5255eef51989e2afb30e2c35c21c"
+    },
+    {
+      "file": "web/src/components/ui/card.tsx",
+      "sha256": "d9c629addb0e4ee357070902c8d7e3f975f9b95c5450e349bf15c80aeaeb046b"
+    },
+    {
+      "file": "web/src/components/ui/dialog.tsx",
+      "sha256": "957c366a8f2e6f1daeea5689d98dbd303c6739155187d868d82fb8e490d463d1"
+    },
+    {
+      "file": "web/src/components/ui/dropdown-menu.tsx",
+      "sha256": "6b43c53ff0ed89a91dcfb62600181c50eb89f318fea208a8b5fee8f82b6b9e2b"
+    },
+    {
+      "file": "web/src/components/ui/empty.tsx",
+      "sha256": "06285d52e247de44b7a8f54514f9d69ffb230f31a5fb789ef932ee58ae3f4e17"
+    },
+    {
+      "file": "web/src/components/ui/field.tsx",
+      "sha256": "5ae6c8210044ed361922357acda1693409ced66fa7051d8993e64b2c1b437dba"
+    },
+    {
+      "file": "web/src/components/ui/input-group.tsx",
+      "sha256": "d66618266b109b61c8602536cd4a7bfef60383ae64fa0d2c09454cf10f2e10b0"
+    },
+    {
+      "file": "web/src/components/ui/input.tsx",
+      "sha256": "84133eccf3e1690c48fa0e2ed4fe843fcc8b2f48a4a7ec120dffddb9eb2f3cef"
+    },
+    {
+      "file": "web/src/components/ui/label.tsx",
+      "sha256": "babf39df49c8fdbbfaf190a4ecae08f06ce9ce1e1ca82e9e736916b5695fa0f3"
+    },
+    {
+      "file": "web/src/components/ui/select.tsx",
+      "sha256": "b778d5e36d0c78d081d09ffa9ce751e8c1d6ce70d62b56dfab372508f030a801"
+    },
+    {
+      "file": "web/src/components/ui/separator.tsx",
+      "sha256": "237fc5d9b2753f737b3adc1ace9b8cf3b8de4f40d11bad33a2c320cf452fbe05"
+    },
+    {
+      "file": "web/src/components/ui/sheet.tsx",
+      "sha256": "74a65107b3e350ba322c7cfae17a2084ccde3ed9b26ad296328aec45155bdeb2"
+    },
+    {
+      "file": "web/src/components/ui/sidebar.tsx",
+      "sha256": "de34abe9ef4f84c3297c61b0763ae93102d8ef56c560d6dc9ad638517309a6f4"
+    },
+    {
+      "file": "web/src/components/ui/skeleton.tsx",
+      "sha256": "9071aa0ad41b9f06ead0a092d5d37b3b97e4cb9981b52576c370b2be0b1fe134"
+    },
+    {
+      "file": "web/src/components/ui/spinner.tsx",
+      "sha256": "88554545f6388ccbb3f7aea7fba59911f5466fe9b5f9cf19796c328216bbb7c0"
+    },
+    {
+      "file": "web/src/components/ui/tabs.tsx",
+      "sha256": "c9ecf985c00ac692fcf7be52b103e8bed942fcfca2a5acb9ebbd813dbc7adb6b"
+    },
+    {
+      "file": "web/src/components/ui/textarea.tsx",
+      "sha256": "675534ca2e4555c34908716539d4bea596a0d74e00b516dd88a2e47ac51ae218"
+    },
+    {
+      "file": "web/src/components/ui/tooltip.tsx",
+      "sha256": "52bfd9fc4e1d637c3bf7a7b7517748ed394fef70ea1b83eab015616fbdaed1b4"
+    },
+    {
+      "file": "web/src/features/auth/api.ts",
+      "sha256": "795b823d761db3851a5c8383cb6ad0c8955a0324f70381a2e8269ac4305ec7f1"
+    },
+    {
+      "file": "web/src/features/auth/pages/login-page.tsx",
+      "sha256": "1b50e8540550f9c101698146d790f206e78fadb6e9240049f8d0773b70feadc2"
+    },
+    {
+      "file": "web/src/features/auth/pages/organizations-page.tsx",
+      "sha256": "bd70e567808806cc9a8689ca371b8dfabdb621deb148a12494d68734c1ff361b"
+    },
+    {
+      "file": "web/src/features/design-preview/ai-defaults.ts",
+      "sha256": "e3ef5d73204ecba3c59e3d8b212e48f271aca16857bdbc5262ca2c25ffc0695a"
+    },
+    {
+      "file": "web/src/features/design-preview/pages/05-ai-v1.tsx",
+      "sha256": "cc69e14c7ef6c26d968a7df6848500f9d9430b5e28e6ef3d99649dfc7fae4437"
+    },
+    {
+      "file": "web/src/features/design-preview/pages/05-tasks-v1.tsx",
+      "sha256": "abb2eb6b6db8e7f1abd124a75ba1e5f6e7ef96dc5ad48027aecff3257fdbe663"
+    },
+    {
+      "file": "web/src/features/design-preview/pages/05-time-v1.tsx",
+      "sha256": "9904485f4244aba75b01fb8d3ac5e815c577099259fbd3890a8919e91d874d94"
+    },
+    {
+      "file": "web/src/features/design-preview/pages/05-workbench-v1.tsx",
+      "sha256": "a9965ec9b718ff1c567c4c27654f656b19e6a62400e78e27dd9353dda5d2fcb2"
+    },
+    {
+      "file": "web/src/features/design-preview/preview-components.tsx",
+      "sha256": "3ecfe28fd0b7c212853ea13c128e3c31b0a76f155177f908e965b821de479b9b"
+    },
+    {
+      "file": "web/src/features/design-preview/preview-data.ts",
+      "sha256": "fb4861bf054f09a4da388a1d31be3f2d65be20991709ebaee49b6200d363a060"
+    },
+    {
+      "file": "web/src/features/design-preview/preview-shell.tsx",
+      "sha256": "743676bd619ec5f1f8104c18fbcbcd8e1b6e9663e3f777c273c5f69074341faf"
+    },
+    {
+      "file": "web/src/features/design-preview/task-detail.tsx",
+      "sha256": "b81d128285f1b909f8fe7ed24d92b0fdd74a3dc6469c630bc4f5ab237170ed71"
+    },
+    {
+      "file": "web/src/features/workbench/api.test.ts",
+      "sha256": "f4c3a62d0d093be16b465ed6c68c43f1953768f8369f6428ddbe3a7c7995481d"
+    },
+    {
+      "file": "web/src/features/workbench/api.ts",
+      "sha256": "e3ad75b99939b8c6c410ca5f62ea542c0a7392ca2be1b2c697838370468bf00c"
+    },
+    {
+      "file": "web/src/features/workbench/index.ts",
+      "sha256": "66004cace5cbf94df03dbbdcdd86638e893104bfc53eaae75616d3f7ed9e7086"
+    },
+    {
+      "file": "web/src/features/workbench/queries.ts",
+      "sha256": "edb85e50ca5b42c968d1a7d62677a3be772be0bdd5d1e1dbdb17487dd8a3ff72"
+    },
+    {
+      "file": "web/src/features/workbench/schemas.ts",
+      "sha256": "8a9589b4863c9a465051ed34b1b85821468a0a0e121510dcd893baf4f79b2cb2"
+    },
+    {
+      "file": "web/src/features/workbench/work-item-sheet.tsx",
+      "sha256": "7cba011aae37a9b94608902cf2a805e1d02625b4602bd09f7221fd98ed1b8e7a"
+    },
+    {
+      "file": "web/src/features/workbench/workbench-feedback.tsx",
+      "sha256": "399ff5b55c340992b238b2f3aa52890e0f9df42902a2076cbb1c9aee4d40c2e6"
+    },
+    {
+      "file": "web/src/features/workbench/workbench-fixtures.test-support.ts",
+      "sha256": "cb8fe1d0f913f775b6234c7400cf759ceadf24910bc0195734488fa94f875164"
+    },
+    {
+      "file": "web/src/features/workbench/workbench-items.tsx",
+      "sha256": "4a21bdedc3f7bc0836d545fdcd93aa0f87e148fc3a469de188ef6b0d8e3474aa"
+    },
+    {
+      "file": "web/src/features/workbench/workbench-page.test.tsx",
+      "sha256": "000cf6fa8f6b24d4d35656fedd77328cf2118a910b9d304372d935760a6bdbd0"
+    },
+    {
+      "file": "web/src/features/workbench/workbench-page.tsx",
+      "sha256": "f3104555bef786477b6648559370eb655f3092b9bcec38c6abb542d284c62115"
+    },
+    {
+      "file": "web/src/hooks/use-mobile.ts",
+      "sha256": "8ec1d5091a873293c625502734eaaf2e790af78613cce89f4ec0a2431064f727"
+    },
+    {
+      "file": "web/src/lib/api/client.test.ts",
+      "sha256": "d721bfdc2f0bc14a7a2e39f317df426f21ec1f21bd55dbbb60a24f7b7a73df9a"
+    },
+    {
+      "file": "web/src/lib/api/client.ts",
+      "sha256": "81bd10c5f842126a818f083b6696df991efa599de48295cbd938c96a3afede10"
+    },
+    {
+      "file": "web/src/lib/api/schema.d.ts",
+      "sha256": "a087d5a2c498d50b871422fde359c5307924d761ce4cfff8ad28881184497a86"
+    },
+    {
+      "file": "web/src/lib/auth/schemas.ts",
+      "sha256": "97e338a5d328063538c75a4c35d49d256cb3d0f32b024c2692792ef59e619728"
+    },
+    {
+      "file": "web/src/lib/auth/session.test.ts",
+      "sha256": "72a322f534f37cd7c9235196e86fb6e08154f594432b7f387fe6be06c2241d5a"
+    },
+    {
+      "file": "web/src/lib/auth/session.ts",
+      "sha256": "4be26414b560bec7f474cccfccd6f776f6f87572c7c54241b274b4cbb3270f74"
+    },
+    {
+      "file": "web/src/lib/paths.ts",
+      "sha256": "b308464a2bc3cafa64bde9d069f5f7128eff6e062706ceebd01554855b3db980"
+    },
+    {
+      "file": "web/src/lib/utils.ts",
+      "sha256": "a8950be0d3981383f2897a00a5a58913ae927d96e51557d915a76e81fbef4f30"
+    },
+    {
+      "file": "web/src/main.tsx",
+      "sha256": "c07ded650f27a99433e5ba580d87ab7bc7649fc25649f66cb1fad2b75924b75c"
+    },
+    {
+      "file": "web/src/styles/globals.css",
+      "sha256": "a4ccbe8d9af37b2df3cd3d2dd094372a06c53ec8ecdc8e7771ff012d58a4a467"
+    },
+    {
+      "file": "web/src/test/setup.ts",
+      "sha256": "268e7200d092daa3225eb06790ed72842e5d3234a53980c90ff463d7b81528d3"
+    },
+    {
+      "file": "web/vite.config.ts",
+      "sha256": "656b126400e9c48d38f8a1f185194bb4a41b473f017549db3e1d1d5370425d19"
+    }
+  ],
+  "preservedParallelChanges": [
+    "server/src/common/filters/problem.filter.ts",
+    "server/test/problem-filter.e2e-spec.ts",
+    ".project-flow/changes/db-transaction-retry.md"
+  ],
+  "limitations": [
+    "Remaining frontend pages, formal virtual table/board, registration/invitation/password-change/recovery forms are not implemented.",
+    "Readonly description is plain text; formal Markdown editor/attachment viewer deferred.",
+    "No cross-browser/mobile full acceptance, production multi-replica/cloud or sustained load verification.",
+    "Workspace11 verifies the necessary array serializer repair; previous backend-wide reports remain historical.",
+    "Cross-tab login/refresh/logout verified; password-change cross-tab flow is not implemented."
+  ],
+  "sharedDocuments": [
+    ".project-flow/changes/frontend-login-workbench.md",
+    ".project-flow/progress.json",
+    "AGENTS.md",
+    "web/AGENTS.md",
+    "README.md",
+    "web/README.md"
+  ]
+}

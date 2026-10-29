@@ -13,4 +13,4 @@
 - 前端只读取受保护的内部附件引用，不持有七牛或模型密钥；Markdown 用统一安全渲染；生成 API 类型通过命令更新。
 - 变更按 [简单 SDD](../.project-flow/development.md) 对应已有 REQ/AC，验证实际 lint/typecheck/build 及受影响交互；缺 scripts/依赖时先落实工程或说明限制，不冒充通过。
 
-已有最小入口、路由、shadcn/Tailwind、API 类型生成和检查脚本；命令以 package.json 为准。业务 feature 目录仍按实际用例建立，框架验收不代表业务已完成。
+已实现登录、组织选择、个人工作台及只读事项详情，认证、请求协调、API类型生成和验证命令以实际源码/package.json为准；证据与后置页面见[前端切片](../.project-flow/changes/frontend-login-workbench.md)。其他业务feature按实际用例继续，首个切片通过不代表全部前端完成。

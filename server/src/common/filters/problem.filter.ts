@@ -8,6 +8,47 @@ import { fieldValidationSchema } from '../dto/problem.dto.js';
 import { isRetryableDbTransactionError } from '../utils/db-transaction.js';
 import type { Problem } from '../dto/problem.dto.js';
 
+const httpProblemCodes: Readonly<Partial<Record<number, string>>> = {
+  401: 'AUTH_REQUIRED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'STATE_CONFLICT',
+  413: 'FILE_TOO_LARGE',
+  415: 'FILE_TYPE_NOT_ALLOWED',
+  429: 'RATE_LIMITED',
+};
+
+type FailureCauses = {
+  nativeCsrf: boolean;
+  queryTimeout: boolean;
+  dependencyFailure: boolean;
+  integrityFailure: boolean;
+};
+
+function getProblemStatus(exception: unknown, causes: FailureCauses): number {
+  if (exception instanceof HttpException) return exception.getStatus();
+  if (causes.nativeCsrf) return 403;
+  if (causes.queryTimeout) return 504;
+  if (causes.dependencyFailure) return 503;
+  if (causes.integrityFailure) return 409;
+  return 500;
+}
+
+function getProblemCode(status: number, causes: FailureCauses): string {
+  if (causes.queryTimeout) return 'QUERY_TIMEOUT';
+  if (causes.dependencyFailure) return 'DEPENDENCY_UNAVAILABLE';
+  if (causes.integrityFailure) return 'STATE_CONFLICT';
+  if (causes.nativeCsrf) return 'FORBIDDEN';
+  if (status >= 500) return 'INTERNAL_ERROR';
+  return httpProblemCodes[status] ?? 'HTTP_ERROR';
+}
+
+function getProblemTitle(status: number): string {
+  if (status >= 500) return 'Internal Server Error';
+  if (status === 404) return 'Not Found';
+  return 'Bad Request';
+}
+
 @Injectable()
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
@@ -19,87 +60,52 @@ export class ProblemFilter implements ExceptionFilter {
     const response = context.getResponse<FastifyReply>();
     const native = z.object({ statusCode: z.number(), code: z.string() }).safeParse(exception);
     const nativeCsrf = native.success && native.data.code.startsWith('FST_CSRF_');
-    const databaseError =
-      exception instanceof Prisma.PrismaClientKnownRequestError ||
-      exception instanceof Prisma.PrismaClientInitializationError
-        ? exception
-        : null;
-    const databaseCode =
-      databaseError && 'code' in databaseError
-        ? databaseError.code
-        : databaseError && 'errorCode' in databaseError
-          ? databaseError.errorCode
-          : undefined;
-    const queryMetadata =
-      databaseError && 'meta' in databaseError
-        ? z
-            .object({ code: z.union([z.string(), z.number()]).transform(String) })
-            .safeParse(databaseError.meta)
-        : null;
-    const queryTimeout =
-      queryMetadata?.success && ['3024', '1317'].includes(queryMetadata.data.code);
+    let databaseCode: string | undefined;
+    let nativeCode: string | undefined;
+    if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      databaseCode = exception.code;
+      const queryMetadata = z
+        .object({ code: z.union([z.string(), z.number()]).transform(String) })
+        .safeParse(exception.meta);
+      if (queryMetadata.success) nativeCode = queryMetadata.data.code;
+    } else if (exception instanceof Prisma.PrismaClientInitializationError) {
+      databaseCode = exception.errorCode;
+    }
+    const queryTimeout = nativeCode !== undefined && ['3024', '1317'].includes(nativeCode);
     const dependencyFailure =
       typeof databaseCode === 'string' &&
       ['P1001', 'P1002', 'P1008', 'P1017', 'P2024', 'P2028'].includes(databaseCode);
     const integrityFailure =
       isRetryableDbTransactionError(exception) ||
       (typeof databaseCode === 'string' && ['P2002', 'P2003'].includes(databaseCode));
-    const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : nativeCsrf
-          ? 403
-          : queryTimeout
-            ? 504
-            : dependencyFailure
-              ? 503
-              : integrityFailure
-                ? 409
-                : 500;
+    const causes = { nativeCsrf, queryTimeout, dependencyFailure, integrityFailure };
+    const status = getProblemStatus(exception, causes);
+    const exceptionResponse =
+      exception instanceof HttpException ? exception.getResponse() : undefined;
     const business = z
       .object({
         code: z.string().regex(/^[A-Z_]+$/),
         detail: z.string().optional(),
         aiRequestId: z.uuid().optional(),
       })
-      .safeParse(exception instanceof HttpException ? exception.getResponse() : undefined);
-    const validation = fieldValidationSchema.safeParse(
-      exception instanceof HttpException ? exception.getResponse() : undefined,
-    );
+      .safeParse(exceptionResponse);
+    const validation = fieldValidationSchema.safeParse(exceptionResponse);
+    let code = getProblemCode(status, causes);
+    let detail =
+      status >= 500 ? 'The request could not be completed.' : 'The request was rejected.';
+    if (business.success) {
+      code = business.data.code;
+      detail = business.data.detail ?? 'The request was rejected.';
+    }
+    if (validation.success) code = 'FIELD_VALIDATION';
+
     const problem: Problem = {
       type: 'about:blank',
-      title: status >= 500 ? 'Internal Server Error' : status === 404 ? 'Not Found' : 'Bad Request',
+      title: getProblemTitle(status),
       status,
-      detail: business.success
-        ? (business.data.detail ?? 'The request was rejected.')
-        : status >= 500
-          ? 'The request could not be completed.'
-          : 'The request was rejected.',
+      detail,
       instance: request.url.split('?')[0] ?? '/',
-      code: validation.success
-        ? 'FIELD_VALIDATION'
-        : business.success
-          ? business.data.code
-          : queryTimeout
-            ? 'QUERY_TIMEOUT'
-            : dependencyFailure
-              ? 'DEPENDENCY_UNAVAILABLE'
-              : integrityFailure
-                ? 'STATE_CONFLICT'
-                : nativeCsrf
-                  ? 'FORBIDDEN'
-                  : status === 404
-                    ? 'NOT_FOUND'
-                    : status >= 500
-                      ? 'INTERNAL_ERROR'
-                      : ({
-                          401: 'AUTH_REQUIRED',
-                          403: 'FORBIDDEN',
-                          409: 'STATE_CONFLICT',
-                          413: 'FILE_TOO_LARGE',
-                          415: 'FILE_TYPE_NOT_ALLOWED',
-                          429: 'RATE_LIMITED',
-                        }[status] ?? 'HTTP_ERROR'),
+      code,
       requestId: request.id,
     };
     if (business.success && business.data.aiRequestId)
@@ -111,7 +117,7 @@ export class ProblemFilter implements ExceptionFilter {
       this.logger.warn(
         {
           databaseCode,
-          nativeCode: queryMetadata?.success ? queryMetadata.data.code : undefined,
+          nativeCode,
           requestId: request.id,
         },
         'Database write conflict',
@@ -121,7 +127,7 @@ export class ProblemFilter implements ExceptionFilter {
       this.logger.error(
         {
           errorType: exception instanceof Error ? exception.name : 'UnknownError',
-          databaseCode: typeof databaseCode === 'string' ? databaseCode : undefined,
+          databaseCode,
           requestId: request.id,
         },
         'Request failed',

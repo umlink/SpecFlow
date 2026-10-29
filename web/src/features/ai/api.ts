@@ -1,6 +1,9 @@
+import { z } from 'zod';
 import { apiClient, apiError, expectApi, readApi } from '@/lib/api/client';
 import {
   aiFeatureConfigSchema,
+  breakdownResultSchema,
+  riskAdviceSchema,
   aiProviderSchema,
   aiProviderListSchema,
   aiSettingsSchema,
@@ -10,6 +13,9 @@ import {
 } from './schemas';
 import type {
   AiFeatureConfig,
+  BreakdownDraft,
+  BreakdownResult,
+  RiskAdvice,
   AiFeature,
   AiSettings,
   AiTemplate,
@@ -166,4 +172,69 @@ export function getAiUsage(tenantId: string, month: string, signal: AbortSignal)
       }),
     aiUsageSchema,
   );
+}
+
+export async function generateBreakdown(
+  tenantId: string,
+  projectId: string,
+  requirementId: string,
+  sourceVersion: number,
+  idempotencyKey: string,
+): Promise<BreakdownResult> {
+  const result = await apiClient.POST(
+    '/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/breakdown-requests',
+    {
+      params: {
+        path: { tenantId, projectId, requirementId },
+        header: { 'Idempotency-Key': idempotencyKey, 'idempotency-key': idempotencyKey },
+      },
+      body: { sourceVersion },
+    },
+  );
+  return expectApi(result, breakdownResultSchema);
+}
+export async function confirmBreakdown(
+  tenantId: string,
+  projectId: string,
+  requirementId: string,
+  input: { requestId: string; sourceVersion: number; tasks: BreakdownDraft[] },
+  idempotencyKey: string,
+): Promise<{ createdTasks: { id: string }[] }> {
+  const result = await apiClient.POST(
+    '/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/confirm-breakdown',
+    {
+      params: {
+        path: { tenantId, projectId, requirementId },
+        header: { 'Idempotency-Key': idempotencyKey, 'idempotency-key': idempotencyKey },
+      },
+      body: input,
+    },
+  );
+  return expectApi(
+    result,
+    z.object({ requestId: z.uuid(), createdTasks: z.array(z.object({ id: z.uuid() })) }),
+  );
+}
+export async function requestRiskAdvice(
+  tenantId: string,
+  projectId: string,
+  input: {
+    riskType:
+      'overdue' | 'blocked' | 'overload' | 'requirement_without_tasks' | 'project_due' | 'overtime';
+    subjectId?: string;
+    dataAsOf: string;
+  },
+  idempotencyKey: string,
+): Promise<RiskAdvice> {
+  const result = await apiClient.POST(
+    '/api/tenants/{tenantId}/projects/{projectId}/risk-advice-requests',
+    {
+      params: {
+        path: { tenantId, projectId },
+        header: { 'Idempotency-Key': idempotencyKey, 'idempotency-key': idempotencyKey },
+      },
+      body: input,
+    },
+  );
+  return expectApi(result, riskAdviceSchema);
 }

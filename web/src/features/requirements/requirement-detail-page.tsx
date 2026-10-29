@@ -7,6 +7,7 @@ import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { BreakdownButton } from './breakdown-button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -262,6 +263,12 @@ export function RequirementDetailPage() {
               <Pencil data-icon="inline-start" />
               编辑标题与描述
             </Button>
+            <BreakdownButton
+              tenantId={tenantId}
+              projectId={projectId}
+              requirementId={requirement.id}
+              requirementVersion={requirement.version}
+            />
             {actions.canComplete && !archived && (
               <Button type="button" size="sm" onClick={() => void complete()}>
                 标记完成

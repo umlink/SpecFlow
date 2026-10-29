@@ -108,3 +108,51 @@ export type AiUsage = z.infer<typeof aiUsageSchema>;
 export type AiFeature = z.infer<typeof aiFeatureSchema>;
 export type ConnectionTestResult = z.infer<typeof connectionTestResultSchema>;
 export type ProviderForm = z.infer<typeof providerFormSchema>;
+
+export const breakdownDraftSchema = z.object({
+  title: z.string(),
+  descriptionMd: z.string().nullable(),
+  priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+  estimateHours: z.string().nullable(),
+});
+export const breakdownResultSchema = z.union([
+  z.object({
+    requestId: z.uuid(),
+    sourceVersion: z.number().int(),
+    status: z.literal('success'),
+    drafts: z.array(breakdownDraftSchema).min(2).max(8),
+  }),
+  z.object({
+    requestId: z.uuid(),
+    sourceVersion: z.number().int(),
+    status: z.literal('processing'),
+  }),
+]);
+export const riskAdviceSchema = z.union([
+  z.object({
+    requestId: z.uuid(),
+    status: z.literal('success'),
+    advice: z.object({
+      riskExplanation: z.string(),
+      priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+      actions: z.array(z.string()).min(1).max(8),
+      schedulingBasis: z.string(),
+      questions: z.array(z.string()).max(8),
+    }),
+    basedOn: z.object({
+      dataAsOf: z.string(),
+      requestedDataAsOf: z.string(),
+      riskType: z.string(),
+      subjectId: z.uuid(),
+      subjectVersion: z.number().int().nullable(),
+      projectVersion: z.number().int(),
+      settingsVersion: z.number().int(),
+      timeAggregationSent: z.boolean(),
+      refreshRecommended: z.literal(true),
+    }),
+  }),
+  z.object({ requestId: z.uuid(), status: z.literal('processing') }),
+]);
+export type BreakdownDraft = z.infer<typeof breakdownDraftSchema>;
+export type BreakdownResult = z.infer<typeof breakdownResultSchema>;
+export type RiskAdvice = z.infer<typeof riskAdviceSchema>;

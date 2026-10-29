@@ -51,15 +51,10 @@ export const requirementHistoryQuery = (
     retry: retryReadFailure,
   });
 /** Lightweight options list for pickers (task creation, related-requirement display). */
-export const requirementOptionsQuery = (
-  tenantId: string,
-  projectId: string,
-  enabled: boolean,
-) =>
+export const requirementOptionsQuery = (tenantId: string, projectId: string, enabled: boolean) =>
   queryOptions({
     queryKey: [...requirementScope(tenantId, projectId), 'options'] as const,
-    queryFn: ({ signal }) =>
-      listRequirements(tenantId, projectId, {}, null, 100, signal),
+    queryFn: ({ signal }) => listRequirements(tenantId, projectId, {}, null, 100, signal),
     enabled,
     staleTime: 15000,
     retry: retryReadFailure,

@@ -23,11 +23,12 @@ import {
 } from '@/features/projects/format';
 import { projectRisksQuery } from './queries';
 import { RiskBadge } from './risk-badge';
+import { RiskAdviceButton } from './risk-advice-button';
 import { riskTypeSchema } from './schemas';
 import type { RiskItem, RiskThresholds, RiskType } from './schemas';
 
 const riskOrder = riskTypeSchema.options;
-const columns = 'grid grid-cols-[minmax(0,1fr)_112px_104px] items-center gap-3';
+const columns = 'grid grid-cols-[minmax(0,1fr)_112px_104px_88px] items-center gap-3';
 function parseType(value: string | null): RiskType | undefined {
   return riskTypeSchema.safeParse(value ?? undefined).data;
 }
@@ -124,6 +125,13 @@ function RiskRow({
       <span className="text-xs text-muted-foreground tabular-nums">
         {item.dueDate ? dateLabel(item.dueDate) : '—'}
       </span>
+      <RiskAdviceButton
+        tenantId={tenantId}
+        projectId={projectId}
+        riskType={item.type}
+        subjectId={item.subject.id}
+        dataAsOf={dataAsOf}
+      />
     </div>
   );
 }
@@ -254,6 +262,7 @@ export function RiskListPage() {
                   <span>对象与依据</span>
                   <span>负责人</span>
                   <span>截止日期</span>
+                  <span className="text-right">建议</span>
                 </div>
                 <div className="divide-y">
                   {group.items.map((item) => (

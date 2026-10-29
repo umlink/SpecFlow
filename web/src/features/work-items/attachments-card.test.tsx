@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { DocumentAttachmentsCard } from './attachments-card';
+
+vi.mock('./api');
+const tenantId = '01900000-0000-7000-8000-000000000002';
+const projectId = '01900000-0000-7000-8000-000000000003';
+const taskId = '01900000-0000-7000-8000-0000000000e2';
+
+function attachment(overrides: Record<string, unknown> = {}) {
+  return {
+    id: '01a18000-0000-7000-8000-0000000000a1',
+    originalName: '看板截图.png',
+    mimeType: 'image/png',
+    sizeBytes: 2048,
+    uploaderId: '01900000-0000-7000-8000-000000000001',
+    status: 'active',
+    expiresAt: null,
+    createdAt: '2026-10-29T00:00:00.000Z',
+    contentPath: '/content',
+    stableReference: 'aiflow-attachment:01a18000-0000-7000-8000-0000000000a1',
+    referenceId: '01a18000-0000-7000-8000-0000000000b1',
+    referenceType: 'mount',
+    ...overrides,
+  };
+}
+
+let items: ReturnType<typeof attachment>[] = [];
+vi.mock('./queries', () => ({
+  documentKeys: { attachments: () => ['attachments'] },
+  documentAttachmentsQuery: () => ({
+    queryKey: ['attachments', items.length],
+    queryFn: () => Promise.resolve({ items }),
+  }),
+}));
+
+function harness() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <DocumentAttachmentsCard
+        tenantId={tenantId}
+        projectId={projectId}
+        documentType="task"
+        documentId={taskId}
+        entityLabel="任务"
+        onAttach={() => Promise.resolve()}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  items = [attachment()];
+  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+});
+
+describe('attachment inline reference', () => {
+  it('copies the exact Markdown the server parses as an inline image', async () => {
+    harness();
+    const button = await screen.findByRole('button', { name: /复制 看板截图.png 的正文引用/ });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+        '![看板截图.png](aiflow-attachment:01a18000-0000-7000-8000-0000000000a1)',
+      ),
+    );
+    expect(await screen.findByText('已复制')).toBeInTheDocument();
+  });
+
+  it('does not offer an image reference for non-image attachments', async () => {
+    items = [attachment({ mimeType: 'application/pdf', originalName: '需求文档.pdf' })];
+    harness();
+    await screen.findByText('需求文档.pdf');
+    expect(
+      screen.queryByRole('button', { name: /复制 需求文档.pdf 的正文引用/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('tells the operator the format when the clipboard is unavailable', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    });
+    harness();
+    fireEvent.click(await screen.findByRole('button', { name: /复制 看板截图.png 的正文引用/ }));
+    expect(await screen.findByText(/手动复制引用格式/)).toBeInTheDocument();
+  });
+});

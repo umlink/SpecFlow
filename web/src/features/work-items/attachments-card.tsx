@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Paperclip, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, Paperclip, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,6 +42,7 @@ export function DocumentAttachmentsCard({
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const query = useQuery(documentAttachmentsQuery(tenantId, projectId, documentType, documentId));
   const upload = useMutation({
     mutationFn: (file: File) => uploadAttachment(tenantId, projectId, file),
@@ -99,6 +100,19 @@ export function DocumentAttachmentsCard({
       setError(cause instanceof ApiError ? cause.message : '下载未完成，请重试。');
     }
   }
+  /**
+   * The body only recognises `aiflow-attachment:<id>` inside an image node, so
+   * copying the exact Markdown is what turns an upload into an inline image.
+   */
+  async function copyInlineReference(item: { id: string; originalName: string }): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(`![${item.originalName}](aiflow-attachment:${item.id})`);
+      setCopiedId(item.id);
+    } catch {
+      setCopiedId(null);
+      setError('复制失败，请手动复制引用格式：![文件名](aiflow-attachment:附件ID)。');
+    }
+  }
   async function onDelete(id: string): Promise<void> {
     setError(null);
     try {
@@ -124,7 +138,8 @@ export function DocumentAttachmentsCard({
           <div className="min-w-0">
             <CardTitle>附件</CardTitle>
             <CardDescription>
-              单个文件不超过 20MB；上传后立即挂载到本{entityLabel}。
+              单个文件不超过 20MB；上传后立即挂载到本{entityLabel}
+              。图片可「复制引用」后粘贴到描述中，保存即内嵌显示。
             </CardDescription>
           </div>
           <Button
@@ -176,6 +191,18 @@ export function DocumentAttachmentsCard({
                   {formatSize(item.sizeBytes)}
                 </span>
                 <span className="flex shrink-0 gap-1">
+                  {item.mimeType.startsWith('image/') && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`复制 ${item.originalName} 的正文引用`}
+                      onClick={() => void copyInlineReference(item)}
+                    >
+                      {copiedId === item.id ? <Check /> : <Copy />}
+                      {copiedId === item.id ? '已复制' : '复制引用'}
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="ghost"

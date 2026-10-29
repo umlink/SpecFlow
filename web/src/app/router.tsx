@@ -38,6 +38,12 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <RootLanding /> },
       {
+        path: '/platform',
+        lazy: async () => ({
+          Component: (await import('@/features/platform/platform-page')).PlatformPage,
+        }),
+      },
+      {
         path: '/organizations',
         lazy: async () => ({
           Component: (await import('@/features/auth/pages/organizations-page')).OrganizationsPage,

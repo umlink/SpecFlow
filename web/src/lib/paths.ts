@@ -6,6 +6,7 @@ export const paths = {
   register: '/register',
   invitationAccept: '/invitations/accept',
   passwordReset: '/password-reset',
+  platform: '/platform',
   organizations: '/organizations',
   workbench: (tenantId: string) => organization(tenantId) + '/workbench',
   myTime: (tenantId: string) => organization(tenantId) + '/my-time',

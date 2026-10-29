@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { ArrowRight, Building2, LogOut, RefreshCw } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
+import { ArrowRight, Building2, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Brand } from '@/components/common/brand';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +23,7 @@ export function OrganizationsPage() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const isPlatformAdmin = session.user?.platformRole === 'platform_admin';
   async function enter(id: string) {
     if (busy) return;
     setBusy(id);
@@ -62,16 +63,24 @@ export function OrganizationsPage() {
       <div className="mx-auto flex max-w-3xl flex-col gap-12">
         <header className="flex items-center justify-between gap-6">
           <Brand />
-          <Button
-            variant="ghost"
-            disabled={Boolean(busy)}
-            onClick={() => {
-              void exit();
-            }}
-          >
-            <LogOut data-icon="inline-start" />
-            退出登录
-          </Button>
+          <div className="flex items-center gap-2">
+            {isPlatformAdmin && (
+              <Button variant="outline" render={<Link to={paths.platform} />} nativeButton={false}>
+                <ShieldCheck data-icon="inline-start" />
+                平台管理
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              disabled={Boolean(busy)}
+              onClick={() => {
+                void exit();
+              }}
+            >
+              <LogOut data-icon="inline-start" />
+              退出登录
+            </Button>
+          </div>
         </header>
         <section className="mx-auto flex w-full max-w-xl flex-col gap-6 py-8">
           <div>
@@ -106,6 +115,8 @@ export function OrganizationsPage() {
                     <EmptyTitle>还没有加入组织</EmptyTitle>
                     <EmptyDescription>
                       请联系组织管理员获取邀请链接。已有邀请时，请打开原链接继续。
+                      {isPlatformAdmin &&
+                        '你是平台管理员：可以创建组织并签发负责人邀请，无需加入任何组织。'}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>

@@ -5,6 +5,7 @@ import {
   Building2,
   Check,
   CircleHelp,
+  KeyRound,
   LogOut,
   Palette,
   PanelLeftClose,
@@ -55,6 +56,7 @@ import { paths } from '@/lib/paths';
 import { NotificationNavItem } from '@/features/notifications/notification-nav-item';
 import { SettingsNavItem } from '@/features/settings/settings-nav-item';
 import { SearchNavItem } from '@/features/search/search-nav-item';
+import { ChangePasswordDialog } from '@/features/account/change-password-dialog';
 import { workspaceNavigation } from '../navigation';
 import { ConnectionNotice } from './session-gates';
 
@@ -117,6 +119,7 @@ function WorkspaceUserMenu() {
   const [open, setOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const tenant = session.tenants.find((item) => item.id === tenantId);
@@ -252,6 +255,15 @@ function WorkspaceUserMenu() {
                 <CircleHelp />
                 使用帮助
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  setOpen(false);
+                  setPasswordOpen(true);
+                }}
+              >
+                <KeyRound />
+                修改密码
+              </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             {message && (
@@ -288,6 +300,7 @@ function WorkspaceUserMenu() {
         )}
       </SidebarMenuItem>
       <AppearanceSettings open={appearanceOpen} onOpenChange={setAppearanceOpen} />
+      <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent>
           <DialogHeader>

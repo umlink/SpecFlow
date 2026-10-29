@@ -65,7 +65,9 @@ export function LoginPage() {
     defaultValues: { identifier: '', password: '' },
   });
   const { errors, isSubmitting } = form.formState;
-  const next = new URLSearchParams(location.search).get('next');
+  const params = new URLSearchParams(location.search);
+  const next = params.get('next');
+  const resetDone = params.get('reset') === 'done';
   if (session.status === 'authenticated')
     return <Navigate to={returnPath(location.state, next)} replace />;
   async function submit(values: LoginValues) {
@@ -179,6 +181,12 @@ export function LoginPage() {
             </Link>
             ；注册后需由组织管理员邀请才能加入工作空间。
           </p>
+          {resetDone && (
+            <Alert className="mt-6">
+              <AlertTitle>密码已重置</AlertTitle>
+              <AlertDescription>请用新密码登录；其它设备上的登录已退出。</AlertDescription>
+            </Alert>
+          )}
           {session.status === 'unavailable' && (
             <Alert className="mt-6">
               <LockKeyhole />

@@ -21,6 +21,13 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
   },
   {
+    path: '/password-reset',
+    lazy: async () => ({
+      Component: (await import('@/features/account/password-reset-page')).PasswordResetPage,
+    }),
+    errorElement: <RouteErrorPage />,
+  },
+  {
     path: '/login',
     lazy: async () => ({ Component: (await import('@/features/auth/pages/login-page')).LoginPage }),
     errorElement: <RouteErrorPage />,

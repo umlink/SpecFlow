@@ -130,6 +130,7 @@ export class AuthService {
       status: member.tenantIdRelation.status,
       role: member.role,
       membershipStatus: member.status,
+      version: member.tenantIdRelation.version,
     }));
   }
 

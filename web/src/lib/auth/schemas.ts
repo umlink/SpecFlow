@@ -12,6 +12,8 @@ export const tenantSchema = z.object({
   status: z.string(),
   role: z.string(),
   membershipStatus: z.string(),
+  /** Optimistic-lock token used by owner transfer. */
+  version: z.number().int().nonnegative(),
 });
 export const authResponseSchema = z.object({
   accessToken: z.string().min(1),

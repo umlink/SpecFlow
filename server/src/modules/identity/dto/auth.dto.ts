@@ -37,6 +37,8 @@ export const tenantSummarySchema = z.strictObject({
   status: z.string(),
   role: z.string(),
   membershipStatus: z.string(),
+  /** Optimistic-lock token for owner transfer; survives across sessions. */
+  version: z.number().int().nonnegative(),
 });
 export const authResponseSchema = z.strictObject({
   accessToken: z.string(),

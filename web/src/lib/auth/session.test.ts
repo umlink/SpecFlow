@@ -16,6 +16,7 @@ const tenants = [tenantId, otherId].map((id) => ({
   status: 'active',
   membershipStatus: 'active',
   role: 'member',
+  version: 1,
 }));
 const fetchMock = vi.fn<typeof fetch>();
 const requests: Request[] = [];

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, RefreshCw, UserMinus, UserX, UserCheck } from 'lucide-react';
+import { AlertCircle, Crown, RefreshCw, UserMinus, UserX, UserCheck } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,8 +22,14 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
-import { useSession } from '@/lib/auth/session';
-import { changeMemberRole, disableMember, removeMember, restoreMember } from './api';
+import { recoverSession, useSession } from '@/lib/auth/session';
+import {
+  changeMemberRole,
+  disableMember,
+  removeMember,
+  restoreMember,
+  transferTenantOwner,
+} from './api';
 import { invalidateMembers, membersQuery } from './queries';
 import type { MemberRole } from './schemas';
 import type { TenantMember } from '@/features/projects/schemas';
@@ -58,15 +64,19 @@ function MemberRow({
   member,
   isSelf,
   canManage,
+  canTransferOwner,
   onAction,
   onRoleChange,
+  onTransfer,
   rolePending,
 }: {
   member: TenantMember;
   isSelf: boolean;
   canManage: boolean;
+  canTransferOwner: boolean;
   onAction: (pending: PendingAction) => void;
   onRoleChange: (member: TenantMember, role: Exclude<MemberRole, 'owner'>) => void;
+  onTransfer: (member: TenantMember) => void;
   rolePending: boolean;
 }) {
   const owner = member.role === 'owner';
@@ -113,6 +123,12 @@ function MemberRow({
       <div className="flex items-center justify-end gap-1">
         {canManage && !owner && (
           <>
+            {canTransferOwner && active && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => onTransfer(member)}>
+                <Crown data-icon="inline-start" />
+                设为负责人
+              </Button>
+            )}
             {active ? (
               <Button
                 type="button"
@@ -157,9 +173,13 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [handoverNeeded, setHandoverNeeded] = useState(false);
+  const [transferring, setTransferring] = useState<TenantMember | null>(null);
   const query = useQuery(membersQuery(tenantId, page * PAGE_SIZE, PAGE_SIZE));
-  const myRole = session.tenants.find((tenant) => tenant.id === tenantId)?.role;
+  const myTenant = session.tenants.find((tenant) => tenant.id === tenantId);
+  const myRole = myTenant?.role;
   const canManage = myRole === 'owner' || myRole === 'admin';
+  /** Only the current owner may hand the organisation over, using its lock version. */
+  const canTransferOwner = myRole === 'owner' && typeof myTenant?.version === 'number';
   const refresh = async () => {
     await invalidateMembers(queryClient, tenantId);
   };
@@ -171,6 +191,24 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
       await refresh();
     },
     onError: (error: unknown) => setMessage(actionError(error) ?? '角色调整未完成，请稍后重试。'),
+  });
+  const transferMutation = useMutation({
+    mutationFn: (input: { member: TenantMember; version: number }) =>
+      transferTenantOwner(tenantId, input.member.userId, input.version),
+    onSuccess: async () => {
+      setTransferring(null);
+      setMessage(null);
+      await refresh();
+      // The current account is now an admin, so the session must be re-read
+      // before the page decides what it may still offer.
+      await recoverSession();
+    },
+    onError: (error: unknown) => {
+      setMessage(actionError(error) ?? '负责人转让未完成，请稍后重试。');
+      if (error instanceof ApiError && error.code === serverErrorCodes.VERSION_CONFLICT) {
+        void recoverSession();
+      }
+    },
   });
   const stateMutation = useMutation({
     mutationFn: (input: PendingAction & { confirmUnassign?: boolean }) => {
@@ -248,6 +286,11 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
                   member={member}
                   isSelf={member.userId === session.user?.id}
                   canManage={canManage}
+                  canTransferOwner={canTransferOwner}
+                  onTransfer={(target) => {
+                    setMessage(null);
+                    setTransferring(target);
+                  }}
                   onAction={(next) => {
                     setMessage(null);
                     setHandoverNeeded(false);
@@ -290,6 +333,41 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
           </div>
         </>
       )}
+      <Dialog
+        open={transferring !== null}
+        onOpenChange={(open) => {
+          if (!open && !transferMutation.isPending) setTransferring(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>将负责人转让给 {transferring?.displayName}？</DialogTitle>
+            <DialogDescription>
+              转让后对方成为组织负责人，你变为管理员。负责人唯一，且只能由新的负责人再转回；组织内的项目负责人归属不受影响。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={transferMutation.isPending}
+              onClick={() => setTransferring(null)}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              disabled={transferMutation.isPending}
+              onClick={() => {
+                if (!transferring || typeof myTenant?.version !== 'number') return;
+                transferMutation.mutate({ member: transferring, version: myTenant.version });
+              }}
+            >
+              {transferMutation.isPending ? '转让中…' : '确认转让'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={pending !== null}
         onOpenChange={(open) => {

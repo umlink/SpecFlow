@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: c81afde6a4526bb0d6679c9baa10ce0145bc5855e69cc980b0808e862e8c9647
+// Generated from web/openapi.json; SHA-256: 0a301015d53ee79fb50b0d3843d5fe4022c808c4ca19f82c0860116082deb690
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -2509,6 +2509,7 @@ export interface operations {
                                 status: string;
                                 role: string;
                                 membershipStatus: string;
+                                version: number;
                             }[];
                             tenantUnavailable?: boolean;
                         };
@@ -2858,6 +2859,7 @@ export interface operations {
                                 status: string;
                                 role: string;
                                 membershipStatus: string;
+                                version: number;
                             }[];
                             tenantUnavailable?: boolean;
                         };
@@ -3524,6 +3526,7 @@ export interface operations {
                                 status: string;
                                 role: string;
                                 membershipStatus: string;
+                                version: number;
                             }[];
                             tenantUnavailable?: boolean;
                         };
@@ -9903,6 +9906,7 @@ export interface operations {
                             status: string;
                             role: string;
                             membershipStatus: string;
+                            version: number;
                         }[];
                         message: string;
                         /** @enum {boolean} */

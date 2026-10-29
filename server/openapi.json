@@ -2501,6 +2501,11 @@
                               },
                               "membershipStatus": {
                                 "type": "string"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -2508,7 +2513,8 @@
                               "name",
                               "status",
                               "role",
-                              "membershipStatus"
+                              "membershipStatus",
+                              "version"
                             ],
                             "additionalProperties": false
                           }
@@ -3571,6 +3577,11 @@
                               },
                               "membershipStatus": {
                                 "type": "string"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -3578,7 +3589,8 @@
                               "name",
                               "status",
                               "role",
-                              "membershipStatus"
+                              "membershipStatus",
+                              "version"
                             ],
                             "additionalProperties": false
                           }
@@ -5606,6 +5618,11 @@
                               },
                               "membershipStatus": {
                                 "type": "string"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -5613,7 +5630,8 @@
                               "name",
                               "status",
                               "role",
-                              "membershipStatus"
+                              "membershipStatus",
+                              "version"
                             ],
                             "additionalProperties": false
                           }
@@ -25286,6 +25304,11 @@
                           },
                           "membershipStatus": {
                             "type": "string"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -25293,7 +25316,8 @@
                           "name",
                           "status",
                           "role",
-                          "membershipStatus"
+                          "membershipStatus",
+                          "version"
                         ],
                         "additionalProperties": false
                       }

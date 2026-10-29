@@ -6,6 +6,7 @@ import { MembersPanel } from './settings-members-panel';
 import { InvitationsPanel } from './settings-invitations-panel';
 
 vi.mock('./api');
+let viewerRole = 'owner';
 vi.mock('@/lib/auth/session', () => ({
   useSession: () => ({
     status: 'authenticated',
@@ -15,12 +16,14 @@ vi.mock('@/lib/auth/session', () => ({
         id: '01900000-0000-7000-8000-000000000002',
         name: '演示组织',
         status: 'active',
-        role: 'owner',
+        role: viewerRole,
         membershipStatus: 'active',
+        version: 4,
       },
     ],
     error: null,
   }),
+  recoverSession: vi.fn().mockResolvedValue(undefined),
 }));
 
 const tenantId = '01900000-0000-7000-8000-000000000002';
@@ -63,6 +66,8 @@ beforeEach(() => {
   vi.mocked(api.createTenantInvitation).mockReset();
   vi.mocked(api.revokeTenantInvitation).mockReset();
   vi.mocked(api.regenerateTenantInvitation).mockReset();
+  vi.mocked(api.transferTenantOwner).mockReset().mockResolvedValue(undefined);
+  viewerRole = 'owner';
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
 });
 function harness(ui: React.ReactNode) {
@@ -109,7 +114,23 @@ describe('members panel', () => {
     expect(screen.getByLabelText('调整 林沐 的角色')).toBeInTheDocument();
     expect(screen.queryByLabelText('调整 演示负责人 的角色')).not.toBeInTheDocument();
   });
+  it('offers owner transfer to an active non-owner member only for the owner', async () => {
+    harness(<MembersPanel tenantId={tenantId} />);
+    await screen.findByText('林沐');
+    fireEvent.click(screen.getByRole('button', { name: /设为负责人/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '确认转让' }));
+    await waitFor(() => expect(api.transferTenantOwner).toHaveBeenCalledWith(tenantId, adminId, 4));
+  });
+
+  it('hides owner transfer from an admin, who cannot hand the organisation over', async () => {
+    viewerRole = 'admin';
+    harness(<MembersPanel tenantId={tenantId} />);
+    await screen.findByText('林沐');
+    expect(screen.queryByRole('button', { name: /设为负责人/ })).not.toBeInTheDocument();
+    expect(api.transferTenantOwner).not.toHaveBeenCalled();
+  });
 });
+
 describe('invitations panel', () => {
   it('creates an invitation and shows the one-time link', async () => {
     vi.mocked(api.createTenantInvitation).mockResolvedValue({

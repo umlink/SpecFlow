@@ -1,4 +1,4 @@
-import { apiClient, expectApi, readApi } from '@/lib/api/client';
+import { apiClient, apiError, expectApi, readApi } from '@/lib/api/client';
 import {
   invitationCreatedSchema,
   invitationListSchema,
@@ -96,6 +96,19 @@ export const restoreMember = (tenantId: string, userId: string, confirmUnassign 
   memberState(tenantId, userId, 'restore', confirmUnassign);
 export const removeMember = (tenantId: string, userId: string, confirmUnassign = false) =>
   memberState(tenantId, userId, 'remove', confirmUnassign);
+/** Transferring ownership moves the current owner to admin; the server bumps the tenant version. */
+export async function transferTenantOwner(
+  tenantId: string,
+  targetUserId: string,
+  version: number,
+): Promise<void> {
+  const result = await apiClient.POST('/api/tenants/{tenantId}/owner-transfer', {
+    params: { path: { tenantId } },
+    body: { targetUserId, version },
+  });
+  if (!result.response.ok) throw apiError(result.response.status, result.error);
+}
+
 export function listTenantInvitations(
   tenantId: string,
   offset: number,

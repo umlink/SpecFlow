@@ -172,7 +172,7 @@ describe('workspace permissions, invitations and lifecycle', () => {
           },
         ],
       });
-      expected.push({ id, ...state, role: 'member' });
+      expected.push({ id, ...state, role: 'member', version: 0 });
     }
     const unrelated = await activated();
     const result = await request(account, 'GET', '/api/me/tenants');

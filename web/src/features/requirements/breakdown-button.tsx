@@ -11,7 +11,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import { confirmBreakdown, generateBreakdown } from '@/features/ai/api';
@@ -24,6 +33,25 @@ const reasonText: Record<string, string> = {
   AI_NOT_CONFIGURED: '尚未配置 AI 提供商或模型，请联系管理员完成配置。',
   AI_QUOTA_EXCEEDED: '本月 AI 用量已达上限，请联系管理员调整配额。',
 };
+const priorities = ['P0', 'P1', 'P2', 'P3'] as const;
+
+/** Hours arrive as a decimal string; an empty field means "not estimated". */
+function estimateValue(value: string | null): string {
+  return value ?? '';
+}
+function normaliseEstimate(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed.toFixed(2) : null;
+}
+function draftIssue(draft: BreakdownDraft): string | null {
+  if (!draft.title.trim()) return '标题不能为空';
+  const raw = estimateValue(draft.estimateHours).trim();
+  if (raw && !normaliseEstimate(raw)) return '预估工时需为大于 0 的数字';
+  return null;
+}
+
 export function BreakdownDialog({
   tenantId,
   projectId,
@@ -45,6 +73,17 @@ export function BreakdownDialog({
   const [selected, setSelected] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [created, setCreated] = useState(0);
+  function updateDraft(index: number, patch: Partial<BreakdownDraft>): void {
+    setDrafts((previous) =>
+      previous.map((draft, current) => (current === index ? { ...draft, ...patch } : draft)),
+    );
+  }
+  // Drafts are cleared right after a successful create, so guard against a
+  // stale selection instead of assuming the index still exists.
+  const selectedIssues = selected
+    .filter((index) => Boolean(drafts[index]))
+    .map((index) => ({ index, issue: draftIssue(drafts[index]!) }))
+    .filter((entry) => entry.issue !== null);
   const generate = useMutation({
     mutationFn: () =>
       generateBreakdown(
@@ -82,13 +121,22 @@ export function BreakdownDialog({
         {
           requestId: requestId ?? '',
           sourceVersion: requirementVersion,
-          tasks: selected.map((index) => drafts[index]!).filter(Boolean),
+          tasks: selected.map((index) => {
+            const draft = drafts[index]!;
+            return {
+              ...draft,
+              title: draft.title.trim(),
+              descriptionMd: draft.descriptionMd?.trim() ? draft.descriptionMd.trim() : null,
+              estimateHours: normaliseEstimate(estimateValue(draft.estimateHours)),
+            };
+          }),
         },
         crypto.randomUUID(),
       ),
     onSuccess: async (result) => {
       setCreated(result.createdTasks.length);
       setDrafts([]);
+      setSelected([]);
       setRequestId(null);
       await Promise.all([
         invalidateRequirementScope(queryClient, tenantId, projectId, requirementId),
@@ -120,7 +168,8 @@ export function BreakdownDialog({
         <DialogHeader>
           <DialogTitle>AI 需求拆解</DialogTitle>
           <DialogDescription>
-            草稿只作参考，勾选后才会创建任务；数字与排期以服务端数据为准，AI 不会自动写入。
+            草稿可逐条修改标题、优先级、预估与描述；只有勾选的草稿会在确认后创建任务，AI
+            不会自行写入。
           </DialogDescription>
         </DialogHeader>
         {message && (
@@ -147,38 +196,85 @@ export function BreakdownDialog({
           </div>
         ) : (
           <div className="flex max-h-[52vh] flex-col gap-2 overflow-y-auto">
-            {drafts.map((draft, index) => (
-              <label
-                key={`${draft.title}-${index}`}
-                className="flex items-start gap-3 rounded-lg p-2 ring-1 ring-border"
-              >
-                <input
-                  type="checkbox"
-                  className="mt-1 size-4 accent-[var(--primary)]"
-                  checked={selected.includes(index)}
-                  onChange={(event) =>
-                    setSelected((previous) =>
-                      event.target.checked
-                        ? [...previous, index]
-                        : previous.filter((value) => value !== index),
-                    )
-                  }
-                  aria-label={`选择草稿 ${draft.title}`}
-                />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-sm font-medium">{draft.title}</span>
-                  {draft.descriptionMd && (
-                    <span className="line-clamp-2 text-xs text-muted-foreground">
-                      {draft.descriptionMd}
-                    </span>
-                  )}
-                  <span className="text-xs text-muted-foreground">
-                    {draft.priority} · 预估 {draft.estimateHours ?? '未估'} h
-                  </span>
-                </span>
-              </label>
-            ))}
+            {drafts.map((draft, index) => {
+              const issue = selected.includes(index) ? draftIssue(draft) : null;
+              return (
+                <div
+                  key={index}
+                  className="flex items-start gap-3 rounded-lg p-3 ring-1 ring-border"
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-2 size-4 accent-[var(--primary)]"
+                    checked={selected.includes(index)}
+                    onChange={(event) =>
+                      setSelected((previous) =>
+                        event.target.checked
+                          ? [...previous, index]
+                          : previous.filter((value) => value !== index),
+                      )
+                    }
+                    aria-label={`选择草稿 ${index + 1}`}
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <Input
+                      value={draft.title}
+                      aria-label={`草稿 ${index + 1} 标题`}
+                      aria-invalid={Boolean(issue)}
+                      onChange={(event) => updateDraft(index, { title: event.target.value })}
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Select
+                        value={draft.priority}
+                        onValueChange={(value) =>
+                          updateDraft(index, {
+                            priority: value as BreakdownDraft['priority'],
+                          })
+                        }
+                      >
+                        <SelectTrigger className="w-28" aria-label={`草稿 ${index + 1} 优先级`}>
+                          <SelectValue>{draft.priority}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {priorities.map((priority) => (
+                            <SelectItem key={priority} value={priority}>
+                              {priority}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        className="w-28"
+                        inputMode="decimal"
+                        placeholder="未估"
+                        aria-label={`草稿 ${index + 1} 预估工时`}
+                        value={estimateValue(draft.estimateHours)}
+                        onChange={(event) =>
+                          updateDraft(index, { estimateHours: event.target.value || null })
+                        }
+                      />
+                      <span className="text-xs text-muted-foreground">小时</span>
+                      {issue && <span className="text-xs text-destructive">{issue}</span>}
+                    </div>
+                    <Textarea
+                      rows={2}
+                      placeholder="描述（可选）"
+                      aria-label={`草稿 ${index + 1} 描述`}
+                      value={draft.descriptionMd ?? ''}
+                      onChange={(event) =>
+                        updateDraft(index, { descriptionMd: event.target.value || null })
+                      }
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
+        )}
+        {selectedIssues.length > 0 && (
+          <p className="text-xs text-destructive">
+            选中的草稿还有 {selectedIssues.length} 条待修正（标题不能为空，预估工时需大于 0）。
+          </p>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -187,7 +283,7 @@ export function BreakdownDialog({
           {drafts.length > 0 && (
             <Button
               type="button"
-              disabled={selected.length === 0 || confirm.isPending}
+              disabled={selected.length === 0 || selectedIssues.length > 0 || confirm.isPending}
               onClick={() => confirm.mutate()}
             >
               {confirm.isPending && <Spinner />}

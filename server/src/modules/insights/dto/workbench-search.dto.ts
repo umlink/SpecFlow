@@ -1,3 +1,4 @@
+import { taskStatus } from '../../work-items/work-item-status.js';
 import { z } from 'zod';
 const page = {
   cursor: z.string().max(2048).optional(),
@@ -16,7 +17,7 @@ export const myTaskSchema = z.strictObject({
   id: z.uuid(),
   project,
   title: z.string(),
-  status: z.enum(['todo', 'in_progress', 'blocked']),
+  status: taskStatus.extract(['todo', 'in_progress', 'blocked']),
   priority: z.string(),
   dueDate: z.string().nullable(),
   updatedAt: z.string(),

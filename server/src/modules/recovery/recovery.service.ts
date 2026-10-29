@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
@@ -52,9 +53,10 @@ export class RecoveryService {
       select: { id: true },
     });
     if (!user || user.status !== 'active' || user.tokenVersion !== actor.tokenVersion || !session) {
-      throw new BusinessError(401, 'AUTH_REQUIRED');
+      throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     }
-    if (user.platformRole !== 'platform_admin') throw new BusinessError(403, 'FORBIDDEN');
+    if (user.platformRole !== 'platform_admin')
+      throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
     return user;
   }
 
@@ -67,7 +69,7 @@ export class RecoveryService {
       where: identifier.includes('@') ? { email: identifier } : { username: identifier },
       select: { id: true },
     });
-    if (!initial) throw new BusinessError(404, 'NOT_FOUND');
+    if (!initial) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     const raw = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + 30 * 60000);
     await this.db.$transaction(async (tx) => {
@@ -216,11 +218,12 @@ export class RecoveryService {
     const input = platformRecoverSchema.parse(value);
     const initial = await this.db.users.findUnique({ where: { email: input.email } });
     if (!initial || initial.platformRole !== 'platform_admin')
-      throw new BusinessError(404, 'NOT_FOUND');
+      throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     const passwordHash = await this.auth.hashPassword(input.password);
     return this.db.$transaction(async (tx) => {
       const user = await this.auth.lockUser(tx, initial.id);
-      if (user.platformRole !== 'platform_admin') throw new BusinessError(403, 'FORBIDDEN');
+      if (user.platformRole !== 'platform_admin')
+        throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       const changed = await tx.users.update({
         where: { id: user.id },
         data: { passwordHash, tokenVersion: { increment: 1 } },

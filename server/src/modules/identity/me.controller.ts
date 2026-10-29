@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { Controller, Get, SerializeOptions } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -20,7 +21,7 @@ export class MeController {
   @SerializeOptions({ schema: userSummarySchema })
   async me(@CurrentActor() actor: Actor) {
     const user = await this.db.users.findUnique({ where: { id: actor.userId } });
-    if (!user) throw new BusinessError(401, 'AUTH_REQUIRED');
+    if (!user) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return userSummary(user);
   }
 }

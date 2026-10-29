@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { HttpException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
@@ -28,7 +29,7 @@ export class AiRiskAdviceService {
     key: string,
   ) {
     if (typeof key !== 'string' || !/^[\x21-\x7e]{1,64}$/.test(key))
-      throw new BusinessError(400, 'FIELD_VALIDATION');
+      throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
     const subjectId = body.subjectId ?? projectId;
     const facts = await runHeavyQuery(tenantId, () =>
       this.db.$transaction(async (tx) => {

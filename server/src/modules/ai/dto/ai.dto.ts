@@ -1,3 +1,4 @@
+import { aiRequestStatus } from '../ai-request-status.js';
 import { z } from 'zod';
 import { features } from '../templates.js';
 
@@ -168,7 +169,7 @@ export const connectionTestSchema = z
   });
 export const connectionTestResponseSchema = z.object({
   requestId: z.string().uuid(),
-  status: z.enum(['processing', 'success', 'failed', 'invalid']),
+  status: aiRequestStatus,
   latencyMs: z.number().int().nullable(),
   errorCode: z.string().nullable(),
 });

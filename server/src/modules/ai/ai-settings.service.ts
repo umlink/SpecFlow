@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { AiProviders, AiFeatureConfigs, TenantSettings } from '@prisma/client';
@@ -29,6 +30,20 @@ import type {
   featurePatchSchema,
   usageQuerySchema,
 } from './dto/ai.dto.js';
+
+function providerView(row: AiProviders, affectedFeatures: string[]) {
+  return providerResponseSchema.parse({
+    id: row.id,
+    name: row.name,
+    baseUrl: row.baseUrl,
+    hasApiKey: row.apiKeyCiphertext.length > 0,
+    enabled: row.enabled,
+    timeoutSeconds: row.timeoutMs / 1000,
+    version: row.version,
+    insecureConnection: new URL(row.baseUrl).protocol === 'http:',
+    affectedFeatures,
+  });
+}
 
 export const settingsView = (row: TenantSettings) => ({
   aiEnabled: row.aiEnabled,
@@ -65,7 +80,7 @@ export class AiSettingsService {
     const lock = write ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`;
     await tx.$queryRaw`SELECT tenant_id FROM tenant_settings WHERE tenant_id=${tenantId} ${lock}`;
     const row = await tx.tenantSettings.findUnique({ where: { tenantId } });
-    if (!row) throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE');
+    if (!row) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
     return row;
   }
   async invalidate(
@@ -95,7 +110,8 @@ export class AiSettingsService {
     return this.transaction(async (tx) => {
       await this.access.tenant(actor, tenantId, { tx, manage: true });
       const row = await this.lockSettings(tx, tenantId, true);
-      if (row.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (row.version !== body.version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const disabling = row.aiEnabled && body.aiEnabled === false;
       const revokingTime =
         row.allowTimeAggregationExternal && body.allowTimeAggregationExternal === false;
@@ -143,17 +159,10 @@ export class AiSettingsService {
       where: { tenantId: row.tenantId, providerId: row.id },
       select: { feature: true },
     });
-    return providerResponseSchema.parse({
-      id: row.id,
-      name: row.name,
-      baseUrl: row.baseUrl,
-      hasApiKey: row.apiKeyCiphertext.length > 0,
-      enabled: row.enabled,
-      timeoutSeconds: row.timeoutMs / 1000,
-      version: row.version,
-      insecureConnection: new URL(row.baseUrl).protocol === 'http:',
-      affectedFeatures: bound.map((item) => item.feature),
-    });
+    return providerView(
+      row,
+      bound.map((item) => item.feature),
+    );
   }
   async providers(actor: Actor, tenantId: string, query: z.infer<typeof providerListQuerySchema>) {
     return this.transaction(async (tx) => {
@@ -172,19 +181,12 @@ export class AiSettingsService {
       });
       return {
         items: rows.map((row) =>
-          providerResponseSchema.parse({
-            id: row.id,
-            name: row.name,
-            baseUrl: row.baseUrl,
-            hasApiKey: row.apiKeyCiphertext.length > 0,
-            enabled: row.enabled,
-            timeoutSeconds: row.timeoutMs / 1000,
-            version: row.version,
-            insecureConnection: new URL(row.baseUrl).protocol === 'http:',
-            affectedFeatures: bindings
+          providerView(
+            row,
+            bindings
               .filter((binding) => binding.providerId === row.id)
               .map((binding) => binding.feature),
-          }),
+          ),
         ),
         total,
         offset: query.offset,
@@ -219,7 +221,7 @@ export class AiSettingsService {
                 select: { id: true },
               }))
             )
-              throw new BusinessError(404, 'NOT_FOUND');
+              throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           },
         },
         providerResponseSchema,
@@ -262,8 +264,9 @@ export class AiSettingsService {
       await this.lockSettings(tx, tenantId, true);
       await tx.$queryRaw`SELECT id FROM ai_providers WHERE id=${providerId} AND tenant_id=${tenantId} FOR UPDATE`;
       const row = await tx.aiProviders.findFirst({ where: { id: providerId, tenantId } });
-      if (!row) throw new BusinessError(404, 'NOT_FOUND');
-      if (row.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (row.version !== body.version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const disabling = row.enabled && body.enabled === false;
       if (
         disabling &&
@@ -319,8 +322,9 @@ export class AiSettingsService {
         async () => {
           await tx.$queryRaw`SELECT id FROM ai_providers WHERE id=${providerId} AND tenant_id=${tenantId} FOR UPDATE`;
           const row = await tx.aiProviders.findFirst({ where: { id: providerId, tenantId } });
-          if (!row) throw new BusinessError(404, 'NOT_FOUND');
-          if (row.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+          if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+          if (row.version !== version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           if (await tx.aiFeatureConfigs.count({ where: { tenantId, providerId } }))
             throw new BusinessError(409, 'PROVIDER_IN_USE');
           await this.invalidate(tx, tenantId, { providerId });
@@ -362,7 +366,8 @@ export class AiSettingsService {
       const row = await tx.aiFeatureConfigs.findUnique({
         where: { tenantId_feature: { tenantId, feature } },
       });
-      if ((row?.version ?? 0) !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if ((row?.version ?? 0) !== body.version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const providerId =
         body.providerId === undefined ? (row?.providerId ?? null) : body.providerId;
       const model = body.model === undefined ? (row?.model ?? null) : body.model;
@@ -370,7 +375,7 @@ export class AiSettingsService {
       const provider = providerId
         ? await tx.aiProviders.findFirst({ where: { id: providerId, tenantId } })
         : null;
-      if (providerId && !provider) throw new BusinessError(404, 'NOT_FOUND');
+      if (providerId && !provider) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (enabled && (!provider?.enabled || !model))
         throw new BusinessError(409, 'AI_NOT_CONFIGURED');
       if (provider && model) {
@@ -465,6 +470,25 @@ export class AiSettingsService {
       };
     });
   }
+  private unavailableReason(
+    settings: TenantSettings,
+    config: (AiFeatureConfigs & { providerIdRelation: AiProviders | null }) | undefined,
+    usedTokens: bigint,
+  ): string | null {
+    if (!settings.aiEnabled) return 'AI_DISABLED';
+    if (!config?.model || !config.providerId) return 'AI_NOT_CONFIGURED';
+    if (!config.enabled) return 'AI_FEATURE_DISABLED';
+    if (!config.providerIdRelation?.enabled) return 'AI_PROVIDER_DISABLED';
+    if (!this.runtime.encryptionAvailable()) return 'AI_ENCRYPTION_UNAVAILABLE';
+    if (usedTokens >= BigInt(settings.aiMonthlyQuota)) return 'AI_QUOTA_EXCEEDED';
+    try {
+      this.runtime.modelLimit(config.providerIdRelation.baseUrl, config.model);
+    } catch {
+      return 'AI_CONFIGURATION_UNAVAILABLE';
+    }
+    return null;
+  }
+
   async availability(actor: Actor, tenantId: string) {
     return this.transaction(async (tx) => {
       await this.access.tenant(actor, tenantId, { tx });
@@ -481,26 +505,7 @@ export class AiSettingsService {
       return {
         features: features.map((feature) => {
           const config = configs.find((item) => item.feature === feature);
-          let reason: string | null = !settings.aiEnabled
-            ? 'AI_DISABLED'
-            : !config?.model || !config.providerId
-              ? 'AI_NOT_CONFIGURED'
-              : !config.enabled
-                ? 'AI_FEATURE_DISABLED'
-                : !config.providerIdRelation?.enabled
-                  ? 'AI_PROVIDER_DISABLED'
-                  : !this.runtime.encryptionAvailable()
-                    ? 'AI_ENCRYPTION_UNAVAILABLE'
-                    : (used._sum.totalTokens ?? 0n) >= BigInt(settings.aiMonthlyQuota)
-                      ? 'AI_QUOTA_EXCEEDED'
-                      : null;
-          if (reason === null && config?.model && config.providerIdRelation) {
-            try {
-              this.runtime.modelLimit(config.providerIdRelation.baseUrl, config.model);
-            } catch {
-              reason = 'AI_CONFIGURATION_UNAVAILABLE';
-            }
-          }
+          const reason = this.unavailableReason(settings, config, used._sum.totalTokens ?? 0n);
           return {
             feature,
             available: reason === null,

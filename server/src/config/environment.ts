@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
+import { aiModelLimitSchema } from './ai-model-limits.js';
 
 const encryptionKey = z
   .string()
@@ -80,16 +81,7 @@ export const environmentSchema = z
       z.record(z.string().regex(/^[1-9]\d*$/), encryptionKey),
     ),
     AI_ALLOWED_ORIGINS: jsonSetting(z.array(origin)),
-    AI_MODEL_LIMITS_JSON: jsonSetting(
-      z.array(
-        z.strictObject({
-          origin,
-          model: z.string().min(1),
-          contextTokens: z.number().int().positive(),
-          maxOutputTokens: z.number().int().positive(),
-        }),
-      ),
-    ),
+    AI_MODEL_LIMITS_JSON: jsonSetting(z.array(aiModelLimitSchema)),
     QINIU_ACCESS_KEY: z.string().min(1).optional(),
     QINIU_SECRET_KEY: z.string().min(1).optional(),
     QINIU_BUCKET: z.string().min(1).optional(),

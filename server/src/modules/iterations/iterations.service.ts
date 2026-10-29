@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { iterationStatistics } from './iteration-queries.js';
 import { iterationSummary } from './dto/iteration-statistics.dto.js';
@@ -32,7 +33,7 @@ export class IterationsService {
     if (lock)
       await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
     const row = await tx.iterations.findFirst({ where: { tenantId, projectId, id } });
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
   private async view(
@@ -266,7 +267,7 @@ export class IterationsService {
                 select: { id: true },
               }))
             )
-              throw new BusinessError(404, 'NOT_FOUND');
+              throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           },
           key,
           method: 'POST',
@@ -309,13 +310,14 @@ export class IterationsService {
     return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true, manage: true });
       const row = await this.row(tx, tenantId, projectId, id, true);
-      if (row.status === 'completed') throw new BusinessError(409, 'STATE_CONFLICT');
-      if (row.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (row.status === 'completed') throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
+      if (row.version !== body.version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const start = body.plannedStartDate
         ? calendarDate(body.plannedStartDate)
         : row.plannedStartDate;
       const end = body.plannedEndDate ? calendarDate(body.plannedEndDate) : row.plannedEndDate;
-      if (start > end) throw new BusinessError(400, 'FIELD_VALIDATION');
+      if (start > end) throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
       const updated = await tx.iterations.update({
         where: { id, version: body.version },
         data: {
@@ -382,13 +384,14 @@ export class IterationsService {
         },
         emptySchema,
         async () => {
-          if (row.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+          if (row.version !== version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           if (row.status !== 'planned' || row.actualStartedAt)
-            throw new BusinessError(409, 'STATE_CONFLICT');
+            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           const count =
             (await tx.requirements.count({ where: { tenantId, projectId, iterationId: id } })) +
             (await tx.tasks.count({ where: { tenantId, projectId, iterationId: id } }));
-          if (count) throw new BusinessError(409, 'STATE_CONFLICT');
+          if (count) throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           await this.attachments.removeDocumentReferences(tx, actor, {
             tenantId,
             projectId,

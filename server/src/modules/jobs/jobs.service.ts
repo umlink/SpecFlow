@@ -132,6 +132,15 @@ export class JobsService {
     );
   }
 
+  private async failResult(
+    job: ClaimedJob,
+    errorCode: string,
+  ): Promise<'lost' | 'failed' | 'retry'> {
+    if (!(await this.fail(job, errorCode))) return 'lost';
+    if (job.attempts >= job.maxAttempts) return 'failed';
+    return 'retry';
+  }
+
   // @nestjs/schedule may call this method later. No timer or network transaction here.
   async runOnce(
     workerId: string,
@@ -146,12 +155,7 @@ export class JobsService {
       const job = await this.claimOne(workerId, types, leaseMs);
       if (!job) return 'idle';
       const handler = handlers[job.type];
-      if (!handler)
-        return (await this.fail(job, 'HANDLER_MISSING'))
-          ? job.attempts >= job.maxAttempts
-            ? 'failed'
-            : 'retry'
-          : 'lost';
+      if (!handler) return await this.failResult(job, 'HANDLER_MISSING');
       this.logger.log({
         jobId: job.id,
         runToken: job.runToken,
@@ -185,14 +189,10 @@ export class JobsService {
           attemptNo: job.attempts,
           event: controller.signal.aborted ? 'timeout' : 'handler_failed',
         });
-        return (await this.fail(
+        return await this.failResult(
           job,
           controller.signal.aborted ? 'EXECUTION_TIMEOUT' : 'HANDLER_FAILED',
-        ))
-          ? job.attempts >= job.maxAttempts
-            ? 'failed'
-            : 'retry'
-          : 'lost';
+        );
       }
     } finally {
       if (timer) clearTimeout(timer);

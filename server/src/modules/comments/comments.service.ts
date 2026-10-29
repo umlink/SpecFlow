@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -62,7 +63,7 @@ export class CommentsService {
       .parse(
         await tx.$queryRaw`SELECT title,created_by AS createdBy,assignee_id AS assigneeId FROM ${sourceTable[type]} WHERE id=${id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR SHARE`,
       );
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
   private async lockedComment(tx: Tx, tenantId: string, projectId: string, id: string) {
@@ -71,7 +72,7 @@ export class CommentsService {
       .parse(
         await tx.$queryRaw`SELECT id,document_type AS documentType,document_id AS documentId,author_id AS authorId,body_md AS bodyMd,version,deleted_at AS deletedAt FROM comments WHERE id=${id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`,
       );
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
   private async hint(tx: Tx, tenantId: string, projectId: string, id: string) {
@@ -80,7 +81,7 @@ export class CommentsService {
       .parse(
         await tx.$queryRaw`SELECT document_type AS documentType,document_id AS documentId FROM comments WHERE id=${id} AND tenant_id=${tenantId} AND project_id=${projectId}`,
       );
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
   private async validateMentions(
@@ -111,7 +112,7 @@ export class CommentsService {
       where: { id, tenantId, projectId, deletedAt: null },
       select: commentSelect,
     });
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     const [mentions, refs] = await Promise.all([
       tx.mentions.findMany({
         where: { tenantId, commentId: id },
@@ -274,7 +275,7 @@ export class CommentsService {
                 select: { id: true },
               }))
             )
-              throw new BusinessError(404, 'NOT_FOUND');
+              throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           },
         },
         dto.commentResponse,
@@ -353,9 +354,10 @@ export class CommentsService {
       const hint = await this.hint(tx, tenantId, projectId, id),
         source = await this.source(tx, tenantId, projectId, hint.documentType, hint.documentId);
       const row = await this.lockedComment(tx, tenantId, projectId, id);
-      if (row.deletedAt) throw new BusinessError(404, 'NOT_FOUND');
-      if (row.authorId !== actor.userId) throw new BusinessError(403, 'FORBIDDEN');
-      if (row.version !== input.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (row.deletedAt) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (row.authorId !== actor.userId) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+      if (row.version !== input.version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const body = input.bodyMd ?? row.bodyMd;
       const oldMentions = z
         .array(z.object({ id: z.string() }))
@@ -458,7 +460,8 @@ export class CommentsService {
       const manager =
         ['owner', 'admin'].includes(scope.member.role) ||
         (scope.project.leaderId === actor.userId && scope.projectMember?.role === 'leader');
-      if (row.authorId !== actor.userId && !manager) throw new BusinessError(403, 'FORBIDDEN');
+      if (row.authorId !== actor.userId && !manager)
+        throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       await idempotent(
         tx,
         {
@@ -472,8 +475,9 @@ export class CommentsService {
         },
         z.object({ deleted: z.literal(true) }),
         async () => {
-          if (row.deletedAt) throw new BusinessError(404, 'NOT_FOUND');
-          if (row.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+          if (row.deletedAt) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+          if (row.version !== version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           await this.removeLocked(tx, actor, tenantId, projectId, id);
           await writeAudit(tx, {
             tenantId,

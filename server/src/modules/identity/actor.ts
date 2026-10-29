@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { createParamDecorator } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
@@ -20,7 +21,7 @@ declare module 'fastify' {
 export const CurrentActor = createParamDecorator(
   (_value: unknown, context: ExecutionContext): Actor => {
     const actor = context.switchToHttp().getRequest<FastifyRequest>().actor;
-    if (!actor) throw new BusinessError(401, 'AUTH_REQUIRED');
+    if (!actor) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return actor;
   },
 );

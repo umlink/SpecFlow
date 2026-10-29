@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Prisma } from '@prisma/client';
 import { Temporal } from '@js-temporal/polyfill';
 import { z } from 'zod';
@@ -31,7 +32,7 @@ export async function iterationContext(
   iteration: { id: string; actualStartedAt: Date | null },
   statsAsOf: Date,
 ) {
-  if (!iteration.actualStartedAt) throw new BusinessError(409, 'STATE_CONFLICT');
+  if (!iteration.actualStartedAt) throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
   const { timezone } = await tx.tenantSettings.findUniqueOrThrow({
     where: { tenantId },
     select: { timezone: true },
@@ -164,7 +165,7 @@ export async function iterationBurndown(
   if (daySpan(end) >= 3660 || daySpan(plannedEnd) >= 3660)
     throw new BusinessError(
       400,
-      'FIELD_VALIDATION',
+      commonErrorCodes.FIELD_VALIDATION,
       'Burndown exceeds the 3660-day point budget; adjust the planned dates.',
     );
   const days: string[] = [];

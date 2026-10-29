@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { WeeklyReports } from '@prisma/client';
@@ -60,7 +61,7 @@ export class ReportsService {
         if (period.periodEnd > todayIn(settings.timezone))
           throw new BusinessError(
             400,
-            'FIELD_VALIDATION',
+            commonErrorCodes.FIELD_VALIDATION,
             'Future report periods are not allowed.',
           );
         const project = await tx.projects.findFirstOrThrow({
@@ -251,7 +252,7 @@ export class ReportsService {
         where: { id, tenantId, projectId },
         include: { generatedByRelation: { select: { id: true, displayName: true } } },
       });
-      if (!row) throw new BusinessError(404, 'NOT_FOUND');
+      if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       return this.view(row, true);
     });
   }
@@ -273,13 +274,13 @@ export class ReportsService {
         async () => {
           await tx.$queryRaw`SELECT id FROM weekly_reports WHERE id=${id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`;
           const row = await tx.weeklyReports.findFirst({ where: { id, tenantId, projectId } });
-          if (!row) throw new BusinessError(404, 'NOT_FOUND');
+          if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           if (
             row.generatedBy !== actor.userId &&
             scope.project.leaderId !== actor.userId &&
             !['owner', 'admin'].includes(scope.member.role)
           )
-            throw new BusinessError(403, 'FORBIDDEN');
+            throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
           await tx.weeklyReports.delete({ where: { id } });
           await tx.notifications.updateMany({
             where: { tenantId, projectId, documentType: 'weekly_report', documentId: id },

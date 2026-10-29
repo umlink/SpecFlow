@@ -1,3 +1,4 @@
+import { aiRequestStatus } from '../../ai/ai-request-status.js';
 import { z } from 'zod';
 import { dateSchema, pageQuery } from '../../work-items/work-item.dto.js';
 import {
@@ -97,7 +98,7 @@ export const reportListResponse = z.strictObject({
 });
 export const reportRequestSchema = z.strictObject({
   requestId: z.uuid(),
-  status: z.enum(['processing', 'success', 'failed', 'invalid']),
+  status: aiRequestStatus,
   reportId: z.uuid().optional(),
   errorCode: z.string().optional(),
   resultUnavailable: z.boolean().optional(),

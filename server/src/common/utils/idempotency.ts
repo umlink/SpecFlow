@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../errors/error-codes.js';
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -62,7 +63,7 @@ export async function idempotent<T extends Prisma.InputJsonValue>(
     !/^[\x21-\x7e]{1,64}$/.test(input.key) ||
     !/^[a-z][a-z0-9.-]{0,39}$/.test(input.scope)
   ) {
-    throw new BusinessError(400, 'FIELD_VALIDATION');
+    throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
   }
   const hash = requestHash({ method: input.method, path: input.path, body: input.body });
   const id = newId();
@@ -74,7 +75,7 @@ export async function idempotent<T extends Prisma.InputJsonValue>(
     await tx.$queryRaw`SELECT id,request_hash,response_json,status,expires_at FROM idempotency_keys
     WHERE tenant_id=${input.tenantId} AND user_id=${input.userId} AND scope=${input.scope} AND \`key\`=${input.key} FOR UPDATE`,
   );
-  if (!row) throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE');
+  if (!row) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
 
   // Cleanup can run later than expiry. Reclaim an expired key under its existing
   // row lock so it cannot accidentally enforce indefinite retention.
@@ -94,7 +95,7 @@ export async function idempotent<T extends Prisma.InputJsonValue>(
     });
   } else if (row.id !== id) {
     if (row.request_hash !== hash) throw new BusinessError(409, 'IDEMPOTENCY_CONFLICT');
-    if (row.status !== 'success') throw new BusinessError(409, 'STATE_CONFLICT');
+    if (row.status !== 'success') throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
     const result = schema.parse(row.response_json);
     await input.validateReplay?.(result);
     return result;

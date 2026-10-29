@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
@@ -48,7 +49,7 @@ export async function reportProgress(
     .parse(
       await tx.$queryRaw`${facts} SELECT /*+ MAX_EXECUTION_TIME(2000) */ COALESCE(SUM(completedInPeriod),0) AS completedCount,COALESCE(SUM(reopenedInPeriod),0) AS reopenedCount,COALESCE(SUM(statusAtPeriodEnd='in_progress' AND sourceDeleted=0),0) AS inProgressCount,COALESCE(SUM(statusAtPeriodEnd='blocked' AND sourceDeleted=0),0) AS blockedCount,((SELECT COUNT(*) FROM ${table} t WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.created_at<${range.endExclusive} AND t.created_at<=${range.statsAsOf} AND NOT EXISTS(SELECT 1 FROM events e WHERE e.objectId=t.id)) + COALESCE(SUM(sourceDeleted=1 AND statusAtPeriodEnd IN ('in_progress','blocked')),0)) AS insufficientHistoryCount FROM facts`,
     );
-  if (!totals) throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE');
+  if (!totals) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
   const items = z
     .array(itemSchema)
     .parse(
@@ -73,7 +74,7 @@ export async function reportTime(
     .parse(
       await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COALESCE(SUM(e.hours),0) AS total,COALESCE(SUM(CASE WHEN e.task_id IS NOT NULL AND t.status<>'cancelled' THEN e.hours ELSE 0 END),0) AS active,COALESCE(SUM(CASE WHEN e.task_id IS NULL THEN e.hours ELSE 0 END),0) AS nonTask,COALESCE(SUM(CASE WHEN t.status='cancelled' THEN e.hours ELSE 0 END),0) AS cancelled FROM time_entries e LEFT JOIN tasks t ON t.id=e.task_id AND t.tenant_id=e.tenant_id AND t.project_id=e.project_id WHERE e.tenant_id=${tenantId} AND e.project_id=${projectId} AND e.work_date>=${calendarDate(range.periodStart)} AND e.work_date<=${calendarDate(range.periodEnd)} AND e.created_at<=${range.statsAsOf}`,
     );
-  if (!totals) throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE');
+  if (!totals) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
   const cumulative = z
     .array(
       z.object({

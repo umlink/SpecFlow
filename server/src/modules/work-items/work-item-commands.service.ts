@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { CommentsService } from '../comments/comments.service.js';
 import { Injectable } from '@nestjs/common';
@@ -62,7 +63,7 @@ export class WorkItemCommandsService {
       .parse(
         await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} ${exclusive ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`,
       );
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
   private async task(tx: Tx, tenantId: string, projectId: string, id: string) {
@@ -79,7 +80,7 @@ export class WorkItemCommandsService {
       .parse(
         await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot,requirement_id AS requirementId,blocked_reason AS blockedReason FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
       );
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return { row, requirement };
   }
   private async date(tx: Tx, tenantId: string) {
@@ -110,7 +111,7 @@ export class WorkItemCommandsService {
     };
   }
   private version(row: Row, version: number) {
-    if (row.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+    if (row.version !== version) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
   }
   private async notify(
     tx: Tx,
@@ -173,7 +174,7 @@ export class WorkItemCommandsService {
               !['done', 'cancelled'].includes(row.status) ||
               (row.status === 'cancelled' && input.target !== 'draft')
             )
-              throw new BusinessError(409, 'STATE_CONFLICT');
+              throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
             target = input.target;
             if (iterationId) {
               const iteration = await tx.iterations.findFirst({
@@ -185,7 +186,7 @@ export class WorkItemCommandsService {
           } else {
             const input = dto.requirementTransition.parse(body);
             if (!unfinishedRequirements.includes(row.status))
-              throw new BusinessError(409, 'STATE_CONFLICT');
+              throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
             target = input.to;
             if (target === row.status)
               return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
@@ -320,7 +321,7 @@ export class WorkItemCommandsService {
         async () => {
           this.version(row, body.version);
           if (!unfinishedRequirements.includes(row.status))
-            throw new BusinessError(409, 'STATE_CONFLICT');
+            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           if (row.iterationId) await openIteration(tx, tenantId, projectId, row.iterationId);
           if (row.iterationId === body.iterationId)
             return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
@@ -393,7 +394,7 @@ export class WorkItemCommandsService {
           if (action === 'reopen') {
             dto.taskReopen.parse(body);
             if (!['done', 'cancelled'].includes(row.status))
-              throw new BusinessError(409, 'STATE_CONFLICT');
+              throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
             target = 'todo';
             reason = null;
             if (requirement) {
@@ -407,7 +408,8 @@ export class WorkItemCommandsService {
               if (iteration?.status === 'completed') iterationId = null;
             }
           } else {
-            if (!executing.includes(row.status)) throw new BusinessError(409, 'STATE_CONFLICT');
+            if (!executing.includes(row.status))
+              throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
             if (action === 'cancel') {
               dto.cancelBody.parse(body);
               target = 'cancelled';
@@ -422,14 +424,18 @@ export class WorkItemCommandsService {
               )
                 throw new BusinessError(
                   409,
-                  'STATE_CONFLICT',
+                  commonErrorCodes.STATE_CONFLICT,
                   'Reopen the requirement to align the carried-over task.',
                 );
               if (target === row.status)
                 return this.tasks.responseInTransaction(tx, actor, tenantId, projectId, id);
               if (target === 'blocked') {
                 if (!input.blockedReason)
-                  throw new BusinessError(400, 'FIELD_VALIDATION', 'Blocked reason is required.');
+                  throw new BusinessError(
+                    400,
+                    commonErrorCodes.FIELD_VALIDATION,
+                    'Blocked reason is required.',
+                  );
                 reason = input.blockedReason;
               }
             }
@@ -520,7 +526,7 @@ export class WorkItemCommandsService {
           scope.project.leaderId !== actor.userId &&
           !['owner', 'admin'].includes(scope.member.role)
         )
-          throw new BusinessError(403, 'FORBIDDEN');
+          throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
         return idempotent(
           tx,
           {
@@ -534,14 +540,18 @@ export class WorkItemCommandsService {
             if (row.hasCloseSnapshot)
               throw new BusinessError(
                 409,
-                'STATE_CONFLICT',
+                commonErrorCodes.STATE_CONFLICT,
                 'Closed snapshot history must be preserved.',
               );
             if (
               type === 'task' &&
               (await tx.timeEntries.count({ where: { tenantId, projectId, taskId: id } }))
             )
-              throw new BusinessError(409, 'STATE_CONFLICT', 'Task has recorded time.');
+              throw new BusinessError(
+                409,
+                commonErrorCodes.STATE_CONFLICT,
+                'Task has recorded time.',
+              );
             await this.comments.removeForDocument(tx, actor, tenantId, projectId, type, id);
             await this.attachments.removeDocumentReferences(tx, actor, {
               tenantId,

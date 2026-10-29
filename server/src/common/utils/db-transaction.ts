@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { z } from 'zod';
+import { nativeDbErrorCode } from './db-errors.js';
 
 type TransactionOptions = {
   maxWait?: number;
@@ -17,10 +17,8 @@ export function isRetryableDbTransactionError(error: unknown): boolean {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
   if (error.code === 'P2034') return true;
   if (error.code !== 'P2010') return false;
-  const native = z
-    .object({ code: z.union([z.string(), z.number()]).transform(String) })
-    .safeParse(error.meta);
-  return native.success && ['1213', '1205'].includes(native.data.code);
+  const native = nativeDbErrorCode(error);
+  return native === '1213' || native === '1205';
 }
 
 /** DB-only callbacks: each retry opens a new transaction and must recheck authorization/state. */

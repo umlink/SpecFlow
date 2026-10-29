@@ -8,7 +8,8 @@ import {
   commonResponse,
   pageQuery,
 } from '../../work-items/work-item.dto.js';
-export const taskStatus = z.enum(['todo', 'in_progress', 'blocked', 'done', 'cancelled']);
+import { taskStatus } from '../../work-items/work-item-status.js';
+export { taskStatus } from '../../work-items/work-item-status.js';
 const estimate = z
   .string()
   .regex(/^(0|[1-9]\d{0,3})(\.\d{1,2})?$/)

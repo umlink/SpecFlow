@@ -1,8 +1,17 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiHeader } from '@nestjs/swagger';
-/** Documents the same cookie-write boundary enforced by setupApp's route hook. */
-export function CookieWrite() {
+import { RouteConfig } from '@nestjs/platform-fastify';
+
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    cookieWrite?: boolean;
+  }
+}
+
+/** Declare documentation and runtime protection together, including route rate limits. */
+export function CookieWrite(options: { rateLimit?: { max: number; timeWindow: number } } = {}) {
   return applyDecorators(
+    RouteConfig({ ...options, cookieWrite: true }),
     ApiHeader({
       name: 'X-CSRF-Token',
       required: true,

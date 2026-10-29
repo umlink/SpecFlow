@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -137,7 +138,7 @@ export class RequirementsService {
       where: { tenantId, projectId, id },
       select: detailSelect,
     });
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return detail(row);
   }
   async get(actor: Actor, tenantId: string, projectId: string, id: string) {
@@ -147,7 +148,7 @@ export class RequirementsService {
         where: { id, tenantId, projectId },
         select: detailSelect,
       });
-      if (!row) throw new BusinessError(404, 'NOT_FOUND');
+      if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       return detail(row);
     });
   }
@@ -175,7 +176,7 @@ export class RequirementsService {
                 select: { id: true },
               }))
             )
-              throw new BusinessError(404, 'NOT_FOUND');
+              throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           },
           key,
           method: 'POST',
@@ -273,8 +274,9 @@ export class RequirementsService {
         where: { id, tenantId, projectId },
         select: { ...detailSelect, assigneeId: true },
       });
-      if (!old) throw new BusinessError(404, 'NOT_FOUND');
-      if (old.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (old.version !== body.version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const row = await tx.requirements.update({
         where: { id, version: body.version },
         data: {
@@ -345,7 +347,7 @@ export class RequirementsService {
           select: { id: true },
         }))
       )
-        throw new BusinessError(404, 'NOT_FOUND');
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       const binding = {
           tenantId,
           projectId,

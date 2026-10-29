@@ -1,9 +1,14 @@
+import { commonErrorCodes } from '../errors/error-codes.js';
 import { Prisma } from '@prisma/client';
 import { BusinessError } from '../errors/business-error.js';
 
 export function hours(value: string): Prisma.Decimal {
   if (!/^\d{1,10}(\.\d{1,2})?$/.test(value)) {
-    throw new BusinessError(400, 'FIELD_VALIDATION', 'Hours require a nonnegative decimal string.');
+    throw new BusinessError(
+      400,
+      commonErrorCodes.FIELD_VALIDATION,
+      'Hours require a nonnegative decimal string.',
+    );
   }
   return new Prisma.Decimal(value);
 }
@@ -19,7 +24,7 @@ export function validateHours(value: string, step: string, maximum: string): Pri
   ) {
     throw new BusinessError(
       400,
-      'FIELD_VALIDATION',
+      commonErrorCodes.FIELD_VALIDATION,
       'Hours are outside the allowed range or step.',
     );
   }

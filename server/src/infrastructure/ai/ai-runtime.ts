@@ -2,14 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { aiModelLimitSchema } from '../../config/ai-model-limits.js';
 import { BusinessError } from '../../common/errors/business-error.js';
 
-const modelLimitSchema = z.strictObject({
-  origin: z.string().url(),
-  model: z.string().min(1),
-  contextTokens: z.number().int().positive().max(10000000),
-  maxOutputTokens: z.number().int().positive().max(1000000),
-});
 export type KeyEnvelope = {
   apiKeyCiphertext: string;
   apiKeyIv: string;
@@ -54,7 +49,7 @@ export class AiRuntime {
   modelLimit(baseUrl: string, model: string) {
     this.assertOrigin(baseUrl);
     const limits = z
-      .array(modelLimitSchema)
+      .array(aiModelLimitSchema)
       .safeParse(this.parseJson(this.config.get<unknown>('AI_MODEL_LIMITS_JSON') ?? '[]'));
     if (!limits.success) throw new BusinessError(503, 'AI_CONFIGURATION_INVALID');
     const limit = limits.data.find(

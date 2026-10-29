@@ -1,3 +1,5 @@
+import { notificationTypeSchema } from '../../notifications/notification-event.js';
+export { notificationTypeSchema } from '../../notifications/notification-event.js';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 
@@ -43,14 +45,6 @@ const amount = z
   .regex(/^\d{1,4}(\.\d{1,2})?$/)
   .refine((value) => new Prisma.Decimal(value).gt(0));
 const dayAmount = amount.refine((value) => new Prisma.Decimal(value).lte(24));
-export const notificationTypeSchema = z.enum([
-  'task_assigned',
-  'status_changed',
-  'comment',
-  'mention',
-  'due_reminder',
-  'weekly_report',
-]);
 export const settingsPatchSchema = z.strictObject({
   version: versionSchema,
   name: z.string().trim().min(1).max(120).optional(),

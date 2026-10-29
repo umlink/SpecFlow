@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../errors/error-codes.js';
 import { z } from 'zod';
 import { BusinessError } from '../errors/business-error.js';
 import { requestHash } from './idempotency.js';
@@ -18,7 +19,11 @@ export function decodeCursor(value: string | undefined, binding: unknown): Curso
     if (data.binding !== requestHash(binding)) throw new Error('Cursor scope differs');
     return { at: new Date(data.at), id: data.id };
   } catch {
-    throw new BusinessError(400, 'FIELD_VALIDATION', 'Invalid cursor for this query.');
+    throw new BusinessError(
+      400,
+      commonErrorCodes.FIELD_VALIDATION,
+      'Invalid cursor for this query.',
+    );
   }
 }
 export function encodeCursor(position: CursorPosition, binding: unknown): string {

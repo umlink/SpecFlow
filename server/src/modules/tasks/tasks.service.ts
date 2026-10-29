@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { inlineAttachmentIds } from '../attachments/markdown-references.js';
 import { Injectable } from '@nestjs/common';
@@ -160,7 +161,7 @@ export class TasksService {
       where: { tenantId, projectId, id },
       select: detailSelect,
     });
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return detail(row);
   }
   async get(actor: Actor, tenantId: string, projectId: string, id: string) {
@@ -170,7 +171,7 @@ export class TasksService {
         where: { id, tenantId, projectId },
         select: detailSelect,
       });
-      if (!row) throw new BusinessError(404, 'NOT_FOUND');
+      if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       return detail(row);
     });
   }
@@ -185,7 +186,7 @@ export class TasksService {
       .parse(
         await tx.$queryRaw`SELECT id,iteration_id AS iterationId,status FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR SHARE`,
       );
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
   async create(
@@ -223,7 +224,7 @@ export class TasksService {
                 select: { id: true },
               }))
             )
-              throw new BusinessError(404, 'NOT_FOUND');
+              throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           },
         },
         dto.taskResponse,
@@ -262,7 +263,7 @@ export class TasksService {
       if (hint?.iterationId) await openIteration(tx, tenantId, projectId, hint.iterationId);
       const requirement = await this.requirement(tx, tenantId, projectId, body.requirementId);
       if (requirement.status === 'cancelled')
-        throw new BusinessError(409, 'STATE_CONFLICT', 'Requirement is cancelled.');
+        throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT, 'Requirement is cancelled.');
       if (requirement.status === 'done' && !body.confirmCompletedRequirement)
         throw new BusinessError(409, 'CONFIRMATION_REQUIRED');
       if (body.iterationId !== undefined && body.iterationId !== requirement.iterationId)
@@ -375,7 +376,7 @@ export class TasksService {
           where: { tenantId, projectId, id },
           select: { requirementId: true, iterationId: true },
         });
-        if (!hint) throw new BusinessError(404, 'NOT_FOUND');
+        if (!hint) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
         const requirementId =
           body.requirementId === undefined ? hint.requirementId : body.requirementId;
         if (body.iterationId) await openIteration(tx, tenantId, projectId, body.iterationId);
@@ -387,8 +388,9 @@ export class TasksService {
         where: { tenantId, projectId, id },
         select: { ...detailSelect, assigneeId: true },
       });
-      if (!old) throw new BusinessError(404, 'NOT_FOUND');
-      if (old.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (old.version !== body.version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const requirementId =
         body.requirementId === undefined ? old.requirementId : body.requirementId;
       let iterationId = body.iterationId === undefined ? old.iterationId : body.iterationId;
@@ -397,11 +399,11 @@ export class TasksService {
         ['done', 'cancelled'].includes(old.status) &&
         (changedRequirement || iterationId !== old.iterationId)
       )
-        throw new BusinessError(409, 'STATE_CONFLICT');
+        throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
       if (targetRequirement) {
         if (changedRequirement) {
           if (targetRequirement.status === 'cancelled')
-            throw new BusinessError(409, 'STATE_CONFLICT');
+            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           if (targetRequirement.status === 'done' && !body.confirmCompletedRequirement)
             throw new BusinessError(409, 'CONFIRMATION_REQUIRED');
           if (targetRequirement.iterationId !== old.iterationId)
@@ -525,7 +527,7 @@ export class TasksService {
           select: { id: true },
         }))
       )
-        throw new BusinessError(404, 'NOT_FOUND');
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       const binding = {
           tenantId,
           projectId,

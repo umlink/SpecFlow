@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -56,7 +57,7 @@ export class AuditService {
   async list(actor: Actor, tenantId: string | null, q: AuditQuery) {
     if (tenantId) await this.access.tenant(actor, tenantId, { manage: true });
     else if ((await this.access.account(actor)).platformRole !== 'platform_admin')
-      throw new BusinessError(403, 'FORBIDDEN');
+      throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
     const binding = {
         actorId: actor.userId,
         tenantId,

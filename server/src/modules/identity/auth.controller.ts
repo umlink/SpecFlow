@@ -1,5 +1,10 @@
+import {
+  REFRESH_COOKIE_NAME,
+  REFRESH_TOKEN_TTL_SECONDS,
+  AUTH_COOKIE_PATH,
+} from './auth.constants.js';
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { CookieWrite } from './cookie-write.decorator.js';
-import { RouteConfig } from '@nestjs/platform-fastify';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import {
   Body,
@@ -43,12 +48,12 @@ export class AuthController {
     private readonly config: ConfigService<Environment, true>,
   ) {}
   private cookie(reply: FastifyReply, token: string) {
-    reply.setCookie('aiflow_refresh', token, {
+    reply.setCookie(REFRESH_COOKIE_NAME, token, {
       httpOnly: true,
       secure: this.config.get('NODE_ENV') === 'production',
       sameSite: 'strict',
-      path: '/api/auth',
-      maxAge: 7 * 86400,
+      path: AUTH_COOKIE_PATH,
+      maxAge: REFRESH_TOKEN_TTL_SECONDS,
     });
   }
   @Public()
@@ -59,13 +64,12 @@ export class AuthController {
   @SerializeOptions({ schema: csrfResponseSchema })
   csrf(@Res({ passthrough: true }) reply: FastifyReply) {
     if (!this.config.get('CSRF_SECRET', { infer: true }))
-      throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE');
+      throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
     return { csrfToken: reply.generateCsrf() };
   }
   @Public()
-  @CookieWrite()
+  @CookieWrite({ rateLimit: { max: 10, timeWindow: 60000 } })
   @Post('register')
-  @RouteConfig({ rateLimit: { max: 10, timeWindow: 60000 } })
   @ApiOperation({ operationId: 'registerAccount' })
   @ApiResponse({ status: 201, standardSchema: userSummarySchema })
   @SerializeOptions({ schema: userSummarySchema })
@@ -73,9 +77,8 @@ export class AuthController {
     return this.auth.register(body);
   }
   @Public()
-  @CookieWrite()
+  @CookieWrite({ rateLimit: { max: 60, timeWindow: 60000 } })
   @Post('login')
-  @RouteConfig({ rateLimit: { max: 60, timeWindow: 60000 } })
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ operationId: 'loginAccount' })
@@ -104,7 +107,10 @@ export class AuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const result = await this.auth.refresh(request.cookies.aiflow_refresh, body.tenantId ?? null);
+    const result = await this.auth.refresh(
+      request.cookies[REFRESH_COOKIE_NAME],
+      body.tenantId ?? null,
+    );
     this.cookie(reply, result.refreshToken);
     return result.response;
   }
@@ -124,12 +130,11 @@ export class AuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    await this.auth.logout(request.cookies.aiflow_refresh);
-    reply.clearCookie('aiflow_refresh', { path: '/api/auth' });
+    await this.auth.logout(request.cookies[REFRESH_COOKIE_NAME]);
+    reply.clearCookie(REFRESH_COOKIE_NAME, { path: AUTH_COOKIE_PATH });
   }
-  @CookieWrite()
+  @CookieWrite({ rateLimit: { max: 10, timeWindow: 60000 } })
   @Post('change-password')
-  @RouteConfig({ rateLimit: { max: 10, timeWindow: 60000 } })
   @HttpCode(200)
   @ApiBearerAuth()
   @Header('Cache-Control', 'no-store')

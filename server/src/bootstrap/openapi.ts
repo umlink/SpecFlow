@@ -1,3 +1,4 @@
+import { REFRESH_COOKIE_NAME } from '../modules/identity/auth.constants.js';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 
@@ -7,7 +8,7 @@ export function createOpenApiDocument(app: NestFastifyApplication) {
     .setDescription('AIFlow v1 API; only implemented controller operations are exported.')
     .addBearerAuth()
     .addCookieAuth(
-      'aiflow_refresh',
+      REFRESH_COOKIE_NAME,
       {
         type: 'apiKey',
         in: 'cookie',

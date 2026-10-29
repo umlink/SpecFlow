@@ -1,3 +1,10 @@
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  REFRESH_TOKEN_TTL_MS,
+  JWT_ISSUER,
+  JWT_AUDIENCE,
+} from './auth.constants.js';
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -32,7 +39,7 @@ export const userSummary = (user: Users) => ({
   platformRole: user.platformRole,
 });
 const invalidCredentials = () =>
-  new BusinessError(401, 'AUTH_REQUIRED', 'Invalid username or password.');
+  new BusinessError(401, commonErrorCodes.AUTH_REQUIRED, 'Invalid username or password.');
 
 @Injectable()
 export class AuthService {
@@ -45,7 +52,7 @@ export class AuthService {
   ) {}
 
   private async hashSlot<T>(operation: () => Promise<T>): Promise<T> {
-    if (this.hashesInFlight >= 2) throw new BusinessError(429, 'RATE_LIMITED');
+    if (this.hashesInFlight >= 2) throw new BusinessError(429, commonErrorCodes.RATE_LIMITED);
     this.hashesInFlight++;
     try {
       return await operation();
@@ -65,14 +72,19 @@ export class AuthService {
   private secret(): string {
     const secret = this.config.get('JWT_ACCESS_SECRET', { infer: true });
     if (!secret)
-      throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE', 'Authentication is not configured.');
+      throw new BusinessError(
+        503,
+        commonErrorCodes.DEPENDENCY_UNAVAILABLE,
+        'Authentication is not configured.',
+      );
     return secret;
   }
 
   async lockUser(tx: Prisma.TransactionClient, userId: string): Promise<Users> {
     lockedUsersSchema.parse(await tx.$queryRaw`SELECT id FROM users WHERE id=${userId} FOR UPDATE`);
     const user = await tx.users.findUnique({ where: { id: userId } });
-    if (!user || user.status !== 'active') throw new BusinessError(401, 'AUTH_REQUIRED');
+    if (!user || user.status !== 'active')
+      throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return user;
   }
 
@@ -90,7 +102,7 @@ export class AuthService {
         tokenHash: tokenHash(refreshToken),
         familyId,
         userTokenVersion: user.tokenVersion,
-        expiresAt: new Date(Date.now() + 7 * 86400000),
+        expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
       },
     });
     const accessToken = await this.jwt.signAsync(
@@ -98,12 +110,12 @@ export class AuthService {
       {
         secret: this.secret(),
         algorithm: 'HS256',
-        expiresIn: 900,
-        issuer: 'aiflow',
-        audience: 'aiflow-web',
+        expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
       },
     );
-    return { refreshToken, tokenId: token.id, accessToken, expiresIn: 900 };
+    return { refreshToken, tokenId: token.id, accessToken, expiresIn: ACCESS_TOKEN_TTL_SECONDS };
   }
 
   async tenants(userId: string, tx: Prisma.TransactionClient = this.db) {
@@ -174,7 +186,7 @@ export class AuthService {
         where: { keyHash_windowStart: { keyHash: limit.keyHash, windowStart } },
       });
       if (counter && counter.failureCount >= limit.maximum)
-        throw new BusinessError(429, 'RATE_LIMITED');
+        throw new BusinessError(429, commonErrorCodes.RATE_LIMITED);
     }
     const user = await this.db.users.findUnique({
       where: identifier.includes('@') ? { email: identifier } : { username: identifier },
@@ -237,12 +249,12 @@ export class AuthService {
       {
         secret: this.secret(),
         algorithm: 'HS256',
-        expiresIn: 900,
-        issuer: 'aiflow',
-        audience: 'aiflow-web',
+        expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
       },
     );
-    return { accessToken, expiresIn: 900 };
+    return { accessToken, expiresIn: ACCESS_TOKEN_TTL_SECONDS };
   }
 
   async authenticate(token: string): Promise<Actor> {
@@ -252,8 +264,8 @@ export class AuthService {
       const payload: unknown = await this.jwt.verifyAsync(token, {
         secret,
         algorithms: ['HS256'],
-        issuer: 'aiflow',
-        audience: 'aiflow-web',
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
       });
       claims = claimsSchema.parse(payload);
     } catch {
@@ -270,7 +282,7 @@ export class AuthService {
       select: { id: true },
     });
     if (!user || user.status !== 'active' || user.tokenVersion !== claims.tokenVersion || !session)
-      throw new BusinessError(401, 'AUTH_REQUIRED');
+      throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return {
       userId: user.id,
       sessionId: claims.sid,
@@ -281,11 +293,11 @@ export class AuthService {
   }
 
   async refresh(raw: string | undefined, tenantId: string | null) {
-    if (!raw || raw.length > 256) throw new BusinessError(401, 'AUTH_REQUIRED');
+    if (!raw || raw.length > 256) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     const initial = await this.db.refreshTokens.findUnique({
       where: { tokenHash: tokenHash(raw) },
     });
-    if (!initial) throw new BusinessError(401, 'AUTH_REQUIRED');
+    if (!initial) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     const result = await this.db.$transaction(async (tx) => {
       const user = await this.lockUser(tx, initial.userId);
       const token = await tx.refreshTokens.findUnique({ where: { id: initial.id } });
@@ -318,7 +330,7 @@ export class AuthService {
         },
       };
     });
-    if (!result) throw new BusinessError(401, 'AUTH_REQUIRED');
+    if (!result) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return result;
   }
 
@@ -362,7 +374,7 @@ export class AuthService {
         current.tokenVersion !== actor.tokenVersion ||
         current.passwordHash !== initial.passwordHash
       )
-        throw new BusinessError(401, 'AUTH_REQUIRED');
+        throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
       const user = await tx.users.update({
         where: { id: actor.userId },
         data: { passwordHash, tokenVersion: { increment: 1 } },

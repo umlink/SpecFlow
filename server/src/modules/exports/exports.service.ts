@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
@@ -73,7 +74,8 @@ export class ExportsService {
       const common = Prisma.sql`x.tenant_id=${tid} AND x.project_id=${pid} AND x.created_at<=${createdBefore} ${after ? Prisma.sql`AND x.id>${after}` : Prisma.empty}`;
       if (kind === 'time-entries') {
         const query = q;
-        if (query.startDate > query.endDate) throw new BusinessError(400, 'FIELD_VALIDATION');
+        if (query.startDate > query.endDate)
+          throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
         const rows = z
           .array(timeRow)
           .parse(

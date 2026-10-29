@@ -1,3 +1,4 @@
+import { MAX_FILE_BYTES } from '../attachment-limits.js';
 import { z } from 'zod';
 
 export const documentTypeSchema = z.enum(['requirement', 'task', 'iteration', 'comment']);
@@ -14,11 +15,7 @@ export const attachmentSchema = z.object({
   id: z.uuidv7(),
   originalName: z.string(),
   mimeType: z.string(),
-  sizeBytes: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(20 * 1024 * 1024),
+  sizeBytes: z.number().int().nonnegative().max(MAX_FILE_BYTES),
   uploaderId: z.uuidv7(),
   status: z.enum(['temp', 'active']),
   expiresAt: z.iso.datetime().nullable(),

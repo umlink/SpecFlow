@@ -9,12 +9,13 @@ export const notificationTypeSchema = z.enum([
   'weekly_report',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
+export const notificationDocumentType = z.enum(['requirement', 'task', 'comment', 'weekly_report']);
 export const notificationEventSchema = z.strictObject({
   eventId: z.string().min(1).max(160),
   tenantId: z.uuid(),
   projectId: z.uuid(),
   type: notificationTypeSchema,
-  documentType: z.enum(['requirement', 'task', 'comment', 'weekly_report']),
+  documentType: notificationDocumentType,
   documentId: z.uuid(),
   title: z.string().max(200),
   body: z.string().max(500).optional(),

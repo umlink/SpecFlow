@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { HttpException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
@@ -52,7 +53,7 @@ export class AiWeeklyReportsService {
     key: string,
   ) {
     if (typeof key !== 'string' || !/^[\x21-\x7e]{1,64}$/.test(key))
-      throw new BusinessError(400, 'FIELD_VALIDATION');
+      throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
     const params = { projectId, ...body };
     const previous = await this.db.$transaction(async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true });

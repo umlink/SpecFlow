@@ -1,3 +1,4 @@
+import { notificationDocumentType } from '../notification-event.js';
 import { z } from 'zod';
 import { notificationTypeSchema } from '../notification-event.js';
 
@@ -19,7 +20,7 @@ export const notificationItemSchema = z.object({
   target: z
     .object({
       projectId: z.uuid(),
-      documentType: z.enum(['requirement', 'task', 'comment', 'weekly_report']),
+      documentType: notificationDocumentType,
       documentId: z.uuid(),
     })
     .nullable(),

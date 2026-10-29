@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import type { Actor } from '../identity/actor.js';
@@ -41,7 +42,7 @@ export async function attachmentDocument(
     AND tenant_id=${doc.tenantId} AND project_id=${doc.projectId} ${extra} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
   );
   const row = rows[0];
-  if (!row) throw new BusinessError(404, 'NOT_FOUND');
+  if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
   if (doc.documentType === 'comment') {
     const comment = await tx.comments.findFirst({
       where: {
@@ -53,7 +54,7 @@ export async function attachmentDocument(
       select: { documentType: true, documentId: true },
     });
     const parentType = z.enum(['requirement', 'task']).safeParse(comment?.documentType);
-    if (!comment || !parentType.success) throw new BusinessError(404, 'NOT_FOUND');
+    if (!comment || !parentType.success) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     await attachmentDocument(tx, {
       ...doc,
       documentType: parentType.data,
@@ -72,9 +73,10 @@ export function requireDocumentEdit(
   const manager =
     ['owner', 'admin'].includes(scope.member.role) ||
     (scope.project.leaderId === actor.userId && scope.projectMember?.role === 'leader');
-  if (doc.documentType === 'iteration' && !manager) throw new BusinessError(403, 'FORBIDDEN');
+  if (doc.documentType === 'iteration' && !manager)
+    throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
   if (doc.documentType === 'comment' && row.authorId !== actor.userId)
-    throw new BusinessError(403, 'FORBIDDEN');
+    throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
 }
 
 export async function hasLiveReferences(

@@ -1,3 +1,4 @@
+import { commonErrorCodes } from './common/errors/error-codes.js';
 import { AiWeeklyReportsModule } from './modules/ai/ai-weekly-reports.module.js';
 import { AiRiskAdviceModule } from './modules/ai/ai-risk-advice.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
@@ -87,7 +88,7 @@ import { HealthModule } from './modules/health/health.module.js';
         new StandardSchemaValidationPipe({
           exceptionFactory: (issues) =>
             new BadRequestException({
-              code: 'FIELD_VALIDATION',
+              code: commonErrorCodes.FIELD_VALIDATION,
               errors: issues.map((issue) => ({
                 path:
                   issue.path

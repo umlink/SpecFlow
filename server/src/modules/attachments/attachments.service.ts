@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import type { OnModuleInit } from '@nestjs/common';
 import type { Multipart } from '@fastify/multipart';
@@ -139,7 +140,7 @@ export class AttachmentsService implements OnModuleInit {
       deleted_at AS deletedAt,cleaned_at AS cleanedAt,created_at AS createdAt,updated_at AS updatedAt
       FROM attachments WHERE id=${id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`,
     );
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
 
@@ -153,7 +154,7 @@ export class AttachmentsService implements OnModuleInit {
       deleted_at AS deletedAt,cleaned_at AS cleanedAt,created_at AS createdAt,updated_at AS updatedAt
       FROM attachments FORCE INDEX(PRIMARY) WHERE id IN (${Prisma.join(ids)}) AND tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`,
     );
-    if (rows.length !== ids.length) throw new BusinessError(404, 'NOT_FOUND');
+    if (rows.length !== ids.length) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return rows;
   }
 
@@ -372,12 +373,13 @@ export class AttachmentsService implements OnModuleInit {
       const row = await tx.attachments.findFirst({
         where: { id, tenantId, projectId, uploadCompletedAt: { not: null } },
       });
-      if (!row || row.status === 'deleted') throw new BusinessError(404, 'NOT_FOUND');
+      if (!row || row.status === 'deleted')
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (row.status === 'temp') {
         if (row.uploaderId !== actor.userId || !row.expiresAt || row.expiresAt <= new Date())
-          throw new BusinessError(404, 'NOT_FOUND');
+          throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       } else if (row.status !== 'active' || !(await hasLiveReference(tx, tenantId, projectId, id)))
-        throw new BusinessError(404, 'NOT_FOUND');
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       return row;
     });
   }
@@ -424,7 +426,8 @@ export class AttachmentsService implements OnModuleInit {
       const manager =
         ['owner', 'admin'].includes(scope.member.role) ||
         (scope.project.leaderId === actor.userId && scope.projectMember?.role === 'leader');
-      if (row.uploaderId !== actor.userId && !manager) throw new BusinessError(403, 'FORBIDDEN');
+      if (row.uploaderId !== actor.userId && !manager)
+        throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       if (row.status === 'deleted') return;
       if (await this.referenced(tx, id)) throw new BusinessError(409, 'ATTACHMENT_IN_USE');
       await tx.attachments.update({
@@ -611,7 +614,7 @@ export class AttachmentsService implements OnModuleInit {
       const ref = await tx.attachmentReferences.findFirst({
         where: { id: referenceId, tenantId, projectId },
       });
-      if (!ref) throw new BusinessError(404, 'NOT_FOUND');
+      if (!ref) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       const document: AttachmentDocument = {
         tenantId,
         projectId,
@@ -622,14 +625,15 @@ export class AttachmentsService implements OnModuleInit {
       };
       const source = await attachmentDocument(tx, document, true);
       requireDocumentEdit(actor, document, source, scope);
-      if (source.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (source.version !== version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       if (ref.referenceType !== 'mount')
         throw new BusinessError(409, 'INLINE_REFERENCE_REQUIRES_DOCUMENT_EDIT');
       await this.locked(tx, tenantId, projectId, ref.attachmentId);
       const deleted = await tx.attachmentReferences.deleteMany({
         where: { id: referenceId, tenantId, projectId },
       });
-      if (!deleted.count) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (!deleted.count) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const table = documentTable(document.documentType);
       await tx.$executeRaw`UPDATE ${table} SET version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=${document.documentId} AND tenant_id=${tenantId} AND project_id=${projectId}`;
       await this.orphanMany(tx, tenantId, projectId, [ref.attachmentId]);

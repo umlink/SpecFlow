@@ -1,3 +1,6 @@
+import { CSRF_COOKIE_NAME, AUTH_COOKIE_PATH } from '../modules/identity/auth.constants.js';
+import { MAX_FILE_BYTES } from '../modules/attachments/attachment-limits.js';
+import { commonErrorCodes } from '../common/errors/error-codes.js';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from 'nestjs-pino';
@@ -9,15 +12,6 @@ import helmet from '@fastify/helmet';
 import type { Environment } from '../config/environment.js';
 import { BusinessError } from '../common/errors/business-error.js';
 
-const cookieWrites = new Set([
-  '/api/auth/login',
-  '/api/auth/register',
-  '/api/auth/refresh',
-  '/api/auth/logout',
-  '/api/auth/change-password',
-  '/api/auth/password-resets/complete',
-]);
-
 export async function setupApp(app: NestFastifyApplication): Promise<void> {
   app.setGlobalPrefix('api');
   app.useLogger(app.get(Logger));
@@ -27,16 +21,16 @@ export async function setupApp(app: NestFastifyApplication): Promise<void> {
   await app.register(cookie, { ...(secret ? { secret } : {}) });
   await app.register(helmet);
   await app.register(multipart, {
-    limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 0, parts: 1 },
+    limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 0, parts: 1 },
   });
   await app.register(rateLimit, {
     global: false,
-    errorResponseBuilder: () => new BusinessError(429, 'RATE_LIMITED'),
+    errorResponseBuilder: () => new BusinessError(429, commonErrorCodes.RATE_LIMITED),
   });
   await app.register(csrf, {
-    cookieKey: 'aiflow_csrf',
+    cookieKey: CSRF_COOKIE_NAME,
     cookieOpts: {
-      path: '/api/auth',
+      path: AUTH_COOKIE_PATH,
       sameSite: 'strict',
       httpOnly: true,
       secure,
@@ -49,16 +43,16 @@ export async function setupApp(app: NestFastifyApplication): Promise<void> {
   });
   const instance = app.getHttpAdapter().getInstance();
   instance.addHook('onRequest', (request, reply, done) => {
-    if (request.method !== 'POST' || !cookieWrites.has(request.routeOptions.url ?? '')) {
+    if (!request.routeOptions.config.cookieWrite) {
       done();
       return;
     }
     if (!secret) {
-      done(new BusinessError(503, 'DEPENDENCY_UNAVAILABLE'));
+      done(new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE));
       return;
     }
     if (request.headers.origin !== config.get('APP_ORIGIN', { infer: true })) {
-      done(new BusinessError(403, 'FORBIDDEN', 'Invalid request origin.'));
+      done(new BusinessError(403, commonErrorCodes.FORBIDDEN, 'Invalid request origin.'));
       return;
     }
     instance.csrfProtection(request, reply, done);

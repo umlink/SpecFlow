@@ -6,7 +6,8 @@ import {
   commonResponse,
   pageQuery,
 } from '../../work-items/work-item.dto.js';
-export const requirementStatus = z.enum(['draft', 'confirmed', 'in_progress', 'done', 'cancelled']);
+import { requirementStatus } from '../../work-items/work-item-status.js';
+export { requirementStatus } from '../../work-items/work-item-status.js';
 export const requirementCreate = z.strictObject({
   title: z.string().trim().min(1).max(200),
   descriptionMd: markdownSchema.nullable().optional(),

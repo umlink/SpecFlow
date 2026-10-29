@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../errors/error-codes.js';
 import { BusinessError } from '../errors/business-error.js';
 
 export function calendarDate(value: string): Date {
@@ -7,7 +8,7 @@ export function calendarDate(value: string): Date {
     !Number.isFinite(date.getTime()) ||
     date.toISOString().slice(0, 10) !== value
   ) {
-    throw new BusinessError(400, 'FIELD_VALIDATION', 'Invalid calendar date.');
+    throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION, 'Invalid calendar date.');
   }
   return date;
 }

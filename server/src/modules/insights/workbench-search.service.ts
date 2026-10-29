@@ -1,3 +1,5 @@
+import { taskStatus } from '../work-items/work-item-status.js';
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -22,7 +24,7 @@ const taskRow = z.object({
   projectId: z.string(),
   projectName: z.string(),
   title: z.string(),
-  status: z.enum(['todo', 'in_progress', 'blocked']),
+  status: taskStatus.extract(['todo', 'in_progress', 'blocked']),
   priority: z.string(),
   dueDate: z.date().nullable(),
   updatedAt: z.date(),
@@ -98,7 +100,7 @@ export class WorkbenchSearchService {
         where: { tenantId: tid },
         select: { timezone: true },
       });
-      if (!settings) throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE');
+      if (!settings) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
       const today = todayIn(settings.timezone),
         todayDate = calendarDate(today),
         last = new Date(todayDate);
@@ -237,7 +239,11 @@ export class WorkbenchSearchService {
             if (data.binding !== binding) throw new Error('Filter mismatch');
             cursor = { ...data, at: new Date(data.at) };
           } catch {
-            throw new BusinessError(400, 'FIELD_VALIDATION', 'Invalid search cursor.');
+            throw new BusinessError(
+              400,
+              commonErrorCodes.FIELD_VALIDATION,
+              'Invalid search cursor.',
+            );
           }
         }
         let rows: z.infer<typeof searchRow>[];

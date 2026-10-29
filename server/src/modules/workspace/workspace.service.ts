@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
@@ -76,11 +77,12 @@ export class WorkspaceService {
   ) {}
   private async platform(actor: Actor, tx: Prisma.TransactionClient = this.db) {
     const current = await this.access.account(actor, { tx });
-    if (current.platformRole !== 'platform_admin') throw new BusinessError(403, 'FORBIDDEN');
+    if (current.platformRole !== 'platform_admin')
+      throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
   }
   private async lockedTenant(tx: Prisma.TransactionClient, id: string) {
     const rows = ids.parse(await tx.$queryRaw`SELECT id FROM tenants WHERE id=${id} FOR UPDATE`);
-    if (!rows.length) throw new BusinessError(404, 'NOT_FOUND');
+    if (!rows.length) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return tx.tenants.findUniqueOrThrow({ where: { id } });
   }
   private async invite(
@@ -176,7 +178,11 @@ export class WorkspaceService {
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw new BusinessError(409, 'STATE_CONFLICT', 'Organization slug is already in use.');
+        throw new BusinessError(
+          409,
+          commonErrorCodes.STATE_CONFLICT,
+          'Organization slug is already in use.',
+        );
       throw error;
     }
   }
@@ -184,12 +190,13 @@ export class WorkspaceService {
     return this.db.$transaction(async (tx) => {
       await this.platform(actor, tx);
       const tenant = await this.lockedTenant(tx, id);
-      if (tenant.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (tenant.version !== version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       if (
         (action === 'disable' && tenant.status === 'disabled') ||
         (action === 'enable' && tenant.status !== 'disabled')
       )
-        throw new BusinessError(409, 'STATE_CONFLICT');
+        throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
       if (action === 'disable') {
         ids.parse(
           await tx.$queryRaw`SELECT id FROM attachments WHERE tenant_id=${id} AND status='temp' ORDER BY id FOR UPDATE`,
@@ -222,9 +229,10 @@ export class WorkspaceService {
     return this.db.$transaction(async (tx) => {
       await this.platform(actor, tx);
       const tenant = await this.lockedTenant(tx, id);
-      if (tenant.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (tenant.version !== version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       if (tenant.status !== 'pending' || tenant.activatedAt)
-        throw new BusinessError(409, 'STATE_CONFLICT');
+        throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
       await tx.invitations.updateMany({
         where: { tenantId: id, type: 'owner', status: 'pending' },
         data: { status: 'revoked', revokedAt: new Date() },
@@ -238,7 +246,7 @@ export class WorkspaceService {
       where: { tokenHash: tokenHash(raw) },
       include: { tenantIdRelation: true },
     });
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return {
       type: row.type,
       tenantName: row.tenantIdRelation.name,
@@ -257,7 +265,7 @@ export class WorkspaceService {
   }
   async accept(actor: Actor, raw: string) {
     const initial = await this.db.invitations.findUnique({ where: { tokenHash: tokenHash(raw) } });
-    if (!initial) throw new BusinessError(404, 'NOT_FOUND');
+    if (!initial) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return this.db.$transaction(async (tx) => {
       await this.access.account(actor, { tx });
       const tenant = await this.lockedTenant(tx, initial.tenantId);
@@ -267,7 +275,7 @@ export class WorkspaceService {
       ids.parse(await tx.$queryRaw`SELECT id FROM invitations WHERE id=${initial.id} FOR UPDATE`);
       const invite = await tx.invitations.findUniqueOrThrow({ where: { id: initial.id } });
       const user = await tx.users.findUniqueOrThrow({ where: { id: actor.userId } });
-      if (invite.email !== user.email) throw new BusinessError(403, 'FORBIDDEN');
+      if (invite.email !== user.email) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       if (invite.status !== 'pending' || invite.expiresAt <= new Date())
         throw new BusinessError(409, 'INVALID_INVITATION');
       if (tenant.status === 'disabled') throw new BusinessError(403, 'TENANT_DISABLED');
@@ -276,7 +284,7 @@ export class WorkspaceService {
       });
       if (invite.type === 'owner') {
         if (tenant.status !== 'pending' || tenant.ownerUserId || tenant.activatedAt)
-          throw new BusinessError(409, 'STATE_CONFLICT');
+          throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
         await tx.tenants.update({
           where: { id: tenant.id },
           data: {
@@ -367,7 +375,7 @@ export class WorkspaceService {
         await tx.$queryRaw`SELECT id FROM invitations WHERE id=${id} AND tenant_id=${tenantId} FOR UPDATE`,
       );
       const invite = await tx.invitations.findFirst({ where: { id, tenantId, type: 'member' } });
-      if (!invite) throw new BusinessError(404, 'NOT_FOUND');
+      if (!invite) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (action === 'regenerate') {
         await this.inviteEligibility(tx, tenantId, invite.email);
         return this.invite(tx, actor, tenantId, invite.email, 'member');
@@ -426,7 +434,7 @@ export class WorkspaceService {
       const member = await tx.tenantMembers.findUnique({
         where: { tenantId_userId: { tenantId, userId } },
       });
-      if (!member) throw new BusinessError(404, 'NOT_FOUND');
+      if (!member) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (member.role === 'owner') throw new BusinessError(409, 'OWNER_TRANSFER_REQUIRED');
       if (member.status !== 'active') throw new BusinessError(403, 'MEMBERSHIP_INACTIVE');
       const updated = await tx.tenantMembers.update({ where: { id: member.id }, data: { role } });
@@ -470,16 +478,17 @@ export class WorkspaceService {
         const member = await tx.tenantMembers.findUnique({
           where: { tenantId_userId: { tenantId, userId } },
         });
-        if (!member) throw new BusinessError(404, 'NOT_FOUND');
+        if (!member) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
         if (member.role === 'owner') throw new BusinessError(409, 'OWNER_TRANSFER_REQUIRED');
         if (action === 'restore') {
-          if (member.status !== 'disabled') throw new BusinessError(409, 'STATE_CONFLICT');
+          if (member.status !== 'disabled')
+            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
         } else {
           if (
             (action === 'disable' && member.status !== 'active') ||
             (action === 'remove' && member.status === 'removed')
           )
-            throw new BusinessError(409, 'STATE_CONFLICT');
+            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           const projects = ids.parse(
             await tx.$queryRaw`SELECT id FROM projects WHERE tenant_id=${tenantId} AND (leader_id=${userId} OR id IN (SELECT project_id FROM project_members WHERE tenant_id=${tenantId} AND user_id=${userId} AND status='active')) ORDER BY id FOR UPDATE`,
           );
@@ -568,16 +577,18 @@ export class WorkspaceService {
         exclusiveTenant: true,
       });
       if (scope.member.role !== 'owner' || scope.tenant.ownerUserId !== actor.userId)
-        throw new BusinessError(403, 'FORBIDDEN');
-      if (scope.tenant.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
-      if (targetId === actor.userId) throw new BusinessError(409, 'STATE_CONFLICT');
+        throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+      if (scope.tenant.version !== version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+      if (targetId === actor.userId) throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
       ids.parse(
         await tx.$queryRaw`SELECT id FROM tenant_members WHERE tenant_id=${tenantId} AND user_id IN (${Prisma.join([actor.userId, targetId].sort())}) ORDER BY id FOR UPDATE`,
       );
       const target = await tx.tenantMembers.findUnique({
         where: { tenantId_userId: { tenantId, userId: targetId } },
       });
-      if (target?.status !== 'active') throw new BusinessError(400, 'FIELD_VALIDATION');
+      if (target?.status !== 'active')
+        throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
       await tx.tenantMembers.update({ where: { id: scope.member.id }, data: { role: 'admin' } });
       await tx.tenantMembers.update({ where: { id: target.id }, data: { role: 'owner' } });
       const updated = await tx.tenants.update({
@@ -598,7 +609,7 @@ export class WorkspaceService {
   async settings(actor: Actor, tenantId: string) {
     const scope = await this.access.tenant(actor, tenantId, { manage: true });
     const row = await this.db.tenantSettings.findUnique({ where: { tenantId } });
-    if (!row) throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE');
+    if (!row) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
     return settingsView(scope.tenant.name, row);
   }
   async updateSettings(actor: Actor, tenantId: string, input: SettingsPatch) {
@@ -610,7 +621,8 @@ export class WorkspaceService {
       });
       await tx.$queryRaw`SELECT tenant_id FROM tenant_settings WHERE tenant_id=${tenantId} FOR UPDATE`;
       const settings = await tx.tenantSettings.findUniqueOrThrow({ where: { tenantId } });
-      if (settings.version !== input.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (settings.version !== input.version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const { version, name, notificationDefaults, ...fields } = input;
       const notification = notificationDefaults
         ? {

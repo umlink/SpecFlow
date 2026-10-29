@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Projects } from '@prisma/client';
@@ -44,7 +45,11 @@ export class ProjectsService {
   }
   private dates(start: Date | null, end: Date | null) {
     if (start && end && end < start)
-      throw new BusinessError(400, 'FIELD_VALIDATION', 'Project end cannot precede start.');
+      throw new BusinessError(
+        400,
+        commonErrorCodes.FIELD_VALIDATION,
+        'Project end cannot precede start.',
+      );
   }
   private keyInput(
     actor: Actor,
@@ -56,7 +61,11 @@ export class ProjectsService {
     method = 'POST',
   ) {
     if (typeof key !== 'string' || !/^[\x21-\x7e]{1,64}$/.test(key))
-      throw new BusinessError(400, 'FIELD_VALIDATION', 'Idempotency-Key is required.');
+      throw new BusinessError(
+        400,
+        commonErrorCodes.FIELD_VALIDATION,
+        'Idempotency-Key is required.',
+      );
     return {
       userId: actor.userId,
       tenantId,
@@ -131,7 +140,11 @@ export class ProjectsService {
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
-        throw new BusinessError(409, 'STATE_CONFLICT', 'Project key already exists.');
+        throw new BusinessError(
+          409,
+          commonErrorCodes.STATE_CONFLICT,
+          'Project key already exists.',
+        );
       throw error;
     }
   }
@@ -216,7 +229,8 @@ export class ProjectsService {
             ? calendarDate(input.endDate)
             : null;
       this.dates(startDate, endDate);
-      if (current.version !== input.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+      if (current.version !== input.version)
+        throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const updated = await tx.projects.update({
         where: { id: projectId, version: input.version },
         data: {
@@ -266,9 +280,10 @@ export class ProjectsService {
         projectResponseSchema,
         async () => {
           const row = await tx.projects.findUniqueOrThrow({ where: { id: projectId, tenantId } });
-          if (row.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+          if (row.version !== version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           if (row.status !== (operation === 'archive' ? 'active' : 'archived'))
-            throw new BusinessError(409, 'STATE_CONFLICT');
+            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           const updated = await tx.projects.update({
             where: { id: projectId, version },
             data: {
@@ -373,7 +388,11 @@ export class ProjectsService {
       .array(z.object({ status: z.string() }))
       .parse(await tx.$queryRaw`SELECT status FROM users WHERE id=${userId} FOR SHARE`);
     if (target?.status !== 'active')
-      throw new BusinessError(400, 'FIELD_VALIDATION', 'Target account must be active.');
+      throw new BusinessError(
+        400,
+        commonErrorCodes.FIELD_VALIDATION,
+        'Target account must be active.',
+      );
   }
 
   private async target(tx: Prisma.TransactionClient, tenantId: string, userId: string) {
@@ -383,7 +402,11 @@ export class ProjectsService {
         await tx.$queryRaw`SELECT status FROM tenant_members WHERE tenant_id=${tenantId} AND user_id=${userId} FOR SHARE`,
       );
     if (rows[0]?.status !== 'active')
-      throw new BusinessError(400, 'FIELD_VALIDATION', 'Target must be an active tenant member.');
+      throw new BusinessError(
+        400,
+        commonErrorCodes.FIELD_VALIDATION,
+        'Target must be an active tenant member.',
+      );
   }
 
   async addMember(actor: Actor, tenantId: string, projectId: string, userId: string, key: string) {
@@ -485,11 +508,13 @@ export class ProjectsService {
         ),
         projectResponseSchema,
         async () => {
-          if (scope.project.version !== version) throw new BusinessError(409, 'VERSION_CONFLICT');
+          if (scope.project.version !== version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           const target = await tx.projectMembers.findUnique({
             where: { projectId_userId: { projectId, userId } },
           });
-          if (target?.status !== 'active') throw new BusinessError(400, 'FIELD_VALIDATION');
+          if (target?.status !== 'active')
+            throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
           await tx.projectMembers.updateMany({
             where: { tenantId, projectId, status: 'active', role: 'leader' },
             data: { role: 'member' },
@@ -531,7 +556,11 @@ export class ProjectsService {
           exclusiveProject: true,
         });
         if (scope.project.leaderId === userId)
-          throw new BusinessError(409, 'STATE_CONFLICT', 'Transfer the project leader first.');
+          throw new BusinessError(
+            409,
+            commonErrorCodes.STATE_CONFLICT,
+            'Transfer the project leader first.',
+          );
         return idempotent(
           tx,
           this.keyInput(
@@ -549,7 +578,7 @@ export class ProjectsService {
               where: { projectId_userId: { projectId, userId } },
             });
             if (!membership || membership.status !== 'active')
-              throw new BusinessError(404, 'NOT_FOUND');
+              throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
             const requirementWhere = {
               tenantId,
               projectId,
@@ -569,7 +598,7 @@ export class ProjectsService {
             )
               throw new BusinessError(
                 409,
-                'STATE_CONFLICT',
+                commonErrorCodes.STATE_CONFLICT,
                 'Reassign or explicitly confirm unassignment.',
               );
             // Updates take locks in the fixed requirement -> task -> attachment

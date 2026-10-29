@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -60,13 +61,13 @@ export class AccessService {
         await sql.$queryRaw`SELECT id,status,token_version AS tokenVersion,platform_role AS platformRole FROM users WHERE id=${actor.userId} ${lock}`,
       );
     if (!user || user.status !== 'active' || user.tokenVersion !== actor.tokenVersion)
-      throw new BusinessError(401, 'AUTH_REQUIRED');
+      throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     const sessions = z
       .array(z.object({ id: z.string() }))
       .parse(
         await sql.$queryRaw`SELECT id FROM refresh_tokens WHERE user_id=${actor.userId} AND family_id=${actor.sessionId} AND user_token_version=${actor.tokenVersion} AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(3) ${lock}`,
       );
-    if (!sessions.length) throw new BusinessError(401, 'AUTH_REQUIRED');
+    if (!sessions.length) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return user;
   }
 
@@ -77,7 +78,7 @@ export class AccessService {
   ): Promise<TenantContext> {
     const protect = options.protect !== false || options.manage || options.exclusiveTenant;
     await this.account(actor, { ...options, protect: Boolean(protect) });
-    if (actor.tenantId !== tenantId) throw new BusinessError(403, 'FORBIDDEN');
+    if (actor.tenantId !== tenantId) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
     const sql = options.tx ?? this.db;
     const lock =
       options.tx && protect
@@ -90,7 +91,7 @@ export class AccessService {
       .parse(
         await sql.$queryRaw`SELECT id,name,status,owner_user_id AS ownerUserId,version FROM tenants WHERE id=${tenantId} ${lock}`,
       );
-    if (!tenant) throw new BusinessError(404, 'NOT_FOUND');
+    if (!tenant) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     if (tenant.status !== 'active') throw new BusinessError(403, 'TENANT_DISABLED');
     const memberLock = options.tx && protect ? Prisma.sql`FOR SHARE` : Prisma.empty;
     const [member] = z
@@ -100,7 +101,7 @@ export class AccessService {
       );
     if (!member || member.status !== 'active') throw new BusinessError(403, 'MEMBERSHIP_INACTIVE');
     if (options.manage && !['owner', 'admin'].includes(member.role))
-      throw new BusinessError(403, 'FORBIDDEN');
+      throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
     return { tenant, member };
   }
 
@@ -131,7 +132,7 @@ export class AccessService {
       .parse(
         await sql.$queryRaw`SELECT id,tenant_id AS tenantId,status,leader_id AS leaderId,version,name FROM projects WHERE id=${projectId} AND tenant_id=${tenantId} ${lock}`,
       );
-    if (!project) throw new BusinessError(404, 'NOT_FOUND');
+    if (!project) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     const memberLock = options.tx && protect ? Prisma.sql`FOR SHARE` : Prisma.empty;
     const [membership] = z
       .array(memberSchema)
@@ -140,13 +141,13 @@ export class AccessService {
       );
     const projectMember = membership?.status === 'active' ? membership : null;
     if (options.requireContent !== false && !projectMember)
-      throw new BusinessError(404, 'NOT_FOUND');
+      throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     const canManage =
       ['owner', 'admin'].includes(scope.member.role) ||
       (projectMember?.role === 'leader' && project.leaderId === actor.userId);
-    if (options.manage && !canManage) throw new BusinessError(403, 'FORBIDDEN');
+    if (options.manage && !canManage) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
     if (options.requireContent === false && !options.manage && !projectMember)
-      throw new BusinessError(404, 'NOT_FOUND');
+      throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     if (options.write && project.status !== 'active')
       throw new BusinessError(409, 'PROJECT_ARCHIVED');
     return { ...scope, project, projectMember };

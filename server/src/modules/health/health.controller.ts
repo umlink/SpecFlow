@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { readinessResponseSchema } from './dto/health.dto.js';
@@ -26,7 +27,11 @@ export class HealthController {
     try {
       await this.database.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(1000) */ 1 AS ready`;
     } catch {
-      throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE', 'Database is not ready.');
+      throw new BusinessError(
+        503,
+        commonErrorCodes.DEPENDENCY_UNAVAILABLE,
+        'Database is not ready.',
+      );
     }
     return { status: 'ok' as const, database: 'ok' as const };
   }

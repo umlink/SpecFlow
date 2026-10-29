@@ -1,3 +1,5 @@
+import { aiRequestStatus } from './ai-request-status.js';
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
@@ -74,7 +76,7 @@ export class AiService {
 
   private claim(tenantId: string): () => void {
     if (this.active >= 2 || this.activeTenants.has(tenantId))
-      throw new BusinessError(429, 'RATE_LIMITED');
+      throw new BusinessError(429, commonErrorCodes.RATE_LIMITED);
     this.active++;
     this.activeTenants.add(tenantId);
     return () => {
@@ -84,7 +86,7 @@ export class AiService {
   }
   private validateKey(key: string) {
     if (typeof key !== 'string' || !/^[\x21-\x7e]{1,64}$/.test(key))
-      throw new BusinessError(400, 'FIELD_VALIDATION');
+      throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
   }
   private async lockRequest(tx: Prisma.TransactionClient, id: string) {
     await tx.$queryRaw`SELECT id FROM ai_requests WHERE id=${id} FOR UPDATE`;
@@ -125,7 +127,7 @@ export class AiService {
     return request;
   }
   private async view(tx: Prisma.TransactionClient, row: AiRequests): Promise<AiRequestView> {
-    const status = z.enum(['processing', 'success', 'failed', 'invalid']).parse(row.status);
+    const status = aiRequestStatus.parse(row.status);
     const output: AiRequestView = {
       requestId: row.id,
       status,
@@ -152,7 +154,7 @@ export class AiService {
     return this.settings.transaction(async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx });
       if ((!lookup.id && !lookup.key) || (lookup.id && lookup.key))
-        throw new BusinessError(400, 'FIELD_VALIDATION');
+        throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
       const row = await tx.aiRequests.findFirst({
         where: {
           ...(lookup.id ? { id: lookup.id } : { requestKey: lookup.key }),
@@ -162,7 +164,7 @@ export class AiService {
           feature: lookup.feature,
         },
       });
-      if (!row) throw new BusinessError(404, 'NOT_FOUND');
+      if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       return this.view(tx, await this.expire(tx, row));
     });
   }
@@ -616,8 +618,9 @@ export class AiService {
             const provider = await tx.aiProviders.findFirst({
               where: { id: body.providerId, tenantId },
             });
-            if (!provider) throw new BusinessError(404, 'NOT_FOUND');
-            if (provider.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+            if (!provider) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+            if (provider.version !== body.version)
+              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
             baseUrl = provider.baseUrl;
             apiKey = this.runtime.decrypt(provider, tenantId, provider.id);
             providerId = provider.id;
@@ -721,7 +724,7 @@ export class AiService {
   }
   async recover(limit = 100, tenantId?: string): Promise<number> {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-      throw new BusinessError(400, 'FIELD_VALIDATION');
+      throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
     const now = new Date();
     // Separate active-state indexes avoid rescanning immutable success history.
     const requests = await this.db.aiRequests.findMany({

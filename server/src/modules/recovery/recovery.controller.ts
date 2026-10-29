@@ -1,6 +1,5 @@
 import { CookieWrite } from '../identity/cookie-write.decorator.js';
 import { Body, Controller, Header, HttpCode, Post, SerializeOptions } from '@nestjs/common';
-import { RouteConfig } from '@nestjs/platform-fastify';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
@@ -28,9 +27,8 @@ export class RecoveryController {
   }
 
   @Public()
-  @CookieWrite()
+  @CookieWrite({ rateLimit: { max: 10, timeWindow: 60000 } })
   @Post('auth/password-resets/complete')
-  @RouteConfig({ rateLimit: { max: 10, timeWindow: 60000 } })
   @HttpCode(204)
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ operationId: 'completePasswordReset' })

@@ -6,7 +6,8 @@ import { fileTypeFromBuffer } from 'file-type';
 import { openPromise } from 'yauzl';
 import { BusinessError } from '../../common/errors/business-error.js';
 
-export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+import { MAX_FILE_BYTES } from './attachment-limits.js';
+export { MAX_FILE_BYTES } from './attachment-limits.js';
 export const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const types: Record<string, string> = {
   png: 'image/png',

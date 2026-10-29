@@ -1,3 +1,5 @@
+import { notificationDocumentType } from './notification-event.js';
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -26,7 +28,7 @@ const rowSchema = z.object({
   title: z.string().nullable(),
   body: z.string().nullable(),
   projectId: z.string(),
-  documentType: z.enum(['requirement', 'task', 'comment', 'weekly_report']),
+  documentType: notificationDocumentType,
   documentId: z.string(),
   readAt: z.date().nullable(),
   createdAt: z.date(),
@@ -130,7 +132,7 @@ export class NotificationReadsService {
           select: { id: true },
         }))
       )
-        throw new BusinessError(404, 'NOT_FOUND');
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       await tx.notifications.updateMany({
         where: { tenantId, userId: actor.userId, readAt: null, ...(id ? { id } : {}) },
         data: { readAt: new Date() },

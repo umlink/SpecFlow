@@ -1,10 +1,11 @@
+import { commonErrorCodes } from '../errors/error-codes.js';
 import { z } from 'zod';
 
 export const validationIssuesSchema = z.array(
   z.strictObject({ path: z.string(), code: z.string(), message: z.string() }),
 );
 export const fieldValidationSchema = z.strictObject({
-  code: z.literal('FIELD_VALIDATION'),
+  code: z.literal(commonErrorCodes.FIELD_VALIDATION),
   errors: validationIssuesSchema,
 });
 

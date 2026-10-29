@@ -1,21 +1,23 @@
+import { commonErrorCodes } from '../errors/error-codes.js';
 import { Catch, HttpException, Inject, Injectable } from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
+import { nativeDbErrorCode, isDbQueryTimeout } from '../utils/db-errors.js';
 import { Prisma } from '@prisma/client';
 import { fieldValidationSchema } from '../dto/problem.dto.js';
 import { isRetryableDbTransactionError } from '../utils/db-transaction.js';
 import type { Problem } from '../dto/problem.dto.js';
 
 const httpProblemCodes: Readonly<Partial<Record<number, string>>> = {
-  401: 'AUTH_REQUIRED',
-  403: 'FORBIDDEN',
-  404: 'NOT_FOUND',
-  409: 'STATE_CONFLICT',
+  401: commonErrorCodes.AUTH_REQUIRED,
+  403: commonErrorCodes.FORBIDDEN,
+  404: commonErrorCodes.NOT_FOUND,
+  409: commonErrorCodes.STATE_CONFLICT,
   413: 'FILE_TOO_LARGE',
   415: 'FILE_TYPE_NOT_ALLOWED',
-  429: 'RATE_LIMITED',
+  429: commonErrorCodes.RATE_LIMITED,
 };
 
 type FailureCauses = {
@@ -36,11 +38,11 @@ function getProblemStatus(exception: unknown, causes: FailureCauses): number {
 
 function getProblemCode(status: number, causes: FailureCauses): string {
   if (causes.queryTimeout) return 'QUERY_TIMEOUT';
-  if (causes.dependencyFailure) return 'DEPENDENCY_UNAVAILABLE';
-  if (causes.integrityFailure) return 'STATE_CONFLICT';
-  if (causes.nativeCsrf) return 'FORBIDDEN';
-  if (status >= 500) return 'INTERNAL_ERROR';
-  return httpProblemCodes[status] ?? 'HTTP_ERROR';
+  if (causes.dependencyFailure) return commonErrorCodes.DEPENDENCY_UNAVAILABLE;
+  if (causes.integrityFailure) return commonErrorCodes.STATE_CONFLICT;
+  if (causes.nativeCsrf) return commonErrorCodes.FORBIDDEN;
+  if (status >= 500) return commonErrorCodes.INTERNAL_ERROR;
+  return httpProblemCodes[status] ?? commonErrorCodes.HTTP_ERROR;
 }
 
 function getProblemTitle(status: number): string {
@@ -61,17 +63,13 @@ export class ProblemFilter implements ExceptionFilter {
     const native = z.object({ statusCode: z.number(), code: z.string() }).safeParse(exception);
     const nativeCsrf = native.success && native.data.code.startsWith('FST_CSRF_');
     let databaseCode: string | undefined;
-    let nativeCode: string | undefined;
+    const nativeCode = nativeDbErrorCode(exception);
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       databaseCode = exception.code;
-      const queryMetadata = z
-        .object({ code: z.union([z.string(), z.number()]).transform(String) })
-        .safeParse(exception.meta);
-      if (queryMetadata.success) nativeCode = queryMetadata.data.code;
     } else if (exception instanceof Prisma.PrismaClientInitializationError) {
       databaseCode = exception.errorCode;
     }
-    const queryTimeout = nativeCode !== undefined && ['3024', '1317'].includes(nativeCode);
+    const queryTimeout = isDbQueryTimeout(exception);
     const dependencyFailure =
       typeof databaseCode === 'string' &&
       ['P1001', 'P1002', 'P1008', 'P1017', 'P2024', 'P2028'].includes(databaseCode);
@@ -97,7 +95,7 @@ export class ProblemFilter implements ExceptionFilter {
       code = business.data.code;
       detail = business.data.detail ?? 'The request was rejected.';
     }
-    if (validation.success) code = 'FIELD_VALIDATION';
+    if (validation.success) code = commonErrorCodes.FIELD_VALIDATION;
 
     const problem: Problem = {
       type: 'about:blank',

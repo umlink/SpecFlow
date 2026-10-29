@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -51,7 +52,7 @@ export class InsightsService {
   ) {}
   private async settings(tx: Prisma.TransactionClient, tenantId: string): Promise<Settings> {
     const row = await tx.tenantSettings.findUnique({ where: { tenantId } });
-    if (!row) throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE');
+    if (!row) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
     return settingsSchema.parse(row);
   }
   private thresholds(s: Settings) {
@@ -130,7 +131,7 @@ export class InsightsService {
         if (data.binding !== binding) throw new Error('Scope mismatch');
         cursor = data;
       } catch {
-        throw new BusinessError(400, 'FIELD_VALIDATION', 'Invalid risk cursor.');
+        throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION, 'Invalid risk cursor.');
       }
     }
     const countRow = z.object({ rowKind: z.literal('count'), type: riskTypeSchema, n });
@@ -212,7 +213,7 @@ export class InsightsService {
       where: { id: projectId, tenantId },
       select: { status: true, endDate: true },
     });
-    if (!project) throw new BusinessError(404, 'NOT_FOUND');
+    if (!project) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     const settings = await this.settings(tx, tenantId);
     const rows =
       project.status === 'archived'
@@ -254,12 +255,12 @@ export class InsightsService {
     limit = 1000,
   ) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000)
-      throw new BusinessError(400, 'FIELD_VALIDATION');
+      throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
     const project = await tx.projects.findFirst({
       where: { id: projectId, tenantId },
       select: { status: true },
     });
-    if (!project) throw new BusinessError(404, 'NOT_FOUND');
+    if (!project) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     const settings = await this.settings(tx, tenantId);
     return {
       dataAsOf: new Date().toISOString(),

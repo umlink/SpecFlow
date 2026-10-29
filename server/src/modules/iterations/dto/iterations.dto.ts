@@ -1,3 +1,4 @@
+import { iterationStatus } from '../iteration-status.js';
 import { iterationSummary, plannedIterationSummary } from './iteration-statistics.dto.js';
 import { z } from 'zod';
 import { calendarDate } from '../../../common/utils/calendar.js';
@@ -31,7 +32,7 @@ export const iterationPatchSchema = z.strictObject({
   attachments: attachments.optional(),
 });
 export const iterationListQuery = z.strictObject({
-  status: z.enum(['planned', 'active', 'completed']).optional(),
+  status: iterationStatus.optional(),
   offset: z.coerce.number().int().nonnegative().default(0),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -43,7 +44,7 @@ export const iterationResponseSchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
   goalMd: z.string().nullable(),
-  status: z.enum(['planned', 'active', 'completed']),
+  status: iterationStatus,
   plannedStartDate: z.string(),
   plannedEndDate: z.string(),
   actualStartedAt: z.string().nullable(),

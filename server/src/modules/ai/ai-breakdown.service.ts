@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable, HttpException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -51,8 +52,8 @@ export class AiBreakdownService {
       .parse(
         await tx.$queryRaw`SELECT id,status,version,iteration_id AS iterationId FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} ${lock}`,
       );
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
-    if (row.status === 'cancelled') throw new BusinessError(409, 'STATE_CONFLICT');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    if (row.status === 'cancelled') throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
     if (row.version !== version) throw new BusinessError(409, 'SOURCE_CHANGED');
     return row;
   }
@@ -71,8 +72,9 @@ export class AiBreakdownService {
           where: { tenantId, projectId, id },
           select: { title: true, descriptionMd: true, priority: true, version: true, status: true },
         });
-        if (!requirement) throw new BusinessError(404, 'NOT_FOUND');
-        if (requirement.status === 'cancelled') throw new BusinessError(409, 'STATE_CONFLICT');
+        if (!requirement) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+        if (requirement.status === 'cancelled')
+          throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
         if (requirement.version !== body.sourceVersion)
           throw new BusinessError(409, 'SOURCE_CHANGED');
         const project = await tx.projects.findFirstOrThrow({
@@ -168,7 +170,7 @@ export class AiBreakdownService {
         where: { tenantId, projectId, id },
         select: { iterationId: true },
       });
-      if (!hint) throw new BusinessError(404, 'NOT_FOUND');
+      if (!hint) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       await openIteration(tx, tenantId, projectId, hint.iterationId);
       const source = await this.source(tx, tenantId, projectId, id, body.sourceVersion, true);
       if (source.iterationId !== hint.iterationId) throw new BusinessError(409, 'SOURCE_CHANGED');
@@ -184,7 +186,7 @@ export class AiBreakdownService {
           sourceRequirementId: id,
         },
       });
-      if (!request) throw new BusinessError(404, 'NOT_FOUND');
+      if (!request) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (request.sourceVersion !== body.sourceVersion)
         throw new BusinessError(409, 'SOURCE_CHANGED');
       const feature = await tx.aiFeatureConfigs.findFirst({
@@ -212,7 +214,8 @@ export class AiBreakdownService {
                 id: { in: result.createdTasks.map((task) => task.id) },
               },
             });
-            if (count !== result.createdTasks.length) throw new BusinessError(404, 'NOT_FOUND');
+            if (count !== result.createdTasks.length)
+              throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           },
         },
         confirmBreakdownResponse,

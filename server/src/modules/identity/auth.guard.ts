@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -22,7 +23,8 @@ export class AuthGuard implements CanActivate {
       return true;
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const header = request.headers.authorization;
-    if (!header?.startsWith('Bearer ')) throw new BusinessError(401, 'AUTH_REQUIRED');
+    if (!header?.startsWith('Bearer '))
+      throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     request.actor = await this.auth.authenticate(header.slice(7));
     return true;
   }

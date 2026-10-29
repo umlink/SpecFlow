@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -61,7 +62,7 @@ export class IterationExecutionService {
     if (exclusive)
       await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
     const row = await tx.iterations.findFirst({ where: { tenantId, projectId, id } });
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
   private key(
@@ -105,15 +106,16 @@ export class IterationExecutionService {
         this.key(actor, tenantId, projectId, id, action, key, body),
         iterationResponseSchema,
         async () => {
-          if (row.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+          if (row.version !== body.version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           if (row.status !== (action === 'start' ? 'planned' : 'completed'))
-            throw new BusinessError(409, 'STATE_CONFLICT');
+            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           const active = await tx.$queryRaw<
             unknown[]
           >`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND status='active' FOR UPDATE`;
           if (active.length) throw new BusinessError(409, 'ITERATION_ALREADY_ACTIVE');
           if (row.plannedEndDate < row.plannedStartDate)
-            throw new BusinessError(400, 'FIELD_VALIDATION');
+            throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
           const now = new Date();
           await tx.iterations.update({
             where: { id, version: row.version },
@@ -143,7 +145,8 @@ export class IterationExecutionService {
           const scope = await this.access.project(actor, tenantId, projectId, { tx, manage: true });
           if (scope.project.status !== 'active') throw new BusinessError(409, 'PROJECT_ARCHIVED');
           const row = await this.row(tx, tenantId, projectId, id);
-          if (row.status !== 'active') throw new BusinessError(409, 'STATE_CONFLICT');
+          if (row.status !== 'active')
+            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           const context = await iterationContext(tx, tenantId, projectId, row, new Date());
           return {
             version: row.version,
@@ -179,9 +182,10 @@ export class IterationExecutionService {
             this.key(actor, tenantId, projectId, id, 'close', key, body),
             dto.closeResponse,
             async () => {
-              if (row.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+              if (row.version !== body.version)
+                throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
               if (row.status !== 'active' || !row.actualStartedAt)
-                throw new BusinessError(409, 'STATE_CONFLICT');
+                throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
               const now = new Date(),
                 context = await iterationContext(tx, tenantId, projectId, row, now);
               if (context.summaryHash !== body.summaryHash)
@@ -309,7 +313,7 @@ export class IterationExecutionService {
   }
   async closeDetail(actor: Actor, tenantId: string, projectId: string, id: string, seq: number) {
     if (!Number.isSafeInteger(seq) || seq < 1 || seq > 4294967295)
-      throw new BusinessError(400, 'FIELD_VALIDATION');
+      throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
     return runHeavyQuery(tenantId, () =>
       this.db.$transaction(
         async (tx) => {
@@ -319,7 +323,7 @@ export class IterationExecutionService {
             where: { tenantId, iterationId: id, closeSeq: seq },
             select: { ...closeSelect, snapshotJson: true },
           });
-          if (!row) throw new BusinessError(404, 'NOT_FOUND');
+          if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           return { ...closeView(row), snapshot: dto.snapshotBody.parse(row.snapshotJson) };
         },
         // This explicit full-snapshot read has the same measured bulk transfer
@@ -347,7 +351,7 @@ export class IterationExecutionService {
               ${query.closeSeq ? Prisma.sql`AND close_seq=${query.closeSeq}` : Prisma.empty}
               ORDER BY close_seq DESC LIMIT 1`,
           );
-          if (!snapshot) throw new BusinessError(404, 'NOT_FOUND');
+          if (!snapshot) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           return snapshot.burndown;
         }
         const settings = await tx.tenantSettings.findUniqueOrThrow({

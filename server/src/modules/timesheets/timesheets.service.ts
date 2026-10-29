@@ -1,3 +1,4 @@
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -76,13 +77,18 @@ export class TimesheetsService {
         await tx.$queryRaw`SELECT timezone,timesheet_step_hours AS step,timesheet_daily_max_hours AS maximum,timesheet_edit_window_days AS \`window\`,workdays,standard_daily_hours AS dailyHours FROM tenant_settings WHERE tenant_id=${tenantId} ${protect ? Prisma.sql`FOR SHARE` : Prisma.empty}`,
       );
     if (!settings)
-      throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE', 'Timesheet settings are missing.');
+      throw new BusinessError(
+        503,
+        commonErrorCodes.DEPENDENCY_UNAVAILABLE,
+        'Timesheet settings are missing.',
+      );
     return settings;
   }
   private range(start: string, end: string) {
     const from = calendarDate(start),
       to = calendarDate(end);
-    if (from > to) throw new BusinessError(400, 'FIELD_VALIDATION', 'Start cannot follow end.');
+    if (from > to)
+      throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION, 'Start cannot follow end.');
     return { gte: from, lte: to };
   }
   private owner(
@@ -93,7 +99,7 @@ export class TimesheetsService {
     settings: z.infer<typeof settingsSchema>,
   ) {
     if (this.manager(actor, scope)) return;
-    if (userId !== actor.userId) throw new BusinessError(403, 'FORBIDDEN');
+    if (userId !== actor.userId) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
     const age =
       (calendarDate(todayIn(settings.timezone)).getTime() - calendarDate(date).getTime()) /
       86400000;
@@ -113,7 +119,7 @@ export class TimesheetsService {
     if (!rows.length)
       throw new BusinessError(
         400,
-        'FIELD_VALIDATION',
+        commonErrorCodes.FIELD_VALIDATION,
         'New time entries require an active project member.',
       );
   }
@@ -134,7 +140,7 @@ export class TimesheetsService {
         .parse(
           await tx.$queryRaw`SELECT status FROM tasks WHERE id=${taskId} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`,
         );
-      if (!task) throw new BusinessError(404, 'NOT_FOUND');
+      if (!task) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (taskId === newTaskId && task.status === 'cancelled') {
         const [cancel] = z
           .array(z.object({ at: z.date() }))
@@ -142,11 +148,15 @@ export class TimesheetsService {
             await tx.$queryRaw`SELECT created_at AS at FROM task_status_history WHERE tenant_id=${tenantId} AND task_id=${taskId} AND to_status='cancelled' ORDER BY task_version DESC LIMIT 1 FOR SHARE`,
           );
         if (!cancel)
-          throw new BusinessError(409, 'STATE_CONFLICT', 'Cancellation history is unavailable.');
+          throw new BusinessError(
+            409,
+            commonErrorCodes.STATE_CONFLICT,
+            'Cancellation history is unavailable.',
+          );
         if (workDate > todayIn(timezone, cancel.at))
           throw new BusinessError(
             400,
-            'FIELD_VALIDATION',
+            commonErrorCodes.FIELD_VALIDATION,
             'Cancelled task time cannot follow the cancellation date.',
           );
       }
@@ -199,7 +209,7 @@ export class TimesheetsService {
         .parse(
           await tx.$queryRaw`SELECT total_hours AS amount FROM time_entry_daily_totals WHERE tenant_id=${tenantId} AND user_id=${item.userId} AND work_date=${date} FOR UPDATE`,
         );
-      if (!row) throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE');
+      if (!row) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
       const value = row.amount.plus(item.delta);
       totals.set(key, value);
     }
@@ -207,7 +217,11 @@ export class TimesheetsService {
     for (const [key, item] of changes) {
       const value = totals.get(key);
       if (!value || value.lt(0))
-        throw new BusinessError(503, 'DEPENDENCY_UNAVAILABLE', 'Daily aggregate is inconsistent.');
+        throw new BusinessError(
+          503,
+          commonErrorCodes.DEPENDENCY_UNAVAILABLE,
+          'Daily aggregate is inconsistent.',
+        );
       // Deletion only decreases; new settings must not prevent correcting old data.
       if (next && item.userId === next.userId && item.date === next.date && value.gt(maximum))
         throw new BusinessError(400, 'DAILY_HOURS_EXCEEDED');
@@ -238,10 +252,10 @@ export class TimesheetsService {
       .parse(
         await tx.$queryRaw`SELECT user_id AS userId,work_date AS workDate FROM time_entries WHERE id=${result.id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR SHARE`,
       );
-    if (!row) throw new BusinessError(404, 'NOT_FOUND');
+    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     this.owner(actor, scope, row.userId, day(row.workDate), settings);
     if (!this.manager(actor, scope) && result.user.id !== actor.userId)
-      throw new BusinessError(403, 'FORBIDDEN');
+      throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
   }
   private key(
     actor: Actor,
@@ -253,7 +267,11 @@ export class TimesheetsService {
     method: string,
   ) {
     if (typeof key !== 'string' || !key)
-      throw new BusinessError(400, 'FIELD_VALIDATION', 'Idempotency-Key is required.');
+      throw new BusinessError(
+        400,
+        commonErrorCodes.FIELD_VALIDATION,
+        'Idempotency-Key is required.',
+      );
     return {
       tenantId,
       userId: actor.userId,
@@ -273,7 +291,11 @@ export class TimesheetsService {
       const userId = input.userId ?? actor.userId;
       this.owner(actor, scope, userId, input.workDate, settings);
       if (input.workDate > todayIn(settings.timezone))
-        throw new BusinessError(400, 'FIELD_VALIDATION', 'Future work date is not allowed.');
+        throw new BusinessError(
+          400,
+          commonErrorCodes.FIELD_VALIDATION,
+          'Future work date is not allowed.',
+        );
       const amount = validateHours(
         input.hours,
         settings.step.toString(),
@@ -395,8 +417,9 @@ export class TimesheetsService {
         z.union([entryResponseSchema, z.strictObject({})]),
         async () => {
           const old = await tx.timeEntries.findFirst({ where: { id, tenantId, projectId } });
-          if (!old) throw new BusinessError(404, 'NOT_FOUND');
-          if (old.version !== input.version) throw new BusinessError(409, 'VERSION_CONFLICT');
+          if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+          if (old.version !== input.version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           this.owner(actor, scope, old.userId, day(old.workDate), settings);
           const userId = input.userId ?? old.userId,
             date = input.workDate ?? day(old.workDate),
@@ -404,7 +427,8 @@ export class TimesheetsService {
           let amount = old.hours;
           if (!deleting) {
             this.owner(actor, scope, userId, date, settings);
-            if (date > todayIn(settings.timezone)) throw new BusinessError(400, 'FIELD_VALIDATION');
+            if (date > todayIn(settings.timezone))
+              throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
             amount = validateHours(
               input.hours ?? old.hours.toString(),
               settings.step.toString(),
@@ -433,9 +457,9 @@ export class TimesheetsService {
                 .parse(
                   await tx.$queryRaw`SELECT id,user_id AS userId,task_id AS taskId,work_date AS workDate,hours AS amount,note,version FROM time_entries WHERE id=${id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`,
                 );
-              if (!current) throw new BusinessError(404, 'NOT_FOUND');
+              if (!current) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
               if (current.version !== input.version || current.version !== old.version)
-                throw new BusinessError(409, 'VERSION_CONFLICT');
+                throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
             },
           );
           if (deleting) await tx.timeEntries.delete({ where: { id, version: input.version } });
@@ -470,7 +494,7 @@ export class TimesheetsService {
       const scope = await this.access.project(actor, tenantId, projectId, { tx });
       const manager = this.manager(actor, scope);
       if (input.userId && input.userId !== actor.userId && !manager)
-        throw new BusinessError(403, 'FORBIDDEN');
+        throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       const where: Prisma.TimeEntriesWhereInput = {
         tenantId,
         projectId,
@@ -497,7 +521,7 @@ export class TimesheetsService {
           calendarDate(parsed.date);
           cursor = parsed;
         } catch {
-          throw new BusinessError(400, 'FIELD_VALIDATION', 'Invalid list cursor.');
+          throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION, 'Invalid list cursor.');
         }
       }
       const rows = await tx.timeEntries.findMany({
@@ -555,7 +579,7 @@ export class TimesheetsService {
           !this.manager(actor, scope) &&
           ((input.userId && input.userId !== actor.userId) || input.groupBy === 'user')
         )
-          throw new BusinessError(403, 'FORBIDDEN');
+          throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
         const range = this.range(input.startDate, input.endDate),
           statsAsOf = new Date().toISOString();
         const userCondition = input.userId
@@ -703,7 +727,7 @@ export class TimesheetsService {
       if (length > 7)
         throw new BusinessError(
           400,
-          'FIELD_VALIDATION',
+          commonErrorCodes.FIELD_VALIDATION,
           'my-time accepts at most 7 calendar days.',
         );
       if (input.projectId) await this.access.project(actor, tenantId, input.projectId, { tx });

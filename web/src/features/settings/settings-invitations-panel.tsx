@@ -1,0 +1,301 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, Check, Copy, MailPlus, RefreshCw } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api/client';
+import { createTenantInvitation, regenerateTenantInvitation, revokeTenantInvitation } from './api';
+import { invitationEmailSchema } from './schemas';
+import { invitationsQuery, invalidateInvitations } from './queries';
+import type { InvitationCreated, InvitationListItem } from './schemas';
+
+const PAGE_SIZE = 20;
+const statusLabels: Record<string, string> = {
+  pending: '待接受',
+  used: '已使用',
+  revoked: '已撤销',
+  expired: '已过期',
+};
+const typeLabels: Record<string, string> = {
+  owner: '负责人邀请',
+  member: '成员邀请',
+};
+function expiresLabel(value: string): string {
+  return new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+}
+function InviteLinkCard({ invitation }: { invitation: InvitationCreated }) {
+  const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
+  async function copy(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(invitation.invitationUrl);
+      setCopied('done');
+    } catch {
+      setCopied('failed');
+    }
+  }
+  return (
+    <Card className="border-dashed">
+      <CardHeader>
+        <CardTitle>邀请链接已生成</CardTitle>
+        <CardDescription>
+          链接绑定邮箱，只能领取一次，{expiresLabel(invitation.expiresAt)}{' '}
+          前有效；请线下发送给本人，不要公开发布。
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <code className="block overflow-x-auto rounded-lg bg-muted px-3 py-2 text-xs break-all">
+          {invitation.invitationUrl}
+        </code>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
+            {copied === 'done' ? (
+              <Check data-icon="inline-start" />
+            ) : (
+              <Copy data-icon="inline-start" />
+            )}
+            {copied === 'done' ? '已复制' : '复制链接'}
+          </Button>
+          {copied === 'failed' && (
+            <span className="text-xs text-destructive">浏览器拒绝剪贴板访问，请手动选中复制。</span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+function InvitationRow({
+  tenantId,
+  invitation,
+  onCreated,
+}: {
+  tenantId: string;
+  invitation: InvitationListItem;
+  onCreated: (created: InvitationCreated) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState<string | null>(null);
+  const pending = invitation.status === 'pending';
+  const revoke = useMutation({
+    mutationFn: () => revokeTenantInvitation(tenantId, invitation.id),
+    onSuccess: async () => {
+      setMessage(null);
+      await invalidateInvitations(queryClient, tenantId);
+    },
+    onError: (error: unknown) =>
+      setMessage(error instanceof ApiError ? error.message : '撤销未完成，请稍后重试。'),
+  });
+  const regenerate = useMutation({
+    mutationFn: () => regenerateTenantInvitation(tenantId, invitation.id),
+    onSuccess: async (created) => {
+      setMessage(null);
+      onCreated(created);
+      await invalidateInvitations(queryClient, tenantId);
+    },
+    onError: (error: unknown) =>
+      setMessage(error instanceof ApiError ? error.message : '重建未完成，请稍后重试。'),
+  });
+  return (
+    <div className="flex flex-col gap-1 px-3 py-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_120px_96px_auto] items-center gap-3 text-sm">
+        <span className="truncate font-medium">{invitation.email}</span>
+        <span className="text-xs text-muted-foreground">
+          {typeLabels[invitation.type] ?? invitation.type}
+        </span>
+        <Badge variant="secondary">{statusLabels[invitation.status] ?? invitation.status}</Badge>
+        <div className="flex items-center justify-end gap-1">
+          {pending ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => revoke.mutate()}
+              disabled={revoke.isPending}
+            >
+              撤销
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => regenerate.mutate()}
+              disabled={regenerate.isPending}
+            >
+              重新生成
+            </Button>
+          )}
+        </div>
+      </div>
+      <span className="text-xs text-muted-foreground">
+        {expiresLabel(invitation.expiresAt)} 到期
+      </span>
+      {message && (
+        <p role="status" className="text-xs text-destructive">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+export function InvitationsPanel({ tenantId }: { tenantId: string }) {
+  const queryClient = useQueryClient();
+  const [email, setEmail] = useState('');
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [created, setCreated] = useState<InvitationCreated | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const query = useQuery(invitationsQuery(tenantId, page * PAGE_SIZE, PAGE_SIZE));
+  const create = useMutation({
+    mutationFn: (value: string) => createTenantInvitation(tenantId, value),
+    onSuccess: async (invitation) => {
+      setCreated(invitation);
+      setEmail('');
+      setMessage(null);
+      await invalidateInvitations(queryClient, tenantId);
+    },
+    onError: (error: unknown) =>
+      setMessage(
+        error instanceof ApiError
+          ? error.code === 1105
+            ? '该邮箱已经是本组织成员。'
+            : error.message
+          : '邀请创建未完成，请稍后重试。',
+      ),
+  });
+  return (
+    <div className="flex flex-col gap-5">
+      <Card>
+        <CardHeader>
+          <CardTitle>邀请成员</CardTitle>
+          <CardDescription>
+            邀请绑定邮箱且只能领取一次；接受后成为普通成员，组织负责人需通过 Owner 转让变更。
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const parsed = invitationEmailSchema.safeParse({ email });
+              if (!parsed.success) {
+                setFieldError(parsed.error.issues[0]?.message ?? '邮箱无效');
+                return;
+              }
+              setFieldError(null);
+              setMessage(null);
+              create.mutate(parsed.data.email);
+            }}
+          >
+            <FieldGroup>
+              <Field data-invalid={Boolean(fieldError)}>
+                <FieldLabel htmlFor="invite-email">被邀请人邮箱</FieldLabel>
+                <Input
+                  id="invite-email"
+                  type="email"
+                  placeholder="name@example.com"
+                  value={email}
+                  aria-invalid={Boolean(fieldError)}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+                <FieldError>{fieldError}</FieldError>
+              </Field>
+            </FieldGroup>
+            {message && (
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertDescription>{message}</AlertDescription>
+              </Alert>
+            )}
+            <div>
+              <Button type="submit" disabled={create.isPending}>
+                <MailPlus data-icon="inline-start" />
+                {create.isPending ? '正在生成…' : '生成邀请链接'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+      {created && <InviteLinkCard invitation={created} />}
+      {query.isPending ? (
+        <div role="status" aria-label="正在加载邀请" className="flex flex-col gap-2">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className="h-14 w-full rounded-lg" />
+          ))}
+          <span className="sr-only">正在加载邀请</span>
+        </div>
+      ) : query.isError ? (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>邀请列表加载失败</AlertTitle>
+          <AlertDescription>
+            <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+              <RefreshCw data-icon="inline-start" />
+              重新加载
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : query.data.items.length ? (
+        <>
+          <div className="overflow-hidden rounded-xl ring-1 ring-border">
+            <div className="grid grid-cols-[minmax(0,1fr)_120px_96px_auto] gap-3 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <span>邮箱</span>
+              <span>类型</span>
+              <span>状态</span>
+              <span className="text-right">操作</span>
+            </div>
+            <div className="divide-y">
+              {query.data.items.map((invitation) => (
+                <InvitationRow
+                  key={invitation.id}
+                  tenantId={tenantId}
+                  invitation={invitation}
+                  onCreated={setCreated}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span aria-live="polite">
+              共 {query.data.total} 条邀请 · 第 {page + 1} /{' '}
+              {Math.max(1, Math.ceil(query.data.total / PAGE_SIZE))} 页
+            </span>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page === 0}
+                onClick={() => setPage((value) => Math.max(0, value - 1))}
+              >
+                上一页
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={(page + 1) * PAGE_SIZE >= query.data.total}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                下一页
+              </Button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <p className="py-8 text-center text-sm text-muted-foreground">还没有邀请记录。</p>
+      )}
+    </div>
+  );
+}

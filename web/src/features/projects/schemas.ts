@@ -163,7 +163,7 @@ export const memberListSchema = z.object({
 }) satisfies z.ZodType<
   operations['listProjectMembers']['responses'][200]['content']['application/json']['data']
 >;
-const tenantMemberSchema = z.object({
+export const tenantMemberSchema = z.object({
   id: z.uuid(),
   userId: z.uuid(),
   role: z.string(),

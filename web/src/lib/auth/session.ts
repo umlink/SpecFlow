@@ -124,6 +124,10 @@ function active(flow: number): void {
 async function csrf(): Promise<string> {
   return expectApi(await apiClient.GET('/api/auth/csrf'), csrfSchema).csrfToken;
 }
+/** Registration needs the same CSRF/Origin pair as login before a session exists. */
+export function csrfToken(): Promise<string> {
+  return csrf();
+}
 async function identity(flow: number, tenants: SessionTenant[]): Promise<void> {
   const user = expectApi(await apiClient.GET('/api/me'), userSchema);
   active(flow);

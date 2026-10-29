@@ -3,6 +3,8 @@ const organization = (tenantId: string) => '/organizations/' + encodeURIComponen
 export const paths = {
   home: '/',
   login: '/login',
+  register: '/register',
+  invitationAccept: '/invitations/accept',
   organizations: '/organizations',
   workbench: (tenantId: string) => organization(tenantId) + '/workbench',
   myTime: (tenantId: string) => organization(tenantId) + '/my-time',
@@ -36,3 +38,9 @@ export const paths = {
     '/iterations/' +
     encodeURIComponent(iterationId),
 };
+
+/** Only same-origin absolute paths are honoured so redirect parameters cannot escape. */
+export function safeInternalPath(value: string | null | undefined): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return null;
+  return value;
+}

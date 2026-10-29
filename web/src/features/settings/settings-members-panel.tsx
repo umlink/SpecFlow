@@ -1,0 +1,361 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, RefreshCw, UserMinus, UserX, UserCheck } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
+import { useSession } from '@/lib/auth/session';
+import { changeMemberRole, disableMember, removeMember, restoreMember } from './api';
+import { invalidateMembers, membersQuery } from './queries';
+import type { MemberRole } from './schemas';
+import type { TenantMember } from '@/features/projects/schemas';
+
+const PAGE_SIZE = 20;
+const roleLabels: Record<string, string> = {
+  owner: '负责人（Owner）',
+  admin: '管理员',
+  member: '成员',
+};
+const statusLabels: Record<string, string> = {
+  active: '正常',
+  disabled: '已停用',
+  removed: '已移除',
+};
+type PendingAction = {
+  member: TenantMember;
+  action: 'disable' | 'remove';
+};
+function isHandoverRequired(error: unknown): boolean {
+  return error instanceof ApiError && error.code === serverErrorCodes.ASSIGNMENT_HANDOVER_REQUIRED;
+}
+function actionError(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  if (error.code === serverErrorCodes.LEADER_TRANSFER_REQUIRED)
+    return '该成员仍是项目负责人，请先在对应项目的设置中交接负责人。';
+  if (error.code === serverErrorCodes.OWNER_TRANSFER_REQUIRED)
+    return '组织负责人需先完成 Owner 转让，才能调整角色或状态。';
+  return error.message;
+}
+function MemberRow({
+  member,
+  isSelf,
+  canManage,
+  onAction,
+  onRoleChange,
+  rolePending,
+}: {
+  member: TenantMember;
+  isSelf: boolean;
+  canManage: boolean;
+  onAction: (pending: PendingAction) => void;
+  onRoleChange: (member: TenantMember, role: Exclude<MemberRole, 'owner'>) => void;
+  rolePending: boolean;
+}) {
+  const owner = member.role === 'owner';
+  const active = member.status === 'active';
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_160px_96px_auto] items-center gap-3 px-3 py-3 text-sm">
+      <div className="flex min-w-0 flex-col">
+        <span className="flex items-center gap-2">
+          <span className="truncate font-medium">{member.displayName}</span>
+          {isSelf && (
+            <Badge variant="secondary" className="text-[11px]">
+              你
+            </Badge>
+          )}
+        </span>
+        <span className="truncate text-xs text-muted-foreground">
+          {member.email} · {member.username}
+        </span>
+      </div>
+      {owner || !canManage || isSelf ? (
+        <span className="text-xs text-muted-foreground">
+          {roleLabels[member.role] ?? member.role}
+        </span>
+      ) : (
+        <Select
+          value={member.role}
+          onValueChange={(value) => {
+            if (value === 'admin' || value === 'member') onRoleChange(member, value);
+          }}
+          disabled={rolePending}
+        >
+          <SelectTrigger className="w-40" aria-label={`调整 ${member.displayName} 的角色`}>
+            <SelectValue>{roleLabels[member.role] ?? member.role}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="admin">管理员</SelectItem>
+            <SelectItem value="member">成员</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
+      <Badge variant="secondary" data-status={member.status}>
+        {statusLabels[member.status] ?? member.status}
+      </Badge>
+      <div className="flex items-center justify-end gap-1">
+        {canManage && !owner && (
+          <>
+            {active ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onAction({ member, action: 'disable' })}
+              >
+                <UserX data-icon="inline-start" />
+                停用
+              </Button>
+            ) : member.status === 'disabled' ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onAction({ member, action: 'disable' })}
+              >
+                <UserCheck data-icon="inline-start" />
+                恢复
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-destructive hover:text-destructive"
+              onClick={() => onAction({ member, action: 'remove' })}
+            >
+              <UserMinus data-icon="inline-start" />
+              移除
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+export function MembersPanel({ tenantId }: { tenantId: string }) {
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
+  const [pending, setPending] = useState<PendingAction | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [handoverNeeded, setHandoverNeeded] = useState(false);
+  const query = useQuery(membersQuery(tenantId, page * PAGE_SIZE, PAGE_SIZE));
+  const myRole = session.tenants.find((tenant) => tenant.id === tenantId)?.role;
+  const canManage = myRole === 'owner' || myRole === 'admin';
+  const refresh = async () => {
+    await invalidateMembers(queryClient, tenantId);
+  };
+  const roleMutation = useMutation({
+    mutationFn: (input: { member: TenantMember; role: Exclude<MemberRole, 'owner'> }) =>
+      changeMemberRole(tenantId, input.member.userId, input.role),
+    onSuccess: async () => {
+      setMessage(null);
+      await refresh();
+    },
+    onError: (error: unknown) => setMessage(actionError(error) ?? '角色调整未完成，请稍后重试。'),
+  });
+  const stateMutation = useMutation({
+    mutationFn: (input: PendingAction & { confirmUnassign?: boolean }) => {
+      if (input.action === 'remove')
+        return removeMember(tenantId, input.member.userId, input.confirmUnassign);
+      const disabled = input.member.status === 'disabled';
+      return disabled
+        ? restoreMember(tenantId, input.member.userId, input.confirmUnassign)
+        : disableMember(tenantId, input.member.userId, input.confirmUnassign);
+    },
+    onSuccess: async () => {
+      setPending(null);
+      setHandoverNeeded(false);
+      setMessage(null);
+      await refresh();
+    },
+    onError: (error: unknown) => {
+      if (isHandoverRequired(error)) setHandoverNeeded(true);
+      else setMessage(actionError(error) ?? '操作未完成，请稍后重试。');
+    },
+  });
+  if (query.isPending)
+    return (
+      <div role="status" aria-label="正在加载成员" className="flex flex-col gap-2">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-14 w-full rounded-lg" />
+        ))}
+        <span className="sr-only">正在加载成员</span>
+      </div>
+    );
+  if (query.isError)
+    return (
+      <Alert variant="destructive">
+        <AlertCircle />
+        <AlertTitle>成员列表加载失败</AlertTitle>
+        <AlertDescription>
+          <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+            <RefreshCw data-icon="inline-start" />
+            重新加载
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  const members = query.data.items;
+  const pages = Math.max(1, Math.ceil(query.data.total / PAGE_SIZE));
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        停用只收回该组织的访问权，不影响其账号与其他组织；恢复成员资格不会自动恢复之前的项目权限。
+        组织负责人需先通过 Owner 转让变更，不能直接改角色或停用。
+      </p>
+      {message && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>操作未完成</AlertTitle>
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      )}
+      {members.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">暂无成员</p>
+      ) : (
+        <>
+          <div className="overflow-hidden rounded-xl ring-1 ring-border">
+            <div className="grid grid-cols-[minmax(0,1fr)_160px_96px_auto] gap-3 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <span>成员</span>
+              <span>角色</span>
+              <span>状态</span>
+              <span className="text-right">操作</span>
+            </div>
+            <div className="divide-y">
+              {members.map((member) => (
+                <MemberRow
+                  key={member.id}
+                  member={member}
+                  isSelf={member.userId === session.user?.id}
+                  canManage={canManage}
+                  onAction={(next) => {
+                    setMessage(null);
+                    setHandoverNeeded(false);
+                    if (next.action === 'disable' && next.member.status === 'disabled') {
+                      stateMutation.mutate(next);
+                      return;
+                    }
+                    setPending(next);
+                  }}
+                  onRoleChange={(target, role) => roleMutation.mutate({ member: target, role })}
+                  rolePending={roleMutation.isPending}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span aria-live="polite">
+              共 {query.data.total} 人 · 第 {page + 1} / {pages} 页
+            </span>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page === 0}
+                onClick={() => setPage((value) => Math.max(0, value - 1))}
+              >
+                上一页
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page + 1 >= pages}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                下一页
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
+      <Dialog
+        open={pending !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPending(null);
+            setHandoverNeeded(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {pending?.action === 'remove' ? '移除该成员？' : '停用该成员？'}
+            </DialogTitle>
+            <DialogDescription>
+              {pending?.action === 'remove'
+                ? `移除后 ${pending.member.displayName} 立即失去该组织的全部访问权，历史工时与作者信息保留。`
+                : `停用后 ${pending?.member.displayName ?? ''} 立即失去该组织访问权，可随时恢复；恢复不会自动恢复项目权限。`}
+            </DialogDescription>
+          </DialogHeader>
+          {handoverNeeded && (
+            <Alert>
+              <AlertCircle />
+              <AlertTitle>该成员在项目中仍有未完成任务或需求</AlertTitle>
+              <AlertDescription>
+                继续将把这些事项改为未分配（不改状态、不删记录）。也可以先到对应项目处理交接后再操作。
+              </AlertDescription>
+            </Alert>
+          )}
+          {message && (
+            <Alert variant="destructive">
+              <AlertDescription>{message}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setPending(null);
+                setHandoverNeeded(false);
+              }}
+              disabled={stateMutation.isPending}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              variant={handoverNeeded ? 'destructive' : 'default'}
+              disabled={stateMutation.isPending}
+              onClick={() => {
+                if (!pending) return;
+                stateMutation.mutate({ ...pending, confirmUnassign: handoverNeeded });
+              }}
+            >
+              {stateMutation.isPending
+                ? '处理中…'
+                : handoverNeeded
+                  ? '解除分配并继续'
+                  : pending?.action === 'remove'
+                    ? '确认移除'
+                    : '确认停用'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

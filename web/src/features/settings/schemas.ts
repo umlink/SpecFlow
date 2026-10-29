@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
+import { tenantMemberSchema } from '@/features/projects/schemas';
 
 const version = z.number().int().nonnegative();
 const amount = z
@@ -113,3 +114,47 @@ export function settingsPatch(
     notificationDefaults: values.notificationDefaults,
   };
 }
+
+export const tenantMemberListSchema = z.object({
+  items: z.array(tenantMemberSchema),
+  total: z.number().int(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+}) satisfies z.ZodType<
+  operations['listTenantMembers']['responses'][200]['content']['application/json']['data']
+>;
+export const memberRoleSchema = z.enum(['owner', 'admin', 'member']);
+export const memberStatusSchema = z.enum(['active', 'disabled', 'removed']);
+export const invitationListItemSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  type: z.string(),
+  status: z.string(),
+  expiresAt: z.string(),
+}) satisfies z.ZodType<
+  operations['listTenantInvitations']['responses'][200]['content']['application/json']['data']['items'][number]
+>;
+export const invitationListSchema = z.object({
+  items: z.array(invitationListItemSchema),
+  total: z.number().int(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+}) satisfies z.ZodType<
+  operations['listTenantInvitations']['responses'][200]['content']['application/json']['data']
+>;
+export const invitationCreatedSchema = z.object({
+  id: z.uuid(),
+  invitationUrl: z.string(),
+  expiresAt: z.string(),
+}) satisfies z.ZodType<
+  operations['createTenantInvitation']['responses'][201]['content']['application/json']['data']
+>;
+export const invitationEmailSchema = z.object({
+  email: z.email('请输入有效邮箱').max(255, '邮箱不能超过 255 个字符'),
+});
+export type TenantMemberList = z.infer<typeof tenantMemberListSchema>;
+export type InvitationListItem = z.infer<typeof invitationListItemSchema>;
+export type InvitationList = z.infer<typeof invitationListSchema>;
+export type InvitationCreated = z.infer<typeof invitationCreatedSchema>;
+export type MemberRole = z.infer<typeof memberRoleSchema>;
+export type MemberStatus = z.infer<typeof memberStatusSchema>;

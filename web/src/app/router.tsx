@@ -6,6 +6,21 @@ import { NotFoundPage, RouteErrorPage } from './pages/status-pages';
 
 export const router = createBrowserRouter([
   {
+    path: '/register',
+    lazy: async () => ({
+      Component: (await import('@/features/auth/pages/register-page')).RegisterPage,
+    }),
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/invitations/accept',
+    lazy: async () => ({
+      Component: (await import('@/features/auth/pages/invitation-accept-page'))
+        .InvitationAcceptPage,
+    }),
+    errorElement: <RouteErrorPage />,
+  },
+  {
     path: '/login',
     lazy: async () => ({ Component: (await import('@/features/auth/pages/login-page')).LoginPage }),
     errorElement: <RouteErrorPage />,

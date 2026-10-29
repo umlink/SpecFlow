@@ -1,0 +1,167 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as api from './api';
+import { MembersPanel } from './settings-members-panel';
+import { InvitationsPanel } from './settings-invitations-panel';
+
+vi.mock('./api');
+vi.mock('@/lib/auth/session', () => ({
+  useSession: () => ({
+    status: 'authenticated',
+    user: { id: '01900000-0000-7000-8000-000000000001', displayName: '演示负责人' },
+    tenants: [
+      {
+        id: '01900000-0000-7000-8000-000000000002',
+        name: '演示组织',
+        status: 'active',
+        role: 'owner',
+        membershipStatus: 'active',
+      },
+    ],
+    error: null,
+  }),
+}));
+
+const tenantId = '01900000-0000-7000-8000-000000000002';
+const ownerId = '01900000-0000-7000-8000-000000000001';
+const adminId = '01900000-0000-7000-8000-000000000041';
+function member(overrides: Record<string, unknown> = {}) {
+  return {
+    id: '01900000-0000-7000-8000-000000000051',
+    userId: adminId,
+    role: 'member',
+    status: 'active',
+    displayName: '林沐',
+    email: 'lin@example.test',
+    username: 'lin',
+    ...overrides,
+  };
+}
+function memberList(items: ReturnType<typeof member>[]) {
+  return { items, total: items.length, offset: 0, limit: 20 };
+}
+beforeEach(() => {
+  vi.mocked(api.listTenantMembers)
+    .mockReset()
+    .mockResolvedValue(
+      memberList([member({ userId: ownerId, role: 'owner', displayName: '演示负责人' }), member()]),
+    );
+  vi.mocked(api.disableMember)
+    .mockReset()
+    .mockResolvedValue(member({ status: 'disabled' }));
+  vi.mocked(api.removeMember)
+    .mockReset()
+    .mockResolvedValue(member({ status: 'removed' }));
+  vi.mocked(api.restoreMember).mockReset().mockResolvedValue(member());
+  vi.mocked(api.changeMemberRole)
+    .mockReset()
+    .mockResolvedValue(member({ role: 'admin' }));
+  vi.mocked(api.listTenantInvitations)
+    .mockReset()
+    .mockResolvedValue({ items: [], total: 0, offset: 0, limit: 20 });
+  vi.mocked(api.createTenantInvitation).mockReset();
+  vi.mocked(api.revokeTenantInvitation).mockReset();
+  vi.mocked(api.regenerateTenantInvitation).mockReset();
+  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+});
+function harness(ui: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+describe('members panel', () => {
+  it('lists members and keeps the owner row without actions', async () => {
+    harness(<MembersPanel tenantId={tenantId} />);
+    expect(await screen.findByText('林沐')).toBeInTheDocument();
+    expect(screen.getByText('负责人（Owner）')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /停用/ })).toHaveLength(1);
+  });
+  it('disables a member after confirmation', async () => {
+    harness(<MembersPanel tenantId={tenantId} />);
+    await screen.findByText('林沐');
+    fireEvent.click(screen.getByRole('button', { name: /停用/ }));
+    await screen.findByText('停用该成员？');
+    fireEvent.click(screen.getByRole('button', { name: '确认停用' }));
+    await waitFor(() => expect(api.disableMember).toHaveBeenCalledWith(tenantId, adminId, false));
+  });
+  it('asks for handover confirmation when assignments block the action', async () => {
+    const { ApiError } = await import('@/lib/api/client');
+    const { serverErrorCodes } = await import('@/lib/api/error-codes');
+    vi.mocked(api.disableMember)
+      .mockRejectedValueOnce(
+        new ApiError(409, serverErrorCodes.ASSIGNMENT_HANDOVER_REQUIRED, 'handover'),
+      )
+      .mockResolvedValueOnce(member({ status: 'disabled' }));
+    harness(<MembersPanel tenantId={tenantId} />);
+    await screen.findByText('林沐');
+    fireEvent.click(screen.getByRole('button', { name: /停用/ }));
+    await screen.findByText('停用该成员？');
+    fireEvent.click(screen.getByRole('button', { name: '确认停用' }));
+    await screen.findByText('该成员在项目中仍有未完成任务或需求');
+    fireEvent.click(screen.getByRole('button', { name: '解除分配并继续' }));
+    await waitFor(() =>
+      expect(api.disableMember).toHaveBeenLastCalledWith(tenantId, adminId, true),
+    );
+  });
+  it('offers a role select only for editable members', async () => {
+    harness(<MembersPanel tenantId={tenantId} />);
+    await screen.findByText('林沐');
+    expect(screen.getByLabelText('调整 林沐 的角色')).toBeInTheDocument();
+    expect(screen.queryByLabelText('调整 演示负责人 的角色')).not.toBeInTheDocument();
+  });
+});
+describe('invitations panel', () => {
+  it('creates an invitation and shows the one-time link', async () => {
+    vi.mocked(api.createTenantInvitation).mockResolvedValue({
+      id: '01900000-0000-7000-8000-000000000061',
+      invitationUrl: 'https://app.example.test/invitations/abc',
+      expiresAt: '2026-11-05T00:00:00.000Z',
+    });
+    harness(<InvitationsPanel tenantId={tenantId} />);
+    fireEvent.change(await screen.findByLabelText('被邀请人邮箱'), {
+      target: { value: 'new@example.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /生成邀请链接/ }));
+    await screen.findByText('邀请链接已生成');
+    expect(api.createTenantInvitation).toHaveBeenCalledWith(tenantId, 'new@example.test');
+    expect(screen.getByText('https://app.example.test/invitations/abc')).toBeInTheDocument();
+  });
+  it('rejects an invalid email before calling the API', async () => {
+    harness(<InvitationsPanel tenantId={tenantId} />);
+    fireEvent.change(await screen.findByLabelText('被邀请人邮箱'), { target: { value: 'nope' } });
+    fireEvent.click(screen.getByRole('button', { name: /生成邀请链接/ }));
+    expect(api.createTenantInvitation).not.toHaveBeenCalled();
+  });
+  it('revokes a pending invitation', async () => {
+    vi.mocked(api.listTenantInvitations).mockResolvedValue({
+      items: [
+        {
+          id: '01900000-0000-7000-8000-000000000062',
+          email: 'pending@example.test',
+          type: 'member',
+          status: 'pending',
+          expiresAt: '2026-11-05T00:00:00.000Z',
+        },
+      ],
+      total: 1,
+      offset: 0,
+      limit: 20,
+    });
+    vi.mocked(api.revokeTenantInvitation).mockResolvedValue({
+      id: '01900000-0000-7000-8000-000000000062',
+      email: 'pending@example.test',
+      type: 'member',
+      status: 'revoked',
+      expiresAt: '2026-11-05T00:00:00.000Z',
+    });
+    harness(<InvitationsPanel tenantId={tenantId} />);
+    await screen.findByText('pending@example.test');
+    fireEvent.click(screen.getByRole('button', { name: '撤销' }));
+    await waitFor(() =>
+      expect(api.revokeTenantInvitation).toHaveBeenCalledWith(
+        tenantId,
+        '01900000-0000-7000-8000-000000000062',
+      ),
+    );
+  });
+});

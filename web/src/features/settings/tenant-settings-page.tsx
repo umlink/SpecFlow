@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { AlertCircle, ShieldAlert } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -10,10 +10,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { updateTenantSettings } from './api';
+import { MembersPanel } from './settings-members-panel';
+import { InvitationsPanel } from './settings-invitations-panel';
 import { settingsQuery } from './queries';
 import {
   notificationDefaultKeys,
@@ -338,8 +341,15 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
     </form>
   );
 }
+const tabIds = ['basic', 'members', 'invitations'] as const;
+type SettingsTab = (typeof tabIds)[number];
 export function TenantSettingsPage() {
   const { tenantId = '' } = useParams();
+  const [params, setParams] = useSearchParams();
+  const rawTab = params.get('tab') ?? 'basic';
+  const tab: SettingsTab = (tabIds as readonly string[]).includes(rawTab)
+    ? (rawTab as SettingsTab)
+    : 'basic';
   const query = useQuery(settingsQuery(tenantId));
   if (query.isPending)
     return (
@@ -386,7 +396,30 @@ export function TenantSettingsPage() {
           仅组织 Owner 与 Admin 可修改；保存成功后风险页、工时与通知按新口径计算，历史记录不追改。
         </p>
       </header>
-      <SettingsForm tenantId={tenantId} settings={query.data} />
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          setParams((previous) => {
+            const next = new URLSearchParams(previous);
+            if (value === 'basic') next.delete('tab');
+            else next.set('tab', String(value));
+            return next;
+          })
+        }
+      >
+        <TabsList variant="line" className="h-auto">
+          <TabsTrigger value="basic">基本信息与阈值</TabsTrigger>
+          <TabsTrigger value="members">成员</TabsTrigger>
+          <TabsTrigger value="invitations">邀请</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {tab === 'basic' ? (
+        <SettingsForm tenantId={tenantId} settings={query.data} />
+      ) : tab === 'members' ? (
+        <MembersPanel tenantId={tenantId} />
+      ) : (
+        <InvitationsPanel tenantId={tenantId} />
+      )}
     </div>
   );
 }

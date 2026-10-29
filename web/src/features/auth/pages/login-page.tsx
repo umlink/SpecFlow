@@ -36,14 +36,16 @@ import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { loginSession, recoverSession, useSession } from '@/lib/auth/session';
-import { paths } from '@/lib/paths';
+import { paths, safeInternalPath } from '@/lib/paths';
 
 const loginForm = z.object({
   identifier: z.string().trim().min(1, '请输入邮箱或用户名').max(255, '账号不能超过255个字符'),
   password: z.string().min(1, '请输入密码').max(128, '密码不能超过128个字符'),
 });
 type LoginValues = z.infer<typeof loginForm>;
-function returnPath(value: unknown) {
+function returnPath(value: unknown, next: string | null) {
+  const explicit = safeInternalPath(next);
+  if (explicit) return explicit;
   const state = z.object({ from: z.string() }).safeParse(value);
   if (!state.success) return paths.home;
   return /^\/organizations\/[0-9a-f-]+\/workbench(?:\?.*)?$/i.test(state.data.from)
@@ -63,14 +65,15 @@ export function LoginPage() {
     defaultValues: { identifier: '', password: '' },
   });
   const { errors, isSubmitting } = form.formState;
+  const next = new URLSearchParams(location.search).get('next');
   if (session.status === 'authenticated')
-    return <Navigate to={returnPath(location.state)} replace />;
+    return <Navigate to={returnPath(location.state, next)} replace />;
   async function submit(values: LoginValues) {
     if (sending.current) return;
     sending.current = true;
     try {
       await loginSession(values);
-      await navigate(returnPath(location.state), { replace: true });
+      await navigate(returnPath(location.state, next), { replace: true });
     } catch (error: unknown) {
       const message =
         error instanceof ApiError
@@ -165,6 +168,16 @@ export function LoginPage() {
           <h1 className="mt-3 text-3xl font-semibold tracking-tight">欢迎回来</h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
             登录 AIFlow，继续推进今天的重要工作。
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            还没有账号？
+            <Link
+              to={next ? `${paths.register}?next=${encodeURIComponent(next)}` : paths.register}
+              className="underline underline-offset-4"
+            >
+              注册
+            </Link>
+            ；注册后需由组织管理员邀请才能加入工作空间。
           </p>
           {session.status === 'unavailable' && (
             <Alert className="mt-6">

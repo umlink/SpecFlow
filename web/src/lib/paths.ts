@@ -1,6 +1,11 @@
+const organization = (tenantId: string) => '/organizations/' + encodeURIComponent(tenantId);
+
 export const paths = {
   home: '/',
   login: '/login',
   organizations: '/organizations',
-  workbench: (tenantId: string) => '/organizations/' + encodeURIComponent(tenantId) + '/workbench',
+  workbench: (tenantId: string) => organization(tenantId) + '/workbench',
+  projects: (tenantId: string) => organization(tenantId) + '/projects',
+  project: (tenantId: string, projectId: string) =>
+    organization(tenantId) + '/projects/' + encodeURIComponent(projectId),
 };

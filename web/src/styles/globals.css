@@ -27,6 +27,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-status-todo: var(--status-todo);
+  --color-status-progress: var(--status-progress);
+  --color-status-blocked: var(--status-blocked);
+  --color-status-done: var(--status-done);
+  --color-status-cancelled: var(--status-cancelled);
   --color-input: var(--input);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -73,6 +78,12 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
+  /* Business status semantics (design §4.2); pair colour with text labels. */
+  --status-todo: hsl(240 3.8% 46.1%);
+  --status-progress: oklch(0.55 0.18 258);
+  --status-blocked: oklch(0.7 0.16 65);
+  --status-done: oklch(0.55 0.14 155);
+  --status-cancelled: hsl(240 4.8% 83%);
   --radius: 0.5rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);

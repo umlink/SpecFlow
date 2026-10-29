@@ -1,0 +1,128 @@
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { retryReadFailure } from '@/lib/api/client';
+import {
+  getProject,
+  getProjectDashboard,
+  getProjectManagement,
+  listProjectMemberCandidates,
+  listProjectMembers,
+  listProjects,
+  listTenantMemberDirectory,
+} from './api';
+import type { ProjectStatus } from './schemas';
+
+export const projectsScope = (tenantId: string) => ['tenant', tenantId, 'projects'] as const;
+export const projectScope = (tenantId: string, projectId: string) =>
+  ['tenant', tenantId, 'project', projectId] as const;
+export const projectKeys = {
+  list: (tenantId: string, status: ProjectStatus, offset: number, limit: number) =>
+    [...projectsScope(tenantId), { status, offset, limit }] as const,
+  picker: (tenantId: string) => [...projectsScope(tenantId), 'picker'] as const,
+  detail: (tenantId: string, projectId: string) =>
+    ['tenant', tenantId, 'project', projectId, 'detail'] as const,
+  dashboard: (tenantId: string, projectId: string, offset: number, limit: number) =>
+    ['tenant', tenantId, 'project', projectId, 'dashboard', { offset, limit }] as const,
+  management: (tenantId: string, projectId: string) =>
+    ['tenant', tenantId, 'project', projectId, 'management'] as const,
+  members: (tenantId: string, projectId: string, q: string, offset: number, limit: number) =>
+    ['tenant', tenantId, 'project', projectId, 'members', { q, offset, limit }] as const,
+  candidates: (tenantId: string, projectId: string, q: string) =>
+    ['tenant', tenantId, 'project', projectId, 'candidates', { q }] as const,
+  tenantDirectory: (tenantId: string) => ['tenant', tenantId, 'member-directory'] as const,
+};
+/** Management writes touch the project header, lists and members at once. */
+export function invalidateProjectScope(
+  queryClient: QueryClient,
+  tenantId: string,
+  projectId: string,
+): Promise<void> {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: projectScope(tenantId, projectId) }),
+    queryClient.invalidateQueries({ queryKey: projectsScope(tenantId) }),
+  ]).then(() => undefined);
+}
+export const projectsQuery = (
+  tenantId: string,
+  status: ProjectStatus,
+  offset: number,
+  limit: number,
+) =>
+  queryOptions({
+    queryKey: projectKeys.list(tenantId, status, offset, limit),
+    queryFn: ({ signal }) => listProjects(tenantId, { status, offset, limit }, signal),
+    staleTime: 15000,
+    retry: retryReadFailure,
+  });
+/** Only opened by the project switcher, so a plain page visit does not fetch it. */
+export const projectPickerQuery = (tenantId: string, enabled: boolean) =>
+  queryOptions({
+    queryKey: projectKeys.picker(tenantId),
+    queryFn: ({ signal }) =>
+      listProjects(tenantId, { status: 'active', offset: 0, limit: 100 }, signal),
+    enabled,
+    staleTime: 30000,
+    retry: retryReadFailure,
+  });
+export const projectQuery = (tenantId: string, projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.detail(tenantId, projectId),
+    queryFn: ({ signal }) => getProject(tenantId, projectId, signal),
+    staleTime: 15000,
+    retry: retryReadFailure,
+  });
+export const projectDashboardQuery = (
+  tenantId: string,
+  projectId: string,
+  offset: number,
+  limit: number,
+) =>
+  queryOptions({
+    queryKey: projectKeys.dashboard(tenantId, projectId, offset, limit),
+    queryFn: ({ signal }) => getProjectDashboard(tenantId, projectId, { offset, limit }, signal),
+    staleTime: 15000,
+    retry: retryReadFailure,
+  });
+/** Always refetched so optimistic-lock versions stay current for management writes. */
+export const projectManagementQuery = (tenantId: string, projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.management(tenantId, projectId),
+    queryFn: ({ signal }) => getProjectManagement(tenantId, projectId, signal),
+    staleTime: 0,
+    retry: retryReadFailure,
+  });
+export const projectMembersQuery = (
+  tenantId: string,
+  projectId: string,
+  q: string,
+  offset: number,
+  limit: number,
+) =>
+  queryOptions({
+    queryKey: projectKeys.members(tenantId, projectId, q, offset, limit),
+    queryFn: ({ signal }) => listProjectMembers(tenantId, projectId, { q, offset, limit }, signal),
+    staleTime: 15000,
+    retry: retryReadFailure,
+  });
+export const projectCandidatesQuery = (
+  tenantId: string,
+  projectId: string,
+  q: string,
+  enabled: boolean,
+) =>
+  queryOptions({
+    queryKey: projectKeys.candidates(tenantId, projectId, q),
+    queryFn: ({ signal }) =>
+      listProjectMemberCandidates(tenantId, projectId, { q, offset: 0, limit: 100 }, signal),
+    enabled,
+    staleTime: 15000,
+    retry: retryReadFailure,
+  });
+/** Owner/Admin only; powers the add-member dialog for project settings. */
+export const tenantDirectoryQuery = (tenantId: string, enabled: boolean) =>
+  queryOptions({
+    queryKey: projectKeys.tenantDirectory(tenantId),
+    queryFn: ({ signal }) => listTenantMemberDirectory(tenantId, signal),
+    enabled,
+    staleTime: 30000,
+    retry: retryReadFailure,
+  });

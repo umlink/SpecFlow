@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
-import { Link, Outlet, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { Building2, Check, ChevronDown, CircleHelp, LogOut, UserRound } from 'lucide-react';
 import { Brand } from '@/components/common/brand';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -57,8 +57,7 @@ const isWide = () => window.matchMedia('(min-width: 1280px)').matches;
 function WorkspaceSidebar() {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const { tenantId = '' } = useParams();
-  const [params] = useSearchParams();
-  const view = params.get('view') === 'all' ? 'all' : 'overview';
+  const location = useLocation();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="px-4 py-5">
@@ -69,15 +68,15 @@ function WorkspaceSidebar() {
       <SidebarSeparator />
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>个人空间</SidebarGroupLabel>
+          <SidebarGroupLabel>工作空间</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {workspaceNavigation.map((item) => (
                 <SidebarMenuItem key={item.id}>
                   <SidebarMenuButton
                     tooltip={item.label}
-                    isActive={view === item.id}
-                    render={<Link to={paths.workbench(tenantId) + item.search} />}
+                    isActive={item.active(location.pathname, location.search)}
+                    render={<Link to={item.to(tenantId)} />}
                     onClick={() => setOpenMobile(false)}
                   >
                     <item.icon />
@@ -121,16 +120,16 @@ function WorkspaceSidebar() {
 export function WorkspaceLayout() {
   const session = useSession();
   const { tenantId = '' } = useParams();
-  const [params] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const wide = useSyncExternalStore(subscribeWide, isWide, () => true);
   const [manual, setManual] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const tenant = session.tenants.find((item) => item.id === tenantId);
-  const current =
-    workspaceNavigation.find((item) => item.id === (params.get('view') ?? 'overview')) ??
-    workspaceNavigation[0];
+  const current = workspaceNavigation.find((item) =>
+    item.active(location.pathname, location.search),
+  );
   async function switchOrganization(id: string) {
     if (busy || id === session.tenantId) return;
     setBusy(true);

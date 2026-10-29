@@ -1,0 +1,371 @@
+import { useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Link, useParams } from 'react-router';
+import { Archive, ArchiveRestore } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import { ApiError } from '@/lib/api/client';
+import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
+import { paths } from '@/lib/paths';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { archiveProject, restoreProject, updateProject } from './api';
+import { invalidateProjectScope, projectManagementQuery, projectScope } from './queries';
+import { projectSettingsFormSchema } from './schemas';
+import type { Project, ProjectSettingsFormValues } from './schemas';
+import { ProjectEmpty, ProjectError } from './project-feedback';
+import { ProjectMembersCard } from './project-settings-members';
+
+function SettingsLoading() {
+  return (
+    <div role="status" aria-label="正在加载项目设置" className="flex max-w-3xl flex-col gap-6">
+      <Skeleton className="h-64 rounded-xl" />
+      <Skeleton className="h-72 rounded-xl" />
+      <Skeleton className="h-40 rounded-xl" />
+      <span className="sr-only">正在加载项目设置</span>
+    </div>
+  );
+}
+function conflictMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.code === serverErrorCodes.VERSION_CONFLICT)
+    return '项目信息已被他人更新，请刷新后重试。';
+  return error instanceof ApiError ? error.message : fallback;
+}
+function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Project }) {
+  const archived = project.status === 'archived';
+  const version = useRef(project.version);
+  const [stale, setStale] = useState(false);
+  const queryClient = useQueryClient();
+  const form = useForm<ProjectSettingsFormValues>({
+    resolver: zodResolver(projectSettingsFormSchema),
+    defaultValues: {
+      name: project.name,
+      description: project.description ?? '',
+      startDate: project.startDate ?? '',
+      endDate: project.endDate ?? '',
+    },
+  });
+  const { errors, isSubmitting, isDirty } = form.formState;
+  const mutation = useMutation({
+    mutationFn: (values: ProjectSettingsFormValues) =>
+      updateProject(tenantId, project.id, values, version.current),
+  });
+  async function submit(values: ProjectSettingsFormValues): Promise<void> {
+    if (mutation.isPending) return;
+    form.clearErrors('root');
+    try {
+      const updated = await mutation.mutateAsync(values);
+      version.current = updated.version;
+      form.reset({
+        name: updated.name,
+        description: updated.description ?? '',
+        startDate: updated.startDate ?? '',
+        endDate: updated.endDate ?? '',
+      });
+      await invalidateProjectScope(queryClient, tenantId, project.id);
+    } catch (error) {
+      setStale(error instanceof ApiError && error.code === serverErrorCodes.VERSION_CONFLICT);
+      form.setError('root', { message: conflictMessage(error, '保存项目信息未完成，请重试。') });
+    }
+  }
+  async function reload(): Promise<void> {
+    setStale(false);
+    const latest = await queryClient.fetchQuery(projectManagementQuery(tenantId, project.id));
+    version.current = latest.version;
+    form.reset({
+      name: latest.name,
+      description: latest.description ?? '',
+      startDate: latest.startDate ?? '',
+      endDate: latest.endDate ?? '',
+    });
+    await invalidateProjectScope(queryClient, tenantId, project.id);
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>基本信息</CardTitle>
+        <CardDescription>
+          项目标识 {project.key} 创建后不可修改，作为业务编码前缀使用。
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="flex flex-col gap-5"
+          noValidate
+          onSubmit={(event) => {
+            void form.handleSubmit(submit)(event);
+          }}
+        >
+          <FieldGroup>
+            <Field data-invalid={Boolean(errors.name)}>
+              <FieldLabel htmlFor="settings-name">项目名称</FieldLabel>
+              <Input
+                id="settings-name"
+                autoComplete="off"
+                disabled={archived || mutation.isPending}
+                aria-invalid={Boolean(errors.name)}
+                {...form.register('name')}
+              />
+              <FieldError errors={[errors.name]} />
+            </Field>
+            <Field data-invalid={Boolean(errors.description)}>
+              <FieldLabel htmlFor="settings-description">项目描述</FieldLabel>
+              <Textarea
+                id="settings-description"
+                rows={4}
+                disabled={archived || mutation.isPending}
+                aria-invalid={Boolean(errors.description)}
+                {...form.register('description')}
+              />
+              <FieldError errors={[errors.description]} />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field data-invalid={Boolean(errors.startDate)}>
+                <FieldLabel htmlFor="settings-start">开始日期</FieldLabel>
+                <Input
+                  id="settings-start"
+                  type="date"
+                  disabled={archived || mutation.isPending}
+                  aria-invalid={Boolean(errors.startDate)}
+                  {...form.register('startDate')}
+                />
+                <FieldError errors={[errors.startDate]} />
+              </Field>
+              <Field data-invalid={Boolean(errors.endDate)}>
+                <FieldLabel htmlFor="settings-end">结束日期</FieldLabel>
+                <Input
+                  id="settings-end"
+                  type="date"
+                  disabled={archived || mutation.isPending}
+                  aria-invalid={Boolean(errors.endDate)}
+                  {...form.register('endDate')}
+                />
+                <FieldError errors={[errors.endDate]} />
+              </Field>
+            </div>
+          </FieldGroup>
+          {archived && (
+            <Alert>
+              <AlertTitle>归档项目的基本信息只读</AlertTitle>
+              <AlertDescription>
+                归档期间业务编辑冻结；如需修改基本信息，请先在下方恢复项目。
+              </AlertDescription>
+            </Alert>
+          )}
+          {errors.root?.message && (
+            <Alert variant="destructive">
+              <AlertTitle>保存未完成</AlertTitle>
+              <AlertDescription>
+                {errors.root.message}
+                {stale && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => void reload()}>
+                    加载最新内容
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          <div>
+            <Button type="submit" disabled={archived || mutation.isPending || isSubmitting}>
+              {mutation.isPending && <Spinner data-icon="inline-start" />}
+              保存修改
+            </Button>
+            {isDirty && !archived && (
+              <p className="mt-2 text-xs text-muted-foreground">有未保存的修改。</p>
+            )}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+function LifecycleCard({ tenantId, project }: { tenantId: string; project: Project }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const [pending, setPending] = useState(false);
+  const idempotency = useRef<string | null>(null);
+  const queryClient = useQueryClient();
+  const archived = project.status === 'archived';
+  async function submit(): Promise<void> {
+    if (pending) return;
+    setError(null);
+    setStale(false);
+    setPending(true);
+    const key = (idempotency.current ??= crypto.randomUUID());
+    try {
+      const operation = archived ? restoreProject : archiveProject;
+      await operation(tenantId, project.id, project.version, key);
+      idempotency.current = null;
+      setConfirmOpen(false);
+      await invalidateProjectScope(queryClient, tenantId, project.id);
+    } catch (cause) {
+      if (!(cause instanceof ApiError) || cause.code !== clientErrorCodes.NETWORK_ERROR)
+        idempotency.current = null;
+      setStale(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
+      setError(conflictMessage(cause, '操作未完成，请重试。'));
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{archived ? '恢复项目' : '归档项目'}</CardTitle>
+        <CardDescription>
+          {archived
+            ? '恢复后项目重新进入进行中列表，业务编辑解除冻结。'
+            : '归档后项目业务内容只读，仍可管理成员与负责人；可随时恢复。'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <Button
+          type="button"
+          variant={archived ? 'default' : 'destructive'}
+          className="w-fit"
+          onClick={() => {
+            setError(null);
+            setConfirmOpen(true);
+          }}
+        >
+          {archived ? (
+            <ArchiveRestore data-icon="inline-start" />
+          ) : (
+            <Archive data-icon="inline-start" />
+          )}
+          {archived ? '恢复项目' : '归档项目'}
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          归档不删除数据：需求、任务、迭代与工时全部保留，统计仍可在概览查看。
+        </p>
+      </CardContent>
+      <Dialog
+        open={confirmOpen}
+        onOpenChange={(next) => {
+          if (!next && pending) return;
+          setConfirmOpen(next);
+          if (!next) idempotency.current = null;
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{archived ? '恢复项目' : '归档项目'}</DialogTitle>
+            <DialogDescription>
+              {archived
+                ? `确定恢复「${project.name}」？恢复后成员可继续编辑业务内容。`
+                : `确定归档「${project.name}」？归档后需求、任务与工时立即变为只读。`}
+            </DialogDescription>
+          </DialogHeader>
+          {error && (
+            <Alert variant="destructive">
+              <AlertTitle>操作未完成</AlertTitle>
+              <AlertDescription>
+                {error}
+                {stale && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() =>
+                      void queryClient.refetchQueries({
+                        queryKey: projectScope(tenantId, project.id),
+                      })
+                    }
+                  >
+                    刷新设置
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => setConfirmOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              variant={archived ? 'default' : 'destructive'}
+              disabled={pending}
+              onClick={() => void submit()}
+            >
+              {pending && <Spinner data-icon="inline-start" />}
+              {archived ? '确认恢复' : '确认归档'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}
+export function ProjectSettingsPage() {
+  const { tenantId = '', projectId = '' } = useParams();
+  const query = useQuery(projectManagementQuery(tenantId, projectId));
+  if (query.isPending) return <SettingsLoading />;
+  if (query.isError) {
+    const denied = query.error instanceof ApiError && query.error.status === 403;
+    if (denied)
+      return (
+        <ProjectEmpty
+          title="没有管理权限"
+          description="项目设置仅项目负责人与组织管理员可访问；普通成员可使用概览与业务页签。"
+          action={
+            <Link
+              to={paths.project(tenantId, projectId)}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              返回项目概览
+            </Link>
+          }
+        />
+      );
+    return (
+      <ProjectError
+        error={query.error}
+        title="无法打开项目设置"
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
+  const project = query.data;
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="max-w-3xl">
+        <h2 className="text-lg font-semibold">项目设置</h2>
+        <p className="text-xs text-muted-foreground">
+          仅项目负责人与组织管理员可访问；全部变更写入审计日志。
+        </p>
+      </div>
+      <div className="flex max-w-3xl flex-col gap-6">
+        <BasicInfoCard tenantId={tenantId} project={project} />
+        <ProjectMembersCard
+          tenantId={tenantId}
+          projectId={projectId}
+          leaderId={project.leader.id}
+          leaderName={project.leader.displayName}
+          version={project.version}
+        />
+        <LifecycleCard tenantId={tenantId} project={project} />
+      </div>
+    </div>
+  );
+}

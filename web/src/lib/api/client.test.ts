@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { apiClient } from './client';
+import { z } from 'zod';
+import { apiClient, configureApiAuth, idempotentWriteApi } from './client';
 import { serverErrorCodes } from './error-codes';
 
 describe('generated HTTP client', () => {
@@ -47,5 +48,57 @@ describe('generated HTTP client', () => {
       code: serverErrorCodes.FIELD_VALIDATION,
       requestId: 'test-request',
     });
+  });
+
+  it('refreshes once and replays an idempotent write after 401', async () => {
+    let token = 'expired';
+    let refreshes = 0;
+    let expirations = 0;
+    let attempts = 0;
+    configureApiAuth({
+      context: () => ({ token, scopeVersion: 0, tenantId: null }),
+      refresh: () => {
+        refreshes += 1;
+        token = 'fresh';
+        return Promise.resolve();
+      },
+      denied: () => undefined,
+      expired: () => {
+        expirations += 1;
+      },
+    });
+    const result = await idempotentWriteApi(
+      () => {
+        attempts += 1;
+        if (attempts === 1)
+          return Promise.resolve({
+            response: new Response(
+              JSON.stringify({
+                code: serverErrorCodes.AUTH_REQUIRED,
+                data: null,
+                message: 'Expired',
+                success: false,
+                requestId: 'test-request',
+              }),
+              { status: 401, headers: { 'Content-Type': 'application/json' } },
+            ),
+          });
+        return Promise.resolve({
+          data: {
+            code: 0,
+            data: { ok: true },
+            message: 'OK',
+            success: true,
+            requestId: 'test-request',
+          },
+          response: new Response('{}', { status: 201 }),
+        });
+      },
+      z.object({ ok: z.literal(true) }),
+    );
+    expect(result).toEqual({ ok: true });
+    expect(refreshes).toBe(1);
+    expect(attempts).toBe(2);
+    expect(expirations).toBe(0);
   });
 });

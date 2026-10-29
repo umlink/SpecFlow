@@ -1,0 +1,205 @@
+import { useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import { ApiError } from '@/lib/api/client';
+import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
+import { createProject } from './api';
+import { projectFormSchema } from './schemas';
+import type { Project, ProjectFormValues } from './schemas';
+import { projectsScope } from './queries';
+
+const fields = ['key', 'name', 'description', 'startDate', 'endDate'] as const;
+type FieldName = (typeof fields)[number];
+function isFieldName(value: string): value is FieldName {
+  return (fields as readonly string[]).includes(value);
+}
+export function CreateProjectDialog({
+  tenantId,
+  onCreated,
+}: {
+  tenantId: string;
+  onCreated: (project: Project) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const idempotency = useRef<string | null>(null);
+  const form = useForm<ProjectFormValues>({
+    resolver: zodResolver(projectFormSchema),
+    defaultValues: { key: '', name: '', description: '', startDate: '', endDate: '' },
+  });
+  const { errors, isSubmitting } = form.formState;
+  const mutation = useMutation({
+    mutationFn: (values: ProjectFormValues) => {
+      const key = (idempotency.current ??= crypto.randomUUID());
+      return createProject(tenantId, values, key);
+    },
+  });
+  function applyFailure(error: unknown): void {
+    if (!(error instanceof ApiError)) {
+      form.setError('root', { message: '创建项目未完成，请重试。' });
+      return;
+    }
+    // Keep the key only when the result is undetermined; a server response means the request ran.
+    if (error.code !== clientErrorCodes.NETWORK_ERROR) idempotency.current = null;
+    if (error.code === serverErrorCodes.STATE_CONFLICT) {
+      form.setError('key', { message: '该项目标识已被使用，请更换。' });
+      return;
+    }
+    let mapped = false;
+    for (const issue of error.errors ?? []) {
+      const field = issue.path.split('.')[0] ?? '';
+      if (isFieldName(field)) {
+        form.setError(field, { message: '请检查该字段的填写内容。' });
+        mapped = true;
+      }
+    }
+    if (!mapped) form.setError('root', { message: error.message });
+  }
+  async function submit(values: ProjectFormValues): Promise<void> {
+    if (mutation.isPending) return;
+    form.clearErrors('root');
+    try {
+      const project = await mutation.mutateAsync(values);
+      idempotency.current = null;
+      form.reset();
+      setOpen(false);
+      await queryClient.invalidateQueries({ queryKey: projectsScope(tenantId) });
+      onCreated(project);
+    } catch (error) {
+      applyFailure(error);
+    }
+  }
+  function changeOpen(next: boolean): void {
+    if (!next && mutation.isPending) return;
+    setOpen(next);
+    if (!next) {
+      form.reset();
+      idempotency.current = null;
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogTrigger
+        render={
+          <Button type="button">
+            <Plus data-icon="inline-start" />
+            新建项目
+          </Button>
+        }
+      />
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>新建项目</DialogTitle>
+          <DialogDescription>
+            项目标识创建后不可修改，并作为需求、任务与迭代业务编码的前缀。
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-5"
+          noValidate
+          onSubmit={(event) => {
+            void form.handleSubmit(submit)(event);
+          }}
+        >
+          <FieldGroup>
+            <Field data-invalid={Boolean(errors.key)}>
+              <FieldLabel htmlFor="project-key">项目标识</FieldLabel>
+              <Input
+                id="project-key"
+                autoComplete="off"
+                placeholder="例如 FLOW"
+                aria-invalid={Boolean(errors.key)}
+                {...form.register('key')}
+              />
+              <FieldDescription>
+                1–16 位，字母开头，可含数字、下划线与短横线；示例编码 FLOW-T-1024。
+              </FieldDescription>
+              <FieldError errors={[errors.key]} />
+            </Field>
+            <Field data-invalid={Boolean(errors.name)}>
+              <FieldLabel htmlFor="project-name">项目名称</FieldLabel>
+              <Input
+                id="project-name"
+                autoComplete="off"
+                placeholder="例如 协作平台"
+                aria-invalid={Boolean(errors.name)}
+                {...form.register('name')}
+              />
+              <FieldError errors={[errors.name]} />
+            </Field>
+            <Field data-invalid={Boolean(errors.description)}>
+              <FieldLabel htmlFor="project-description">项目描述</FieldLabel>
+              <Textarea
+                id="project-description"
+                rows={3}
+                placeholder="简要说明项目目标与范围，可稍后补充"
+                aria-invalid={Boolean(errors.description)}
+                {...form.register('description')}
+              />
+              <FieldError errors={[errors.description]} />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field data-invalid={Boolean(errors.startDate)}>
+                <FieldLabel htmlFor="project-start">开始日期</FieldLabel>
+                <Input
+                  id="project-start"
+                  type="date"
+                  aria-invalid={Boolean(errors.startDate)}
+                  {...form.register('startDate')}
+                />
+                <FieldError errors={[errors.startDate]} />
+              </Field>
+              <Field data-invalid={Boolean(errors.endDate)}>
+                <FieldLabel htmlFor="project-end">结束日期</FieldLabel>
+                <Input
+                  id="project-end"
+                  type="date"
+                  aria-invalid={Boolean(errors.endDate)}
+                  {...form.register('endDate')}
+                />
+                <FieldError errors={[errors.endDate]} />
+              </Field>
+            </div>
+          </FieldGroup>
+          {errors.root?.message && (
+            <Alert variant="destructive">
+              <AlertTitle>创建项目未完成</AlertTitle>
+              <AlertDescription>{errors.root.message}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => changeOpen(false)}
+            >
+              取消
+            </Button>
+            <Button type="submit" disabled={mutation.isPending || isSubmitting}>
+              {mutation.isPending && <Spinner data-icon="inline-start" />}
+              创建项目
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -159,6 +159,40 @@ export function isAbortError(error: unknown): boolean {
 function stale(): never {
   throw new DOMException('Session scope changed', 'AbortError');
 }
+/** Read failures worth one retry; auth, permission and contract errors are never retried. */
+export function retryReadFailure(failureCount: number, error: unknown): boolean {
+  return (
+    failureCount < 1 &&
+    error instanceof ApiError &&
+    (error.code === clientErrorCodes.NETWORK_ERROR ||
+      (error.status !== null && error.status >= 500))
+  );
+}
+/**
+ * Writes protected by Idempotency-Key may refresh and replay once after 401.
+ * Only use this for operations whose key the server already received.
+ */
+export async function idempotentWriteApi<T>(
+  operation: () => Promise<ApiResult>,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const initial = context();
+  try {
+    let result = await operation();
+    if (initial.scopeVersion !== context().scopeVersion) stale();
+    if (result.response.status === 401 && auth) {
+      if (context().token === initial.token) await auth.refresh();
+      if (initial.scopeVersion !== context().scopeVersion) stale();
+      result = await operation();
+      if (initial.scopeVersion !== context().scopeVersion) stale();
+    }
+    if (result.response.status === 401 && auth) auth.expired();
+    return expectApi(result, schema);
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    throw networkError(error);
+  }
+}
 /** Only explicit GET/HEAD reads may refresh and replay, once. Writes never enter this helper. */
 export async function readApi<T>(
   operation: () => Promise<ApiResult>,

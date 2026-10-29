@@ -1,0 +1,198 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { ArrowLeft, ArrowRight, FolderKanban } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { paths } from '@/lib/paths';
+import { CreateProjectDialog } from './create-project-dialog';
+import { projectDates, projectStatusLabels } from './format';
+import { ProjectEmpty, ProjectError, ProjectsLoading } from './project-feedback';
+import { projectsQuery } from './queries';
+import { projectStatusSchema } from './schemas';
+import type { Project, ProjectStatus } from './schemas';
+
+const PAGE_SIZE = 12;
+function parseStatus(value: string | null): ProjectStatus {
+  const parsed = projectStatusSchema.safeParse(value);
+  return parsed.success ? parsed.data : 'active';
+}
+function parseOffset(value: string | null): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+}
+function ProjectCard({ tenantId, project }: { tenantId: string; project: Project }) {
+  const to = paths.project(tenantId, project.id);
+  return (
+    <Card size="sm" className="h-full">
+      <CardHeader>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <CardTitle className="truncate">
+              <Link to={to} className="hover:underline">
+                {project.name}
+              </Link>
+            </CardTitle>
+            <CardDescription className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-mono">{project.key}</span>
+              <span aria-hidden="true">·</span>
+              <span>负责人 {project.leader.displayName}</span>
+            </CardDescription>
+          </div>
+          <Badge variant={project.status === 'active' ? 'secondary' : 'outline'}>
+            {projectStatusLabels[project.status] ?? project.status}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="flex-1">
+        <p className="line-clamp-3 text-sm text-muted-foreground">
+          {project.description ?? '暂无项目描述'}
+        </p>
+      </CardContent>
+      <CardFooter className="justify-between gap-3">
+        <span className="text-xs text-muted-foreground">
+          {projectDates(project.startDate, project.endDate)}
+        </span>
+        <Link
+          to={to}
+          aria-label={`进入项目 ${project.name}`}
+          className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+        >
+          进入项目
+          <ArrowRight data-icon="inline-end" />
+        </Link>
+      </CardFooter>
+    </Card>
+  );
+}
+
+export function ProjectListPage() {
+  const { tenantId = '' } = useParams();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const status = parseStatus(params.get('status'));
+  const offset = parseOffset(params.get('offset'));
+  const query = useQuery(projectsQuery(tenantId, status, offset, PAGE_SIZE));
+  function update(next: { status?: ProjectStatus; offset?: number }): void {
+    setParams((previous) => {
+      const values = new URLSearchParams(previous);
+      const nextStatus = next.status ?? status;
+      if (nextStatus === 'active') values.delete('status');
+      else values.set('status', nextStatus);
+      const nextOffset = next.offset ?? 0;
+      if (nextOffset > 0) values.set('offset', String(nextOffset));
+      else values.delete('offset');
+      values.delete('view');
+      return values;
+    });
+  }
+  const create = (
+    <CreateProjectDialog
+      tenantId={tenantId}
+      onCreated={(project) => {
+        void navigate(paths.project(tenantId, project.id));
+      }}
+    />
+  );
+  return (
+    <div className="flex min-w-0 w-full flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="text-xs font-medium tracking-widest text-muted-foreground">项目空间</p>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">项目</h1>
+          <p className="text-sm text-muted-foreground">
+            当前组织中你有权访问的项目；归档项目默认隐藏。
+          </p>
+        </div>
+        {status === 'active' && (!query.isSuccess || query.data.items.length > 0) && create}
+      </header>
+      <Tabs
+        value={status}
+        onValueChange={(value) => {
+          const next = projectStatusSchema.safeParse(value);
+          if (next.success) update({ status: next.data });
+        }}
+      >
+        <TabsList variant="line" className="h-auto">
+          <TabsTrigger value="active">进行中</TabsTrigger>
+          <TabsTrigger value="archived">已归档</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {query.isPending ? (
+        <ProjectsLoading />
+      ) : query.isError ? (
+        <ProjectError error={query.error} onRetry={() => void query.refetch()} />
+      ) : query.data.items.length ? (
+        <>
+          <ul className="grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
+            {query.data.items.map((project) => (
+              <li key={project.id} className="min-w-0">
+                <ProjectCard tenantId={tenantId} project={project} />
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              第 {query.data.offset + 1}–{query.data.offset + query.data.items.length} 个 · 共{' '}
+              {query.data.total} 个项目
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={offset === 0 || query.isFetching}
+                onClick={() => update({ offset: Math.max(0, offset - PAGE_SIZE) })}
+              >
+                <ArrowLeft data-icon="inline-start" />
+                上一页
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={offset + query.data.items.length >= query.data.total || query.isFetching}
+                onClick={() => update({ offset: offset + PAGE_SIZE })}
+              >
+                下一页
+                <ArrowRight data-icon="inline-end" />
+              </Button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <ProjectEmpty
+          title={status === 'archived' ? '还没有归档项目' : '还没有加入任何项目'}
+          description={
+            status === 'archived'
+              ? '归档后的项目会保留在这里，仍可查看历史统计。'
+              : '创建第一个项目，开始管理需求、任务与迭代。'
+          }
+          action={
+            status === 'active' ? (
+              create
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => update({ status: 'active', offset: 0 })}
+              >
+                <FolderKanban data-icon="inline-start" />
+                查看进行中的项目
+              </Button>
+            )
+          }
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,103 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
+import * as api from './api';
+import { ProjectListPage } from './project-list-page';
+import { project, tenantA } from './project-fixtures.test-support';
+
+vi.mock('./api');
+beforeEach(() => {
+  vi.mocked(api.listProjects)
+    .mockReset()
+    .mockResolvedValue({
+      items: [project()],
+      total: 13,
+      offset: 0,
+      limit: 12,
+    });
+  vi.mocked(api.createProject).mockReset();
+});
+function harness(entry = `/organizations/${tenantA}/projects`) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/organizations/:tenantId/projects" element={<ProjectListPage />} />
+          <Route path="/organizations/:tenantId/projects/:projectId" element={<h2>项目概览</h2>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+describe('project list', () => {
+  it('renders server totals, keeps pagination on the URL and filters archived projects', async () => {
+    harness();
+    await screen.findByText('协作平台');
+    expect(screen.getByText(/共 13 个项目/)).toBeInTheDocument();
+    expect(api.listProjects).toHaveBeenCalledWith(
+      tenantA,
+      { status: 'active', offset: 0, limit: 12 },
+      expect.any(AbortSignal),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /下一页/ }));
+    await waitFor(() =>
+      expect(api.listProjects).toHaveBeenCalledWith(
+        tenantA,
+        { status: 'active', offset: 12, limit: 12 },
+        expect.any(AbortSignal),
+      ),
+    );
+    vi.mocked(api.listProjects).mockResolvedValue({
+      items: [project({ status: 'archived', name: '历史项目' })],
+      total: 1,
+      offset: 0,
+      limit: 12,
+    });
+    fireEvent.click(screen.getByRole('tab', { name: '已归档' }));
+    await screen.findByText('历史项目');
+    expect(api.listProjects).toHaveBeenCalledWith(
+      tenantA,
+      { status: 'archived', offset: 0, limit: 12 },
+      expect.any(AbortSignal),
+    );
+  });
+  it('validates the create form, explains duplicate keys and enters the created project', async () => {
+    harness();
+    await screen.findByText('协作平台');
+    fireEvent.click(screen.getByRole('button', { name: '新建项目' }));
+    fireEvent.click(screen.getByRole('button', { name: '创建项目' }));
+    await screen.findByText('请输入项目标识');
+    expect(screen.getByText('请输入项目名称')).toBeInTheDocument();
+    expect(api.createProject).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('项目标识'), { target: { value: 'FLOW' } });
+    fireEvent.change(screen.getByLabelText('项目名称'), { target: { value: '协作平台' } });
+    vi.mocked(api.createProject).mockRejectedValueOnce(
+      new ApiError(409, serverErrorCodes.STATE_CONFLICT, 'Project key already exists.'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '创建项目' }));
+    await screen.findByText('该项目标识已被使用，请更换。');
+    fireEvent.change(screen.getByLabelText('项目标识'), { target: { value: 'FLOW2' } });
+    vi.mocked(api.createProject).mockResolvedValueOnce(
+      project({ id: '00000000-0000-4000-8000-000000000099' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '创建项目' }));
+    await screen.findByRole('heading', { name: '项目概览' });
+    expect(api.createProject).toHaveBeenLastCalledWith(
+      tenantA,
+      expect.objectContaining({ key: 'FLOW2', name: '协作平台' }),
+      expect.any(String),
+    );
+  });
+  it('keeps the URL scope when the server reports a version or permission failure', async () => {
+    vi.mocked(api.listProjects).mockRejectedValueOnce(
+      new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
+    );
+    harness();
+    await screen.findByText('暂时无法访问这些项目');
+    expect(screen.getByRole('button', { name: /重新加载/ })).toBeInTheDocument();
+  });
+});

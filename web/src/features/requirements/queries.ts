@@ -76,5 +76,8 @@ export function invalidateRequirementScope(
       queryKey: ['tenant', tenantId, 'project', projectId, 'requirement', requirementId],
     }),
     queryClient.invalidateQueries({ queryKey: requirementScope(tenantId, projectId) }),
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'risks'],
+    }),
   ]).then(() => undefined);
 }

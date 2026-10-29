@@ -57,5 +57,8 @@ export function invalidateTaskScope(
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'dashboard'],
     }),
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'risks'],
+    }),
   ]).then(() => undefined);
 }

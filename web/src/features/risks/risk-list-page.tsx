@@ -1,0 +1,309 @@
+import { useMemo } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { RefreshCw, ShieldCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
+import { paths } from '@/lib/paths';
+import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
+import {
+  dateLabel,
+  formatHours,
+  formatPercent,
+  riskTypeLabels,
+  updateLabel,
+} from '@/features/projects/format';
+import { projectRisksQuery } from './queries';
+import { RiskBadge } from './risk-badge';
+import { riskTypeSchema } from './schemas';
+import type { RiskItem, RiskThresholds, RiskType } from './schemas';
+
+const riskOrder = riskTypeSchema.options;
+const columns = 'grid grid-cols-[minmax(0,1fr)_112px_104px] items-center gap-3';
+function parseType(value: string | null): RiskType | undefined {
+  return riskTypeSchema.safeParse(value ?? undefined).data;
+}
+function ListSkeleton() {
+  return (
+    <div role="status" aria-label="正在计算风险" className="flex flex-col gap-2">
+      {Array.from({ length: 5 }, (_, index) => (
+        <Skeleton key={index} className="h-11 w-full rounded-lg" />
+      ))}
+      <span className="sr-only">正在计算风险</span>
+    </div>
+  );
+}
+/** Tenant date of the snapshot, so "days overdue" follows the organisation time zone. */
+function tenantDate(dataAsOf: string, timezone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(dataAsOf));
+}
+function overdueDays(dueDate: string, dataAsOf: string, timezone: string): number {
+  const start = Date.parse(`${dueDate}T00:00:00Z`);
+  const end = Date.parse(`${tenantDate(dataAsOf, timezone)}T00:00:00Z`);
+  return Math.max(0, Math.round((end - start) / 86_400_000));
+}
+function metricText(item: RiskItem, dataAsOf: string, timezone: string): string {
+  switch (item.type) {
+    case 'blocked':
+      return item.blockedReason ?? '未记录阻塞原因';
+    case 'overload':
+      return `未完成任务 ${item.taskCount ?? 0} 项 · 预估 ${formatHours(item.estimateHours ?? '0')}h${
+        item.unestimatedTaskCount ? ` · 未估 ${item.unestimatedTaskCount} 项` : ''
+      }`;
+    case 'overtime':
+      return `预估 ${formatHours(item.estimateHours ?? '0')}h · 实际 ${formatHours(
+        item.actualHours ?? '0',
+      )}h · 偏差 ${formatHours(item.deviationHours ?? '0')}h`;
+    case 'requirement_without_tasks':
+      return '已确认需求未派生任何有效任务';
+    case 'project_due':
+      return '项目临近截止且完成率低于阈值';
+    case 'overdue': {
+      if (!item.dueDate) return '未设置截止日期';
+      const days = overdueDays(item.dueDate, dataAsOf, timezone);
+      return days > 0 ? `已逾期 ${days} 天` : '今日仍未完成';
+    }
+    default:
+      return '';
+  }
+}
+function subjectPath(tenantId: string, projectId: string, item: RiskItem): string | undefined {
+  if (item.subject.type === 'task') return paths.task(tenantId, projectId, item.subject.id);
+  if (item.subject.type === 'requirement')
+    return paths.requirement(tenantId, projectId, item.subject.id);
+  if (item.subject.type === 'project') return paths.project(tenantId, projectId);
+  return undefined;
+}
+function RiskRow({
+  tenantId,
+  projectId,
+  item,
+  dataAsOf,
+  timezone,
+}: {
+  tenantId: string;
+  projectId: string;
+  item: RiskItem;
+  dataAsOf: string;
+  timezone: string;
+}) {
+  const to = subjectPath(tenantId, projectId, item);
+  const metric = metricText(item, dataAsOf, timezone);
+  return (
+    <div className={cn(columns, 'rounded-lg px-3 py-2 text-sm')}>
+      <div className="flex min-w-0 flex-col">
+        {to ? (
+          <Link
+            to={to}
+            className="truncate font-medium underline-offset-4 hover:underline"
+            title={item.subject.title}
+          >
+            {item.subject.title}
+          </Link>
+        ) : (
+          <span className="truncate font-medium">{item.subject.title}</span>
+        )}
+        <span className="truncate text-xs text-muted-foreground">{metric}</span>
+      </div>
+      <span className="truncate text-xs text-muted-foreground">
+        {item.assignee?.displayName ?? '未分配'}
+      </span>
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {item.dueDate ? dateLabel(item.dueDate) : '—'}
+      </span>
+    </div>
+  );
+}
+function ThresholdSummary({ thresholds }: { thresholds: RiskThresholds }) {
+  const items = [
+    {
+      label: '成员过载',
+      value: `未完成 ≥ ${thresholds.overloadTaskCount} 项或预估 ≥ ${formatHours(thresholds.overloadHours)}h`,
+    },
+    {
+      label: '临近截止',
+      value: `剩余 ≤ ${thresholds.dueSoonDays} 天且完成率 < ${formatPercent(thresholds.completionThreshold)}`,
+    },
+    { label: '工时超支', value: `实际 ≥ 预估 × ${formatHours(thresholds.overtimeMultiplier)}` },
+  ];
+  return (
+    <dl className="grid gap-3 rounded-xl p-4 text-xs ring-1 ring-border sm:grid-cols-3">
+      {items.map((item) => (
+        <div key={item.label} className="flex flex-col gap-1">
+          <dt className="font-medium text-muted-foreground">{item.label}</dt>
+          <dd className="text-foreground">{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+export function RiskListPage() {
+  const { tenantId = '', projectId = '' } = useParams();
+  const [params, setParams] = useSearchParams();
+  const type = parseType(params.get('type'));
+  const filters = useMemo(() => (type ? { type } : {}), [type]);
+  const query = useInfiniteQuery(projectRisksQuery(tenantId, projectId, filters));
+  const first = query.data?.pages[0];
+  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const grouped = riskOrder
+    .map((riskType) => ({
+      type: riskType,
+      total: first?.counts[riskType] ?? 0,
+      items: rows.filter((item) => item.type === riskType),
+    }))
+    .filter((group) => group.items.length > 0);
+  return (
+    <div className="flex min-w-0 w-full flex-col gap-6">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">风险</h1>
+        <p className="text-sm text-muted-foreground">
+          规则风险由服务端按组织阈值实时计算，排除已取消任务与归档项目，不依赖 AI
+          开关；修改源数据后刷新即重算。
+        </p>
+      </header>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Select
+            value={type ?? 'all'}
+            onValueChange={(value) =>
+              setParams((previous) => {
+                const next = new URLSearchParams(previous);
+                if (!value || value === 'all') next.delete('type');
+                else next.set('type', value);
+                return next;
+              })
+            }
+          >
+            <SelectTrigger className="w-44" aria-label="按风险类型筛选">
+              <SelectValue>
+                {type ? riskTypeLabels[type] : `全部风险${first ? `（${first.total}）` : ''}`}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部风险</SelectItem>
+              {riskOrder.map((riskType) => (
+                <SelectItem key={riskType} value={riskType}>
+                  {riskTypeLabels[riskType]}
+                  {first ? `（${first.counts[riskType]}）` : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void query.refetch()}
+            disabled={query.isFetching && !query.isFetchingNextPage}
+          >
+            <RefreshCw data-icon="inline-start" />
+            刷新风险
+          </Button>
+        </div>
+        {first && (
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            数据截至 {updateLabel(first.dataAsOf, first.timezone)} · 时区 {first.timezone} · 共{' '}
+            {first.total} 项
+          </p>
+        )}
+      </div>
+      {first && <ThresholdSummary thresholds={first.thresholds} />}
+      {query.isPending ? (
+        <ListSkeleton />
+      ) : query.isError ? (
+        <ProjectError
+          error={query.error}
+          title="风险数据加载失败"
+          onRetry={() => void query.refetch()}
+        />
+      ) : grouped.length ? (
+        <div className="flex min-w-0 flex-col gap-6">
+          {grouped.map((group) => (
+            <section key={group.type} className="flex min-w-0 flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  aria-label={`${riskTypeLabels[group.type]} ${group.total} 项`}
+                  className="flex items-center gap-2 text-sm font-medium"
+                >
+                  <RiskBadge type={group.type} />
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {group.total} 项
+                  </span>
+                </h2>
+                {group.total > group.items.length && (
+                  <span className="text-xs text-muted-foreground">
+                    已加载 {group.items.length} 项，向下加载更多
+                  </span>
+                )}
+              </div>
+              <div className="overflow-hidden rounded-xl ring-1 ring-border">
+                <div className={cn(columns, 'bg-muted/40 px-3 py-2 text-xs text-muted-foreground')}>
+                  <span>对象与依据</span>
+                  <span>负责人</span>
+                  <span>截止日期</span>
+                </div>
+                <div className="divide-y">
+                  {group.items.map((item) => (
+                    <RiskRow
+                      key={`${item.type}-${item.subject.id}`}
+                      tenantId={tenantId}
+                      projectId={projectId}
+                      item={item}
+                      dataAsOf={first?.dataAsOf ?? ''}
+                      timezone={first?.timezone ?? 'Asia/Shanghai'}
+                    />
+                  ))}
+                </div>
+              </div>
+            </section>
+          ))}
+          {query.hasNextPage && (
+            <div className="flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void query.fetchNextPage()}
+                disabled={query.isFetchingNextPage}
+              >
+                {query.isFetchingNextPage ? '正在加载…' : '加载更多风险'}
+              </Button>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            共 {first?.total ?? rows.length} 项 · 已加载 {rows.length} 项
+          </p>
+        </div>
+      ) : (
+        <ProjectEmpty
+          title={type ? `没有${riskTypeLabels[type]}` : '没有命中规则风险'}
+          description={
+            type
+              ? '该类别当前未命中规则；可在上方切换回全部风险查看其他类别。'
+              : '按当前组织阈值，逾期、阻塞、成员过载、需求无任务、项目临近截止与工时超支均未命中。'
+          }
+        />
+      )}
+      <p className="flex items-start gap-2 rounded-xl bg-muted/40 p-4 text-xs text-muted-foreground">
+        <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <span>
+          风险只做提示，不改变任务、需求或排期；请到对应对象手工处理。AI
+          处置建议需组织管理员在设置中启用模型后才可用，规则风险不受其影响。
+        </span>
+      </p>
+    </div>
+  );
+}

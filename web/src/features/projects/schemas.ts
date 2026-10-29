@@ -35,7 +35,7 @@ const cumulativeSchema = z.object({
   deviationHours: amount,
   deviationApplicable: z.boolean(),
 });
-const riskType = z.enum([
+export const riskTypeSchema = z.enum([
   'overdue',
   'blocked',
   'overload',
@@ -43,8 +43,8 @@ const riskType = z.enum([
   'project_due',
   'overtime',
 ]);
-const riskItemSchema = z.object({
-  type: riskType,
+export const riskItemSchema = z.object({
+  type: riskTypeSchema,
   subject: z.object({
     id: z.uuid(),
     title: z.string(),
@@ -192,4 +192,4 @@ export type ProjectMember = z.infer<typeof memberSchema>;
 export type ProjectMemberList = z.infer<typeof memberListSchema>;
 export type TenantMember = z.infer<typeof tenantMemberSchema>;
 export type RiskItem = z.infer<typeof riskItemSchema>;
-export type RiskType = z.infer<typeof riskType>;
+export type RiskType = z.infer<typeof riskTypeSchema>;

@@ -27,13 +27,13 @@ function TaskTimeContent({
   return (
     <section aria-label="实际工时" className="flex flex-col gap-4">
       <TimeRangeFilter
-        key={JSON.stringify(range)}
+        key={`filter:${JSON.stringify(range)}`}
         range={range}
         today={policy.today}
         onApply={setRange}
       />
       <TimeEntriesPanel
-        key={JSON.stringify(range)}
+        key={`entries:${JSON.stringify(range)}`}
         tenantId={tenantId}
         projectId={projectId}
         taskId={taskId}

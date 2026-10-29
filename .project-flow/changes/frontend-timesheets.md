@@ -30,3 +30,11 @@
 - 按用户本轮指令不补跑 E2E，未完成浏览器三档视口视觉核对及真实前后端页面联调；单元/组件和真实数据库测试分别记录，不代替浏览器验收。CSV 导出、独立工时设置页面后续开发。
 
 根共享文档同步：`api-contracts.md`、`progress.json`、`backend-plan.md`、根 `AGENTS.md`/`README.md`；应用说明同步 Web AGENTS/README。
+
+## 缺陷修复（2026-10-29）
+
+- 症状：进入任务详情页，控制台报 React「Encountered two children with the same key」，重复键值为当前区间对象（如 `{"startDate":"2026-10-23","endDate":"2026-10-29"}`）。
+- 原因：`features/timesheets/task-time-card.tsx` 中 `TimeRangeFilter` 与 `TimeEntriesPanel` 是同一父节点的兄弟，两者都用 `key={JSON.stringify(range)}`，键值完全相同；React 要求兄弟节点 key 唯一。
+- 修复：保留「区间变化即重新挂载、重置筛选与明细内部状态」的原意，给两个 key 加互不冲突的前缀 `filter:` 与 `entries:`。项目工时页的 `TimeRangeFilter` 与 `Select` 为兄弟但前者是唯一带 key 的非列表节点，不构成重复，未改动。
+- 验证：真实后端与浏览器打开任务详情，重复 key 警告消失（修复前同路径必现 1 条）；工时明细卡正常渲染区间、空态、分页。`pnpm typecheck`、该文件 ESLint、Prettier 检查通过，任务域单测 12/12 通过，`pnpm build` 通过。
+- 未新增单元测试：`features/timesheets` 目前没有组件测试基线，为该单行修复单独搭建查询/面板夹具不划算；以真实浏览器复现与复查作为证据。

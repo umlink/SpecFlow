@@ -54,6 +54,7 @@ import { ApiError } from '@/lib/api/client';
 import { paths } from '@/lib/paths';
 import { NotificationNavItem } from '@/features/notifications/notification-nav-item';
 import { SettingsNavItem } from '@/features/settings/settings-nav-item';
+import { SearchNavItem } from '@/features/search/search-nav-item';
 import { workspaceNavigation } from '../navigation';
 import { ConnectionNotice } from './session-gates';
 
@@ -93,6 +94,7 @@ function WorkspaceSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+              <SearchNavItem />
               <NotificationNavItem />
               <SettingsNavItem />
             </SidebarMenu>

@@ -10,6 +10,7 @@ export const paths = {
   myTime: (tenantId: string) => organization(tenantId) + '/my-time',
   notifications: (tenantId: string) => organization(tenantId) + '/notifications',
   settings: (tenantId: string) => organization(tenantId) + '/settings',
+  search: (tenantId: string) => organization(tenantId) + '/search',
   projects: (tenantId: string) => organization(tenantId) + '/projects',
   project: (tenantId: string, projectId: string) =>
     organization(tenantId) + '/projects/' + encodeURIComponent(projectId),

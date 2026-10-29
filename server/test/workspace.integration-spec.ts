@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -485,6 +486,7 @@ describe('workspace permissions, invitations and lifecycle', () => {
     const taskId = newId();
     await db.tasks.create({
       data: {
+        code: fixtureCode('T'),
         id: taskId,
         tenantId: id,
         projectId,

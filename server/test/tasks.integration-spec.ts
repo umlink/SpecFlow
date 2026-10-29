@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { rawJson } from './support/envelope.js';
 import { scopedFixture } from './support/scoped-fixture.js';
@@ -25,6 +26,7 @@ async function iteration() {
   const id = newId();
   await f.db.iterations.create({
     data: {
+      code: fixtureCode('I'),
       id,
       tenantId: f.tenantId,
       projectId: f.projectId,
@@ -40,6 +42,7 @@ async function requirement(iterationId: string | null = null, status = 'draft') 
   const id = newId();
   await f.db.requirements.create({
     data: {
+      code: fixtureCode('R'),
       id,
       tenantId: f.tenantId,
       projectId: f.projectId,

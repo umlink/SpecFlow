@@ -6,6 +6,7 @@ import type { IterationCloseSnapshots } from '@prisma/client';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId, setEventId } from '../../common/utils/id.js';
+import { businessCodeReplay } from '../work-items/business-code.js';
 import { idempotent } from '../../common/utils/idempotency.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { calendarDate, todayIn } from '../../common/utils/calendar.js';
@@ -66,6 +67,7 @@ export class IterationExecutionService {
     return row;
   }
   private key(
+    tx: Tx,
     actor: Actor,
     tenantId: string,
     projectId: string,
@@ -78,6 +80,7 @@ export class IterationExecutionService {
       tenantId,
       userId: actor.userId,
       scope: 'iteration.' + action,
+      upgradeReplay: businessCodeReplay(tx, tenantId, projectId, 'I'),
       key,
       method: 'POST',
       path: `/tenants/${tenantId}/projects/${projectId}/iterations/${id}/${action}`,
@@ -103,7 +106,7 @@ export class IterationExecutionService {
       const row = await this.row(tx, tenantId, projectId, id, true);
       return idempotent(
         tx,
-        this.key(actor, tenantId, projectId, id, action, key, body),
+        this.key(tx, actor, tenantId, projectId, id, action, key, body),
         iterationResponseSchema,
         async () => {
           if (row.version !== body.version)
@@ -179,7 +182,7 @@ export class IterationExecutionService {
           const row = await this.row(tx, tenantId, projectId, id, true);
           return idempotent(
             tx,
-            this.key(actor, tenantId, projectId, id, 'close', key, body),
+            this.key(tx, actor, tenantId, projectId, id, 'close', key, body),
             dto.closeResponse,
             async () => {
               if (row.version !== body.version)

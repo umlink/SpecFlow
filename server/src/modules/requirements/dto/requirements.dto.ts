@@ -7,6 +7,7 @@ import {
   pageQuery,
 } from '../../work-items/work-item.dto.js';
 import { requirementStatus } from '../../work-items/work-item-status.js';
+import { businessCodeSchema } from '../../work-items/business-code.js';
 export { requirementStatus } from '../../work-items/work-item-status.js';
 export const requirementCreate = z.strictObject({
   title: z.string().trim().min(1).max(200),
@@ -27,6 +28,7 @@ export const requirementPatch = z.strictObject({
 export const requirementQuery = z
   .strictObject({
     ...pageQuery,
+    code: businessCodeSchema.optional(),
     status: requirementStatus.optional(),
     priority: prioritySchema.optional(),
     assigneeId: z.uuid().optional(),

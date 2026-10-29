@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -60,6 +61,7 @@ async function task(projectId: string) {
   const id = newId();
   await db.tasks.create({
     data: {
+      code: fixtureCode('T'),
       id,
       tenantId,
       projectId,
@@ -477,6 +479,7 @@ describe('comments/mentions real HTTP/MySQL', () => {
       id = newId();
     await db.requirements.create({
       data: {
+        code: fixtureCode('R'),
         id,
         tenantId,
         projectId: pid,

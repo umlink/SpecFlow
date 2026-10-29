@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -211,6 +212,7 @@ describe('iteration planned maintenance', () => {
       rid = newId();
     await db.requirements.create({
       data: {
+        code: fixtureCode('R'),
         id: rid,
         tenantId,
         projectId,

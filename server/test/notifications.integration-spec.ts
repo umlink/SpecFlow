@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
 import type { NotificationEvent } from '../src/modules/notifications/notification-event.js';
@@ -89,6 +90,7 @@ beforeAll(async () => {
     });
   await db.tasks.create({
     data: {
+      code: fixtureCode('T'),
       id: taskId,
       tenantId,
       projectId,

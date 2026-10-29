@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
@@ -21,6 +22,7 @@ describe('weekly requirement/task reopen facts on real MySQL', () => {
       const id = newId();
       await f.db.requirements.create({
         data: {
+          code: fixtureCode('R'),
           id,
           tenantId: f.tenantId,
           projectId: f.projectId,
@@ -75,6 +77,7 @@ describe('weekly requirement/task reopen facts on real MySQL', () => {
     const id = newId();
     await f.db.tasks.create({
       data: {
+        code: fixtureCode('T'),
         id,
         tenantId: f.tenantId,
         projectId: f.projectId,

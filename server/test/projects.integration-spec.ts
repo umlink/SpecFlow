@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -238,6 +239,7 @@ describe('project access with real Fastify/MySQL', () => {
     const taskId = newId();
     await db.tasks.create({
       data: {
+        code: fixtureCode('T'),
         id: taskId,
         tenantId,
         projectId: row.id,
@@ -380,6 +382,7 @@ describe('project access with real Fastify/MySQL', () => {
     ).toBe(201);
     await db.requirements.createMany({
       data: Array.from({ length: 1000 }, (_, i) => ({
+        code: fixtureCode('R'),
         id: newId(),
         tenantId,
         projectId: row.id,
@@ -391,6 +394,7 @@ describe('project access with real Fastify/MySQL', () => {
     });
     await db.tasks.createMany({
       data: Array.from({ length: 1000 }, (_, i) => ({
+        code: fixtureCode('T'),
         id: newId(),
         tenantId,
         projectId: row.id,
@@ -403,6 +407,7 @@ describe('project access with real Fastify/MySQL', () => {
     const terminalId = newId();
     await db.tasks.create({
       data: {
+        code: fixtureCode('T'),
         id: terminalId,
         tenantId,
         projectId: row.id,

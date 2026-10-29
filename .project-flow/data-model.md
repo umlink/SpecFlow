@@ -24,6 +24,12 @@
 
 ### 1.1 ID 生成策略
 
+#### 人工可读业务编码
+
+需求、任务、迭代另存只读 `code VARCHAR(32)`：`<项目key>-<R/T/I>-<流水号>`，如 `FLOW-T-1024`。UUID 主外键保持原样；各表 `(tenant_id,code)` 唯一。新增 `business_code_counters` 技术表，以 `(tenant_id,project_id,kind)` 为主键、`last_value INT UNSIGNED` 记录最大已分配号，在业务创建事务中原子递增；删除事项不回收编号。项目 key 沿用既有不可编辑、租户内唯一规则。历史补号和契约范围见 [业务编码变更](changes/business-codes.md)。
+
+#### 内部 ID
+
 - **31 张表**使用 `id CHAR(36)`，由**应用层在写入前生成 UUIDv7**（RFC 9562）。
 - 不使用 `AUTO_INCREMENT`、不使用 MySQL `UUID()`、不使用 Prisma `@default(uuid())`（后者是 UUIDv4）。
 - 统一由服务端 `newId()` 生成；数据库只存字符串。ID 可同时用于审计定位、幂等键和附件稳定引用，但**不能替代授权**。

@@ -11,6 +11,7 @@ import { runHeavyQuery } from '../../common/utils/query-budget.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
+import { businessCodeSchema } from '../work-items/business-code.js';
 import { literalSearchQuery } from './literal-search-query.js';
 import type { SearchPosition } from './literal-search-query.js';
 import { searchTypeSchema } from './dto/workbench-search.dto.js';
@@ -21,6 +22,7 @@ const n = z
   .pipe(z.number().int().nonnegative());
 const taskRow = z.object({
   id: z.string(),
+  code: businessCodeSchema,
   projectId: z.string(),
   projectName: z.string(),
   title: z.string(),
@@ -31,6 +33,7 @@ const taskRow = z.object({
 });
 const searchRow = z.object({
   id: z.string(),
+  code: businessCodeSchema,
   type: searchTypeSchema,
   projectId: z.string(),
   projectName: z.string(),
@@ -44,6 +47,7 @@ const searchRow = z.object({
 const day = (date: Date) => date.toISOString().slice(0, 10);
 const taskDto = (row: z.infer<typeof taskRow>) => ({
   id: row.id,
+  code: row.code,
   project: { id: row.projectId, name: row.projectName },
   title: row.title,
   status: row.status,
@@ -51,7 +55,7 @@ const taskDto = (row: z.infer<typeof taskRow>) => ({
   dueDate: row.dueDate ? day(row.dueDate) : null,
   updatedAt: row.updatedAt.toISOString(),
 });
-const taskSelect = Prisma.sql`t.id,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.priority,t.due_date AS dueDate,t.updated_at AS updatedAt`;
+const taskSelect = Prisma.sql`t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.priority,t.due_date AS dueDate,t.updated_at AS updatedAt`;
 @Injectable()
 export class WorkbenchSearchService {
   constructor(
@@ -120,7 +124,7 @@ export class WorkbenchSearchService {
           }),
         )
         .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,projectId,projectName,title,status,priority,dueDate,updatedAt,groupName,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY dueDate,updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT ${taskSelect},CASE WHEN t.due_date IS NULL THEN 'noDueDate' WHEN t.due_date<${todayDate} THEN 'overdue' WHEN t.due_date=${todayDate} THEN 'today' ELSE 'next7Days' END AS groupName FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where} AND (t.due_date IS NULL OR t.due_date<=${last})) x) ranked WHERE rowNumber<=5 ORDER BY groupName,rowNumber`,
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,code,projectId,projectName,title,status,priority,dueDate,updatedAt,groupName,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY dueDate,updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT ${taskSelect},CASE WHEN t.due_date IS NULL THEN 'noDueDate' WHEN t.due_date<${todayDate} THEN 'overdue' WHEN t.due_date=${todayDate} THEN 'today' ELSE 'next7Days' END AS groupName FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where} AND (t.due_date IS NULL OR t.due_date<=${last})) x) ranked WHERE rowNumber<=5 ORDER BY groupName,rowNumber`,
         );
       for (const row of grouped) {
         groups[row.groupName].count = row.count;
@@ -136,6 +140,7 @@ export class WorkbenchSearchService {
         .array(
           z.object({
             id: z.string(),
+            code: businessCodeSchema,
             projectId: z.string(),
             projectName: z.string(),
             title: z.string(),
@@ -145,13 +150,14 @@ export class WorkbenchSearchService {
           }),
         )
         .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ r.id,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt,COUNT(*) OVER() AS total FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND r.assignee_id=${actor.userId} AND r.status NOT IN ('done','cancelled') ORDER BY r.updated_at DESC,r.id DESC LIMIT 5`,
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt,COUNT(*) OVER() AS total FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND r.assignee_id=${actor.userId} AND r.status NOT IN ('done','cancelled') ORDER BY r.updated_at DESC,r.id DESC LIMIT 5`,
         );
       const recent = z
         .array(
           z.object({
             type: z.enum(['task', 'requirement']),
             id: z.string(),
+            code: businessCodeSchema,
             projectId: z.string(),
             projectName: z.string(),
             title: z.string(),
@@ -160,7 +166,7 @@ export class WorkbenchSearchService {
           }),
         )
         .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (SELECT 'task' AS type,t.id,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} UNION ALL SELECT 'requirement',r.id,r.project_id,p.name,r.title,r.status,r.updated_at FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)}) source ORDER BY updatedAt DESC,id DESC LIMIT 10`,
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (SELECT 'task' AS type,t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} UNION ALL SELECT 'requirement',r.id,r.code,r.project_id,p.name,r.title,r.status,r.updated_at FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)}) source ORDER BY updatedAt DESC,id DESC LIMIT 10`,
         );
       return {
         today,
@@ -172,6 +178,7 @@ export class WorkbenchSearchService {
           total: requirements[0]?.total ?? 0,
           items: requirements.map((row) => ({
             id: row.id,
+            code: row.code,
             project: { id: row.projectId, name: row.projectName },
             title: row.title,
             status: row.status,
@@ -181,6 +188,7 @@ export class WorkbenchSearchService {
         recent: recent.map((row) => ({
           type: row.type,
           id: row.id,
+          code: row.code,
           project: { id: row.projectId, name: row.projectName },
           title: row.title,
           status: row.status,
@@ -189,22 +197,31 @@ export class WorkbenchSearchService {
       };
     });
   }
-  private fullTextSearchSql(actor: Actor, tid: string, input: SearchQuery): Prisma.Sql {
-    const taskMatch = Prisma.sql`MATCH(t.title,t.description_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`;
-    const requirementMatch = Prisma.sql`MATCH(r.title,r.description_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`;
+  private fullTextSearchSql(
+    actor: Actor,
+    tid: string,
+    input: SearchQuery,
+    exactCode: boolean,
+  ): Prisma.Sql {
+    const taskMatch = exactCode
+      ? Prisma.sql`t.code=${input.q}`
+      : Prisma.sql`MATCH(t.title,t.description_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`;
+    const requirementMatch = exactCode
+      ? Prisma.sql`r.code=${input.q}`
+      : Prisma.sql`MATCH(r.title,r.description_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`;
     const commentMatch = Prisma.sql`MATCH(c.body_md) AGAINST(${input.q} IN NATURAL LANGUAGE MODE)`;
     const branches: Prisma.Sql[] = [];
     if (!input.type || input.type === 'task')
       branches.push(
-        Prisma.sql`SELECT t.id,'task' AS type,t.project_id AS projectId,p.name AS projectName,t.title,t.status,LEFT(COALESCE(t.description_md,''),600) AS excerpt,t.updated_at AS updatedAt,'task' AS documentType,t.id AS documentId FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${taskMatch}`,
+        Prisma.sql`SELECT t.id,t.code,'task' AS type,t.project_id AS projectId,p.name AS projectName,t.title,t.status,LEFT(COALESCE(t.description_md,''),600) AS excerpt,t.updated_at AS updatedAt,'task' AS documentType,t.id AS documentId FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${taskMatch}`,
       );
     if (!input.type || input.type === 'requirement')
       branches.push(
-        Prisma.sql`SELECT r.id,'requirement' AS type,r.project_id AS projectId,p.name AS projectName,r.title,r.status,LEFT(COALESCE(r.description_md,''),600) AS excerpt,r.updated_at AS updatedAt,'requirement' AS documentType,r.id AS documentId FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${requirementMatch}`,
+        Prisma.sql`SELECT r.id,r.code,'requirement' AS type,r.project_id AS projectId,p.name AS projectName,r.title,r.status,LEFT(COALESCE(r.description_md,''),600) AS excerpt,r.updated_at AS updatedAt,'requirement' AS documentType,r.id AS documentId FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${requirementMatch}`,
       );
     if (!input.type || input.type === 'comment')
       branches.push(
-        Prisma.sql`SELECT c.id,'comment' AS type,c.project_id AS projectId,p.name AS projectName,COALESCE(t.title,r.title) AS title,COALESCE(t.status,r.status) AS status,LEFT(c.body_md,600) AS excerpt,c.updated_at AS updatedAt,c.document_type AS documentType,c.document_id AS documentId FROM comments c INNER JOIN projects p ON p.id=c.project_id LEFT JOIN tasks t ON c.document_type='task' AND t.id=c.document_id AND t.tenant_id=${tid} AND t.project_id=c.project_id LEFT JOIN requirements r ON c.document_type='requirement' AND r.id=c.document_id AND r.tenant_id=${tid} AND r.project_id=c.project_id WHERE c.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND c.deleted_at IS NULL AND (t.id IS NOT NULL OR r.id IS NOT NULL) AND ${commentMatch}`,
+        Prisma.sql`SELECT c.id,COALESCE(t.code,r.code) AS code,'comment' AS type,c.project_id AS projectId,p.name AS projectName,COALESCE(t.title,r.title) AS title,COALESCE(t.status,r.status) AS status,LEFT(c.body_md,600) AS excerpt,c.updated_at AS updatedAt,c.document_type AS documentType,c.document_id AS documentId FROM comments c INNER JOIN projects p ON p.id=c.project_id LEFT JOIN tasks t ON c.document_type='task' AND t.id=c.document_id AND t.tenant_id=${tid} AND t.project_id=c.project_id LEFT JOIN requirements r ON c.document_type='requirement' AND r.id=c.document_id AND r.tenant_id=${tid} AND r.project_id=c.project_id WHERE c.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND c.deleted_at IS NULL AND (t.id IS NOT NULL OR r.id IS NOT NULL) AND ${exactCode ? Prisma.sql`FALSE` : commentMatch}`,
       );
     return Prisma.join(branches, ' UNION ALL ');
   }
@@ -216,6 +233,7 @@ export class WorkbenchSearchService {
           z
             .array(z.object({ size: n }))
             .parse(await tx.$queryRaw`SELECT @@ngram_token_size AS size`)[0]?.size ?? 2;
+        const exactCode = businessCodeSchema.safeParse(input.q).success;
         const fulltext = Array.from(input.q.matchAll(/[\p{L}\p{N}]+/gu)).some(
           (match) => Array.from(match[0]).length >= tokenSize,
         );
@@ -248,8 +266,8 @@ export class WorkbenchSearchService {
         }
         let rows: z.infer<typeof searchRow>[];
         let total: number;
-        if (fulltext) {
-          const source = this.fullTextSearchSql(actor, tid, input);
+        if (fulltext || exactCode) {
+          const source = this.fullTextSearchSql(actor, tid, input, exactCode);
           rows = z
             .array(searchRow)
             .parse(
@@ -274,6 +292,7 @@ export class WorkbenchSearchService {
         return {
           items: visible.map((row) => ({
             id: row.id,
+            code: row.code,
             type: row.type,
             project: { id: row.projectId, name: row.projectName },
             title: row.title,
@@ -303,7 +322,11 @@ export class WorkbenchSearchService {
                   ).toString('base64url')
                 : null,
           },
-          mode: fulltext ? ('fulltext' as const) : ('like' as const),
+          mode: exactCode
+            ? ('code' as const)
+            : fulltext
+              ? ('fulltext' as const)
+              : ('like' as const),
           ngramTokenSize: tokenSize,
         };
       }),

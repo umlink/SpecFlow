@@ -9,6 +9,7 @@ import type { Iterations } from '@prisma/client';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId } from '../../common/utils/id.js';
+import { businessCodeReplay, nextBusinessCode } from '../work-items/business-code.js';
 import { idempotent } from '../../common/utils/idempotency.js';
 import { calendarDate } from '../../common/utils/calendar.js';
 import { writeAudit } from '../../common/utils/audit.js';
@@ -84,6 +85,7 @@ export class IterationsService {
           ]);
     return iterationResponseSchema.parse({
       id: row.id,
+      code: row.code,
       name: row.name,
       goalMd: row.goalMd,
       status: row.status,
@@ -111,7 +113,12 @@ export class IterationsService {
   ) {
     return this.db.$transaction(async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx });
-      const where = { tenantId, projectId, ...(query.status ? { status: query.status } : {}) };
+      const where = {
+        tenantId,
+        projectId,
+        ...(query.code ? { code: query.code } : {}),
+        ...(query.status ? { status: query.status } : {}),
+      };
       const [rows, total] = await Promise.all([
         tx.iterations.findMany({
           where,
@@ -120,6 +127,7 @@ export class IterationsService {
           take: query.limit,
           select: {
             id: true,
+            code: true,
             tenantId: true,
             projectId: true,
             name: true,
@@ -260,6 +268,7 @@ export class IterationsService {
           tenantId,
           userId: actor.userId,
           scope: 'iteration.create',
+          upgradeReplay: businessCodeReplay(tx, tenantId, projectId, 'I'),
           validateReplay: async (result) => {
             if (
               !(await tx.iterations.findFirst({
@@ -279,6 +288,7 @@ export class IterationsService {
           const row = await tx.iterations.create({
             data: {
               id: newId(),
+              code: await nextBusinessCode(tx, tenantId, projectId, 'I'),
               tenantId,
               projectId,
               name: body.name,

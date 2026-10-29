@@ -5,6 +5,7 @@ export const project = { id: '01900000-0000-7000-8000-000000000003', name: '真�
 export function fixtureTask(title = '今日待办'): MyTask {
   return {
     id: '01900000-0000-7000-8000-000000000004',
+    code: 'FLOW-T-1',
     project,
     title,
     status: 'todo',

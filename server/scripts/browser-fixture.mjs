@@ -162,6 +162,7 @@ try {
   const { setupApp } = await import('../dist/bootstrap/setup-app.js');
   const { AuthService } = await import('../dist/modules/identity/auth.service.js');
   const { todayIn, calendarDate } = await import('../dist/common/utils/calendar.js');
+  const { nextBusinessCode } = await import('../dist/modules/work-items/business-code.js');
   app = await NestFactory.create(AppModule, new FastifyAdapter(), { logger: false });
   await setupApp(app);
   await app.init();
@@ -233,18 +234,21 @@ try {
       data: { id: v7(), tenantId, projectId, userId, joinedAt: new Date(Date.now() - 86400000) },
     });
     const requirementId = v7();
-    await db.requirements.create({
-      data: {
-        id: requirementId,
-        tenantId,
-        projectId,
-        title: index === 0 ? '梳理协作工作台验收规则' : '青屿独有需求',
-        priority: 'P2',
-        status: 'confirmed',
-        assigneeId: userId,
-        createdBy: userId,
-      },
-    });
+    await db.$transaction(async (tx) =>
+      tx.requirements.create({
+        data: {
+          id: requirementId,
+          code: await nextBusinessCode(tx, tenantId, projectId, 'R'),
+          tenantId,
+          projectId,
+          title: index === 0 ? '梳理协作工作台验收规则' : '青屿独有需求',
+          priority: 'P2',
+          status: 'confirmed',
+          assigneeId: userId,
+          createdBy: userId,
+        },
+      }),
+    );
     const tasks = [
       { name: '逾期任务', offset: -1, status: 'in_progress' },
       { name: '今日待办', offset: 0, status: 'todo' },
@@ -257,21 +261,24 @@ try {
     for (const task of tasks) {
       const taskId = v7();
       if (task.offset === 0) todayTaskId = taskId;
-      await db.tasks.create({
-        data: {
-          id: taskId,
-          tenantId,
-          projectId,
-          title: (index === 0 ? '星河 · ' : '青屿独有 · ') + task.name,
-          priority: 'P2',
-          status: task.status,
-          blockedReason: task.status === 'blocked' ? '等待外部确认' : null,
-          assigneeId: userId,
-          createdBy: userId,
-          estimateHours: '4.00',
-          dueDate: task.offset === null ? null : date(task.offset),
-        },
-      });
+      await db.$transaction(async (tx) =>
+        tx.tasks.create({
+          data: {
+            id: taskId,
+            code: await nextBusinessCode(tx, tenantId, projectId, 'T'),
+            tenantId,
+            projectId,
+            title: (index === 0 ? '星河 · ' : '青屿独有 · ') + task.name,
+            priority: 'P2',
+            status: task.status,
+            blockedReason: task.status === 'blocked' ? '等待外部确认' : null,
+            assigneeId: userId,
+            createdBy: userId,
+            estimateHours: '4.00',
+            dueDate: task.offset === null ? null : date(task.offset),
+          },
+        }),
+      );
     }
     if (!todayTaskId) throw new Error('Today task missing.');
     record.todayTaskId = todayTaskId;

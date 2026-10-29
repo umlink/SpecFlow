@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { calendarDate } from '../../common/utils/calendar.js';
+import { businessCodeSchema } from './business-code.js';
 export const prioritySchema = z.enum(['P0', 'P1', 'P2', 'P3']);
 export const markdownSchema = z
   .string()
@@ -16,6 +17,7 @@ export const attachmentsSchema = z.strictObject({ mountIds: z.array(z.uuid()).ma
 export const userSummary = z.strictObject({ id: z.uuid(), displayName: z.string() });
 export const commonResponse = {
   id: z.uuid(),
+  code: businessCodeSchema,
   projectId: z.uuid(),
   title: z.string(),
   priority: prioritySchema,

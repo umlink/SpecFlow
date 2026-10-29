@@ -18,6 +18,7 @@ const taskStatus = z.enum(['todo', 'in_progress', 'blocked', 'done', 'cancelled'
 const requirementStatus = z.enum(['draft', 'confirmed', 'in_progress', 'done', 'cancelled']);
 export const myTaskSchema = z.object({
   id: z.uuid(),
+  code: z.string().min(1).max(32),
   project: projectSchema,
   title: z.string(),
   status: z.enum(['todo', 'in_progress', 'blocked']),
@@ -38,6 +39,7 @@ export const workbenchSchema = z.object({
       .array(
         z.object({
           id: z.uuid(),
+          code: z.string().min(1).max(32),
           project: projectSchema,
           title: z.string(),
           status: requirementStatus,
@@ -51,6 +53,7 @@ export const workbenchSchema = z.object({
       z.object({
         type: z.enum(['task', 'requirement']),
         id: z.uuid(),
+        code: z.string().min(1).max(32),
         project: projectSchema,
         title: z.string(),
         status: z.union([taskStatus, requirementStatus]),
@@ -71,6 +74,7 @@ export const myTasksSchema = z.object({
 const user = z.object({ id: z.uuid(), displayName: z.string() });
 const detailFields = {
   id: z.uuid(),
+  code: z.string().min(1).max(32),
   projectId: z.uuid(),
   title: z.string(),
   descriptionMd: z.string().nullable(),

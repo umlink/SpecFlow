@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId } from '../../common/utils/id.js';
+import { businessCodeReplay, nextBusinessCode } from '../work-items/business-code.js';
 import { idempotent } from '../../common/utils/idempotency.js';
 import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
 import { todayIn, calendarDate } from '../../common/utils/calendar.js';
@@ -19,6 +20,7 @@ import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 import * as dto from './dto/requirements.dto.js';
 const summarySelect = {
   id: true,
+  code: true,
   projectId: true,
   title: true,
   priority: true,
@@ -37,6 +39,7 @@ type Detail = Prisma.RequirementsGetPayload<{ select: typeof detailSelect }>;
 function summary(row: Summary) {
   return dto.requirementSummary.parse({
     id: row.id,
+    code: row.code,
     projectId: row.projectId,
     title: row.title,
     priority: row.priority,
@@ -73,6 +76,7 @@ export class RequirementsService {
         tenantId,
         projectId,
         resource: 'requirements',
+        code: query.code ?? null,
         sort: 'updatedAt_desc_id_desc',
         status: query.status ?? null,
         priority: query.priority ?? null,
@@ -85,6 +89,7 @@ export class RequirementsService {
       const where: Prisma.RequirementsWhereInput = {
         tenantId,
         projectId,
+        ...(query.code ? { code: query.code } : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.priority ? { priority: query.priority } : {}),
         ...(query.unassigned
@@ -169,6 +174,7 @@ export class RequirementsService {
           tenantId,
           userId: actor.userId,
           scope: 'requirement.create',
+          upgradeReplay: businessCodeReplay(tx, tenantId, projectId, 'R'),
           validateReplay: async (result) => {
             if (
               !(await tx.requirements.findFirst({
@@ -193,6 +199,7 @@ export class RequirementsService {
           const row = await tx.requirements.create({
             data: {
               id: newId(),
+              code: await nextBusinessCode(tx, tenantId, projectId, 'R'),
               tenantId,
               projectId,
               title: body.title,

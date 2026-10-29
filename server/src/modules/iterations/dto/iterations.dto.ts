@@ -2,6 +2,7 @@ import { iterationStatus } from '../iteration-status.js';
 import { iterationSummary, plannedIterationSummary } from './iteration-statistics.dto.js';
 import { z } from 'zod';
 import { calendarDate } from '../../../common/utils/calendar.js';
+import { businessCodeSchema } from '../../work-items/business-code.js';
 const date = z.string().refine((value) => {
   try {
     calendarDate(value);
@@ -32,6 +33,7 @@ export const iterationPatchSchema = z.strictObject({
   attachments: attachments.optional(),
 });
 export const iterationListQuery = z.strictObject({
+  code: businessCodeSchema.optional(),
   status: iterationStatus.optional(),
   offset: z.coerce.number().int().nonnegative().default(0),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -42,6 +44,7 @@ export const iterationDeleteQuery = z.strictObject({
 export const iterationResponseSchema = z.strictObject({
   summary: z.union([iterationSummary, plannedIterationSummary]).nullable().optional(),
   id: z.uuid(),
+  code: businessCodeSchema,
   name: z.string(),
   goalMd: z.string().nullable(),
   status: iterationStatus,

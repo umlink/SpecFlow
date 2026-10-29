@@ -373,7 +373,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
                                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                                   <span className="truncate">{item.title}</span>
                                   <span className="truncate text-xs text-muted-foreground">
-                                    {item.project.name}
+                                    {item.code} · {item.project.name}
                                   </span>
                                 </span>
                                 <time
@@ -420,7 +420,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
                             <span className="flex min-w-0 flex-1 flex-col items-start gap-2">
                               <span className="line-clamp-2">{item.title}</span>
                               <span className="truncate text-xs text-muted-foreground">
-                                {item.project.name}
+                                {item.code} · {item.project.name}
                               </span>
                               <StatusBadge status={item.status} />
                             </span>

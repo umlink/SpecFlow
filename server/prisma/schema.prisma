@@ -258,6 +258,7 @@ model Projects {
   id                              String                 @id @db.Char(36)
   tenantId                        String                 @map("tenant_id") @db.Char(36)
   key                             String                 @db.VarChar(16)
+  businessCodeCounters            BusinessCodeCounters[]
   name                            String                 @db.VarChar(120)
   description                     String?                @db.Text
   status                          String                 @default("active") @db.VarChar(20)
@@ -331,8 +332,21 @@ model ProjectMemberPeriods {
   @@map("project_member_periods")
 }
 
+model BusinessCodeCounters {
+  tenantId          String   @map("tenant_id") @db.Char(36)
+  projectId         String   @map("project_id") @db.Char(36)
+  kind              String   @db.Char(1)
+  lastValue         Int      @map("last_value") @db.UnsignedInt
+  projectIdRelation Projects @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([tenantId, projectId, kind])
+  @@index([projectId], map: "idx_business_code_project")
+  @@map("business_code_counters")
+}
+
 model Requirements {
   id                                      String                     @id @db.Char(36)
+  code                                    String                     @db.VarChar(32)
   tenantId                                String                     @map("tenant_id") @db.Char(36)
   projectId                               String                     @map("project_id") @db.Char(36)
   iterationId                             String?                    @map("iteration_id") @db.Char(36)
@@ -354,6 +368,7 @@ model Requirements {
   requirementStatusHistoryByRequirementId RequirementStatusHistory[] @relation("requirement_status_history_requirement_id")
   tasksByRequirementId                    Tasks[]                    @relation("tasks_requirement_id")
 
+  @@unique([tenantId, code], map: "uq_requirements_tenant_code")
   @@index([tenantId, projectId, status], map: "idx_req_project_status")
   @@index([tenantId, projectId, iterationId], map: "idx_req_project_iteration")
   @@index([tenantId, projectId, assigneeId], map: "idx_req_project_assignee")
@@ -381,6 +396,7 @@ model RequirementStatusHistory {
 
 model Tasks {
   id                    String        @id @db.Char(36)
+  code                  String        @db.VarChar(32)
   tenantId              String        @map("tenant_id") @db.Char(36)
   projectId             String        @map("project_id") @db.Char(36)
   requirementId         String?       @map("requirement_id") @db.Char(36)
@@ -406,6 +422,7 @@ model Tasks {
   createdByRelation     Users         @relation("tasks_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   timeEntriesByTaskId   TimeEntries[] @relation("time_entries_task_id")
 
+  @@unique([tenantId, code], map: "uq_tasks_tenant_code")
   @@index([tenantId, projectId, status, estimateHours], map: "idx_tasks_project_status")
   @@index([tenantId, projectId, iterationId], map: "idx_tasks_project_iteration")
   @@index([tenantId, assigneeId, status], map: "idx_tasks_assignee_status")
@@ -439,6 +456,7 @@ model TaskStatusHistory {
 
 model Iterations {
   id                                   String                    @id @db.Char(36)
+  code                                 String                    @db.VarChar(32)
   tenantId                             String                    @map("tenant_id") @db.Char(36)
   projectId                            String                    @map("project_id") @db.Char(36)
   name                                 String                    @db.VarChar(120)
@@ -459,6 +477,7 @@ model Iterations {
   createdByRelation                    Users                     @relation("iterations_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   iterationCloseSnapshotsByIterationId IterationCloseSnapshots[] @relation("iteration_close_snapshots_iteration_id")
 
+  @@unique([tenantId, code], map: "uq_iterations_tenant_code")
   @@index([tenantId, projectId, status], map: "idx_iter_project_status")
   @@index([tenantId, projectId, plannedStartDate, plannedEndDate], map: "idx_iter_project_dates")
   @@map("iterations")

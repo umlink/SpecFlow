@@ -77,7 +77,7 @@ export function TaskItems({
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span className="truncate">{task.title}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {task.project.name} · {task.priority}
+                  {task.code} · {task.project.name} · {task.priority}
                 </span>
               </span>
               <span className="hidden shrink-0 sm:block">

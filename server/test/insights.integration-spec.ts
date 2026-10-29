@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -141,6 +142,7 @@ beforeAll(async () => {
     });
   await db.requirements.create({
     data: {
+      code: fixtureCode('R'),
       id: requirement,
       tenantId,
       projectId: p1,
@@ -159,6 +161,7 @@ beforeAll(async () => {
   ] as const)
     await db.tasks.create({
       data: {
+        code: fixtureCode('T'),
         id,
         tenantId,
         projectId: p1,

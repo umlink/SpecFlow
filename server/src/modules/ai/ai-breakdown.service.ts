@@ -1,4 +1,5 @@
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
+import { businessCodeReplay } from '../work-items/business-code.js';
 import { Injectable, HttpException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -202,6 +203,18 @@ export class AiBreakdownService {
           tenantId,
           userId: actor.userId,
           scope: 'ai.breakdown.confirm',
+          upgradeReplay: async (value) => {
+            const result = z
+              .object({ createdTasks: z.array(z.unknown()) })
+              .passthrough()
+              .parse(value);
+            return {
+              ...result,
+              createdTasks: await Promise.all(
+                result.createdTasks.map(businessCodeReplay(tx, tenantId, projectId, 'T')),
+              ),
+            };
+          },
           key,
           method: 'POST',
           path: `/tenants/${tenantId}/projects/${projectId}/requirements/${id}/confirm-breakdown`,

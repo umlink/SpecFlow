@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -861,6 +862,7 @@ const drafts = (count = 2) =>
 async function requirement(f: Fixture, iterationId: string | null = null) {
   return db.requirements.create({
     data: {
+      code: fixtureCode('R'),
       id: newId(),
       tenantId: f.tid,
       projectId: f.pid,
@@ -982,6 +984,7 @@ describe('AI requirement breakdown with real HTTP/MySQL and shared task creation
     const iterationId = newId();
     await db.iterations.create({
       data: {
+        code: fixtureCode('I'),
         id: iterationId,
         tenantId: f.tid,
         projectId: f.pid,
@@ -1235,6 +1238,7 @@ describe('weekly reports with real HTTP/MySQL and immutable system facts', () =>
     await db.tasks.createMany({
       data: [
         {
+          code: fixtureCode('T'),
           id: taskId,
           tenantId: f.tid,
           projectId: f.pid,
@@ -1246,6 +1250,7 @@ describe('weekly reports with real HTTP/MySQL and immutable system facts', () =>
           createdAt: new Date('2026-01-01T00:00:00Z'),
         },
         {
+          code: fixtureCode('T'),
           id: cancelledId,
           tenantId: f.tid,
           projectId: f.pid,
@@ -1257,6 +1262,7 @@ describe('weekly reports with real HTTP/MySQL and immutable system facts', () =>
           createdAt: new Date('2026-01-01T00:00:00Z'),
         },
         {
+          code: fixtureCode('T'),
           id: missingId,
           tenantId: f.tid,
           projectId: f.pid,
@@ -1447,6 +1453,7 @@ const advice = {
 async function riskTask(f: Fixture, status = 'blocked') {
   return db.tasks.create({
     data: {
+      code: fixtureCode('T'),
       id: newId(),
       tenantId: f.tid,
       projectId: f.pid,

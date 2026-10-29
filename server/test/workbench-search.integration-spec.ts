@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -132,6 +133,7 @@ beforeAll(async () => {
         tenantId,
         projectId: p1,
         title: '敏捷逾期 ' + i,
+        code: fixtureCode('T'),
         descriptionMd: '**plain excerpt**',
         status: 'todo',
         priority: 'P1',
@@ -156,6 +158,7 @@ beforeAll(async () => {
         tenantId,
         projectId: pid,
         title: '敏捷 ' + name,
+        code: fixtureCode('T'),
         priority: 'P1',
         status,
         assigneeId: userId,
@@ -165,6 +168,7 @@ beforeAll(async () => {
     });
   await db.tasks.create({
     data: {
+      code: fixtureCode('T'),
       id: literal,
       tenantId,
       projectId: p1,
@@ -176,6 +180,7 @@ beforeAll(async () => {
   });
   await db.requirements.create({
     data: {
+      code: fixtureCode('R'),
       id: requirement,
       tenantId,
       projectId: p1,

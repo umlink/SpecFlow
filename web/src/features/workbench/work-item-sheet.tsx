@@ -54,6 +54,9 @@ export function WorkItemSheet({
             <div className="flex flex-col gap-6 px-5 pb-5">
               <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="select-all font-mono">
+                    {data.code}
+                  </Badge>
                   <StatusBadge status={data.status} />
                   <Badge variant="secondary">{data.priority}</Badge>
                 </div>

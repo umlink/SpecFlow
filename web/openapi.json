@@ -40218,6 +40218,16 @@
             }
           },
           {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -40546,6 +40556,11 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "code": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                              },
                               "name": {
                                 "type": "string"
                               },
@@ -40625,6 +40640,7 @@
                             },
                             "required": [
                               "id",
+                              "code",
                               "name",
                               "status",
                               "plannedStartDate",
@@ -41970,6 +41986,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -42055,6 +42076,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "name",
                         "goalMd",
                         "status",
@@ -43312,6 +43334,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -43397,6 +43424,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "name",
                         "goalMd",
                         "status",
@@ -44708,6 +44736,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -44793,6 +44826,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "name",
                         "goalMd",
                         "status",
@@ -47057,6 +47091,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -47142,6 +47181,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "name",
                         "goalMd",
                         "status",
@@ -48438,6 +48478,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -48523,6 +48568,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "name",
                         "goalMd",
                         "status",
@@ -49831,6 +49877,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -49921,6 +49972,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "name",
                         "goalMd",
                         "status",
@@ -55545,6 +55597,16 @@
             }
           },
           {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -55652,6 +55714,11 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "code": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                              },
                               "projectId": {
                                 "type": "string",
                                 "format": "uuid",
@@ -55743,6 +55810,7 @@
                             },
                             "required": [
                               "id",
+                              "code",
                               "projectId",
                               "title",
                               "priority",
@@ -56856,6 +56924,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -56953,6 +57026,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -57952,6 +58026,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -58049,6 +58128,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -59113,6 +59193,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -59210,6 +59295,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -62242,6 +62328,16 @@
             }
           },
           {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -62375,6 +62471,11 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "code": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                              },
                               "projectId": {
                                 "type": "string",
                                 "format": "uuid",
@@ -62486,6 +62587,7 @@
                             },
                             "required": [
                               "id",
+                              "code",
                               "projectId",
                               "title",
                               "priority",
@@ -63626,6 +63728,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -63749,6 +63856,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -64752,6 +64860,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -64875,6 +64988,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -65975,6 +66089,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -66098,6 +66217,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -69203,6 +69323,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -69300,6 +69425,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -70345,6 +70471,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -70442,6 +70573,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -71489,6 +71621,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -71586,6 +71723,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -72633,6 +72771,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -72730,6 +72873,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -73783,6 +73927,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -73906,6 +74055,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -74955,6 +75105,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -75078,6 +75233,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -76127,6 +76283,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                        },
                         "projectId": {
                           "type": "string",
                           "format": "uuid",
@@ -76250,6 +76411,7 @@
                       },
                       "required": [
                         "id",
+                        "code",
                         "projectId",
                         "title",
                         "priority",
@@ -96697,6 +96859,11 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "code": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                              },
                               "projectId": {
                                 "type": "string",
                                 "format": "uuid",
@@ -96820,6 +96987,7 @@
                             },
                             "required": [
                               "id",
+                              "code",
                               "projectId",
                               "title",
                               "priority",
@@ -107405,6 +107573,11 @@
                                         "format": "uuid",
                                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                       },
+                                      "code": {
+                                        "type": "string",
+                                        "maxLength": 32,
+                                        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                                      },
                                       "project": {
                                         "type": "object",
                                         "properties": {
@@ -107449,6 +107622,7 @@
                                     },
                                     "required": [
                                       "id",
+                                      "code",
                                       "project",
                                       "title",
                                       "status",
@@ -107484,6 +107658,11 @@
                                         "format": "uuid",
                                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                       },
+                                      "code": {
+                                        "type": "string",
+                                        "maxLength": 32,
+                                        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                                      },
                                       "project": {
                                         "type": "object",
                                         "properties": {
@@ -107528,6 +107707,7 @@
                                     },
                                     "required": [
                                       "id",
+                                      "code",
                                       "project",
                                       "title",
                                       "status",
@@ -107563,6 +107743,11 @@
                                         "format": "uuid",
                                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                       },
+                                      "code": {
+                                        "type": "string",
+                                        "maxLength": 32,
+                                        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                                      },
                                       "project": {
                                         "type": "object",
                                         "properties": {
@@ -107607,6 +107792,7 @@
                                     },
                                     "required": [
                                       "id",
+                                      "code",
                                       "project",
                                       "title",
                                       "status",
@@ -107642,6 +107828,11 @@
                                         "format": "uuid",
                                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                       },
+                                      "code": {
+                                        "type": "string",
+                                        "maxLength": 32,
+                                        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                                      },
                                       "project": {
                                         "type": "object",
                                         "properties": {
@@ -107686,6 +107877,7 @@
                                     },
                                     "required": [
                                       "id",
+                                      "code",
                                       "project",
                                       "title",
                                       "status",
@@ -107736,6 +107928,11 @@
                                     "format": "uuid",
                                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                   },
+                                  "code": {
+                                    "type": "string",
+                                    "maxLength": 32,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                                  },
                                   "project": {
                                     "type": "object",
                                     "properties": {
@@ -107766,6 +107963,7 @@
                                 },
                                 "required": [
                                   "id",
+                                  "code",
                                   "project",
                                   "title",
                                   "status",
@@ -107799,6 +107997,11 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "code": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                              },
                               "project": {
                                 "type": "object",
                                 "properties": {
@@ -107830,6 +108033,7 @@
                             "required": [
                               "type",
                               "id",
+                              "code",
                               "project",
                               "title",
                               "status",
@@ -108852,6 +109056,11 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "code": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                              },
                               "project": {
                                 "type": "object",
                                 "properties": {
@@ -108896,6 +109105,7 @@
                             },
                             "required": [
                               "id",
+                              "code",
                               "project",
                               "title",
                               "status",
@@ -109954,6 +110164,11 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "code": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+                              },
                               "type": {
                                 "type": "string",
                                 "enum": [
@@ -110008,6 +110223,7 @@
                             },
                             "required": [
                               "id",
+                              "code",
                               "type",
                               "project",
                               "title",
@@ -110048,7 +110264,8 @@
                           "type": "string",
                           "enum": [
                             "fulltext",
-                            "like"
+                            "like",
+                            "code"
                           ]
                         },
                         "ngramTokenSize": {
@@ -121417,6 +121634,16 @@
             }
           },
           {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -122475,6 +122702,16 @@
             "schema": {
               "type": "string",
               "maxLength": 2048
+            }
+          },
+          {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIi]-[1-9]\\d{0,9}$"
             }
           },
           {

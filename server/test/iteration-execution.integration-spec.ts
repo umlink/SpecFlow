@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
 import { scopedFixture } from './support/scoped-fixture.js';
@@ -86,6 +87,7 @@ describe('iteration execution, snapshots and burndown', () => {
     await start(row.id);
     const reqs = ['draft', 'done', 'cancelled'].map((status) => ({
       id: newId(),
+      code: fixtureCode('R'),
       tenantId: f.tenantId,
       projectId: f.projectId,
       iterationId: row.id,
@@ -98,6 +100,7 @@ describe('iteration execution, snapshots and burndown', () => {
     const states = ['todo', 'in_progress', 'blocked', 'done', 'cancelled', 'todo'];
     const tasks = states.map((status, i) => ({
       id: newId(),
+      code: fixtureCode('T'),
       tenantId: f.tenantId,
       projectId: f.projectId,
       iterationId: row.id,
@@ -309,6 +312,7 @@ describe('iteration execution, snapshots and burndown', () => {
       legacyId = newId();
     await f.db.tasks.createMany({
       data: [id, legacyId].map((id) => ({
+        code: fixtureCode('T'),
         id,
         tenantId: f.tenantId,
         projectId: f.projectId,

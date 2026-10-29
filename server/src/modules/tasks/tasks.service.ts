@@ -6,6 +6,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId } from '../../common/utils/id.js';
+import { businessCodeReplay, nextBusinessCode } from '../work-items/business-code.js';
 import { idempotent } from '../../common/utils/idempotency.js';
 import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
 import { todayIn, calendarDate } from '../../common/utils/calendar.js';
@@ -23,6 +24,7 @@ const summarySelect = {
   estimateHours: true,
   dueDate: true,
   id: true,
+  code: true,
   projectId: true,
   title: true,
   priority: true,
@@ -48,6 +50,7 @@ function summary(row: Summary) {
     estimateHours: row.estimateHours?.toFixed(2) ?? null,
     dueDate: row.dueDate?.toISOString().slice(0, 10) ?? null,
     id: row.id,
+    code: row.code,
     projectId: row.projectId,
     title: row.title,
     priority: row.priority,
@@ -84,6 +87,7 @@ export class TasksService {
         tenantId,
         projectId,
         resource: 'tasks',
+        code: query.code ?? null,
         requirementId: query.requirementId ?? null,
         dueFrom: query.dueFrom ?? null,
         dueTo: query.dueTo ?? null,
@@ -99,6 +103,7 @@ export class TasksService {
       const where: Prisma.TasksWhereInput = {
         tenantId,
         projectId,
+        ...(query.code ? { code: query.code } : {}),
         ...(query.requirementId ? { requirementId: query.requirementId } : {}),
         ...(query.dueFrom || query.dueTo
           ? {
@@ -204,6 +209,7 @@ export class TasksService {
           tenantId,
           userId: actor.userId,
           scope: 'task.create',
+          upgradeReplay: businessCodeReplay(tx, tenantId, projectId, 'T'),
           key,
           method: 'POST',
           path: `/tenants/${tenantId}/projects/${projectId}/tasks`,
@@ -277,6 +283,7 @@ export class TasksService {
     const row = await tx.tasks.create({
       data: {
         id: newId(),
+        code: await nextBusinessCode(tx, tenantId, projectId, 'T'),
         tenantId,
         projectId,
         title: body.title,

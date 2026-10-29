@@ -53,6 +53,7 @@ export async function idempotent<T extends Prisma.InputJsonValue>(
     path: string;
     body: unknown;
     validateReplay?: (result: T) => Promise<void>;
+    upgradeReplay?: (result: unknown) => Promise<unknown>;
   },
   schema: z.ZodType<T>,
   action: () => Promise<T>,
@@ -96,7 +97,9 @@ export async function idempotent<T extends Prisma.InputJsonValue>(
   } else if (row.id !== id) {
     if (row.request_hash !== hash) throw new BusinessError(409, 'IDEMPOTENCY_CONFLICT');
     if (row.status !== 'success') throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-    const result = schema.parse(row.response_json);
+    const result = schema.parse(
+      input.upgradeReplay ? await input.upgradeReplay(row.response_json) : row.response_json,
+    );
     await input.validateReplay?.(result);
     return result;
   }

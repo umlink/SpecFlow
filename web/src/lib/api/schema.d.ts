@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 4187af97eccfd31a0f8482d8322f4827aa86edb41fbccfdc63553dcd43571be4
+// Generated from web/openapi.json; SHA-256: 68c332d671a1a8d261d7da3f0bee39cd77763eaf2a3de465e8938c319892b6c9
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -14759,6 +14759,7 @@ export interface operations {
     listIterations: {
         parameters: {
             query?: {
+                code?: string;
                 status?: "planned" | "active" | "completed";
                 offset?: number;
                 limit?: number;
@@ -14833,6 +14834,7 @@ export interface operations {
                                 }) | null;
                                 /** Format: uuid */
                                 id: string;
+                                code: string;
                                 name: string;
                                 /** @enum {string} */
                                 status: "planned" | "active" | "completed";
@@ -15244,6 +15246,7 @@ export interface operations {
                             }) | null;
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
@@ -15633,6 +15636,7 @@ export interface operations {
                             }) | null;
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
@@ -16351,6 +16355,7 @@ export interface operations {
                             }) | null;
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
@@ -16749,6 +16754,7 @@ export interface operations {
                             }) | null;
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
@@ -17147,6 +17153,7 @@ export interface operations {
                             }) | null;
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
@@ -17548,6 +17555,7 @@ export interface operations {
                             }) | null;
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
@@ -19303,6 +19311,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                code?: string;
                 status?: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                 priority?: "P0" | "P1" | "P2" | "P3";
                 assigneeId?: string;
@@ -19331,6 +19340,7 @@ export interface operations {
                             items: {
                                 /** Format: uuid */
                                 id: string;
+                                code: string;
                                 /** Format: uuid */
                                 projectId: string;
                                 title: string;
@@ -19710,6 +19720,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -20058,6 +20069,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -20737,6 +20749,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -21408,6 +21421,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                code?: string;
                 status?: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                 priority?: "P0" | "P1" | "P2" | "P3";
                 assigneeId?: string;
@@ -21439,6 +21453,7 @@ export interface operations {
                             items: {
                                 /** Format: uuid */
                                 id: string;
+                                code: string;
                                 /** Format: uuid */
                                 projectId: string;
                                 title: string;
@@ -21827,6 +21842,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -22180,6 +22196,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -22871,6 +22888,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -23578,6 +23596,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -23937,6 +23956,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -24296,6 +24316,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -24655,6 +24676,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -25015,6 +25037,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -25379,6 +25402,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -25743,6 +25767,7 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
+                            code: string;
                             /** Format: uuid */
                             projectId: string;
                             title: string;
@@ -32310,6 +32335,7 @@ export interface operations {
                             createdTasks: {
                                 /** Format: uuid */
                                 id: string;
+                                code: string;
                                 /** Format: uuid */
                                 projectId: string;
                                 title: string;
@@ -35612,6 +35638,7 @@ export interface operations {
                                     items: {
                                         /** Format: uuid */
                                         id: string;
+                                        code: string;
                                         project: {
                                             /** Format: uuid */
                                             id: string;
@@ -35630,6 +35657,7 @@ export interface operations {
                                     items: {
                                         /** Format: uuid */
                                         id: string;
+                                        code: string;
                                         project: {
                                             /** Format: uuid */
                                             id: string;
@@ -35648,6 +35676,7 @@ export interface operations {
                                     items: {
                                         /** Format: uuid */
                                         id: string;
+                                        code: string;
                                         project: {
                                             /** Format: uuid */
                                             id: string;
@@ -35666,6 +35695,7 @@ export interface operations {
                                     items: {
                                         /** Format: uuid */
                                         id: string;
+                                        code: string;
                                         project: {
                                             /** Format: uuid */
                                             id: string;
@@ -35687,6 +35717,7 @@ export interface operations {
                                 items: {
                                     /** Format: uuid */
                                     id: string;
+                                    code: string;
                                     project: {
                                         /** Format: uuid */
                                         id: string;
@@ -35702,6 +35733,7 @@ export interface operations {
                                 type: "task" | "requirement";
                                 /** Format: uuid */
                                 id: string;
+                                code: string;
                                 project: {
                                     /** Format: uuid */
                                     id: string;
@@ -36038,6 +36070,7 @@ export interface operations {
                             items: {
                                 /** Format: uuid */
                                 id: string;
+                                code: string;
                                 project: {
                                     /** Format: uuid */
                                     id: string;
@@ -36383,6 +36416,7 @@ export interface operations {
                             items: {
                                 /** Format: uuid */
                                 id: string;
+                                code: string;
                                 /** @enum {string} */
                                 type: "requirement" | "task" | "comment";
                                 project: {
@@ -36405,7 +36439,7 @@ export interface operations {
                                 hasMore: boolean;
                             };
                             /** @enum {string} */
-                            mode: "fulltext" | "like";
+                            mode: "fulltext" | "like" | "code";
                             ngramTokenSize: number;
                         };
                         message: string;
@@ -39927,6 +39961,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                code?: string;
                 status?: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                 priority?: "P0" | "P1" | "P2" | "P3";
                 assigneeId?: string;
@@ -40252,6 +40287,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                code?: string;
                 status?: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                 priority?: "P0" | "P1" | "P2" | "P3";
                 assigneeId?: string;

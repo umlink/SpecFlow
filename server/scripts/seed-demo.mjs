@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import { hash, argon2id } from 'argon2';
 import { z } from 'zod';
+import { nextBusinessCode } from '../dist/modules/work-items/business-code.js';
 
 export const DEMO_IDS = Object.freeze({
   owner: '01900000-0000-7000-8000-000000000001',
@@ -129,34 +130,36 @@ export async function seedDemo(db, raw) {
           joinedAt: new Date(),
         },
       });
-      await tx.requirements.createMany({
-        skipDuplicates: true,
-        data: {
-          id: DEMO_IDS.requirement,
-          tenantId: DEMO_IDS.tenant,
-          projectId: DEMO_IDS.project,
-          title: '体验需求、任务与工时协作',
-          status: 'confirmed',
-          priority: 'P2',
-          assigneeId: DEMO_IDS.owner,
-          createdBy: DEMO_IDS.owner,
-        },
-      });
-      await tx.tasks.createMany({
-        skipDuplicates: true,
-        data: {
-          id: DEMO_IDS.task,
-          tenantId: DEMO_IDS.tenant,
-          projectId: DEMO_IDS.project,
-          requirementId: DEMO_IDS.requirement,
-          title: '阅读演示需求并记录实际投入',
-          status: 'todo',
-          priority: 'P2',
-          assigneeId: DEMO_IDS.owner,
-          estimateHours: '2.00',
-          createdBy: DEMO_IDS.owner,
-        },
-      });
+      if (!(await tx.requirements.findUnique({ where: { id: DEMO_IDS.requirement } })))
+        await tx.requirements.create({
+          data: {
+            id: DEMO_IDS.requirement,
+            code: await nextBusinessCode(tx, DEMO_IDS.tenant, DEMO_IDS.project, 'R'),
+            tenantId: DEMO_IDS.tenant,
+            projectId: DEMO_IDS.project,
+            title: '体验需求、任务与工时协作',
+            status: 'confirmed',
+            priority: 'P2',
+            assigneeId: DEMO_IDS.owner,
+            createdBy: DEMO_IDS.owner,
+          },
+        });
+      if (!(await tx.tasks.findUnique({ where: { id: DEMO_IDS.task } })))
+        await tx.tasks.create({
+          data: {
+            id: DEMO_IDS.task,
+            code: await nextBusinessCode(tx, DEMO_IDS.tenant, DEMO_IDS.project, 'T'),
+            tenantId: DEMO_IDS.tenant,
+            projectId: DEMO_IDS.project,
+            requirementId: DEMO_IDS.requirement,
+            title: '阅读演示需求并记录实际投入',
+            status: 'todo',
+            priority: 'P2',
+            assigneeId: DEMO_IDS.owner,
+            estimateHours: '2.00',
+            createdBy: DEMO_IDS.owner,
+          },
+        });
       return {
         ok: true,
         tenantId: DEMO_IDS.tenant,

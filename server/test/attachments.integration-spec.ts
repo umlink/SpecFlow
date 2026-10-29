@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -211,6 +212,7 @@ async function document(projectId: string): Promise<AttachmentDocument> {
   const documentId = newId();
   await db.requirements.create({
     data: {
+      code: fixtureCode('R'),
       id: documentId,
       tenantId,
       projectId,

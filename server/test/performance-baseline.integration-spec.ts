@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { it, expect } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { cpus, totalmem, freemem, platform, arch } from 'node:os';
@@ -117,6 +118,7 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
       const iterationId = newId();
       await f.db.iterations.create({
         data: {
+          code: fixtureCode('I'),
           id: iterationId,
           tenantId: f.tenantId,
           projectId: f.projectId,
@@ -144,6 +146,7 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
           due.setUTCHours(0, 0, 0, 0);
           rows.push({
             id,
+            code: fixtureCode('T'),
             tenantId: f.tenantId,
             projectId,
             iterationId: projectId === f.projectId ? iterationId : null,

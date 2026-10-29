@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -59,6 +60,7 @@ async function task(projectId: string, dueDate = '2090-01-01') {
   const id = newId();
   await db.tasks.create({
     data: {
+      code: fixtureCode('T'),
       id,
       tenantId,
       projectId,
@@ -475,6 +477,7 @@ describe('notification HTTP/DB and durable reminder rules', () => {
     await db.tenantSettings.update({ where: { tenantId }, data: { timezone: 'UTC' } });
     await db.tasks.createMany({
       data: Array.from({ length: 201 }, () => ({
+        code: fixtureCode('T'),
         id: newId(),
         tenantId,
         projectId: pid,

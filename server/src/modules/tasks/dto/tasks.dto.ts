@@ -9,6 +9,7 @@ import {
   pageQuery,
 } from '../../work-items/work-item.dto.js';
 import { taskStatus } from '../../work-items/work-item-status.js';
+import { businessCodeSchema } from '../../work-items/business-code.js';
 export { taskStatus } from '../../work-items/work-item-status.js';
 const estimate = z
   .string()
@@ -42,6 +43,7 @@ export const taskPatch = z.strictObject({
 export const taskQuery = z
   .strictObject({
     ...pageQuery,
+    code: businessCodeSchema.optional(),
     status: taskStatus.optional(),
     priority: prioritySchema.optional(),
     assigneeId: z.uuid().optional(),

@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
@@ -15,6 +16,7 @@ async function iteration(status = 'planned') {
   const id = newId();
   await f.db.iterations.create({
     data: {
+      code: fixtureCode('I'),
       id,
       tenantId: f.tenantId,
       projectId: f.projectId,

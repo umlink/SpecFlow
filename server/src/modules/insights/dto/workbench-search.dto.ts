@@ -1,5 +1,6 @@
 import { taskStatus } from '../../work-items/work-item-status.js';
 import { z } from 'zod';
+import { businessCodeSchema } from '../../work-items/business-code.js';
 const page = {
   cursor: z.string().max(2048).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -15,6 +16,7 @@ export const workbenchQuerySchema = z.strictObject({});
 const project = z.strictObject({ id: z.uuid(), name: z.string() });
 export const myTaskSchema = z.strictObject({
   id: z.uuid(),
+  code: businessCodeSchema,
   project,
   title: z.string(),
   status: taskStatus.extract(['todo', 'in_progress', 'blocked']),
@@ -40,6 +42,7 @@ export const workbenchResponseSchema = z.strictObject({
     items: z.array(
       z.strictObject({
         id: z.uuid(),
+        code: businessCodeSchema,
         project,
         title: z.string(),
         status: z.string(),
@@ -51,6 +54,7 @@ export const workbenchResponseSchema = z.strictObject({
     z.strictObject({
       type: z.enum(['task', 'requirement']),
       id: z.uuid(),
+      code: businessCodeSchema,
       project,
       title: z.string(),
       status: z.string(),
@@ -60,6 +64,7 @@ export const workbenchResponseSchema = z.strictObject({
 });
 export const searchHitSchema = z.strictObject({
   id: z.uuid(),
+  code: businessCodeSchema,
   type: searchTypeSchema,
   project,
   title: z.string(),
@@ -73,7 +78,7 @@ export const searchResponseSchema = z.strictObject({
   items: z.array(searchHitSchema),
   total: z.number().int(),
   pageInfo,
-  mode: z.enum(['fulltext', 'like']),
+  mode: z.enum(['fulltext', 'like', 'code']),
   ngramTokenSize: z.number().int(),
 });
 export type MyTasksQuery = z.infer<typeof myTasksQuerySchema>;

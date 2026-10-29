@@ -1,3 +1,4 @@
+import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -164,6 +165,7 @@ beforeAll(async () => {
     });
   await db.requirements.create({
     data: {
+      code: fixtureCode('R'),
       id: req,
       tenantId,
       projectId: pid,
@@ -180,6 +182,7 @@ beforeAll(async () => {
   ] as const)
     await db.tasks.create({
       data: {
+        code: fixtureCode('T'),
         id,
         tenantId,
         projectId: pid,
@@ -359,6 +362,7 @@ describe('audit and exports real Fastify/MySQL', () => {
     const ids = Array.from({ length: 100 }, () => newId());
     await db.tasks.createMany({
       data: ids.map((id) => ({
+        code: fixtureCode('T'),
         id,
         tenantId,
         projectId: pid,

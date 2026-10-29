@@ -1,0 +1,194 @@
+import { useRef, useState } from 'react';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import { ApiError } from '@/lib/api/client';
+import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
+import { useSession } from '@/lib/auth/session';
+import {
+  createRequirementComment,
+  deleteRequirementComment,
+  listRequirementComments as listCommentsWithKey,
+} from './api';
+import { requirementKeys } from './queries';
+import { MarkdownPreview } from './markdown-preview';
+import type { RequirementComment } from './schemas';
+
+function failureMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    if (error.code === serverErrorCodes.FORBIDDEN)
+      return '只有作者本人或项目管理员可以删除这条评论。';
+    return error.message || fallback;
+  }
+  return fallback;
+}
+export function RequirementCommentsCard({
+  tenantId,
+  projectId,
+  requirementId,
+}: {
+  tenantId: string;
+  projectId: string;
+  requirementId: string;
+}) {
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const idempotency = useRef<string | null>(null);
+  const query = useInfiniteQuery({
+    queryKey: requirementKeys.comments(tenantId, projectId, requirementId),
+    queryFn: ({ signal, pageParam }) =>
+      listCommentsWithKey(tenantId, projectId, requirementId, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.pageInfo.nextCursor,
+    staleTime: 15000,
+  });
+  const create = useMutation({
+    mutationFn: (bodyMd: string) => {
+      const key = (idempotency.current ??= crypto.randomUUID());
+      return createRequirementComment(tenantId, projectId, requirementId, bodyMd, key);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (comment: RequirementComment) =>
+      deleteRequirementComment(
+        tenantId,
+        projectId,
+        comment.id,
+        comment.version,
+        crypto.randomUUID(),
+      ),
+  });
+  async function submit(): Promise<void> {
+    const bodyMd = draft.trim();
+    if (!bodyMd || create.isPending) return;
+    setError(null);
+    try {
+      await create.mutateAsync(bodyMd);
+      idempotency.current = null;
+      setDraft('');
+      await queryClient.invalidateQueries({
+        queryKey: requirementKeys.comments(tenantId, projectId, requirementId),
+      });
+    } catch (cause) {
+      if (!(cause instanceof ApiError) || cause.code !== clientErrorCodes.NETWORK_ERROR)
+        idempotency.current = null;
+      setError(failureMessage(cause, '评论未发布，请重试。'));
+    }
+  }
+  async function onDelete(comment: RequirementComment): Promise<void> {
+    setError(null);
+    try {
+      await remove.mutateAsync(comment);
+      await queryClient.invalidateQueries({
+        queryKey: requirementKeys.comments(tenantId, projectId, requirementId),
+      });
+    } catch (cause) {
+      setError(failureMessage(cause, '删除评论未完成，请重试。'));
+    }
+  }
+  const comments = query.data?.pages.flatMap((page) => page.items) ?? [];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>评论</CardTitle>
+        <CardDescription>支持 Markdown；按时间从新到旧排列。</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Textarea
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            rows={3}
+            placeholder="写下评论，支持 Markdown（@ 提醒将在后续版本开放）"
+            aria-label="评论内容"
+          />
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">
+              仅项目成员可见；发布后本人可删除。
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!draft.trim() || create.isPending}
+              onClick={() => void submit()}
+            >
+              {create.isPending && <Spinner data-icon="inline-start" />}
+              发布评论
+            </Button>
+          </div>
+        </div>
+        {error && (
+          <Alert variant="destructive">
+            <AlertTitle>操作未完成</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        {query.isPending ? (
+          <p role="status" aria-label="正在加载评论" className="py-2 text-sm text-muted-foreground">
+            正在加载评论…
+          </p>
+        ) : comments.length ? (
+          <ul className="flex list-none flex-col divide-y divide-border p-0">
+            {comments.map((comment) => (
+              <li key={comment.id} className="flex flex-col gap-2 py-3">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-medium">{comment.author.displayName}</span>
+                  <time dateTime={comment.createdAt} className="text-xs text-muted-foreground">
+                    {new Intl.DateTimeFormat('zh-CN', {
+                      month: 'short',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }).format(new Date(comment.createdAt))}
+                  </time>
+                  {(comment.author.id === session.user?.id ||
+                    comment.attachments.mountIds.length > 0) && (
+                    <span className="ml-auto">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`删除 ${comment.author.displayName} 的评论`}
+                        disabled={remove.isPending}
+                        onClick={() => void onDelete(comment)}
+                      >
+                        <Trash2 />
+                        删除
+                      </Button>
+                    </span>
+                  )}
+                </div>
+                {comment.bodyMd.trim() ? (
+                  <MarkdownPreview source={comment.bodyMd} />
+                ) : (
+                  <Badge variant="outline">仅附件</Badge>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-2 text-sm text-muted-foreground">还没有评论。</p>
+        )}
+        {query.hasNextPage && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-fit"
+            disabled={query.isFetchingNextPage}
+            onClick={() => void query.fetchNextPage()}
+          >
+            加载更早的评论
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

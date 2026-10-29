@@ -1,0 +1,216 @@
+import { useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, Paperclip, Trash2 } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Spinner } from '@/components/ui/spinner';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
+import {
+  attachRequirementFiles,
+  deleteRequirementAttachment,
+  fetchRequirementAttachment,
+  listRequirementAttachments as listAttachments,
+  uploadRequirementAttachment,
+} from './api';
+import { requirementKeys } from './queries';
+import type { RequirementDetail } from './schemas';
+
+function formatSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${bytes} B`;
+}
+export function RequirementAttachmentsCard({
+  tenantId,
+  projectId,
+  requirement,
+}: {
+  tenantId: string;
+  projectId: string;
+  requirement: RequirementDetail;
+}) {
+  const queryClient = useQueryClient();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const query = useQuery({
+    queryKey: requirementKeys.attachments(tenantId, projectId, requirement.id),
+    queryFn: ({ signal }) => listAttachments(tenantId, projectId, requirement.id, signal),
+    staleTime: 15000,
+  });
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadRequirementAttachment(tenantId, projectId, file),
+  });
+  const download = useMutation({
+    mutationFn: (input: { id: string; name: string }) =>
+      fetchRequirementAttachment(tenantId, projectId, input.id, new AbortController().signal).then(
+        (blob) => ({ blob, name: input.name }),
+      ),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteRequirementAttachment(tenantId, projectId, id),
+  });
+  async function onPick(files: FileList | null): Promise<void> {
+    const file = files?.[0];
+    if (!file) return;
+    setError(null);
+    try {
+      const attachment = await upload.mutateAsync(file);
+      // Mounting activates the temp upload server-side; resubmit the full mount set.
+      const existing = (query.data?.items ?? [])
+        .filter((item) => item.referenceType === 'mount')
+        .map((item) => item.id);
+      await attachRequirementFiles(
+        tenantId,
+        projectId,
+        requirement.id,
+        [...existing, attachment.id],
+        requirement.version,
+      );
+      await queryClient.invalidateQueries({
+        queryKey: requirementKeys.attachments(tenantId, projectId, requirement.id),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: requirementKeys.detail(tenantId, projectId, requirement.id),
+      });
+    } catch (cause) {
+      const message =
+        cause instanceof ApiError
+          ? cause.code === serverErrorCodes.FILE_TOO_LARGE
+            ? '文件超过 20MB 上限。'
+            : cause.code === serverErrorCodes.STORAGE_NOT_CONFIGURED
+              ? '对象存储未配置，当前环境不支持上传。'
+              : cause.code === serverErrorCodes.VERSION_CONFLICT
+                ? '需求已被他人更新，请刷新后重新上传。'
+                : cause.message
+          : '上传未完成，请重试。';
+      setError(message);
+    } finally {
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  }
+  async function onDownload(input: { id: string; name: string }): Promise<void> {
+    setError(null);
+    try {
+      const { blob, name } = await download.mutateAsync(input);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = name;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : '下载未完成，请重试。');
+    }
+  }
+  async function onDelete(id: string): Promise<void> {
+    setError(null);
+    try {
+      await remove.mutateAsync(id);
+      await queryClient.invalidateQueries({
+        queryKey: requirementKeys.attachments(tenantId, projectId, requirement.id),
+      });
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError && cause.code === serverErrorCodes.ATTACHMENT_IN_USE
+          ? '附件已被内容引用；请在编辑中先移除引用后再删除。'
+          : cause instanceof ApiError
+            ? cause.message
+            : '删除附件未完成，请重试。',
+      );
+    }
+  }
+  const items = query.data?.items ?? [];
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <CardTitle>附件</CardTitle>
+            <CardDescription>单个文件不超过 20MB；上传后立即挂载到本需求。</CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={upload.isPending}
+            onClick={() => fileInput.current?.click()}
+          >
+            {upload.isPending ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Paperclip data-icon="inline-start" />
+            )}
+            上传附件
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            className="sr-only"
+            aria-label="选择要上传的文件"
+            onChange={(event) => void onPick(event.target.files)}
+          />
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {error && (
+          <Alert variant="destructive">
+            <AlertTitle>操作未完成</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        {query.isPending ? (
+          <p role="status" aria-label="正在加载附件" className="py-2 text-sm text-muted-foreground">
+            正在加载附件…
+          </p>
+        ) : items.length ? (
+          <ul className="flex list-none flex-col divide-y divide-border p-0">
+            {items.map((item) => (
+              <li
+                key={item.referenceId}
+                className="flex flex-wrap items-center gap-3 py-2.5 text-sm"
+              >
+                <span className="min-w-0 flex-1 truncate">{item.originalName}</span>
+                <Badge variant={item.referenceType === 'inline' ? 'secondary' : 'outline'}>
+                  {item.referenceType === 'inline' ? '描述内嵌' : '普通附件'}
+                </Badge>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {formatSize(item.sizeBytes)}
+                </span>
+                <span className="flex shrink-0 gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`下载 ${item.originalName}`}
+                    disabled={download.isPending}
+                    onClick={() => void onDownload({ id: item.id, name: item.originalName })}
+                  >
+                    <Download />
+                    下载
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    aria-label={`删除 ${item.originalName}`}
+                    disabled={remove.isPending}
+                    onClick={() => void onDelete(item.id)}
+                  >
+                    <Trash2 />
+                    删除
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-2 text-sm text-muted-foreground">还没有附件。</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

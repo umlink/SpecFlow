@@ -1,7 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 import { AuthGate, RootLanding, TenantScopeGate } from './layouts/session-gates';
 import { WorkspaceLayout } from './layouts/workspace-layout';
-import { workbenchRoute } from './navigation';
+import { projectsRoute, workbenchRoute } from './navigation';
 import { NotFoundPage, RouteErrorPage } from './pages/status-pages';
 
 export const router = createBrowserRouter([
@@ -33,6 +33,51 @@ export const router = createBrowserRouter([
                 lazy: async () => ({
                   Component: (await import('./pages/workbench-route-page')).WorkbenchRoutePage,
                 }),
+              },
+              {
+                path: projectsRoute.path,
+                handle: projectsRoute,
+                lazy: async () => ({
+                  Component: (await import('@/features/projects/project-list-page'))
+                    .ProjectListPage,
+                }),
+              },
+              {
+                path: '/organizations/:tenantId/projects/:projectId',
+                lazy: async () => ({
+                  Component: (await import('@/features/projects/project-workspace-layout'))
+                    .ProjectWorkspaceLayout,
+                }),
+                children: [
+                  {
+                    index: true,
+                    lazy: async () => ({
+                      Component: (await import('@/features/projects/project-overview-page'))
+                        .ProjectOverviewPage,
+                    }),
+                  },
+                  {
+                    path: 'settings',
+                    lazy: async () => ({
+                      Component: (await import('@/features/projects/project-settings-page'))
+                        .ProjectSettingsPage,
+                    }),
+                  },
+                  {
+                    path: 'requirements',
+                    lazy: async () => ({
+                      Component: (await import('@/features/requirements/requirement-list-page'))
+                        .RequirementListPage,
+                    }),
+                  },
+                  {
+                    path: 'requirements/:requirementId',
+                    lazy: async () => ({
+                      Component: (await import('@/features/requirements/requirement-detail-page'))
+                        .RequirementDetailPage,
+                    }),
+                  },
+                ],
               },
             ],
           },

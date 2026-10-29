@@ -1,0 +1,121 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
+import * as api from './api';
+import { RequirementListPage } from './requirement-list-page';
+import {
+  iterationOption,
+  memberA,
+  memberOption,
+  projectA,
+  requirementSummary,
+  tenantA,
+} from './requirement-fixtures.test-support';
+
+vi.mock('./api');
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => count * 52,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        size: 52,
+        start: index * 52,
+      })),
+    measureElement: () => undefined,
+    scrollToIndex: () => undefined,
+  }),
+}));
+vi.mock('@/features/projects', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/projects')>();
+  return {
+    ...actual,
+    projectCandidatesQuery: (tenantId: string, projectId: string, q: string, enabled: boolean) => ({
+      queryKey: ['candidates', tenantId, projectId, q],
+      queryFn: () =>
+        Promise.resolve({
+          items: [memberOption(memberA, '林沐')],
+          total: 1,
+          offset: 0,
+          limit: 100,
+        }),
+      enabled,
+      staleTime: 15000,
+    }),
+  };
+});
+beforeEach(() => {
+  vi.mocked(api.listRequirements)
+    .mockReset()
+    .mockResolvedValue({
+      items: [requirementSummary()],
+      total: 1,
+      pageInfo: { nextCursor: null, hasMore: false },
+    });
+  vi.mocked(api.listProjectIterations).mockResolvedValue({
+    items: [iterationOption()],
+    total: 1,
+    offset: 0,
+    limit: 100,
+  });
+});
+function LocationProbe() {
+  const location = useLocation();
+  return <p data-testid="location">{location.pathname + location.search}</p>;
+}
+function harness(entry: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route
+            path="/organizations/:tenantId/projects/:projectId/requirements"
+            element={<RequirementListPage />}
+          />
+          <Route
+            path="/organizations/:tenantId/projects/:projectId/requirements/:requirementId"
+            element={<p>需求详情</p>}
+          />
+          <Route path="*" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+describe('requirement list page', () => {
+  it('renders rows with iteration names and navigates to the detail on click', async () => {
+    harness(`/organizations/${tenantA}/projects/${projectA}/requirements`);
+    await screen.findByText('统一登录体验');
+    expect(screen.getByText('迭代一')).toBeInTheDocument();
+    expect(screen.getByText(/共 1 条需求/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '打开需求 统一登录体验' }));
+    expect(await screen.findByText('需求详情')).toBeInTheDocument();
+  });
+  it('expresses status and unplanned filters on the URL and re-queries', async () => {
+    harness(`/organizations/${tenantA}/projects/${projectA}/requirements`);
+    await screen.findByText('统一登录体验');
+    fireEvent.change(screen.getByLabelText('按业务编码查询'), { target: { value: 'FLOW-R-1' } });
+    fireEvent.click(screen.getByRole('button', { name: /查询/ }));
+    await screen.findByText('统一登录体验');
+    expect(api.listRequirements).toHaveBeenLastCalledWith(
+      tenantA,
+      projectA,
+      { code: 'FLOW-R-1' },
+      null,
+      30,
+      expect.any(AbortSignal),
+    );
+  });
+  it('shows a permission notice when the server denies access', async () => {
+    vi.mocked(api.listRequirements).mockRejectedValue(
+      new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
+    );
+    harness(`/organizations/${tenantA}/projects/${projectA}/requirements`);
+    await screen.findByText('暂时无法访问这些项目');
+  });
+});

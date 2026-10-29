@@ -11,6 +11,7 @@ export const paths = {
   notifications: (tenantId: string) => organization(tenantId) + '/notifications',
   settings: (tenantId: string) => organization(tenantId) + '/settings',
   search: (tenantId: string) => organization(tenantId) + '/search',
+  ai: (tenantId: string) => organization(tenantId) + '/ai',
   projects: (tenantId: string) => organization(tenantId) + '/projects',
   project: (tenantId: string, projectId: string) =>
     organization(tenantId) + '/projects/' + encodeURIComponent(projectId),

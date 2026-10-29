@@ -1,0 +1,110 @@
+import { z } from 'zod';
+import type { operations } from '@/lib/api/schema';
+
+const version = z.number().int().nonnegative();
+export const aiFeatureSchema = z.enum(['breakdown', 'weekly_report', 'risk_advice']);
+export const aiFeatures = aiFeatureSchema.options;
+export const aiFeatureLabels: Record<z.infer<typeof aiFeatureSchema>, string> = {
+  breakdown: '需求拆解',
+  weekly_report: '项目周报',
+  risk_advice: '风险建议',
+};
+export const aiSettingsSchema = z.object({
+  aiEnabled: z.boolean(),
+  allowTimeAggregationExternal: z.boolean(),
+  aiMonthlyQuota: z.number().int(),
+  version,
+}) satisfies z.ZodType<
+  operations['getAiSettings']['responses'][200]['content']['application/json']['data']
+>;
+export const aiProviderSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  baseUrl: z.string(),
+  hasApiKey: z.boolean(),
+  enabled: z.boolean(),
+  timeoutSeconds: z.number().int(),
+  version,
+  insecureConnection: z.boolean(),
+  affectedFeatures: z.array(aiFeatureSchema),
+}) satisfies z.ZodType<
+  operations['listAiProviders']['responses'][200]['content']['application/json']['data']['items'][number]
+>;
+export const aiProviderListSchema = z.object({
+  items: z.array(aiProviderSchema),
+  total: z.number().int(),
+  offset: z.number().int(),
+  limit: z.number().int(),
+}) satisfies z.ZodType<
+  operations['listAiProviders']['responses'][200]['content']['application/json']['data']
+>;
+export const aiFeatureConfigSchema = z.object({
+  feature: aiFeatureSchema,
+  enabled: z.boolean(),
+  providerId: z.uuid().nullable(),
+  model: z.string().nullable(),
+  temperature: z.number().nullable(),
+  maxOutputTokens: z.number().int(),
+  promptTemplate: z.string().nullable(),
+  version,
+  isCustom: z.boolean(),
+}) satisfies z.ZodType<
+  operations['getAiFeature']['responses'][200]['content']['application/json']['data']
+>;
+export const aiTemplateSchema = z.object({
+  feature: aiFeatureSchema,
+  builtInTemplate: z.string(),
+  effectiveTemplate: z.string(),
+  variables: z.array(z.string()),
+  readOnlyConstraints: z.string(),
+  isCustom: z.boolean(),
+}) satisfies z.ZodType<
+  operations['getAiTemplate']['responses'][200]['content']['application/json']['data']
+>;
+export const aiUsageSchema = z.object({
+  month: z.string(),
+  items: z.array(
+    z.object({
+      feature: z.enum(['breakdown', 'weekly_report', 'risk_advice', 'connection_test']),
+      callCount: z.number().int(),
+      attemptCount: z.number().int(),
+      successCount: z.number().int(),
+      successfulCallCount: z.number().int(),
+      successRate: z.number().nullable(),
+      promptTokens: z.string(),
+      completionTokens: z.string(),
+      totalTokens: z.string(),
+      estimatedTokens: z.string(),
+    }),
+  ),
+  organizationTotalTokens: z.string(),
+  monthlyQuota: z.number().int(),
+  remainingTokens: z.string(),
+  quotaIsBillingHardLimit: z.literal(false),
+}) satisfies z.ZodType<
+  operations['getAiUsage']['responses'][200]['content']['application/json']['data']
+>;
+export const connectionTestResultSchema = z.object({
+  requestId: z.uuid(),
+  status: z.enum(['processing', 'success', 'failed', 'invalid']),
+  latencyMs: z.number().int().nullable(),
+  errorCode: z.string().nullable(),
+}) satisfies z.ZodType<
+  operations['testAiConnection']['responses'][200]['content']['application/json']['data']
+>;
+export const providerFormSchema = z.object({
+  name: z.string().trim().min(1, '请输入名称').max(120, '名称不能超过 120 个字符'),
+  baseUrl: z.url('请输入有效的 Base URL').max(500),
+  apiKey: z.string().trim().max(500),
+  timeoutSeconds: z.number().int().min(1).max(60),
+  enabled: z.boolean(),
+});
+export type AiSettings = z.infer<typeof aiSettingsSchema>;
+export type AiProvider = z.infer<typeof aiProviderSchema>;
+export type AiProviderList = z.infer<typeof aiProviderListSchema>;
+export type AiFeatureConfig = z.infer<typeof aiFeatureConfigSchema>;
+export type AiTemplate = z.infer<typeof aiTemplateSchema>;
+export type AiUsage = z.infer<typeof aiUsageSchema>;
+export type AiFeature = z.infer<typeof aiFeatureSchema>;
+export type ConnectionTestResult = z.infer<typeof connectionTestResultSchema>;
+export type ProviderForm = z.infer<typeof providerFormSchema>;

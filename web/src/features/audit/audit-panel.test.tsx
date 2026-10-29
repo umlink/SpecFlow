@@ -1,0 +1,90 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as api from './api';
+import { AuditPanel } from './audit-panel';
+import type { AuditList } from './schemas';
+
+vi.mock('./api');
+
+const tenantId = '01900000-0000-7000-8000-000000000002';
+function auditList(): AuditList {
+  return {
+    items: [
+      {
+        id: '01900000-0000-7000-8000-000000000071',
+        actorId: '01900000-0000-7000-8000-000000000001',
+        action: 'member.role',
+        objectType: 'member',
+        objectId: '01900000-0000-7000-8000-000000000041',
+        result: 'success',
+        metadata: {},
+        createdAt: '2026-10-29T14:56:39.000Z',
+      },
+      {
+        id: '01900000-0000-7000-8000-000000000072',
+        actorId: null,
+        action: 'job.due_reminder',
+        objectType: 'task',
+        objectId: null,
+        result: 'failure',
+        metadata: { attempts: 3 },
+        createdAt: '2026-10-29T13:00:00.000Z',
+      },
+    ],
+    total: 2,
+    pageInfo: { hasMore: false, nextCursor: null },
+  };
+}
+beforeEach(() => {
+  vi.mocked(api.listTenantAuditLogs).mockReset().mockResolvedValue(auditList());
+});
+function harness() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <AuditPanel tenantId={tenantId} />
+    </QueryClientProvider>,
+  );
+}
+describe('audit panel', () => {
+  it('lists audit rows with action, object and result', async () => {
+    harness();
+    expect(await screen.findByText('member.role')).toBeInTheDocument();
+    expect(screen.getByText('成功')).toBeInTheDocument();
+    expect(screen.getByText('失败')).toBeInTheDocument();
+    expect(screen.getByText('系统')).toBeInTheDocument();
+    expect(screen.getByText(/共 2 条 · 已加载 2 条/)).toBeInTheDocument();
+  });
+  it('passes the action and time filters from the form', async () => {
+    harness();
+    await screen.findByText('member.role');
+    fireEvent.change(screen.getByLabelText('动作'), { target: { value: 'member.role' } });
+    fireEvent.change(screen.getByLabelText('开始时间'), {
+      target: { value: '2026-10-29T00:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '查询' }));
+    await waitFor(() =>
+      expect(api.listTenantAuditLogs).toHaveBeenLastCalledWith(
+        tenantId,
+        {
+          action: 'member.role',
+          startAt: new Date('2026-10-29T00:00').toISOString(),
+          endAt: '',
+        },
+        undefined,
+        20,
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+  it('explains an empty result instead of showing a broken table', async () => {
+    vi.mocked(api.listTenantAuditLogs).mockResolvedValue({
+      items: [],
+      total: 0,
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+    harness();
+    expect(await screen.findByText('没有符合条件的审计记录。')).toBeInTheDocument();
+  });
+});

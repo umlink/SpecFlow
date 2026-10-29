@@ -17,6 +17,7 @@ import { serverErrorCodes } from '@/lib/api/error-codes';
 import { updateTenantSettings } from './api';
 import { MembersPanel } from './settings-members-panel';
 import { InvitationsPanel } from './settings-invitations-panel';
+import { AuditPanel } from '@/features/audit/audit-panel';
 import { settingsQuery } from './queries';
 import {
   notificationDefaultKeys,
@@ -341,7 +342,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
     </form>
   );
 }
-const tabIds = ['basic', 'members', 'invitations'] as const;
+const tabIds = ['basic', 'members', 'invitations', 'audit'] as const;
 type SettingsTab = (typeof tabIds)[number];
 export function TenantSettingsPage() {
   const { tenantId = '' } = useParams();
@@ -411,14 +412,17 @@ export function TenantSettingsPage() {
           <TabsTrigger value="basic">基本信息与阈值</TabsTrigger>
           <TabsTrigger value="members">成员</TabsTrigger>
           <TabsTrigger value="invitations">邀请</TabsTrigger>
+          <TabsTrigger value="audit">审计日志</TabsTrigger>
         </TabsList>
       </Tabs>
       {tab === 'basic' ? (
         <SettingsForm tenantId={tenantId} settings={query.data} />
       ) : tab === 'members' ? (
         <MembersPanel tenantId={tenantId} />
-      ) : (
+      ) : tab === 'invitations' ? (
         <InvitationsPanel tenantId={tenantId} />
+      ) : (
+        <AuditPanel tenantId={tenantId} />
       )}
     </div>
   );

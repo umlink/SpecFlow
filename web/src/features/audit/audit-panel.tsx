@@ -1,0 +1,193 @@
+import { useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { AlertCircle, RefreshCw, Search } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api/client';
+import { useSession } from '@/lib/auth/session';
+import { auditLogsQuery } from './queries';
+import { auditFiltersSchema } from './schemas';
+import type { AuditFilters } from './schemas';
+
+const emptyFilters: AuditFilters = { action: '', startAt: '', endAt: '' };
+function toIso(value: string): string {
+  if (!value) return '';
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString();
+}
+function timeLabel(value: string): string {
+  return new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(new Date(value));
+}
+export function AuditPanel({ tenantId }: { tenantId: string }) {
+  const session = useSession();
+  const [draft, setDraft] = useState<AuditFilters>(emptyFilters);
+  const [filters, setFilters] = useState<AuditFilters>(emptyFilters);
+  const [error, setError] = useState<string | null>(null);
+  const query = useInfiniteQuery(auditLogsQuery(tenantId, filters));
+  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        记录登录、成员与角色变化、项目归档恢复、需求任务删除取消、迭代关闭、工时变更、AI
+        配置与附件删除等关键操作； 平台侧日志仅平台管理员可见，本页只展示当前组织。默认保留 180 天。
+      </p>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const parsed = auditFiltersSchema.safeParse(draft);
+          if (!parsed.success) {
+            setError(parsed.error.issues[0]?.message ?? '筛选条件无效');
+            return;
+          }
+          setError(null);
+          setFilters({
+            action: parsed.data.action.trim(),
+            startAt: toIso(parsed.data.startAt),
+            endAt: toIso(parsed.data.endAt),
+          });
+        }}
+      >
+        <div className="flex flex-wrap items-end gap-3">
+          <Field className="w-56">
+            <FieldLabel htmlFor="audit-action">动作</FieldLabel>
+            <Input
+              id="audit-action"
+              placeholder="例如 member.role"
+              value={draft.action}
+              onChange={(event) =>
+                setDraft((previous) => ({ ...previous, action: event.target.value }))
+              }
+            />
+            <FieldError>{error ?? undefined}</FieldError>
+          </Field>
+          <Field className="w-56">
+            <FieldLabel htmlFor="audit-start">开始时间</FieldLabel>
+            <Input
+              id="audit-start"
+              type="datetime-local"
+              value={draft.startAt}
+              onChange={(event) =>
+                setDraft((previous) => ({ ...previous, startAt: event.target.value }))
+              }
+            />
+          </Field>
+          <Field className="w-56">
+            <FieldLabel htmlFor="audit-end">结束时间</FieldLabel>
+            <Input
+              id="audit-end"
+              type="datetime-local"
+              value={draft.endAt}
+              onChange={(event) =>
+                setDraft((previous) => ({ ...previous, endAt: event.target.value }))
+              }
+            />
+          </Field>
+          <div className="flex gap-2 pb-0.5">
+            <Button type="submit" variant="outline">
+              <Search data-icon="inline-start" />
+              查询
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setDraft(emptyFilters);
+                setFilters(emptyFilters);
+                setError(null);
+              }}
+            >
+              重置
+            </Button>
+          </div>
+        </div>
+      </form>
+      {query.isPending ? (
+        <div role="status" aria-label="正在加载审计日志" className="flex flex-col gap-2">
+          {Array.from({ length: 5 }, (_, index) => (
+            <Skeleton key={index} className="h-12 w-full rounded-lg" />
+          ))}
+          <span className="sr-only">正在加载审计日志</span>
+        </div>
+      ) : query.isError ? (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>审计日志加载失败</AlertTitle>
+          <AlertDescription>
+            <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+              <RefreshCw data-icon="inline-start" />
+              重新加载
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : rows.length ? (
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="overflow-hidden rounded-xl ring-1 ring-border">
+            <div className="grid grid-cols-[172px_minmax(0,1fr)_minmax(0,140px)_88px_112px] gap-3 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <span>时间</span>
+              <span>动作</span>
+              <span>对象</span>
+              <span>结果</span>
+              <span>操作者</span>
+            </div>
+            <div className="divide-y">
+              {rows.map((item) => (
+                <div
+                  key={item.id}
+                  className="grid grid-cols-[172px_minmax(0,1fr)_minmax(0,140px)_88px_112px] items-center gap-3 px-3 py-2 text-sm"
+                >
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {timeLabel(item.createdAt)}
+                  </span>
+                  <span className="truncate font-mono text-xs">{item.action}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {item.objectType}
+                    {item.objectId ? ` · ${item.objectId.slice(0, 8)}…` : ''}
+                  </span>
+                  <Badge variant="secondary">{item.result === 'success' ? '成功' : '失败'}</Badge>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {!item.actorId
+                      ? '系统'
+                      : item.actorId === session.user?.id
+                        ? `${session.user.displayName}（你）`
+                        : `${item.actorId.slice(0, 8)}…`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          {query.hasNextPage && (
+            <div className="flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void query.fetchNextPage()}
+                disabled={query.isFetchingNextPage}
+              >
+                {query.isFetchingNextPage ? '正在加载…' : '加载更多'}
+              </Button>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            共 {query.data?.pages[0]?.total ?? rows.length} 条 · 已加载 {rows.length} 条
+          </p>
+        </div>
+      ) : (
+        <p className="py-8 text-center text-sm text-muted-foreground">没有符合条件的审计记录。</p>
+      )}
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import { TimeTaskPicker } from './time-task-picker';
+import { ExportCsvButton } from '@/features/exports/export-csv-button';
 import { z } from 'zod';
 import { useState } from 'react';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -179,11 +180,20 @@ function ProjectTimeContent({
   };
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">项目工时</h1>
-        <p className="text-sm text-muted-foreground">
-          区间投入与任务累计分开查看，明细按当前权限展示。
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-semibold">项目工时</h1>
+          <p className="text-sm text-muted-foreground">
+            区间投入与任务累计分开查看，明细按当前权限展示。
+          </p>
+        </div>
+        <ExportCsvButton
+          tenantId={tenantId}
+          projectId={projectId}
+          kind="time-entries"
+          label="导出工时 CSV"
+          range={range}
+        />
       </header>
       <div className="flex flex-wrap items-end gap-4">
         <TimeRangeFilter

@@ -17,6 +17,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { paths } from '@/lib/paths';
+import { ExportCsvButton } from '@/features/exports/export-csv-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { priorityLabels, requirementStatusLabels } from '@/features/projects';
 import { projectCandidatesQuery } from '@/features/projects';
@@ -157,13 +158,21 @@ export function RequirementListPage() {
             需求可先留在未规划；进入实现中前需排入计划中或进行中的迭代。
           </p>
         </div>
-        <CreateRequirementDialog
-          tenantId={tenantId}
-          projectId={projectId}
-          onCreated={(requirement) =>
-            void navigate(`${paths.project(tenantId, projectId)}/requirements/${requirement.id}`)
-          }
-        />
+        <div className="flex items-center gap-2">
+          <ExportCsvButton
+            tenantId={tenantId}
+            projectId={projectId}
+            kind="requirements"
+            label="导出需求 CSV"
+          />
+          <CreateRequirementDialog
+            tenantId={tenantId}
+            projectId={projectId}
+            onCreated={(requirement) =>
+              void navigate(`${paths.project(tenantId, projectId)}/requirements/${requirement.id}`)
+            }
+          />
+        </div>
       </header>
       <div className="flex flex-wrap items-center gap-3">
         <Select

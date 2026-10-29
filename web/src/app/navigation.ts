@@ -1,4 +1,4 @@
-import { FolderKanban, LayoutDashboard, ListTodo } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, ListTodo, Clock3 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { paths } from '@/lib/paths';
 
@@ -38,6 +38,13 @@ export const workspaceNavigation: WorkspaceNavItem[] = [
       onWorkbench(pathname) && new URLSearchParams(search).get('view') === 'all',
   },
   {
+    id: 'my-time',
+    label: '我的工时',
+    icon: Clock3,
+    to: paths.myTime,
+    active: (pathname) => /\/my-time\/?$/.test(pathname),
+  },
+  {
     id: 'projects',
     label: projectsRoute.title,
     icon: projectsRoute.icon,
@@ -52,7 +59,7 @@ export const projectTabs = [
   { id: 'iterations', label: '迭代', path: 'iterations' },
   { id: 'risks', label: '风险', path: null },
   { id: 'reports', label: '周报', path: null },
-  { id: 'time', label: '工时', path: null },
+  { id: 'time', label: '工时', path: 'time' },
   { id: 'settings', label: '设置', path: 'settings' },
 ] as const;
 export function projectTabPath(tenantId: string, projectId: string, path: string): string {

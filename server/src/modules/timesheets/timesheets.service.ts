@@ -91,6 +91,24 @@ export class TimesheetsService {
       throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION, 'Start cannot follow end.');
     return { gte: from, lte: to };
   }
+  async policy(actor: Actor, tenantId: string, projectId?: string) {
+    return this.db.$transaction(async (tx) => {
+      const scope = projectId
+        ? await this.access.project(actor, tenantId, projectId, { tx })
+        : null;
+      if (!scope) await this.access.tenant(actor, tenantId, { tx, protect: false });
+      const settings = await this.settings(tx, tenantId, false);
+      return {
+        today: todayIn(settings.timezone),
+        timezone: settings.timezone,
+        stepHours: settings.step.toFixed(2),
+        dailyMaxHours: settings.maximum.toFixed(2),
+        editWindowDays: settings.window,
+        canManage: scope !== null && this.manager(actor, scope),
+        projectArchived: scope?.project.status === 'archived',
+      };
+    });
+  }
   private owner(
     actor: Actor,
     scope: ProjectContext,
@@ -499,7 +517,7 @@ export class TimesheetsService {
         tenantId,
         projectId,
         workDate: this.range(input.startDate, input.endDate),
-        ...(input.taskId ? { taskId: input.taskId } : {}),
+        ...(input.nonTask ? { taskId: null } : input.taskId ? { taskId: input.taskId } : {}),
         ...(!manager || input.userId ? { userId: input.userId ?? actor.userId } : {}),
       };
       const signature = requestHash({
@@ -779,6 +797,17 @@ export class TimesheetsService {
               )}) GROUP BY e.project_id,e.task_id,e.work_date`,
             )
         : [];
+      const projectLabels = await tx.projects.findMany({
+        where: { tenantId, id: { in: groups.map((group) => group.projectId) } },
+        select: { id: true, name: true, status: true },
+      });
+      const taskLabels = await tx.tasks.findMany({
+        where: {
+          tenantId,
+          id: { in: groups.flatMap((group) => (group.taskId ? [group.taskId] : [])) },
+        },
+        select: { id: true, title: true, code: true },
+      });
       return {
         dateRange: { startDate: input.startDate, endDate: input.endDate },
         timezone: settings.timezone,
@@ -789,7 +818,14 @@ export class TimesheetsService {
               hoursByDate[day(cell.date)] = cell.amount.toFixed(2);
           return {
             projectId: group.projectId,
+            projectName:
+              projectLabels.find((project) => project.id === group.projectId)?.name ?? '项目',
+            projectArchived:
+              projectLabels.find((project) => project.id === group.projectId)?.status ===
+              'archived',
             taskId: group.taskId,
+            taskTitle: taskLabels.find((task) => task.id === group.taskId)?.title ?? null,
+            taskCode: taskLabels.find((task) => task.id === group.taskId)?.code ?? null,
             hoursByDate,
             totalHours: group.total.toFixed(2),
           };

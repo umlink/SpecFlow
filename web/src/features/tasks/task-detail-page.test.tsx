@@ -20,6 +20,7 @@ import {
 } from '@/features/requirements/requirement-fixtures.test-support';
 import { project as projectShape } from '@/features/projects/project-fixtures.test-support';
 
+vi.mock('@/features/timesheets', () => ({ TaskTimeCard: () => null }));
 vi.mock('./api');
 vi.mock('@/features/work-items/api');
 vi.mock('@/features/projects', async (importOriginal) => {

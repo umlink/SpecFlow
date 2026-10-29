@@ -1,3 +1,4 @@
+import { TaskTimeCard } from '@/features/timesheets';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
@@ -434,6 +435,7 @@ export function TaskDetailPage() {
               )}
             </CardContent>
           </Card>
+          <TaskTimeCard tenantId={tenantId} projectId={projectId} taskId={taskId} />
           <DocumentCommentsCard
             tenantId={tenantId}
             projectId={projectId}

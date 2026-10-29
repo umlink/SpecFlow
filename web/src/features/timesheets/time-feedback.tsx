@@ -1,0 +1,25 @@
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api/client';
+export function TimeLoading() {
+  return (
+    <div role="status" aria-label="正在加载工时" className="flex flex-col gap-3">
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-32 w-full" />
+    </div>
+  );
+}
+export function TimeError({ error, retry }: { error: unknown; retry: () => void }) {
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>工时内容暂不可用</AlertTitle>
+      <AlertDescription>
+        <p>{error instanceof ApiError ? error.message : '请检查网络或当前访问资格后重试。'}</p>
+        <Button variant="outline" size="sm" onClick={retry}>
+          重新加载
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}

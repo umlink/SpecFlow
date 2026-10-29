@@ -29,12 +29,28 @@ export const entryDeleteSchema = z.strictObject({
   version: z.coerce.number().int().nonnegative().max(4294967295),
 });
 const rangeFields = { startDate: date, endDate: date };
-export const entriesQuerySchema = z.strictObject({
-  ...rangeFields,
-  userId: z.uuid().optional(),
-  taskId: z.uuid().optional(),
-  cursor: z.string().max(2000).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+export const entriesQuerySchema = z
+  .strictObject({
+    ...rangeFields,
+    userId: z.uuid().optional(),
+    taskId: z.uuid().optional(),
+    nonTask: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional(),
+    cursor: z.string().max(2000).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .refine((value) => !(value.taskId && value.nonTask), 'Choose taskId or nonTask');
+export const timePolicyQuerySchema = z.strictObject({ projectId: z.uuid().optional() });
+export const timePolicySchema = z.strictObject({
+  today: date,
+  timezone: z.string(),
+  stepHours: decimal,
+  dailyMaxHours: decimal,
+  editWindowDays: z.number().int().positive(),
+  canManage: z.boolean(),
+  projectArchived: z.boolean(),
 });
 export const summaryQuerySchema = z.strictObject({
   ...rangeFields,
@@ -122,7 +138,11 @@ export const myTimeResponseSchema = z.strictObject({
   rows: z.array(
     z.strictObject({
       projectId: z.uuid(),
+      projectName: z.string(),
+      projectArchived: z.boolean(),
       taskId: z.uuid().nullable(),
+      taskTitle: z.string().nullable(),
+      taskCode: z.string().nullable(),
       hoursByDate: z.record(z.string(), z.string()),
       totalHours: z.string(),
     }),

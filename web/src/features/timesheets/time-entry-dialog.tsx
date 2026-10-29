@@ -1,0 +1,297 @@
+import { TimeTaskPicker } from './time-task-picker';
+import { useEffect, useRef, useState } from 'react';
+import { useBeforeUnload, useBlocker } from 'react-router';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Plus } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Spinner } from '@/components/ui/spinner';
+import { ApiError } from '@/lib/api/client';
+import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
+import { createTimeEntry, updateTimeEntry } from './api';
+import { entryFormSchema } from './calendar';
+import type { EntryFormValues } from './calendar';
+import { invalidateTime } from './queries';
+import type { TimeEntry, TimePolicy } from './schemas';
+
+function EntryNavigationGuard({
+  dirty,
+  busy,
+  uncertain,
+}: {
+  dirty: boolean;
+  busy: boolean;
+  uncertain: boolean;
+}) {
+  const blocker = useBlocker(dirty || busy || uncertain);
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (busy) {
+      blocker.reset();
+      return;
+    }
+    if (
+      window.confirm(
+        uncertain
+          ? '结果尚未确定。离开后请先刷新记录确认结果，避免重复录入。'
+          : '放弃尚未保存的工时内容？',
+      )
+    ) {
+      blocker.proceed();
+    } else {
+      blocker.reset();
+    }
+  }, [blocker, busy, uncertain]);
+  useBeforeUnload((event) => {
+    if (dirty || busy || uncertain) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+  return null;
+}
+
+export function TimeEntryDialog({
+  tenantId,
+  projectId,
+  policy,
+  entry,
+  fixedTask,
+  date,
+  disabled = false,
+  recordUserId,
+}: {
+  tenantId: string;
+  projectId: string;
+  policy: TimePolicy;
+  entry?: TimeEntry;
+  fixedTask?: string | null;
+  date?: string;
+  disabled?: boolean;
+  recordUserId?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [unknown, setUnknown] = useState(false);
+  const queryClient = useQueryClient();
+  const requestKey = useRef<string | null>(null);
+  const busy = useRef(false);
+  const form = useForm<EntryFormValues>({
+    resolver: zodResolver(entryFormSchema(policy)),
+    defaultValues: {
+      taskId: entry?.taskId ?? fixedTask ?? 'none',
+      workDate: entry?.workDate ?? date ?? policy.today,
+      hours: entry?.hours ?? '',
+      note: entry?.note ?? '',
+    },
+  });
+  const taskId = useWatch({ control: form.control, name: 'taskId' });
+  const mutation = useMutation({
+    mutationFn: async (values: EntryFormValues) => {
+      const key = (requestKey.current ??= crypto.randomUUID());
+      const body = {
+        taskId: values.taskId === 'none' ? null : values.taskId,
+        workDate: values.workDate,
+        hours: values.hours,
+        note: values.note.trim() || null,
+        ...(recordUserId ? { userId: recordUserId } : {}),
+      };
+      return entry
+        ? updateTimeEntry(
+            tenantId,
+            projectId,
+            entry.id,
+            { ...body, userId: entry.user.id, version: entry.version },
+            key,
+          )
+        : createTimeEntry(tenantId, projectId, body, key);
+    },
+  });
+  async function submit(values: EntryFormValues): Promise<void> {
+    if (busy.current) return;
+    busy.current = true;
+    form.clearErrors('root');
+    try {
+      await mutation.mutateAsync(values);
+      requestKey.current = null;
+      setUnknown(false);
+      setOpen(false);
+      form.reset();
+      await invalidateTime(queryClient, tenantId, projectId);
+    } catch (error) {
+      const uncertain =
+        !(error instanceof ApiError) || error.code === clientErrorCodes.NETWORK_ERROR;
+      setUnknown(uncertain);
+      if (!uncertain) requestKey.current = null;
+      const conflict =
+        error instanceof ApiError && error.code === serverErrorCodes.VERSION_CONFLICT;
+      form.setError('root', {
+        message: conflict
+          ? '记录已被更新，当前输入已保留。请先复制输入，关闭后刷新记录再编辑。'
+          : error instanceof ApiError
+            ? error.message
+            : '网络结果尚未确定，请用相同内容重试。',
+      });
+    } finally {
+      busy.current = false;
+    }
+  }
+  function changeOpen(next: boolean): void {
+    if (busy.current) return;
+    if (
+      !next &&
+      (unknown || form.formState.isDirty) &&
+      !window.confirm(
+        unknown
+          ? '结果尚未确定。关闭后请先刷新记录确认结果，避免重复录入。'
+          : '放弃尚未保存的工时内容？',
+      )
+    )
+      return;
+    setOpen(next);
+    if (!next) {
+      form.reset();
+      requestKey.current = null;
+      setUnknown(false);
+      mutation.reset();
+    }
+  }
+  const { errors } = form.formState;
+  const locked = mutation.isPending || unknown;
+  return (
+    <Dialog open={open} onOpenChange={changeOpen}>
+      {open && (
+        <EntryNavigationGuard
+          dirty={form.formState.isDirty}
+          busy={mutation.isPending}
+          uncertain={unknown}
+        />
+      )}
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            size="sm"
+            variant={entry ? 'outline' : 'default'}
+            disabled={disabled || policy.projectArchived}
+          >
+            {!entry && <Plus data-icon="inline-start" />}
+            {entry ? '编辑' : '记录工时'}
+          </Button>
+        }
+      />
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{entry ? '编辑工时记录' : '记录实际投入'}</DialogTitle>
+          <DialogDescription>
+            时区 {policy.timezone}；每次保存一条记录，不覆盖当日合计。
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-5"
+          noValidate
+          onSubmit={(event) => {
+            void form.handleSubmit(submit)(event);
+          }}
+        >
+          <FieldGroup>
+            {fixedTask === undefined && (
+              <TimeTaskPicker
+                tenantId={tenantId}
+                projectId={projectId}
+                value={taskId}
+                onChange={(value) => form.setValue('taskId', value, { shouldDirty: true })}
+                disabled={locked}
+                enabled={open}
+              />
+            )}
+            {fixedTask !== undefined && (
+              <p className="text-sm text-muted-foreground">
+                {fixedTask ? '记录到当前任务' : '记录为非任务工时'}
+              </p>
+            )}
+            <Field data-invalid={Boolean(errors.workDate)}>
+              <FieldLabel htmlFor="time-date">工作日期</FieldLabel>
+              <Input
+                id="time-date"
+                type="date"
+                max={policy.today}
+                disabled={mutation.isPending}
+                readOnly={unknown}
+                aria-invalid={Boolean(errors.workDate)}
+                {...form.register('workDate')}
+              />
+              <FieldError>{errors.workDate?.message}</FieldError>
+            </Field>
+            <Field data-invalid={Boolean(errors.hours)}>
+              <FieldLabel htmlFor="time-hours">实际工时（小时）</FieldLabel>
+              <Input
+                id="time-hours"
+                inputMode="decimal"
+                placeholder={policy.stepHours}
+                disabled={mutation.isPending}
+                readOnly={unknown}
+                aria-invalid={Boolean(errors.hours)}
+                {...form.register('hours')}
+              />
+              <FieldDescription>
+                步长 {policy.stepHours}h；跨项目每日合计上限 {policy.dailyMaxHours}h，由服务端检查。
+                {!policy.canManage && `可维护最近${policy.editWindowDays}个自然日。`}
+              </FieldDescription>
+              <FieldError>{errors.hours?.message}</FieldError>
+            </Field>
+            <Field data-invalid={Boolean(errors.note)}>
+              <FieldLabel htmlFor="time-note">投入说明</FieldLabel>
+              <Textarea
+                id="time-note"
+                rows={3}
+                maxLength={500}
+                disabled={mutation.isPending}
+                readOnly={unknown}
+                aria-invalid={Boolean(errors.note)}
+                {...form.register('note')}
+              />
+              <FieldError>{errors.note?.message}</FieldError>
+            </Field>
+          </FieldGroup>
+          {errors.root?.message && (
+            <Alert variant="destructive">
+              <AlertTitle>保存未完成</AlertTitle>
+              <AlertDescription>
+                {errors.root.message}
+                {unknown && <p>内容已锁定；重试会使用原请求标识。</p>}
+              </AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => changeOpen(false)}
+            >
+              取消
+            </Button>
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending && <Spinner data-icon="inline-start" />}
+              {unknown ? '用原请求重试' : '保存工时'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -13,6 +13,7 @@ import {
   entriesListSchema,
   summaryResponseSchema,
   myTimeResponseSchema,
+  timePolicySchema,
 } from '../src/modules/timesheets/dto/timesheets.dto.js';
 import { taskHoursInRange } from '../src/modules/timesheets/timesheet-queries.js';
 import { newId } from '../src/common/utils/id.js';
@@ -242,6 +243,63 @@ afterAll(async () => {
   await db.$disconnect();
 });
 describe('timesheets real Fastify/MySQL', () => {
+  it('exposes only time policy to members and rechecks project access and archive state', async () => {
+    const policy = (userId: string, projectId = p1) =>
+      app.inject({
+        method: 'GET',
+        url: `/api/tenants/${tenantId}/my-time/policy?projectId=${projectId}`,
+        headers: { authorization: 'Bearer ' + tokens.get(userId) },
+      });
+    const memberResponse = await policy(member);
+    expect(memberResponse.statusCode).toBe(200);
+    expect(timePolicySchema.parse(memberResponse.json<unknown>())).toMatchObject({
+      stepHours: '0.50',
+      dailyMaxHours: '24.00',
+      canManage: false,
+      projectArchived: false,
+    });
+    expect(memberResponse.body).not.toContain('aiMonthlyQuota');
+    expect(timePolicySchema.parse((await policy(owner)).json<unknown>()).canManage).toBe(true);
+    expect((await policy(outsider)).statusCode).toBeGreaterThanOrEqual(400);
+    await db.projects.update({ where: { id: p1 }, data: { status: 'archived' } });
+    expect(timePolicySchema.parse((await policy(member)).json<unknown>()).projectArchived).toBe(
+      true,
+    );
+    await db.projectMembers.updateMany({
+      where: { projectId: p1, userId: member },
+      data: { status: 'removed' },
+    });
+    expect((await policy(member)).statusCode).toBe(404);
+  });
+
+  it('filters non-task cells without exposing task entries and labels authorized weekly rows', async () => {
+    await create(member, p1, { taskId: task, hours: '1.00' });
+    const nonTask = await create(member, p1, { taskId: null, hours: '0.50' });
+    const response = await request('GET', member, p1, '/time-entries?' + range() + '&nonTask=true');
+    expect(response.statusCode).toBe(200);
+    expect(
+      entriesListSchema.parse(response.json<unknown>()).items.map((entry) => entry.id),
+    ).toEqual([nonTask.id]);
+    expect(
+      (
+        await request(
+          'GET',
+          member,
+          p1,
+          '/time-entries?' + range() + '&nonTask=true&taskId=' + task,
+        )
+      ).statusCode,
+    ).toBe(400);
+    const week = await app.inject({
+      method: 'GET',
+      url: `/api/tenants/${tenantId}/my-time?${range()}`,
+      headers: { authorization: 'Bearer ' + tokens.get(member) },
+    });
+    const rows = myTimeResponseSchema.parse(week.json<unknown>()).rows;
+    expect(rows.every((row) => row.projectName.length > 0)).toBe(true);
+    expect(rows.find((row) => row.taskId === task)?.taskCode).toBeTruthy();
+    expect(rows.find((row) => row.taskId === null)?.taskTitle).toBeNull();
+  });
   it('creates exact entries, replays creates/deletes, validates version and maintains move totals', async () => {
     const key = newId(),
       body = { hours: '1.50', taskId: task };

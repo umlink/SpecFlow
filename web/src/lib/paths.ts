@@ -5,6 +5,7 @@ export const paths = {
   login: '/login',
   organizations: '/organizations',
   workbench: (tenantId: string) => organization(tenantId) + '/workbench',
+  myTime: (tenantId: string) => organization(tenantId) + '/my-time',
   projects: (tenantId: string) => organization(tenantId) + '/projects',
   project: (tenantId: string, projectId: string) =>
     organization(tenantId) + '/projects/' + encodeURIComponent(projectId),

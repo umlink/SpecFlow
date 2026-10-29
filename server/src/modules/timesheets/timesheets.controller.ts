@@ -29,6 +29,8 @@ import {
   entriesListSchema,
   summaryResponseSchema,
   myTimeResponseSchema,
+  timePolicyQuerySchema,
+  timePolicySchema,
 } from './dto/timesheets.dto.js';
 const uuid = new ParseUUIDPipe({ version: '7' });
 const idem = {
@@ -117,6 +119,17 @@ export class TimesheetsController {
 @Controller('tenants/:tenantId/my-time')
 export class MyTimeController {
   constructor(private readonly timesheets: TimesheetsService) {}
+  @Get('policy')
+  @ApiOperation({ operationId: 'getTimePolicy' })
+  @ApiResponse({ status: 200, standardSchema: timePolicySchema })
+  @SerializeOptions({ schema: timePolicySchema })
+  policy(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', uuid) tenantId: string,
+    @Query({ schema: timePolicyQuerySchema }) query: z.infer<typeof timePolicyQuerySchema>,
+  ) {
+    return this.timesheets.policy(actor, tenantId, query.projectId);
+  }
   @Get()
   @ApiOperation({
     operationId: 'getMyTime',

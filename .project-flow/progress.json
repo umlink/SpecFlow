@@ -173,7 +173,8 @@
         "changes/backend-delivery.md",
         "changes/frontend-login-workbench.md",
         "evidence/backend-final-validation.json",
-        "evidence/frontend-login-workbench-validation.json"
+        "evidence/frontend-login-workbench-validation.json",
+        "changes/frontend-timesheets.md"
       ],
       "completionScope": "Backend interfaces and frontend login/organization/workbench slice implemented and verified; remaining frontend and production/performance acceptance incomplete."
     },
@@ -182,7 +183,8 @@
       "inputs": {},
       "evidence": [
         "evidence/backend-final-validation.json",
-        "evidence/frontend-login-workbench-validation.json"
+        "evidence/frontend-login-workbench-validation.json",
+        "changes/frontend-timesheets.md"
       ]
     }
   },
@@ -732,6 +734,63 @@
         "evidence/frontend-login-workbench-validation.json"
       ],
       "completionScope": "This slice only; other frontend pages and formal virtualized task table/board remain pending."
+    },
+    {
+      "id": "FE-02",
+      "title": "项目列表与概览",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-projects.md"
+      ],
+      "completionScope": "Implemented frontend slice; verification limits remain in the associated change record."
+    },
+    {
+      "id": "FE-03",
+      "title": "项目设置",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-project-settings.md"
+      ],
+      "completionScope": "Implemented frontend slice; verification limits remain in the associated change record."
+    },
+    {
+      "id": "FE-04",
+      "title": "需求列表与详情",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-requirements.md"
+      ],
+      "completionScope": "Implemented frontend slice; verification limits remain in the associated change record."
+    },
+    {
+      "id": "FE-05",
+      "title": "任务列表与详情",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-tasks.md"
+      ],
+      "completionScope": "Implemented frontend slice; verification limits remain in the associated change record."
+    },
+    {
+      "id": "FE-06",
+      "title": "迭代列表与详情",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-iterations.md"
+      ],
+      "completionScope": "Implemented frontend slice; verification limits remain in the associated change record. FE-06 browser E2E remains deferred."
+    },
+    {
+      "id": "FE-07",
+      "title": "工时录入、个人周视图与项目汇总",
+      "status": "completed",
+      "requirements": [
+        "REQ-017"
+      ],
+      "evidence": [
+        "changes/frontend-timesheets.md"
+      ],
+      "completionScope": "Time-entry, personal week and project summary slice implemented. Unit/component and real MySQL checks passed; browser E2E deferred by user. CSV export, independent settings UI and browser/visual acceptance remain pending."
     }
   ],
   "budget": {
@@ -904,14 +963,14 @@
     "productionMySQL84Verified": false
   },
   "backendImplementation": {
-    "operations": 128,
+    "operations": 129,
     "scope": "v1 backend interfaces; frontend pages deferred",
     "status": "interfaces_implemented_and_backend_verified",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
     "productionMysql84Verified": false,
-    "paths": 102,
+    "paths": 103,
     "initialFinalFullSuite": {
       "passed": 238,
       "failed": 0,
@@ -931,31 +990,54 @@
     "verifiedAt": "2026-10-28T17:07:53.365498+00:00"
   },
   "frontendImplementation": {
-    "status": "first_vertical_slice_verified",
-    "verifiedAt": "2026-10-28T23:52:20.261561+00:00",
+    "status": "business_slices_implemented_with_verification_limits",
+    "verifiedAt": "2026-10-29T10:36:52.518481+00:00",
     "scope": [
       "login",
       "organization-selection",
       "personal-workbench",
       "bounded-my-task-pagination",
-      "readonly-work-item-panel"
+      "readonly-work-item-panel",
+      "projects",
+      "project-settings",
+      "requirements",
+      "tasks",
+      "iterations",
+      "timesheet-entry",
+      "my-time-week",
+      "project-time-summary"
     ],
     "routeEntry": "../web/src/app/router.tsx",
-    "unitTestsPassed": 20,
-    "mockBrowserTestsPassed": 7,
-    "realBrowserScenariosPassed": 6,
-    "viewports": [
-      1440,
-      1280,
-      1024
-    ],
-    "fixtureCleanupAllZero": true,
-    "validation": "evidence/frontend-login-workbench-validation.json",
+    "unitTestsPassed": 87,
+    "validation": "changes/frontend-timesheets.md",
     "remaining": [
       "registration/invitations/password-change-and-recovery-forms",
-      "formal-project-and-task-pages/virtual-table-and-board",
-      "other-business-pages",
+      "task-board",
+      "risk/report/notification/search/organization-settings-pages",
+      "time CSV export and independent time-settings UI",
+      "browser/real API verification for later slices; E2E deferred this turn",
       "cross-browser-and-production-load-acceptance"
-    ]
+    ],
+    "initialBrowserValidation": {
+      "mockBrowserTestsPassed": 7,
+      "realBrowserScenariosPassed": 6,
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ],
+      "fixtureCleanupAllZero": true,
+      "verifiedAt": "2026-10-28T23:52:20.261561+00:00",
+      "validation": "evidence/frontend-login-workbench-validation.json"
+    },
+    "latestSliceValidation": {
+      "scope": "FE-07",
+      "unitComponentTestsPassed": 87,
+      "timesheetIntegrationTestsPassed": 15,
+      "browserE2ERun": false,
+      "visualAcceptanceComplete": false,
+      "globalFormatCheckPassed": false,
+      "changedFileFormatCheckPassed": true
+    }
   }
 }

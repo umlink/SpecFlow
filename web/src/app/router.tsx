@@ -35,6 +35,12 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/organizations/:tenantId/my-time',
+                lazy: async () => ({
+                  Component: (await import('@/features/timesheets/my-time-page')).MyTimePage,
+                }),
+              },
+              {
                 path: projectsRoute.path,
                 handle: projectsRoute,
                 lazy: async () => ({
@@ -54,6 +60,13 @@ export const router = createBrowserRouter([
                     lazy: async () => ({
                       Component: (await import('@/features/projects/project-overview-page'))
                         .ProjectOverviewPage,
+                    }),
+                  },
+                  {
+                    path: 'time',
+                    lazy: async () => ({
+                      Component: (await import('@/features/timesheets/project-time-page'))
+                        .ProjectTimePage,
                     }),
                   },
                   {
@@ -100,8 +113,7 @@ export const router = createBrowserRouter([
                   {
                     path: 'tasks/:taskId',
                     lazy: async () => ({
-                      Component: (await import('@/features/tasks/task-detail-page'))
-                        .TaskDetailPage,
+                      Component: (await import('@/features/tasks/task-detail-page')).TaskDetailPage,
                     }),
                   },
                 ],

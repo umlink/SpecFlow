@@ -40,7 +40,7 @@ pnpm test:e2e
 
 ## API与认证
 
-`web/openapi.json` 与服务端生成快照同步，`schema.d.ts` 由命令生成，不手写。当前快照覆盖128个后端操作；成功响应统一为 `{code:0,data,message,success,requestId}`，由 `src/lib/api/client.ts` 的 `expectApi` 集中解包，错误由 `apiError` 解析同一外壳并保留真实 HTTP 状态。
+`web/openapi.json` 与服务端生成快照同步，`schema.d.ts` 由命令生成，不手写。当前快照覆盖129个后端操作；成功响应统一为 `{code:0,data,message,success,requestId}`，由 `src/lib/api/client.ts` 的 `expectApi` 集中解包，错误由 `apiError` 解析同一外壳并保留真实 HTTP 状态。
 
 ```sh
 pnpm --dir ../server openapi:export
@@ -52,3 +52,5 @@ pnpm api:check
 access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认证写串行，广播只含退出/凭据变化。401的可重放读取最多刷新/重放一次；写操作不盲重试。403取消旧范围请求、清受限数据并显示权限错误，不退出全局账号。
 
 注册/邀请接受、账号改密与恢复表单、正式任务看板/虚拟列表等页面尚未实现；只读详情的描述暂按纯文本显示，不执行HTML。开发规范见 [docs/development.md](docs/development.md)。
+
+工时入口：`/organizations/:tenantId/my-time`、项目“工时”页签及任务详情。支持逐条维护、周格、区间投入与累计偏差；本轮按用户要求未执行 E2E/浏览器联调，见[工时记录](../.project-flow/changes/frontend-timesheets.md)。

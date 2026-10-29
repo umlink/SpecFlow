@@ -10,14 +10,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import { useSession } from '@/lib/auth/session';
-import {
-  createRequirementComment,
-  deleteRequirementComment,
-  listRequirementComments as listCommentsWithKey,
-} from './api';
-import { requirementKeys } from './queries';
-import { MarkdownPreview } from './markdown-preview';
-import type { RequirementComment } from './schemas';
+import { MarkdownPreview } from '@/features/requirements/markdown-preview';
+import { createComment, deleteComment } from './api';
+import { documentCommentsQuery, documentKeys } from './queries';
+import type { DocumentType } from './schemas';
 
 function failureMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
@@ -27,43 +23,34 @@ function failureMessage(error: unknown, fallback: string): string {
   }
   return fallback;
 }
-export function RequirementCommentsCard({
+export function DocumentCommentsCard({
   tenantId,
   projectId,
-  requirementId,
+  documentType,
+  documentId,
 }: {
   tenantId: string;
   projectId: string;
-  requirementId: string;
+  documentType: DocumentType;
+  documentId: string;
 }) {
   const session = useSession();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const idempotency = useRef<string | null>(null);
-  const query = useInfiniteQuery({
-    queryKey: requirementKeys.comments(tenantId, projectId, requirementId),
-    queryFn: ({ signal, pageParam }) =>
-      listCommentsWithKey(tenantId, projectId, requirementId, pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.pageInfo.nextCursor,
-    staleTime: 15000,
-  });
+  const query = useInfiniteQuery(
+    documentCommentsQuery(tenantId, projectId, documentType, documentId),
+  );
   const create = useMutation({
     mutationFn: (bodyMd: string) => {
       const key = (idempotency.current ??= crypto.randomUUID());
-      return createRequirementComment(tenantId, projectId, requirementId, bodyMd, key);
+      return createComment(tenantId, projectId, documentType, documentId, bodyMd, key);
     },
   });
   const remove = useMutation({
-    mutationFn: (comment: RequirementComment) =>
-      deleteRequirementComment(
-        tenantId,
-        projectId,
-        comment.id,
-        comment.version,
-        crypto.randomUUID(),
-      ),
+    mutationFn: (comment: { id: string; version: number }) =>
+      deleteComment(tenantId, projectId, comment.id, comment.version, crypto.randomUUID()),
   });
   async function submit(): Promise<void> {
     const bodyMd = draft.trim();
@@ -74,7 +61,7 @@ export function RequirementCommentsCard({
       idempotency.current = null;
       setDraft('');
       await queryClient.invalidateQueries({
-        queryKey: requirementKeys.comments(tenantId, projectId, requirementId),
+        queryKey: documentKeys.comments(tenantId, projectId, documentType, documentId),
       });
     } catch (cause) {
       if (!(cause instanceof ApiError) || cause.code !== clientErrorCodes.NETWORK_ERROR)
@@ -82,12 +69,12 @@ export function RequirementCommentsCard({
       setError(failureMessage(cause, '评论未发布，请重试。'));
     }
   }
-  async function onDelete(comment: RequirementComment): Promise<void> {
+  async function onDelete(comment: { id: string; version: number }): Promise<void> {
     setError(null);
     try {
       await remove.mutateAsync(comment);
       await queryClient.invalidateQueries({
-        queryKey: requirementKeys.comments(tenantId, projectId, requirementId),
+        queryKey: documentKeys.comments(tenantId, projectId, documentType, documentId),
       });
     } catch (cause) {
       setError(failureMessage(cause, '删除评论未完成，请重试。'));
@@ -157,7 +144,7 @@ export function RequirementCommentsCard({
                         size="sm"
                         aria-label={`删除 ${comment.author.displayName} 的评论`}
                         disabled={remove.isPending}
-                        onClick={() => void onDelete(comment)}
+                        onClick={() => void onDelete({ id: comment.id, version: comment.version })}
                       >
                         <Trash2 />
                         删除

@@ -1,10 +1,6 @@
 import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
 import {
-  attachmentListSchema,
-  attachmentSchema,
-  commentListSchema,
-  commentSchema,
   iterationListSchema,
   requirementDetailSchema,
   requirementHistorySchema,
@@ -277,124 +273,6 @@ export function listRequirementHistory(
       }),
     requirementHistorySchema,
   );
-}
-export function listRequirementComments(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  cursor: string | null,
-  signal: AbortSignal,
-) {
-  return readApi(
-    () =>
-      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/comments', {
-        params: {
-          path: { tenantId, projectId },
-          query: {
-            documentType: 'requirement',
-            documentId: requirementId,
-            limit: 20,
-            ...(cursor ? { cursor } : {}),
-          },
-        },
-        signal,
-      }),
-    commentListSchema,
-  );
-}
-export function createRequirementComment(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  bodyMd: string,
-  idempotencyKey: string,
-) {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/comments', {
-        params: { path: { tenantId, projectId }, header: idempotencyHeaders(idempotencyKey) },
-        body: {
-          documentType: 'requirement',
-          documentId: requirementId,
-          bodyMd,
-          mentions: [],
-          attachments: { mountIds: [] },
-        },
-      }),
-    commentSchema,
-  );
-}
-export async function deleteRequirementComment(
-  tenantId: string,
-  projectId: string,
-  commentId: string,
-  version: number,
-  idempotencyKey: string,
-): Promise<void> {
-  const result = await apiClient.DELETE(
-    '/api/tenants/{tenantId}/projects/{projectId}/comments/{id}',
-    {
-      params: {
-        path: { tenantId, projectId, id: commentId },
-        query: { version },
-        header: idempotencyHeaders(idempotencyKey),
-      },
-    },
-  );
-  expectNoContent(result);
-}
-export function listRequirementAttachments(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  signal: AbortSignal,
-) {
-  return readApi(
-    () =>
-      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/attachments', {
-        params: {
-          path: { tenantId, projectId },
-          query: { documentType: 'requirement', documentId: requirementId },
-        },
-        signal,
-      }),
-    attachmentListSchema,
-  );
-}
-export async function uploadRequirementAttachment(tenantId: string, projectId: string, file: File) {
-  const formData = new FormData();
-  // The generated type encodes the multipart part as a string field; the browser
-  // contract is a single `file` part with the raw File object.
-  formData.append('file', file);
-  const result = await apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/attachments', {
-    params: { path: { tenantId, projectId } },
-    body: formData as never,
-  });
-  return expectApi(result, attachmentSchema);
-}
-export async function fetchRequirementAttachment(
-  tenantId: string,
-  projectId: string,
-  attachmentId: string,
-  signal: AbortSignal,
-): Promise<Blob> {
-  const result = await apiClient.GET(
-    '/api/tenants/{tenantId}/projects/{projectId}/attachments/{id}/content',
-    { params: { path: { tenantId, projectId, id: attachmentId } }, signal },
-  );
-  if (!result.response.ok) throw apiError(result.response.status, result.error);
-  return result.response.blob();
-}
-export async function deleteRequirementAttachment(
-  tenantId: string,
-  projectId: string,
-  attachmentId: string,
-): Promise<void> {
-  const result = await apiClient.DELETE(
-    '/api/tenants/{tenantId}/projects/{projectId}/attachments/{id}',
-    { params: { path: { tenantId, projectId, id: attachmentId } } },
-  );
-  expectNoContent(result);
 }
 export function listProjectIterations(tenantId: string, projectId: string, signal: AbortSignal) {
   return readApi(

@@ -48,7 +48,7 @@ export const workspaceNavigation: WorkspaceNavItem[] = [
 export const projectTabs = [
   { id: 'overview', label: '概览', path: 'overview' },
   { id: 'requirements', label: '需求', path: 'requirements' },
-  { id: 'tasks', label: '任务', path: null },
+  { id: 'tasks', label: '任务', path: 'tasks' },
   { id: 'iterations', label: '迭代', path: null },
   { id: 'risks', label: '风险', path: null },
   { id: 'reports', label: '周报', path: null },

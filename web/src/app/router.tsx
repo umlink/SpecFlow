@@ -77,6 +77,19 @@ export const router = createBrowserRouter([
                         .RequirementDetailPage,
                     }),
                   },
+                  {
+                    path: 'tasks',
+                    lazy: async () => ({
+                      Component: (await import('@/features/tasks/task-list-page')).TaskListPage,
+                    }),
+                  },
+                  {
+                    path: 'tasks/:taskId',
+                    lazy: async () => ({
+                      Component: (await import('@/features/tasks/task-detail-page'))
+                        .TaskDetailPage,
+                    }),
+                  },
                 ],
               },
             ],

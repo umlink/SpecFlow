@@ -108,6 +108,20 @@
   html {
     @apply font-sans;
   }
+  /* Tailwind v4 preflight leaves buttons on the default cursor. Keep every
+     shadcn primitive and native button affordance consistent in one place. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  input[type='button']:not(:disabled),
+  input[type='submit']:not(:disabled),
+  input[type='reset']:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role='button'][aria-disabled='true'],
+  input:disabled {
+    cursor: not-allowed;
+  }
 }
 
 .dark {

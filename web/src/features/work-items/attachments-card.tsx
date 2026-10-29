@@ -8,49 +8,52 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
-import {
-  attachRequirementFiles,
-  deleteRequirementAttachment,
-  fetchRequirementAttachment,
-  listRequirementAttachments as listAttachments,
-  uploadRequirementAttachment,
-} from './api';
-import { requirementKeys } from './queries';
-import type { RequirementDetail } from './schemas';
+import { deleteAttachment, fetchAttachmentContent, uploadAttachment } from './api';
+import { documentAttachmentsQuery, documentKeys } from './queries';
+import type { DocumentType } from './schemas';
 
 function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${bytes} B`;
 }
-export function RequirementAttachmentsCard({
+/**
+ * Attachments live on requirement/task documents; mounting is delegated to the
+ * owning feature through `onAttach`, which submits the full mount set with the
+ * document's optimistic-lock version.
+ */
+export function DocumentAttachmentsCard({
   tenantId,
   projectId,
-  requirement,
+  documentType,
+  documentId,
+  entityLabel,
+  disabled,
+  onAttach,
 }: {
   tenantId: string;
   projectId: string;
-  requirement: RequirementDetail;
+  documentType: DocumentType;
+  documentId: string;
+  entityLabel: string;
+  disabled?: boolean;
+  onAttach: (mountIds: string[]) => Promise<unknown>;
 }) {
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const query = useQuery({
-    queryKey: requirementKeys.attachments(tenantId, projectId, requirement.id),
-    queryFn: ({ signal }) => listAttachments(tenantId, projectId, requirement.id, signal),
-    staleTime: 15000,
-  });
+  const query = useQuery(documentAttachmentsQuery(tenantId, projectId, documentType, documentId));
   const upload = useMutation({
-    mutationFn: (file: File) => uploadRequirementAttachment(tenantId, projectId, file),
+    mutationFn: (file: File) => uploadAttachment(tenantId, projectId, file),
   });
   const download = useMutation({
     mutationFn: (input: { id: string; name: string }) =>
-      fetchRequirementAttachment(tenantId, projectId, input.id, new AbortController().signal).then(
+      fetchAttachmentContent(tenantId, projectId, input.id, new AbortController().signal).then(
         (blob) => ({ blob, name: input.name }),
       ),
   });
   const remove = useMutation({
-    mutationFn: (id: string) => deleteRequirementAttachment(tenantId, projectId, id),
+    mutationFn: (id: string) => deleteAttachment(tenantId, projectId, id),
   });
   async function onPick(files: FileList | null): Promise<void> {
     const file = files?.[0];
@@ -62,18 +65,9 @@ export function RequirementAttachmentsCard({
       const existing = (query.data?.items ?? [])
         .filter((item) => item.referenceType === 'mount')
         .map((item) => item.id);
-      await attachRequirementFiles(
-        tenantId,
-        projectId,
-        requirement.id,
-        [...existing, attachment.id],
-        requirement.version,
-      );
+      await onAttach([...existing, attachment.id]);
       await queryClient.invalidateQueries({
-        queryKey: requirementKeys.attachments(tenantId, projectId, requirement.id),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: requirementKeys.detail(tenantId, projectId, requirement.id),
+        queryKey: documentKeys.attachments(tenantId, projectId, documentType, documentId),
       });
     } catch (cause) {
       const message =
@@ -83,7 +77,7 @@ export function RequirementAttachmentsCard({
             : cause.code === serverErrorCodes.STORAGE_NOT_CONFIGURED
               ? '对象存储未配置，当前环境不支持上传。'
               : cause.code === serverErrorCodes.VERSION_CONFLICT
-                ? '需求已被他人更新，请刷新后重新上传。'
+                ? `${entityLabel}已被他人更新，请刷新后重新上传。`
                 : cause.message
           : '上传未完成，请重试。';
       setError(message);
@@ -110,7 +104,7 @@ export function RequirementAttachmentsCard({
     try {
       await remove.mutateAsync(id);
       await queryClient.invalidateQueries({
-        queryKey: requirementKeys.attachments(tenantId, projectId, requirement.id),
+        queryKey: documentKeys.attachments(tenantId, projectId, documentType, documentId),
       });
     } catch (cause) {
       setError(
@@ -129,13 +123,15 @@ export function RequirementAttachmentsCard({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <CardTitle>附件</CardTitle>
-            <CardDescription>单个文件不超过 20MB；上传后立即挂载到本需求。</CardDescription>
+            <CardDescription>
+              单个文件不超过 20MB；上传后立即挂载到本{entityLabel}。
+            </CardDescription>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={upload.isPending}
+            disabled={disabled || upload.isPending}
             onClick={() => fileInput.current?.click()}
           >
             {upload.isPending ? (

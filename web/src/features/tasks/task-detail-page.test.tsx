@@ -1,0 +1,200 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import * as api from './api';
+import * as workItems from '@/features/work-items/api';
+import { TaskDetailPage } from './task-detail-page';
+import {
+  iterationA,
+  memberA,
+  projectA,
+  taskA,
+  taskDetailFixture,
+  tenantA,
+} from './task-fixtures.test-support';
+import {
+  requirementA,
+  requirementDetailFixture,
+} from '@/features/requirements/requirement-fixtures.test-support';
+import { project as projectShape } from '@/features/projects/project-fixtures.test-support';
+
+vi.mock('./api');
+vi.mock('@/features/work-items/api');
+vi.mock('@/features/projects', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/projects')>();
+  return {
+    ...actual,
+    projectQuery: () => ({
+      queryKey: ['project', tenantA, projectA],
+      queryFn: () => Promise.resolve(projectShape()),
+      staleTime: 15000,
+    }),
+    projectCandidatesQuery: () => ({
+      queryKey: ['candidates', tenantA, projectA, ''],
+      queryFn: () =>
+        Promise.resolve({
+          items: [
+            {
+              id: '00000000-0000-4000-8000-000000000050',
+              userId: memberA,
+              displayName: '林沐',
+              role: 'member',
+              status: 'active',
+              joinedAt: '2026-09-02T00:00:00Z',
+            },
+          ],
+          total: 1,
+          offset: 0,
+          limit: 100,
+        }),
+      enabled: true,
+      staleTime: 15000,
+    }),
+  };
+});
+vi.mock('@/features/requirements', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/requirements')>();
+  return {
+    ...actual,
+    projectIterationsQuery: () => ({
+      queryKey: ['iterations', tenantA, projectA],
+      queryFn: () =>
+        Promise.resolve({
+          items: [
+            {
+              id: iterationA,
+              code: 'FLOW-I-1',
+              name: '迭代一',
+              status: 'active',
+              plannedStartDate: '2026-10-01',
+              plannedEndDate: '2026-10-31',
+              actualStartedAt: '2026-10-02T00:00:00Z',
+              actualEndedAt: null,
+              version: 0,
+              currentExecution: {
+                startedAt: '2026-10-02T00:00:00Z',
+                endedAt: null,
+                closeSeq: null,
+              },
+              requirementCount: 2,
+              taskCount: 5,
+            },
+          ],
+          total: 1,
+          offset: 0,
+          limit: 100,
+        }),
+      staleTime: 15000,
+    }),
+    requirementDetailQuery: (_t: string, _p: string, id: string) => ({
+      queryKey: ['requirement', id],
+      queryFn: () => Promise.resolve(requirementDetailFixture({ id })),
+      enabled: Boolean(id),
+      staleTime: 15000,
+    }),
+  };
+});
+beforeEach(() => {
+  vi.mocked(api.getTask).mockReset().mockResolvedValue(taskDetailFixture());
+  vi.mocked(api.listTaskHistory).mockResolvedValue({
+    items: [],
+    total: 0,
+    pageInfo: { nextCursor: null, hasMore: false },
+  });
+  vi.mocked(workItems.listComments).mockResolvedValue({
+    items: [],
+    total: 0,
+    pageInfo: { nextCursor: null, hasMore: false },
+  });
+  vi.mocked(workItems.listAttachments).mockResolvedValue({ items: [] });
+  vi.mocked(api.transitionTask).mockReset();
+  vi.mocked(api.completeTask).mockReset();
+  vi.mocked(api.reopenTask).mockReset();
+  vi.mocked(api.updateTask).mockReset();
+});
+function harness() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter
+        initialEntries={[`/organizations/${tenantA}/projects/${projectA}/tasks/${taskA}`]}
+      >
+        <Routes>
+          <Route
+            path="/organizations/:tenantId/projects/:projectId/tasks/:taskId"
+            element={<TaskDetailPage />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+describe('task detail page', () => {
+  it('requires a reason before moving a task to blocked', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.transitionTask).mockResolvedValue(
+      taskDetailFixture({ status: 'blocked', blockedReason: '等待第三方接口', version: 1 }),
+    );
+    harness();
+    await screen.findByText('实现登录表单校验');
+    await user.click(screen.getByRole('combobox', { name: '状态（执行态互转）' }));
+    await user.click(await screen.findByRole('option', { name: '阻塞' }));
+    await screen.findByText('转入阻塞');
+    expect(screen.getByRole('button', { name: '确认转入阻塞' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('阻塞原因'), {
+      target: { value: '等待第三方接口' },
+    });
+    await user.click(screen.getByRole('button', { name: '确认转入阻塞' }));
+    await waitFor(() => {
+      expect(api.transitionTask).toHaveBeenCalledWith(
+        tenantA,
+        projectA,
+        taskA,
+        'blocked',
+        0,
+        expect.objectContaining({ blockedReason: '等待第三方接口' }),
+      );
+    });
+  });
+  it('completes the task with the optimistic-lock version', async () => {
+    vi.mocked(api.completeTask).mockResolvedValue(
+      taskDetailFixture({ status: 'done', version: 1 }),
+    );
+    harness();
+    await screen.findByText('实现登录表单校验');
+    fireEvent.click(screen.getByRole('button', { name: '标记完成' }));
+    await waitFor(() => {
+      expect(api.completeTask).toHaveBeenCalledWith(
+        tenantA,
+        projectA,
+        taskA,
+        0,
+        expect.any(String),
+      );
+    });
+  });
+  it('confirms reopening a terminal task to todo', async () => {
+    vi.mocked(api.getTask).mockResolvedValue(taskDetailFixture({ status: 'done' }));
+    vi.mocked(api.reopenTask).mockResolvedValue(taskDetailFixture({ status: 'todo', version: 1 }));
+    harness();
+    await screen.findByText('实现登录表单校验');
+    fireEvent.click(screen.getByRole('button', { name: '重开任务' }));
+    await screen.findByText(
+      '任务将重开为待办；重开不改变需求状态。关联需求仍属已完成迭代时会失败，请先重开需求。',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '确认重开为待办' }));
+    await waitFor(() => {
+      expect(api.reopenTask).toHaveBeenCalledWith(tenantA, projectA, taskA, 0, expect.any(String));
+    });
+  });
+  it('shows the linked requirement with its current status', async () => {
+    vi.mocked(api.getTask).mockResolvedValue(taskDetailFixture({ requirementId: requirementA }));
+    harness();
+    await screen.findByText('实现登录表单校验');
+    await screen.findByText('关联需求');
+    await screen.findByText('统一登录体验');
+    expect(screen.getByText(/当前状态：/)).toBeInTheDocument();
+  });
+});

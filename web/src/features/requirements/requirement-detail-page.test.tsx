@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
+import * as workItems from '@/features/work-items/api';
 import { RequirementDetailPage } from './requirement-detail-page';
 import {
   commentFixture,
@@ -19,6 +20,7 @@ import {
 import { project as projectShape } from '@/features/projects/project-fixtures.test-support';
 
 vi.mock('./api');
+vi.mock('@/features/work-items/api');
 vi.mock('@/features/projects', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects')>();
   return {
@@ -49,12 +51,12 @@ beforeEach(() => {
     total: 0,
     pageInfo: { nextCursor: null, hasMore: false },
   });
-  vi.mocked(api.listRequirementComments).mockResolvedValue({
+  vi.mocked(workItems.listComments).mockResolvedValue({
     items: [commentFixture()],
     total: 1,
     pageInfo: { nextCursor: null, hasMore: false },
   });
-  vi.mocked(api.listRequirementAttachments).mockResolvedValue({ items: [] });
+  vi.mocked(workItems.listAttachments).mockResolvedValue({ items: [] });
   vi.mocked(api.listProjectIterations).mockResolvedValue({
     items: [iterationOption()],
     total: 1,
@@ -63,7 +65,7 @@ beforeEach(() => {
   });
   vi.mocked(api.transitionRequirement).mockReset();
   vi.mocked(api.updateRequirement).mockReset();
-  vi.mocked(api.createRequirementComment).mockReset();
+  vi.mocked(workItems.createComment).mockReset();
 });
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -128,15 +130,16 @@ describe('requirement detail page', () => {
     });
   });
   it('publishes a comment and shows the existing thread', async () => {
-    vi.mocked(api.createRequirementComment).mockResolvedValue(commentFixture({ version: 1 }));
+    vi.mocked(workItems.createComment).mockResolvedValue(commentFixture({ version: 1 }));
     harness();
     await screen.findByText('陈汐');
     fireEvent.change(screen.getByLabelText('评论内容'), { target: { value: '同意推进。' } });
     fireEvent.click(screen.getByRole('button', { name: '发布评论' }));
     await waitFor(() => {
-      expect(api.createRequirementComment).toHaveBeenCalledWith(
+      expect(workItems.createComment).toHaveBeenCalledWith(
         tenantA,
         projectA,
+        'requirement',
         requirementA,
         '同意推进。',
         expect.any(String),

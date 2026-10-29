@@ -30,6 +30,7 @@ import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { priorityLabels, projectQuery, requirementStatusLabels } from '@/features/projects';
 import {
+  attachRequirementFiles,
   cancelRequirement,
   deleteRequirement,
   moveRequirementIteration,
@@ -45,8 +46,8 @@ import {
   requirementHistoryQuery,
 } from './queries';
 import { MarkdownPreview } from './markdown-preview';
-import { RequirementCommentsCard } from './requirement-comments';
-import { RequirementAttachmentsCard } from './requirement-attachments';
+import { DocumentCommentsCard } from '@/features/work-items/comments-card';
+import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
 import type { RequirementDetail, RequirementStatus } from './schemas';
 
 function DetailSkeleton() {
@@ -373,15 +374,21 @@ export function RequirementDetailPage() {
               )}
             </CardContent>
           </Card>
-          <RequirementCommentsCard
+          <DocumentCommentsCard
             tenantId={tenantId}
             projectId={projectId}
-            requirementId={requirementId}
+            documentType="requirement"
+            documentId={requirementId}
           />
-          <RequirementAttachmentsCard
+          <DocumentAttachmentsCard
             tenantId={tenantId}
             projectId={projectId}
-            requirement={requirement}
+            documentType="requirement"
+            documentId={requirementId}
+            entityLabel="需求"
+            onAttach={(mountIds) =>
+              attachRequirementFiles(tenantId, projectId, requirementId, mountIds, requirement.version)
+            }
           />
         </div>
         <div className="flex min-w-0 flex-col gap-6">

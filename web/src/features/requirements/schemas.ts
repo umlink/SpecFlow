@@ -60,51 +60,6 @@ export const requirementHistorySchema = z.object({
 }) satisfies z.ZodType<
   operations['getRequirementHistory']['responses'][200]['content']['application/json']['data']
 >;
-export const commentSchema = z.object({
-  id: z.uuid(),
-  projectId: z.uuid(),
-  documentType: z.enum(['requirement', 'task']),
-  documentId: z.uuid(),
-  author: userSummary,
-  bodyMd: z.string(),
-  mentions: z.array(userSummary),
-  attachments: z.object({ mountIds: z.array(z.uuid()) }),
-  version: count,
-  createdAt: instant,
-  updatedAt: instant,
-}) satisfies z.ZodType<
-  operations['listComments']['responses'][200]['content']['application/json']['data']['items'][number]
->;
-export const commentListSchema = z.object({
-  items: z.array(commentSchema),
-  total: count,
-  pageInfo: pageInfoSchema,
-}) satisfies z.ZodType<
-  operations['listComments']['responses'][200]['content']['application/json']['data']
->;
-export const attachmentSchema = z.object({
-  id: z.uuid(),
-  originalName: z.string(),
-  mimeType: z.string(),
-  sizeBytes: count,
-  uploaderId: z.string(),
-  status: z.enum(['temp', 'active']),
-  expiresAt: instant.nullable(),
-  createdAt: instant,
-  contentPath: z.string(),
-  stableReference: z.string(),
-});
-export const attachmentReferenceSchema = attachmentSchema.extend({
-  referenceId: z.uuid(),
-  referenceType: z.enum(['mount', 'inline']),
-}) satisfies z.ZodType<
-  operations['listAttachments']['responses'][200]['content']['application/json']['data']['items'][number]
->;
-export const attachmentListSchema = z.object({
-  items: z.array(attachmentReferenceSchema),
-}) satisfies z.ZodType<
-  operations['listAttachments']['responses'][200]['content']['application/json']['data']
->;
 export const iterationOptionSchema = z.object({
   id: z.uuid(),
   code: z.string(),
@@ -149,8 +104,5 @@ export type RequirementSummary = z.infer<typeof requirementSummarySchema>;
 export type RequirementList = z.infer<typeof requirementListSchema>;
 export type RequirementDetail = z.infer<typeof requirementDetailSchema>;
 export type RequirementHistory = z.infer<typeof requirementHistorySchema>;
-export type RequirementComment = z.infer<typeof commentSchema>;
-export type RequirementCommentList = z.infer<typeof commentListSchema>;
-export type RequirementAttachment = z.infer<typeof attachmentReferenceSchema>;
 export type IterationOption = z.infer<typeof iterationOptionSchema>;
 export type RequirementFormValues = z.infer<typeof requirementFormSchema>;

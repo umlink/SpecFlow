@@ -29,4 +29,4 @@
 
 ## 当前阶段
 
-已建立前后端工程、Prisma 6/MySQL及35表；认证、组织/项目、工作项/迭代、工时、通知、AI与报告、查询/导出等后端模块已按用例实现并进行分模块真实数据库自测，实际范围和总回归见[后端计划](.project-flow/backend-plan.md)及各changes记录。前端登录、组织选择、工作台及项目列表/项目概览/项目设置/需求列表与需求详情已实现，真实联调与范围见[登录与工作台记录](.project-flow/changes/frontend-login-workbench.md)、[项目域记录](.project-flow/changes/frontend-projects.md)、[项目设置记录](.project-flow/changes/frontend-project-settings.md)、[需求域记录](.project-flow/changes/frontend-requirements.md)，其余业务页面待开发；Docker/MySQL8.4多副本、真实云联调、恢复演练与容量验收分别核对，不能从接口存在或构建通过推导产品全部验收通过。生成契约由Controller/Zod导出，不手改生成物。本文件不授权部署或推送。
+已建立前后端工程、Prisma 6/MySQL及35表；认证、组织/项目、工作项/迭代、工时、通知、AI与报告、查询/导出等后端模块已按用例实现并进行分模块真实数据库自测，实际范围和总回归见[后端计划](.project-flow/backend-plan.md)及各changes记录。前端登录、组织选择、工作台及项目列表/项目概览/项目设置/需求列表与需求详情/任务列表与任务详情已实现，真实联调与范围见[登录与工作台记录](.project-flow/changes/frontend-login-workbench.md)、[项目域记录](.project-flow/changes/frontend-projects.md)、[项目设置记录](.project-flow/changes/frontend-project-settings.md)、[需求域记录](.project-flow/changes/frontend-requirements.md)、[任务域记录](.project-flow/changes/frontend-tasks.md)，其余业务页面待开发；Docker/MySQL8.4多副本、真实云联调、恢复演练与容量验收分别核对，不能从接口存在或构建通过推导产品全部验收通过。生成契约由Controller/Zod导出，不手改生成物。本文件不授权部署或推送。

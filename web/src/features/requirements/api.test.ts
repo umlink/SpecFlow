@@ -116,46 +116,4 @@ describe('requirements api', () => {
       }),
     );
   });
-  it('lists requirement comments for a document scope', async () => {
-    const mod = await import('@/lib/api/client');
-    const GET = vi.fn(mod.apiClient.GET).mockResolvedValue({
-      response: okResponse(),
-      data: envelope({
-        items: [
-          {
-            id: '00000000-0000-4000-8000-000000000060',
-            projectId: projectA,
-            documentType: 'requirement',
-            documentId: requirementA,
-            author: { id: '00000000-0000-4000-8000-000000000003', displayName: '林沐' },
-            bodyMd: '正文',
-            mentions: [],
-            attachments: { mountIds: [] },
-            version: 0,
-            createdAt: '2026-10-29T01:00:00Z',
-            updatedAt: '2026-10-29T01:00:00Z',
-          },
-        ],
-        total: 1,
-        pageInfo: { nextCursor: null, hasMore: false },
-      }),
-    } as never);
-    vi.spyOn(mod.apiClient, 'GET').mockImplementation(GET);
-    const comments = await api.listRequirementComments(
-      tenantA,
-      projectA,
-      requirementA,
-      null,
-      new AbortController().signal,
-    );
-    expect(comments.items).toHaveLength(1);
-    expect(GET).toHaveBeenCalledWith(
-      '/api/tenants/{tenantId}/projects/{projectId}/comments',
-      expect.objectContaining({
-        params: expect.objectContaining({
-          query: expect.objectContaining({ documentType: 'requirement', documentId: requirementA }),
-        }),
-      }),
-    );
-  });
 });

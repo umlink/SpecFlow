@@ -18,6 +18,7 @@ const archivedProjectId = '00000000-0000-4000-8000-000000000013';
 const taskId = '00000000-0000-4000-8000-000000000011';
 const requirementId = '00000000-0000-4000-8000-000000000012';
 const iterationId = '00000000-0000-4000-8000-000000000014';
+export const fixtureTaskId = taskId;
 type FixtureProject = {
   id: string;
   key: string;
@@ -76,6 +77,37 @@ const requirementDetailShape = (state: {
   ...requirementShape(state),
   descriptionMd: '统一登录体验的第一阶段目标。',
 });
+const taskShape = (state: {
+  taskStatus: string;
+  taskTitle: string;
+  taskBlockedReason: string | null;
+}) => ({
+  id: taskId,
+  code: 'FLOW-T-1',
+  projectId,
+  title: state.taskTitle,
+  priority: 'P1',
+  status: state.taskStatus,
+  assignee: { id: user.id, displayName: user.displayName },
+  iterationId,
+  hasCloseSnapshot: false,
+  version: 0,
+  createdBy: { id: user.id, displayName: user.displayName },
+  createdAt: '2026-10-28T08:00:00Z',
+  updatedAt: '2026-10-29T02:00:00Z',
+  requirementId: null,
+  estimateHours: '4',
+  dueDate: '2026-11-05',
+});
+const taskDetailShape = (state: {
+  taskStatus: string;
+  taskTitle: string;
+  taskBlockedReason: string | null;
+}) => ({
+  ...taskShape(state),
+  descriptionMd: '这是只读的任务说明。',
+  blockedReason: state.taskBlockedReason,
+});
 export async function mockApi(
   page: Page,
   options: { noTenants?: boolean; authenticated?: boolean } = {},
@@ -89,6 +121,10 @@ export async function mockApi(
     projectCreates: 0,
     requirementStatus: 'confirmed' as string,
     requirementTitle: '统一登录体验',
+    taskStatus: 'todo' as string,
+    taskTitle: '实现登录表单校验',
+    taskBlockedReason: null as string | null,
+    taskHistory: [] as { fromStatus: string | null; toStatus: string; createdAt: string }[],
     comments: [] as { id: string; bodyMd: string; createdAt: string }[],
   };
   const tokens = new Map<string, string | null>();
@@ -223,20 +259,103 @@ export async function mockApi(
         pageInfo: { hasMore: !second, nextCursor: second ? null : 'fixture-next' },
       });
     }
-    if (path.endsWith('/tasks/' + taskId))
+    const projectTasksMatch = /\/projects\/[^/]+\/tasks$/.exec(path);
+    if (projectTasksMatch && request.method() === 'GET')
       return fulfill({
-        ...task,
-        projectId,
-        descriptionMd: '这是只读的任务说明。',
-        requirementId: null,
-        iterationId: null,
-        estimateHours: '4.00',
-        blockedReason: null,
-        assignee: { id: user.id, displayName: user.displayName },
-        createdBy: { id: user.id, displayName: user.displayName },
-        createdAt: task.updatedAt,
-        version: 0,
-        hasCloseSnapshot: false,
+        items: [taskShape(state)],
+        total: 1,
+        pageInfo: { nextCursor: null, hasMore: false },
+      });
+    if (projectTasksMatch && request.method() === 'POST') {
+      const raw: unknown = request.postDataJSON();
+      const body = z.object({ title: z.string() }).parse(raw);
+      state.taskTitle = body.title;
+      state.taskStatus = 'todo';
+      state.taskBlockedReason = null;
+      state.taskHistory = [];
+      return fulfill(taskDetailShape(state), 201);
+    }
+    if (/\/tasks\/[^/]+$/.test(path) && request.method() === 'GET')
+      return fulfill(taskDetailShape(state));
+    if (/\/tasks\/[^/]+$/.test(path) && request.method() === 'PATCH') {
+      const raw: unknown = request.postDataJSON();
+      const body = z
+        .object({
+          version: z.number(),
+          title: z.string().optional(),
+          descriptionMd: z.string().nullable().optional(),
+          estimateHours: z.string().nullable().optional(),
+          dueDate: z.string().nullable().optional(),
+        })
+        .parse(raw);
+      if (body.title) state.taskTitle = body.title;
+      return fulfill({ ...taskDetailShape(state), version: body.version + 1 });
+    }
+    if (/\/tasks\/[^/]+$/.test(path) && request.method() === 'DELETE')
+      return route.fulfill({ status: 204 });
+    if (/\/tasks\/[^/]+\/transition$/.test(path) && request.method() === 'POST') {
+      const raw: unknown = request.postDataJSON();
+      const body = z
+        .object({
+          version: z.number(),
+          to: z.enum(['todo', 'in_progress', 'blocked', 'done']),
+          blockedReason: z.string().optional(),
+        })
+        .parse(raw);
+      if (body.to === 'blocked' && !body.blockedReason) return problem(400, codes.STATE_CONFLICT);
+      state.taskHistory.unshift({
+        fromStatus: state.taskStatus,
+        toStatus: body.to,
+        createdAt: '2026-10-29T03:00:00Z',
+      });
+      state.taskStatus = body.to;
+      state.taskBlockedReason =
+        body.to === 'blocked' ? (body.blockedReason ?? null) : state.taskBlockedReason;
+      return fulfill({ ...taskDetailShape(state), version: body.version + 1 });
+    }
+    if (/\/tasks\/[^/]+\/cancel$/.test(path) && request.method() === 'POST') {
+      const raw: unknown = request.postDataJSON();
+      const body = z.object({ version: z.number(), confirm: z.literal(true) }).parse(raw);
+      state.taskHistory.unshift({
+        fromStatus: state.taskStatus,
+        toStatus: 'cancelled',
+        createdAt: '2026-10-29T03:00:00Z',
+      });
+      state.taskStatus = 'cancelled';
+      return fulfill({ ...taskDetailShape(state), version: body.version + 1 });
+    }
+    if (/\/tasks\/[^/]+\/reopen$/.test(path) && request.method() === 'POST') {
+      const raw: unknown = request.postDataJSON();
+      const body = z.object({ version: z.number(), confirm: z.literal(true) }).parse(raw);
+      state.taskHistory.unshift({
+        fromStatus: state.taskStatus,
+        toStatus: 'todo',
+        createdAt: '2026-10-29T03:00:00Z',
+      });
+      state.taskStatus = 'todo';
+      state.taskBlockedReason = null;
+      return fulfill({ ...taskDetailShape(state), version: body.version + 1 });
+    }
+    if (/\/tasks\/[^/]+\/history$/.test(path) && request.method() === 'GET')
+      return fulfill({
+        items: [
+          {
+            id: '00000000-0000-4000-8000-000000000017',
+            fromStatus: null,
+            toStatus: 'todo',
+            actor: { id: user.id, displayName: user.displayName },
+            createdAt: '2026-10-28T08:00:00Z',
+          },
+          ...state.taskHistory.map((event, index) => ({
+            id: '00000000-0000-4000-8000-0000000000' + String(18 + index).padStart(2, '0'),
+            fromStatus: event.fromStatus,
+            toStatus: event.toStatus,
+            actor: { id: user.id, displayName: user.displayName },
+            createdAt: event.createdAt,
+          })),
+        ],
+        total: state.taskHistory.length + 1,
+        pageInfo: { nextCursor: null, hasMore: false },
       });
     if (/\/projects$/.test(path)) {
       const status = url.searchParams.get('status') === 'archived' ? 'archived' : 'active';
@@ -471,13 +590,15 @@ export async function mockApi(
       state.requirementStatus = body.to;
       return fulfill({ ...requirementDetailShape(state), version: body.version + 1 });
     }
-    if (/\/comments$/.test(path) && request.method() === 'GET')
+    if (/\/comments$/.test(path) && request.method() === 'GET') {
+      const documentType = url.searchParams.get('documentType') ?? 'requirement';
+      const documentId = url.searchParams.get('documentId') ?? requirementId;
       return fulfill({
         items: state.comments.map((comment) => ({
           id: comment.id,
           projectId,
-          documentType: 'requirement',
-          documentId: requirementId,
+          documentType,
+          documentId,
           author: { id: user.id, displayName: user.displayName },
           bodyMd: comment.bodyMd,
           mentions: [],
@@ -489,9 +610,16 @@ export async function mockApi(
         total: state.comments.length,
         pageInfo: { nextCursor: null, hasMore: false },
       });
+    }
     if (/\/comments$/.test(path) && request.method() === 'POST') {
       const raw: unknown = request.postDataJSON();
-      const body = z.object({ bodyMd: z.string() }).parse(raw);
+      const body = z
+        .object({
+          documentType: z.enum(['requirement', 'task']),
+          documentId: z.uuid(),
+          bodyMd: z.string(),
+        })
+        .parse(raw);
       const comment = {
         id:
           '00000000-0000-4000-8000-0000000000' +
@@ -504,8 +632,8 @@ export async function mockApi(
         {
           id: comment.id,
           projectId,
-          documentType: 'requirement',
-          documentId: requirementId,
+          documentType: body.documentType,
+          documentId: body.documentId,
           author: { id: user.id, displayName: user.displayName },
           bodyMd: body.bodyMd,
           mentions: [],

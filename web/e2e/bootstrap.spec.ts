@@ -51,12 +51,13 @@ test('workbench uses real-shaped counts, paginates, reads details, reloads and c
   await expect(page.getByText('星河 · 下一页任务', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('星河 · 下一页任务', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '切换组织', exact: true }).click();
+  await page.getByRole('button', { name: '账号与组织' }).click();
+  await page.getByRole('menuitem', { name: '星河研发团队' }).click();
   await page.getByRole('menuitem', { name: '青屿工作室', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(tenantB + '/workbench$'));
   await expect(page.getByText('青屿独有 · 今日待办', { exact: true })).toBeVisible();
   await expect(page.getByText('星河 · 下一页任务', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: '账号菜单' }).click();
+  await page.getByRole('button', { name: '账号与组织' }).click();
   await page.getByRole('menuitem', { name: '退出登录' }).click();
   await expect(page.getByRole('heading', { name: '欢迎回来', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -71,7 +72,7 @@ test('permission loss removes restricted cached content while keeping the global
   await expect(page.getByText('暂时无法访问这些内容')).toBeVisible();
   await expect(page.getByText('星河 · 今日待办', { exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(tenantA));
-  await page.getByRole('button', { name: '账号菜单' }).click();
+  await page.getByRole('button', { name: '账号与组织' }).click();
   await expect(page.getByRole('menuitem', { name: '退出登录' })).toBeVisible();
 });
 test('no organizations has a real empty state, and missing routes return to login', async ({

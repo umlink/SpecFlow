@@ -200,7 +200,7 @@ function WorkbenchSummary({
         <CardDescription>当前组织中，分配给我的未完成任务</CardDescription>
       </CardHeader>
       <Tabs value={active} onValueChange={choose} className="gap-0">
-        <div className="overflow-x-auto px-5 pb-[4px]">
+        <div className="border-b px-5">
           <TabsList variant="line" className="w-max gap-3">
             {groups.map((group) => (
               <TabsTrigger key={group.key} value={group.key}>
@@ -213,7 +213,6 @@ function WorkbenchSummary({
             </TabsTrigger>
           </TabsList>
         </div>
-        <Separator />
         {groups.map((group) => (
           <TabsContent key={group.key} value={group.key} className="mt-0">
             <CardContent className="px-0">
@@ -303,7 +302,6 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
     <div className="flex min-w-0 w-full flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 max-w-full flex-col gap-2">
-          <p className="text-xs font-medium tracking-widest text-muted-foreground">个人工作台</p>
           <h1 className="break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
             你好，{userName}
           </h1>
@@ -332,38 +330,33 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
       ) : (
         data && (
           <>
-            <section aria-label="我的工作概况" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <section
+              aria-label="我的工作概况"
+              className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border ring-1 ring-border xl:grid-cols-4"
+            >
               {metrics.map((metric) => (
-                <Card key={metric.label} size="sm">
-                  <CardHeader>
-                    <div className="flex items-center justify-between gap-2">
-                      <CardDescription>{metric.label}</CardDescription>
-                      <span
-                        className="rounded-md p-1.5"
-                        style={{ backgroundColor: `var(--status-${metric.tone}-bg)` }}
-                      >
-                        <metric.icon
-                          className="size-4"
-                          aria-hidden="true"
-                          style={{ color: `var(--status-${metric.tone})` }}
-                        />
-                      </span>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <strong
-                      className="text-3xl font-semibold tabular-nums"
-                      style={
-                        metric.tone === 'danger' ? { color: 'var(--status-danger)' } : undefined
-                      }
+                <div key={metric.label} className="flex min-w-0 flex-col gap-2 bg-card p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm text-muted-foreground">{metric.label}</span>
+                    <span
+                      className="rounded-md p-1.5"
+                      style={{ backgroundColor: `var(--status-${metric.tone}-bg)` }}
                     >
-                      {metric.value}
-                    </strong>
-                  </CardContent>
-                  <CardFooter>
-                    <p className="text-xs text-muted-foreground">{metric.caption}</p>
-                  </CardFooter>
-                </Card>
+                      <metric.icon
+                        className="size-4"
+                        aria-hidden="true"
+                        style={{ color: `var(--status-${metric.tone})` }}
+                      />
+                    </span>
+                  </div>
+                  <strong
+                    className="text-3xl font-semibold tabular-nums"
+                    style={metric.tone === 'danger' ? { color: 'var(--status-danger)' } : undefined}
+                  >
+                    {metric.value}
+                  </strong>
+                  <p className="text-xs text-muted-foreground">{metric.caption}</p>
+                </div>
               ))}
             </section>
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">

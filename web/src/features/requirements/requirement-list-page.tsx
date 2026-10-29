@@ -151,7 +151,6 @@ export function RequirementListPage() {
     <div className="flex min-w-0 w-full flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="text-xs font-medium tracking-widest text-muted-foreground">项目工作区</p>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">需求</h1>
           <p className="text-sm text-muted-foreground">
             需求可先留在未规划；进入实现中前需排入计划中或进行中的迭代。
@@ -288,7 +287,7 @@ export function RequirementListPage() {
           <div
             ref={scrollRef}
             onScroll={onScroll}
-            className="max-h-[560px] min-w-0 overflow-y-auto rounded-xl ring-1 ring-foreground/10"
+            className="max-h-[560px] min-w-0 overflow-y-auto rounded-xl ring-1 ring-border"
           >
             <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
               {virtualizer.getVirtualItems().map((virtualRow) => {

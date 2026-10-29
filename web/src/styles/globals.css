@@ -61,7 +61,9 @@
   --foreground: hsl(240 10% 3.9%);
   --muted: hsl(240 4.8% 95.9%);
   --muted-foreground: hsl(240 3.8% 46.1%);
-  --border: hsl(240 5.9% 90%);
+  /* Border depth presets (shadcn neutral scale): default = gray-300, one step
+     deeper than the previous gray-200; 'subtle'/'strong' override via [data-border]. */
+  --border: oklch(0.872 0 0);
   --ring: var(--theme-emphasis);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -77,7 +79,7 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: #e11d48;
-  --input: hsl(240 5.9% 90%);
+  --input: oklch(0.872 0 0);
   --chart-1: #6366f1;
   --chart-2: #059669;
   --chart-3: #0891b2;
@@ -104,7 +106,7 @@
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-border: oklch(0.872 0 0);
   --sidebar-ring: oklch(0.708 0 0);
 }
 
@@ -153,8 +155,8 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --border: oklch(1 0 0 / 16%);
+  --input: oklch(1 0 0 / 20%);
   --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -167,8 +169,30 @@
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-border: oklch(1 0 0 / 16%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* Border depth overrides: neutral gray-200 (subtle) and gray-400 (strong). */
+html[data-border='subtle'] {
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+}
+.dark[data-border='subtle'] {
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --sidebar-border: oklch(1 0 0 / 10%);
+}
+html[data-border='strong'] {
+  --border: oklch(0.8 0 0);
+  --input: oklch(0.8 0 0);
+  --sidebar-border: oklch(0.8 0 0);
+}
+.dark[data-border='strong'] {
+  --border: oklch(1 0 0 / 22%);
+  --input: oklch(1 0 0 / 27%);
+  --sidebar-border: oklch(1 0 0 / 22%);
 }
 
 /* Login is intentionally quiet: one editorial panel and one focused form. */

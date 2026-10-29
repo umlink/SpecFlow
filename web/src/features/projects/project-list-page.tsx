@@ -104,7 +104,6 @@ export function ProjectListPage() {
     <div className="flex min-w-0 w-full flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="text-xs font-medium tracking-widest text-muted-foreground">项目空间</p>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">项目</h1>
           <p className="text-sm text-muted-foreground">
             当前组织中你有权访问的项目；归档项目默认隐藏。

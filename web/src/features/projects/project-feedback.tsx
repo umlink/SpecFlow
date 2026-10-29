@@ -21,7 +21,7 @@ export function ProjectsLoading({ cards = 6 }: { cards?: number }) {
       className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
     >
       {Array.from({ length: cards }, (_, index) => (
-        <div key={index} className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-foreground/10">
+        <div key={index} className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-border">
           <Skeleton className="h-5 w-2/3" />
           <Skeleton className="h-3 w-1/2" />
           <Skeleton className="h-12 w-full" />

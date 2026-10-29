@@ -149,6 +149,44 @@ export type ThemeName = (typeof themePresets)[number]['name'];
 export const DEFAULT_THEME: ThemeName = 'neutral';
 export const THEME_STORAGE_KEY = 'aiflow.appearance.theme';
 
+/** Border depth presets; the values themselves live in globals.css per light/dark mode. */
+export const borderDepthPresets = [
+  { name: 'subtle', label: '较浅' },
+  { name: 'default', label: '标准' },
+  { name: 'strong', label: '较深' },
+] as const;
+export type BorderDepth = (typeof borderDepthPresets)[number]['name'];
+export const DEFAULT_BORDER_DEPTH: BorderDepth = 'default';
+export const BORDER_STORAGE_KEY = 'aiflow.appearance.border';
+
+export function isBorderDepth(value: unknown): value is BorderDepth {
+  return borderDepthPresets.some((preset) => preset.name === value);
+}
+
+export function readBorderDepth(): BorderDepth {
+  try {
+    const stored: unknown = localStorage.getItem(BORDER_STORAGE_KEY);
+    return isBorderDepth(stored) ? stored : DEFAULT_BORDER_DEPTH;
+  } catch {
+    return DEFAULT_BORDER_DEPTH;
+  }
+}
+
+export function applyBorderDepth(depth: BorderDepth): void {
+  if (depth === DEFAULT_BORDER_DEPTH) delete document.documentElement.dataset.border;
+  else document.documentElement.dataset.border = depth;
+}
+
+export function saveBorderDepth(depth: string): boolean {
+  if (!isBorderDepth(depth)) return false;
+  try {
+    localStorage.setItem(BORDER_STORAGE_KEY, depth);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function isThemeName(value: unknown): value is ThemeName {
   return themePresets.some((preset) => preset.name === value);
 }

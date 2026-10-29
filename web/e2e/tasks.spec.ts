@@ -61,7 +61,7 @@ test('moving to blocked requires a reason and shows it on the page', async ({ pa
   await expect(page.getByRole('button', { name: '确认转入阻塞' })).toBeDisabled();
   await page.getByLabel('阻塞原因').fill('等待第三方接口联调环境');
   await page.getByRole('button', { name: '确认转入阻塞' }).click();
-  await expect(page.getByText('阻塞原因')).toBeVisible();
+  await expect(page.getByText('阻塞原因', { exact: true })).toBeVisible();
   await expect(page.getByText('等待第三方接口联调环境')).toBeVisible();
   await expect(page.getByText('待办 → 阻塞')).toBeVisible();
 });

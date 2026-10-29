@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Palette, RotateCcw } from 'lucide-react';
+import { Check, RotateCcw } from 'lucide-react';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
@@ -9,13 +9,30 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
-import { applyTheme, DEFAULT_THEME, readTheme, saveTheme, themePresets } from '@/lib/appearance';
-import type { ThemeName } from '@/lib/appearance';
+import {
+  applyBorderDepth,
+  applyTheme,
+  borderDepthPresets,
+  DEFAULT_BORDER_DEPTH,
+  DEFAULT_THEME,
+  readBorderDepth,
+  readTheme,
+  saveBorderDepth,
+  saveTheme,
+  themePresets,
+} from '@/lib/appearance';
+import type { BorderDepth, ThemeName } from '@/lib/appearance';
 
-export function AppearanceSettings() {
+export function AppearanceSettings({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const [theme, setTheme] = useState(readTheme);
+  const [borderDepth, setBorderDepth] = useState(readBorderDepth);
   const [feedback, setFeedback] = useState('');
   function changeTheme(next: ThemeName) {
     setTheme(next);
@@ -26,11 +43,17 @@ export function AppearanceSettings() {
         : '本次已应用，但浏览器未允许保存，刷新后可能恢复之前的外观。',
     );
   }
+  function changeBorderDepth(next: BorderDepth) {
+    setBorderDepth(next);
+    applyBorderDepth(next);
+    setFeedback(
+      saveBorderDepth(next)
+        ? '已保存到当前浏览器'
+        : '本次已应用，但浏览器未允许保存，刷新后可能恢复之前的外观。',
+    );
+  }
   return (
-    <Dialog>
-      <DialogTrigger render={<Button variant="ghost" size="icon" />} aria-label="外观设置">
-        <Palette aria-hidden="true" />
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100svh-2rem)] gap-3 overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>外观设置</DialogTitle>
@@ -65,6 +88,27 @@ export function AppearanceSettings() {
             ))}
           </div>
         </fieldset>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm font-medium">边框深度</p>
+          <div role="group" aria-label="边框深度" className="flex gap-2">
+            {borderDepthPresets.map((preset) => (
+              <Button
+                key={preset.name}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-pressed={borderDepth === preset.name}
+                onClick={() => changeBorderDepth(preset.name)}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            对应 shadcn 中性色阶：较浅 gray-200、标准 gray-300（默认）、较深 gray-400；同时作用于
+            边框、输入框与侧栏边框。
+          </p>
+        </div>
         <p className="text-xs leading-5 text-muted-foreground">
           按钮底色与文字色采用官网配对；Yellow、Lime 等浅底主题使用官方深色文字。
         </p>
@@ -86,7 +130,14 @@ export function AppearanceSettings() {
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button type="button" variant="outline" onClick={() => changeTheme(DEFAULT_THEME)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              changeTheme(DEFAULT_THEME);
+              changeBorderDepth(DEFAULT_BORDER_DEPTH);
+            }}
+          >
             <RotateCcw data-icon="inline-start" aria-hidden="true" />
             恢复默认
           </Button>

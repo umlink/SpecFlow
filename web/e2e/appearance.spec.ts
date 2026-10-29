@@ -41,7 +41,8 @@ for (const viewport of [
     await page.getByRole('button', { name: /星河研发团队/ }).click();
     await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'neutral');
-    await page.getByRole('button', { name: '外观设置' }).click();
+    await page.getByRole('button', { name: '账号与组织' }).click();
+    await page.getByRole('menuitem', { name: '外观设置' }).click();
     const dialog = page.getByRole('dialog');
     await expect(page.getByRole('button', { name: 'Neutral主题' })).toHaveAttribute(
       'aria-pressed',
@@ -83,7 +84,8 @@ for (const viewport of [
     await page.keyboard.press('Escape');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'blue');
-    await page.getByRole('button', { name: '外观设置' }).click();
+    await page.getByRole('button', { name: '账号与组织' }).click();
+    await page.getByRole('menuitem', { name: '外观设置' }).click();
     await expect(page.getByRole('button', { name: 'Blue主题' })).toHaveAttribute(
       'aria-pressed',
       'true',

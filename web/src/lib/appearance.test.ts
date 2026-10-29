@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  applyBorderDepth,
   applyTheme,
+  DEFAULT_BORDER_DEPTH,
   DEFAULT_THEME,
+  isBorderDepth,
   isThemeName,
+  readBorderDepth,
   readTheme,
+  saveBorderDepth,
   saveTheme,
   THEME_STORAGE_KEY,
   themePresets,
@@ -15,6 +20,7 @@ beforeEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute('style');
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.border;
 });
 
 describe('official theme preferences', () => {
@@ -66,5 +72,31 @@ describe('official theme preferences', () => {
     );
     expect(document.documentElement.style.getPropertyValue('--status-done')).toBe('');
     expect(document.documentElement.dataset.theme).toBe('rose');
+  });
+});
+
+describe('border depth preference', () => {
+  it('defaults to the standard depth and keeps the attribute unset for CSS defaults', () => {
+    expect(readBorderDepth()).toBe(DEFAULT_BORDER_DEPTH);
+    applyBorderDepth(DEFAULT_BORDER_DEPTH);
+    expect(document.documentElement.dataset.border).toBeUndefined();
+  });
+
+  it('persists valid depths and reflects non-default depths on the document', () => {
+    expect(saveBorderDepth('strong')).toBe(true);
+    expect(readBorderDepth()).toBe('strong');
+    applyBorderDepth('strong');
+    expect(document.documentElement.dataset.border).toBe('strong');
+    applyBorderDepth('subtle');
+    expect(document.documentElement.dataset.border).toBe('subtle');
+  });
+
+  it('rejects unknown depths without overwriting the selection', () => {
+    saveBorderDepth('strong');
+    expect(saveBorderDepth('black')).toBe(false);
+    expect(readBorderDepth()).toBe('strong');
+    expect(isBorderDepth('gray-300')).toBe(false);
+    localStorage.setItem('aiflow.appearance.border', 'unknown');
+    expect(readBorderDepth()).toBe(DEFAULT_BORDER_DEPTH);
   });
 });

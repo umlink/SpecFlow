@@ -33,7 +33,8 @@ import {
   projectCandidatesQuery,
   requirementStatusLabels,
 } from '@/features/projects';
-import { projectIterationsQuery, requirementOptionsQuery } from '@/features/requirements';
+import { projectIterationsQuery } from '@/features/iterations';
+import { requirementOptionsQuery } from '@/features/requirements';
 import { createTask } from './api';
 import { taskScope } from './queries';
 import { taskFormSchema } from './schemas';

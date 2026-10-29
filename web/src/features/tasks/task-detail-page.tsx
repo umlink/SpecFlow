@@ -37,7 +37,8 @@ import {
   requirementStatusLabels,
   taskStatusLabels,
 } from '@/features/projects';
-import { projectIterationsQuery, requirementDetailQuery } from '@/features/requirements';
+import { projectIterationsQuery } from '@/features/iterations';
+import { requirementDetailQuery } from '@/features/requirements';
 import {
   attachTaskFiles,
   cancelTask,
@@ -51,7 +52,7 @@ import {
 import { invalidateTaskScope, taskDetailQuery, taskHistoryQuery } from './queries';
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
-import { MarkdownPreview } from '@/features/requirements/markdown-preview';
+import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { taskPropertiesSchema } from './schemas';
 import type { TaskDetail, TaskStatus } from './schemas';
 

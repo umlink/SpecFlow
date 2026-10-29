@@ -1,0 +1,159 @@
+import { useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Plus } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import { ApiError } from '@/lib/api/client';
+import { clientErrorCodes } from '@/lib/api/error-codes';
+import { createIteration } from './api';
+import { invalidateIterationScope } from './queries';
+import { iterationFormSchema } from './schemas';
+import type { IterationDetail, IterationFormValues } from './schemas';
+
+export function CreateIterationDialog({
+  tenantId,
+  projectId,
+  onCreated,
+}: {
+  tenantId: string;
+  projectId: string;
+  onCreated: (iteration: IterationDetail) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const idempotency = useRef<string | null>(null);
+  const form = useForm<IterationFormValues>({
+    resolver: zodResolver(iterationFormSchema),
+    defaultValues: { name: '', goalMd: '', plannedStartDate: '', plannedEndDate: '' },
+  });
+  const { errors, isSubmitting } = form.formState;
+  const mutation = useMutation({
+    mutationFn: (values: IterationFormValues) => {
+      const key = (idempotency.current ??= crypto.randomUUID());
+      return createIteration(tenantId, projectId, values, key);
+    },
+  });
+  function changeOpen(next: boolean): void {
+    if (!next && mutation.isPending) return;
+    setOpen(next);
+    if (!next) {
+      form.reset();
+      idempotency.current = null;
+    }
+  }
+  async function submit(values: IterationFormValues): Promise<void> {
+    if (mutation.isPending) return;
+    form.clearErrors('root');
+    try {
+      const iteration = await mutation.mutateAsync(values);
+      idempotency.current = null;
+      setOpen(false);
+      await invalidateIterationScope(queryClient, tenantId, projectId, iteration.id);
+      onCreated(iteration);
+    } catch (error) {
+      if (error instanceof ApiError && error.code !== clientErrorCodes.NETWORK_ERROR)
+        idempotency.current = null;
+      form.setError('root', {
+        message: error instanceof ApiError ? error.message : '创建迭代未完成，请检查网络后重试。',
+      });
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogTrigger
+        render={
+          <Button type="button">
+            <Plus data-icon="inline-start" />
+            新建迭代
+          </Button>
+        }
+      />
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>新建迭代</DialogTitle>
+          <DialogDescription>
+            迭代初始为计划中；开始后同项目同时最多一个进行中迭代。
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-5"
+          noValidate
+          onSubmit={(event) => {
+            void form.handleSubmit(submit)(event);
+          }}
+        >
+          <FieldGroup>
+            <Field data-invalid={Boolean(errors.name)}>
+              <FieldLabel htmlFor="iteration-name">名称</FieldLabel>
+              <Input
+                id="iteration-name"
+                placeholder="如 Sprint 12"
+                aria-invalid={Boolean(errors.name)}
+                {...form.register('name')}
+              />
+              <FieldError errors={[errors.name]} />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field data-invalid={Boolean(errors.plannedStartDate)}>
+                <FieldLabel htmlFor="iteration-start">计划开始</FieldLabel>
+                <Input id="iteration-start" type="date" {...form.register('plannedStartDate')} />
+                <FieldError errors={[errors.plannedStartDate]} />
+              </Field>
+              <Field data-invalid={Boolean(errors.plannedEndDate)}>
+                <FieldLabel htmlFor="iteration-end">计划结束</FieldLabel>
+                <Input id="iteration-end" type="date" {...form.register('plannedEndDate')} />
+                <FieldError errors={[errors.plannedEndDate]} />
+              </Field>
+            </div>
+            <Field data-invalid={Boolean(errors.goalMd)}>
+              <FieldLabel htmlFor="iteration-goal">目标（Markdown，可选）</FieldLabel>
+              <Textarea
+                id="iteration-goal"
+                rows={4}
+                placeholder="本迭代要达成的目标；支持 Markdown"
+                aria-invalid={Boolean(errors.goalMd)}
+                {...form.register('goalMd')}
+              />
+              <FieldError errors={[errors.goalMd]} />
+            </Field>
+          </FieldGroup>
+          {errors.root?.message && (
+            <Alert variant="destructive">
+              <AlertTitle>创建迭代未完成</AlertTitle>
+              <AlertDescription>{errors.root.message}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mutation.isPending}
+              onClick={() => changeOpen(false)}
+            >
+              取消
+            </Button>
+            <Button type="submit" disabled={mutation.isPending || isSubmitting}>
+              {mutation.isPending && <Spinner data-icon="inline-start" />}
+              创建迭代
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

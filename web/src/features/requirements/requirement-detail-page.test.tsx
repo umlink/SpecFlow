@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
+import * as iterations from '@/features/iterations/api';
 import * as workItems from '@/features/work-items/api';
 import { RequirementDetailPage } from './requirement-detail-page';
 import {
@@ -20,6 +21,7 @@ import {
 import { project as projectShape } from '@/features/projects/project-fixtures.test-support';
 
 vi.mock('./api');
+vi.mock('@/features/iterations/api');
 vi.mock('@/features/work-items/api');
 vi.mock('@/features/projects', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects')>();
@@ -57,7 +59,7 @@ beforeEach(() => {
     pageInfo: { nextCursor: null, hasMore: false },
   });
   vi.mocked(workItems.listAttachments).mockResolvedValue({ items: [] });
-  vi.mocked(api.listProjectIterations).mockResolvedValue({
+  vi.mocked(iterations.listIterations).mockResolvedValue({
     items: [iterationOption()],
     total: 1,
     offset: 0,

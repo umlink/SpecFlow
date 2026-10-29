@@ -10,7 +10,7 @@ import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { deleteAttachment, fetchAttachmentContent, uploadAttachment } from './api';
 import { documentAttachmentsQuery, documentKeys } from './queries';
-import type { DocumentType } from './schemas';
+import type { AttachmentDocumentType } from './schemas';
 
 function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -33,7 +33,7 @@ export function DocumentAttachmentsCard({
 }: {
   tenantId: string;
   projectId: string;
-  documentType: DocumentType;
+  documentType: AttachmentDocumentType;
   documentId: string;
   entityLabel: string;
   disabled?: boolean;

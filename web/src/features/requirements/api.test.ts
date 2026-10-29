@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as api from './api';
 import {
   iterationA,
-  iterationOption,
   projectA,
   requirementA,
   requirementDetailFixture,
@@ -84,20 +83,6 @@ describe('requirements api', () => {
         }),
       }),
     );
-  });
-  it('loads iteration options for pickers', async () => {
-    const mod = await import('@/lib/api/client');
-    const GET = vi.fn(mod.apiClient.GET).mockResolvedValue({
-      response: okResponse(),
-      data: envelope({ items: [iterationOption()], total: 1, offset: 0, limit: 100 }),
-    } as never);
-    vi.spyOn(mod.apiClient, 'GET').mockImplementation(GET);
-    const iterations = await api.listProjectIterations(
-      tenantA,
-      projectA,
-      new AbortController().signal,
-    );
-    expect(iterations.items[0]?.name).toBe('迭代一');
   });
   it('sends the version query and idempotency key on requirement deletion', async () => {
     const mod = await import('@/lib/api/client');

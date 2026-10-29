@@ -18,6 +18,7 @@ const archivedProjectId = '00000000-0000-4000-8000-000000000013';
 const taskId = '00000000-0000-4000-8000-000000000011';
 const requirementId = '00000000-0000-4000-8000-000000000012';
 const iterationId = '00000000-0000-4000-8000-000000000014';
+export const fixtureIterationId = iterationId;
 export const fixtureTaskId = taskId;
 type FixtureProject = {
   id: string;
@@ -108,9 +109,76 @@ const taskDetailShape = (state: {
   descriptionMd: '这是只读的任务说明。',
   blockedReason: state.taskBlockedReason,
 });
+const iterationSummary = (state: { iterationStatus: string }) =>
+  state.iterationStatus === 'planned'
+    ? null
+    : {
+        taskCount: 2,
+        completedCount: 1,
+        cancelledCount: 0,
+        remainingCount: 1,
+        unestimatedCount: 0,
+        requirementCount: 1,
+        completedRequirementCount: 0,
+        cancelledRequirementCount: 0,
+        remainingRequirementCount: 1,
+        requirementCompletionRate: '0.0000',
+        estimateHours: '8.00',
+        actualHours: '3.50',
+        cancelledActualHours: '0.00',
+        timeBasis: 'task_work_date_range',
+        dateRange: { startDate: '2026-10-02', endDate: '2026-10-29' },
+        statsAsOf: '2026-10-29T02:00:00Z',
+        nonExclusive: true,
+        timezone: 'Asia/Shanghai',
+      };
+const iterationDetailShape = (state: {
+  iterationStatus: string;
+  iterationName: string;
+  version: number;
+}) => ({
+  id: iterationId,
+  code: 'FLOW-I-1',
+  name: state.iterationName,
+  goalMd: '完成统一登录体验第一阶段。',
+  status: state.iterationStatus,
+  plannedStartDate: '2026-10-01',
+  plannedEndDate: '2026-10-31',
+  actualStartedAt: state.iterationStatus === 'planned' ? null : '2026-10-02T00:00:00Z',
+  actualEndedAt: state.iterationStatus === 'completed' ? '2026-10-29T03:00:00Z' : null,
+  version: state.version,
+  currentExecution:
+    state.iterationStatus === 'planned'
+      ? null
+      : {
+          startedAt: '2026-10-02T00:00:00Z',
+          endedAt: state.iterationStatus === 'completed' ? '2026-10-29T03:00:00Z' : null,
+          closeSeq: state.iterationStatus === 'completed' ? 0 : null,
+        },
+  requirementCount: 1,
+  taskCount: 2,
+  summary: iterationSummary(state),
+});
+const burndownShape = () => ({
+  unit: 'tasks',
+  historyInsufficient: false,
+  plannedOverdue: false,
+  points: [
+    { date: '2026-10-02', remaining: 2 },
+    { date: '2026-10-05', remaining: 1 },
+  ],
+  idealPoints: [
+    { date: '2026-10-02', remaining: 2 },
+    { date: '2026-10-31', remaining: 0 },
+  ],
+});
 export async function mockApi(
   page: Page,
-  options: { noTenants?: boolean; authenticated?: boolean } = {},
+  options: {
+    noTenants?: boolean;
+    authenticated?: boolean;
+    iterationStatus?: 'planned' | 'active' | 'completed';
+  } = {},
 ) {
   const state = {
     authenticated: options.authenticated ?? false,
@@ -119,6 +187,9 @@ export async function mockApi(
     loginCalls: 0,
     switchCalls: 0,
     projectCreates: 0,
+    iterationStatus: (options.iterationStatus ?? 'active') as string,
+    iterationName: '迭代一',
+    iterationVersion: 0,
     requirementStatus: 'confirmed' as string,
     requirementTitle: '统一登录体验',
     taskStatus: 'todo' as string,
@@ -136,6 +207,12 @@ export async function mockApi(
     return value;
   };
   const created: FixtureProject[] = [];
+  const iterationDetailNow = () =>
+    iterationDetailShape({
+      iterationStatus: state.iterationStatus,
+      iterationName: state.iterationName,
+      version: state.iterationVersion,
+    });
   await page.route('**/api/**', async (route) => {
     const request = route.request(),
       url = new URL(request.url()),
@@ -507,14 +584,17 @@ export async function mockApi(
           {
             id: iterationId,
             code: 'FLOW-I-1',
-            name: '迭代一',
-            status: 'active',
+            name: state.iterationName,
+            status: state.iterationStatus,
             plannedStartDate: '2026-10-01',
             plannedEndDate: '2026-10-31',
-            actualStartedAt: '2026-10-02T00:00:00Z',
+            actualStartedAt: state.iterationStatus === 'planned' ? null : '2026-10-02T00:00:00Z',
             actualEndedAt: null,
-            version: 0,
-            currentExecution: { startedAt: '2026-10-02T00:00:00Z', endedAt: null, closeSeq: null },
+            version: state.iterationVersion,
+            currentExecution:
+              state.iterationStatus === 'planned'
+                ? null
+                : { startedAt: '2026-10-02T00:00:00Z', endedAt: null, closeSeq: null },
             requirementCount: 1,
             taskCount: 2,
           },
@@ -523,6 +603,157 @@ export async function mockApi(
         offset: 0,
         limit: 100,
       });
+    if (/\/iterations$/.test(path) && request.method() === 'POST') {
+      const raw: unknown = request.postDataJSON();
+      const body = z.object({ name: z.string(), plannedStartDate: z.string(), plannedEndDate: z.string() }).parse(raw);
+      state.iterationName = body.name;
+      state.iterationStatus = 'planned';
+      return fulfill(iterationDetailNow(), 201);
+    }
+    if (/\/iterations\/[^/]+\/close-preview$/.test(path) && request.method() === 'GET')
+      return fulfill({
+        version: state.iterationVersion,
+        summaryHash: 'f'.repeat(64),
+        summary: {
+          taskCount: 2,
+          completedCount: 1,
+          cancelledCount: 0,
+          remainingCount: 1,
+          unestimatedCount: 0,
+          requirementCount: 1,
+          completedRequirementCount: 0,
+          cancelledRequirementCount: 0,
+          remainingRequirementCount: 1,
+          requirementCompletionRate: '0.0000',
+          estimateHours: '8.00',
+          actualHours: '3.50',
+          cancelledActualHours: '0.00',
+          timeBasis: 'task_work_date_range',
+          dateRange: { startDate: '2026-10-02', endDate: '2026-10-29' },
+          statsAsOf: '2026-10-29T02:00:00Z',
+          nonExclusive: true,
+          timezone: 'Asia/Shanghai',
+        },
+      });
+    if (/\/iterations\/[^/]+\/burndown$/.test(path) && request.method() === 'GET')
+      return fulfill(burndownShape());
+    if (/\/iterations\/[^/]+\/closes\/[^/]+$/.test(path) && request.method() === 'GET')
+      return fulfill({
+        id: '00000000-0000-4000-8000-000000000080',
+        closeSeq: 0,
+        executionStartedAt: '2026-10-02T00:00:00Z',
+        executionEndedAt: '2026-10-29T03:00:00Z',
+        completedCount: 1,
+        cancelledCount: 0,
+        remainingCount: 1,
+        requirementCount: 1,
+        completedRequirementCount: 0,
+        cancelledRequirementCount: 0,
+        remainingRequirementCount: 1,
+        estimateHours: '8.00',
+        actualHours: '3.50',
+        snapshot: {
+          schemaVersion: 1,
+          iteration: {
+            id: iterationId,
+            name: state.iterationName,
+            plannedStartDate: '2026-10-01',
+            plannedEndDate: '2026-10-31',
+          },
+          summary: iterationSummary({ iterationStatus: 'completed' }),
+          tasks: [
+            {
+              id: taskId,
+              title: '实现登录表单校验',
+              status: 'done',
+              version: 0,
+              estimateHours: '4.00',
+              actualHours: '3.50',
+            },
+          ],
+          requirements: [
+            {
+              id: requirementId,
+              title: '统一登录体验',
+              status: 'in_progress',
+              version: 0,
+            },
+          ],
+          burndown: burndownShape(),
+        },
+      });
+    if (/\/iterations\/[^/]+\/closes$/.test(path) && request.method() === 'GET')
+      return fulfill({
+        items: state.iterationStatus === 'completed'
+          ? [
+              {
+                id: '00000000-0000-4000-8000-000000000080',
+                closeSeq: 0,
+                executionStartedAt: '2026-10-02T00:00:00Z',
+                executionEndedAt: '2026-10-29T03:00:00Z',
+                completedCount: 1,
+                cancelledCount: 0,
+                remainingCount: 1,
+                requirementCount: 1,
+                completedRequirementCount: 0,
+                cancelledRequirementCount: 0,
+                remainingRequirementCount: 1,
+                estimateHours: '8.00',
+                actualHours: '3.50',
+              },
+            ]
+          : [],
+        total: state.iterationStatus === 'completed' ? 1 : 0,
+        offset: 0,
+        limit: 20,
+      });
+    if (/\/iterations\/[^/]+\/start$/.test(path) && request.method() === 'POST') {
+      const raw: unknown = request.postDataJSON();
+      const body = z.object({ version: z.number() }).parse(raw);
+      state.iterationStatus = 'active';
+      state.iterationVersion = body.version + 1;
+      return fulfill(iterationDetailNow());
+    }
+    if (/\/iterations\/[^/]+\/close$/.test(path) && request.method() === 'POST') {
+      const raw: unknown = request.postDataJSON();
+      const body = z
+        .object({ version: z.number(), summaryHash: z.string(), confirmCarryOver: z.literal(true) })
+        .parse(raw);
+      if (body.summaryHash !== 'f'.repeat(64))
+        return problem(409, codes.STATE_CONFLICT);
+      state.iterationStatus = 'completed';
+      state.iterationVersion = body.version + 1;
+      return fulfill({
+        ...iterationDetailNow(),
+        closeSnapshotId: '00000000-0000-4000-8000-000000000080',
+      });
+    }
+    if (/\/iterations\/[^/]+\/reopen$/.test(path) && request.method() === 'POST') {
+      const raw: unknown = request.postDataJSON();
+      const body = z.object({ version: z.number() }).parse(raw);
+      state.iterationStatus = 'active';
+      state.iterationVersion = body.version + 1;
+      return fulfill(iterationDetailNow());
+    }
+    if (/\/iterations\/[^/]+$/.test(path) && request.method() === 'GET')
+      return fulfill(iterationDetailNow());
+    if (/\/iterations\/[^/]+$/.test(path) && request.method() === 'PATCH') {
+      const raw: unknown = request.postDataJSON();
+      const body = z
+        .object({
+          version: z.number(),
+          name: z.string().optional(),
+          goalMd: z.string().nullable().optional(),
+          plannedStartDate: z.string().optional(),
+          plannedEndDate: z.string().optional(),
+        })
+        .parse(raw);
+      if (body.name) state.iterationName = body.name;
+      state.iterationVersion = body.version + 1;
+      return fulfill(iterationDetailNow());
+    }
+    if (/\/iterations\/[^/]+$/.test(path) && request.method() === 'DELETE')
+      return route.fulfill({ status: 204 });
     if (/\/member-candidates$/.test(path) && request.method() === 'GET')
       return fulfill({
         items: [

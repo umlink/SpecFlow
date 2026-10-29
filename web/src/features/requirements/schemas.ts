@@ -60,36 +60,6 @@ export const requirementHistorySchema = z.object({
 }) satisfies z.ZodType<
   operations['getRequirementHistory']['responses'][200]['content']['application/json']['data']
 >;
-export const iterationOptionSchema = z.object({
-  id: z.uuid(),
-  code: z.string(),
-  name: z.string(),
-  status: z.enum(['planned', 'active', 'completed']),
-  plannedStartDate: z.string(),
-  plannedEndDate: z.string(),
-  actualStartedAt: instant.nullable(),
-  actualEndedAt: instant.nullable(),
-  version: count,
-  currentExecution: z
-    .object({
-      startedAt: instant,
-      endedAt: instant.nullable(),
-      closeSeq: z.number().int().nullable(),
-    })
-    .nullable(),
-  requirementCount: count,
-  taskCount: count,
-}) satisfies z.ZodType<
-  operations['listIterations']['responses'][200]['content']['application/json']['data']['items'][number]
->;
-export const iterationListSchema = z.object({
-  items: z.array(iterationOptionSchema),
-  total: count,
-  offset: count,
-  limit: count,
-}) satisfies z.ZodType<
-  operations['listIterations']['responses'][200]['content']['application/json']['data']
->;
 const optionalReference = z.union([z.literal(''), z.uuid()]);
 export const requirementFormSchema = z.object({
   title: z.string().trim().min(1, '请输入标题').max(200, '标题不能超过 200 个字符'),
@@ -104,5 +74,4 @@ export type RequirementSummary = z.infer<typeof requirementSummarySchema>;
 export type RequirementList = z.infer<typeof requirementListSchema>;
 export type RequirementDetail = z.infer<typeof requirementDetailSchema>;
 export type RequirementHistory = z.infer<typeof requirementHistorySchema>;
-export type IterationOption = z.infer<typeof iterationOptionSchema>;
 export type RequirementFormValues = z.infer<typeof requirementFormSchema>;

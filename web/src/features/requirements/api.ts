@@ -1,7 +1,6 @@
 import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
 import {
-  iterationListSchema,
   requirementDetailSchema,
   requirementHistorySchema,
   requirementListSchema,
@@ -272,15 +271,5 @@ export function listRequirementHistory(
         signal,
       }),
     requirementHistorySchema,
-  );
-}
-export function listProjectIterations(tenantId: string, projectId: string, signal: AbortSignal) {
-  return readApi(
-    () =>
-      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations', {
-        params: { path: { tenantId, projectId }, query: { offset: 0, limit: 100 } },
-        signal,
-      }),
-    iterationListSchema,
   );
 }

@@ -8,4 +8,10 @@ export const paths = {
   projects: (tenantId: string) => organization(tenantId) + '/projects',
   project: (tenantId: string, projectId: string) =>
     organization(tenantId) + '/projects/' + encodeURIComponent(projectId),
+  iteration: (tenantId: string, projectId: string, iterationId: string) =>
+    organization(tenantId) +
+    '/projects/' +
+    encodeURIComponent(projectId) +
+    '/iterations/' +
+    encodeURIComponent(iterationId),
 };

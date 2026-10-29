@@ -50,8 +50,8 @@ vi.mock('@/features/projects', async (importOriginal) => {
     }),
   };
 });
-vi.mock('@/features/requirements', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/features/requirements')>();
+vi.mock('@/features/iterations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/iterations')>();
   return {
     ...actual,
     projectIterationsQuery: () => ({

@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import { useSession } from '@/lib/auth/session';
-import { MarkdownPreview } from '@/features/requirements/markdown-preview';
+import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { createComment, deleteComment } from './api';
 import { documentCommentsQuery, documentKeys } from './queries';
 import type { DocumentType } from './schemas';

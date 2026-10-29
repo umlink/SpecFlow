@@ -5,6 +5,8 @@ const instant = z.iso.datetime({ offset: true });
 const count = z.number().int().nonnegative();
 const userSummary = z.object({ id: z.uuid(), displayName: z.string() });
 export const documentTypeSchema = z.enum(['requirement', 'task']);
+/** Attachments also mount on iterations; comments do not (server contract). */
+export const attachmentDocumentTypeSchema = z.enum(['requirement', 'task', 'iteration']);
 export const pageInfoSchema = z.object({
   nextCursor: z.string().nullable(),
   hasMore: z.boolean(),
@@ -55,6 +57,7 @@ export const attachmentListSchema = z.object({
   operations['listAttachments']['responses'][200]['content']['application/json']['data']
 >;
 export type DocumentType = z.infer<typeof documentTypeSchema>;
+export type AttachmentDocumentType = z.infer<typeof attachmentDocumentTypeSchema>;
 export type DocumentComment = z.infer<typeof commentSchema>;
 export type DocumentCommentList = z.infer<typeof commentListSchema>;
 export type DocumentAttachment = z.infer<typeof attachmentReferenceSchema>;

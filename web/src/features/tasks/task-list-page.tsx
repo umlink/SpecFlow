@@ -20,7 +20,7 @@ import { paths } from '@/lib/paths';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { priorityLabels, taskStatusLabels } from '@/features/projects';
 import { projectCandidatesQuery } from '@/features/projects';
-import { projectIterationsQuery } from '@/features/requirements';
+import { projectIterationsQuery } from '@/features/iterations';
 import { taskListQuery } from './queries';
 import { CreateTaskDialog } from './task-create-dialog';
 import type { TaskFilters } from './api';

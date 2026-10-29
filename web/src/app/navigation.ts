@@ -49,7 +49,7 @@ export const projectTabs = [
   { id: 'overview', label: '概览', path: 'overview' },
   { id: 'requirements', label: '需求', path: 'requirements' },
   { id: 'tasks', label: '任务', path: 'tasks' },
-  { id: 'iterations', label: '迭代', path: null },
+  { id: 'iterations', label: '迭代', path: 'iterations' },
   { id: 'risks', label: '风险', path: null },
   { id: 'reports', label: '周报', path: null },
   { id: 'time', label: '工时', path: null },

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
+import * as iterations from '@/features/iterations/api';
 import { RequirementListPage } from './requirement-list-page';
 import {
   iterationOption,
@@ -16,6 +17,7 @@ import {
 } from './requirement-fixtures.test-support';
 
 vi.mock('./api');
+vi.mock('@/features/iterations/api');
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 52,
@@ -56,7 +58,7 @@ beforeEach(() => {
       total: 1,
       pageInfo: { nextCursor: null, hasMore: false },
     });
-  vi.mocked(api.listProjectIterations).mockResolvedValue({
+  vi.mocked(iterations.listIterations).mockResolvedValue({
     items: [iterationOption()],
     total: 1,
     offset: 0,

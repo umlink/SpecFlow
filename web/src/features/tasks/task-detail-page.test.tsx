@@ -54,8 +54,8 @@ vi.mock('@/features/projects', async (importOriginal) => {
     }),
   };
 });
-vi.mock('@/features/requirements', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/features/requirements')>();
+vi.mock('@/features/iterations', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/iterations')>();
   return {
     ...actual,
     projectIterationsQuery: () => ({
@@ -88,6 +88,12 @@ vi.mock('@/features/requirements', async (importOriginal) => {
         }),
       staleTime: 15000,
     }),
+  };
+});
+vi.mock('@/features/requirements', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/requirements')>();
+  return {
+    ...actual,
     requirementDetailQuery: (_t: string, _p: string, id: string) => ({
       queryKey: ['requirement', id],
       queryFn: () => Promise.resolve(requirementDetailFixture({ id })),

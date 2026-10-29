@@ -31,6 +31,7 @@ import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { priorityLabels, projectQuery, requirementStatusLabels } from '@/features/projects';
+import { projectIterationsQuery } from '@/features/iterations';
 import {
   attachRequirementFiles,
   cancelRequirement,
@@ -43,11 +44,10 @@ import {
 } from './api';
 import {
   invalidateRequirementScope,
-  projectIterationsQuery,
   requirementDetailQuery,
   requirementHistoryQuery,
 } from './queries';
-import { MarkdownPreview } from './markdown-preview';
+import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
 import type { RequirementDetail, RequirementStatus } from './schemas';

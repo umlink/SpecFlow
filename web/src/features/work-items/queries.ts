@@ -1,12 +1,12 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
 import { listAttachments, listComments } from './api';
-import type { DocumentType } from './schemas';
+import type { AttachmentDocumentType, DocumentType } from './schemas';
 
 export const documentScope = (
   tenantId: string,
   projectId: string,
-  documentType: DocumentType,
+  documentType: DocumentType | AttachmentDocumentType,
   documentId: string,
 ) => ['tenant', tenantId, 'project', projectId, documentType, documentId] as const;
 export const documentKeys = {
@@ -15,7 +15,7 @@ export const documentKeys = {
   attachments: (
     tenantId: string,
     projectId: string,
-    documentType: DocumentType,
+    documentType: AttachmentDocumentType,
     documentId: string,
   ) => [...documentScope(tenantId, projectId, documentType, documentId), 'attachments'] as const,
 };
@@ -37,7 +37,7 @@ export const documentCommentsQuery = (
 export const documentAttachmentsQuery = (
   tenantId: string,
   projectId: string,
-  documentType: DocumentType,
+  documentType: AttachmentDocumentType,
   documentId: string,
 ) =>
   queryOptions({

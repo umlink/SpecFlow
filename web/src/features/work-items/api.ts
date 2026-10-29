@@ -5,7 +5,7 @@ import {
   commentListSchema,
   commentSchema,
 } from './schemas';
-import type { DocumentType } from './schemas';
+import type { AttachmentDocumentType, DocumentType } from './schemas';
 
 const idempotencyHeaders = (key: string) => ({
   'Idempotency-Key': key,
@@ -85,7 +85,7 @@ export async function deleteComment(
 export function listAttachments(
   tenantId: string,
   projectId: string,
-  documentType: DocumentType,
+  documentType: AttachmentDocumentType,
   documentId: string,
   signal: AbortSignal,
 ) {

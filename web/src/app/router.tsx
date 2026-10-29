@@ -78,6 +78,20 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: 'iterations',
+                    lazy: async () => ({
+                      Component: (await import('@/features/iterations/iteration-list-page'))
+                        .IterationListPage,
+                    }),
+                  },
+                  {
+                    path: 'iterations/:iterationId',
+                    lazy: async () => ({
+                      Component: (await import('@/features/iterations/iteration-detail-page'))
+                        .IterationDetailPage,
+                    }),
+                  },
+                  {
                     path: 'tasks',
                     lazy: async () => ({
                       Component: (await import('@/features/tasks/task-list-page')).TaskListPage,

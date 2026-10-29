@@ -1,11 +1,6 @@
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
-import {
-  getRequirement,
-  listProjectIterations,
-  listRequirementHistory,
-  listRequirements,
-} from './api';
+import { getRequirement, listRequirementHistory, listRequirements } from './api';
 import type { RequirementFilters } from './api';
 
 export const requirementScope = (tenantId: string, projectId: string) =>
@@ -17,8 +12,6 @@ export const requirementKeys = {
     ['tenant', tenantId, 'project', projectId, 'requirement', requirementId, 'detail'] as const,
   history: (tenantId: string, projectId: string, requirementId: string) =>
     ['tenant', tenantId, 'project', projectId, 'requirement', requirementId, 'history'] as const,
-  iterations: (tenantId: string, projectId: string) =>
-    ['tenant', tenantId, 'project', projectId, 'iterations'] as const,
 };
 export const requirementListQuery = (
   tenantId: string,
@@ -55,13 +48,6 @@ export const requirementHistoryQuery = (
     queryKey: requirementKeys.history(tenantId, projectId, requirementId),
     queryFn: ({ signal }) => listRequirementHistory(tenantId, projectId, requirementId, signal),
     staleTime: 15000,
-    retry: retryReadFailure,
-  });
-export const projectIterationsQuery = (tenantId: string, projectId: string) =>
-  queryOptions({
-    queryKey: requirementKeys.iterations(tenantId, projectId),
-    queryFn: ({ signal }) => listProjectIterations(tenantId, projectId, signal),
-    staleTime: 30000,
     retry: retryReadFailure,
   });
 /** Lightweight options list for pickers (task creation, related-requirement display). */

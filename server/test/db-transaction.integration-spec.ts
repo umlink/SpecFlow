@@ -1,3 +1,5 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Controller, Get, Param } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
@@ -54,6 +56,8 @@ beforeAll(async () => {
     logger: false,
   });
   await setupApp(app);
+
+  installEnvelopePayloadReader(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 });
@@ -137,21 +141,27 @@ describe('bounded DB retries and stable HTTP conflicts', () => {
     expect(await db.auditLogs.count({ where: { id: { in: own } } })).toBe(0);
   });
   it.each([
-    ['deadlock', 409, 'STATE_CONFLICT'],
-    ['lockWait', 409, 'STATE_CONFLICT'],
-    ['conflict', 409, 'STATE_CONFLICT'],
-    ['version', 409, 'VERSION_CONFLICT'],
-    ['forbidden', 403, 'FORBIDDEN'],
-    ['timeout', 504, 'QUERY_TIMEOUT'],
-    ['unrelated', 500, 'INTERNAL_ERROR'],
-  ])('maps injected %s errors through real Fastify/ProblemFilter', async (kind, status, code) => {
+    ['deadlock', 409, errorCodeNumbers.STATE_CONFLICT],
+    ['lockWait', 409, errorCodeNumbers.STATE_CONFLICT],
+    ['conflict', 409, errorCodeNumbers.STATE_CONFLICT],
+    ['version', 409, errorCodeNumbers.VERSION_CONFLICT],
+    ['forbidden', 403, errorCodeNumbers.FORBIDDEN],
+    ['timeout', 504, errorCodeNumbers.QUERY_TIMEOUT],
+    ['unrelated', 500, errorCodeNumbers.INTERNAL_ERROR],
+  ])('maps injected %s errors through the error envelope', async (kind, status, code) => {
     const response = await app.inject({ method: 'GET', url: '/api/transaction-probe/' + kind });
     expect(response.statusCode).toBe(status);
-    expect(response.headers['content-type']).toContain('application/problem+json');
+    expect(response.headers['content-type']).toContain('application/json');
     const body = z
-      .object({ status: z.number(), code: z.string(), requestId: z.string().min(1) })
+      .object({
+        code: z.number(),
+        data: z.null(),
+        message: z.string(),
+        success: z.literal(false),
+        requestId: z.string().min(1),
+      })
       .parse(response.json<unknown>());
-    expect(body).toMatchObject({ status, code });
+    expect(body).toMatchObject({ code });
     expect(response.body).not.toContain('Private SQL');
     expect(response.body).not.toContain('P2010');
     expect(response.body).not.toContain('1213');

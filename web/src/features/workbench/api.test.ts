@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitFor } from '@testing-library/react';
 import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { getMyTasks, getWorkbench, getWorkItemDetail } from './api';
 import { fixtureTask, fixtureWorkbench, project, tenantA } from './workbench-fixtures.test-support';
 const fetchMock = vi.fn<typeof fetch>();
@@ -10,7 +11,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 function json(value: unknown, status = 200): Response {
-  return new Response(JSON.stringify(value), {
+  const body =
+    status >= 400
+      ? value
+      : { code: 0, data: value, message: 'OK', success: true, requestId: 'fixture-request' };
+  return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
@@ -38,11 +43,20 @@ describe('workbench HTTP boundary', () => {
   });
   it('preserves HTTP and network failures without converting them to empty work', async () => {
     fetchMock.mockResolvedValueOnce(
-      json({ code: 'FORBIDDEN', detail: 'Denied', requestId: 'fixture-request' }, 403),
+      json(
+        {
+          code: serverErrorCodes.FORBIDDEN,
+          data: null,
+          message: 'Denied',
+          success: false,
+          requestId: 'fixture-request',
+        },
+        403,
+      ),
     );
     await expect(getWorkbench(tenantA, new AbortController().signal)).rejects.toMatchObject({
       status: 403,
-      code: 'FORBIDDEN',
+      code: serverErrorCodes.FORBIDDEN,
     });
     fetchMock.mockRejectedValueOnce(new TypeError('offline'));
     await expect(getWorkbench(tenantA, new AbortController().signal)).rejects.toBeInstanceOf(

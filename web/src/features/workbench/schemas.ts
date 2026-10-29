@@ -58,12 +58,16 @@ export const workbenchSchema = z.object({
       }),
     )
     .max(10),
-}) satisfies z.ZodType<operations['getWorkbench']['responses'][200]['content']['application/json']>;
+}) satisfies z.ZodType<
+  operations['getWorkbench']['responses'][200]['content']['application/json']['data']
+>;
 export const myTasksSchema = z.object({
   items: z.array(myTaskSchema).max(100),
   total: count,
   pageInfo: z.object({ hasMore: z.boolean(), nextCursor: z.string().nullable() }),
-}) satisfies z.ZodType<operations['listMyTasks']['responses'][200]['content']['application/json']>;
+}) satisfies z.ZodType<
+  operations['listMyTasks']['responses'][200]['content']['application/json']['data']
+>;
 const user = z.object({ id: z.uuid(), displayName: z.string() });
 const detailFields = {
   id: z.uuid(),
@@ -86,12 +90,14 @@ export const taskDetailSchema = z.object({
   estimateHours: z.string().nullable(),
   blockedReason: z.string().nullable(),
   requirementId: z.uuid().nullable(),
-}) satisfies z.ZodType<operations['getTask']['responses'][200]['content']['application/json']>;
+}) satisfies z.ZodType<
+  operations['getTask']['responses'][200]['content']['application/json']['data']
+>;
 export const requirementDetailSchema = z.object({
   ...detailFields,
   status: requirementStatus,
 }) satisfies z.ZodType<
-  operations['getRequirement']['responses'][200]['content']['application/json']
+  operations['getRequirement']['responses'][200]['content']['application/json']['data']
 >;
 export type Workbench = z.infer<typeof workbenchSchema>;
 export type MyTask = z.infer<typeof myTaskSchema>;

@@ -1,3 +1,5 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -91,6 +93,8 @@ beforeAll(async () => {
     logger: false,
   });
   await setupApp(app);
+
+  installEnvelopePayloadReader(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   recovery = app.get(RecoveryService);
@@ -223,7 +227,10 @@ describe('platform initialization and recovery with real MySQL', () => {
     });
     const response = await complete(link.token);
     expect(response.statusCode).toBe(400);
-    expect(response.json<unknown>()).toMatchObject({ code: 'INVALID_RESET_TOKEN' });
+    expect(response.json<unknown>()).toMatchObject({
+      code: errorCodeNumbers.INVALID_RESET_TOKEN,
+      success: false,
+    });
     expect(
       await db.auditLogs.count({
         where: { objectId: user.id, action: 'account.password_reset.complete', result: 'failure' },

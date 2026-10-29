@@ -13,10 +13,12 @@
 | 文本     | title≤200、项目/迭代名≤120、备注≤500，沿模型长度；Markdown utf8 预算由 DTO/请求限制明确，返回 FIELD_VALIDATION，不能静默截断；禁止原始 HTML/JSX 执行，图片仅稳定附件引用                                                                                                                                                                                                                   |
 | 写入版本 | 有独立version的可编辑对象，其Patch/状态/删除携带version整数≥0；DELETE使用查询参数`?version=n`。状态单独action，不接受普通Patch.status；受保护字段严格拒绝。无独立version的资格/一次令牌/附件状态动作按下方例外保护，不补造版本字段                                                                                                                                                         |
 | 幂等     | 明确使用短写/AI请求幂等的创建、状态、删除关键写带Idempotency-Key；工时Patch也带该键。具体必填header由各操作OpenAPI声明，下方例外不存秘密响应缓存。键为1～64位可见非空白ASCII且大小写敏感；scope 是≤40位固定操作码，如 task.reopen；摘要覆盖方法、含真实资源ID的规范路径、规范化Body与版本（含DELETE查询version）。纯读取不带幂等键；同键不同对象/参数409；同次操作保留键，明确新操作用新键 |
-| 成功     | 读取/命令 200；新建资源 201；删除无响应正文 204；AI 已有请求仍处理中 202。成功直接返回明确对象，不加通用 code/data 外壳                                                                                                                                                                                                                                                                    |
-| List     | `{items,pageInfo:{nextCursor,hasMore},total}`；游标列表默认20/最大100、显式稳定排序含唯一 id，total 为本次同过滤/同作用域的精确数量；配置/管理列表`{items,total,offset,limit}`；`/me/tenants`为本人组织选择摘要数组，附件列表为单文档引用集合`{items}`，二者不是全租户业务分页接口                                                                                                         |
+| 成功     | 读取/命令 200；新建资源 201；删除无响应正文 204；AI 已有请求仍处理中 202。成功统一返回 `{code:0,data,message:"OK",success:true,requestId}`，业务对象放在 `data`；204、CSV/附件流和健康检查不套壳                                                                                                                                                                                              |
+| List     | 外壳 `data` 内为 `{items,pageInfo:{nextCursor,hasMore},total}`；游标列表默认20/最大100、显式稳定排序含唯一 id，total 为本次同过滤/同作用域的精确数量；配置/管理列表`{items,total,offset,limit}`；`/me/tenants`为本人组织选择摘要数组，附件列表为单文档引用集合`{items}`，二者不是全租户业务分页接口                                                                                            |
 | 游标     | 服务端不透明 cursor 绑定 tenant/project/过滤/排序，越界或换筛选返回400；同一数据集不重复不丢失。列表变化时重新刷新，不提供跨多个 HTTP 页的长期数据库事务快照                                                                                                                                                                                                                               |
-| 错误     | `application/problem+json`：`{type,title,status,detail,instance,code,requestId,errors?}`；errors 项 `{path,code,message}`。code 为稳定英文码，不把 SQL/堆栈/原始上游错误给用户                                                                                                                                                                                                             |
+| 错误     | `application/json`：`{code,data:null,message,success:false,requestId,errors?,aiRequestId?}`；HTTP 状态仍为真实 4xx/5xx，不把失败包装成 200；errors 项 `{path,code,message}`。`code` 为数字业务码，不把 SQL/堆栈/原始上游错误给用户                                                                                                                                                         |
+
+下文英文名为内部稳定码，对外由 [error-code-numbers.ts](../server/src/common/errors/error-code-numbers.ts) 映射为数字码：1xxx 通用/HTTP、11xx 身份/组织、12xx 项目/迭代、13xx 需求/任务/评论、14xx 工时、15xx 附件/存储、16xx AI；成功为 0。
 
 400 FIELD_VALIDATION/TASK_ITERATION_MISMATCH/REQUIREMENT_NOT_PLANNED；401 AUTH_REQUIRED/AUTH_EXPIRED 仅全局账号/会话认证；403 TENANT_DISABLED/MEMBERSHIP_INACTIVE/FORBIDDEN；读不存在或越权对象统一 404 NOT_FOUND，不泄露存在性；409 VERSION_CONFLICT/STATE_CONFLICT/SOURCE_CHANGED/IDEMPOTENCY_CONFLICT/ITERATION_ALREADY_ACTIVE；413 FILE_TOO_LARGE；415 FILE_TYPE_NOT_ALLOWED；429 RATE_LIMITED/AI_QUOTA_EXCEEDED；502 UPSTREAM_ERROR；503 STORAGE_UNAVAILABLE/DEPENDENCY_UNAVAILABLE；504 AI_TIMEOUT/QUERY_TIMEOUT。项目归档写返回 409 PROJECT_ARCHIVED。错误仅在当前用户有权看到的范围给原因，不把供应商401变为 AUTH_REQUIRED。
 
@@ -42,7 +44,7 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 
 - Requirement/Task 列表返回相应摘要：沿基本响应对象去掉 `descriptionMd`，Task 同时去掉 `blockedReason` 正文；状态、迭代、删除保护、版本、负责人等展示字段保留。详情/写响应仍按原完整对象定义。不得通过列表预取评论、附件内容和完整历史。专门按文档分页的评论读取返回所选评论正文，不在需求/任务摘要中嵌入评论。
 - 任务默认排序 `updatedAt DESC,id DESC`；游标绑定排序与筛选。看板每列按单一status分别请求当前任务列表，独立nextCursor/hasMore/精确total；不新增看板聚合API。列表和精确total的过滤/授权及一致性读要求见 [架构 §4.4](architecture.md#44-必须落实的性能边界src-026)，total始终为全部匹配数，不是当前页或剩余页数。
-- 资源满额429沿 RATE_LIMITED并带Retry-After；DB不可用/池耗尽503沿 DEPENDENCY_UNAVAILABLE。查询预算耗尽504 QUERY_TIMEOUT，不返回部分列表/假总数；前端保留筛选，显式重试，不无界自动重发。文件/导出已输出字节后的错误仍中断传输，不拼接新Problem Details。
+- 资源满额429沿 RATE_LIMITED并带Retry-After；DB不可用/池耗尽503沿 DEPENDENCY_UNAVAILABLE。查询预算耗尽504 QUERY_TIMEOUT，不返回部分列表/假总数；前端保留筛选，显式重试，不无界自动重发。文件/导出已输出字节后的错误仍中断传输，不拼接新错误外壳。
 - 正式虚拟列表配合服务端每页默认20/最多100；不改变精确total、权限、幂等或批量原子命令。业务DTO与Controller已生成OpenAPI；变更时同批导出摘要、错误和Retry-After契约并生成前端类型。
 
 ## 2. 全局认证与恢复（REQ-001）
@@ -154,9 +156,9 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 | GET `P/risks`                                 | →规则风险及dataAsOf                                                                          | 成员；排除取消/归档，规则不调用模型，无人工关闭/忽略状态                                                                                                                                                                                                                                    |
 | POST `P/risk-advice-requests`                 | riskType,subjectId?,dataAsOf + Idempotency-Key →requestId,advice,basedOn                     | 成员；仅选中风险必要输入；工时风险未授权外发时禁用建议，规则仍可读；临时结果离页不存                                                                                                                                                                                                        |
 
-周报响应的 requestId 是 ai_requests.id，reportId 由 weekly_reports.ai_request_id 唯一索引反查；成功但报告已删除时返回 resultUnavailable=true，不再调用模型。weekly_reports 不另存外部请求键，AI 请求不存反向报告指针。Problem Details 的 requestId 始终是 HTTP 追踪号，AI 错误另用 aiRequestId 扩展，防止混淆。
+周报响应的 requestId 是 ai_requests.id，reportId 由 weekly_reports.ai_request_id 唯一索引反查；成功但报告已删除时返回 resultUnavailable=true，不再调用模型。weekly_reports 不另存外部请求键，AI 请求不存反向报告指针。错误外壳的 requestId 始终是 HTTP 追踪号，AI 错误另用 aiRequestId 扩展，防止混淆。
 
-周报 status=empty 为未发生供应商调用的即时结果，不写成功 AI 历史。拆解/风险成功但响应丢失时不从数据库恢复正文，同键不得重调，返回409 TEMPORARY_RESULT_UNAVAILABLE，用户明确新操作才用新键；不增加持久草稿。周报失败 HTTP 返回 Problem Details 且带 aiRequestId 扩展，回查 GET 的失败状态是正常读取响应，不是用200包装失败命令。
+周报 status=empty 为未发生供应商调用的即时结果，不写成功 AI 历史。拆解/风险成功但响应丢失时不从数据库恢复正文，同键不得重调，返回409 TEMPORARY_RESULT_UNAVAILABLE，用户明确新操作才用新键；不增加持久草稿。周报失败 HTTP 返回错误外壳且带 aiRequestId 扩展，回查 GET 的失败状态是正常读取响应，不是用200包装失败命令。
 
 风险 POST 不接受客户端完整风险描述/整项目任务列表作为外发输入；后端按当前有权风险重新聚合并标生成依据。拆解 tasks 字段逐项沿 TaskCreate，生成阶段默认不指定其他项目/成员/迭代；用户确认编辑也不能绕过同项目规则。
 

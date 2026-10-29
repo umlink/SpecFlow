@@ -40,7 +40,7 @@ pnpm test:e2e
 
 ## API与认证
 
-`web/openapi.json` 与服务端生成快照同步，`schema.d.ts` 由命令生成，不手写。当前快照覆盖128个后端操作；成功响应在相应用例边界校验。
+`web/openapi.json` 与服务端生成快照同步，`schema.d.ts` 由命令生成，不手写。当前快照覆盖128个后端操作；成功响应统一为 `{code:0,data,message,success,requestId}`，由 `src/lib/api/client.ts` 的 `expectApi` 集中解包，错误由 `apiError` 解析同一外壳并保留真实 HTTP 状态。
 
 ```sh
 pnpm --dir ../server openapi:export

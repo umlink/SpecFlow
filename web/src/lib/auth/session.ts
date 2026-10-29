@@ -8,6 +8,7 @@ import {
   isAbortError,
   networkError,
 } from '@/lib/api/client';
+import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import {
   authResponseSchema,
   csrfSchema,
@@ -92,7 +93,7 @@ function coordination(): void {
   if (!navigator.locks?.request || typeof window.BroadcastChannel !== 'function') {
     const error = new ApiError(
       null,
-      'BROWSER_UNSUPPORTED',
+      clientErrorCodes.BROWSER_UNSUPPORTED,
       '当前浏览器暂不支持安全登录，请更新浏览器后重试。',
     );
     publish({ ...snapshot, status: 'unavailable', coordination: 'unsupported', error });
@@ -170,7 +171,8 @@ function refreshSession(explicit = false): Promise<SessionSnapshot> {
   if (refreshFlight) return refreshFlight;
   if (!explicit && snapshot.status === 'unavailable')
     return Promise.reject(
-      snapshot.error ?? new ApiError(null, 'SESSION_UNAVAILABLE', '请先手动恢复会话。'),
+      snapshot.error ??
+        new ApiError(null, clientErrorCodes.SESSION_UNAVAILABLE, '请先手动恢复会话。'),
     );
   const flow = epoch;
   recovery = 'refresh';
@@ -296,7 +298,7 @@ configureApiAuth({
   }),
   refresh: () =>
     snapshot.status === 'anonymous'
-      ? Promise.reject(new ApiError(401, 'AUTH_REQUIRED', '请先登录。'))
+      ? Promise.reject(new ApiError(401, serverErrorCodes.AUTH_REQUIRED, '请先登录。'))
       : refreshSession(),
   expired: () => clear('expired'),
   denied: (error, tenantId) => {

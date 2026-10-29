@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/client';
+import { clientErrorCodes } from '@/lib/api/error-codes';
 import { getMyTasks, getWorkbench, getWorkItemDetail } from './api';
 import type { DetailTarget } from './schemas';
 export const workbenchKeys = {
@@ -13,7 +14,8 @@ function retryRead(failureCount: number, error: unknown): boolean {
   return (
     failureCount < 1 &&
     error instanceof ApiError &&
-    (error.code === 'NETWORK_ERROR' || (error.status !== null && error.status >= 500))
+    (error.code === clientErrorCodes.NETWORK_ERROR ||
+      (error.status !== null && error.status >= 500))
   );
 }
 export const workbenchQuery = (tenantId: string) =>

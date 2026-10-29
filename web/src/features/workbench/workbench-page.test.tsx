@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
 import { WorkbenchPage } from './workbench-page';
 import type { Workbench } from './schemas';
@@ -64,7 +65,9 @@ describe('workbench presentation and scope isolation', () => {
   it('replaces cached content with a permission failure on refetch', async () => {
     harness();
     await screen.findByText('今日待办');
-    vi.mocked(api.getWorkbench).mockRejectedValue(new ApiError(403, 'FORBIDDEN', 'Denied'));
+    vi.mocked(api.getWorkbench).mockRejectedValue(
+      new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
+    );
     fireEvent.click(screen.getByRole('button', { name: '刷新工作台' }));
     await screen.findByText('暂时无法访问这些内容');
     expect(screen.queryByText('今日待办')).not.toBeInTheDocument();
@@ -103,7 +106,9 @@ describe('workbench presentation and scope isolation', () => {
     expect(screen.queryByText('旧组织秘密')).not.toBeInTheDocument();
   });
   it('does not show a cached title when detail access is denied', async () => {
-    vi.mocked(api.getWorkItemDetail).mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Denied'));
+    vi.mocked(api.getWorkItemDetail).mockRejectedValue(
+      new ApiError(404, serverErrorCodes.NOT_FOUND, 'Denied'),
+    );
     harness();
     await screen.findByText('今日待办');
     fireEvent.click(screen.getByRole('button', { name: /今日待办/ }));

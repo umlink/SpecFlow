@@ -154,7 +154,7 @@ try {
   const previewStart = performance.now();
   const preview = await app.inject({ method: 'GET', url: path + '/close-preview', headers });
   if (preview.statusCode !== 200) throw new Error('Close preview failed: ' + preview.statusCode);
-  const body = preview.json();
+  const body = preview.json().data;
   const previewMs = performance.now() - previewStart;
   events = [];
   const begin = performance.now();
@@ -189,7 +189,8 @@ try {
     for (const suffix of ['/closes', '/closes/1', '/burndown']) {
       const started = performance.now();
       const detail = await app.inject({ method: 'GET', url: path + suffix, headers });
-      const json = detail.json();
+      const envelope = detail.json();
+      const json = detail.statusCode === 200 ? envelope.data : envelope;
       followUps.push({
         path: suffix,
         wallMs: performance.now() - started,

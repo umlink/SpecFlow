@@ -1,3 +1,4 @@
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -71,6 +72,8 @@ beforeAll(async () => {
     logger: false,
   });
   await setupApp(app);
+
+  installEnvelopePayloadReader(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   for (const id of users) {
@@ -237,7 +240,7 @@ describe('audit and exports real Fastify/MySQL', () => {
       if (!success || '$ref' in success || !failure || '$ref' in failure)
         throw new Error('Missing concrete CSV responses');
       expect(Object.keys(success.content ?? {})).toEqual(['text/csv']);
-      expect(Object.keys(failure.content ?? {})).toEqual(['application/problem+json']);
+      expect(Object.keys(failure.content ?? {})).toEqual(['application/json']);
       const rateLimit = operation?.responses['429'];
       if (!rateLimit || '$ref' in rateLimit) throw new Error('Missing rate limit response');
       expect(rateLimit.headers?.['Retry-After']).toBeDefined();

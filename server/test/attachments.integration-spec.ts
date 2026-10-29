@@ -1,3 +1,5 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
@@ -271,6 +273,8 @@ beforeAll(async () => {
     logger: false,
   });
   await setupApp(app);
+
+  installEnvelopePayloadReader(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   const passwordHash = await app.get(AuthService).hashPassword('Attachments-test-only-42!');
@@ -846,7 +850,7 @@ describe('attachments real Fastify/MySQL with only storage replaced', () => {
       finish?.();
       const response = await pending;
       expect(response.statusCode, response.body).toBe(409);
-      expect(response.json<{ code: string }>().code).toBe('UPLOAD_INVALIDATED');
+      expect(response.json<{ code: number }>().code).toBe(errorCodeNumbers.UPLOAD_INVALIDATED);
       expect((await db.attachments.findUniqueOrThrow({ where: { id: row.id } })).status).toBe(
         'deleted',
       );

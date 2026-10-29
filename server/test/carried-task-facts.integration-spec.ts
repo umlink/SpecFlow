@@ -1,3 +1,4 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
@@ -145,7 +146,7 @@ it.each(['done', 'cancelled'] as const)(
           ...(to === 'blocked' ? { blockedReason: 'Cannot resume carried task' } : {}),
         });
         expect(result.statusCode, result.body).toBe(409);
-        expect(result.json<{ code: string }>().code).toBe('STATE_CONFLICT');
+        expect(result.json<{ code: number }>().code).toBe(errorCodeNumbers.STATE_CONFLICT);
         expect(await state()).toEqual(before);
       }
     };

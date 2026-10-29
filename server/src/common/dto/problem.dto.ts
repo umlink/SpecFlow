@@ -9,16 +9,25 @@ export const fieldValidationSchema = z.strictObject({
   errors: validationIssuesSchema,
 });
 
+/** Every successful JSON response is wrapped in this envelope. */
+export const successEnvelopeSchema = <T extends z.ZodType>(data: T) =>
+  z.strictObject({
+    code: z.literal(0),
+    data,
+    message: z.string(),
+    success: z.literal(true),
+    requestId: z.string(),
+  });
+
+/** Failed responses keep the real HTTP status and add the numeric business code. */
 export const problemSchema = z.strictObject({
-  type: z.string(),
-  title: z.string(),
-  status: z.number().int(),
-  detail: z.string(),
-  instance: z.string(),
-  code: z.string(),
+  code: z.number().int(),
+  data: z.null(),
+  message: z.string(),
+  success: z.literal(false),
   requestId: z.string(),
-  aiRequestId: z.uuid().optional(),
   errors: validationIssuesSchema.optional(),
+  aiRequestId: z.uuid().optional(),
 });
 
 export type Problem = z.infer<typeof problemSchema>;

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 const tenantId = '00000000-0000-4000-8000-000000000001';
 const otherId = '00000000-0000-4000-8000-000000000002';
 const user = {
@@ -40,7 +41,11 @@ let lockTail: Promise<unknown>;
 let refreshes: number;
 let handler: ((request: Request) => Response | Promise<Response> | undefined) | undefined;
 function json(value: unknown, status = 200) {
-  return new Response(JSON.stringify(value), {
+  const body =
+    status >= 400
+      ? value
+      : { code: 0, data: value, message: 'OK', success: true, requestId: 'fixture-request' };
+  return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
@@ -137,7 +142,16 @@ describe('session coordination and authenticated request boundary', () => {
     let expiredReads = 0;
     handler = (request) =>
       new URL(request.url).pathname === '/api/me' && expiredReads++ < 2
-        ? json({ code: 'AUTH_EXPIRED' }, 401)
+        ? json(
+            {
+              code: serverErrorCodes.AUTH_EXPIRED,
+              data: null,
+              message: 'Expired',
+              success: false,
+              requestId: 'fixture-request',
+            },
+            401,
+          )
         : undefined;
     const read = () => readApi(() => apiClient.GET('/api/me'), z.object({ id: z.uuid() }));
     expect(await Promise.all([read(), read()])).toEqual([{ id: user.id }, { id: user.id }]);
@@ -150,7 +164,16 @@ describe('session coordination and authenticated request boundary', () => {
     const { apiClient, readApi } = await import('../api/client');
     handler = (request) =>
       new URL(request.url).pathname === '/api/me/tenants'
-        ? json({ code: 'FORBIDDEN' }, 403)
+        ? json(
+            {
+              code: serverErrorCodes.FORBIDDEN,
+              data: null,
+              message: 'Denied',
+              success: false,
+              requestId: 'fixture-request',
+            },
+            403,
+          )
         : undefined;
     await expect(
       readApi(() => apiClient.GET('/api/me/tenants'), z.array(z.unknown())),
@@ -165,7 +188,17 @@ describe('session coordination and authenticated request boundary', () => {
     let refreshAttempts = 0;
     handler = (request) => {
       const path = new URL(request.url).pathname;
-      if (path === '/api/me/tenants') return json({ code: 'AUTH_EXPIRED' }, 401);
+      if (path === '/api/me/tenants')
+        return json(
+          {
+            code: serverErrorCodes.AUTH_EXPIRED,
+            data: null,
+            message: 'Expired',
+            success: false,
+            requestId: 'fixture-request',
+          },
+          401,
+        );
       if (path === '/api/auth/refresh') {
         refreshAttempts++;
         return Promise.reject(new TypeError('offline'));

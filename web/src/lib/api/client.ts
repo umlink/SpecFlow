@@ -1,23 +1,36 @@
 import createClient from 'openapi-fetch';
 import { z } from 'zod';
+import { clientErrorCodes } from './error-codes';
+import type { ApiErrorCode } from './error-codes';
 import type { paths } from './schema';
 
-const problemSchema = z.object({
-  code: z.string().regex(/^[A-Z_]+$/),
-  detail: z.string().optional(),
-  requestId: z.string().optional(),
+const errorEnvelopeSchema = z.object({
+  code: z.number().int(),
+  data: z.null().optional(),
+  message: z.string(),
+  success: z.literal(false),
+  requestId: z.string(),
   errors: z.array(z.object({ path: z.string(), code: z.string(), message: z.string() })).optional(),
+  aiRequestId: z.uuid().optional(),
+});
+const successEnvelopeSchema = z.object({
+  code: z.literal(0),
+  data: z.unknown(),
+  message: z.string(),
+  success: z.literal(true),
+  requestId: z.string(),
 });
 export class ApiError extends Error {
   readonly status: number | null;
-  readonly code: string;
+  readonly code: ApiErrorCode;
   readonly requestId?: string;
-  readonly errors?: z.infer<typeof problemSchema>['errors'];
+  readonly errors?: z.infer<typeof errorEnvelopeSchema>['errors'];
+  readonly aiRequestId?: string;
   constructor(
     status: number | null,
-    code: string,
+    code: ApiErrorCode,
     message: string,
-    problem?: z.infer<typeof problemSchema>,
+    problem?: z.infer<typeof errorEnvelopeSchema>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -25,6 +38,7 @@ export class ApiError extends Error {
     this.code = code;
     this.requestId = problem?.requestId;
     this.errors = problem?.errors;
+    this.aiRequestId = problem?.aiRequestId;
   }
 }
 type AuthContext = { token: string | null; scopeVersion: number; tenantId: string | null };
@@ -71,7 +85,7 @@ apiClient.use({
     const current = context();
     requestContexts.set(request, current);
     if (new URL(request.url).origin !== window.location.origin)
-      throw new ApiError(null, 'CROSS_ORIGIN_REQUEST', '只能访问同源服务。');
+      throw new ApiError(null, clientErrorCodes.CROSS_ORIGIN_REQUEST, '只能访问同源服务。');
     if (
       current.token &&
       !new Set([
@@ -107,21 +121,28 @@ apiClient.use({
 });
 type ApiResult = { data?: unknown; error?: unknown; response: Response };
 export function apiError(status: number, body: unknown): ApiError {
-  const parsed = problemSchema.safeParse(body);
+  const parsed = errorEnvelopeSchema.safeParse(body);
   return new ApiError(
     status,
-    parsed.success ? parsed.data.code : 'HTTP_ERROR',
-    parsed.success ? (parsed.data.detail ?? '请求未能完成。') : '请求未能完成。',
+    parsed.success ? parsed.data.code : clientErrorCodes.HTTP_ERROR,
+    parsed.success ? parsed.data.message : '请求未能完成。',
     parsed.success ? parsed.data : undefined,
   );
 }
 export function expectApi<T>(result: ApiResult, schema: z.ZodType<T>): T {
   if (!result.response.ok) throw apiError(result.response.status, result.error);
-  const parsed = schema.safeParse(result.data);
+  const envelope = successEnvelopeSchema.safeParse(result.data);
+  if (!envelope.success)
+    throw new ApiError(
+      result.response.status,
+      clientErrorCodes.INVALID_RESPONSE,
+      '服务器返回了无法识别的数据，请重试。',
+    );
+  const parsed = schema.safeParse(envelope.data.data);
   if (!parsed.success)
     throw new ApiError(
       result.response.status,
-      'INVALID_RESPONSE',
+      clientErrorCodes.INVALID_RESPONSE,
       '服务器返回了无法识别的数据，请重试。',
     );
   return parsed.data;
@@ -129,7 +150,7 @@ export function expectApi<T>(result: ApiResult, schema: z.ZodType<T>): T {
 export function networkError(error: unknown): ApiError {
   return error instanceof ApiError
     ? error
-    : new ApiError(null, 'NETWORK_ERROR', '网络结果尚未确定，请手动恢复后再试。');
+    : new ApiError(null, clientErrorCodes.NETWORK_ERROR, '网络结果尚未确定，请手动恢复后再试。');
 }
 export function isAbortError(error: unknown): boolean {
   // Abort exceptions may originate from another window or the fetch runtime.

@@ -1,3 +1,5 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -335,6 +337,8 @@ beforeAll(async () => {
     logger: false,
   });
   await setupApp(app);
+
+  installEnvelopePayloadReader(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 });
@@ -621,9 +625,9 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
     const response = await request(f, 'POST', 'connection-tests', body, key);
     expect(response.statusCode, response.body).toBe(502);
     const error = z
-      .object({ code: z.string(), aiRequestId: z.string().uuid(), requestId: z.string() })
+      .object({ code: z.number(), aiRequestId: z.string().uuid(), requestId: z.string() })
       .parse(response.json<unknown>());
-    expect(error.code).toBe('AI_PROVIDER_AUTH_FAILED');
+    expect(error.code).toBe(errorCodeNumbers.AI_PROVIDER_AUTH_FAILED);
     expect(error.aiRequestId).not.toBe(error.requestId);
     expect(fake.calls).toHaveLength(1);
     const attempt = await db.aiAttempts.findFirstOrThrow({
@@ -1055,8 +1059,8 @@ describe('AI requirement breakdown with real HTTP/MySQL and shared task creation
     held.release();
     const response = await pending;
     expect(response.statusCode, response.body).toBe(409);
-    expect(z.object({ code: z.string() }).parse(response.json<unknown>()).code).toBe(
-      'SOURCE_CHANGED',
+    expect(z.object({ code: z.number() }).parse(response.json<unknown>()).code).toBe(
+      errorCodeNumbers.SOURCE_CHANGED,
     );
     expect(
       (await db.aiUsageMonthly.findFirstOrThrow({ where: { tenantId: f.tid } })).totalTokens,

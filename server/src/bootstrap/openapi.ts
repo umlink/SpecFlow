@@ -21,20 +21,30 @@ export function createOpenApiDocument(app: NestFastifyApplication) {
     .setOpenAPIVersion('3.1.0')
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  // Swagger's Standard Schema response converter defaults to JSON. Error bodies
-  // use the same schema but the Problem Details media type emitted by our filter.
-  for (const path of Object.values(document.paths)) {
+  const rawPaths = new Set(['/api/health/live', '/api/health/ready']);
+  for (const [path, item] of Object.entries(document.paths)) {
+    if (!item || rawPaths.has(path)) continue;
     for (const method of ['get', 'post', 'put', 'patch', 'delete', 'options', 'head'] as const) {
-      const operation = path[method];
+      const operation = item[method];
       if (!operation) continue;
       for (const [status, response] of Object.entries(operation.responses)) {
-        if (!response || Number(status) < 400 || Number(status) > 599 || '$ref' in response)
-          continue;
+        const numeric = Number(status);
+        if (!(numeric >= 200 && numeric < 300) || numeric === 204 || !response) continue;
+        if ('$ref' in response) continue;
         const json = response.content?.['application/json'];
-        if (json && response.content) {
-          response.content['application/problem+json'] = json;
-          delete response.content['application/json'];
-        }
+        if (!json?.schema) continue;
+        const payload = json.schema;
+        json.schema = {
+          type: 'object',
+          required: ['code', 'data', 'message', 'success', 'requestId'],
+          properties: {
+            code: { type: 'integer', enum: [0] },
+            data: payload,
+            message: { type: 'string' },
+            success: { type: 'boolean', enum: [true] },
+            requestId: { type: 'string' },
+          },
+        };
       }
     }
   }

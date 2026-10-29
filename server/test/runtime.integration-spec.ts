@@ -1,3 +1,5 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -33,6 +35,8 @@ async function make(unreachable = false) {
       logger: false,
     });
   await setupApp(instance);
+
+  installEnvelopePayloadReader(instance);
   await instance.init();
   await instance.getHttpAdapter().getInstance().ready();
   return instance;
@@ -72,8 +76,8 @@ describe('runtime delivery real HTTP/MySQL', () => {
     try {
       const response = await offline.inject({ method: 'GET', url: '/api/health/ready' });
       expect(response.statusCode, response.body).toBe(503);
-      expect(z.object({ code: z.string() }).parse(response.json<unknown>()).code).toBe(
-        'DEPENDENCY_UNAVAILABLE',
+      expect(z.object({ code: z.number() }).parse(response.json<unknown>()).code).toBe(
+        errorCodeNumbers.DEPENDENCY_UNAVAILABLE,
       );
       expect(response.body).not.toContain('fixture');
       expect(response.body).not.toContain('127.0.0.1');

@@ -42,7 +42,7 @@
 3. 跨仓改接口时同批交付 DTO/Controller、OpenAPI 快照、前端生成类型、调用与验证。先确定契约再并行实现页面，不依赖运行中的线上接口才能生成类型。
 4. Mock 使用同一契约和独立开关，仅开发/测试启用；不把模拟权限、统计或静态成功响应作为完成真实功能的证据。
 
-成功直接返回契约定义的对象；列表使用明确 items/分页信息，不额外叠一层通用 code/data 包装。错误沿用 Problem Details，包含标准字段及稳定 code、requestId，字段校验错误用约定 errors 扩展；实际形状以导出的 schema 为准。统一由后端过滤器生成、前端请求层归一，不在页面各猜一套。
+成功与失败统一使用外壳：成功 `{code:0,data,message:"OK",success:true,requestId}`，失败 `{code,data:null,message,success:false,requestId,errors?,aiRequestId?}`；业务对象/列表放在 `data`。HTTP 状态保留真实 4xx/5xx；204、CSV/附件流和健康检查不套壳。`code` 为数字业务码，内部稳定英文码集中映射；`requestId` 是 HTTP 追踪号，AI 错误另用 `aiRequestId`。实际形状以导出的 schema 为准，统一由后端拦截器/过滤器生成、前端请求层解包，不在页面各猜一套。
 
 ID 使用字符串；事件时刻传 ISO 8601 UTC；工作日期/截止日期传租户日历日期字符串；工时按精确十进制/整数最小单位处理后再按契约序列化，不能靠浮点误差决定步长或日上限。状态码值只定义一次并由契约传播，中文标签由 UI 映射。
 

@@ -1,3 +1,4 @@
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -5,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { createOpenApiDocument } from '../src/bootstrap/openapi.js';
 import { setupApp } from '../src/bootstrap/setup-app.js';
 import { problemSchema } from '../src/common/dto/problem.dto.js';
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { healthResponseSchema } from '../src/modules/health/dto/health.dto.js';
 
 describe('Fastify and generated contract', () => {
@@ -16,6 +18,8 @@ describe('Fastify and generated contract', () => {
       logger: false,
     });
     await setupApp(app);
+
+    installEnvelopePayloadReader(app);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });
@@ -30,12 +34,12 @@ describe('Fastify and generated contract', () => {
     expect(healthResponseSchema.parse(response.json<unknown>())).toEqual({ status: 'ok' });
   });
 
-  it('rejects undeclared query fields with Problem Details', async () => {
+  it('rejects undeclared query fields with the error envelope', async () => {
     const response = await app.inject({ method: 'GET', url: '/api/health/live?extra=secret' });
     expect(response.statusCode).toBe(400);
-    expect(response.headers['content-type']).toContain('application/problem+json');
+    expect(response.headers['content-type']).toContain('application/json');
     const problem = problemSchema.parse(response.json<unknown>());
-    expect(problem.code).toBe('FIELD_VALIDATION');
+    expect(problem.code).toBe(errorCodeNumbers.FIELD_VALIDATION);
     expect(problem.requestId).not.toBe('');
     expect(response.body).not.toContain('secret');
   });
@@ -43,7 +47,7 @@ describe('Fastify and generated contract', () => {
   it('returns an actual 404 for unknown routes', async () => {
     const response = await app.inject({ method: 'GET', url: '/api/health/not-implemented' });
     expect(response.statusCode).toBe(404);
-    expect(problemSchema.parse(response.json<unknown>()).code).toBe('NOT_FOUND');
+    expect(problemSchema.parse(response.json<unknown>()).code).toBe(errorCodeNumbers.NOT_FOUND);
   });
 
   it('exports the real path, operation and response schema as OpenAPI 3.1', () => {
@@ -88,7 +92,7 @@ describe('Fastify and generated contract', () => {
       },
     });
     expect(document.paths['/api/health/live']?.get?.responses['400']).toHaveProperty(
-      'content.application/problem+json',
+      'content.application/json',
     );
   });
 });

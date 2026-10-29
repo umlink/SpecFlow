@@ -1,3 +1,4 @@
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -86,6 +87,8 @@ beforeAll(async () => {
     logger: false,
   });
   await setupApp(app);
+
+  installEnvelopePayloadReader(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   await db.tenants.create({
@@ -170,7 +173,7 @@ describe('iteration planned maintenance', () => {
       req(leader, 'POST', '', input, key),
     ]);
     expect(responses.map((row) => row.statusCode)).toEqual([201, 201]);
-    expect(responses[0]?.body).toBe(responses[1]?.body);
+    expect(responses[0]?.json()).toEqual(responses[1]?.json());
     const conflict = await req(leader, 'POST', '', { ...input, name: 'different' }, key);
     expect(conflict.statusCode).toBe(409);
     expect(

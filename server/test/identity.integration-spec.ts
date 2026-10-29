@@ -1,3 +1,5 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { AuthService } from '../src/modules/identity/auth.service.js';
 import { HttpException } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -72,6 +74,8 @@ beforeAll(async () => {
     logger: false,
   });
   await setupApp(app);
+
+  installEnvelopePayloadReader(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 });
@@ -101,7 +105,7 @@ describe('identity with real Fastify/MySQL', () => {
       payload: { identifier: 'x', password },
     });
     expect(foreign.statusCode).toBe(403);
-    expect(foreign.json<unknown>()).toMatchObject({ code: 'FORBIDDEN' });
+    expect(foreign.json<unknown>()).toMatchObject({ code: errorCodeNumbers.FORBIDDEN });
     const missing = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
@@ -109,8 +113,8 @@ describe('identity with real Fastify/MySQL', () => {
       payload: { identifier: 'x', password },
     });
     expect(missing.statusCode).toBe(403);
-    expect(missing.headers['content-type']).toContain('application/problem+json');
-    expect(missing.json<unknown>()).toMatchObject({ code: 'FORBIDDEN' });
+    expect(missing.headers['content-type']).toContain('application/json');
+    expect(missing.json<unknown>()).toMatchObject({ code: errorCodeNumbers.FORBIDDEN });
   });
   it('protects encoded route aliases with the same CSRF and origin checks', async () => {
     for (const url of ['/api/auth/%6cogin', '/api/%61uth/login']) {

@@ -1,3 +1,4 @@
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -51,6 +52,8 @@ describe('declarative cookie-write protection', () => {
       logger: false,
     });
     await setupApp(app);
+
+    installEnvelopePayloadReader(app);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });

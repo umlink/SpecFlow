@@ -20,7 +20,7 @@ pnpm start:dev
 - `/api/health/live`：仅进程；不访问数据库或外部服务。
 - `/api/health/ready`：真实MySQL SELECT 1；数据库不可达503，不探测七牛/模型。
 - 全局认证默认保护业务接口；当前资格在服务端重验。
-- 错误返回Problem Details；CSV使用text/csv流，中途失败终止连接。
+- 成功与错误统一返回 `{code,data,message,success,requestId,errors?,aiRequestId?}`，保留真实 HTTP 状态；204、CSV/附件流和健康检查不套壳。CSV 中途失败终止连接。
 - `TRUST_PROXY_CIDRS=[]`默认不信任转发头；部署仅信任专用Nginx地址，不直接公开server端口。
 
 ## 初始化与数据库

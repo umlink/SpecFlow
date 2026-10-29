@@ -1,3 +1,5 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -149,6 +151,8 @@ beforeAll(async () => {
     logger: false,
   });
   await setupApp(app);
+
+  installEnvelopePayloadReader(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   platform = await identity(null, 'platform_admin');
@@ -198,16 +202,20 @@ describe('workspace exact state scenarios through real HTTP/MySQL', () => {
         })
       ).status,
     ).toBe('disabled');
-    expect((await request(f.member, 'GET', f.content)).json<unknown>()).toMatchObject({
-      status: 403,
-      code: 'MEMBERSHIP_INACTIVE',
+    const disabledRead = await request(f.member, 'GET', f.content);
+    expect(disabledRead.statusCode).toBe(403);
+    expect(disabledRead.json<unknown>()).toMatchObject({
+      code: errorCodeNumbers.MEMBERSHIP_INACTIVE,
+      success: false,
     });
     const restored = await request(f.owner, 'POST', f.action + '/restore', {});
     expect(restored.statusCode, restored.body).toBe(200);
     expect(dto.memberSchema.parse(restored.json<unknown>()).status).toBe('active');
-    expect((await request(f.member, 'GET', f.content)).json<unknown>()).toMatchObject({
-      status: 404,
-      code: 'NOT_FOUND',
+    const removedRead = await request(f.member, 'GET', f.content);
+    expect(removedRead.statusCode).toBe(404);
+    expect(removedRead.json<unknown>()).toMatchObject({
+      code: errorCodeNumbers.NOT_FOUND,
+      success: false,
     });
     expect(
       (
@@ -269,11 +277,14 @@ describe('workspace exact state scenarios through real HTTP/MySQL', () => {
     expect(dto.invitationInspectSchema.parse(inspection.json<unknown>()).availability).toBe(
       'expired',
     );
-    expect(
-      (
-        await request(original, 'POST', '/api/invitations/accept', { token: oldToken })
-      ).json<unknown>(),
-    ).toMatchObject({ status: 409, code: 'INVALID_INVITATION' });
+    const expiredAccept = await request(original, 'POST', '/api/invitations/accept', {
+      token: oldToken,
+    });
+    expect(expiredAccept.statusCode).toBe(409);
+    expect(expiredAccept.json<unknown>()).toMatchObject({
+      code: errorCodeNumbers.INVALID_INVITATION,
+      success: false,
+    });
     expect(await db.tenantMembers.count({ where: { tenantId: tid } })).toBe(0);
     const replaced = await request(
       platform,
@@ -319,7 +330,11 @@ describe('workspace exact state scenarios through real HTTP/MySQL', () => {
       const denied = await request(f.owner, 'POST', `/api/tenants/${f.tid}/invitations`, {
         email: f.member.email,
       });
-      expect(denied.json<unknown>()).toMatchObject({ status: 409, code: 'ALREADY_MEMBER' });
+      expect(denied.statusCode).toBe(409);
+      expect(denied.json<unknown>()).toMatchObject({
+        code: errorCodeNumbers.ALREADY_MEMBER,
+        success: false,
+      });
       await db.tenantMembers.update({
         where: { tenantId_userId: { tenantId: f.tid, userId: f.member.actor.userId } },
         data: { role: 'admin' },
@@ -370,7 +385,11 @@ describe('workspace exact state scenarios through real HTTP/MySQL', () => {
         proceed.resolve();
         const [revoked, rejected] = await Promise.all([revocation, acceptance]);
         expect(revoked.statusCode, revoked.body).toBe(200);
-        expect(rejected.json<unknown>()).toMatchObject({ status: 409, code: 'INVALID_INVITATION' });
+        expect(rejected.statusCode).toBe(409);
+        expect(rejected.json<unknown>()).toMatchObject({
+          code: errorCodeNumbers.INVALID_INVITATION,
+          success: false,
+        });
       } finally {
         proceed.resolve();
         await Promise.allSettled(running);
@@ -390,9 +409,14 @@ describe('workspace exact state scenarios through real HTTP/MySQL', () => {
       ).toBe(operation === 'disable' ? 'disabled' : 'removed');
       const restored = await request(f.owner, 'POST', f.action + '/restore', {});
       expect(restored.statusCode, restored.body).toBe(operation === 'disable' ? 200 : 409);
-      expect(
-        (await request(f.member, 'POST', '/api/invitations/accept', { token })).json<unknown>(),
-      ).toMatchObject({ status: 409, code: 'INVALID_INVITATION' });
+      const rejectedAccept = await request(f.member, 'POST', '/api/invitations/accept', {
+        token,
+      });
+      expect(rejectedAccept.statusCode).toBe(409);
+      expect(rejectedAccept.json<unknown>()).toMatchObject({
+        code: errorCodeNumbers.INVALID_INVITATION,
+        success: false,
+      });
       if (operation === 'disable') {
         expect((await request(f.member, 'GET', f.content)).statusCode).toBe(404);
         expect((await request(f.owner, 'POST', f.action + '/remove', {})).statusCode).toBe(200);

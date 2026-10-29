@@ -1,4 +1,4 @@
-/** Cross-domain Problem Details codes. Domain-specific codes stay in their modules. */
+/** Cross-domain internal error codes. Domain-specific codes stay in their modules. */
 export const commonErrorCodes = {
   AUTH_REQUIRED: 'AUTH_REQUIRED',
   FORBIDDEN: 'FORBIDDEN',

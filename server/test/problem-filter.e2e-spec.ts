@@ -1,3 +1,4 @@
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Controller, Get, HttpException, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -10,6 +11,7 @@ import type { FastifyReply } from 'fastify';
 import { LoggerModule, PinoLogger } from 'nestjs-pino';
 import { setupApp } from '../src/bootstrap/setup-app.js';
 import { problemSchema } from '../src/common/dto/problem.dto.js';
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { ProblemFilter } from '../src/common/filters/problem.filter.js';
 
 // Fault injection through real HTTP handling; no database or external service is used.
@@ -53,6 +55,8 @@ describe('ProblemFilter HTTP contract', () => {
       logger: false,
     });
     await setupApp(app);
+
+    installEnvelopePayloadReader(app);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });
@@ -67,66 +71,71 @@ describe('ProblemFilter HTTP contract', () => {
       method: 'GET',
       url: `/api/problem-probe${path}?private=secret`,
     });
-    expect(response.headers['content-type']).toContain('application/problem+json');
+    expect(response.headers['content-type']).toContain('application/json');
     const problem = problemSchema.parse(response.json<unknown>());
     expect(problem.requestId).not.toBe('');
-    expect(problem.instance).toBe(`/api/problem-probe${path}`);
-    expect(problem.status).toBe(response.statusCode);
+    expect(problem.success).toBe(false);
+    expect(problem.data).toBeNull();
     expect(response.body).not.toContain('secret');
     expect(response.body).not.toContain('Private SQL');
     return { response, problem };
   }
 
   it.each([
-    [400, 'HTTP_ERROR', 'Bad Request'],
-    [401, 'AUTH_REQUIRED', 'Bad Request'],
-    [403, 'FORBIDDEN', 'Bad Request'],
-    [404, 'NOT_FOUND', 'Not Found'],
-    [409, 'STATE_CONFLICT', 'Bad Request'],
-    [413, 'FILE_TOO_LARGE', 'Bad Request'],
-    [415, 'FILE_TYPE_NOT_ALLOWED', 'Bad Request'],
-    [422, 'HTTP_ERROR', 'Bad Request'],
-    [429, 'RATE_LIMITED', 'Bad Request'],
-    [503, 'INTERNAL_ERROR', 'Internal Server Error'],
-  ])('preserves HTTP %i fallback code and title', async (status, code, title) => {
-    const { problem } = await reject(new HttpException('Private SQL and parameters', status));
-    expect(problem).toMatchObject({ status, code, title });
-    expect(problem.detail).toBe(
+    [400, errorCodeNumbers.HTTP_ERROR],
+    [401, errorCodeNumbers.AUTH_REQUIRED],
+    [403, errorCodeNumbers.FORBIDDEN],
+    [404, errorCodeNumbers.NOT_FOUND],
+    [409, errorCodeNumbers.STATE_CONFLICT],
+    [413, errorCodeNumbers.FILE_TOO_LARGE],
+    [415, errorCodeNumbers.FILE_TYPE_NOT_ALLOWED],
+    [422, errorCodeNumbers.HTTP_ERROR],
+    [429, errorCodeNumbers.RATE_LIMITED],
+    [503, errorCodeNumbers.INTERNAL_ERROR],
+  ])('preserves HTTP %i fallback code', async (status, code) => {
+    const { response, problem } = await reject(
+      new HttpException('Private SQL and parameters', status),
+    );
+    expect(response.statusCode).toBe(status);
+    expect(problem.code).toBe(code);
+    expect(problem.message).toBe(
       status >= 500 ? 'The request could not be completed.' : 'The request was rejected.',
     );
   });
 
   it.each([
-    ['P2010', '3024', 504, 'QUERY_TIMEOUT'],
-    ['P2010', 1317, 504, 'QUERY_TIMEOUT'],
-    ['P1001', undefined, 503, 'DEPENDENCY_UNAVAILABLE'],
-    ['P1002', undefined, 503, 'DEPENDENCY_UNAVAILABLE'],
-    ['P1008', undefined, 503, 'DEPENDENCY_UNAVAILABLE'],
-    ['P1017', undefined, 503, 'DEPENDENCY_UNAVAILABLE'],
-    ['P2024', undefined, 503, 'DEPENDENCY_UNAVAILABLE'],
-    ['P2028', undefined, 503, 'DEPENDENCY_UNAVAILABLE'],
-    ['P2002', undefined, 409, 'STATE_CONFLICT'],
-    ['P2003', undefined, 409, 'STATE_CONFLICT'],
-    ['P2034', undefined, 409, 'STATE_CONFLICT'],
-    ['P2010', '1213', 409, 'STATE_CONFLICT'],
-    ['P2010', 1205, 409, 'STATE_CONFLICT'],
-    ['P2010', '1064', 500, 'INTERNAL_ERROR'],
-    ['P2010', undefined, 500, 'INTERNAL_ERROR'],
-    ['P2002', 3024, 504, 'QUERY_TIMEOUT'],
-    ['P2028', 3024, 504, 'QUERY_TIMEOUT'],
+    ['P2010', '3024', 504, errorCodeNumbers.QUERY_TIMEOUT],
+    ['P2010', 1317, 504, errorCodeNumbers.QUERY_TIMEOUT],
+    ['P1001', undefined, 503, errorCodeNumbers.DEPENDENCY_UNAVAILABLE],
+    ['P1002', undefined, 503, errorCodeNumbers.DEPENDENCY_UNAVAILABLE],
+    ['P1008', undefined, 503, errorCodeNumbers.DEPENDENCY_UNAVAILABLE],
+    ['P1017', undefined, 503, errorCodeNumbers.DEPENDENCY_UNAVAILABLE],
+    ['P2024', undefined, 503, errorCodeNumbers.DEPENDENCY_UNAVAILABLE],
+    ['P2028', undefined, 503, errorCodeNumbers.DEPENDENCY_UNAVAILABLE],
+    ['P2002', undefined, 409, errorCodeNumbers.STATE_CONFLICT],
+    ['P2003', undefined, 409, errorCodeNumbers.STATE_CONFLICT],
+    ['P2034', undefined, 409, errorCodeNumbers.STATE_CONFLICT],
+    ['P2010', '1213', 409, errorCodeNumbers.STATE_CONFLICT],
+    ['P2010', 1205, 409, errorCodeNumbers.STATE_CONFLICT],
+    ['P2010', '1064', 500, errorCodeNumbers.INTERNAL_ERROR],
+    ['P2010', undefined, 500, errorCodeNumbers.INTERNAL_ERROR],
+    ['P2002', 3024, 504, errorCodeNumbers.QUERY_TIMEOUT],
+    ['P2028', 3024, 504, errorCodeNumbers.QUERY_TIMEOUT],
   ])(
     'maps Prisma %s/%s without exposing engine details',
     async (code, native, status, expected) => {
-      const { problem } = await reject(databaseError(code, native));
-      expect(problem).toMatchObject({ status, code: expected });
+      const { response, problem } = await reject(databaseError(code, native));
+      expect(response.statusCode).toBe(status);
+      expect(problem.code).toBe(expected);
     },
   );
 
   it('handles initialization errors and records only safe conflict metadata', async () => {
-    const { problem } = await reject(
+    const { response, problem } = await reject(
       new Prisma.PrismaClientInitializationError('Private SQL and parameters', '6.19.3', 'P1001'),
     );
-    expect(problem).toMatchObject({ status: 503, code: 'DEPENDENCY_UNAVAILABLE' });
+    expect(response.statusCode).toBe(503);
+    expect(problem.code).toBe(errorCodeNumbers.DEPENDENCY_UNAVAILABLE);
 
     const warn = vi.spyOn(PinoLogger.prototype, 'warn');
     try {
@@ -143,28 +152,33 @@ describe('ProblemFilter HTTP contract', () => {
   it('keeps business detail and AI request IDs while validation takes code precedence', async () => {
     const aiRequestId = '123e4567-e89b-42d3-a456-426614174000';
     const business = await reject(
-      new HttpException({ code: 'AI_UNAVAILABLE', detail: 'Try again.', aiRequestId }, 503),
+      new HttpException({ code: 'AI_NOT_CONFIGURED', detail: 'Try again.', aiRequestId }, 503),
     );
+    expect(business.response.statusCode).toBe(503);
     expect(business.problem).toMatchObject({
-      status: 503,
-      code: 'AI_UNAVAILABLE',
-      detail: 'Try again.',
+      code: errorCodeNumbers.AI_NOT_CONFIGURED,
+      message: 'Try again.',
       aiRequestId,
     });
-    const defaultDetail = await reject(new HttpException({ code: 'AI_UNAVAILABLE' }, 503));
-    expect(defaultDetail.problem.detail).toBe('The request was rejected.');
+    const defaultDetail = await reject(new HttpException({ code: 'AI_NOT_CONFIGURED' }, 503));
+    expect(defaultDetail.problem.message).toBe('The request was rejected.');
 
     const errors = [{ path: 'title', code: 'too_small', message: 'Required' }];
     const validation = await reject(new HttpException({ code: 'FIELD_VALIDATION', errors }, 400));
-    expect(validation.problem).toMatchObject({ code: 'FIELD_VALIDATION', errors });
+    expect(validation.problem).toMatchObject({
+      code: errorCodeNumbers.FIELD_VALIDATION,
+      errors,
+    });
   });
 
   it('recognizes native CSRF errors and rejects arbitrary Prisma-shaped objects', async () => {
     const csrf = await reject({ statusCode: 403, code: 'FST_CSRF_INVALID_TOKEN' });
-    expect(csrf.problem).toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    expect(csrf.response.statusCode).toBe(403);
+    expect(csrf.problem.code).toBe(errorCodeNumbers.FORBIDDEN);
     for (const error of [new Error('Private SQL and parameters'), { code: 'P2034' }, null]) {
-      const { problem } = await reject(error);
-      expect(problem).toMatchObject({ status: 500, code: 'INTERNAL_ERROR' });
+      const { response, problem } = await reject(error);
+      expect(response.statusCode).toBe(500);
+      expect(problem.code).toBe(errorCodeNumbers.INTERNAL_ERROR);
     }
   });
 

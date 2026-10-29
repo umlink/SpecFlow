@@ -1,4 +1,5 @@
 import { commonErrorCodes } from '../errors/error-codes.js';
+import { errorCodeNumber } from '../errors/error-code-numbers.js';
 import { Catch, HttpException, Inject, Injectable } from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -43,12 +44,6 @@ function getProblemCode(status: number, causes: FailureCauses): string {
   if (causes.nativeCsrf) return commonErrorCodes.FORBIDDEN;
   if (status >= 500) return commonErrorCodes.INTERNAL_ERROR;
   return httpProblemCodes[status] ?? commonErrorCodes.HTTP_ERROR;
-}
-
-function getProblemTitle(status: number): string {
-  if (status >= 500) return 'Internal Server Error';
-  if (status === 404) return 'Not Found';
-  return 'Bad Request';
 }
 
 @Injectable()
@@ -98,12 +93,10 @@ export class ProblemFilter implements ExceptionFilter {
     if (validation.success) code = commonErrorCodes.FIELD_VALIDATION;
 
     const problem: Problem = {
-      type: 'about:blank',
-      title: getProblemTitle(status),
-      status,
-      detail,
-      instance: request.url.split('?')[0] ?? '/',
-      code,
+      code: errorCodeNumber(code),
+      data: null,
+      message: detail,
+      success: false,
       requestId: request.id,
     };
     if (business.success && business.data.aiRequestId)
@@ -132,6 +125,6 @@ export class ProblemFilter implements ExceptionFilter {
       );
     }
     if (status === 429 && !response.hasHeader('Retry-After')) response.header('Retry-After', '60');
-    void response.code(status).type('application/problem+json').send(problem);
+    void response.code(status).type('application/json').send(problem);
   }
 }

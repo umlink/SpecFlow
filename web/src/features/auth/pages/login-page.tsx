@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { loginSession, recoverSession, useSession } from '@/lib/auth/session';
 import { paths } from '@/lib/paths';
 
@@ -73,9 +74,9 @@ export function LoginPage() {
     } catch (error: unknown) {
       const message =
         error instanceof ApiError
-          ? error.code === 'AUTH_REQUIRED'
+          ? error.code === serverErrorCodes.AUTH_REQUIRED
             ? '账号或密码不正确，请检查后重试。'
-            : error.code === 'RATE_LIMITED'
+            : error.code === serverErrorCodes.RATE_LIMITED
               ? '尝试次数较多，请稍后再试。'
               : error.message
           : '暂时无法登录，请稍后重试。';

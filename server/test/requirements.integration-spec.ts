@@ -73,7 +73,7 @@ describe('requirements basic content APIs', () => {
       f.request(f.member, 'POST', '/requirements', body, key),
     ]);
     expect(responses.map((r) => r.statusCode)).toEqual([201, 201]);
-    expect(responses[0]?.body).toBe(responses[1]?.body);
+    expect(responses[0]?.json()).toEqual(responses[1]?.json());
     expect(
       (await f.request(f.member, 'POST', '/requirements', { title: 'Other' }, key)).statusCode,
     ).toBe(409);

@@ -1,6 +1,8 @@
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
+import { rawJson } from './support/envelope.js';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { newId } from '../src/common/utils/id.js';
 import * as dto from '../src/modules/tasks/dto/tasks.dto.js';
 let f: ScopedFixture;
@@ -92,7 +94,7 @@ describe('tasks basic APIs and relationship invariants', () => {
       iterationId: iid,
     });
     expect(response.statusCode, response.body).toBe(400);
-    expect(response.json<{ code: string }>().code).toBe('REQUIREMENT_NOT_PLANNED');
+    expect(response.json<{ code: number }>().code).toBe(errorCodeNumbers.REQUIREMENT_NOT_PLANNED);
   });
   it('requires explicit confirmation on completed requirement and rejects cancelled/closed sources', async () => {
     const iid = await iteration(),
@@ -161,6 +163,22 @@ describe('tasks basic APIs and relationship invariants', () => {
     expect(facts.statusCode, facts.body).toBe(200);
     expect(dto.taskResponse.parse(facts.json<unknown>()).status).toBe('done');
   });
+  it('wraps success and error bodies in the transport envelope', async () => {
+    const success = await f.request(f.member, 'GET', '/tasks');
+    expect(rawJson<Record<string, unknown>>(success)).toMatchObject({
+      code: 0,
+      message: 'OK',
+      success: true,
+    });
+    expect(rawJson<{ requestId: string }>(success).requestId).not.toBe('');
+    const missing = await f.request(f.member, 'GET', '/tasks/' + newId());
+    expect(missing.statusCode).toBe(404);
+    expect(rawJson<Record<string, unknown>>(missing)).toMatchObject({
+      code: errorCodeNumbers.NOT_FOUND,
+      data: null,
+      success: false,
+    });
+  });
   it('provides separate status pagination, exact total, minimal summary and stable bound cursors', async () => {
     await create();
     await create();
@@ -193,7 +211,7 @@ describe('tasks basic APIs and relationship invariants', () => {
     ]);
     expect(responses.map((r) => r.statusCode)).toEqual([201, 201]);
     const row = dto.taskResponse.parse(responses[0]?.json<unknown>());
-    expect(responses[0]?.body).toBe(responses[1]?.body);
+    expect(responses[0]?.json()).toEqual(responses[1]?.json());
     const updates = await Promise.all([
       f.request(f.member, 'PATCH', '/tasks/' + row.id, { version: 0, title: 'one' }),
       f.request(f.member, 'PATCH', '/tasks/' + row.id, { version: 0, title: 'two' }),

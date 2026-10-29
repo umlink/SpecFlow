@@ -1,3 +1,4 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
@@ -124,7 +125,7 @@ describe('iteration execution, snapshots and burndown', () => {
       confirmCarryOver: true,
     });
     expect(stale.statusCode, stale.body).toBe(409);
-    expect(stale.json<{ code: string }>().code).toBe('CONTEXT_CHANGED');
+    expect(stale.json<{ code: number }>().code).toBe(errorCodeNumbers.CONTEXT_CHANGED);
     expect(await f.db.iterationCloseSnapshots.count({ where: { iterationId: row.id } })).toBe(0);
     await close(row.id);
     const snapshot = await detail(row.id, 1);
@@ -291,7 +292,7 @@ describe('iteration execution, snapshots and burndown', () => {
     });
     const response = await f.request(f.member, 'GET', `/iterations/${row.id}/burndown`);
     expect(response.statusCode, response.body).toBe(400);
-    expect(response.json<{ code: string }>().code).toBe('FIELD_VALIDATION');
+    expect(response.json<{ code: number }>().code).toBe(errorCodeNumbers.FIELD_VALIDATION);
     expect(await f.db.iterationCloseSnapshots.count({ where: { iterationId: row.id } })).toBe(0);
   });
   it('reconstructs multi-day scope/status interleavings and legacy date buckets without clamping', async () => {

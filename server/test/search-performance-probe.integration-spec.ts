@@ -1,3 +1,4 @@
+import { installEnvelopePayloadReader } from './support/envelope.js';
 import { expect, it } from 'vitest';
 import { readFile, writeFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
@@ -74,6 +75,8 @@ it.skipIf(process.env.KRFLOW_SEARCH_PERF !== '1')(
         logger: false,
       });
       await setupApp(app);
+
+      installEnvelopePayloadReader(app);
       await app.init();
       await app.getHttpAdapter().getInstance().ready();
       const token = await app.get(AuthService).issueAccess(

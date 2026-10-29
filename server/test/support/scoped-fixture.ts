@@ -1,3 +1,4 @@
+import { installEnvelopePayloadReader } from './envelope.js';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -22,6 +23,8 @@ export async function scopedFixture(storage?: StorageProvider) {
     logger: false,
   });
   await setupApp(app);
+
+  installEnvelopePayloadReader(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   await db.tenants.create({

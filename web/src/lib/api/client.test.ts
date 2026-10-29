@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { apiClient } from './client';
+import { serverErrorCodes } from './error-codes';
 
 describe('generated HTTP client', () => {
   it('uses the same-origin API prefix once and passes cancellation to fetch', async () => {
@@ -26,12 +27,10 @@ describe('generated HTTP client', () => {
 
   it('preserves an HTTP failure instead of treating it as successful data', async () => {
     const problem = {
-      type: 'about:blank',
-      title: 'Bad Request',
-      status: 400,
-      detail: 'The request was rejected.',
-      instance: '/api/health/live',
-      code: 'FIELD_VALIDATION',
+      code: serverErrorCodes.FIELD_VALIDATION,
+      data: null,
+      message: 'The request was rejected.',
+      success: false,
       requestId: 'test-request',
     };
     const result = await apiClient.GET('/api/health/live', {
@@ -39,11 +38,14 @@ describe('generated HTTP client', () => {
       fetch: vi.fn<typeof fetch>().mockResolvedValue(
         new Response(JSON.stringify(problem), {
           status: 400,
-          headers: { 'Content-Type': 'application/problem+json' },
+          headers: { 'Content-Type': 'application/json' },
         }),
       ),
     });
     expect(result.data).toBeUndefined();
-    expect(result.error).toMatchObject({ code: 'FIELD_VALIDATION', requestId: 'test-request' });
+    expect(result.error).toMatchObject({
+      code: serverErrorCodes.FIELD_VALIDATION,
+      requestId: 'test-request',
+    });
   });
 });

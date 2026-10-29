@@ -16,8 +16,8 @@ src/
     decorators/                 # Public/CurrentActor 等跨模块边界
     guards/                     # 全局身份/粗粒度角色检查
     pipes/                      # 公共输入转换/校验适配
-    filters/                    # 统一 Problem Details
-    interceptors/               # requestId/观测等横切处理
+    filters/                    # 统一响应外壳与错误映射
+    interceptors/               # 响应外壳、requestId/观测等横切处理
     types/                      # ActorContext 等稳定类型
   infrastructure/
     database/prisma.service.ts
@@ -53,7 +53,7 @@ prisma/
 - DTO class 和 DI token 等需要运行时存在的对象用值导入，只有纯类型用 import type，不能让类型擦除破坏反射/校验。
 - 查询参数明确数字/布尔/日期转换与边界；分页大小、排序字段白名单及同项目关联在服务端校验。输入实体与更新允许字段分开，Patch 不能靠 Partial 数据库实体替代规则。
 - 接口前缀统一 /api；资源路径复数，用明确命令表达 reopen/archive/close 等受限动作，不开放任意 status 更新绕过状态表。具体路径和 version/idempotency 字段在功能契约中定义。
-- 返回显式响应 DTO/select/mapper，绝不直接返回含凭据的数据库整行；响应 schema 与 OpenAPI 同源。成功对象/分页按契约；Filter 返回 Problem Details 和稳定错误 code/requestId，不把失败包装成 HTTP 200。
+- 返回显式响应 DTO/select/mapper，绝不直接返回含凭据的数据库整行；响应 schema 与 OpenAPI 同源。成功与失败统一返回 `{code,data,message,success,requestId,errors?,aiRequestId?}`，HTTP 状态保留真实 4xx/5xx，不把失败包装成 200；204、CSV/附件流和健康检查不套壳。`code` 为数字业务码，内部稳定英文码集中映射。
 - 外部 AI/七牛返回 401/403 是上游调用失败或配置问题，不直接转为用户会话失效；转成明确业务/上游错误。未知错误对外不暴露堆栈、SQL、密钥或文件路径。
 - 原生 Fastify request/reply 只在适配边界使用；普通 Controller 返回对象，流式下载按已锁版本能力使用 StreamableFile/正确流响应，不让通用 JSON 包装破坏流。
 

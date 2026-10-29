@@ -1,3 +1,4 @@
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { todayIn } from '../src/common/utils/calendar.js';
 import { iterationResponseSchema } from '../src/modules/iterations/dto/iterations.dto.js';
@@ -197,7 +198,7 @@ describe('precise work-item state review scenarios', () => {
       confirm: true,
     });
     expect(blocked.statusCode, blocked.body).toBe(409);
-    expect(blocked.json<{ code: string }>().code).toBe('STATE_CONFLICT');
+    expect(blocked.json<{ code: number }>().code).toBe(errorCodeNumbers.STATE_CONFLICT);
     expect(await f.db.tasks.findUniqueOrThrow({ where: { id: cancelled.id } })).toEqual(
       blockedBefore,
     );
@@ -290,9 +291,11 @@ describe('precise work-item state review scenarios', () => {
     expect([movement.statusCode, closing.statusCode]).toContain(409);
     for (const response of [movement, closing])
       if (response.statusCode === 409)
-        expect(['STATE_CONFLICT', 'CONTEXT_CHANGED', 'VERSION_CONFLICT']).toContain(
-          response.json<{ code: string }>().code,
-        );
+        expect([
+          errorCodeNumbers.STATE_CONFLICT,
+          errorCodeNumbers.CONTEXT_CHANGED,
+          errorCodeNumbers.VERSION_CONFLICT,
+        ]).toContain(response.json<{ code: number }>().code);
     const savedRequirement = await f.db.requirements.findUniqueOrThrow({ where: { id: req.id } }),
       created = taskResponse.parse(creation.json<unknown>()),
       tasks = await f.db.tasks.findMany({ where: { tenantId: f.tenantId, requirementId: req.id } });

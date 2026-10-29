@@ -64,7 +64,7 @@
 | 日志 | pino 10 + pino-http 11 + nestjs-pino 5 | Winston | 配套支持 Nest 12，结构化 JSON、requestId 与脱敏 |
 | 限流/安全 | @fastify/helmet、cors、rate-limit、csrf-protection | 自研中间件 | 登录限流另用数据库计数 |
 | ID | UUIDv7 | 自增 ID、CUID2 | 时间有序、不可枚举 |
-| 错误格式 | RFC 7807 Problem Details | 自定义 code/message | 前后端统一错误处理 |
+| 响应格式 | 统一 `{code,data,message,success,requestId}` 外壳，错误保留真实 HTTP 状态 | 裸对象 / RFC 7807 Problem Details | 成功与失败同一结构，数字业务码集中映射 |
 | 分页 | 任务/搜索用游标，配置类用 offset | 全 offset | 20 万任务下避免深分页 |
 | 测试 | CLI 默认 ESM/Vitest 5 + Fastify inject；持久化时再接 MySQL 容器 | 自建 MySQL | 保留 Node 22 LTS 支持，不受 Jest 加载 Nest 12 ESM 要求 Node 24.9+ 的限制 |
 | 代码质量 | 前端 ESLint 9 / 后端 ESLint 10 + Prettier 3；提交钩子随策略建立 | Biome | 后端沿项目 ESLint 规范调整 CLI 默认 Oxlint；前端保留 a11y 插件兼容版本 |

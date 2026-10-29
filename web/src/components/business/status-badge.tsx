@@ -1,0 +1,73 @@
+import {
+  Archive,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
+  CircleOff,
+  CircleX,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+
+const appearances = {
+  todo: { label: '待办', tone: 'todo', icon: CircleDashed },
+  draft: { label: '草案', tone: 'todo', icon: CircleDashed },
+  planned: { label: '计划中', tone: 'todo', icon: CircleDashed },
+  confirmed: { label: '已确认', tone: 'confirmed', icon: CircleCheck },
+  in_progress: { label: '进行中', tone: 'progress', icon: CircleDot },
+  active: { label: '进行中', tone: 'progress', icon: CircleDot },
+  blocked: { label: '阻塞', tone: 'blocked', icon: CircleAlert },
+  done: { label: '已完成', tone: 'done', icon: CircleCheck },
+  completed: { label: '已完成', tone: 'done', icon: CircleCheck },
+  cancelled: { label: '已取消', tone: 'cancelled', icon: CircleOff },
+  archived: { label: '已归档', tone: 'cancelled', icon: Archive },
+  failed: { label: '失败', tone: 'danger', icon: CircleX },
+  overdue: { label: '逾期', tone: 'danger', icon: CircleAlert },
+} as const;
+
+function appearanceFor(status: string) {
+  return Object.hasOwn(appearances, status)
+    ? appearances[status as keyof typeof appearances]
+    : { label: status, tone: 'todo', icon: CircleDashed };
+}
+
+export function StatusIcon({ status, className }: { status: string; className?: string }) {
+  const appearance = appearanceFor(status);
+  const Icon = appearance.icon;
+  return (
+    <Icon
+      data-icon="inline-start"
+      aria-hidden="true"
+      className={className}
+      style={{ color: `var(--status-${appearance.tone})` }}
+    />
+  );
+}
+
+export function StatusBadge({
+  status,
+  label,
+  className,
+}: {
+  status: string;
+  label?: string;
+  className?: string;
+}) {
+  const appearance = appearanceFor(status);
+  return (
+    <Badge
+      variant="secondary"
+      data-status={status}
+      data-tone={appearance.tone}
+      className={cn(
+        'border-transparent bg-[var(--status-todo-bg)] text-[var(--status-label)]',
+        'data-[tone=confirmed]:bg-[var(--status-confirmed-bg)] data-[tone=progress]:bg-[var(--status-progress-bg)] data-[tone=blocked]:bg-[var(--status-blocked-bg)] data-[tone=done]:bg-[var(--status-done-bg)] data-[tone=danger]:bg-[var(--status-danger-bg)]',
+        className,
+      )}
+    >
+      <StatusIcon status={status} />
+      {label ?? appearance.label}
+    </Badge>
+  );
+}

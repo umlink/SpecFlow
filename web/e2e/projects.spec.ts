@@ -77,5 +77,10 @@ test('projects stay within 1280px', async ({ page }) => {
   await page.getByRole('link', { name: '进入项目 协作平台' }).click();
   await expect(page.getByText('任务状态分布', { exact: true })).toBeVisible();
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 1280);
+  const projectTabs = page.locator('nav[aria-label="项目页签"]');
+  const projectTabOverflow = await projectTabs.evaluate(
+    (el: { scrollHeight: number; clientHeight: number }) => el.scrollHeight - el.clientHeight,
+  );
+  expect(projectTabOverflow, '项目页签不应产生纵向滚动').toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/project-overview-1280.png', fullPage: true });
 });

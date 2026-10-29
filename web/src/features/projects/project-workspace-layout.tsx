@@ -6,6 +6,7 @@ import { Check, ChevronDown, FolderKanban } from 'lucide-react';
 import { projectTabPath, projectTabs } from '@/app/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/business/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -88,10 +89,11 @@ function ProjectTabNav({ tenantId, projectId }: { tenantId: string; projectId: s
             to={projectTabPath(tenantId, projectId, tab.path)}
             aria-current={activeId === tab.id ? 'page' : undefined}
             className={cn(
-              'relative -mb-px shrink-0 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors',
+              'relative shrink-0 px-3 py-2 text-sm whitespace-nowrap transition-colors',
+              'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent',
               activeId === tab.id
-                ? 'border-primary font-medium text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
+                ? 'font-medium text-foreground after:bg-primary'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {tab.label}
@@ -176,9 +178,7 @@ export function ProjectWorkspaceLayout() {
               <Badge variant="outline" className="font-mono">
                 {project.key}
               </Badge>
-              <Badge variant={project.status === 'active' ? 'secondary' : 'outline'}>
-                {projectStatusLabels[project.status] ?? project.status}
-              </Badge>
+              <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />
             </div>
             <p className="text-sm text-muted-foreground">
               负责人 {project.leader.displayName} ·{' '}

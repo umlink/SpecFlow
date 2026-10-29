@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, ArrowRight, FolderKanban } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/business/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Card,
@@ -47,9 +47,7 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
               <span>负责人 {project.leader.displayName}</span>
             </CardDescription>
           </div>
-          <Badge variant={project.status === 'active' ? 'secondary' : 'outline'}>
-            {projectStatusLabels[project.status] ?? project.status}
-          </Badge>
+          <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />
         </div>
       </CardHeader>
       <CardContent className="flex-1">

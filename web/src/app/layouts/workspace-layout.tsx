@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { Building2, Check, ChevronDown, CircleHelp, LogOut, UserRound } from 'lucide-react';
 import { Brand } from '@/components/common/brand';
+import { AppearanceSettings } from '@/components/common/appearance-settings';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -76,6 +77,7 @@ function WorkspaceSidebar() {
                   <SidebarMenuButton
                     tooltip={item.label}
                     isActive={item.active(location.pathname, location.search)}
+                    className="data-active:bg-theme-soft data-active:text-theme-emphasis"
                     render={<Link to={item.to(tenantId)} />}
                     onClick={() => setOpenMobile(false)}
                   >
@@ -209,6 +211,7 @@ export function WorkspaceLayout() {
           <span className="hidden text-xs text-muted-foreground sm:inline">/</span>
           <span className="hidden text-xs text-muted-foreground sm:inline">{current?.label}</span>
           <div className="ml-auto flex items-center gap-3">
+            <AppearanceSettings />
             <span className="hidden max-w-48 truncate text-xs text-muted-foreground lg:inline">
               你好，{session.user?.displayName}
             </span>

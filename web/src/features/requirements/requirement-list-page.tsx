@@ -3,7 +3,8 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search, TriangleAlert } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/business/status-badge';
+import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -34,11 +35,6 @@ function parseEnum<T extends string>(value: string | null, options: readonly T[]
 }
 function parseParam(value: string | null): string {
   return value ?? '';
-}
-function statusBadgeVariant(status: string): 'secondary' | 'outline' | 'default' {
-  if (status === 'in_progress') return 'default';
-  if (status === 'done') return 'secondary';
-  return 'outline';
 }
 function ListSkeleton() {
   return (
@@ -71,12 +67,11 @@ function RequirementRow({
     >
       <span className="font-mono text-xs text-muted-foreground">{requirement.code}</span>
       <span className="truncate font-medium">{requirement.title}</span>
-      <Badge variant={statusBadgeVariant(requirement.status)}>
-        {requirementStatusLabels[requirement.status] ?? requirement.status}
-      </Badge>
-      <Badge variant="outline">
-        {priorityLabels[requirement.priority] ?? requirement.priority}
-      </Badge>
+      <StatusBadge
+        status={requirement.status}
+        label={requirementStatusLabels[requirement.status]}
+      />
+      <PriorityBadge priority={requirement.priority} compact />
       <span className="truncate text-xs text-muted-foreground">
         {requirement.assignee?.displayName ?? '未分配'}
       </span>
@@ -176,13 +171,19 @@ export function RequirementListPage() {
           onValueChange={(value) => update({ status: value === 'all' ? null : value })}
         >
           <SelectTrigger className="w-32" aria-label="按状态筛选">
-            <SelectValue>{status ? requirementStatusLabels[status] : '全部状态'}</SelectValue>
+            <SelectValue>
+              {status ? (
+                <StatusBadge status={status} label={requirementStatusLabels[status]} />
+              ) : (
+                '全部状态'
+              )}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">全部状态</SelectItem>
             {Object.entries(requirementStatusLabels).map(([value, label]) => (
               <SelectItem key={value} value={value}>
-                {label}
+                <StatusBadge status={value} label={label} />
               </SelectItem>
             ))}
           </SelectContent>
@@ -192,13 +193,15 @@ export function RequirementListPage() {
           onValueChange={(value) => update({ priority: value === 'all' ? null : value })}
         >
           <SelectTrigger className="w-28" aria-label="按优先级筛选">
-            <SelectValue>{priority || '全部优先级'}</SelectValue>
+            <SelectValue>
+              {priority ? <PriorityBadge priority={priority} compact /> : '全部优先级'}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">全部优先级</SelectItem>
             {Object.keys(priorityLabels).map((value) => (
               <SelectItem key={value} value={value}>
-                {value}
+                <PriorityBadge priority={value} />
               </SelectItem>
             ))}
           </SelectContent>

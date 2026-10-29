@@ -14,7 +14,9 @@ import {
 } from '@/components/ui/sheet';
 import { workItemDetailQuery } from './queries';
 import type { DetailTarget } from './schemas';
-import { calendarLabel, StatusBadge, updateLabel } from './workbench-items';
+import { calendarLabel, updateLabel } from './workbench-items';
+import { StatusBadge } from '@/components/business/status-badge';
+import { PriorityBadge } from '@/components/business/priority-badge';
 import { WorkbenchError, WorkbenchLoading } from './workbench-feedback';
 
 export function WorkItemSheet({
@@ -57,8 +59,15 @@ export function WorkItemSheet({
                   <Badge variant="outline" className="select-all font-mono">
                     {data.code}
                   </Badge>
-                  <StatusBadge status={data.status} />
-                  <Badge variant="secondary">{data.priority}</Badge>
+                  <StatusBadge
+                    status={data.status}
+                    label={
+                      target.type === 'requirement' && data.status === 'in_progress'
+                        ? '实现中'
+                        : undefined
+                    }
+                  />
+                  <PriorityBadge priority={data.priority} />
                 </div>
                 <h2 className="break-words text-xl font-semibold leading-relaxed">{data.title}</h2>
                 <p className="text-sm text-muted-foreground">{target.project.name}</p>

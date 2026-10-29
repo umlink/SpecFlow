@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, Eye, History, Pencil, Save } from 'lucide-react';
+import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
+import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
+import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -62,11 +64,6 @@ function DetailSkeleton() {
       <span className="sr-only">正在加载任务详情</span>
     </div>
   );
-}
-function statusBadgeVariant(status: string): 'secondary' | 'outline' | 'default' {
-  if (status === 'in_progress') return 'default';
-  if (status === 'done') return 'secondary';
-  return 'outline';
 }
 const executionStates = ['todo', 'in_progress', 'blocked'] as const;
 type ExecutionState = (typeof executionStates)[number];
@@ -277,10 +274,8 @@ export function TaskDetailPage() {
           <Badge variant="outline" className="font-mono">
             {task.code}
           </Badge>
-          <Badge variant={statusBadgeVariant(task.status)}>
-            {taskStatusLabels[task.status] ?? task.status}
-          </Badge>
-          <Badge variant="outline">{priorityLabels[task.priority]}</Badge>
+          <StatusBadge status={task.status} />
+          <PriorityBadge priority={task.priority} />
           {task.hasCloseSnapshot && <Badge variant="secondary">曾入关闭快照</Badge>}
         </div>
         {editing ? (
@@ -485,12 +480,14 @@ export function TaskDetailPage() {
                     }}
                   >
                     <SelectTrigger id="detail-priority" className="w-full">
-                      <SelectValue>{task.priority}</SelectValue>
+                      <SelectValue>
+                        <PriorityBadge priority={task.priority} />
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {Object.keys(priorityLabels).map((value) => (
                         <SelectItem key={value} value={value}>
-                          {value}
+                          <PriorityBadge priority={value} />
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -552,15 +549,17 @@ export function TaskDetailPage() {
                     }}
                   >
                     <SelectTrigger id="detail-status" className="w-full">
-                      <SelectValue>{taskStatusLabels[task.status] ?? task.status}</SelectValue>
+                      <SelectValue>
+                        <StatusBadge status={task.status} />
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={task.status}>
-                        {taskStatusLabels[task.status] ?? task.status}
+                        <StatusBadge status={task.status} />
                       </SelectItem>
                       {actions.transitions.map((value) => (
                         <SelectItem key={value} value={value}>
-                          {taskStatusLabels[value]}
+                          <StatusBadge status={value} />
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -685,9 +684,9 @@ export function TaskDetailPage() {
                 <ol className="flex list-none flex-col gap-3 p-0">
                   {history.data.items.map((event) => (
                     <li key={event.id} className="flex items-start gap-2 text-sm">
-                      <History
+                      <StatusIcon
+                        status={event.toStatus}
                         className="mt-0.5 size-3.5 text-muted-foreground"
-                        aria-hidden="true"
                       />
                       <span className="min-w-0 flex-1">
                         <span className="text-muted-foreground">

@@ -3,7 +3,8 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search, TriangleAlert } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/business/status-badge';
+import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -36,11 +37,6 @@ function parseEnum<T extends string>(value: string | null, options: readonly T[]
 function parseParam(value: string | null): string {
   return value ?? '';
 }
-function statusBadgeVariant(status: string): 'secondary' | 'outline' | 'default' {
-  if (status === 'in_progress') return 'default';
-  if (status === 'done') return 'secondary';
-  return 'outline';
-}
 function ListSkeleton() {
   return (
     <div role="status" aria-label="正在加载任务" className="flex flex-col gap-2">
@@ -72,10 +68,8 @@ function TaskRow({
     >
       <span className="font-mono text-xs text-muted-foreground">{task.code}</span>
       <span className="truncate font-medium">{task.title}</span>
-      <Badge variant={statusBadgeVariant(task.status)}>
-        {taskStatusLabels[task.status] ?? task.status}
-      </Badge>
-      <Badge variant="outline">{priorityLabels[task.priority] ?? task.priority}</Badge>
+      <StatusBadge status={task.status} />
+      <PriorityBadge priority={task.priority} compact />
       <span className="truncate text-xs text-muted-foreground">
         {task.assignee?.displayName ?? '未分配'}
       </span>
@@ -169,13 +163,13 @@ export function TaskListPage() {
           onValueChange={(value) => update({ status: value === 'all' ? null : value })}
         >
           <SelectTrigger className="w-32" aria-label="按状态筛选">
-            <SelectValue>{status ? taskStatusLabels[status] : '全部状态'}</SelectValue>
+            <SelectValue>{status ? <StatusBadge status={status} /> : '全部状态'}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">全部状态</SelectItem>
             {Object.entries(taskStatusLabels).map(([value, label]) => (
               <SelectItem key={value} value={value}>
-                {label}
+                <StatusBadge status={value} label={label} />
               </SelectItem>
             ))}
           </SelectContent>
@@ -185,13 +179,15 @@ export function TaskListPage() {
           onValueChange={(value) => update({ priority: value === 'all' ? null : value })}
         >
           <SelectTrigger className="w-28" aria-label="按优先级筛选">
-            <SelectValue>{priority || '全部优先级'}</SelectValue>
+            <SelectValue>
+              {priority ? <PriorityBadge priority={priority} compact /> : '全部优先级'}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">全部优先级</SelectItem>
             {Object.keys(priorityLabels).map((value) => (
               <SelectItem key={value} value={value}>
-                {value}
+                <PriorityBadge priority={value} />
               </SelectItem>
             ))}
           </SelectContent>

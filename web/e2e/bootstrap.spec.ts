@@ -103,6 +103,11 @@ for (const viewport of [
     });
     await login(page);
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', viewport.width);
+    const tabScroller = page.locator('[data-slot="tabs-list"]').first().locator('..');
+    const tabOverflow = await tabScroller.evaluate(
+      (el: { scrollHeight: number; clientHeight: number }) => el.scrollHeight - el.clientHeight,
+    );
+    expect(tabOverflow, '工作台页签不应产生纵向滚动').toBeLessThanOrEqual(0);
     await page.screenshot({
       path: 'test-results/workbench-' + viewport.width + '.png',
       fullPage: true,

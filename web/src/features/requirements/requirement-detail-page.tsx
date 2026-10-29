@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, Eye, History, Pencil, Save } from 'lucide-react';
+import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
+import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
+import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -59,11 +61,6 @@ function DetailSkeleton() {
       <span className="sr-only">正在加载需求详情</span>
     </div>
   );
-}
-function statusBadgeVariant(status: string): 'secondary' | 'outline' | 'default' {
-  if (status === 'in_progress') return 'default';
-  if (status === 'done') return 'secondary';
-  return 'outline';
 }
 /** Web 展示层的状态操作集合；最终以服务端 B-05 校验为准。 */
 function statusActions(status: RequirementStatus): {
@@ -221,10 +218,11 @@ export function RequirementDetailPage() {
           <Badge variant="outline" className="font-mono">
             {requirement.code}
           </Badge>
-          <Badge variant={statusBadgeVariant(requirement.status)}>
-            {requirementStatusLabels[requirement.status] ?? requirement.status}
-          </Badge>
-          <Badge variant="outline">{priorityLabels[requirement.priority]}</Badge>
+          <StatusBadge
+            status={requirement.status}
+            label={requirementStatusLabels[requirement.status]}
+          />
+          <PriorityBadge priority={requirement.priority} />
           {requirement.hasCloseSnapshot && <Badge variant="secondary">曾入关闭快照</Badge>}
         </div>
         {editing ? (
@@ -387,7 +385,13 @@ export function RequirementDetailPage() {
             documentId={requirementId}
             entityLabel="需求"
             onAttach={(mountIds) =>
-              attachRequirementFiles(tenantId, projectId, requirementId, mountIds, requirement.version)
+              attachRequirementFiles(
+                tenantId,
+                projectId,
+                requirementId,
+                mountIds,
+                requirement.version,
+              )
             }
           />
         </div>
@@ -420,12 +424,14 @@ export function RequirementDetailPage() {
                     }}
                   >
                     <SelectTrigger id="detail-priority" className="w-full">
-                      <SelectValue>{requirement.priority}</SelectValue>
+                      <SelectValue>
+                        <PriorityBadge priority={requirement.priority} />
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {Object.keys(priorityLabels).map((value) => (
                         <SelectItem key={value} value={value}>
-                          {value}
+                          <PriorityBadge priority={value} />
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -460,16 +466,22 @@ export function RequirementDetailPage() {
                   >
                     <SelectTrigger id="detail-status" className="w-full">
                       <SelectValue>
-                        {requirementStatusLabels[requirement.status] ?? requirement.status}
+                        <StatusBadge
+                          status={requirement.status}
+                          label={requirementStatusLabels[requirement.status]}
+                        />
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={requirement.status}>
-                        {requirementStatusLabels[requirement.status] ?? requirement.status}
+                        <StatusBadge
+                          status={requirement.status}
+                          label={requirementStatusLabels[requirement.status]}
+                        />
                       </SelectItem>
                       {actions.transitions.map((value) => (
                         <SelectItem key={value} value={value}>
-                          {requirementStatusLabels[value]}
+                          <StatusBadge status={value} label={requirementStatusLabels[value]} />
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -545,9 +557,9 @@ export function RequirementDetailPage() {
                 <ol className="flex list-none flex-col gap-3 p-0">
                   {history.data.items.map((event) => (
                     <li key={event.id} className="flex items-start gap-2 text-sm">
-                      <History
+                      <StatusIcon
+                        status={event.toStatus}
                         className="mt-0.5 size-3.5 text-muted-foreground"
-                        aria-hidden="true"
                       />
                       <span className="min-w-0 flex-1">
                         <span className="text-muted-foreground">

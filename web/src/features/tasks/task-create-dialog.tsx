@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { PriorityBadge } from '@/components/business/priority-badge';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -149,12 +150,14 @@ export function CreateTaskDialog({
                   }}
                 >
                   <SelectTrigger id="task-priority" className="w-full">
-                    <SelectValue>{priority}</SelectValue>
+                    <SelectValue>
+                      <PriorityBadge priority={priority} />
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(priorityLabels).map(([value, label]) => (
+                    {Object.keys(priorityLabels).map((value) => (
                       <SelectItem key={value} value={value}>
-                        {label}
+                        <PriorityBadge priority={value} />
                       </SelectItem>
                     ))}
                   </SelectContent>

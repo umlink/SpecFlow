@@ -32,7 +32,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { myTasksQuery, workbenchQuery } from './queries';
 import type { DetailTarget, Workbench } from './schemas';
 import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from './workbench-feedback';
-import { calendarLabel, StatusBadge, TaskItems, updateLabel } from './workbench-items';
+import { calendarLabel, TaskItems, updateLabel } from './workbench-items';
+import { StatusBadge } from '@/components/business/status-badge';
 import { WorkItemSheet } from './work-item-sheet';
 
 export interface WorkbenchPageProps {
@@ -199,8 +200,8 @@ function WorkbenchSummary({
         <CardDescription>当前组织中，分配给我的未完成任务</CardDescription>
       </CardHeader>
       <Tabs value={active} onValueChange={choose} className="gap-0">
-        <div className="overflow-x-auto px-5">
-          <TabsList variant="line" className="h-auto w-max gap-3">
+        <div className="overflow-x-auto px-5 pb-[4px]">
+          <TabsList variant="line" className="w-max gap-3">
             {groups.map((group) => (
               <TabsTrigger key={group.key} value={group.key}>
                 {group.label}
@@ -272,24 +273,28 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
           label: '我的未完成',
           value: data.allTasksTotal,
           icon: ListTodo,
+          tone: 'todo',
           caption: '覆盖所有截止日期',
         },
         {
           label: '已逾期',
           value: data.groups.overdue.count,
           icon: CircleAlert,
+          tone: data.groups.overdue.count > 0 ? 'danger' : 'todo',
           caption: '优先关注交付进度',
         },
         {
           label: '今日到期',
           value: data.groups.today.count,
           icon: CalendarDays,
+          tone: data.groups.today.count > 0 ? 'progress' : 'todo',
           caption: '按组织时区计算',
         },
         {
           label: '我的需求',
           value: data.requirements.total,
           icon: ScrollText,
+          tone: 'todo',
           caption: '我当前负责的有效需求',
         },
       ]
@@ -333,11 +338,27 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
                   <CardHeader>
                     <div className="flex items-center justify-between gap-2">
                       <CardDescription>{metric.label}</CardDescription>
-                      <metric.icon className="size-4 text-muted-foreground" />
+                      <span
+                        className="rounded-md p-1.5"
+                        style={{ backgroundColor: `var(--status-${metric.tone}-bg)` }}
+                      >
+                        <metric.icon
+                          className="size-4"
+                          aria-hidden="true"
+                          style={{ color: `var(--status-${metric.tone})` }}
+                        />
+                      </span>
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <strong className="text-3xl font-semibold tabular-nums">{metric.value}</strong>
+                    <strong
+                      className="text-3xl font-semibold tabular-nums"
+                      style={
+                        metric.tone === 'danger' ? { color: 'var(--status-danger)' } : undefined
+                      }
+                    >
+                      {metric.value}
+                    </strong>
                   </CardContent>
                   <CardFooter>
                     <p className="text-xs text-muted-foreground">{metric.caption}</p>
@@ -422,7 +443,10 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
                               <span className="truncate text-xs text-muted-foreground">
                                 {item.code} · {item.project.name}
                               </span>
-                              <StatusBadge status={item.status} />
+                              <StatusBadge
+                                status={item.status}
+                                label={item.status === 'in_progress' ? '实现中' : undefined}
+                              />
                             </span>
                           </Button>
                         </li>

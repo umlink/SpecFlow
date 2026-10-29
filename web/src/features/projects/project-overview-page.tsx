@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { CalendarClock, CircleAlert, ListChecks, RefreshCw, Timer, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -72,22 +73,38 @@ function StatCard({
   value,
   caption,
   icon: Icon,
+  tone = 'todo',
 }: {
   label: string;
   value: string;
   caption: string;
   icon: typeof ListChecks;
+  tone?: 'todo' | 'progress' | 'done' | 'danger';
 }) {
   return (
     <Card size="sm">
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardDescription>{label}</CardDescription>
-          <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+          <span
+            className="rounded-md p-1.5"
+            style={{ backgroundColor: `var(--status-${tone}-bg)` }}
+          >
+            <Icon
+              className="size-4"
+              aria-hidden="true"
+              style={{ color: `var(--status-${tone})` }}
+            />
+          </span>
         </div>
       </CardHeader>
       <CardContent>
-        <strong className="text-3xl font-semibold tabular-nums">{value}</strong>
+        <strong
+          className="text-3xl font-semibold tabular-nums"
+          style={tone === 'danger' ? { color: 'var(--status-danger)' } : undefined}
+        >
+          {value}
+        </strong>
       </CardContent>
       <CardFooter>
         <p className="text-xs text-muted-foreground">{caption}</p>
@@ -285,7 +302,10 @@ function RiskLine({ item }: { item: RiskItem }) {
   return (
     <li className="flex flex-col gap-1 py-2">
       <span className="flex flex-wrap items-center gap-2 text-sm">
-        <Badge variant="outline">{riskTypeLabels[item.type] ?? item.type}</Badge>
+        <StatusBadge
+          status={item.type === 'overdue' ? 'overdue' : 'blocked'}
+          label={riskTypeLabels[item.type] ?? item.type}
+        />
         <span className="min-w-0 flex-1 truncate">{item.subject.title}</span>
         <span className="text-xs text-muted-foreground">
           {riskSubjectLabels[item.subject.type] ?? item.subject.type}
@@ -354,10 +374,15 @@ function RecentUpdates({ data }: { data: ProjectDashboard }) {
                 <div className="flex items-center gap-3 px-5 py-3">
                   <Badge variant="outline">{item.type === 'task' ? '任务' : '需求'}</Badge>
                   <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                  <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-                    {taskStatusLabels[item.status] ??
-                      requirementStatusLabels[item.status] ??
-                      item.status}
+                  <span className="hidden shrink-0 sm:inline">
+                    <StatusBadge
+                      status={item.status}
+                      label={
+                        (item.type === 'task' ? taskStatusLabels : requirementStatusLabels)[
+                          item.status
+                        ]
+                      }
+                    />
                   </span>
                   <time
                     dateTime={item.updatedAt}
@@ -411,6 +436,7 @@ export function ProjectOverviewPage() {
           value={formatPercent(data.completion.rate)}
           caption={`已完成 ${data.completion.done} / 有效 ${data.completion.effective} · 取消 ${data.completion.cancelled}`}
           icon={ListChecks}
+          tone={data.completion.done > 0 ? 'done' : 'todo'}
         />
         <StatCard
           label="本周实际工时"
@@ -429,6 +455,7 @@ export function ProjectOverviewPage() {
           value={`${data.risks.total}`}
           caption={`逾期 ${data.risks.counts.overdue ?? 0} · 阻塞 ${data.risks.counts.blocked ?? 0} · 过载 ${data.risks.counts.overload ?? 0}`}
           icon={CircleAlert}
+          tone={data.risks.total > 0 ? 'danger' : 'todo'}
         />
       </section>
       <div className="grid items-start gap-6 xl:grid-cols-2">

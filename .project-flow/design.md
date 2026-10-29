@@ -106,37 +106,43 @@
 
 ### 4.2 色彩与语义
 
-采用 shadcn/ui 的 base 中性色，主色为近黑，强调色只用于操作与状态；不使用大面积品牌渐变。
+采用 shadcn/ui 的 base 中性色；2026-10-29 按用户最终要求使用 shadcn/ui 官方主题色预设，默认黑色 Neutral；业务标签保持已确认的清透语义配色。强调色只用于操作与状态；不使用大面积品牌渐变。实施范围与验证见 [配色记录](changes/ui-semantic-color-proposal.md)。
 
-| Token | 亮色值（HSL） | 用途 |
+| Token | 亮色值（HSL / HEX） | 用途 |
 | --- | --- | --- |
 | background | 0 0% 100% | 页面背景 |
 | foreground | 240 10% 3.9% | 主文字 |
 | card / popover | 0 0% 100% | 卡片与浮层 |
-| primary | 240 5.9% 10% | 主按钮、选中态 |
-| primary-foreground | 0 0% 98% | 主按钮文字 |
+| primary | 默认 `oklch(0.205 0 0)`，即 Neutral 黑色 | 直接使用官方主题的亮色 primary，不再任意调深主题 |
+| primary-foreground | 默认 `oklch(0.985 0 0)` | 文字、图标使用对应官方配对；Yellow/Lime 保留官方深色字，不硬套白字 |
+| theme-emphasis / theme-soft | 深色主题用 primary，Yellow/Lime 用 foreground / primary 6%轻染底 | 链接、选中导航与焦点保持可读；不直接用浅主题色写小字 |
 | secondary / muted | 240 4.8% 95.9% | 次级背景、表头 |
 | muted-foreground | 240 3.8% 46.1% | 辅助文字 |
-| destructive | 0 84.2% 60.2% | 删除、错误、逾期 |
+| destructive | `#E11D48` | 删除、错误、逾期 |
 | border / input | 240 5.9% 90% | 边框与输入框 |
-| ring | 240 5.9% 10% | 焦点环 |
+| ring | 主题派生深阶 | 焦点环 |
 | radius | 0.5rem | 默认圆角 |
 
 业务语义色（需满足 AA 对比度，且配合文字/图标，不只靠颜色）：
 
 | 语义 | 颜色 | 使用 |
 | --- | --- | --- |
-| 待办 | muted-foreground | 状态 badge、看板列 |
-| 进行中 | 蓝（chart-1 或自定义 info） | 状态 badge |
-| 阻塞 | 琥珀/橙 | 状态 badge、风险提示 |
-| 已完成 | 绿 | 状态 badge、完成率 |
-| P0 | 红 | 优先级 badge |
-| P1 | 橙 | 优先级 badge |
-| P2 | 蓝 | 优先级 badge |
-| P3 | 灰 | 优先级 badge |
+| 草案/待办/计划中 | 蓝灰 `#64748B` / 底 `#F1F5F9` | CircleDashed |
+| 已确认 | 青蓝 `#0891B2` / 底 `#EFFBFF` | CircleCheck |
+| 进行中/实现中 | 蓝紫 `#6366F1` / 底 `#F2F3FF` | CircleDot |
+| 阻塞 | 明橙 `#D97706` / 底 `#FFF7ED` | CircleAlert；不当失败红 |
+| 已完成 | 鲜绿 `#059669` / 底 `#EEFBF5` | CircleCheck |
+| 已取消/归档 | 蓝灰 / 中性浅底 | CircleOff / Archive；历史信息不作禁用 |
+| P0/P1/P2/P3 | 玫瑰红/明橙/蓝紫/蓝灰 | 轻量旗标或低位箭头＋优先级码，默认不铺底、不描边 |
 | 逾期 | destructive | 日期文字 + 图标 |
 
 深色模式不在 v1 范围；主题变量预留，后续可开启。
+
+状态标签统一深灰文字 `#334155`，以明快图标、清透浅底表达含义，不使用彩色描边。列表、详情、选择项、时间线与状态图表复用同一映射；不修改 B-05 状态码或状态动作。无实际节点页面时不新增流程界面。
+
+顶部“外观设置”提供24种官方主题：Neutral、Stone、Zinc、Mauve、Olive、Mist、Taupe、Amber、Blue、Cyan、Emerald、Fuchsia、Green、Indigo、Lime、Orange、Pink、Purple、Red、Rose、Sky、Teal、Violet、Yellow。默认/恢复默认均为黑色 Neutral；移除旧自定义拾色器与自动黑白/调深算法。官方 `primary` / `primary-foreground` 来自 [官方 registry/themes.ts](https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/themes.ts)，2026-10-29核对。仅采用主题交互配色，不整体替换页面中性基底、圆角或状态色；hover深底混黑8%、Yellow/Lime浅底混白8%，实际常态/hover均验证对比度。主题名即时保存当前浏览器（`aiflow.appearance.theme`），旧任意色偏好不再覆盖黑色默认；存储受阻时明确提示仅本次生效。无后端字段、跨设备同步或组织品牌配置，深色模式仍未开放。页签滚动/布局不属于本轮颜色实施范围。
+
+页签指示线与滚动约束（2026-10-29 定稿，见 changes/ui-semantic-color-proposal.md §6）：`tabs.tsx` 组件保持 shadcn 初始版本不改（指示线 `::after` 位于触发器下方 -5px 外置样式）；携带页签的水平滚动容器必须为指示线预留底部空间（如工作台容器 `pb-[4px]`），禁止用 `-mb-px`、负外边距或溢出裁切实现指示线，页签滚动层不得出现纵向滚动条（E2E 以 `scrollHeight === clientHeight` 断言，bootstrap 三档宽度与 projects 1280 已覆盖）。项目工作区页签（project-workspace-layout）为例外实现：自身 `border-b` + 选中项 `after` 内定位，同样满足无溢出约束。
 
 ### 4.3 字体、间距与布局
 

@@ -1,42 +1,9 @@
-import {
-  ArrowUpRight,
-  Circle,
-  CircleAlert,
-  CircleCheck,
-  CircleDashed,
-  CircleOff,
-} from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { ArrowUpRight } from 'lucide-react';
+import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
+import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { DetailTarget, MyTask } from './schemas';
-const labels: Record<string, string> = {
-  todo: '待办',
-  in_progress: '进行中',
-  blocked: '阻塞',
-  done: '已完成',
-  cancelled: '已取消',
-  draft: '草案',
-  confirmed: '已确认',
-};
-export function StatusBadge({ status }: { status: string }) {
-  const Icon =
-    status === 'blocked'
-      ? CircleAlert
-      : status === 'done'
-        ? CircleCheck
-        : status === 'cancelled'
-          ? CircleOff
-          : status === 'in_progress'
-            ? Circle
-            : CircleDashed;
-  return (
-    <Badge variant={status === 'blocked' ? 'destructive' : 'outline'}>
-      <Icon data-icon="inline-start" />
-      {labels[status] ?? status}
-    </Badge>
-  );
-}
 export function calendarLabel(value: string): string {
   return new Intl.DateTimeFormat('zh-CN', {
     month: 'short',
@@ -73,12 +40,13 @@ export function TaskItems({
             onClick={() => onOpen({ type: 'task', id: task.id, project: task.project })}
           >
             <span className="flex min-w-0 flex-1 items-center gap-4">
-              <CircleDashed className="shrink-0 text-muted-foreground" />
+              <StatusIcon status={task.status} className="shrink-0" />
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span className="truncate">{task.title}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {task.code} · {task.project.name} · {task.priority}
+                  {task.code} · {task.project.name}
                 </span>
+                <PriorityBadge priority={task.priority} />
               </span>
               <span className="hidden shrink-0 sm:block">
                 <StatusBadge status={task.status} />

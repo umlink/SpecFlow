@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import { CalendarClock, CircleAlert, ListChecks, RefreshCw, Timer, Users } from 'lucide-react';
+import { CircleAlert, ListChecks, RefreshCw, Timer, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
@@ -74,16 +74,26 @@ function StatCard({
   caption,
   icon: Icon,
   tone = 'todo',
+  target,
 }: {
   label: string;
   value: string;
   caption: string;
   icon: typeof ListChecks;
   tone?: 'todo' | 'progress' | 'done' | 'danger';
+  target: string;
 }) {
+  // 统计卡只作摘要，细分口径留在对应明细卡；点击滚动定位过去。
+  function scrollToDetail() {
+    document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   return (
-    <Card size="sm">
-      <CardHeader>
+    <button type="button" onClick={scrollToDetail} className="h-full text-left">
+      <Card
+        size="sm"
+        className="h-full scroll-mt-6 transition-colors hover:bg-accent/40"
+      >
+        <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardDescription>{label}</CardDescription>
           <span
@@ -109,7 +119,8 @@ function StatCard({
       <CardFooter>
         <p className="text-xs text-muted-foreground">{caption}</p>
       </CardFooter>
-    </Card>
+      </Card>
+    </button>
   );
 }
 function StatusDistribution({ data }: { data: ProjectDashboard }) {
@@ -120,7 +131,7 @@ function StatusDistribution({ data }: { data: ProjectDashboard }) {
   }));
   const total = entries.reduce((sum, entry) => sum + entry.value, 0);
   return (
-    <Card>
+    <Card id="status-distribution" className="scroll-mt-6">
       <CardHeader>
         <CardTitle>任务状态分布</CardTitle>
         <CardDescription>按任务当前状态统计；取消任务不计入完成率分母。</CardDescription>
@@ -171,7 +182,7 @@ function StatusDistribution({ data }: { data: ProjectDashboard }) {
 function Workload({ data, onShowAll }: { data: ProjectDashboard; onShowAll: () => void }) {
   const max = Math.max(1, ...data.load.items.map((item) => item.taskCount));
   return (
-    <Card>
+    <Card id="workload" className="scroll-mt-6">
       <CardHeader>
         <CardTitle>成员负载</CardTitle>
         <CardDescription>仅统计当前项目未完成任务；成员负载不跨项目合并。</CardDescription>
@@ -226,7 +237,7 @@ function WeeklyTime({ data }: { data: ProjectDashboard }) {
     { label: '已取消任务', value: data.time.cancelledTaskHours },
   ];
   return (
-    <Card>
+    <Card id="weekly-time" className="scroll-mt-6">
       <CardHeader>
         <CardTitle>本周工时</CardTitle>
         <CardDescription>
@@ -321,7 +332,7 @@ function RiskLine({ item }: { item: RiskItem }) {
 }
 function RiskSummary({ data }: { data: ProjectDashboard }) {
   return (
-    <Card>
+    <Card id="risks" className="scroll-mt-6">
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
           <CardTitle>规则风险</CardTitle>
@@ -352,9 +363,7 @@ function RiskSummary({ data }: { data: ProjectDashboard }) {
         )}
       </CardContent>
       <CardFooter>
-        <p className="text-xs text-muted-foreground">
-          显示前 {data.risks.preview.length} 条；风险页随后续切片开放。
-        </p>
+        <p className="text-xs text-muted-foreground">显示前 {data.risks.preview.length} 条。</p>
       </CardFooter>
     </Card>
   );
@@ -413,12 +422,9 @@ export function ProjectOverviewPage() {
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">项目概览</h2>
-          <p className="text-xs text-muted-foreground">
-            数据截至 {updateLabel(data.dataAsOf, data.timezone)} · 时区 {data.timezone}
-          </p>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          数据截至 {updateLabel(data.dataAsOf, data.timezone)} · 时区 {data.timezone}
+        </p>
         <Button
           type="button"
           variant="outline"
@@ -434,28 +440,36 @@ export function ProjectOverviewPage() {
         <StatCard
           label="任务完成率"
           value={formatPercent(data.completion.rate)}
-          caption={`已完成 ${data.completion.done} / 有效 ${data.completion.effective} · 取消 ${data.completion.cancelled}`}
+          caption={`已完成 ${data.completion.done} / 有效 ${data.completion.effective}`}
           icon={ListChecks}
           tone={data.completion.done > 0 ? 'done' : 'todo'}
+          target="status-distribution"
         />
         <StatCard
           label="本周实际工时"
           value={`${formatHours(data.time.totalHours)}h`}
-          caption={`任务 ${formatHours(data.time.taskHours)}h · 非任务 ${formatHours(data.time.nonTaskHours)}h`}
+          caption={
+            formatHours(data.time.totalHours) === '0'
+              ? '本周暂无工时记录'
+              : `任务 ${formatHours(data.time.taskHours)}h · 非任务 ${formatHours(data.time.nonTaskHours)}h`
+          }
           icon={Timer}
+          target="weekly-time"
         />
         <StatCard
           label="成员待办负载"
           value={`${data.load.total}`}
-          caption="仅统计当前项目未完成任务"
+          caption="有未完成任务的成员数"
           icon={Users}
+          target="workload"
         />
         <StatCard
           label="规则风险"
           value={`${data.risks.total}`}
-          caption={`逾期 ${data.risks.counts.overdue ?? 0} · 阻塞 ${data.risks.counts.blocked ?? 0} · 过载 ${data.risks.counts.overload ?? 0}`}
+          caption="按规则自动统计"
           icon={CircleAlert}
           tone={data.risks.total > 0 ? 'danger' : 'todo'}
+          target="risks"
         />
       </section>
       <div className="grid items-start gap-6 xl:grid-cols-2">
@@ -467,10 +481,6 @@ export function ProjectOverviewPage() {
         <RiskSummary data={data} />
       </div>
       <RecentUpdates data={data} />
-      <p className="flex items-center gap-2 text-xs text-muted-foreground">
-        <CalendarClock className="size-3.5" aria-hidden="true" />
-        完成率为已完成数 /（非取消任务数）；无有效任务时显示 0%。
-      </p>
     </div>
   );
 }

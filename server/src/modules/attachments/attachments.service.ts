@@ -93,12 +93,12 @@ export class AttachmentsService implements OnModuleInit {
     if (!this.storage.configured()) throw new BusinessError(503, 'STORAGE_NOT_CONFIGURED');
   }
   private slot(kind: 'upload' | 'read', tenantId: string) {
+    // Bounded, not scarce: inline body images and parallel team uploads share
+    // the read/upload budget, so keep headroom over single-user worst cases.
+    const limits = kind === 'upload' ? { total: 8, perTenant: 4 } : { total: 32, perTenant: 16 };
     const map = kind === 'upload' ? this.tenantUploads : this.tenantReads;
     const current = kind === 'upload' ? this.uploads : this.reads;
-    if (
-      current >= (kind === 'upload' ? 2 : 4) ||
-      (map.get(tenantId) ?? 0) >= (kind === 'upload' ? 1 : 2)
-    )
+    if (current >= limits.total || (map.get(tenantId) ?? 0) >= limits.perTenant)
       throw new BusinessError(429, 'FILE_CAPACITY_EXCEEDED');
     if (kind === 'upload') this.uploads++;
     else this.reads++;

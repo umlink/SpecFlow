@@ -63,7 +63,7 @@ const usageSchema = z.object({ promptTokens: uint, completionTokens: uint, total
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   private active = 0;
-  private readonly activeTenants = new Set<string>();
+  private readonly activeTenants = new Map<string, number>();
   private recovering = false;
   constructor(
     private readonly db: PrismaService,
@@ -75,13 +75,17 @@ export class AiService {
   ) {}
 
   private claim(tenantId: string): () => void {
-    if (this.active >= 2 || this.activeTenants.has(tenantId))
+    // Concurrent model calls are bounded by the upstream provider as much as
+    // by us; two parallel requests per tenant keep team usage responsive.
+    if (this.active >= 4 || (this.activeTenants.get(tenantId) ?? 0) >= 2)
       throw new BusinessError(429, commonErrorCodes.RATE_LIMITED);
     this.active++;
-    this.activeTenants.add(tenantId);
+    this.activeTenants.set(tenantId, (this.activeTenants.get(tenantId) ?? 0) + 1);
     return () => {
       this.active--;
-      this.activeTenants.delete(tenantId);
+      const count = (this.activeTenants.get(tenantId) ?? 1) - 1;
+      if (count) this.activeTenants.set(tenantId, count);
+      else this.activeTenants.delete(tenantId);
     };
   }
   private validateKey(key: string) {

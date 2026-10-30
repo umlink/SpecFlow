@@ -2,10 +2,12 @@ import { commonErrorCodes } from '../errors/error-codes.js';
 import { isDbQueryTimeout } from './db-errors.js';
 import { BusinessError } from '../errors/business-error.js';
 let active = 0;
-const tenants = new Set<string>();
+const perTenant = new Map<string, number>();
+const MAX_ACTIVE = 6;
+const MAX_PER_TENANT = 3;
 /** Process-wide admission shared by searches, reports and exports; no waiting queue. */
 export async function runHeavyQuery<T>(tenantId: string, action: () => Promise<T>): Promise<T> {
-  if (active >= 2 || tenants.has(tenantId)) {
+  if (active >= MAX_ACTIVE || (perTenant.get(tenantId) ?? 0) >= MAX_PER_TENANT) {
     throw new BusinessError(
       429,
       commonErrorCodes.RATE_LIMITED,
@@ -13,7 +15,7 @@ export async function runHeavyQuery<T>(tenantId: string, action: () => Promise<T
     );
   }
   active++;
-  tenants.add(tenantId);
+  perTenant.set(tenantId, (perTenant.get(tenantId) ?? 0) + 1);
   try {
     return await action();
   } catch (error: unknown) {
@@ -23,6 +25,8 @@ export async function runHeavyQuery<T>(tenantId: string, action: () => Promise<T
     throw error;
   } finally {
     active--;
-    tenants.delete(tenantId);
+    const count = (perTenant.get(tenantId) ?? 1) - 1;
+    if (count) perTenant.set(tenantId, count);
+    else perTenant.delete(tenantId);
   }
 }

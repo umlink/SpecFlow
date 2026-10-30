@@ -1015,7 +1015,7 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "V11-15个人需求分析和任务拆解流式切片已实现；后续接入周报和风险建议，两个入口不代表整个V11-15完成。真实模型、HTTPS代理、编码助手宿主对话与目标环境验收继续单列。",
+  "nextAction": "任务9接口声明精简和共享Problem契约已验证；其他Controller可逐模块按同方案迁移。V11-15周报/风险流式、编码助手真实对话、HTTPS/目标环境及容量验收继续单列。",
   "updatedAt": "2026-10-30T14:21:09.295371Z",
   "engineeringStandards": {
     "revision": 1,
@@ -1200,7 +1200,9 @@
       "changes/requirement-acceptance-criteria.md",
       "evidence/requirement-acceptance-criteria-validation.json",
       "changes/ai-streaming.md",
-      "evidence/ai-streaming-validation.json"
+      "evidence/ai-streaming-validation.json",
+      "changes/task-controller-simplification.md",
+      "evidence/task-controller-simplification-validation.json"
     ],
     "realQiniuVerifiedScope": "Full backend acceptance pending; generic attachment upload/display has real Qiniu evidence in markdown-editor-upgrade.md and attachment-media-preview.md, new requirement resources remain separate."
   },
@@ -1443,11 +1445,11 @@
     "reviewedAt": "2026-10-30T09:54:21.172Z",
     "reviewScope": "Source and document alignment only; no new runtime acceptance",
     "latestIncrement": {
-      "source": "changes/ai-streaming.md",
-      "baseCommit": "1f9df10",
+      "source": "changes/task-controller-simplification.md",
+      "baseCommit": "5159cf9",
       "workingTreeUncommitted": true,
-      "scope": "V11-15 personal analysis and requirement breakdown; dedicated MySQL/model stub and local chunked transport/Mock browser only; no deployment",
-      "reviewedAt": "2026-10-30T15:31:36.255353Z"
+      "reviewedAt": "2026-10-30T15:58:46.037687Z",
+      "scope": "Task Controller pilot and shared OpenAPI Problem; real test DB + HTTP service stubs separated; no deployment"
     },
     "latestRegression": "evidence/web-regression-validation.json"
   },
@@ -1789,5 +1791,84 @@
     "productionProxyVerified": false,
     "multipleReplicasVerified": false,
     "migrationRequired": false
+  },
+  "controllerSimplification": {
+    "status": "task_pilot_implemented",
+    "source": "changes/task-controller-simplification.md",
+    "evidence": "evidence/task-controller-simplification-validation.json",
+    "baseCommit": "5159cf9",
+    "checkedAt": "2026-10-30T15:58:46.037687Z",
+    "scope": [
+      "task basic APIs and state command declarations",
+      "shared Problem schema export"
+    ],
+    "checks": {
+      "serverUnit": {
+        "files": 16,
+        "passed": 65
+      },
+      "serverHttpE2e": {
+        "files": 4,
+        "passed": 44,
+        "newControllerStubTests": 8
+      },
+      "mysqlRelated": {
+        "files": 2,
+        "passed": 18,
+        "database": "dedicated krflow_test",
+        "realAuthAndServices": true
+      },
+      "webUnit": {
+        "files": 39,
+        "passed": 193
+      },
+      "serverLint": true,
+      "serverTypecheck": true,
+      "serverFormat": true,
+      "serverBuild": true,
+      "webLint": true,
+      "webTypecheck": true,
+      "webFormat": true,
+      "webBuild": true,
+      "webApiCheck": true,
+      "snapshotsEqual": true,
+      "independentRunsNotSummed": true
+    },
+    "structure": {
+      "before": {
+        "methods": 9,
+        "methodDecorators": 44,
+        "parameterDecorators": 47,
+        "paramEntrypoints": 25,
+        "uuidPipes": 25
+      },
+      "after": {
+        "methods": 9,
+        "methodDecorators": 23,
+        "parameterDecorators": 31,
+        "paramEntrypoints": 9,
+        "uuidPipes": 0
+      }
+    },
+    "contract": {
+      "paths": 122,
+      "operations": 153,
+      "taskOperations": 9,
+      "canonicalIdempotencyHeaders": 5,
+      "sharedProblemReferences": 1804,
+      "allOperationsSemanticallyEqualApartFromDocumentedTaskParameters": true,
+      "beforeBytes": 5758957,
+      "afterBytes": 1665000,
+      "snapshotsEqual": true,
+      "reductionPercent": 71.09
+    },
+    "invalidTaskPathCode": {
+      "httpStatus": 400,
+      "before": 1018,
+      "after": 1005
+    },
+    "serviceAndRuntimeGlobalAuthUnchanged": true,
+    "migrationRequired": false,
+    "productionPerformanceVerified": false
   }
 }

@@ -1,18 +1,11 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Headers,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-  SerializeOptions,
-} from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
+import { projectScopeParams, projectItemParams } from '../../common/dto/project-params.dto.js';
+import type { ProjectScopeParams, ProjectItemParams } from '../../common/dto/project-params.dto.js';
 import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
 import { TasksService } from './tasks.service.js';
@@ -24,72 +17,50 @@ import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 @Controller('tenants/:tenantId/projects/:projectId/tasks')
 export class TasksController {
   constructor(private readonly tasks: TasksService) {}
-  @Get('')
-  @ApiOperation({ operationId: 'listTasks' })
-  @ApiResponse({ status: 200, standardSchema: dto.taskList })
-  @SerializeOptions({ schema: dto.taskList })
+  @Get()
+  @ApiEndpoint({ operationId: 'listTasks', status: 200, response: dto.taskList })
   listTasks(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
+    @Param({ schema: projectScopeParams }) params: ProjectScopeParams,
     @Query({ schema: dto.taskQuery }) query: z.infer<typeof dto.taskQuery>,
   ) {
-    return this.tasks.list(actor, tenantId, projectId, query);
+    return this.tasks.list(actor, params.tenantId, params.projectId, query);
   }
   @Get(':id')
-  @ApiOperation({ operationId: 'getTask' })
-  @ApiResponse({ status: 200, standardSchema: dto.taskResponse })
-  @SerializeOptions({ schema: dto.taskResponse })
+  @ApiEndpoint({ operationId: 'getTask', status: 200, response: dto.taskResponse })
   getTask(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams }) params: ProjectItemParams,
   ) {
-    return this.tasks.get(actor, tenantId, projectId, id);
+    return this.tasks.get(actor, params.tenantId, params.projectId, params.id);
   }
-  @Post('')
-  @ApiOperation({ operationId: 'createTask' })
-  @ApiResponse({ status: 201, standardSchema: dto.taskResponse })
-  @SerializeOptions({ schema: dto.taskResponse })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
+  @Post()
+  @ApiEndpoint({ operationId: 'createTask', status: 201, response: dto.taskResponse })
+  @ApiIdempotencyHeader()
   createTask(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
+    @Param({ schema: projectScopeParams }) params: ProjectScopeParams,
     @Body({ schema: dto.taskCreate }) body: z.infer<typeof dto.taskCreate>,
     @Headers('idempotency-key') key: string,
   ) {
-    return this.tasks.create(actor, tenantId, projectId, body, key);
+    return this.tasks.create(actor, params.tenantId, params.projectId, body, key);
   }
   @Patch(':id')
-  @ApiOperation({ operationId: 'updateTask' })
-  @ApiResponse({ status: 200, standardSchema: dto.taskResponse })
-  @SerializeOptions({ schema: dto.taskResponse })
+  @ApiEndpoint({ operationId: 'updateTask', status: 200, response: dto.taskResponse })
   updateTask(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams }) params: ProjectItemParams,
     @Body({ schema: dto.taskPatch }) body: z.infer<typeof dto.taskPatch>,
   ) {
-    return this.tasks.patch(actor, tenantId, projectId, id, body);
+    return this.tasks.patch(actor, params.tenantId, params.projectId, params.id, body);
   }
   @Get(':id/history')
-  @ApiOperation({ operationId: 'getTaskHistory' })
-  @ApiResponse({ status: 200, standardSchema: historyResponse })
-  @SerializeOptions({ schema: historyResponse })
+  @ApiEndpoint({ operationId: 'getTaskHistory', status: 200, response: historyResponse })
   getTaskHistory(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams }) params: ProjectItemParams,
     @Query({ schema: historyQuery }) query: z.infer<typeof historyQuery>,
   ) {
-    return this.tasks.history(actor, tenantId, projectId, id, query);
+    return this.tasks.history(actor, params.tenantId, params.projectId, params.id, query);
   }
 }

@@ -1,0 +1,126 @@
+{
+  "checkedAt": "2026-10-30T15:59:55.983385Z",
+  "baseCommit": "5159cf93bfb54bab38a83122e5c0aee1e7cd3200",
+  "scope": "Task Controller declaration pilot and shared OpenAPI error schema",
+  "checks": {
+    "serverUnit": {
+      "files": 16,
+      "passed": 65
+    },
+    "serverHttpE2e": {
+      "files": 4,
+      "passed": 44,
+      "newControllerStubTests": 8
+    },
+    "mysqlRelated": {
+      "files": 2,
+      "passed": 18,
+      "database": "dedicated krflow_test",
+      "realAuthAndServices": true
+    },
+    "webUnit": {
+      "files": 39,
+      "passed": 193
+    },
+    "serverLint": true,
+    "serverTypecheck": true,
+    "serverFormat": true,
+    "serverBuild": true,
+    "webLint": true,
+    "webTypecheck": true,
+    "webFormat": true,
+    "webBuild": true,
+    "webApiCheck": true,
+    "snapshotsEqual": true,
+    "independentRunsNotSummed": true
+  },
+  "structure": {
+    "before": {
+      "methods": 9,
+      "methodDecorators": 44,
+      "parameterDecorators": 47,
+      "paramEntrypoints": 25,
+      "uuidPipes": 25
+    },
+    "after": {
+      "methods": 9,
+      "methodDecorators": 23,
+      "parameterDecorators": 31,
+      "paramEntrypoints": 9,
+      "uuidPipes": 0
+    }
+  },
+  "contractComparison": {
+    "paths": 122,
+    "operations": 153,
+    "taskOperations": 9,
+    "canonicalIdempotencyHeaders": 5,
+    "sharedProblemReferences": 1804,
+    "allOperationsSemanticallyEqualApartFromDocumentedTaskParameters": true,
+    "beforeBytes": 5758957,
+    "afterBytes": 1665000,
+    "snapshotsEqual": true,
+    "reductionPercent": 71.09
+  },
+  "intentionalCompatibilityChange": {
+    "httpStatus": 400,
+    "before": 1018,
+    "after": 1005
+  },
+  "baselineOpenapiSha256": "b24538a6c12dd3fa0c30b2084d351a2fc4e73ce49cf2c7e7f61fc7660632c96a",
+  "unchangedServiceAndRuntimeFiles": {
+    "server/src/modules/tasks/tasks.service.ts": "8a89119b19ee07fd9693356cc85f73164d6832d6c670509982f9fa9c365d336a",
+    "server/src/modules/work-items/work-item-commands.service.ts": "7fb33974e10fe5a0e2917aff39e8a53d3e5de380bb7c272cffddf73f37284cc0",
+    "server/src/common/utils/idempotency.ts": "31513969c1771c2c5ae64c549a4328a3569ae683c4c64ecedc4b5b0c8e26dc99",
+    "server/src/modules/access/access.service.ts": "d84f80775fea2e4e3e4b38bb81d178d99370de194ce8adb36db6828ac1b7897f",
+    "server/src/modules/identity/auth.guard.ts": "ef3b77ab8d78f09d269b2f741da5a3758b3b417ed2d772cd3e56ccd8a48ce5b0",
+    "server/src/app.module.ts": "6b77d9189bc75863df1da9c0aa0e6d56ea37ed537c4f2c22945df93cd16a9d35",
+    "server/src/common/interceptors/envelope.interceptor.ts": "b76aafcb52c5111952707512bd2312dd8c69ec9ed66f1253ff21e44c09248b66",
+    "server/src/common/filters/problem.filter.ts": "f557123b7da217584f4085fe40621132e351b2f771d02e12b473868639141bd1"
+  },
+  "commands": {
+    "runner": "node /Users/krlin/Library/pnpm/.tools/pnpm/10.33.4/node_modules/pnpm/bin/pnpm.cjs",
+    "server": [
+      "run lint",
+      "run typecheck",
+      "run format:check",
+      "run test",
+      "run test:e2e",
+      "run openapi:export",
+      "exec vitest run --config vitest.config.integration.ts test/tasks.integration-spec.ts test/work-item-commands.integration-spec.ts"
+    ],
+    "web": [
+      "run api:generate",
+      "run api:check",
+      "run typecheck",
+      "run lint",
+      "run format:check",
+      "run build",
+      "run test"
+    ]
+  },
+  "boundaries": [
+    "HTTP E2E uses real global Guard/Pipe/Serializer/Filter with stub identity lookup and business services",
+    "MySQL related regression uses real identity, service, transactions and dedicated krflow_test database",
+    "No frontend business/UI changes; no new browser visual check",
+    "No dependency, migration, cloud call, commit, push or deployment",
+    "Static code/document reduction does not establish production latency or capacity"
+  ],
+  "hashes": {
+    ".project-flow/api-contracts.md": "0ea3b49fa0d849323afd0b2987ceebd2d02e41caf93cb32d1d96a0c9745ca47d",
+    ".project-flow/changes/delivery-status-sync.md": "20602ed51f7566eccfa4eb70fc6f35ea4f29099575cede702d375b2cf293cf51",
+    ".project-flow/changes/task-controller-simplification.md": "b7295adb7f145d04ebea12a22286bd5fac107ede29abdd13ca42fb70bea15bca",
+    ".project-flow/progress.json": "a9ef9a0ba4d2f0ef197f7a88bcf7c965f3afbf649f042bdce03d4445964b8464",
+    "server/docs/development.md": "587a4963231c6c36f4a8cfa2a27b2a6bf92a8c94d12df2bc9e0ca22eec9e7952",
+    "server/openapi.json": "740e4336f454f79700c17bc77de8b8f17755f72ab6e573b6db3807be11ab9209",
+    "server/src/bootstrap/openapi.ts": "764ece4244bf711cd62ed443737ddedc21a990b7957a6db60a46d7b5ed2f2989",
+    "server/src/common/decorators/api-endpoint.ts": "15362fb4226a01056990e17b00d6137455b4e9fbcb4e8c400688ad067a37b699",
+    "server/src/common/decorators/api-idempotency-header.ts": "1d7cd2f793edf934371ef92bc2a73b217c4de2aeb77e37c1e68f8c110c39cff0",
+    "server/src/common/dto/project-params.dto.ts": "42ee49037e1eac00ef3cbbee5367e679fd8422795bffbb769e2d0fd5fc7b14c0",
+    "server/src/modules/tasks/tasks.controller.ts": "f7b915a2e50a1c09edb44382e1ded2f7e4952256b82ffd66c1123a8571bb8da0",
+    "server/src/modules/work-items/work-item-commands.controller.ts": "0ce964f92cb69998dce9df65f51f7298649082c81c1f33bd3ce91627a4f18693",
+    "server/test/task-controller-contract.e2e-spec.ts": "bc49c9728943734479cf3827912e3ed5163379d20ca8280d2d3ffa8fb1e00a8d",
+    "web/openapi.json": "740e4336f454f79700c17bc77de8b8f17755f72ab6e573b6db3807be11ab9209",
+    "web/src/lib/api/schema.d.ts": "6b28f6e6b5aaa44b90b6e41c62b73a4d014f9855891c5277bdd2daa789e0b230"
+  }
+}

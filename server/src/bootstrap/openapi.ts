@@ -1,6 +1,8 @@
 import { REFRESH_COOKIE_NAME } from '../modules/identity/auth.constants.js';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { z } from 'zod';
+import { problemSchema } from '../common/dto/problem.dto.js';
 
 export function createOpenApiDocument(app: NestFastifyApplication) {
   const config = new DocumentBuilder()
@@ -20,7 +22,18 @@ export function createOpenApiDocument(app: NestFastifyApplication) {
     .setVersion('0.1.0')
     .setOpenAPIVersion('3.1.0')
     .build();
-  const document = SwaggerModule.createDocument(app, config);
+  const problemDocumentSchema = z.toJSONSchema(problemSchema, { target: 'openapi-3.0' });
+  const document = SwaggerModule.createDocument(app, config, {
+    // Preserve the Zod source for all error responses, including health routes.
+    // The converter normalizes these schemas through the same Swagger path as before.
+    standardSchemaConverter: (schema) =>
+      schema === problemSchema
+        ? {
+            schema: { $ref: '#/components/schemas/Problem' },
+            components: { Problem: problemDocumentSchema },
+          }
+        : undefined,
+  });
   const rawPaths = new Set(['/api/health/live', '/api/health/ready']);
   for (const [path, item] of Object.entries(document.paths)) {
     if (!item || rawPaths.has(path)) continue;

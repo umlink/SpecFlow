@@ -6,6 +6,8 @@
 
 ## 1. 通用数据与失败语义
 
+任务Controller的9个接口已统一响应声明；operationId、路径、HTTP成功状态、成功对象和业务规则不变。任务路径参数的文档明确UUID v7，非法UUID仍HTTP400、业务码统一FIELD_VALIDATION(1005)，替代原ParseUUIDPipe的HTTP_ERROR(1018)。5个任务幂等操作只保留一个小写idempotency-key文档参数（HTTP头仍大小写不敏感），范围与现有1～64位可见非空白ASCII一致。公共错误输出通过同一problemSchema导出components.schemas.Problem及$ref，实际错误外壳/状态/Retry-After不变。当前仍122 paths/153 operations，具体边界及验证见[改造记录](changes/task-controller-simplification.md)。
+
 同轮按用户要求增加 `POST P/requirements/{requirementId}/breakdown-requests/stream`、`GET .../breakdown-requests/by-key/{key}` 和 `POST .../breakdown-requests/{requestId}/cancel`。流式事件与分析相同，preview载荷为结构化只读progress（覆盖说明、问题、草稿标题/描述）；最终completed复用原Breakdown响应。原普通生成/确认接口不变。按键读取与取消绑定本人、组织、项目及源需求；成功临时结果只回查状态，不持久化或重建草稿。未完成/失效/取消的预览不能提交创建任务。
 
 V11-15 增加 `POST P/requirements/{requirementId}/analysis-conversations/{cid}/messages/stream`，复用分析请求体、JWT 和 Idempotency-Key。成功为 SSE，不套 JSON 外壳；每帧 data 的 Zod schema 直接导出到 `text/event-stream`，该 schema 描述单帧内容。开启流前的错误仍为原 JSON 外壳及真实 HTTP 状态，流内错误用 error 事件（数字业务码、status、可空 AI requestId）表示。started/preview/reset/completed/error 及断流回查规则见[变更](changes/ai-streaming.md)。当前静态 REST 为122 paths/153 operations；MCP仍独立计数。

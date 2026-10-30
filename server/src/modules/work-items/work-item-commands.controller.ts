@@ -16,6 +16,10 @@ import { z } from 'zod';
 import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
+import { projectItemParams } from '../../common/dto/project-params.dto.js';
+import type { ProjectItemParams } from '../../common/dto/project-params.dto.js';
 import { requirementResponse } from '../requirements/dto/requirements.dto.js';
 import { taskResponse } from '../tasks/dto/tasks.dto.js';
 import { WorkItemCommandsService } from './work-item-commands.service.js';
@@ -136,83 +140,80 @@ export class RequirementCommandsController {
 export class TaskCommandsController {
   constructor(private readonly commands: WorkItemCommandsService) {}
   @Delete()
-  @HttpCode(204)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'deleteTask' })
-  @ApiResponse({ status: 204 })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'deleteTask', status: 204 })
   async remove(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams }) params: ProjectItemParams,
     @Query({ schema: deleteQuery }) query: z.infer<typeof deleteQuery>,
     @Headers('idempotency-key') key: string,
   ) {
-    await this.commands.remove(actor, tenantId, projectId, id, 'task', query.version, key);
+    await this.commands.remove(
+      actor,
+      params.tenantId,
+      params.projectId,
+      params.id,
+      'task',
+      query.version,
+      key,
+    );
   }
 
   @Post('transition')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'transitionTask' })
-  @ApiResponse({ status: 200, standardSchema: taskResponse })
-  @SerializeOptions({ schema: taskResponse })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'transitionTask', status: 200, response: taskResponse })
   transitionTask(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams }) params: ProjectItemParams,
     @Body({ schema: dto.taskTransition }) body: z.infer<typeof dto.taskTransition>,
     @Headers('idempotency-key') key: string,
   ) {
-    return this.commands.taskState(actor, tenantId, projectId, id, 'transition', body, key);
+    return this.commands.taskState(
+      actor,
+      params.tenantId,
+      params.projectId,
+      params.id,
+      'transition',
+      body,
+      key,
+    );
   }
   @Post('cancel')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'cancelTask' })
-  @ApiResponse({ status: 200, standardSchema: taskResponse })
-  @SerializeOptions({ schema: taskResponse })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'cancelTask', status: 200, response: taskResponse })
   cancelTask(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams }) params: ProjectItemParams,
     @Body({ schema: dto.cancelBody }) body: z.infer<typeof dto.cancelBody>,
     @Headers('idempotency-key') key: string,
   ) {
-    return this.commands.taskState(actor, tenantId, projectId, id, 'cancel', body, key);
+    return this.commands.taskState(
+      actor,
+      params.tenantId,
+      params.projectId,
+      params.id,
+      'cancel',
+      body,
+      key,
+    );
   }
   @Post('reopen')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'reopenTask' })
-  @ApiResponse({ status: 200, standardSchema: taskResponse })
-  @SerializeOptions({ schema: taskResponse })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'reopenTask', status: 200, response: taskResponse })
   reopenTask(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams }) params: ProjectItemParams,
     @Body({ schema: dto.taskReopen }) body: z.infer<typeof dto.taskReopen>,
     @Headers('idempotency-key') key: string,
   ) {
-    return this.commands.taskState(actor, tenantId, projectId, id, 'reopen', body, key);
+    return this.commands.taskState(
+      actor,
+      params.tenantId,
+      params.projectId,
+      params.id,
+      'reopen',
+      body,
+      key,
+    );
   }
 }

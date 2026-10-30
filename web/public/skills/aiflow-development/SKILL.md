@@ -23,7 +23,7 @@ description: 通过 AIFlow MCP 了解项目需求和 PRD、选择本人任务、
 - 需求上下文的关联任务也分页；使用 `get_requirement_context` 的taskLimit（1～100，默认20）和返回的tasks.pageInfo.nextCursor作为taskCursor继续读取同一需求。可读他人关联任务，不因此获得写权限。游标不能跨需求/项目混用。
 - 使用 `list_my_tasks({projectId})` 获取本人任务，按iterationId分组，null单列为“未排期”。默认不推荐草案/取消需求下的待办，进行中/阻塞仍展示并标明澄清点；显式筛选可查其他状态。只用工具实际声明的筛选字段，沿nextCursor逐页查询，不能因一页为空便声称无其他匹配任务。
 - 先让用户明确选定任务；“看看项目”“下一步做什么”只读取和建议。没有选中任务时不猜任务ID、不写状态。可按用户选择开发多个任务，每个任务单独记录和提交。
-- 对每个选中任务调用 `get_task_context({projectId,taskId})`，核对负责人等于userId，读取完整描述、task.version、关联需求的requirement.version、各自迭代和availableActions。他人任务只能按权限读取。
+- 对每个选中任务调用 `get_task_context({projectId,taskId})`，核对负责人等于userId，读取完整描述、task.version、关联需求的requirement.version及独立acceptanceCriteriaMd、各自迭代和availableActions。验收标准为空表示尚未填写，应明确本次可验证的完成边界，不能自行认定已通过验收。他人任务只能按权限读取。
 - 默认需求上下文仅含PRD目录。真正采用某份MD时调用 `get_requirement_context({projectId,requirementId,resourceId,contentRevision})` 显式逐份读取，保留实际返回的resourceId/contentRevision与SHA-256。只拿到目录或摘要不算读过正文；超限报错后说明未读范围，不自行换版本或静默截断。来源以实际采用的PRD为准，未读不虚构。
 
 ## 开发与检查

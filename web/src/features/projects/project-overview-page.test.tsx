@@ -68,7 +68,9 @@ describe('project overview', () => {
     );
     harness();
     const summary = await screen.findByRole('region', { name: '项目统计' });
-    expect(within(summary).getByText('30%', { exact: true })).toBeInTheDocument();
+    expect(within(summary).getByRole('button', { name: /任务完成率/ })).toHaveAccessibleName(
+      /任务完成率.*\b30\s*%/,
+    );
     expect(within(summary).getByText('已完成 6,000 / 有效 20,002')).toBeInTheDocument();
     const chart = screen.getByRole('img', {
       name: /待办 14,000 项，进行中 0 项，阻塞 2 项，已完成 6,000 项，已取消 1,000 项/,
@@ -168,7 +170,10 @@ describe('project overview', () => {
     });
     vi.mocked(api.getProjectDashboard).mockResolvedValue(empty);
     const view = harness('?loadOffset=NaN');
-    await screen.findByText('0%', { exact: true });
+    const summary = await screen.findByRole('region', { name: '项目统计' });
+    expect(within(summary).getByRole('button', { name: /任务完成率/ })).toHaveAccessibleName(
+      /任务完成率.*\b0\s*%/,
+    );
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getByText('当前没有未完成任务，成员负载为空。')).toBeInTheDocument();
     view.unmount();

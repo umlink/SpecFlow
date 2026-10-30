@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { requirementKeys } from './queries';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
@@ -71,22 +72,25 @@ beforeEach(() => {
 });
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/organizations/:tenantId/projects/:projectId/requirements/:requirementId',
+        element: <RequirementDetailPage />,
+      },
+    ],
+    {
+      initialEntries: [
+        `/organizations/${tenantA}/projects/${projectA}/requirements/${requirementA}`,
+      ],
+    },
+  );
+  const view = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter
-        initialEntries={[
-          `/organizations/${tenantA}/projects/${projectA}/requirements/${requirementA}`,
-        ]}
-      >
-        <Routes>
-          <Route
-            path="/organizations/:tenantId/projects/:projectId/requirements/:requirementId"
-            element={<RequirementDetailPage />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { ...view, client, router };
 }
 describe('requirement detail page', () => {
   it('requires confirmation before completing a requirement with unfinished tasks', async () => {
@@ -116,7 +120,7 @@ describe('requirement detail page', () => {
     );
     harness();
     await screen.findByText('统一登录体验');
-    fireEvent.click(screen.getByRole('button', { name: '编辑标题与描述' }));
+    fireEvent.click(screen.getByRole('button', { name: '编辑需求' }));
     fireEvent.change(screen.getByLabelText('需求标题'), {
       target: { value: '统一登录体验（修订）' },
     });
@@ -130,6 +134,63 @@ describe('requirement detail page', () => {
         0,
       );
     });
+  });
+  it('keeps edited criteria and the original version when background data changes and save conflicts', async () => {
+    vi.mocked(api.updateRequirement).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'Conflict'),
+    );
+    const { client } = harness();
+    await screen.findByText('统一登录体验');
+    fireEvent.click(screen.getByRole('button', { name: '编辑需求' }));
+    fireEvent.change(screen.getByLabelText('需求验收标准'), {
+      target: { value: '- 我的未保存验收标准' },
+    });
+    await act(async () => {
+      client.setQueryData(
+        requirementKeys.detail(tenantA, projectA, requirementA),
+        requirementDetailFixture({
+          acceptanceCriteriaMd: 'Someone else changed criteria',
+          version: 3,
+        }),
+      );
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await screen.findByText('需求已被他人更新，请刷新页面后重试。');
+    expect(api.updateRequirement).toHaveBeenCalledWith(
+      tenantA,
+      projectA,
+      requirementA,
+      expect.objectContaining({ acceptanceCriteriaMd: '- 我的未保存验收标准' }),
+      0,
+    );
+    expect(screen.getByLabelText('需求验收标准')).toHaveValue('- 我的未保存验收标准');
+  });
+  it('resets the editing state when switching to another requirement', async () => {
+    const nextId = '00000000-0000-4000-8000-000000000099';
+    vi.mocked(api.getRequirement).mockImplementation((_tenant, _project, id) =>
+      Promise.resolve(
+        id === nextId
+          ? requirementDetailFixture({
+              id: nextId,
+              title: 'Second requirement',
+              acceptanceCriteriaMd: 'SECOND_CRITERIA',
+            })
+          : requirementDetailFixture({ acceptanceCriteriaMd: 'FIRST_CRITERIA' }),
+      ),
+    );
+    const { router } = harness();
+    await screen.findByText('FIRST_CRITERIA');
+    fireEvent.click(screen.getByRole('button', { name: '编辑需求' }));
+    await act(async () => {
+      await router.navigate(
+        `/organizations/${tenantA}/projects/${projectA}/requirements/${nextId}`,
+      );
+    });
+    await screen.findByRole('heading', { name: 'Second requirement' });
+    expect(screen.getByText('SECOND_CRITERIA')).toBeInTheDocument();
+    expect(screen.queryByLabelText('需求验收标准')).not.toBeInTheDocument();
+    expect(screen.queryByText('FIRST_CRITERIA')).not.toBeInTheDocument();
   });
   it('publishes a comment and shows the existing thread', async () => {
     vi.mocked(workItems.createComment).mockResolvedValue(commentFixture({ version: 1 }));

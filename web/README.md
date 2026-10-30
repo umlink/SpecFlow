@@ -65,3 +65,5 @@ access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认�
 编码助手入口位于当前组织左下角账号菜单，可创建/列出/撤销个人组织令牌；组织管理员在组织设置开启接入。支持上下文读取及本人任务回写，完成须先明确确认；统一 Skill 与安装入口已交付，真实对话及发布验收单列，使用前须应用令牌切片的后端迁移，见[接入说明](docs/developer-access.md)。
 
 编码助手完整开发交付、原生客户端检查与尚未执行的验收见[收尾记录](../.project-flow/changes/developer-assistant-completion.md)。
+
+需求验收标准字段已接入现有读写、AI及MCP链路，使用前目标数据库须应用新增迁移；实际验证见[交付记录](../.project-flow/changes/requirement-acceptance-criteria.md)。

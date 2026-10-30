@@ -42,6 +42,7 @@ export const requirementListSchema = z.object({
 >;
 export const requirementDetailSchema = requirementSummarySchema.extend({
   descriptionMd: z.string().nullable(),
+  acceptanceCriteriaMd: z.string().nullable().default(null),
 }) satisfies z.ZodType<
   operations['getRequirement']['responses'][200]['content']['application/json']['data']
 >;
@@ -63,7 +64,18 @@ export const requirementHistorySchema = z.object({
 const optionalReference = z.union([z.literal(''), z.uuid()]);
 export const requirementFormSchema = z.object({
   title: z.string().trim().min(1, '请输入标题').max(200, '标题不能超过 200 个字符'),
-  descriptionMd: z.string().max(100 * 1024, '描述超出长度限制'),
+  descriptionMd: z
+    .string()
+    .refine(
+      (value) => new TextEncoder().encode(value).byteLength <= 100 * 1024,
+      '描述不能超过100 KiB',
+    ),
+  acceptanceCriteriaMd: z
+    .string()
+    .refine(
+      (value) => new TextEncoder().encode(value).byteLength <= 100 * 1024,
+      '验收标准不能超过100 KiB',
+    ),
   priority: prioritySchema,
   assigneeId: optionalReference,
   iterationId: optionalReference,

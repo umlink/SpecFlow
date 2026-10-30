@@ -56875,6 +56875,12 @@
                       "null"
                     ]
                   },
+                  "acceptanceCriteriaMd": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "priority": {
                     "default": "P2",
                     "type": "string",
@@ -57058,6 +57064,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "acceptanceCriteriaMd": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -57074,7 +57087,8 @@
                         "createdAt",
                         "updatedAt",
                         "status",
-                        "descriptionMd"
+                        "descriptionMd",
+                        "acceptanceCriteriaMd"
                       ],
                       "additionalProperties": false
                     },
@@ -58160,6 +58174,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "acceptanceCriteriaMd": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -58176,7 +58197,8 @@
                         "createdAt",
                         "updatedAt",
                         "status",
-                        "descriptionMd"
+                        "descriptionMd",
+                        "acceptanceCriteriaMd"
                       ],
                       "additionalProperties": false
                     },
@@ -59156,6 +59178,12 @@
                       "null"
                     ]
                   },
+                  "acceptanceCriteriaMd": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "priority": {
                     "type": "string",
                     "enum": [
@@ -59327,6 +59355,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "acceptanceCriteriaMd": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -59343,7 +59378,8 @@
                         "createdAt",
                         "updatedAt",
                         "status",
-                        "descriptionMd"
+                        "descriptionMd",
+                        "acceptanceCriteriaMd"
                       ],
                       "additionalProperties": false
                     },
@@ -79182,6 +79218,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "acceptanceCriteriaMd": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -79198,7 +79241,8 @@
                         "createdAt",
                         "updatedAt",
                         "status",
-                        "descriptionMd"
+                        "descriptionMd",
+                        "acceptanceCriteriaMd"
                       ],
                       "additionalProperties": false
                     },
@@ -80330,6 +80374,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "acceptanceCriteriaMd": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -80346,7 +80397,8 @@
                         "createdAt",
                         "updatedAt",
                         "status",
-                        "descriptionMd"
+                        "descriptionMd",
+                        "acceptanceCriteriaMd"
                       ],
                       "additionalProperties": false
                     },
@@ -81480,6 +81532,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "acceptanceCriteriaMd": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -81496,7 +81555,8 @@
                         "createdAt",
                         "updatedAt",
                         "status",
-                        "descriptionMd"
+                        "descriptionMd",
+                        "acceptanceCriteriaMd"
                       ],
                       "additionalProperties": false
                     },
@@ -82630,6 +82690,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "acceptanceCriteriaMd": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -82646,7 +82713,8 @@
                         "createdAt",
                         "updatedAt",
                         "status",
-                        "descriptionMd"
+                        "descriptionMd",
+                        "acceptanceCriteriaMd"
                       ],
                       "additionalProperties": false
                     },

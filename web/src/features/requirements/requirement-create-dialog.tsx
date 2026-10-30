@@ -54,6 +54,7 @@ export function CreateRequirementDialog({
     defaultValues: {
       title: '',
       descriptionMd: '',
+      acceptanceCriteriaMd: '',
       priority: 'P2',
       assigneeId: '',
       iterationId: '',
@@ -64,6 +65,7 @@ export function CreateRequirementDialog({
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const iterationId = useWatch({ control: form.control, name: 'iterationId' });
   const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
+  const acceptanceCriteriaMd = useWatch({ control: form.control, name: 'acceptanceCriteriaMd' });
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', open));
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const mutation = useMutation({
@@ -107,7 +109,7 @@ export function CreateRequirementDialog({
           </Button>
         }
       />
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>新建需求</DialogTitle>
           <DialogDescription>
@@ -126,6 +128,7 @@ export function CreateRequirementDialog({
               <FieldLabel htmlFor="requirement-title">标题</FieldLabel>
               <Textarea
                 id="requirement-title"
+                disabled={mutation.isPending}
                 rows={2}
                 placeholder="一句话描述要交付什么"
                 aria-invalid={Boolean(errors.title)}
@@ -138,6 +141,7 @@ export function CreateRequirementDialog({
                 <FieldLabel htmlFor="requirement-priority">优先级</FieldLabel>
                 <Select
                   value={priority}
+                  disabled={mutation.isPending}
                   onValueChange={(value) => {
                     if (value) form.setValue('priority', value);
                   }}
@@ -160,6 +164,7 @@ export function CreateRequirementDialog({
                 <FieldLabel htmlFor="requirement-assignee">负责人</FieldLabel>
                 <Select
                   value={assigneeId || 'none'}
+                  disabled={mutation.isPending}
                   onValueChange={(value) =>
                     form.setValue('assigneeId', value === 'none' ? '' : (value ?? ''))
                   }
@@ -186,6 +191,7 @@ export function CreateRequirementDialog({
                 <FieldLabel htmlFor="requirement-iteration">所属迭代</FieldLabel>
                 <Select
                   value={iterationId || 'none'}
+                  disabled={mutation.isPending}
                   onValueChange={(value) =>
                     form.setValue('iterationId', value === 'none' ? '' : (value ?? ''))
                   }
@@ -215,12 +221,28 @@ export function CreateRequirementDialog({
               <FieldLabel>描述（Markdown）</FieldLabel>
               <MarkdownEditor
                 value={descriptionMd ?? ''}
+                disabled={mutation.isPending}
                 onChange={(next) => form.setValue('descriptionMd', next, { shouldValidate: true })}
                 ariaLabel="需求描述"
                 placeholder="支持 Markdown，可插入表格、图片、公式与图表"
                 uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
               />
               <FieldError errors={[errors.descriptionMd]} />
+            </Field>
+            <Field data-invalid={Boolean(errors.acceptanceCriteriaMd)}>
+              <FieldLabel>验收标准（Markdown，可选）</FieldLabel>
+              <MarkdownEditor
+                value={acceptanceCriteriaMd ?? ''}
+                disabled={mutation.isPending}
+                onChange={(next) =>
+                  form.setValue('acceptanceCriteriaMd', next, { shouldValidate: true })
+                }
+                ariaLabel="需求验收标准"
+                placeholder="描述期望结果、边界条件与可验证的完成条件"
+                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                height={220}
+              />
+              <FieldError errors={[errors.acceptanceCriteriaMd]} />
             </Field>
           </FieldGroup>
           {errors.root?.message && (

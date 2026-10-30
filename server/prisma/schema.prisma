@@ -359,6 +359,7 @@ model Requirements {
   iterationId                             String?                      @map("iteration_id") @db.Char(36)
   title                                   String                       @db.VarChar(200)
   descriptionMd                           String?                      @map("description_md") @db.MediumText
+  acceptanceCriteriaMd                    String?                      @map("acceptance_criteria_md") @db.MediumText
   priority                                String                       @db.VarChar(8)
   status                                  String                       @default("draft") @db.VarChar(20)
   assigneeId                              String?                      @map("assignee_id") @db.Char(36)

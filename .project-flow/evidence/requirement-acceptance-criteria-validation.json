@@ -1,0 +1,132 @@
+{
+  "feature": "V11-07",
+  "checkedAt": "2026-10-30T14:11:13.439519Z",
+  "baseCommit": "03e888f",
+  "developmentComplete": true,
+  "checks": {
+    "serverUnit": {
+      "files": 14,
+      "passed": 58
+    },
+    "mysqlRelatedRegression": {
+      "files": 3,
+      "passed": 31
+    },
+    "mysqlFinalFocused": {
+      "passed": 9,
+      "exitCode": 0
+    },
+    "webRelatedUnit": {
+      "files": 7,
+      "passed": 35
+    },
+    "mockBrowser": {
+      "passed": 7,
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ]
+    },
+    "earlierWebGlobalUnit": {
+      "passed": 176,
+      "failed": 2,
+      "scope": "Existing project-overview assertions; not a final whole-Web pass"
+    },
+    "serverLint": true,
+    "serverTypecheck": true,
+    "serverFormat": true,
+    "serverBuildAndOpenapi": true,
+    "webLint": true,
+    "webTypecheck": true,
+    "webFormat": true,
+    "webBuild": true,
+    "webApiCheck": true,
+    "skillStructureValidated": true,
+    "independentRunsNotSummed": true
+  },
+  "contract": {
+    "paths": 118,
+    "operations": 149,
+    "snapshotsEqual": true,
+    "field": "acceptanceCriteriaMd",
+    "mcpToolsUnchanged": 7
+  },
+  "schema": {
+    "models": 41,
+    "migrationDirectories": 10,
+    "newMigrations": [
+      "20261030000400_requirement_acceptance_criteria"
+    ],
+    "appliedTo": "dedicated krflow_test only",
+    "newTables": 0
+  },
+  "testScope": [
+    "Independent create/read/update/null and omitted criteria, UTF-8 limit and summary exclusion",
+    "Concurrent same-version edits and permission/archive denial",
+    "Legacy idempotency response compatibility without changing the old input hash",
+    "Independent Markdown image union, last-reference deletion and foreign-reference rollback",
+    "Actual model-stub inputs include sanitized criteria in breakdown and analysis",
+    "Old AI snapshot and MCP task completion are rejected after criteria edit",
+    "Three desktop Mock create/read/conflict/leave/clear/reload flows",
+    "Editing version is retained across a background cache update; state resets between requirements"
+  ],
+  "limitations": [
+    "No real model quality or new private storage cloud acceptance",
+    "Target non-test database migration and deployment not executed",
+    "Existing two global Web project-overview unit assertion failures remain",
+    "Existing large build chunks remain",
+    "Cross-version unconfirmed old AI draft context hashes may require regeneration",
+    "No commit or push in this task"
+  ],
+  "sourceHashes": {
+    "changes/requirement-acceptance-criteria.md": "10761a9311d1d22bdefe3e3bd1bd1341777ee59ef04f1631a8cb0c9c2e7e0829",
+    "changes/delivery-status-sync.md": "e1724265fcb939fd347e2d81f48d830375b2973c67563bd1b491609d59857432",
+    "spec.md": "bb2c2e9b7e5152243224c8a788e606ced64e5fa15c619043f0e782e57c91a2dc",
+    "design.md": "94375448c81b69b5194322ec5ce71de318bd1e87c7f5ba208f5bcf0804500d71",
+    "data-model.md": "ddbcf59ae7171593169ab6471274613044aca31c13cfb98d2a90ff5e67855517",
+    "api-contracts.md": "6f0f851b9a71e0922ee06cd7f77d7afacea24f1083dfc0981eceae25e8b3bebb",
+    "ai-prompts.md": "6676e045b0a46ca4b6ead0a707fa97e4eee516ede5e27f9b82a7e15fd3e38f5b",
+    "scope-candidates.md": "1a917d8207acf0af2c88d1fdd4c97f5677440ba2be00950756884dfecd0277d9",
+    "progress.json": "de22e4f8c4b9fa014434a6d8cb736935bb4f42f76d7eb6e12e8a82b7cfc43c80"
+  },
+  "artifactHashes": {
+    "server/README.md": "823594d558a3666b5a541cf4c67f964eaf9377b50b9968b8b8a573fa768141d9",
+    "server/openapi.json": "f885657e14947d6ed5551c4e82d7b922280c800cd259c95b1717a19d62e08e8a",
+    "server/prisma/migrations/20261030000400_requirement_acceptance_criteria/migration.sql": "cf4fdf84bd5437ef311b1eb409f3dfbf4f510c43bfa23f4f09ad6f295eb17b0b",
+    "server/prisma/schema.prisma": "ced4bb8b8cd35e1a6e0690b17a3e1c20c80dca93f2cd5bfd99d91655dc8fdbac",
+    "server/src/modules/ai/ai-breakdown.service.ts": "e80e50715a4e20343e39eb22ab0c94b89488c72a05189973dae340933f26bcc2",
+    "server/src/modules/ai/breakdown-context.service.ts": "7248e496160d8e5df432ac605881918dbcf9d54f2376126475633f19378ce277",
+    "server/src/modules/ai/requirement-analysis.service.ts": "2689178c46ad2ca0f227cea23f04c3fac8d7988ff1d8538310cd66f8c0fa7532",
+    "server/src/modules/ai/templates.ts": "ca7ebf6096879e629222d71fc328e31b335e9e1f87408cd42fb246ba37862b3c",
+    "server/src/modules/requirements/dto/requirements.dto.ts": "fd57e11ca7a49b7d89b7622b7812eebf13a98021764f382c6a6687e56dc56e63",
+    "server/src/modules/requirements/requirement-resources.service.ts": "e715bb0acf5c968692037430761d5e230260e0869c20a591e19201f31852856e",
+    "server/src/modules/requirements/requirements.service.ts": "087b432bcae1b0d7c658325b78a9524433618460b46c9d0ddd26fc767c725763",
+    "server/test/requirement-acceptance.integration-spec.ts": "1fc6a79e64d7e5fd1dbca5a8feb5885d4942a82d0e00f37bc405fee7e1fd13ee",
+    "server/test/requirement-resources.integration-spec.ts": "da23534b49b052b0195f1954506efb4ee6cb3aa1c4c1dee0afca55578a81ab2b",
+    "web/README.md": "c53bdc95ce24684f5e8aabae468dab10a572c0095eb7988f5449f58055eeb505",
+    "web/docs/developer-access.md": "d78ed2bf4773e053cadbafce6316c4abfc22455d3fe9e6174c100177308ac462",
+    "web/e2e/requirement-acceptance.spec.ts": "3fd745adaeb7dd737bdb76b3c4c592764bf42db1ed224b81734724faca3a237a",
+    "web/e2e/support/api-fixture.ts": "63311e4d02c594b515623c7bb34d50196b56391ec065a8372299ca4d4104b4ae",
+    "web/openapi.json": "f885657e14947d6ed5551c4e82d7b922280c800cd259c95b1717a19d62e08e8a",
+    "web/public/skills/aiflow-development/SKILL.md": "7c24e203723ea9c9a4cf4e2e45bb9ff419bfa64ece85efbd0e2e01bfec634003",
+    "web/src/features/requirements/api.test.ts": "4aea1fd429062f8ae75a6d91d52150be695dadb3a2075d96c2ee978689a028a3",
+    "web/src/features/requirements/api.ts": "eacd3a8d532297a60a380d682950072f008e77a895b73941320c727b51c6ac53",
+    "web/src/features/requirements/requirement-create-dialog.tsx": "61f5ff2b5e18c913a5722d4921fa220085c941879662305aa39f53b648ecf7b6",
+    "web/src/features/requirements/requirement-detail-page.test.tsx": "b6d860e3e116d833d73aaf844448f4f93aaa17a41e9641b28cf7461b89a99258",
+    "web/src/features/requirements/requirement-detail-page.tsx": "46e5bb1854761291afb4abbf92e53428c2fff78469f2643faf112a14e3f3a0ce",
+    "web/src/features/requirements/requirement-fixtures.test-support.ts": "0593ca754cad742db739d7fbf8578457bee763b45a4ae8ffc5adf575f96931b7",
+    "web/src/features/requirements/schemas.ts": "21226a0ef335966990295a2eac628a5a099796c48e9932a966a40f87c4cefaac",
+    "web/src/features/workbench/schemas.ts": "48aa6771dee9627187771ef699b24ed491761807a5a32c9523268b08683f64c9",
+    "web/src/features/workbench/work-item-sheet.tsx": "4db3e0ced92728a2f3f9b492a11bd5e6bef45960621be5df7aa35b93fef18edc",
+    "web/src/lib/api/schema.d.ts": "6f4f7d4241771780a8da4a7f3c54316b45935393b93762f6b2b5e7018ab5e0f9"
+  },
+  "documentChecks": {
+    "markdownFiles": 13,
+    "localLinks": 158,
+    "uniqueTaskIds": 48,
+    "sourceHashesMatch": true,
+    "artifactHashesMatch": true,
+    "builtSkillMatchesSource": true
+  }
+}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "mode": "autonomous",
-  "modeReason": "2026-10-30 用户要求V11-16开发完毕；组织令牌、七工具、统一Skill与网页配置/下载均已实现，真实对话和目标发布验收单列。",
+  "modeReason": "2026-10-30用户授权完成V11-07；独立需求验收标准、AI/MCP上下文及编辑保护已实现并本地验证，目标环境迁移和外部验收单列。",
   "phase": "build",
   "status": "in_progress",
   "revisions": {
@@ -17,7 +17,7 @@
       "inputs": {
         "spec": {
           "revision": 15,
-          "sha256": "82b75414e1042f11b68cf0bc8a3a6a5d4fec166bbf286a1753a30bf0097fed2b"
+          "sha256": "bb2c2e9b7e5152243224c8a788e606ced64e5fa15c619043f0e782e57c91a2dc"
         }
       },
       "evidence": [
@@ -52,7 +52,7 @@
       "inputs": {
         "spec": {
           "revision": 15,
-          "sha256": "82b75414e1042f11b68cf0bc8a3a6a5d4fec166bbf286a1753a30bf0097fed2b"
+          "sha256": "bb2c2e9b7e5152243224c8a788e606ced64e5fa15c619043f0e782e57c91a2dc"
         }
       },
       "evidence": [
@@ -70,7 +70,7 @@
       "outputs": {
         "design.md": {
           "revision": 7,
-          "sha256": "822b30ebac228cf3c27e29d5027cc1c8b5002004e4dbb50964d05e5d55729088"
+          "sha256": "94375448c81b69b5194322ec5ce71de318bd1e87c7f5ba208f5bcf0804500d71"
         }
       },
       "historicalEvidence": [
@@ -85,15 +85,15 @@
       "inputs": {
         "spec": {
           "revision": 15,
-          "sha256": "82b75414e1042f11b68cf0bc8a3a6a5d4fec166bbf286a1753a30bf0097fed2b"
+          "sha256": "bb2c2e9b7e5152243224c8a788e606ced64e5fa15c619043f0e782e57c91a2dc"
         },
         "design": {
           "revision": 7,
-          "sha256": "822b30ebac228cf3c27e29d5027cc1c8b5002004e4dbb50964d05e5d55729088"
+          "sha256": "94375448c81b69b5194322ec5ce71de318bd1e87c7f5ba208f5bcf0804500d71"
         },
         "dataModel": {
           "revision": 6,
-          "sha256": "12b0af1a71789845e4ec51f852c239b7a0d16438815e8867a18d086181b8646c"
+          "sha256": "ddbcf59ae7171593169ab6471274613044aca31c13cfb98d2a90ff5e67855517"
         },
         "backendTooling": {
           "revision": 5,
@@ -126,11 +126,11 @@
         },
         "api-contracts.md": {
           "revision": 7,
-          "sha256": "923bafd66d65a2d1121ff906d0a8a89bd07f39615cc81ee1405a8870b5a65010"
+          "sha256": "6f0f851b9a71e0922ee06cd7f77d7afacea24f1083dfc0981eceae25e8b3bebb"
         },
         "data-model.md": {
           "revision": 6,
-          "sha256": "12b0af1a71789845e4ec51f852c239b7a0d16438815e8867a18d086181b8646c"
+          "sha256": "ddbcf59ae7171593169ab6471274613044aca31c13cfb98d2a90ff5e67855517"
         }
       },
       "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
@@ -148,16 +148,16 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "sha256": "82b75414e1042f11b68cf0bc8a3a6a5d4fec166bbf286a1753a30bf0097fed2b"
+          "sha256": "bb2c2e9b7e5152243224c8a788e606ced64e5fa15c619043f0e782e57c91a2dc"
         },
         "apiContracts": {
-          "sha256": "923bafd66d65a2d1121ff906d0a8a89bd07f39615cc81ee1405a8870b5a65010"
+          "sha256": "6f0f851b9a71e0922ee06cd7f77d7afacea24f1083dfc0981eceae25e8b3bebb"
         },
         "architecture": {
           "sha256": "1fb6e99a10a03eb93107910bb73bf9ac7aea9ccd541de29ccffde0a7c6700229"
         },
         "dataModel": {
-          "sha256": "12b0af1a71789845e4ec51f852c239b7a0d16438815e8867a18d086181b8646c"
+          "sha256": "ddbcf59ae7171593169ab6471274613044aca31c13cfb98d2a90ff5e67855517"
         }
       },
       "evidence": [
@@ -1015,8 +1015,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "V11-16开发已完成：进行真实宿主对话确认、App图形界面及目标环境发布验收；非测试环境令牌迁移按部署流程单独应用。",
-  "updatedAt": "2026-10-30T13:23:19.481215Z",
+  "nextAction": "全量前端回归已恢复；后续优先编码助手真实宿主流程验收与目标环境联调，新增功能按剩余路线图实施。",
+  "updatedAt": "2026-10-30T14:21:09.295371Z",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1190,13 +1190,15 @@
       "scope": "Original backend delivery evidence; not a current full-suite run."
     },
     "prismaModels": 41,
-    "schemaMigrationDirectories": 9,
+    "schemaMigrationDirectories": 10,
     "currentValidationSources": [
       "changes/delivery-status-sync.md",
       "changes/requirement-resources-ai-analysis.md",
       "changes/requirement-breakdown-context.md",
       "changes/developer-assistant-implementation.md",
-      "changes/developer-assistant-completion.md"
+      "changes/developer-assistant-completion.md",
+      "changes/requirement-acceptance-criteria.md",
+      "evidence/requirement-acceptance-criteria-validation.json"
     ],
     "realQiniuVerifiedScope": "Full backend acceptance pending; generic attachment upload/display has real Qiniu evidence in markdown-editor-upgrade.md and attachment-media-preview.md, new requirement resources remain separate."
   },
@@ -1236,7 +1238,8 @@
       "workbench-my-time-and-overview-redesign",
       "organization-developer-access-setting",
       "organization-personal-token-management",
-      "developer-client-setup-and-unified-skill"
+      "developer-client-setup-and-unified-skill",
+      "requirement-acceptance-criteria"
     ],
     "routeEntry": "../web/src/app/router.tsx",
     "validation": "changes/delivery-status-sync.md",
@@ -1288,6 +1291,28 @@
         "changes/project-overview-redesign.md"
       ],
       "scope": "Earlier layout checks only; final font/color/overview adjustments followed user instruction not to rerun validation."
+    },
+    "latestRegressionValidation": {
+      "source": "changes/project-overview-redesign.md",
+      "evidence": "evidence/web-regression-validation.json",
+      "checkedAt": "2026-10-30T14:21:09.295371Z",
+      "status": "passed",
+      "scope": "Only old overview assertions and shared delivery records; no application behavior changes",
+      "focused": {
+        "files": 1,
+        "passed": 5
+      },
+      "fullWeb": {
+        "files": 38,
+        "passed": 180,
+        "failed": 0
+      },
+      "lint": true,
+      "typecheck": true,
+      "format": true,
+      "build": true,
+      "browserVerified": false,
+      "databaseVerified": false
     }
   },
   "requirementResources": {
@@ -1403,12 +1428,13 @@
     "reviewedAt": "2026-10-30T09:54:21.172Z",
     "reviewScope": "Source and document alignment only; no new runtime acceptance",
     "latestIncrement": {
-      "source": "changes/developer-assistant-completion.md",
-      "reviewedAt": "2026-10-30T13:23:19.481215Z",
-      "baseCommit": "8ed4614",
+      "source": "changes/requirement-acceptance-criteria.md",
+      "reviewedAt": "2026-10-30T14:11:13.439519Z",
+      "baseCommit": "03e888f",
       "workingTreeUncommitted": true,
-      "scope": "V11-16 implementation, dedicated test database, native client smoke and Mock browser; no deployment or model conversation acceptance"
-    }
+      "scope": "V11-07 implementation and dedicated MySQL/Mock-model/browser verification only; no deployment"
+    },
+    "latestRegression": "evidence/web-regression-validation.json"
   },
   "roadmapProgress": {
     "V11-14": {
@@ -1424,6 +1450,14 @@
       "implementationSource": "changes/developer-assistant-implementation.md",
       "writebackSource": "changes/developer-assistant-writeback.md",
       "completionSource": "changes/developer-assistant-completion.md"
+    },
+    "V11-07": {
+      "status": "implemented_with_local_verification",
+      "source": "changes/requirement-acceptance-criteria.md",
+      "evidence": "evidence/requirement-acceptance-criteria-validation.json",
+      "developmentComplete": true,
+      "realModelVerified": false,
+      "productionMigrationApplied": false
     }
   },
   "documentationAlignment": {
@@ -1586,5 +1620,87 @@
       "webGlobalFormat": "existing e2e/support/api-fixture.ts remains unformatted",
       "runsAreIndependent": true
     }
+  },
+  "requirementAcceptance": {
+    "status": "implemented_with_external_acceptance_pending",
+    "phase": "verify",
+    "source": "changes/requirement-acceptance-criteria.md",
+    "evidence": "evidence/requirement-acceptance-criteria-validation.json",
+    "baseCommit": "03e888f",
+    "developmentComplete": true,
+    "testDatabaseVerified": true,
+    "mockBrowserVerified": true,
+    "realModelVerified": false,
+    "productionMigrationApplied": false,
+    "checks": {
+      "serverUnit": {
+        "files": 14,
+        "passed": 58
+      },
+      "mysqlRelatedRegression": {
+        "files": 3,
+        "passed": 31
+      },
+      "mysqlFinalFocused": {
+        "passed": 9,
+        "exitCode": 0
+      },
+      "webRelatedUnit": {
+        "files": 7,
+        "passed": 35
+      },
+      "mockBrowser": {
+        "passed": 7,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ]
+      },
+      "earlierWebGlobalUnit": {
+        "passed": 176,
+        "failed": 2,
+        "scope": "Existing project-overview assertions; not a final whole-Web pass"
+      },
+      "serverLint": true,
+      "serverTypecheck": true,
+      "serverFormat": true,
+      "serverBuildAndOpenapi": true,
+      "webLint": true,
+      "webTypecheck": true,
+      "webFormat": true,
+      "webBuild": true,
+      "webApiCheck": true,
+      "skillStructureValidated": true,
+      "independentRunsNotSummed": true
+    },
+    "pending": [
+      "target environment migration",
+      "real model quality and private cloud acceptance",
+      "production MySQL 8.4, multiple replicas and capacity acceptance"
+    ],
+    "followupGlobalRegression": "evidence/web-regression-validation.json"
+  },
+  "frontendRegression": {
+    "source": "changes/project-overview-redesign.md",
+    "evidence": "evidence/web-regression-validation.json",
+    "checkedAt": "2026-10-30T14:21:09.295371Z",
+    "status": "passed",
+    "scope": "Only old overview assertions and shared delivery records; no application behavior changes",
+    "focused": {
+      "files": 1,
+      "passed": 5
+    },
+    "fullWeb": {
+      "files": 38,
+      "passed": 180,
+      "failed": 0
+    },
+    "lint": true,
+    "typecheck": true,
+    "format": true,
+    "build": true,
+    "browserVerified": false,
+    "databaseVerified": false
   }
 }

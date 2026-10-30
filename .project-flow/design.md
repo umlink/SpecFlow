@@ -352,3 +352,7 @@ AI 拆解弹窗先展示 PRD 多选（全选/清空）、固定参考的需求�
 2026-10-30 本人任务回写增量只调整接入弹窗能力说明，支持本人执行态互转、明确确认后完成；无新增网页审批或状态操作界面。客户端确认步骤由统一Skill/真实宿主后续验收，后端专项验证不证明人类确认流程已通过。见[回写记录](changes/developer-assistant-writeback.md)。
 
 2026-10-30 接入弹窗追加Codex App/Codex CLI/Claude Code三个Tabs，提供不含秘密的配置、同一Skill下载和按宿主目录生成的安装命令；下载使用真实链接语义，沿用现有Tabs/Field/Textarea/Button。仓库绑定仍在同一弹窗展示。见[收尾记录](changes/developer-assistant-completion.md)。
+
+## V11-07 需求验收标准界面增量（2026-10-30）
+
+需求新建弹窗增加可选“验收标准（Markdown）”，复用现有MarkdownEditor；弹窗限制桌面视口高度并滚动。详情概览在描述之后独立展示验收标准Card，空值显示“暂未填写验收标准。”；“编辑需求”同时编辑标题、描述和标准，沿用同一保存/预览。开始编辑固定版本，后台更新不会替换本地输入或提交版本；409保留输入。未保存离开用既有Dialog确认，保存中禁用编辑；工作台只读详情补齐标准。三档Mock浏览器范围及截图见[变更记录](changes/requirement-acceptance-criteria.md)。

@@ -85,7 +85,12 @@ export class BreakdownContextService {
     );
     if (tasks.length > 1000) throw new BusinessError(400, 'AI_INPUT_TOO_LARGE');
     const contextHash = requestHash({
-      parent: { version: parent.version, title: parent.title, descriptionMd: parent.descriptionMd },
+      parent: {
+        version: parent.version,
+        title: parent.title,
+        descriptionMd: parent.descriptionMd,
+        acceptanceCriteriaMd: parent.acceptanceCriteriaMd,
+      },
       requirement,
       project,
       nodes: nodes.map((n) => ({
@@ -137,6 +142,7 @@ export class BreakdownContextService {
         sourceId: 'brief',
         title: seed.parent.title,
         descriptionMd: modelMarkdown(seed.parent.descriptionMd),
+        acceptanceCriteriaMd: modelMarkdown(seed.parent.acceptanceCriteriaMd),
         priority: seed.requirement.priority,
       }),
       project: JSON.stringify({

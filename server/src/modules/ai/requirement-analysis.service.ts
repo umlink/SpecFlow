@@ -232,13 +232,14 @@ export class RequirementAnalysisService {
     }> = [];
     const sources: z.infer<typeof dto.analysisSource>[] = [];
     const description = modelMarkdown(seed.parent.descriptionMd);
+    const acceptanceCriteria = modelMarkdown(seed.parent.acceptanceCriteriaMd);
     sources.push({
       sourceId: 'brief',
       resourceId: null,
       name: '需求简要说明',
       contentRevision: seed.parent.version,
       attachmentId: null,
-      sha256: requestHash(description),
+      sha256: requestHash({ description, acceptanceCriteria }),
       headings: [],
     });
     for (const node of seed.chosen) {
@@ -272,6 +273,7 @@ export class RequirementAnalysisService {
       requirementVersion: seed.parent.version,
       title: seed.parent.title,
       description,
+      acceptanceCriteria,
       mode: body.context.mode,
       sources: sources.map(({ sourceId, contentRevision, sha256 }) => ({
         sourceId,
@@ -316,6 +318,7 @@ export class RequirementAnalysisService {
           sourceId: 'brief',
           title: seed.parent.title,
           descriptionMd: description,
+          acceptanceCriteriaMd: acceptanceCriteria,
         }),
         documents: JSON.stringify(documents),
         history: JSON.stringify(history),

@@ -100,6 +100,7 @@ export const taskDetailSchema = z.object({
 export const requirementDetailSchema = z.object({
   ...detailFields,
   status: requirementStatus,
+  acceptanceCriteriaMd: z.string().nullable().default(null),
 }) satisfies z.ZodType<
   operations['getRequirement']['responses'][200]['content']['application/json']['data']
 >;

@@ -64,6 +64,8 @@ async function req() {
       code: fixtureCode('R'),
       title: 'Requirement fixture',
       descriptionMd: '简要说明',
+      acceptanceCriteriaMd:
+        'AC_PROVIDER_SENTINEL: reject invalid input. ![private](https://acceptance-private.example.test/image.png)',
       priority: 'P2',
       createdBy: owner,
     },
@@ -384,6 +386,8 @@ describe('comprehensive incremental breakdown, real HTTP/MySQL', () => {
       expect(input).toContain('SELECTED_PRD_SENTINEL');
       expect(input).toContain('HTML_FIELD_SENTINEL');
       expect(input).toContain('TASK_DESCRIPTION_SENTINEL');
+      expect(input).toContain('AC_PROVIDER_SENTINEL');
+      expect(input).not.toContain('acceptance-private.example.test');
       expect(input).not.toMatch(/UNSELECTED_PRD_SENTINEL|NEVER_SEND_SCRIPT|private.test/);
       expect(result.sources.map((s) => s.sourceId)).not.toContain(omitted.node.id);
       await db.requirementResources.update({
@@ -776,6 +780,8 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
     const result = analysisRequest.parse(first.json<unknown>());
     expect(result.status).toBe('success');
     expect(calls.at(-1)?.input).not.toContain('UNSELECTED_SENTINEL');
+    expect(calls.at(-1)?.input).toContain('AC_PROVIDER_SENTINEL');
+    expect(calls.at(-1)?.input).not.toContain('acceptance-private.example.test');
     expect((await send()).statusCode).toBe(201);
     expect(calls.length - start).toBe(1);
     const messages = await app.inject({

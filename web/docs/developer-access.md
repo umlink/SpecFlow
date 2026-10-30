@@ -72,7 +72,7 @@ Skill来源与安装位置依据[Codex官方技能文档](https://learn.chatgpt.
 
 - `list_my_tasks`：只返回令牌本人的任务，默认推荐执行中/阻塞及需求明确或无需求的待办；按任务当前迭代分组，游标绑定当前用户、组织、项目与筛选。
 - `list_requirements`：按需求自身当前迭代筛选，支持现有状态/负责人/编码等参数和游标；本切片不新增关键词全文检索参数。
-- `get_requirement_context`：默认返回简述、PRD 目录与未读标记、关联任务分页和迭代信息；继续读取关联任务时传 `taskCursor=tasks.pageInfo.nextCursor`，`taskLimit` 为1～100、默认20，不能跨需求复用游标。读取 PRD 时显式提供 `requirementId`、`resourceId`、`contentRevision`，逐份按需读取；变更/删除/类型不符明确失败。HTML 交互稿仅元数据。
+- `get_requirement_context`：默认返回简述、独立验收标准（acceptanceCriteriaMd）、PRD 目录与未读标记、关联任务分页和迭代信息；继续读取关联任务时传 `taskCursor=tasks.pageInfo.nextCursor`，`taskLimit` 为1～100、默认20，不能跨需求复用游标。读取 PRD 时显式提供 `requirementId`、`resourceId`、`contentRevision`，逐份按需读取；变更/删除/类型不符明确失败。HTML 交互稿仅元数据。
 - `get_task_context`：完整任务、关联需求/资料目录及各自迭代上下文；本人任务可经专用写工具修改，实际权限及版本仍由服务端提交时决定。
 
 所有工具必须传 projectId，每次重验组织令牌及项目资格。输出含 `dataAsOf`；摘要和正文不混称，超出 1 MiB 响应预算明确报错。分页未结束或附件未读时，不能声称已了解全部资料。

@@ -26,6 +26,7 @@ const parentSchema = z.object({
   prdVersion: dbCounter,
   title: z.string(),
   descriptionMd: z.string().nullable(),
+  acceptanceCriteriaMd: z.string().nullable(),
 });
 type Sql = Prisma.TransactionClient;
 type Scope = { tenantId: string; projectId: string; requirementId: string };
@@ -44,7 +45,7 @@ export class RequirementResourcesService {
     await this.access.project(actor, scope.tenantId, scope.projectId, { tx, write });
     const rows = z.array(parentSchema).parse(
       await tx.$queryRaw`
-      SELECT id,version,resource_version AS resourceVersion,prd_version AS prdVersion,title,description_md AS descriptionMd
+      SELECT id,version,resource_version AS resourceVersion,prd_version AS prdVersion,title,description_md AS descriptionMd,acceptance_criteria_md AS acceptanceCriteriaMd
       FROM requirements WHERE id=${scope.requirementId} AND tenant_id=${scope.tenantId} AND project_id=${scope.projectId} ${write ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`,
     );
     const row = rows[0];

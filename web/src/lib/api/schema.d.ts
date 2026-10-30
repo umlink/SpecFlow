@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 80b5df3234ff3e48ed1196a82385f52f604d1ab330e4e10ab5dec7df1b9ea49f
+// Generated from web/openapi.json; SHA-256: f885657e14947d6ed5551c4e82d7b922280c800cd259c95b1717a19d62e08e8a
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -19951,6 +19951,7 @@ export interface operations {
                 "application/json": {
                     title: string;
                     descriptionMd?: string | null;
+                    acceptanceCriteriaMd?: string | null;
                     /**
                      * @default P2
                      * @enum {string}
@@ -20008,6 +20009,8 @@ export interface operations {
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             descriptionMd: string | null;
+                            /** @default null */
+                            acceptanceCriteriaMd: string | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -20357,6 +20360,8 @@ export interface operations {
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             descriptionMd: string | null;
+                            /** @default null */
+                            acceptanceCriteriaMd: string | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -20990,6 +20995,7 @@ export interface operations {
                     version: number;
                     title?: string;
                     descriptionMd?: string | null;
+                    acceptanceCriteriaMd?: string | null;
                     /** @enum {string} */
                     priority?: "P0" | "P1" | "P2" | "P3";
                     /** Format: uuid */
@@ -21037,6 +21043,8 @@ export interface operations {
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             descriptionMd: string | null;
+                            /** @default null */
+                            acceptanceCriteriaMd: string | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -26992,6 +27000,8 @@ export interface operations {
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             descriptionMd: string | null;
+                            /** @default null */
+                            acceptanceCriteriaMd: string | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -27352,6 +27362,8 @@ export interface operations {
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             descriptionMd: string | null;
+                            /** @default null */
+                            acceptanceCriteriaMd: string | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -27712,6 +27724,8 @@ export interface operations {
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             descriptionMd: string | null;
+                            /** @default null */
+                            acceptanceCriteriaMd: string | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -28072,6 +28086,8 @@ export interface operations {
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             descriptionMd: string | null;
+                            /** @default null */
+                            acceptanceCriteriaMd: string | null;
                         };
                         message: string;
                         /** @enum {boolean} */

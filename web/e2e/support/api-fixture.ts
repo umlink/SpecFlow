@@ -7,6 +7,7 @@ const codes = {
   FORBIDDEN: 1003,
   NOT_FOUND: 1004,
   STATE_CONFLICT: 1008,
+  VERSION_CONFLICT: 1007,
   CONFIRMATION_REQUIRED: 1010,
   DEPENDENCY_UNAVAILABLE: 1016,
 } as const;
@@ -57,7 +58,11 @@ const projectShape = (id: string, name: string, status: 'active' | 'archived') =
   leader: { id: user.id, displayName: user.displayName },
   version: 0,
 });
-const requirementShape = (state: { requirementStatus: string; requirementTitle: string }) => ({
+const requirementShape = (state: {
+  requirementStatus: string;
+  requirementTitle: string;
+  requirementVersion: number;
+}) => ({
   id: requirementId,
   code: 'FLOW-R-1',
   projectId,
@@ -67,7 +72,7 @@ const requirementShape = (state: { requirementStatus: string; requirementTitle: 
   assignee: { id: user.id, displayName: user.displayName },
   iterationId,
   hasCloseSnapshot: false,
-  version: 0,
+  version: state.requirementVersion,
   createdBy: { id: user.id, displayName: user.displayName },
   createdAt: '2026-10-28T08:00:00Z',
   updatedAt: '2026-10-29T02:00:00Z',
@@ -75,9 +80,13 @@ const requirementShape = (state: { requirementStatus: string; requirementTitle: 
 const requirementDetailShape = (state: {
   requirementStatus: string;
   requirementTitle: string;
+  requirementVersion: number;
+  requirementDescription: string | null;
+  requirementAcceptance: string | null;
 }) => ({
   ...requirementShape(state),
-  descriptionMd: '统一登录体验的第一阶段目标。',
+  descriptionMd: state.requirementDescription,
+  acceptanceCriteriaMd: state.requirementAcceptance,
 });
 const taskShape = (state: {
   taskStatus: string;
@@ -193,6 +202,9 @@ export async function mockApi(
     iterationVersion: 0,
     requirementStatus: 'confirmed' as string,
     requirementTitle: '统一登录体验',
+    requirementVersion: 0,
+    requirementDescription: '统一登录体验的第一阶段目标。' as string | null,
+    requirementAcceptance: null as string | null,
     taskStatus: 'todo' as string,
     taskTitle: '实现登录表单校验',
     taskBlockedReason: null as string | null,
@@ -606,7 +618,9 @@ export async function mockApi(
       });
     if (/\/iterations$/.test(path) && request.method() === 'POST') {
       const raw: unknown = request.postDataJSON();
-      const body = z.object({ name: z.string(), plannedStartDate: z.string(), plannedEndDate: z.string() }).parse(raw);
+      const body = z
+        .object({ name: z.string(), plannedStartDate: z.string(), plannedEndDate: z.string() })
+        .parse(raw);
       state.iterationName = body.name;
       state.iterationStatus = 'planned';
       return fulfill(iterationDetailNow(), 201);
@@ -685,25 +699,26 @@ export async function mockApi(
       });
     if (/\/iterations\/[^/]+\/closes$/.test(path) && request.method() === 'GET')
       return fulfill({
-        items: state.iterationStatus === 'completed'
-          ? [
-              {
-                id: '00000000-0000-4000-8000-000000000080',
-                closeSeq: 0,
-                executionStartedAt: '2026-10-02T00:00:00Z',
-                executionEndedAt: '2026-10-29T03:00:00Z',
-                completedCount: 1,
-                cancelledCount: 0,
-                remainingCount: 1,
-                requirementCount: 1,
-                completedRequirementCount: 0,
-                cancelledRequirementCount: 0,
-                remainingRequirementCount: 1,
-                estimateHours: '8.00',
-                actualHours: '3.50',
-              },
-            ]
-          : [],
+        items:
+          state.iterationStatus === 'completed'
+            ? [
+                {
+                  id: '00000000-0000-4000-8000-000000000080',
+                  closeSeq: 0,
+                  executionStartedAt: '2026-10-02T00:00:00Z',
+                  executionEndedAt: '2026-10-29T03:00:00Z',
+                  completedCount: 1,
+                  cancelledCount: 0,
+                  remainingCount: 1,
+                  requirementCount: 1,
+                  completedRequirementCount: 0,
+                  cancelledRequirementCount: 0,
+                  remainingRequirementCount: 1,
+                  estimateHours: '8.00',
+                  actualHours: '3.50',
+                },
+              ]
+            : [],
         total: state.iterationStatus === 'completed' ? 1 : 0,
         offset: 0,
         limit: 20,
@@ -720,8 +735,7 @@ export async function mockApi(
       const body = z
         .object({ version: z.number(), summaryHash: z.string(), confirmCarryOver: z.literal(true) })
         .parse(raw);
-      if (body.summaryHash !== 'f'.repeat(64))
-        return problem(409, codes.STATE_CONFLICT);
+      if (body.summaryHash !== 'f'.repeat(64)) return problem(409, codes.STATE_CONFLICT);
       state.iterationStatus = 'completed';
       state.iterationVersion = body.version + 1;
       return fulfill({
@@ -781,16 +795,39 @@ export async function mockApi(
         });
       if (request.method() === 'POST') {
         const raw: unknown = request.postDataJSON();
-        const body = z.object({ title: z.string() }).parse(raw);
-        return fulfill({ ...requirementShape(state), title: body.title }, 201);
+        const body = z
+          .object({
+            title: z.string(),
+            descriptionMd: z.string().nullable().optional(),
+            acceptanceCriteriaMd: z.string().nullable().optional(),
+          })
+          .parse(raw);
+        state.requirementTitle = body.title;
+        state.requirementStatus = 'draft';
+        state.requirementVersion = 0;
+        state.requirementDescription = body.descriptionMd ?? null;
+        state.requirementAcceptance = body.acceptanceCriteriaMd ?? null;
+        return fulfill(requirementDetailShape(state), 201);
       }
     }
     if (/\/requirements\/[^/]+$/.test(path)) {
       if (request.method() === 'GET') return fulfill(requirementDetailShape(state));
       if (request.method() === 'PATCH') {
         const raw: unknown = request.postDataJSON();
-        const body = z.object({ title: z.string().optional(), version: z.number() }).parse(raw);
+        const body = z
+          .object({
+            title: z.string().optional(),
+            descriptionMd: z.string().nullable().optional(),
+            acceptanceCriteriaMd: z.string().nullable().optional(),
+            version: z.number(),
+          })
+          .parse(raw);
+        if (body.version !== state.requirementVersion) return problem(409, codes.VERSION_CONFLICT);
         if (body.title) state.requirementTitle = body.title;
+        if (body.descriptionMd !== undefined) state.requirementDescription = body.descriptionMd;
+        if (body.acceptanceCriteriaMd !== undefined)
+          state.requirementAcceptance = body.acceptanceCriteriaMd;
+        state.requirementVersion = body.version + 1;
         return fulfill({ ...requirementDetailShape(state), version: body.version + 1 });
       }
     }

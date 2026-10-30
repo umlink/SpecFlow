@@ -72,6 +72,7 @@ function bodyFrom(values: RequirementFormValues) {
   return {
     title: values.title.trim(),
     descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
+    acceptanceCriteriaMd: values.acceptanceCriteriaMd.trim() ? values.acceptanceCriteriaMd : null,
     priority: values.priority,
     assigneeId: values.assigneeId || null,
     iterationId: values.iterationId || null,
@@ -96,7 +97,7 @@ export async function updateRequirement(
   tenantId: string,
   projectId: string,
   requirementId: string,
-  values: Pick<RequirementFormValues, 'title' | 'descriptionMd'>,
+  values: Pick<RequirementFormValues, 'title' | 'descriptionMd' | 'acceptanceCriteriaMd'>,
   version: number,
 ): Promise<RequirementDetail> {
   const result = await apiClient.PATCH(
@@ -107,6 +108,9 @@ export async function updateRequirement(
         version,
         title: values.title,
         descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
+        acceptanceCriteriaMd: values.acceptanceCriteriaMd.trim()
+          ? values.acceptanceCriteriaMd
+          : null,
       },
     },
   );

@@ -1,3 +1,4 @@
+import { inlineAttachmentIds } from '../attachments/markdown-references.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { Injectable } from '@nestjs/common';
@@ -33,7 +34,11 @@ const summarySelect = {
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.RequirementsSelect;
-const detailSelect = { ...summarySelect, descriptionMd: true } satisfies Prisma.RequirementsSelect;
+const detailSelect = {
+  ...summarySelect,
+  descriptionMd: true,
+  acceptanceCriteriaMd: true,
+} satisfies Prisma.RequirementsSelect;
 type Summary = Prisma.RequirementsGetPayload<{ select: typeof summarySelect }>;
 type Detail = Prisma.RequirementsGetPayload<{ select: typeof detailSelect }>;
 function summary(row: Summary) {
@@ -54,7 +59,24 @@ function summary(row: Summary) {
   });
 }
 function detail(row: Detail) {
-  return { ...summary(row), descriptionMd: row.descriptionMd };
+  return {
+    ...summary(row),
+    descriptionMd: row.descriptionMd,
+    acceptanceCriteriaMd: row.acceptanceCriteriaMd,
+  };
+}
+// Parse each independent Markdown document before taking the reference union;
+// an unclosed fence in one field must not hide images used in the other.
+function referenceMarkdown(row: {
+  descriptionMd: string | null;
+  acceptanceCriteriaMd: string | null;
+}) {
+  const ids = new Set(
+    [row.descriptionMd, row.acceptanceCriteriaMd].flatMap((text) =>
+      inlineAttachmentIds(text ?? ''),
+    ),
+  );
+  return [...ids].map((id) => `![](aiflow-attachment:${id})`).join('\n');
 }
 @Injectable()
 export class RequirementsService {
@@ -204,6 +226,7 @@ export class RequirementsService {
               projectId,
               title: body.title,
               descriptionMd: body.descriptionMd ?? null,
+              acceptanceCriteriaMd: body.acceptanceCriteriaMd ?? null,
               priority: body.priority,
               assigneeId: body.assigneeId ?? null,
               iterationId: body.iterationId ?? null,
@@ -240,7 +263,7 @@ export class RequirementsService {
             tx,
             actor,
             { tenantId, projectId, documentType: 'requirement', documentId: row.id },
-            { mountIds: body.attachments.mountIds, markdown: row.descriptionMd ?? '' },
+            { mountIds: body.attachments.mountIds, markdown: referenceMarkdown(row) },
           );
           if (body.assigneeId)
             await this.notifications.emit(tx, {
@@ -289,13 +312,20 @@ export class RequirementsService {
         data: {
           ...(body.title === undefined ? {} : { title: body.title }),
           ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
+          ...(body.acceptanceCriteriaMd === undefined
+            ? {}
+            : { acceptanceCriteriaMd: body.acceptanceCriteriaMd }),
           ...(body.priority === undefined ? {} : { priority: body.priority }),
           ...(body.assigneeId === undefined ? {} : { assigneeId: body.assigneeId }),
           version: { increment: 1 },
         },
         select: detailSelect,
       });
-      if (body.attachments || body.descriptionMd !== undefined) {
+      if (
+        body.attachments ||
+        body.descriptionMd !== undefined ||
+        body.acceptanceCriteriaMd !== undefined
+      ) {
         const mountIds =
           body.attachments?.mountIds ??
           (
@@ -314,7 +344,7 @@ export class RequirementsService {
           tx,
           actor,
           { tenantId, projectId, documentType: 'requirement', documentId: id },
-          { mountIds, markdown: row.descriptionMd ?? '' },
+          { mountIds, markdown: referenceMarkdown(row) },
         );
       }
       if (body.assigneeId !== undefined && old.assigneeId !== body.assigneeId)

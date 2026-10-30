@@ -1,7 +1,7 @@
 import { RequirementWorkspace } from './requirement-workspace';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { Link, useBeforeUnload, useBlocker, useParams } from 'react-router';
 import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
 import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
@@ -55,6 +55,7 @@ import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
 import type { RequirementDetail, RequirementStatus } from './schemas';
+import { requirementFormSchema } from './schemas';
 
 function DetailSkeleton() {
   return (
@@ -124,7 +125,26 @@ function RequirementDetailPageBody() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
-  const [form, setForm] = useState({ title: '', descriptionMd: '' });
+  const [form, setForm] = useState({
+    title: '',
+    descriptionMd: '',
+    acceptanceCriteriaMd: '',
+    version: 0,
+  });
+  const [original, setOriginal] = useState(form);
+  const [saving, setSaving] = useState(false);
+  const dirty =
+    editing &&
+    (form.title !== original.title ||
+      form.descriptionMd !== original.descriptionMd ||
+      form.acceptanceCriteriaMd !== original.acceptanceCriteriaMd);
+  const blocker = useBlocker(dirty || saving);
+  useBeforeUnload((event) => {
+    if (dirty || saving) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
@@ -192,17 +212,26 @@ function RequirementDetailPageBody() {
     (item) => item.status === 'planned' || item.status === 'active',
   );
   async function submitEdit(): Promise<void> {
-    if (!form.title.trim()) {
-      setError('标题不能为空。');
+    if (saving) return;
+    const parsed = requirementFormSchema
+      .pick({ title: true, descriptionMd: true, acceptanceCriteriaMd: true })
+      .safeParse(form);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? '请检查需求内容。');
       return;
     }
-    const updated = await run(
-      () => updateRequirement(tenantId, projectId, requirementId, form, requirement.version),
-      '保存需求未完成，请重试。',
-    );
-    if (updated) {
-      setEditing(false);
-      setPreview(false);
+    setSaving(true);
+    try {
+      const updated = await run(
+        () => updateRequirement(tenantId, projectId, requirementId, parsed.data, form.version),
+        '保存需求未完成，请重试。',
+      );
+      if (updated) {
+        setEditing(false);
+        setPreview(false);
+      }
+    } finally {
+      setSaving(false);
     }
   }
   return (
@@ -232,6 +261,7 @@ function RequirementDetailPageBody() {
         {editing ? (
           <Input
             value={form.title}
+            disabled={saving}
             onChange={(event) =>
               setForm((previous) => ({ ...previous, title: event.target.value }))
             }
@@ -256,15 +286,19 @@ function RequirementDetailPageBody() {
               variant="outline"
               size="sm"
               onClick={() => {
-                setForm({
+                const initial = {
                   title: requirement.title,
                   descriptionMd: requirement.descriptionMd ?? '',
-                });
+                  acceptanceCriteriaMd: requirement.acceptanceCriteriaMd ?? '',
+                  version: requirement.version,
+                };
+                setOriginal(initial);
+                setForm(initial);
                 setEditing(true);
               }}
             >
               <Pencil data-icon="inline-start" />
-              编辑标题与描述
+              编辑需求
             </Button>
             <BreakdownButton
               tenantId={tenantId}
@@ -315,7 +349,12 @@ function RequirementDetailPageBody() {
         )}
         {editing && (
           <div className="flex gap-2">
-            <Button type="button" size="sm" onClick={() => void submitEdit()}>
+            <Button
+              type="button"
+              size="sm"
+              disabled={saving || archived}
+              onClick={() => void submitEdit()}
+            >
               <Save data-icon="inline-start" />
               保存
             </Button>
@@ -323,6 +362,7 @@ function RequirementDetailPageBody() {
               type="button"
               variant="outline"
               size="sm"
+              disabled={saving}
               onClick={() => {
                 setEditing(false);
                 setPreview(false);
@@ -340,6 +380,36 @@ function RequirementDetailPageBody() {
           </Alert>
         )}
       </header>
+      <Dialog
+        open={blocker.state === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open && blocker.state === 'blocked') blocker.reset();
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{saving ? '需求正在保存' : '放弃未保存的修改？'}</DialogTitle>
+            <DialogDescription>
+              {saving ? '请等待保存结果后再离开。' : '离开会丢失尚未保存的标题、描述和验收标准。'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => blocker.state === 'blocked' && blocker.reset()}
+            >
+              继续编辑
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={saving}
+              onClick={() => blocker.state === 'blocked' && blocker.proceed()}
+            >
+              放弃并离开
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <RequirementWorkspace
         key={requirementId}
         scope={{ tenantId, projectId, requirementId }}
@@ -374,6 +444,7 @@ function RequirementDetailPageBody() {
                   ) : (
                     <MarkdownEditor
                       value={form.descriptionMd}
+                      disabled={saving}
                       onChange={(next) =>
                         setForm((previous) => ({ ...previous, descriptionMd: next }))
                       }
@@ -386,6 +457,34 @@ function RequirementDetailPageBody() {
                   <MarkdownPreview source={requirement.descriptionMd} />
                 ) : (
                   <p className="text-sm text-muted-foreground">暂无描述。</p>
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>验收标准</CardTitle>
+                <CardDescription>描述期望结果、边界条件与可验证的完成条件。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {editing ? (
+                  preview ? (
+                    <MarkdownPreview source={form.acceptanceCriteriaMd} />
+                  ) : (
+                    <MarkdownEditor
+                      value={form.acceptanceCriteriaMd}
+                      disabled={saving}
+                      onChange={(next) =>
+                        setForm((previous) => ({ ...previous, acceptanceCriteriaMd: next }))
+                      }
+                      ariaLabel="需求验收标准"
+                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                      height={260}
+                    />
+                  )
+                ) : requirement.acceptanceCriteriaMd?.trim() ? (
+                  <MarkdownPreview source={requirement.acceptanceCriteriaMd} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">暂未填写验收标准。</p>
                 )}
               </CardContent>
             </Card>
@@ -743,10 +842,10 @@ function RequirementDetailPageBody() {
 }
 
 export function RequirementDetailPage() {
-  const { tenantId = '', projectId = '' } = useParams();
+  const { tenantId = '', projectId = '', requirementId = '' } = useParams();
   return (
     <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-      <RequirementDetailPageBody />
+      <RequirementDetailPageBody key={`${tenantId}:${projectId}:${requirementId}`} />
     </WorkItemAttachmentMedia>
   );
 }

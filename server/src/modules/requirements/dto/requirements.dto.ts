@@ -12,6 +12,7 @@ export { requirementStatus } from '../../work-items/work-item-status.js';
 export const requirementCreate = z.strictObject({
   title: z.string().trim().min(1).max(200),
   descriptionMd: markdownSchema.nullable().optional(),
+  acceptanceCriteriaMd: markdownSchema.nullable().optional(),
   priority: prioritySchema.default('P2'),
   assigneeId: z.uuid().nullable().optional(),
   iterationId: z.uuid().nullable().optional(),
@@ -21,6 +22,7 @@ export const requirementPatch = z.strictObject({
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
   descriptionMd: markdownSchema.nullable().optional(),
+  acceptanceCriteriaMd: markdownSchema.nullable().optional(),
   priority: prioritySchema.optional(),
   assigneeId: z.uuid().nullable().optional(),
   attachments: attachmentsSchema.optional(),
@@ -49,6 +51,7 @@ export const requirementQuery = z
 export const requirementSummary = z.strictObject({ ...commonResponse, status: requirementStatus });
 export const requirementResponse = requirementSummary.extend({
   descriptionMd: z.string().nullable(),
+  acceptanceCriteriaMd: z.string().nullable().default(null),
 });
 export const requirementList = z.strictObject({
   items: z.array(requirementSummary),

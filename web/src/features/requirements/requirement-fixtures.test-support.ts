@@ -29,6 +29,7 @@ export const requirementDetailFixture = (
 ): RequirementDetail => ({
   ...requirementSummary(),
   descriptionMd: '统一登录体验的第一阶段目标。',
+  acceptanceCriteriaMd: null,
   ...overrides,
 });
 export const memberOption = (userId: string, displayName: string) => ({

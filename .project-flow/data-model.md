@@ -914,3 +914,7 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 ## 13. v1.1编码助手接入（只读切片实施）
 
 原35表为历史逻辑基线，当前源码盘点见交付状态。首个切片新增personal_access_tokens：用户/组织、名称、唯一SHA-256摘要、识别前缀、固定developer范围、签发凭据版本、期限及撤销/使用时刻，不存project_id或令牌明文；用户/组织外键RESTRICT，组织/用户/创建时间/id为列表索引。tenant_settings增加developer_access_enabled默认false，沿既有version更新。迁移20261030000300_developer_access仅在专用测试库应用。完成摘要仍规划复用评论/审计，未新增执行/确认/同步历史表。见[开发记录](changes/developer-assistant-implementation.md)。
+
+## V11-07 数据增量（2026-10-30）
+
+requirements增加nullable MEDIUMTEXT列acceptance_criteria_md，Prisma字段acceptanceCriteriaMd；旧行默认为null，不拷贝或覆盖description_md。共用原version，不新增表/状态/索引；附件仍使用同一需求文档引用，分别解析双正文再取并集。新增迁移20261030000400_requirement_acceptance_criteria，仅自动应用krflow_test；目标环境部署单独应用。当前源码41映射模型、10迁移目录，早期35逻辑表及旧验证仍是历史基线。见[本次交付](changes/requirement-acceptance-criteria.md)。

@@ -117,6 +117,16 @@ export function WorkItemSheet({
                   {data.descriptionMd || '暂无描述'}
                 </p>
               </section>
+              {'acceptanceCriteriaMd' in data && (
+                <section className="flex flex-col gap-3" aria-labelledby="work-item-acceptance">
+                  <h3 id="work-item-acceptance" className="font-medium">
+                    验收标准
+                  </h3>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">
+                    {data.acceptanceCriteriaMd || '暂未填写验收标准。'}
+                  </p>
+                </section>
+              )}
             </div>
           )
         )}

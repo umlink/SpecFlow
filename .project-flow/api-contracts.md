@@ -232,3 +232,7 @@ generateRequirementBreakdown 增加 selectedPrds 数组（resourceId与contentRe
 Excel 响应 MIME 为 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，Content-Disposition 使用对应 `.xlsx` 文件名；三条原 `.csv` 路由被 `.xlsx` 替换，operationId 后缀为 `Excel`。无数据库迁移。
 
 V11-16收尾补齐 `get_requirement_context` 的 `taskLimit`（1～100、默认20）与 `taskCursor`，沿既有任务列表游标绑定需求/项目，支持继续读取含其他负责人在内的关联任务；不扩大写权限，也不新增REST。见[收尾记录](changes/developer-assistant-completion.md)。
+
+## V11-07 验收标准字段增量（2026-10-30）
+
+POST/PATCH P/requirements及完整Requirement响应增加acceptanceCriteriaMd；创建/更新可选，字符串或null，单份100KiB UTF-8。PATCH省略保持原值、null清空，共用version/实时写授权；列表摘要仍不携带正文。旧创建幂等结果缺少字段时按null读取，输入未提供新字段时保持旧摘要形状。AI的requirement变量增加独立验收标准，MCP完整需求/任务上下文沿同一响应返回；标准更新后旧源版本拒绝。路径/operationId不变，仍118 paths/149 operations。契约由Zod导出并同步两端快照/前端类型，见[字段交付](changes/requirement-acceptance-criteria.md)。

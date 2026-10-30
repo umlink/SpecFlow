@@ -62,6 +62,7 @@ describe('requirements api', () => {
       {
         title: ' 统一登录体验 ',
         descriptionMd: '   ',
+        acceptanceCriteriaMd: '- 合法账号可以登录',
         priority: 'P1',
         assigneeId: '',
         iterationId: iterationA,
@@ -78,6 +79,7 @@ describe('requirements api', () => {
         body: expect.objectContaining({
           title: '统一登录体验',
           descriptionMd: null,
+          acceptanceCriteriaMd: '- 合法账号可以登录',
           assigneeId: null,
           iterationId: iterationA,
         }),

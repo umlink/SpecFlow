@@ -3,7 +3,12 @@ import { queryOptions } from '@tanstack/react-query';
 import { apiClient, readApi, retryReadFailure } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
 
-const aiFeatureSchema = z.enum(['breakdown', 'weekly_report', 'risk_advice']);
+const aiFeatureSchema = z.enum([
+  'breakdown',
+  'weekly_report',
+  'risk_advice',
+  'requirement_analysis',
+]);
 export const aiAvailabilitySchema = z.object({
   features: z.array(
     z.object({

@@ -277,7 +277,7 @@ export function AiProvidersPanel({ tenantId }: { tenantId: string }) {
           <CardHeader>
             <CardTitle>还没有提供商</CardTitle>
             <CardDescription>
-              添加一个模型服务后，才能在「能力」页签里为三项能力选择模型。
+              添加一个模型服务后，才能在「能力」页签里为各项能力选择模型。
             </CardDescription>
           </CardHeader>
         </Card>

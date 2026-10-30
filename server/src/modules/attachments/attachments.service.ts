@@ -31,7 +31,12 @@ import {
 import type { AttachmentDocument } from './attachment-document.js';
 import { referenceInputSchema } from './dto/attachments.dto.js';
 import { inlineAttachmentIds } from './markdown-references.js';
-import { IMAGE_MIMES, MAX_FILE_BYTES, validateFile } from './file-validation.js';
+import {
+  IMAGE_MIMES,
+  MAX_FILE_BYTES,
+  validateFile,
+  validateResourceFile,
+} from './file-validation.js';
 
 const TEMP_LIFETIME = 24 * 60 * 60 * 1000;
 const TEMP_PREFIX = 'krflow-upload-';
@@ -46,6 +51,8 @@ const lockedAttachmentSchema = z.object({
   mimeType: z.string(),
   sizeBytes: z.bigint(),
   sha256: z.string().nullable(),
+  purpose: z.string(),
+  intendedRequirementId: z.string().nullable(),
   status: z.string(),
   uploadCompletedAt: z.date().nullable(),
   expiresAt: z.date().nullable(),
@@ -136,7 +143,7 @@ export class AttachmentsService implements OnModuleInit {
       await tx.$queryRaw`
       SELECT id,tenant_id AS tenantId,project_id AS projectId,uploader_id AS uploaderId,
       storage_key AS storageKey,original_name AS originalName,mime_type AS mimeType,size_bytes AS sizeBytes,
-      sha256,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
+      sha256,purpose,intended_requirement_id AS intendedRequirementId,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
       deleted_at AS deletedAt,cleaned_at AS cleanedAt,created_at AS createdAt,updated_at AS updatedAt
       FROM attachments WHERE id=${id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`,
     );
@@ -150,7 +157,7 @@ export class AttachmentsService implements OnModuleInit {
       await tx.$queryRaw`
       SELECT id,tenant_id AS tenantId,project_id AS projectId,uploader_id AS uploaderId,
       storage_key AS storageKey,original_name AS originalName,mime_type AS mimeType,size_bytes AS sizeBytes,
-      sha256,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
+      sha256,purpose,intended_requirement_id AS intendedRequirementId,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
       deleted_at AS deletedAt,cleaned_at AS cleanedAt,created_at AS createdAt,updated_at AS updatedAt
       FROM attachments FORCE INDEX(PRIMARY) WHERE id IN (${Prisma.join(ids)}) AND tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`,
     );
@@ -207,8 +214,22 @@ export class AttachmentsService implements OnModuleInit {
     projectId: string,
     parts: AsyncIterableIterator<Multipart>,
     requestSignal: AbortSignal,
+    resource?: { requirementId: string; category: 'prd' | 'prototype' },
   ) {
     await this.access.project(actor, tenantId, projectId, { write: true });
+    const requireResourceParent = async (tx: Sql) => {
+      if (!resource) return;
+      const parents = await tx.$queryRaw<
+        unknown[]
+      >`SELECT id FROM requirements WHERE id=${resource.requirementId} AND tenant_id=${tenantId} AND project_id=${projectId} FOR SHARE`;
+      if (!parents.length) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    };
+    if (resource) await this.db.$transaction(requireResourceParent);
+    const maxBytes = resource
+      ? resource.category === 'prd'
+        ? 1024 * 1024
+        : 5 * 1024 * 1024
+      : MAX_FILE_BYTES;
     this.available();
     const release = this.slot('upload', tenantId);
     const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(30_000)]);
@@ -233,7 +254,7 @@ export class AttachmentsService implements OnModuleInit {
             if (!Buffer.isBuffer(chunk))
               return callback(new BusinessError(400, 'INVALID_MULTIPART'));
             size += chunk.length;
-            if (size > MAX_FILE_BYTES) return callback(new BusinessError(413, 'FILE_TOO_LARGE'));
+            if (size > maxBytes) return callback(new BusinessError(413, 'FILE_TOO_LARGE'));
             hash.update(chunk);
             callback(null, chunk);
           },
@@ -245,12 +266,15 @@ export class AttachmentsService implements OnModuleInit {
       }
       if (name === undefined || declaration === undefined)
         throw new BusinessError(400, 'INVALID_MULTIPART');
-      const mime = await validateFile(path, name, declaration, size, signal);
+      const mime = resource
+        ? await validateResourceFile(path, name, declaration, size, signal, resource.category)
+        : await validateFile(path, name, declaration, size, signal);
       const id = newId();
       const expiresAt = new Date(Date.now() + TEMP_LIFETIME);
       const storageKey = `tenants/${tenantId}/projects/${projectId}/${id}/${newId()}`;
       await this.db.$transaction(async (tx) => {
         await this.access.project(actor, tenantId, projectId, { tx, write: true });
+        await requireResourceParent(tx);
         await tx.attachments.create({
           data: {
             id,
@@ -258,6 +282,12 @@ export class AttachmentsService implements OnModuleInit {
             projectId,
             uploaderId: actor.userId,
             storageKey,
+            purpose: resource
+              ? resource.category === 'prd'
+                ? 'requirement_prd'
+                : 'requirement_prototype'
+              : 'general',
+            intendedRequirementId: resource?.requirementId ?? null,
             originalName: name,
             mimeType: mime,
             sizeBytes: size,
@@ -281,6 +311,7 @@ export class AttachmentsService implements OnModuleInit {
       try {
         return await this.db.$transaction(async (tx) => {
           await this.access.project(actor, tenantId, projectId, { tx, write: true });
+          await requireResourceParent(tx);
           const row = await this.locked(tx, tenantId, projectId, id);
           if (
             row.status !== 'temp' ||
@@ -374,6 +405,14 @@ export class AttachmentsService implements OnModuleInit {
         where: { id, tenantId, projectId, uploadCompletedAt: { not: null } },
       });
       if (!row || row.status === 'deleted')
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (
+        row.purpose !== 'general' &&
+        !(await tx.requirements.findFirst({
+          where: { id: row.intendedRequirementId ?? '', tenantId, projectId },
+          select: { id: true },
+        }))
+      )
         throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (row.status === 'temp') {
         if (row.uploaderId !== actor.userId || !row.expiresAt || row.expiresAt <= new Date())
@@ -482,6 +521,16 @@ export class AttachmentsService implements OnModuleInit {
     });
     const source = await attachmentDocument(tx, document, true);
     requireDocumentEdit(actor, document, source, scope);
+    const resource =
+      document.documentType === 'requirement_resource'
+        ? await tx.requirementResources.findFirstOrThrow({
+            where: {
+              id: document.documentId,
+              tenantId: document.tenantId,
+              projectId: document.projectId,
+            },
+          })
+        : null;
     const inline = new Set(inlineAttachmentIds(parsed.markdown));
     const mounts = new Set(parsed.mountIds.map((id) => id.toLowerCase()));
     const refs = await this.currentRefs(tx, document);
@@ -496,6 +545,14 @@ export class AttachmentsService implements OnModuleInit {
     for (const row of rows) {
       const id = row.id;
       if (!inline.has(id) && !mounts.has(id)) continue;
+      if (
+        resource
+          ? row.intendedRequirementId !== resource.requirementId ||
+            row.purpose !==
+              (resource.category === 'prd' ? 'requirement_prd' : 'requirement_prototype')
+          : row.purpose !== 'general'
+      )
+        throw new BusinessError(400, 'INVALID_FILE_TYPE');
       if (!row.uploadCompletedAt || !['temp', 'active'].includes(row.status))
         throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
       if (
@@ -577,6 +634,57 @@ export class AttachmentsService implements OnModuleInit {
     await this.orphanMany(tx, document.tenantId, document.projectId, ids);
   }
 
+  async removeRequirementResourceReferences(
+    tx: Sql,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    requirementId: string,
+  ) {
+    await this.access.project(actor, tenantId, projectId, { tx, write: true });
+    const resources = await tx.requirementResources.findMany({
+      where: { tenantId, projectId, requirementId },
+      select: { id: true },
+    });
+    const documentIds = resources.map((r) => r.id);
+    const refs = await tx.attachmentReferences.findMany({
+      where: {
+        tenantId,
+        projectId,
+        documentType: 'requirement_resource',
+        documentId: { in: documentIds },
+      },
+      select: { attachmentId: true },
+    });
+    const pending = await tx.attachments.findMany({
+      where: {
+        tenantId,
+        projectId,
+        intendedRequirementId: requirementId,
+        purpose: { in: ['requirement_prd', 'requirement_prototype'] },
+        status: { not: 'deleted' },
+      },
+      select: { id: true },
+    });
+    const ids = [
+      ...new Set([...refs.map((r) => r.attachmentId), ...pending.map((f) => f.id)]),
+    ].sort();
+    await this.lockedMany(tx, tenantId, projectId, ids);
+    await tx.attachmentReferences.deleteMany({
+      where: {
+        tenantId,
+        projectId,
+        documentType: 'requirement_resource',
+        documentId: { in: documentIds },
+      },
+    });
+    await this.orphanMany(tx, tenantId, projectId, ids);
+    await tx.requirementPreviewTickets.deleteMany({
+      where: { tenantId, projectId, requirementId },
+    });
+    await tx.requirementResources.deleteMany({ where: { tenantId, projectId, requirementId } });
+  }
+
   /** Parent deletion can remove many comments atomically without one query chain per comment. */
   async removeCommentDocumentReferences(
     tx: Sql,
@@ -615,6 +723,8 @@ export class AttachmentsService implements OnModuleInit {
         where: { id: referenceId, tenantId, projectId },
       });
       if (!ref) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (ref.documentType === 'requirement_resource')
+        throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       const document: AttachmentDocument = {
         tenantId,
         projectId,

@@ -2,12 +2,18 @@ import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
 const version = z.number().int().nonnegative();
-export const aiFeatureSchema = z.enum(['breakdown', 'weekly_report', 'risk_advice']);
+export const aiFeatureSchema = z.enum([
+  'breakdown',
+  'weekly_report',
+  'risk_advice',
+  'requirement_analysis',
+]);
 export const aiFeatures = aiFeatureSchema.options;
 export const aiFeatureLabels: Record<z.infer<typeof aiFeatureSchema>, string> = {
   breakdown: '需求拆解',
   weekly_report: '项目周报',
   risk_advice: '风险建议',
+  requirement_analysis: '需求分析',
 };
 export const aiSettingsSchema = z.object({
   aiEnabled: z.boolean(),
@@ -65,7 +71,13 @@ export const aiUsageSchema = z.object({
   month: z.string(),
   items: z.array(
     z.object({
-      feature: z.enum(['breakdown', 'weekly_report', 'risk_advice', 'connection_test']),
+      feature: z.enum([
+        'breakdown',
+        'weekly_report',
+        'risk_advice',
+        'requirement_analysis',
+        'connection_test',
+      ]),
       callCount: z.number().int(),
       attemptCount: z.number().int(),
       successCount: z.number().int(),

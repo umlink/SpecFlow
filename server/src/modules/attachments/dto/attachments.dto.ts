@@ -1,7 +1,13 @@
 import { MAX_FILE_BYTES } from '../attachment-limits.js';
 import { z } from 'zod';
 
-export const documentTypeSchema = z.enum(['requirement', 'task', 'iteration', 'comment']);
+export const documentTypeSchema = z.enum([
+  'requirement',
+  'task',
+  'iteration',
+  'comment',
+  'requirement_resource',
+]);
 export const attachmentListQuerySchema = z
   .object({
     documentType: documentTypeSchema,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "mode": "controlled",
-  "modeReason": "用户明确先完成v1全部后端接口；建立按用例执行的后端优先计划，前端页面后置，保留契约同步和全部安全/状态约束。",
+  "mode": "autonomous",
+  "modeReason": "用户在技术方案 r1 后明确要求开始按节奏开发；按已授权增量实现，不发布或推送。",
   "phase": "build",
   "status": "in_progress",
   "revisions": {
@@ -855,7 +855,7 @@
     }
   ],
   "nextAction": "已验证登录、组织选择、工作台与只读事项首切片；后续按用例推进其余前端页面，正式任务表格/看板必须虚拟化。后端既有未达NFR与真实云/多副本/8.4/恢复验收继续单列，不从本切片推出全部完成。",
-  "updatedAt": "2026-10-29",
+  "updatedAt": "2026-10-30T06:49:48.274382+00:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1038,6 +1038,67 @@
       "visualAcceptanceComplete": false,
       "globalFormatCheckPassed": false,
       "changedFileFormatCheckPassed": true
+    }
+  },
+  "requirementResources": {
+    "source": "changes/requirement-resources-ai-analysis.md",
+    "approval": "2026-10-30 用户：开始按节奏开发",
+    "status": "in_progress",
+    "phase": "verify",
+    "tasks": [
+      {
+        "id": "RR-A",
+        "status": "implemented_pending_acceptance",
+        "attempts": 0,
+        "evidence": [
+          "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
+        ]
+      },
+      {
+        "id": "RR-B",
+        "status": "implemented_pending_acceptance",
+        "attempts": 0,
+        "evidence": [
+          "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
+        ]
+      },
+      {
+        "id": "RR-C",
+        "status": "implemented_pending_acceptance",
+        "attempts": 0,
+        "evidence": [
+          "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
+        ]
+      },
+      {
+        "id": "RR-D",
+        "status": "implemented_pending_acceptance",
+        "attempts": 0,
+        "evidence": [
+          "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
+        ]
+      },
+      {
+        "id": "RR-E",
+        "status": "in_progress",
+        "attempts": 0,
+        "evidence": [
+          "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
+        ]
+      }
+    ],
+    "maxFixIterations": 3,
+    "nextAction": "完成最终构建与工程证据；真实七牛/模型/HTTPS独立来源和多副本仍另行验收。用户当前先评估AI拆解综合资料输入，不修改原拆解。",
+    "latestValidation": {
+      "realMysqlIntegrationPassed": 61,
+      "relatedWebTestsPassed": 15,
+      "relatedServerUnitTestsPassed": 11,
+      "mockBrowserFlowsPassed": 3,
+      "additionalCspBrowserPassed": 1,
+      "realQiniuVerified": false,
+      "realModelVerified": false,
+      "productionPreviewVerified": false,
+      "independentReviewer": "/root/backend_review"
     }
   }
 }

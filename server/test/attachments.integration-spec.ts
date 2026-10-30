@@ -832,12 +832,24 @@ describe('attachments real Fastify/MySQL with only storage replaced', () => {
     const entered = new Promise<string>((resolve) => {
       started = resolve;
     });
-    cloud.started = (key) => started?.(key);
+    let startedCount = 0,
+      saturatedResolve: (() => void) | undefined;
+    const saturated = new Promise<void>((resolve) => {
+      saturatedResolve = resolve;
+    });
+    cloud.started = (key) => {
+      started?.(key);
+      if (++startedCount === 4) saturatedResolve?.();
+    };
     const pending = upload(pid);
+    const otherUploads: Array<ReturnType<typeof upload>> = [];
     try {
       const key = await entered;
       const row = await db.attachments.findUniqueOrThrow({ where: { storageKey: key } });
       expect(row.uploadCompletedAt).toBeNull();
+      // Four uploads are allowed per tenant; saturate them before checking rejection.
+      otherUploads.push(upload(pid), upload(pid), upload(pid));
+      await saturated;
       expect((await upload(pid)).statusCode).toBe(429);
       await app.get(ProjectsService).lifecycle(actor(leader), tenantId, pid, 0, 'archive', newId());
       expect((await db.attachments.findUniqueOrThrow({ where: { id: row.id } })).status).toBe(
@@ -870,7 +882,7 @@ describe('attachments real Fastify/MySQL with only storage replaced', () => {
       finish?.();
       cloud.pause = undefined;
       cloud.started = undefined;
-      await pending;
+      await Promise.all([pending, ...otherUploads]);
     }
   });
   it('retains failure compensation and rejects orphaned source content after its document disappears', async () => {

@@ -21,6 +21,7 @@ const rowSchema = z.object({
 });
 const documentTables = {
   requirement: Prisma.sql`requirements`,
+  requirement_resource: Prisma.sql`requirement_resources`,
   task: Prisma.sql`tasks`,
   iteration: Prisma.sql`iterations`,
   comment: Prisma.sql`comments`,
@@ -43,6 +44,18 @@ export async function attachmentDocument(
   );
   const row = rows[0];
   if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+  if (doc.documentType === 'requirement_resource') {
+    const resource = await tx.requirementResources.findFirst({
+      where: { id: doc.documentId, tenantId: doc.tenantId, projectId: doc.projectId },
+      select: { requirementId: true },
+    });
+    if (!resource) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    await attachmentDocument(tx, {
+      ...doc,
+      documentType: 'requirement',
+      documentId: resource.requirementId,
+    });
+  }
   if (doc.documentType === 'comment') {
     const comment = await tx.comments.findFirst({
       where: {
@@ -93,6 +106,7 @@ export async function hasLiveReferences(
     AND EXISTS(SELECT 1 FROM attachment_references r
     WHERE r.attachment_id=a.id AND r.tenant_id=${tenantId} AND r.project_id=${projectId}
     AND (
+      (r.document_type='requirement_resource' AND EXISTS(SELECT 1 FROM requirement_resources d JOIN requirements p ON p.id=d.requirement_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id AND d.attachment_id=a.id)) OR
       (r.document_type='requirement' AND EXISTS(SELECT 1 FROM requirements d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
       (r.document_type='task' AND EXISTS(SELECT 1 FROM tasks d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
       (r.document_type='iteration' AND EXISTS(SELECT 1 FROM iterations d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR

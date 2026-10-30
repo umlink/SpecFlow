@@ -8,3 +8,7 @@ COPY web/ ./
 RUN pnpm build
 FROM nginx:1.28-alpine
 COPY --from=web-build /app/dist /usr/share/nginx/html
+COPY deploy/nginx/nginx.conf /etc/krflow/nginx.conf.template
+COPY deploy/nginx/requirement-preview.conf.template /etc/krflow/requirement-preview.conf.template
+COPY --chmod=755 deploy/nginx/40-krflow-config.sh /docker-entrypoint.d/40-krflow-config.sh
+CMD ["nginx", "-c", "/var/run/nginx.conf", "-g", "daemon off;"]

@@ -90,11 +90,26 @@ export const environmentSchema = z
     JWT_ACCESS_SECRET: z.string().min(32).optional(),
     CSRF_SECRET: z.string().min(32).optional(),
     APP_ORIGIN: z.string().url().default('http://127.0.0.1:5173'),
+    REQUIREMENT_PREVIEW_ORIGIN: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      origin.optional(),
+    ),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
   })
   .superRefine((value, context) => {
+    if (
+      value.REQUIREMENT_PREVIEW_ORIGIN &&
+      (value.REQUIREMENT_PREVIEW_ORIGIN === new URL(value.APP_ORIGIN).origin ||
+        (value.NODE_ENV === 'production' &&
+          !value.REQUIREMENT_PREVIEW_ORIGIN.startsWith('https://')))
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['REQUIREMENT_PREVIEW_ORIGIN'],
+        message: 'Separate HTTPS preview origin required.',
+      });
     if (value.NODE_ENV !== 'production') return;
     for (const key of ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'CSRF_SECRET'] as const) {
       if (!value[key])

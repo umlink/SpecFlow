@@ -912,3 +912,8 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 ## 13. v1.1编码助手接入（方案已归档，待实施）
 
 当前v1表清单及字段保持35张。[V11-16方案](changes/developer-assistant-v1.1.md)仅规划v1.1新增personal_access_tokens，存用户/组织/项目、令牌摘要/识别前缀、固定范围、签发凭据版本、期限及撤销/使用时刻；组织设置增加独立接入开关。该未来表不计入本节v1清单/主键计数，未生成Prisma/SQL或迁移。完成摘要复用评论、来源复用审计，不新增执行/确认/同步历史表；详细职责以归档方案为准。
+
+
+## 需求资料数据增量
+
+新增四张需求资料/个人会话/消息/一次性预览凭证表，扩展需求 resourceVersion/prdVersion 与附件用途；不改变原业务状态。字段、索引与引用/删除一致性按 [方案 §5](changes/requirement-resources-ai-analysis.md#5-数据模型与一致性) 实施；实际 Prisma/追加迁移为实现来源，不改历史迁移。

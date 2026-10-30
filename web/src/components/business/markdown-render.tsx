@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import { isValidElement, lazy, Suspense, type ReactNode } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -127,14 +128,42 @@ export const markdownComponents: Components = {
 };
 
 /** Read-side renderer used by detail pages; the editor preview shares this. */
-export function MarkdownPreview({ source }: { source: string }) {
+export function MarkdownPreview({
+  source,
+  headingPrefix,
+}: {
+  source: string;
+  headingPrefix?: string;
+}) {
+  const components: Components = headingPrefix
+    ? {
+        ...markdownComponents,
+        ...Object.fromEntries(
+          ([1, 2, 3, 4, 5, 6] as const).map((level) => [
+            'h' + level,
+            ({
+              node,
+              children,
+            }: {
+              node?: import('react-markdown').ExtraProps['node'];
+              children?: ReactNode;
+            }) =>
+              createElement(
+                'h' + level,
+                { id: `${headingPrefix}-line-${node?.position?.start.line ?? 0}` },
+                children,
+              ),
+          ]),
+        ),
+      }
+    : markdownComponents;
   return (
     <div className="text-sm leading-6 break-words [&_a]:text-theme-emphasis [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_li]:ml-4 [&_li]:list-disc [&_ol_li]:list-decimal [&_table]:w-full [&_table]:text-xs [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-border [&_th]:px-2 [&_th]:py-1">
       <ReactMarkdown
         remarkPlugins={markdownRemarkPlugins}
         urlTransform={markdownUrlTransform}
         rehypePlugins={markdownRehypePlugins}
-        components={markdownComponents}
+        components={components}
       >
         {source}
       </ReactMarkdown>

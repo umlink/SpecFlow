@@ -70,7 +70,10 @@ export const apiClient = createClient<paths>({
     else request.signal.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(
       () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
-      15000,
+      request.method === 'POST' &&
+        /\/analysis-conversations\/[^/]+\/messages$/.test(new URL(request.url).pathname)
+        ? 140000
+        : 15000,
     );
     try {
       return await fetch(new Request(request, { signal: controller.signal }));
@@ -158,6 +161,34 @@ export function isAbortError(error: unknown): boolean {
 }
 function stale(): never {
   throw new DOMException('Session scope changed', 'AbortError');
+}
+/** Binary and 204 responses also belong to the session that sent the request. */
+export function assertResponseScope(response: Response): void {
+  const sent = responseContexts.get(response);
+  if (sent && (sent.scopeVersion !== context().scopeVersion || sent.signal.aborted)) stale();
+}
+/** A non-replayable write: retain errors and reject responses from a previous scope. */
+export async function writeApi<T>(
+  operation: () => Promise<ApiResult>,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const initial = context();
+  try {
+    const result = await operation();
+    if (initial.scopeVersion !== context().scopeVersion) stale();
+    assertResponseScope(result.response);
+    return expectApi(result, schema);
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    throw networkError(error);
+  }
+}
+export async function writeNoContentApi(operation: () => Promise<ApiResult>): Promise<void> {
+  const initial = context();
+  const result = await operation();
+  if (initial.scopeVersion !== context().scopeVersion) stale();
+  assertResponseScope(result.response);
+  if (!result.response.ok) throw apiError(result.response.status, result.error);
 }
 /** Read failures worth one retry; auth, permission and contract errors are never retried. */
 export function retryReadFailure(failureCount: number, error: unknown): boolean {

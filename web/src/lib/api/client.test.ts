@@ -1,9 +1,59 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { apiClient, configureApiAuth, idempotentWriteApi } from './client';
+import {
+  apiClient,
+  configureApiAuth,
+  idempotentWriteApi,
+  writeApi,
+  writeNoContentApi,
+} from './client';
 import { serverErrorCodes } from './error-codes';
 
 describe('generated HTTP client', () => {
+  it('discards completed writes after the session scope changes', async () => {
+    let scopeVersion = 11;
+    configureApiAuth({
+      context: () => ({ token: 'current', scopeVersion, tenantId: null }),
+      refresh: () => Promise.resolve(),
+      denied: () => undefined,
+      expired: () => undefined,
+    });
+    const result = writeApi(
+      () => {
+        scopeVersion += 1;
+        return Promise.resolve({
+          data: { code: 0, data: { ok: true }, success: true, message: 'OK', requestId: 'stale' },
+          response: new Response('{}', { status: 200 }),
+        });
+      },
+      z.object({ ok: z.literal(true) }),
+    );
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(
+      writeNoContentApi(() => {
+        scopeVersion += 1;
+        return Promise.resolve({ response: new Response(null, { status: 204 }) });
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('does not refresh or replay a non-idempotent write after 401', async () => {
+    const refresh = vi.fn(() => Promise.resolve());
+    configureApiAuth({
+      context: () => ({ token: 'expired', scopeVersion: 20, tenantId: null }),
+      refresh,
+      denied: () => undefined,
+      expired: () => undefined,
+    });
+    const operation = vi.fn(() =>
+      Promise.resolve({ response: new Response(null, { status: 401 }) }),
+    );
+    await expect(writeApi(operation, z.object({ ok: z.boolean() }))).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(operation).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
+  });
   it('uses the same-origin API prefix once and passes cancellation to fetch', async () => {
     const controller = new AbortController();
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(

@@ -339,12 +339,22 @@ async function oldOffice(
   if (ext === 'ppt' && (prefix.length < 8 || prefix.readUInt16LE(2) !== 0x03e8)) return invalid();
 }
 
-async function textFile(path: string, head: Buffer, signal: AbortSignal, deadline: number) {
+async function textFile(
+  path: string,
+  head: Buffer,
+  signal: AbortSignal,
+  deadline: number,
+  allowHtml = false,
+) {
   const leading = head
     .toString('utf8')
     .replace(/^\uFEFF/u, '')
     .trimStart();
-  if (/^(?:#!|<\?php|<!doctype\s+html|<html\b|<svg\b|<script\b)/iu.test(leading)) return invalid();
+  if (
+    /^(?:#!|<\?php)/iu.test(leading) ||
+    (!allowHtml && /^(?:<!doctype\s+html|<html\b|<svg\b|<script\b)/iu.test(leading))
+  )
+    return invalid();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const stream = createReadStream(path, { signal, highWaterMark: 64 * 1024 });
   try {
@@ -430,4 +440,28 @@ export async function validateFile(
   } finally {
     await file.close();
   }
+}
+
+/** Purpose is selected by the authorized resource route, never by a file MIME claim. */
+export async function validateResourceFile(
+  path: string,
+  name: string,
+  declared: string,
+  size: number,
+  signal: AbortSignal,
+  category: 'prd' | 'prototype',
+): Promise<string> {
+  const limit = category === 'prd' ? 1024 * 1024 : 5 * 1024 * 1024;
+  if (size <= 0 || size > limit) throw new BusinessError(413, 'FILE_TOO_LARGE');
+  if (category === 'prd') {
+    if (extname(name).toLowerCase() !== '.md') return invalid();
+    return validateFile(path, name, declared, size, signal);
+  }
+  if (
+    extname(name).toLowerCase() !== '.html' ||
+    !['text/html', 'text/plain', 'application/octet-stream'].includes(declared)
+  )
+    return invalid();
+  await textFile(path, Buffer.alloc(0), signal, Date.now() + 5000, true);
+  return 'text/html';
 }

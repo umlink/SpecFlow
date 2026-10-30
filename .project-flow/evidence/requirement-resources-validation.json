@@ -1,0 +1,14 @@
+{
+  "scope": "requirement resources and private AI analysis",
+  "date": "2026-10-30",
+  "integration": { "passed": 61, "database": "guarded krflow_test MySQL", "externalStorage": "stub", "model": "stub" },
+  "serverUnitPassed": 11,
+  "webUnitComponentPassed": 15,
+  "mockBrowserFlowsPassed": 3,
+  "additionalDeploymentCspBrowserPassed": 1,
+  "desktopWidths": [1440, 1280, 1024],
+  "checks": ["server typecheck", "web typecheck", "affected source ESLint", "affected source Prettier", "web api:check", "server tsc production build", "web production build", "git diff --check"],
+  "independentReview": "/root/backend_review: no outstanding blocking code findings after scoped CSP re-review",
+  "limitations": ["real Qiniu private storage", "real configured model", "production HTTPS and isolated preview domain", "Docker and multi-replica runtime"],
+  "sharedDocumentation": ["spec", "design", "data-model", "api-contracts", "architecture", "state-review", "qiniu-integration", "ai-prompts", "changes/requirement-resources-ai-analysis.md"]
+}

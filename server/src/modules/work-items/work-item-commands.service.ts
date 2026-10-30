@@ -588,6 +588,30 @@ export class WorkItemCommandsService {
                 where: { tenantId, projectId, requirementId: id },
                 data: { requirementId: null, version: { increment: 1 } },
               });
+              await this.attachments.removeRequirementResourceReferences(
+                tx,
+                actor,
+                tenantId,
+                projectId,
+                id,
+              );
+              const conversations = await tx.requirementAiConversations.findMany({
+                where: { tenantId, projectId, requirementId: id },
+                select: { id: true },
+              });
+              await tx.requirementAiMessages.deleteMany({
+                where: {
+                  tenantId,
+                  projectId,
+                  conversationId: { in: conversations.map((c) => c.id) },
+                },
+              });
+              await tx.requirementAiConversations.deleteMany({
+                where: { tenantId, projectId, requirementId: id },
+              });
+              await tx.requirementPreviewTickets.deleteMany({
+                where: { tenantId, projectId, requirementId: id },
+              });
               await tx.requirements.delete({ where: { id, version } });
             } else await tx.tasks.delete({ where: { id, version } });
             await writeAudit(tx, {

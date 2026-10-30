@@ -1,0 +1,17 @@
+server {
+  listen 443 ssl;
+  server_name ${REQUIREMENT_PREVIEW_HOST};
+  ssl_certificate /etc/nginx/certs/preview-fullchain.pem;
+  ssl_certificate_key /etc/nginx/certs/preview-privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  client_max_body_size 2k;
+  location = /api/requirement-preview/render {
+    limit_except POST { deny all; }
+    include /etc/nginx/snippets/api-proxy.inc;
+    proxy_set_header Cookie "";
+    proxy_hide_header Set-Cookie;
+    proxy_read_timeout 35s;
+    proxy_next_upstream off;
+  }
+  location / { return 404; }
+}

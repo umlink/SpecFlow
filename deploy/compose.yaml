@@ -15,6 +15,7 @@ x-server: &server
     JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set a random secret of at least 32 characters}
     CSRF_SECRET: ${CSRF_SECRET:?set a random secret of at least 32 characters}
     APP_ORIGIN: ${APP_ORIGIN:?set the public HTTPS origin}
+    REQUIREMENT_PREVIEW_ORIGIN: ${REQUIREMENT_PREVIEW_ORIGIN:-}
     TRUST_PROXY_CIDRS: ${TRUST_PROXY_CIDRS:?set only the dedicated nginx IP}
   expose: ["3000"]
   read_only: true
@@ -76,8 +77,11 @@ services:
     image: krflow-nginx:local
     restart: unless-stopped
     ports: ["${HTTPS_PORT:-443}:443"]
+    environment:
+      REQUIREMENT_PREVIEW_ORIGIN: ${REQUIREMENT_PREVIEW_ORIGIN:-}
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/nginx.conf:/etc/krflow/nginx.conf.template:ro
+      - ./nginx/requirement-preview.conf.template:/etc/krflow/requirement-preview.conf.template:ro
       - ./nginx/api-proxy.inc:/etc/nginx/snippets/api-proxy.inc:ro
       - ./certs:/etc/nginx/certs:ro
     read_only: true

@@ -16,7 +16,7 @@ import {
   builtInTemplates,
   features,
   previewTemplate,
-  readOnlyConstraints,
+  constraintsFor,
   templateVariables,
   validateTemplate,
 } from './templates.js';
@@ -426,7 +426,7 @@ export class AiSettingsService {
       builtInTemplate: builtInTemplates[feature],
       effectiveTemplate: current.promptTemplate ?? builtInTemplates[feature],
       variables: [...templateVariables[feature]],
-      readOnlyConstraints,
+      readOnlyConstraints: constraintsFor(feature),
       isCustom: current.isCustom,
     };
   }

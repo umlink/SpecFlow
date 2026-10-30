@@ -145,7 +145,7 @@ export function AiOverviewPanel({
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>三能力可用状态</CardTitle>
+          <CardTitle>AI 能力可用状态</CardTitle>
           <CardDescription>由开关、能力配置、提供商状态与配额共同决定。</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">

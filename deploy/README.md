@@ -35,6 +35,8 @@ Compose版本若不支持`run --env-from-file`，用临时override文件的servi
 
 ## 可选AI与七牛
 
+需求交互稿需要独立的 HTTPS 来源。配置 `REQUIREMENT_PREVIEW_ORIGIN=https://preview.example.net`，让该域名指向同一 Nginx，并提供 `deploy/certs/preview-fullchain.pem` 和 `preview-privkey.pem`。Compose 将同一个值传给两个服务副本与 Nginx；启动脚本同时生成主站 CSP 的精确 `frame-src` / `form-action` 许可与仅暴露预览 POST 入口的虚拟主机。留空时不启用预览主机，页面提示不可用；主站始终拒绝执行原始 HTML。Nginx 配置模板生成到可写的 `/var/run`，原生 nginx 命令应使用 `-c /var/run/nginx.conf`。非 Compose 部署参考 `nginx/requirement-preview.conf.example` 并同步主站 CSP。此配置交付不等于已完成真实域名、证书、云存储或双副本验收。
+
 基础Compose完全省略可选Key。启用时在私密环境文件中填齐配置，并加入对应override；所有副本共享主密钥、密钥版本和七牛私有Bucket。
 
 ```sh

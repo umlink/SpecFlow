@@ -1,3 +1,4 @@
+import { RequirementWorkspace } from './requirement-workspace';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
@@ -339,265 +340,274 @@ function RequirementDetailPageBody() {
           </Alert>
         )}
       </header>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-3">
-                <CardTitle>描述</CardTitle>
-                {editing && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-pressed={preview}
-                    onClick={() => setPreview((value) => !value)}
-                  >
-                    <Eye data-icon="inline-start" />
-                    {preview ? '继续编辑' : '预览'}
-                  </Button>
-                )}
-              </div>
-              <CardDescription>Markdown 格式；脚本与原始 HTML 会被转义。</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {editing ? (
-                preview ? (
-                  <MarkdownPreview source={form.descriptionMd} />
+      <RequirementWorkspace
+        key={requirementId}
+        scope={{ tenantId, projectId, requirementId }}
+        version={requirement.version}
+        archived={archived}
+      >
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-3">
+                  <CardTitle>描述</CardTitle>
+                  {editing && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={preview}
+                      onClick={() => setPreview((value) => !value)}
+                    >
+                      <Eye data-icon="inline-start" />
+                      {preview ? '继续编辑' : '预览'}
+                    </Button>
+                  )}
+                </div>
+                <CardDescription>Markdown 格式；脚本与原始 HTML 会被转义。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {editing ? (
+                  preview ? (
+                    <MarkdownPreview source={form.descriptionMd} />
+                  ) : (
+                    <MarkdownEditor
+                      value={form.descriptionMd}
+                      onChange={(next) =>
+                        setForm((previous) => ({ ...previous, descriptionMd: next }))
+                      }
+                      ariaLabel="需求描述"
+                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                      height={320}
+                    />
+                  )
+                ) : requirement.descriptionMd?.trim() ? (
+                  <MarkdownPreview source={requirement.descriptionMd} />
                 ) : (
-                  <MarkdownEditor
-                    value={form.descriptionMd}
-                    onChange={(next) =>
-                      setForm((previous) => ({ ...previous, descriptionMd: next }))
-                    }
-                    ariaLabel="需求描述"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                    height={320}
-                  />
+                  <p className="text-sm text-muted-foreground">暂无描述。</p>
+                )}
+              </CardContent>
+            </Card>
+            <DocumentCommentsCard
+              tenantId={tenantId}
+              projectId={projectId}
+              documentType="requirement"
+              documentId={requirementId}
+            />
+            <DocumentAttachmentsCard
+              tenantId={tenantId}
+              projectId={projectId}
+              documentType="requirement"
+              documentId={requirementId}
+              entityLabel="需求"
+              onAttach={(mountIds) =>
+                attachRequirementFiles(
+                  tenantId,
+                  projectId,
+                  requirementId,
+                  mountIds,
+                  requirement.version,
                 )
-              ) : requirement.descriptionMd?.trim() ? (
-                <MarkdownPreview source={requirement.descriptionMd} />
-              ) : (
-                <p className="text-sm text-muted-foreground">暂无描述。</p>
-              )}
-            </CardContent>
-          </Card>
-          <DocumentCommentsCard
-            tenantId={tenantId}
-            projectId={projectId}
-            documentType="requirement"
-            documentId={requirementId}
-          />
-          <DocumentAttachmentsCard
-            tenantId={tenantId}
-            projectId={projectId}
-            documentType="requirement"
-            documentId={requirementId}
-            entityLabel="需求"
-            onAttach={(mountIds) =>
-              attachRequirementFiles(
-                tenantId,
-                projectId,
-                requirementId,
-                mountIds,
-                requirement.version,
-              )
-            }
-          />
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>属性</CardTitle>
-              <CardDescription>变更即时保存；迭代移动为显式动作。</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="detail-priority">优先级</FieldLabel>
-                  <Select
-                    value={requirement.priority}
-                    disabled={archived}
-                    onValueChange={(value) => {
-                      if (value)
+              }
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>属性</CardTitle>
+                <CardDescription>变更即时保存；迭代移动为显式动作。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor="detail-priority">优先级</FieldLabel>
+                    <Select
+                      value={requirement.priority}
+                      disabled={archived}
+                      onValueChange={(value) => {
+                        if (value)
+                          void run(
+                            () =>
+                              updateRequirementFields(
+                                tenantId,
+                                projectId,
+                                requirementId,
+                                { priority: value },
+                                requirement.version,
+                              ),
+                            '更新优先级未完成，请重试。',
+                          );
+                      }}
+                    >
+                      <SelectTrigger id="detail-priority" className="w-full">
+                        <SelectValue>
+                          <PriorityBadge priority={requirement.priority} />
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.keys(priorityLabels).map((value) => (
+                          <SelectItem key={value} value={value}>
+                            <PriorityBadge priority={value} />
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="detail-status">状态（推进或回退）</FieldLabel>
+                    <Select
+                      value={requirement.status}
+                      disabled={archived || actions.transitions.length === 0}
+                      onValueChange={(value) => {
+                        if (
+                          !value ||
+                          !actions.transitions.includes(
+                            value as Exclude<RequirementStatus, 'cancelled'>,
+                          )
+                        )
+                          return;
                         void run(
                           () =>
-                            updateRequirementFields(
+                            transitionRequirement(
                               tenantId,
                               projectId,
                               requirementId,
-                              { priority: value },
+                              value as Exclude<RequirementStatus, 'cancelled'>,
                               requirement.version,
+                              { idempotencyKey: crypto.randomUUID() },
                             ),
-                          '更新优先级未完成，请重试。',
+                          '状态变更未完成，请重试。',
                         );
-                    }}
-                  >
-                    <SelectTrigger id="detail-priority" className="w-full">
-                      <SelectValue>
-                        <PriorityBadge priority={requirement.priority} />
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.keys(priorityLabels).map((value) => (
-                        <SelectItem key={value} value={value}>
-                          <PriorityBadge priority={value} />
+                      }}
+                    >
+                      <SelectTrigger id="detail-status" className="w-full">
+                        <SelectValue>
+                          <StatusBadge
+                            status={requirement.status}
+                            label={requirementStatusLabels[requirement.status]}
+                          />
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={requirement.status}>
+                          <StatusBadge
+                            status={requirement.status}
+                            label={requirementStatusLabels[requirement.status]}
+                          />
                         </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="detail-status">状态（推进或回退）</FieldLabel>
-                  <Select
-                    value={requirement.status}
-                    disabled={archived || actions.transitions.length === 0}
-                    onValueChange={(value) => {
-                      if (
-                        !value ||
-                        !actions.transitions.includes(
-                          value as Exclude<RequirementStatus, 'cancelled'>,
-                        )
-                      )
-                        return;
-                      void run(
-                        () =>
-                          transitionRequirement(
-                            tenantId,
-                            projectId,
-                            requirementId,
-                            value as Exclude<RequirementStatus, 'cancelled'>,
-                            requirement.version,
-                            { idempotencyKey: crypto.randomUUID() },
-                          ),
-                        '状态变更未完成，请重试。',
-                      );
-                    }}
+                        {actions.transitions.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            <StatusBadge status={value} label={requirementStatusLabels[value]} />
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {requirement.status === 'in_progress' && !requirement.iterationId && (
+                      <p className="text-xs text-destructive">
+                        待重新排期：当前实现中但未排入迭代。
+                      </p>
+                    )}
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="detail-iteration">所属迭代</FieldLabel>
+                    <Select
+                      value={requirement.iterationId ?? 'unplanned'}
+                      disabled={
+                        archived ||
+                        requirement.status === 'done' ||
+                        requirement.status === 'cancelled'
+                      }
+                      onValueChange={(value) => {
+                        if (value === (requirement.iterationId ?? 'unplanned')) return;
+                        void run(
+                          () =>
+                            moveRequirementIteration(
+                              tenantId,
+                              projectId,
+                              requirementId,
+                              value === 'unplanned' ? null : value,
+                              requirement.version,
+                              crypto.randomUUID(),
+                            ),
+                          '迭代调整未完成，请重试。',
+                        );
+                      }}
+                    >
+                      <SelectTrigger id="detail-iteration" className="w-full">
+                        <SelectValue>
+                          {requirement.iterationId
+                            ? (openIterations.find((item) => item.id === requirement.iterationId)
+                                ?.name ?? '当前迭代')
+                            : '未规划'}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="unplanned">未规划</SelectItem>
+                        {openIterations.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      移动时未完成任务同事务跟随；终态任务保留原迭代。
+                    </p>
+                  </Field>
+                </FieldGroup>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>状态时间线</CardTitle>
+                <CardDescription>最近 20 条状态变化。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {history.isPending ? (
+                  <p
+                    role="status"
+                    aria-label="正在加载状态时间线"
+                    className="text-sm text-muted-foreground"
                   >
-                    <SelectTrigger id="detail-status" className="w-full">
-                      <SelectValue>
-                        <StatusBadge
-                          status={requirement.status}
-                          label={requirementStatusLabels[requirement.status]}
-                        />
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={requirement.status}>
-                        <StatusBadge
-                          status={requirement.status}
-                          label={requirementStatusLabels[requirement.status]}
-                        />
-                      </SelectItem>
-                      {actions.transitions.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          <StatusBadge status={value} label={requirementStatusLabels[value]} />
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {requirement.status === 'in_progress' && !requirement.iterationId && (
-                    <p className="text-xs text-destructive">待重新排期：当前实现中但未排入迭代。</p>
-                  )}
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="detail-iteration">所属迭代</FieldLabel>
-                  <Select
-                    value={requirement.iterationId ?? 'unplanned'}
-                    disabled={
-                      archived ||
-                      requirement.status === 'done' ||
-                      requirement.status === 'cancelled'
-                    }
-                    onValueChange={(value) => {
-                      if (value === (requirement.iterationId ?? 'unplanned')) return;
-                      void run(
-                        () =>
-                          moveRequirementIteration(
-                            tenantId,
-                            projectId,
-                            requirementId,
-                            value === 'unplanned' ? null : value,
-                            requirement.version,
-                            crypto.randomUUID(),
-                          ),
-                        '迭代调整未完成，请重试。',
-                      );
-                    }}
-                  >
-                    <SelectTrigger id="detail-iteration" className="w-full">
-                      <SelectValue>
-                        {requirement.iterationId
-                          ? (openIterations.find((item) => item.id === requirement.iterationId)
-                              ?.name ?? '当前迭代')
-                          : '未规划'}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="unplanned">未规划</SelectItem>
-                      {openIterations.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    移动时未完成任务同事务跟随；终态任务保留原迭代。
+                    正在加载…
                   </p>
-                </Field>
-              </FieldGroup>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>状态时间线</CardTitle>
-              <CardDescription>最近 20 条状态变化。</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {history.isPending ? (
-                <p
-                  role="status"
-                  aria-label="正在加载状态时间线"
-                  className="text-sm text-muted-foreground"
-                >
-                  正在加载…
-                </p>
-              ) : history.data?.items.length ? (
-                <ol className="flex list-none flex-col gap-3 p-0">
-                  {history.data.items.map((event) => (
-                    <li key={event.id} className="flex items-start gap-2 text-sm">
-                      <StatusIcon
-                        status={event.toStatus}
-                        className="mt-0.5 size-3.5 text-muted-foreground"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="text-muted-foreground">
-                          {event.fromStatus
-                            ? `${requirementStatusLabels[event.fromStatus] ?? event.fromStatus} → `
-                            : '创建 → '}
-                          {requirementStatusLabels[event.toStatus] ?? event.toStatus}
+                ) : history.data?.items.length ? (
+                  <ol className="flex list-none flex-col gap-3 p-0">
+                    {history.data.items.map((event) => (
+                      <li key={event.id} className="flex items-start gap-2 text-sm">
+                        <StatusIcon
+                          status={event.toStatus}
+                          className="mt-0.5 size-3.5 text-muted-foreground"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="text-muted-foreground">
+                            {event.fromStatus
+                              ? `${requirementStatusLabels[event.fromStatus] ?? event.fromStatus} → `
+                              : '创建 → '}
+                            {requirementStatusLabels[event.toStatus] ?? event.toStatus}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {event.actor.displayName} ·{' '}
+                            {new Intl.DateTimeFormat('zh-CN', {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            }).format(new Date(event.createdAt))}
+                          </span>
                         </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {event.actor.displayName} ·{' '}
-                          {new Intl.DateTimeFormat('zh-CN', {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          }).format(new Date(event.createdAt))}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-muted-foreground">暂无状态变化记录。</p>
-              )}
-            </CardContent>
-          </Card>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-sm text-muted-foreground">暂无状态变化记录。</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
-      </div>
+      </RequirementWorkspace>
       {/* 完成确认：存在未完成任务时服务端返回 CONFIRMATION_REQUIRED。 */}
       <Dialog open={completionOpen} onOpenChange={setCompletionOpen}>
         <DialogContent className="sm:max-w-md">

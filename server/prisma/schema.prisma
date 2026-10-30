@@ -345,28 +345,32 @@ model BusinessCodeCounters {
 }
 
 model Requirements {
-  id                                      String                     @id @db.Char(36)
-  code                                    String                     @db.VarChar(32)
-  tenantId                                String                     @map("tenant_id") @db.Char(36)
-  projectId                               String                     @map("project_id") @db.Char(36)
-  iterationId                             String?                    @map("iteration_id") @db.Char(36)
-  title                                   String                     @db.VarChar(200)
-  descriptionMd                           String?                    @map("description_md") @db.MediumText
-  priority                                String                     @db.VarChar(8)
-  status                                  String                     @default("draft") @db.VarChar(20)
-  assigneeId                              String?                    @map("assignee_id") @db.Char(36)
-  hasCloseSnapshot                        Boolean                    @default(false) @map("has_close_snapshot")
-  createdBy                               String                     @map("created_by") @db.Char(36)
-  version                                 Int                        @default(0) @db.UnsignedInt
-  createdAt                               DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt                               DateTime                   @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
-  tenantIdRelation                        Tenants                    @relation("requirements_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  projectIdRelation                       Projects                   @relation("requirements_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  iterationIdRelation                     Iterations?                @relation("requirements_iteration_id", fields: [iterationId], references: [id], onDelete: SetNull, onUpdate: Restrict)
-  assigneeIdRelation                      Users?                     @relation("requirements_assignee_id", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  createdByRelation                       Users                      @relation("requirements_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  requirementStatusHistoryByRequirementId RequirementStatusHistory[] @relation("requirement_status_history_requirement_id")
-  tasksByRequirementId                    Tasks[]                    @relation("tasks_requirement_id")
+  resourceVersion                         Int                          @default(0) @map("resource_version") @db.UnsignedInt
+  prdVersion                              Int                          @default(0) @map("prd_version") @db.UnsignedInt
+  resources                               RequirementResources[]
+  analysisConversations                   RequirementAiConversations[]
+  id                                      String                       @id @db.Char(36)
+  code                                    String                       @db.VarChar(32)
+  tenantId                                String                       @map("tenant_id") @db.Char(36)
+  projectId                               String                       @map("project_id") @db.Char(36)
+  iterationId                             String?                      @map("iteration_id") @db.Char(36)
+  title                                   String                       @db.VarChar(200)
+  descriptionMd                           String?                      @map("description_md") @db.MediumText
+  priority                                String                       @db.VarChar(8)
+  status                                  String                       @default("draft") @db.VarChar(20)
+  assigneeId                              String?                      @map("assignee_id") @db.Char(36)
+  hasCloseSnapshot                        Boolean                      @default(false) @map("has_close_snapshot")
+  createdBy                               String                       @map("created_by") @db.Char(36)
+  version                                 Int                          @default(0) @db.UnsignedInt
+  createdAt                               DateTime                     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt                               DateTime                     @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  tenantIdRelation                        Tenants                      @relation("requirements_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectIdRelation                       Projects                     @relation("requirements_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  iterationIdRelation                     Iterations?                  @relation("requirements_iteration_id", fields: [iterationId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  assigneeIdRelation                      Users?                       @relation("requirements_assignee_id", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByRelation                       Users                        @relation("requirements_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requirementStatusHistoryByRequirementId RequirementStatusHistory[]   @relation("requirement_status_history_requirement_id")
+  tasksByRequirementId                    Tasks[]                      @relation("tasks_requirement_id")
 
   @@unique([tenantId, code], map: "uq_requirements_tenant_code")
   @@index([tenantId, projectId, status], map: "idx_req_project_status")
@@ -618,6 +622,8 @@ model TimeEntryDailyTotals {
 }
 
 model Attachments {
+  purpose                            String                 @default("general") @db.VarChar(32)
+  intendedRequirementId              String?                @map("intended_requirement_id") @db.Char(36)
   id                                 String                 @id @db.Char(36)
   tenantId                           String                 @map("tenant_id") @db.Char(36)
   projectId                          String                 @map("project_id") @db.Char(36)
@@ -911,4 +917,91 @@ model IdempotencyKeys {
   @@unique([tenantId, userId, scope, key], map: "uk_idem")
   @@index([expiresAt], map: "idx_idem_expires")
   @@map("idempotency_keys")
+}
+
+model RequirementResources {
+  id              String       @id @db.Char(36)
+  tenantId        String       @map("tenant_id") @db.Char(36)
+  projectId       String       @map("project_id") @db.Char(36)
+  requirementId   String       @map("requirement_id") @db.Char(36)
+  category        String       @db.VarChar(16)
+  nodeType        String       @map("node_type") @db.VarChar(16)
+  parentId        String?      @map("parent_id") @db.Char(36)
+  name            String       @db.VarChar(200)
+  normalizedName  String       @map("normalized_name") @db.VarChar(200)
+  sortOrder       Int          @default(0) @map("sort_order")
+  attachmentId    String?      @map("attachment_id") @db.Char(36)
+  contentRevision Int          @default(1) @map("content_revision") @db.UnsignedInt
+  version         Int          @default(1) @db.UnsignedInt
+  createdBy       String       @map("created_by") @db.Char(36)
+  updatedBy       String       @map("updated_by") @db.Char(36)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  requirement     Requirements @relation(fields: [requirementId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, projectId, requirementId, category, parentId, sortOrder, id], map: "idx_resource_tree")
+  @@index([attachmentId], map: "idx_resource_attachment")
+  @@map("requirement_resources")
+}
+
+model RequirementAiConversations {
+  id                String                  @id @db.Char(36)
+  tenantId          String                  @map("tenant_id") @db.Char(36)
+  projectId         String                  @map("project_id") @db.Char(36)
+  requirementId     String                  @map("requirement_id") @db.Char(36)
+  ownerId           String                  @map("owner_id") @db.Char(36)
+  title             String                  @db.VarChar(200)
+  version           Int                     @default(1) @db.UnsignedInt
+  nextSequence      Int                     @default(1) @map("next_sequence") @db.UnsignedInt
+  inFlightRequestId String?                 @unique(map: "uq_conversation_request") @map("in_flight_request_id") @db.Char(36)
+  createdAt         DateTime                @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime                @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt         DateTime?               @map("deleted_at") @db.DateTime(3)
+  requirement       Requirements            @relation(fields: [requirementId], references: [id], onDelete: Restrict)
+  messages          RequirementAiMessages[]
+
+  @@index([tenantId, projectId, requirementId, ownerId, deletedAt, updatedAt, id], map: "idx_conversation_list")
+  @@map("requirement_ai_conversations")
+}
+
+model RequirementAiMessages {
+  id                 String                     @id @db.Char(36)
+  conversationId     String                     @map("conversation_id") @db.Char(36)
+  tenantId           String                     @map("tenant_id") @db.Char(36)
+  projectId          String                     @map("project_id") @db.Char(36)
+  sequence           Int                        @db.UnsignedInt
+  role               String                     @db.VarChar(16)
+  contentMd          String                     @map("content_md") @db.MediumText
+  aiRequestId        String?                    @map("ai_request_id") @db.Char(36)
+  replyToId          String?                    @map("reply_to_id") @db.Char(36)
+  status             String                     @db.VarChar(16)
+  sourceManifestJson Json?                      @map("source_manifest_json")
+  contextHash        String                     @map("context_hash") @db.Char(64)
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.DateTime(3)
+  completedAt        DateTime?                  @map("completed_at") @db.DateTime(3)
+  conversation       RequirementAiConversations @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+
+  @@unique([conversationId, sequence], map: "uq_conversation_sequence")
+  @@index([aiRequestId], map: "idx_message_request")
+  @@map("requirement_ai_messages")
+}
+
+model RequirementPreviewTickets {
+  id              String    @id @db.Char(36)
+  tokenHash       String    @unique(map: "uq_preview_token") @map("token_hash") @db.Char(64)
+  tenantId        String    @map("tenant_id") @db.Char(36)
+  projectId       String    @map("project_id") @db.Char(36)
+  requirementId   String    @map("requirement_id") @db.Char(36)
+  resourceId      String    @map("resource_id") @db.Char(36)
+  contentRevision Int       @map("content_revision") @db.UnsignedInt
+  actorId         String    @map("actor_id") @db.Char(36)
+  sessionId       String    @map("session_id") @db.Char(36)
+  tokenVersion    Int       @map("token_version") @db.UnsignedInt
+  expiresAt       DateTime  @map("expires_at") @db.DateTime(3)
+  consumedAt      DateTime? @map("consumed_at") @db.DateTime(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([expiresAt], map: "idx_preview_expiry")
+  @@index([requirementId, resourceId], map: "idx_preview_resource")
+  @@map("requirement_preview_tickets")
 }

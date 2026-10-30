@@ -607,8 +607,16 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
     await held.started;
     try {
       expect((await request(f, 'POST', 'connection-tests', body, key)).statusCode).toBe(202);
-      expect((await request(f, 'POST', 'connection-tests', body)).statusCode).toBe(429);
-      expect(fake.calls).toHaveLength(1);
+      // Runtime permits two concurrent calls per tenant. Hold both before asserting the cap.
+      const second = request(f, 'POST', 'connection-tests', body);
+      while (fake.calls.length < 2) await new Promise<void>((resolve) => setTimeout(resolve, 5));
+      try {
+        expect((await request(f, 'POST', 'connection-tests', body)).statusCode).toBe(429);
+        expect(fake.calls).toHaveLength(2);
+      } finally {
+        held.release();
+        expect((await second).statusCode).toBe(200);
+      }
     } finally {
       held.release();
     }

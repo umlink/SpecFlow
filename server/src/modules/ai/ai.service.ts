@@ -17,12 +17,7 @@ import type { ProviderCall, ProviderResult } from '../../infrastructure/ai/ai-pr
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { AiSettingsService } from './ai-settings.service.js';
-import {
-  builtInTemplates,
-  modelInput,
-  readOnlyConstraints,
-  templateVariables,
-} from './templates.js';
+import { builtInTemplates, modelInput, constraintsFor, templateVariables } from './templates.js';
 import type { AiFeature } from './templates.js';
 import type { connectionTestSchema } from './dto/ai.dto.js';
 
@@ -45,6 +40,7 @@ export type AiGenerateOptions<T> = {
   sourceVersion?: number;
   usesTimeAggregation?: boolean;
   validateSource?: (tx: Prisma.TransactionClient) => Promise<void>;
+  prepare?: (tx: Prisma.TransactionClient, requestId: string) => Promise<void>;
   commit?: (
     tx: Prisma.TransactionClient,
     result: T,
@@ -65,6 +61,10 @@ export class AiService {
   private active = 0;
   private readonly activeTenants = new Map<string, number>();
   private recovering = false;
+  private readonly cancellations = new Map<string, AbortController>();
+  abortRequest(id: string) {
+    this.cancellations.get(id)?.abort();
+  }
   constructor(
     private readonly db: PrismaService,
     private readonly access: AccessService,
@@ -292,11 +292,21 @@ export class AiService {
       throw new BusinessError(400, 'AI_INPUT_NOT_ALLOWED');
     const params = z.record(z.string(), z.json()).parse(options.params);
     const permittedParams =
-      options.feature === 'breakdown'
-        ? ['projectId', 'sourceRequirementId', 'sourceVersion', 'confirmCompletedRequirement']
-        : options.feature === 'weekly_report'
-          ? ['projectId', 'periodStart', 'periodEnd']
-          : ['projectId', 'riskType', 'subjectId', 'dataAsOf'];
+      options.feature === 'requirement_analysis'
+        ? [
+            'projectId',
+            'sourceRequirementId',
+            'sourceVersion',
+            'conversationId',
+            'questionHash',
+            'contextHash',
+            'conversationVersion',
+          ]
+        : options.feature === 'breakdown'
+          ? ['projectId', 'sourceRequirementId', 'sourceVersion', 'confirmCompletedRequirement']
+          : options.feature === 'weekly_report'
+            ? ['projectId', 'periodStart', 'periodEnd']
+            : ['projectId', 'riskType', 'subjectId', 'dataAsOf'];
     if (Object.keys(params).some((key) => !permittedParams.includes(key)))
       throw new BusinessError(400, 'AI_INPUT_NOT_ALLOWED');
     const normalizedParams = {
@@ -307,6 +317,7 @@ export class AiService {
     };
     const paramsHash = requestHash(normalizedParams);
     let release: (() => void) | undefined;
+    let activeRequestId: string | undefined;
     try {
       let prepared: Prepared | AiRequestView;
       try {
@@ -337,7 +348,7 @@ export class AiService {
             });
             if (!provider) throw new BusinessError(409, 'AI_PROVIDER_DISABLED');
             const limit = this.runtime.modelLimit(provider.baseUrl, feature.model);
-            const system = readOnlyConstraints + '\n' + options.outputInstructions;
+            const system = constraintsFor(options.feature) + '\n' + options.outputInstructions;
             const input = modelInput(
               options.feature,
               feature.promptTemplate ?? builtInTemplates[options.feature],
@@ -385,6 +396,7 @@ export class AiService {
                 startedAt: new Date(),
               },
             });
+            await options.prepare?.(tx, request.id);
             release = this.claim(tenantId);
             await this.monthly(tx, tenantId, requestMonth, options.feature, { callCount: 1 });
             return {
@@ -413,6 +425,8 @@ export class AiService {
         return { ...replay, replayed: true };
       }
       if (!('request' in prepared)) return { ...prepared, replayed: true };
+      activeRequestId = prepared.request.id;
+      this.cancellations.set(activeRequestId, new AbortController());
       const generated = await this.run(
         prepared,
         actor,
@@ -427,6 +441,7 @@ export class AiService {
         result: generated,
       };
     } finally {
+      if (activeRequestId) this.cancellations.delete(activeRequestId);
       release?.();
     }
   }
@@ -500,7 +515,14 @@ export class AiService {
         result = await this.provider.complete({
           ...prepared.call,
           timeoutMs: Math.min(prepared.call.timeoutMs, remaining),
-          signal: AbortSignal.timeout(Math.min(prepared.call.timeoutMs, remaining)),
+          signal: AbortSignal.any([
+            AbortSignal.timeout(Math.min(prepared.call.timeoutMs, remaining)),
+            ...(this.cancellations.get(prepared.request.id)
+              ? [this.cancellations.get(prepared.request.id)?.signal].filter(
+                  (signal): signal is AbortSignal => Boolean(signal),
+                )
+              : []),
+          ]),
         });
         let json: unknown;
         try {

@@ -1,3 +1,5 @@
+import { DeveloperTasksService } from './developer-tasks.service.js';
+import { updateMyTaskInput, completeMyTaskInput } from './developer-task.dto.js';
 import { All, Controller, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiExcludeController } from '@nestjs/swagger';
@@ -27,6 +29,7 @@ export class McpController {
     private readonly tokens: DeveloperTokensService,
     private readonly context: DeveloperContextService,
     private readonly config: ConfigService,
+    private readonly tasks: DeveloperTasksService,
   ) {}
   @All()
   @Public() // Separate organization PAT authentication below; never an anonymous business endpoint.
@@ -52,7 +55,7 @@ export class McpController {
           reply.header('WWW-Authenticate', 'Bearer realm="AIFlow MCP"');
         throw error;
       });
-    // Stateless read-only transport does not expose a persistent SSE channel or session deletion.
+    // Stateless transport does not expose a persistent SSE channel or session deletion.
     if (request.method !== 'POST') {
       return reply
         .code(405)
@@ -96,6 +99,56 @@ export class McpController {
         };
       }
     };
+    const writeResult = async (action: () => Promise<unknown>) => {
+      try {
+        const data = z.json().parse({
+          dataAsOf: new Date().toISOString(),
+          data: await runHeavyQuery(actor.tenantId ?? '', action),
+        });
+        // The write service authorizes under locks through COMMIT. Do not turn a committed
+        // result into a new authorization failure by checking again outside its transaction.
+        return { content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
+      } catch (error: unknown) {
+        const detail =
+          error instanceof BusinessError
+            ? error.getResponse()
+            : {
+                code: 'DEPENDENCY_UNAVAILABLE',
+                detail:
+                  'Task write result is unknown. Read current state and retry only with the original idempotency key.',
+              };
+        return {
+          isError: true,
+          content: [{ type: 'text' as const, text: JSON.stringify(detail) }],
+        };
+      }
+    };
+    const writeAnnotations = {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    };
+    server.registerTool(
+      'update_my_task_state',
+      {
+        description:
+          'Explicitly update a selected task assigned to the token owner. Only todo/in_progress/blocked are allowed; blocked requires a reason. Read task and requirement versions first. Do not call on mere context reads or automatically retry a changed version. Reuse the same idempotencyKey only for the identical request.',
+        inputSchema: updateMyTaskInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.tasks.update(actor, input)),
+    );
+    server.registerTool(
+      'complete_my_task',
+      {
+        description:
+          'Mark a selected task assigned to the token owner done ONLY after showing this exact task, changes, actual checks (including failures/not-run), unverified items and sources, and receiving explicit user confirmation. A boolean confirmed field is not proof. Read current task/requirement/PRD content versions, preserve the original idempotencyKey on unknown results; changed context requires rereading and renewed confirmation. Returns current task, original appliedVersion, commentId and replayed; replay never applies a second change. Never claim failed/unrun checks passed.',
+        inputSchema: completeMyTaskInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.tasks.complete(actor, input)),
+    );
     server.registerTool(
       'get_project_context',
       {
@@ -130,7 +183,7 @@ export class McpController {
       'get_requirement_context',
       {
         description:
-          'Read requirement and PRD metadata. Supply a PRD resourceId and contentRevision explicitly to read its full Markdown.',
+          'Read requirement and PRD metadata. Supply a PRD resourceId and contentRevision explicitly to read its full Markdown. Associated tasks use taskLimit and taskCursor for pagination; a first page is not the complete set.',
         inputSchema: requirementInput,
         annotations,
       },
@@ -141,7 +194,7 @@ export class McpController {
       'get_task_context',
       {
         description:
-          'Read a task and related requirement context. No task writes are available in this release.',
+          'Read a task, requirement/PRD versions and allowed own-task actions before any explicit write.',
         inputSchema: taskInput,
         annotations,
       },

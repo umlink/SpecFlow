@@ -37,6 +37,16 @@ function safeMetadata(value: unknown): Record<string, string | number | boolean 
   if (!object.success) return {};
   const safe: Record<string, string | number | boolean | null> = {};
   for (const [key, item] of Object.entries(object.data)) {
+    // Connection IDs are trace identifiers, never token material. Only known source
+    // literals and UUIDs are projected so legacy metadata cannot expose arbitrary text.
+    if (
+      (key === 'source' && item === 'developer_assistant') ||
+      (key === 'checksSource' && item === 'client_reported') ||
+      (key === 'connectionTokenId' && z.uuid().safeParse(item).success)
+    ) {
+      safe[key] = typeof item === 'string' ? item : null;
+      continue;
+    }
     if (!allowedMetadata.has(key)) continue;
     if (
       item === null ||

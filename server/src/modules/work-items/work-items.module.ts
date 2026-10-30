@@ -22,6 +22,7 @@ import {
     CommentsModule,
   ],
   providers: [WorkItemCommandsService],
+  exports: [WorkItemCommandsService],
   controllers: [RequirementCommandsController, TaskCommandsController],
 })
 export class WorkItemsModule {}

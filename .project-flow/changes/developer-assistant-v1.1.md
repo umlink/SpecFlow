@@ -1,7 +1,7 @@
 # V11-16 编码助手接入与任务回写
 
-- 方案修订：r3，2026-10-30；r1 于 2026-10-28 按 SRC-024 归档；r2 对齐当前规则；r3 按用户授权开始首个只读切片，并按“个人令牌应该是组织级别的”调整令牌作用域。
-- 优先级：v1.1 高优先级，列入首批实施顺序；状态：首个只读切片开发中，任务回写后续实施。
+- 方案修订：r5，2026-10-30；r1 于 2026-10-28 按 SRC-024 归档；r2 对齐当前规则；r3 按用户授权开始首个只读切片，并按“个人令牌应该是组织级别的”调整令牌作用域。
+- 优先级：v1.1 高优先级，列入首批实施顺序；状态：组织令牌/只读接入已实现，本人任务回写切片已实现并通过本地/专用测试库验证；统一Skill及网页安装入口已交付；原生连接、真实对话和发布验收分开记录。
 - 历史文档核对结果保留；本次实际实现与验证单列于[开发记录](developer-assistant-implementation.md)。
 - 产品依据：[当前规格](../spec.md) B-01/B-02/B-05/B-09/B-10；范围入口：[v1.1 路线图](../scope-candidates.md)。本文件是 V11-16 的单一详细规则及增量设计来源，关联文档只保留入口和边界。
 
@@ -65,7 +65,7 @@
 
 归档项目有访问权时可显式只读查询，默认开发列表排除。完成任务不自动完成需求、关闭迭代、补记工时、创建提交/PR或合并代码。多个选中任务逐条提交和报告；部分成功时不声称全部成功，不自动回滚已经确认完成的其他任务。
 
-### 4. 验收清单（待实施后执行）
+### 4. 验收清单（实际证据见收尾记录）
 
 | 编号 | 场景与预期结果 |
 | --- | --- |
@@ -95,7 +95,7 @@
 | get_project_context | projectId→从令牌取得身份/组织并实时校验项目，返回背景、当前迭代及需求概览 | 不接受userId/tenantId覆盖令牌上下文；projectId须属于令牌组织且本人有权 |
 | list_my_tasks | projectId、可选iterationId/status/requirementId和游标→本人任务分页与分组依据 | 默认推荐规则见§2；assignee由服务端取本人 |
 | list_requirements | projectId、可选状态/关键词/iterationId/游标→有权需求摘要 | 项目范围；按需求自身当前 iterationId 筛选，不从关联任务历史归属反推 |
-| get_requirement_context | projectId、requirementId、可选 resourceId/contentRevision→完整简述、PRD 目录及未读标记、选定单份 MD 正文/来源/内容版本/SHA-256、任务摘要及需求当前迭代/版本 | 仅当前已授权项目下该需求的 PRD；无选定文件不读取 PRD 正文，选定文件读取前后重验；HTML/其他附件仅元数据 |
+| get_requirement_context | projectId、requirementId、可选 resourceId/contentRevision及taskCursor/taskLimit→完整简述、PRD 目录及未读标记、选定单份 MD 正文/来源/内容版本/SHA-256、任务摘要及需求当前迭代/版本 | 仅当前已授权项目下该需求的 PRD；无选定文件不读取 PRD 正文，选定文件读取前后重验；HTML/其他附件仅元数据 |
 | get_task_context | projectId、taskId→完整任务及关联需求/各自当前迭代/版本/允许动作、PRD 目录及未读提示 | 可按权限读关联任务，写入资格另验本人负责人 |
 | update_my_task_state | projectId、taskId、expectedVersion、requirementVersion（有需求时）、to、blockedReason、幂等键→任务最新状态 | to限todo/in_progress/blocked；不提供通用Patch |
 | complete_my_task | projectId、taskId、expectedVersion、requirementVersion（有需求时）、本次采用的 PRD 来源及内容版本（如有）、摘要、实际检查结果、可选提交/PR链接、幂等键→完成任务及记录引用 | 单任务完成；不接收任意state/assigneeId或绕过确认的自动完成指令 |
@@ -116,7 +116,7 @@ tenant_settings仅增加独立“允许编码助手接入”设置，默认false
 
 ### 3. 关联文档与来源
 
-[架构](../architecture.md)、[API](../api-contracts.md)、[数据模型](../data-model.md)、[设计](../design.md)、[状态审查](../state-review.md)只追加v1.1规划入口，不把未来端点、表或页面纳入v1已交付内容；[进度](../progress.json)分别记录历史文档归档、当前只读实现及后续回写/宿主验收。
+[架构](../architecture.md)、[API](../api-contracts.md)、[数据模型](../data-model.md)、[设计](../design.md)、[状态审查](../state-review.md)只追加v1.1规划入口，不把未来端点、表或页面纳入v1已交付内容；[进度](../progress.json)分别记录历史文档归档、当前读写实现及后续Skill/宿主验收。
 
 官方接入资料在方案讨论阶段核对（2026-10-28），用于说明接入方向，未验证当前客户端连通：[Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)、[Claude Code MCP](https://code.claude.com/docs/en/mcp)、[Skill与MCP职责](https://developers.openai.com/plugins/concepts/skills)、[MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)。实施时按真实客户端及锁定SDK版本重新验证，不因文档最新主版本自动升级本项目。
 
@@ -124,8 +124,8 @@ tenant_settings仅增加独立“允许编码助手接入”设置，默认false
 
 1. 文档归档：同步路线图/来源/关联入口，核对需求与状态边界、链接及进度摘要；本轮完成。
 2. 组织开关、组织级个人令牌、薄MCP入口和五个只读工具已实现并有本地/测试库验证；三个真实客户端仍待单独验收。
-3. 加入本人状态变更、对话确认后的完成工具、评论/审计及版本/幂等保护；交付统一Skill和安装指引；尚未实施。
-4. 按V11-16-AC-01～12验证权限/竞态/失败路径及三客户端，记录实际版本和结果后再进入发布；尚未实施。
+3. 本人状态变更/完成工具、原子评论/审计与版本/幂等已实现并通过专项验证；统一Skill已在后续收尾交付，实际范围见[回写记录](developer-assistant-writeback.md)及[收尾记录](developer-assistant-completion.md)。
+4. 按V11-16-AC-01～12验证权限/竞态/失败路径及三客户端，记录实际版本和结果后再进入发布；本地回写专项已验证，原生连接检查已另行执行，真实模型对话确认及App图形界面验收仍单列。
 
 前置依赖为正常身份认证、组织/项目资格、需求/任务/迭代持久化、评论/审计及幂等。不因已存在框架或原型跳过这些能力；排期与具体工程任务留给后续开发节奏，本轮不创建占位代码或固定日期。
 
@@ -144,3 +144,11 @@ r1 归档时仅执行文档静态核对：七工具及十二条未来验收、�
 ### r3 组织级令牌与首个切片（2026-10-30）
 
 令牌不存 project_id；撤销/过期/改密对该令牌在整个组织内生效，仓库绑定不赋予项目资格。首个切片实现组织开关、本人组织令牌管理与五个只读工具；不提前开放两个状态写工具。详见[技术与开发记录](developer-assistant-implementation.md)。
+
+### r4 本人任务回写（2026-10-30）
+
+按用户“继续”开始回写切片，详见[开发与验证记录](developer-assistant-writeback.md)。实际输入补充sources、idempotencyKey，完成附summary/checks/unverified/links/clientName。检查与客户端名称均标自报。重放返回当前task、原appliedVersion、commentId和replayed，不重复操作；来源版本只在新提交时校验，已提交请求重放仍重验当前资格/本人负责人。未增加confirmed字段或网页审批。统一Skill及三个宿主验收仍未完成。
+
+## r5 完整开发交付（2026-10-30）
+
+用户要求将功能开发完毕，已补齐三个客户端共用的Skill、网页配置/下载/安装入口及需求关联任务分页，保留读写切片记录。原生客户端隔离配置下已验证连接及Codex引擎的Skill发现/真实HTTP读写；不以此证明模型遵循人类确认流程或生产验收。最新范围、十二条AC矩阵及实际检查统一见[收尾交付记录](developer-assistant-completion.md)。

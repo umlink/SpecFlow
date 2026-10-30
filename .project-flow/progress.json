@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "mode": "autonomous",
-  "modeReason": "2026-10-30 用户授权开发V11-16，明确个人令牌为组织级；首个只读切片已实现，后续任务回写/宿主验收单列。",
+  "modeReason": "2026-10-30 用户要求V11-16开发完毕；组织令牌、七工具、统一Skill与网页配置/下载均已实现，真实对话和目标发布验收单列。",
   "phase": "build",
   "status": "in_progress",
   "revisions": {
@@ -17,7 +17,7 @@
       "inputs": {
         "spec": {
           "revision": 15,
-          "sha256": "37b94c939b93b82511dd1c58e5872553878b3d9bfd1d0a87a9d9e7fd9011fcb9"
+          "sha256": "82b75414e1042f11b68cf0bc8a3a6a5d4fec166bbf286a1753a30bf0097fed2b"
         }
       },
       "evidence": [
@@ -52,7 +52,7 @@
       "inputs": {
         "spec": {
           "revision": 15,
-          "sha256": "37b94c939b93b82511dd1c58e5872553878b3d9bfd1d0a87a9d9e7fd9011fcb9"
+          "sha256": "82b75414e1042f11b68cf0bc8a3a6a5d4fec166bbf286a1753a30bf0097fed2b"
         }
       },
       "evidence": [
@@ -70,7 +70,7 @@
       "outputs": {
         "design.md": {
           "revision": 7,
-          "sha256": "be65d2e47cf97fa7bc68ef0a3f63df83282ca3921a372d8b0ab7a1553ed5d701"
+          "sha256": "822b30ebac228cf3c27e29d5027cc1c8b5002004e4dbb50964d05e5d55729088"
         }
       },
       "historicalEvidence": [
@@ -85,11 +85,11 @@
       "inputs": {
         "spec": {
           "revision": 15,
-          "sha256": "37b94c939b93b82511dd1c58e5872553878b3d9bfd1d0a87a9d9e7fd9011fcb9"
+          "sha256": "82b75414e1042f11b68cf0bc8a3a6a5d4fec166bbf286a1753a30bf0097fed2b"
         },
         "design": {
           "revision": 7,
-          "sha256": "be65d2e47cf97fa7bc68ef0a3f63df83282ca3921a372d8b0ab7a1553ed5d701"
+          "sha256": "822b30ebac228cf3c27e29d5027cc1c8b5002004e4dbb50964d05e5d55729088"
         },
         "dataModel": {
           "revision": 6,
@@ -122,11 +122,11 @@
       "outputs": {
         "architecture.md": {
           "revision": 6,
-          "sha256": "bd8661e76ee9104ead50759899f592e1ef9cb410cdac859e172372356de17257"
+          "sha256": "1fb6e99a10a03eb93107910bb73bf9ac7aea9ccd541de29ccffde0a7c6700229"
         },
         "api-contracts.md": {
           "revision": 7,
-          "sha256": "2293475fc96010dfbfa9d8a0938dc1d28bfb05dfdb9d722ba56a970cb545931d"
+          "sha256": "923bafd66d65a2d1121ff906d0a8a89bd07f39615cc81ee1405a8870b5a65010"
         },
         "data-model.md": {
           "revision": 6,
@@ -148,13 +148,13 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "sha256": "37b94c939b93b82511dd1c58e5872553878b3d9bfd1d0a87a9d9e7fd9011fcb9"
+          "sha256": "82b75414e1042f11b68cf0bc8a3a6a5d4fec166bbf286a1753a30bf0097fed2b"
         },
         "apiContracts": {
-          "sha256": "2293475fc96010dfbfa9d8a0938dc1d28bfb05dfdb9d722ba56a970cb545931d"
+          "sha256": "923bafd66d65a2d1121ff906d0a8a89bd07f39615cc81ee1405a8870b5a65010"
         },
         "architecture": {
-          "sha256": "bd8661e76ee9104ead50759899f592e1ef9cb410cdac859e172372356de17257"
+          "sha256": "1fb6e99a10a03eb93107910bb73bf9ac7aea9ccd541de29ccffde0a7c6700229"
         },
         "dataModel": {
           "sha256": "12b0af1a71789845e4ec51f852c239b7a0d16438815e8867a18d086181b8646c"
@@ -1015,8 +1015,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "继续V11-16：本人任务状态与确认后完成回写、统一Skill及三个宿主验收；只读切片已实现，非测试环境迁移须单独应用。",
-  "updatedAt": "2026-10-30T12:20:47.478260Z",
+  "nextAction": "V11-16开发已完成：进行真实宿主对话确认、App图形界面及目标环境发布验收；非测试环境令牌迁移按部署流程单独应用。",
+  "updatedAt": "2026-10-30T13:23:19.481215Z",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1111,19 +1111,21 @@
     "source": "SRC-024",
     "priority": "high within v1.1",
     "status": "documented",
-    "implementationStatus": "partially_implemented",
-    "schedulingStatus": "first_readonly_slice_authorized",
+    "implementationStatus": "implemented_pending_acceptance",
+    "schedulingStatus": "development_complete",
     "change": "changes/developer-assistant-v1.1.md",
-    "evidence": "evidence/developer-assistant-implementation-validation.json",
+    "evidence": "evidence/developer-assistant-completion-validation.json",
     "runtimeVerified": false,
     "v1LogicalTableCount": 35,
     "baselineTableCountScope": "Original v1 plan baseline only; current schema count is in backendImplementation.",
-    "revision": 3,
+    "revision": 5,
     "historicalEvidence": [
       "evidence/developer-assistant-v1.1-validation.json",
-      "evidence/developer-assistant-r2-validation.json"
+      "evidence/developer-assistant-r2-validation.json",
+      "evidence/developer-assistant-implementation-validation.json",
+      "evidence/developer-assistant-writeback-validation.json"
     ],
-    "ruleAlignment": "r3按新用户决定改为组织令牌，首个只读切片已实现；旧r1/r2检查保留历史范围。",
+    "ruleAlignment": "r5补齐统一Skill、三个客户端配置/下载与关联任务分页；原生连接已验证，真实模型对话确认和目标发布验收仍单列。",
     "amendmentSource": "SRC-028"
   },
   "performanceBoundaries": {
@@ -1193,7 +1195,8 @@
       "changes/delivery-status-sync.md",
       "changes/requirement-resources-ai-analysis.md",
       "changes/requirement-breakdown-context.md",
-      "changes/developer-assistant-implementation.md"
+      "changes/developer-assistant-implementation.md",
+      "changes/developer-assistant-completion.md"
     ],
     "realQiniuVerifiedScope": "Full backend acceptance pending; generic attachment upload/display has real Qiniu evidence in markdown-editor-upgrade.md and attachment-media-preview.md, new requirement resources remain separate."
   },
@@ -1232,7 +1235,8 @@
       "comprehensive-incremental-breakdown",
       "workbench-my-time-and-overview-redesign",
       "organization-developer-access-setting",
-      "organization-personal-token-management"
+      "organization-personal-token-management",
+      "developer-client-setup-and-unified-skill"
     ],
     "routeEntry": "../web/src/app/router.tsx",
     "validation": "changes/delivery-status-sync.md",
@@ -1243,7 +1247,7 @@
       "top notification recent-items popover deferred under current sidebar-only layout",
       "scope-specific real model/private storage/HTTPS preview evidence",
       "cross-browser, production load and deployment acceptance",
-      "V11-16 confirmed task writeback, unified Skill and real host acceptance"
+      "V11-16 real host conversation / App UI / target deployment acceptance"
     ],
     "initialBrowserValidation": {
       "mockBrowserTestsPassed": 7,
@@ -1397,7 +1401,14 @@
     "source": "changes/delivery-status-sync.md",
     "codeBaseline": "bd0c90e",
     "reviewedAt": "2026-10-30T09:54:21.172Z",
-    "reviewScope": "Source and document alignment only; no new runtime acceptance"
+    "reviewScope": "Source and document alignment only; no new runtime acceptance",
+    "latestIncrement": {
+      "source": "changes/developer-assistant-completion.md",
+      "reviewedAt": "2026-10-30T13:23:19.481215Z",
+      "baseCommit": "8ed4614",
+      "workingTreeUncommitted": true,
+      "scope": "V11-16 implementation, dedicated test database, native client smoke and Mock browser; no deployment or model conversation acceptance"
+    }
   },
   "roadmapProgress": {
     "V11-14": {
@@ -1408,9 +1419,11 @@
       "scope": "图片缩略图/放大与 PDF 预览主体已有实现。"
     },
     "V11-16": {
-      "status": "partially_implemented",
+      "status": "implemented_pending_acceptance",
       "source": "changes/developer-assistant-v1.1.md",
-      "implementationSource": "changes/developer-assistant-implementation.md"
+      "implementationSource": "changes/developer-assistant-implementation.md",
+      "writebackSource": "changes/developer-assistant-writeback.md",
+      "completionSource": "changes/developer-assistant-completion.md"
     }
   },
   "documentationAlignment": {
@@ -1459,15 +1472,26 @@
     ]
   },
   "developerAssistant": {
-    "status": "readonly_implemented",
+    "status": "implemented_pending_acceptance",
     "phase": "verify",
-    "scope": "organization personal tokens and five read-only MCP tools",
-    "source": "changes/developer-assistant-implementation.md",
+    "scope": "organization personal tokens, five read tools and two own-task write tools",
+    "source": "changes/developer-assistant-completion.md",
     "runtimeVerified": false,
     "fullFeatureComplete": false,
     "readonlyRuntimeVerified": true,
     "threeClientsVerified": false,
-    "checks": {
+    "pending": [
+      "real model conversation confirmation / ambiguous reply / context conflict workflow in each host",
+      "Codex App graphical interface and Claude Code Skill runtime acceptance",
+      "target non-test database migration and HTTPS deployment",
+      "production multiple replicas, recovery and capacity acceptance"
+    ],
+    "readonlySource": "changes/developer-assistant-implementation.md",
+    "writebackImplemented": true,
+    "writebackRuntimeVerified": true,
+    "skillImplemented": true,
+    "evidence": "evidence/developer-assistant-completion-validation.json",
+    "readonlyChecks": {
       "serverUnitPassed": 54,
       "mysqlInitialCombinedPassed": 19,
       "mysqlFinalFocusedPassed": 10,
@@ -1479,12 +1503,88 @@
         1024
       ]
     },
-    "pending": [
-      "confirmed task write tools and atomic completion records",
-      "unified development Skill",
-      "Codex App/CLI and Claude Code real host acceptance",
-      "target non-test database migration",
-      "production concurrency and capacity"
-    ]
+    "writebackChecks": {
+      "serverUnitPassed": 58,
+      "mysqlRelatedRegression": {
+        "files": 5,
+        "passed": 53
+      },
+      "mysqlFinalFocusedPassed": 14,
+      "runsAreIndependent": true,
+      "serverLint": true,
+      "serverTypecheck": true,
+      "serverFormat": true,
+      "serverBuildAndOpenapi": true,
+      "webLint": true,
+      "webTypecheck": true,
+      "webBuild": true,
+      "webApiCheck": true,
+      "mockTokenLifecyclePassed": 3,
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ],
+      "webGlobalFormat": "existing e2e/support/api-fixture.ts remains unformatted"
+    },
+    "developmentComplete": true,
+    "clientSetupImplemented": true,
+    "writebackSource": "changes/developer-assistant-writeback.md",
+    "nativeConnectionVerified": true,
+    "nativeHostChecks": {
+      "scope": "Isolated native client configuration, discovery and direct MCP calls; no LLM or human-confirmation acceptance",
+      "checkedAt": "2026-10-30T13:19:16.289Z",
+      "codexVersion": "codex-cli 0.165.0-alpha.1.2",
+      "claudeVersion": "2.1.238 (Claude Code)",
+      "codex": {
+        "configurationParsed": true,
+        "skillDiscovered": true,
+        "tools": [
+          "complete_my_task",
+          "get_project_context",
+          "get_requirement_context",
+          "get_task_context",
+          "list_my_tasks",
+          "list_requirements",
+          "update_my_task_state"
+        ],
+        "realHttpRead": true,
+        "directWriteAndReplay": true,
+        "appServerEngine": true,
+        "appUiVerified": false,
+        "humanConfirmationVerified": false
+      },
+      "claude": {
+        "environmentHeaderResolved": true,
+        "realHttpConnected": true,
+        "skillFileInstalled": true,
+        "skillDiscoveryVerified": false,
+        "humanConfirmationVerified": false
+      }
+    },
+    "completionChecks": {
+      "serverUnitPassed": 58,
+      "mysqlReadonlyAndWritebackPassed": 25,
+      "mysqlNativeHostSmokePassed": 2,
+      "mockBrowserPassed": 4,
+      "mockBrowserScope": "3 viewport config/download/token lifecycle checks and 1 synthetic visibility/reload refresh check",
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ],
+      "skillStructureValidated": true,
+      "serverLint": true,
+      "serverTypecheck": true,
+      "serverFormat": true,
+      "serverBuildAndOpenapi": true,
+      "webLint": true,
+      "webTypecheck": true,
+      "webBuild": true,
+      "webApiCheck": true,
+      "touchedWebFormat": true,
+      "webGlobalFormat": "existing e2e/support/api-fixture.ts remains unformatted",
+      "runsAreIndependent": true
+    }
   }
 }

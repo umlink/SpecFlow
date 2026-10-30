@@ -305,3 +305,7 @@ r3 结构文档的历史核对见 [结构优化验证](evidence/data-model-refin
 拆解新增授权资料读取和parse5静态HTML语义提取，资料读取在事务外；只保存选择与摘要快照元数据。确认事务先保护项目写入，重验任务集合/所选资料并原子创建；不把模型或云读取放入事务。见 [变更](changes/requirement-breakdown-context.md)。
 
 2026-10-30 首个切片在既有Nest/Fastify内接入官方SDK 2.x无会话Streamable HTTP（JSON响应），组织令牌与浏览器JWT分离认证，复用AccessService及现有需求/任务/资料读取服务。仅五个只读工具开放；实际范围见[开发记录](changes/developer-assistant-implementation.md)，不表示后续任务回写或三宿主验收完成。
+
+2026-10-30 回写切片复用WorkItemCommandsService的任务锁与事务内状态方法、CommentsService的事务内创建方法；开发助手用例统一授权、限定当前负责人、校验任务/需求/PRD版本并包裹幂等。状态/评论/通知/审计一起提交，事务不下载文件、不执行客户端检查命令。回写响应以事务提交为准，不在提交后将成功改报为新授权失败；读取响应仍执行返回前再验权。见[回写记录](changes/developer-assistant-writeback.md)。
+
+V11-16统一Skill采用单个静态文件随Web public资源发布，三个客户端安装同一正文；无新增执行服务、AI供应商调用或独立状态存储。关联任务分页复用既有任务查询/绑定游标。原生宿主测试仅使用专用测试库和临时配置，不修改用户设置；详见[收尾记录](changes/developer-assistant-completion.md)。

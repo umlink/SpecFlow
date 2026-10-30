@@ -28,6 +28,8 @@ export const requirementInput = projectInput
     requirementId: z.uuid(),
     resourceId: z.uuid().optional(),
     contentRevision: z.number().int().positive().optional(),
+    taskLimit: z.number().int().min(1).max(100).optional(),
+    taskCursor: z.string().max(2048).optional(),
   })
   .refine(
     (v) => Boolean(v.resourceId) === (v.contentRevision !== undefined),
@@ -77,7 +79,13 @@ export class DeveloperContextService {
       input.projectId,
       requirementQuery.parse({ limit: 10 }),
     );
-    return { tenantId, userId: actor.userId, ...context, requirements, readOnly: true };
+    return {
+      tenantId,
+      userId: actor.userId,
+      ...context,
+      requirements,
+      readOnly: context.project.status !== 'active',
+    };
   }
   async myTasks(actor: Actor, input: z.infer<typeof myTasksInput>) {
     const tenantId = this.tenant(actor);
@@ -173,7 +181,7 @@ export class DeveloperContextService {
             hasMore && last ? encodeCursor({ at: last.updatedAt, id: last.id }, binding) : null,
         },
         groupBy: 'iterationId',
-        readOnly: true,
+        readOnly: scope.project.status !== 'active',
       };
     });
   }
@@ -206,10 +214,10 @@ export class DeveloperContextService {
       input.projectId,
       input.requirementId,
     );
-    const [directory, prototypes] = await Promise.all([
-      this.resources.list(actor, scope, 'prd'),
-      this.resources.list(actor, scope, 'prototype'),
-    ]);
+    // Each list opens its own transaction. Serialize these reads so a bounded
+    // connection pool is not raced against the transaction admission budget.
+    const directory = await this.resources.list(actor, scope, 'prd');
+    const prototypes = await this.resources.list(actor, scope, 'prototype');
     let document = null;
     if (input.resourceId) {
       const read = await this.resources.text(actor, scope, input.resourceId, 'prd', signal);
@@ -221,7 +229,11 @@ export class DeveloperContextService {
       actor,
       tenantId,
       input.projectId,
-      taskQuery.parse({ requirementId: input.requirementId, limit: 20 }),
+      taskQuery.parse({
+        requirementId: input.requirementId,
+        limit: input.taskLimit ?? 20,
+        ...(input.taskCursor ? { cursor: input.taskCursor } : {}),
+      }),
     );
     // Content reads may wait for cloud I/O: authorize once more before returning their result.
     await this.access.project(actor, tenantId, input.projectId);
@@ -248,12 +260,25 @@ export class DeveloperContextService {
           signal,
         )
       : null;
+    const scope = await this.access.project(actor, this.tenant(actor), input.projectId);
+    const parent = requirement?.requirement;
+    const carried = Boolean(
+      parent &&
+      ['done', 'cancelled'].includes(parent.status) &&
+      parent.iterationId &&
+      !task.iterationId,
+    );
+    const writable =
+      scope.project.status === 'active' &&
+      task.assignee?.id === actor.userId &&
+      ['todo', 'in_progress', 'blocked'].includes(task.status) &&
+      !carried;
     return {
       task,
       requirement,
       iteration: await this.iteration(actor, input.projectId, task.iterationId),
-      availableActions: [],
-      readOnly: true,
+      availableActions: writable ? ['update_my_task_state', 'complete_my_task'] : [],
+      readOnly: !writable,
     };
   }
 }

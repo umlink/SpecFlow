@@ -216,9 +216,9 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 
 验证优先四类：同作用域成功与越权/归档拒绝；旧版本/非法状态/同键异参；DB持久化与并发；模型/云错误的真实HTTP映射。所有17个REQ的模块与验收映射见 architecture §8，字段长度/数量/枚举在实际 Zod schema 中实施并导出；端点覆盖与生成契约核对见接口清单；全量后端回归、性能、UI和外部真实联调分别记录，不能互相替代。
 
-## 12. v1.1编码助手接入（只读切片实施）
+## 12. v1.1编码助手接入（组织令牌与任务回写）
 
-[V11-16方案](changes/developer-assistant-v1.1.md)改用组织级个人令牌。REST增加本人组织令牌 GET/POST `T/developer-tokens`、DELETE `T/developer-tokens/:id`；组织设置增加 developerAccessEnabled（默认false）。`/api/mcp` 是独立组织令牌认证的原始JSON-RPC响应，不套REST外壳；首个切片仅注册五个只读工具，projectId由工具参数指定并实时校验资格。两个任务状态工具和原子完成记录待后续切片。实际契约由Controller/Zod生成，[开发记录](changes/developer-assistant-implementation.md)与[使用说明](../web/docs/developer-access.md)单列验证范围。没有通用Patch、删除、取消、重开、改派或迭代关闭工具；JSON-RPC id不替代业务幂等键。
+[V11-16方案](changes/developer-assistant-v1.1.md)改用组织级个人令牌。REST增加本人组织令牌 GET/POST `T/developer-tokens`、DELETE `T/developer-tokens/:id`；组织设置增加 developerAccessEnabled（默认false）。`/api/mcp` 是独立组织令牌认证的原始JSON-RPC响应，不套REST外壳；当前注册五个只读和两个本人任务写工具，projectId由工具参数指定并实时校验资格。回写复用既有状态/评论事务内入口，原子提交完成记录；输入与失败语义见[回写记录](changes/developer-assistant-writeback.md)。实际契约由Controller/Zod生成，[开发记录](changes/developer-assistant-implementation.md)与[使用说明](../web/docs/developer-access.md)单列验证范围。没有通用Patch、删除、取消、重开、改派或迭代关闭工具；JSON-RPC id不替代业务幂等键。
 
 
 ## 需求资料 API 增量
@@ -230,3 +230,5 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 generateRequirementBreakdown 增加 selectedPrds 数组（resourceId与contentRevision），省略/空即无PRD；成功响应含 assessment/questions/sources/contextHash/staticPrototypeOnly，drafts为0–8；确认body仍只收任务创建字段，仍须选1–8条。契约来源为Controller/Zod，见 [变更](changes/requirement-breakdown-context.md)。
 
 Excel 响应 MIME 为 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，Content-Disposition 使用对应 `.xlsx` 文件名；三条原 `.csv` 路由被 `.xlsx` 替换，operationId 后缀为 `Excel`。无数据库迁移。
+
+V11-16收尾补齐 `get_requirement_context` 的 `taskLimit`（1～100、默认20）与 `taskCursor`，沿既有任务列表游标绑定需求/项目，支持继续读取含其他负责人在内的关联任务；不扩大写权限，也不新增REST。见[收尾记录](changes/developer-assistant-completion.md)。

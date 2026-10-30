@@ -58,7 +58,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="po-panel" role="region" aria-labelledby={`${id}-heading`} id={id}>
+    <section className="po-panel" aria-labelledby={`${id}-heading`} id={id}>
       <header className="po-panel-heading">
         <div>
           <h2 className="po-panel-title" id={`${id}-heading`}>

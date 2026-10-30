@@ -280,68 +280,95 @@ export class CommentsService {
         },
         dto.commentResponse,
         async () => {
-          const ids = await this.validateMentions(
-            tx,
-            tenantId,
-            projectId,
-            input.bodyMd,
-            input.mentions,
-          );
-          if (!input.bodyMd.trim() && !input.attachments.mountIds.length)
-            throw new BusinessError(400, 'EMPTY_COMMENT');
-          const id = newId();
-          await tx.comments.create({
-            data: {
-              id,
-              tenantId,
-              projectId,
-              documentType: input.documentType,
-              documentId: input.documentId,
-              authorId: actor.userId,
-              bodyMd: input.bodyMd,
-            },
-          });
-          await this.attachments.syncReferences(
-            tx,
-            actor,
-            { tenantId, projectId, documentType: 'comment', documentId: id },
-            { mountIds: input.attachments.mountIds, markdown: input.bodyMd },
-          );
-          if (ids.length)
-            await tx.mentions.createMany({
-              data: ids.map((mentionedUserId) => ({
-                id: newId(),
-                tenantId,
-                commentId: id,
-                mentionedUserId,
-              })),
-            });
-          await this.notifications.emit(tx, {
-            eventId: 'comment.created.' + id,
-            tenantId,
-            projectId,
-            type: 'comment',
-            documentType: 'comment',
-            documentId: id,
-            title: source.title,
-            actorId: actor.userId,
-            recipientIds: [source.createdBy, ...(source.assigneeId ? [source.assigneeId] : [])],
-            mentionIds: ids,
-          });
-          await writeAudit(tx, {
-            tenantId,
-            actorUserId: actor.userId,
-            action: 'comment.create',
-            objectType: 'comment',
-            objectId: id,
-            metadata: { documentType: input.documentType, documentId: input.documentId },
-          });
-          return this.response(tx, tenantId, projectId, id);
+          return this.createForSource(tx, actor, tenantId, projectId, input, source);
         },
       );
     });
   }
 
+  /** Compose a real comment in an existing authorized business transaction; no nested commit. */
+  async createInTransaction(
+    tx: Tx,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    input: z.infer<typeof dto.commentCreate>,
+  ) {
+    await this.access.project(actor, tenantId, projectId, { tx, write: true });
+    const source = await this.source(tx, tenantId, projectId, input.documentType, input.documentId);
+    return this.createForSource(tx, actor, tenantId, projectId, input, source);
+  }
+
+  private async createForSource(
+    tx: Tx,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    input: z.infer<typeof dto.commentCreate>,
+    source: z.infer<typeof sourceSchema>,
+  ) {
+    const ids = await this.validateMentions(tx, tenantId, projectId, input.bodyMd, input.mentions);
+    if (!input.bodyMd.trim() && !input.attachments.mountIds.length)
+      throw new BusinessError(400, 'EMPTY_COMMENT');
+    const id = newId();
+    await tx.comments.create({
+      data: {
+        id,
+        tenantId,
+        projectId,
+        documentType: input.documentType,
+        documentId: input.documentId,
+        authorId: actor.userId,
+        bodyMd: input.bodyMd,
+      },
+    });
+    await this.attachments.syncReferences(
+      tx,
+      actor,
+      { tenantId, projectId, documentType: 'comment', documentId: id },
+      { mountIds: input.attachments.mountIds, markdown: input.bodyMd },
+    );
+    if (ids.length)
+      await tx.mentions.createMany({
+        data: ids.map((mentionedUserId) => ({
+          id: newId(),
+          tenantId,
+          commentId: id,
+          mentionedUserId,
+        })),
+      });
+    await this.notifications.emit(tx, {
+      eventId: 'comment.created.' + id,
+      tenantId,
+      projectId,
+      type: 'comment',
+      documentType: 'comment',
+      documentId: id,
+      title: source.title,
+      actorId: actor.userId,
+      recipientIds: [source.createdBy, ...(source.assigneeId ? [source.assigneeId] : [])],
+      mentionIds: ids,
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId: actor.userId,
+      action: 'comment.create',
+      objectType: 'comment',
+      objectId: id,
+      metadata: {
+        documentType: input.documentType,
+        documentId: input.documentId,
+        ...(actor.personalTokenId
+          ? {
+              source: 'developer_assistant',
+              connectionTokenId: actor.personalTokenId,
+              checksSource: 'client_reported',
+            }
+          : {}),
+      },
+    });
+    return this.response(tx, tenantId, projectId, id);
+  }
   async patch(
     actor: Actor,
     tenantId: string,

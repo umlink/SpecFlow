@@ -20,6 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, retryReadFailure } from '@/lib/api/client';
+import { DeveloperClientSetup } from './developer-client-setup';
 import {
   createDeveloperToken,
   listDeveloperTokens,
@@ -83,7 +84,6 @@ export function DeveloperAccessDialog({
       setMessage('复制失败，请手动复制。');
     }
   }
-  const configuration = `[mcp_servers.aiflow]\nurl = "${window.location.origin}/api/mcp"\nbearer_token_env_var = "AIFLOW_TOKEN"`;
   return (
     <Dialog
       open
@@ -98,7 +98,7 @@ export function DeveloperAccessDialog({
         <DialogHeader>
           <DialogTitle>编码助手接入</DialogTitle>
           <DialogDescription>
-            {tenantName} · 个人组织令牌。当前提供只读项目上下文，任务回写尚未开放。
+            {tenantName} · 个人组织令牌。可读取项目上下文、更新本人任务；完成任务须先明确确认。
           </DialogDescription>
         </DialogHeader>
         <Alert>
@@ -240,23 +240,8 @@ export function DeveloperAccessDialog({
             </div>
           </>
         )}
+        <DeveloperClientSetup copy={copy} />
         <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="developer-mcp-config">Codex App / CLI 配置</FieldLabel>
-            <Textarea id="developer-mcp-config" readOnly value={configuration} rows={4} />
-          </Field>
-          <Button
-            variant="outline"
-            onClick={() => {
-              void copy(configuration);
-            }}
-          >
-            <Copy data-icon="inline-start" />
-            复制配置
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            在启动客户端的环境中设置 AIFLOW_TOKEN；客户端配置不保存令牌值。生产地址使用 HTTPS。
-          </p>
           <Field>
             <FieldLabel htmlFor="developer-repo-binding">仓库 .aiflow.json（不含密钥）</FieldLabel>
             <Textarea
@@ -276,9 +261,8 @@ export function DeveloperAccessDialog({
             />
           </Field>
           <p className="text-xs text-muted-foreground">
-            Claude Code 使用 HTTP MCP 和 Authorization: Bearer
-            环境变量配置，详见仓库接入说明。先调用
-            get_project_context，并核对组织和项目，再按需读取任务/PRD。
+            在目标代码仓库根目录保存此绑定，并替换项目ID。绑定不授予项目权限；启动 Skill
+            后先核对组织和项目，再按需读取任务与 PRD。
           </p>
         </FieldGroup>
         {message && (

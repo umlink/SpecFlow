@@ -1,5 +1,7 @@
 import { FakeStorage } from './support/fake-storage.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { fixtureCode } from './support/business-code.js';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
 import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
@@ -77,8 +79,8 @@ afterAll(async () => {
     await other?.cleanup();
   }
 });
-describe('organization personal tokens and read-only MCP', () => {
-  it('initializes through the real Fastify transport and advertises only five read tools', async () => {
+describe('organization personal tokens and MCP', () => {
+  it('initializes through the real Fastify transport and advertises five read tools and two guarded write tools', async () => {
     const init = await rpc('initialize', {
       protocolVersion: '2025-11-25',
       capabilities: {},
@@ -100,6 +102,8 @@ describe('organization personal tokens and read-only MCP', () => {
         'get_task_context',
         'list_my_tasks',
         'list_requirements',
+        'update_my_task_state',
+        'complete_my_task',
       ].sort(),
     );
   });
@@ -183,6 +187,72 @@ describe('organization personal tokens and read-only MCP', () => {
     });
     expect(read.body).toContain('otherAttachmentsRead');
     expect(read.body).not.toContain('"isError":true');
+  });
+  it('pages every associated task, including other assignees, without widening the requirement scope', async () => {
+    const requirementId = newId(),
+      secondRequirementId = newId();
+    for (const [index, id] of [requirementId, secondRequirementId].entries())
+      await f.db.requirements.create({
+        data: {
+          id,
+          code: fixtureCode('R'),
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          title: 'Paged requirement ' + index,
+          priority: 'P2',
+          createdBy: f.leader.userId,
+        },
+      });
+    const ids = [newId(), newId(), newId()];
+    for (const id of ids)
+      await f.db.tasks.create({
+        data: {
+          id,
+          code: fixtureCode('T'),
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          requirementId,
+          title: 'Other assignee task',
+          priority: 'P2',
+          assigneeId: f.leader.userId,
+          createdBy: f.leader.userId,
+        },
+      });
+    const page = z.object({
+      data: z.object({
+        tasks: z.object({
+          items: z.array(z.object({ id: z.string() })),
+          pageInfo: z.object({ hasMore: z.boolean(), nextCursor: z.string().nullable() }),
+        }),
+      }),
+    });
+    const read = async (args: object) => {
+      const response = await call('get_requirement_context', {
+        projectId: f.projectId,
+        requirementId,
+        taskLimit: 2,
+        ...args,
+      });
+      const content = z
+        .object({ result: z.object({ content: z.array(z.object({ text: z.string() })) }) })
+        .parse(response.json<unknown>()).result.content[0]?.text;
+      if (!content) throw new Error('Missing MCP context');
+      return page.parse(JSON.parse(content)).data.tasks;
+    };
+    const first = await read({});
+    expect(first.items).toHaveLength(2);
+    expect(first.pageInfo.hasMore).toBe(true);
+    expect(first.pageInfo.nextCursor).not.toBeNull();
+    const second = await read({ taskCursor: first.pageInfo.nextCursor });
+    expect(second.items).toHaveLength(1);
+    expect(second.pageInfo.hasMore).toBe(false);
+    expect(new Set([...first.items, ...second.items].map((item) => item.id))).toEqual(new Set(ids));
+    const moved = await call('get_requirement_context', {
+      projectId: f.projectId,
+      requirementId: secondRequirementId,
+      taskCursor: first.pageInfo.nextCursor,
+    });
+    expect(moved.body).toContain('"isError":true');
   });
   it('filters only the token owner default tasks before paging and preserves active clarification work', async () => {
     const draft = newId();

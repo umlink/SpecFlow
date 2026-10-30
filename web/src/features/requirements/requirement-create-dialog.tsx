@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
@@ -27,6 +28,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
+import { uploadAttachment } from '@/features/work-items/api';
 import { projectCandidatesQuery } from '@/features/projects';
 import { createRequirement } from './api';
 import { projectIterationsQuery } from '@/features/iterations';
@@ -61,6 +63,7 @@ export function CreateRequirementDialog({
   const priority = useWatch({ control: form.control, name: 'priority' });
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const iterationId = useWatch({ control: form.control, name: 'iterationId' });
+  const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', open));
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const mutation = useMutation({
@@ -209,13 +212,13 @@ export function CreateRequirementDialog({
               </Field>
             </div>
             <Field data-invalid={Boolean(errors.descriptionMd)}>
-              <FieldLabel htmlFor="requirement-description">描述（Markdown）</FieldLabel>
-              <Textarea
-                id="requirement-description"
-                rows={6}
-                placeholder="支持 Markdown；暂不支持在描述中直接上传内嵌图片"
-                aria-invalid={Boolean(errors.descriptionMd)}
-                {...form.register('descriptionMd')}
+              <FieldLabel>描述（Markdown）</FieldLabel>
+              <MarkdownEditor
+                value={descriptionMd ?? ''}
+                onChange={(next) => form.setValue('descriptionMd', next, { shouldValidate: true })}
+                ariaLabel="需求描述"
+                placeholder="支持 Markdown，可插入表格、图片、公式与图表"
+                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
               />
               <FieldError errors={[errors.descriptionMd]} />
             </Field>

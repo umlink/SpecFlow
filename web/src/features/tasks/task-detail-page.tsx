@@ -29,6 +29,8 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { MarkdownEditor } from '@/components/business/markdown-editor';
+import { uploadAttachment } from '@/features/work-items/api';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
@@ -420,13 +422,14 @@ function TaskDetailPageBody() {
                 preview ? (
                   <MarkdownPreview source={form.descriptionMd} />
                 ) : (
-                  <Textarea
+                  <MarkdownEditor
                     value={form.descriptionMd}
-                    onChange={(event) =>
-                      setForm((previous) => ({ ...previous, descriptionMd: event.target.value }))
+                    onChange={(next) =>
+                      setForm((previous) => ({ ...previous, descriptionMd: next }))
                     }
-                    rows={10}
-                    aria-label="任务描述"
+                    ariaLabel="任务描述"
+                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                    height={320}
                   />
                 )
               ) : task.descriptionMd?.trim() ? (

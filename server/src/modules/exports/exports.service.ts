@@ -11,7 +11,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { taskExportQuery, requirementExportQuery, timeExportQuery } from './dto/exports.dto.js';
-import { csvRow, csvChunks } from './csv.js';
+import { xlsxChunks } from './xlsx.js';
 type TaskQuery = z.infer<typeof taskExportQuery>;
 type RequirementQuery = z.infer<typeof requirementExportQuery>;
 type TimeQuery = z.infer<typeof timeExportQuery>;
@@ -90,7 +90,7 @@ export class ExportsService {
             row.userId,
             row.displayName,
             row.workDate.toISOString().slice(0, 10),
-            row.hours.toFixed(2),
+            row.hours.toNumber(),
             row.note,
           ],
         }));
@@ -117,7 +117,7 @@ export class ExportsService {
             row.displayName,
             row.iterationId,
             row.requirementId,
-            row.estimate === null ? null : row.estimate.toFixed(2),
+            row.estimate === null ? null : row.estimate.toNumber(),
             row.dueDate?.toISOString().slice(0, 10) ?? null,
             row.createdAt.toISOString(),
             row.updatedAt.toISOString(),
@@ -199,12 +199,11 @@ export class ExportsService {
         return inFlight;
       };
       async function* generate() {
-        yield '\uFEFF' + csvRow(header);
         let rows = first;
         while (rows.length) {
           for (const row of rows) {
             if (stream?.destroyed) return;
-            yield csvRow(row.cells);
+            yield row.cells;
           }
           if (rows.length < q.limit) return;
           const last = rows.at(-1);
@@ -212,15 +211,18 @@ export class ExportsService {
           rows = await batch(last.id);
         }
       }
-      stream = Readable.from(csvChunks(generate()), {
-        objectMode: false,
-        highWaterMark: 16 * 1024,
-      });
+      stream = Readable.from(
+        xlsxChunks(header, generate(), () => stream?.destroyed ?? false),
+        {
+          objectMode: false,
+          highWaterMark: 16 * 1024,
+        },
+      );
       resolveReady(stream);
       try {
         await finished(stream);
       } catch {
-        /* Fastify aborts the response; never append a JSON error after CSV bytes. */
+        /* Fastify aborts the response; never append a JSON error after workbook bytes. */
       }
       // A disconnect can close the stream during an awaited DB read. Keep admission
       // until that actual query settles; no transaction waits for a slow consumer.

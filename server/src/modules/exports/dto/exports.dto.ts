@@ -6,10 +6,10 @@ import { entriesQuerySchema } from '../../timesheets/dto/timesheets.dto.js';
 const batch = { limit: z.coerce.number().int().min(1).max(100).default(100) };
 export const taskExportQuery = taskQuery
   .safeExtend(batch)
-  .refine((q) => !q.cursor, 'CSV exports do not accept list cursors');
+  .refine((q) => !q.cursor, 'Excel exports do not accept list cursors');
 export const requirementExportQuery = requirementQuery
   .safeExtend(batch)
-  .refine((q) => !q.cursor, 'CSV exports do not accept list cursors');
+  .refine((q) => !q.cursor, 'Excel exports do not accept list cursors');
 export const timeExportQuery = entriesQuerySchema
   .safeExtend(batch)
-  .refine((q) => !q.cursor, 'CSV exports do not accept list cursors');
+  .refine((q) => !q.cursor, 'Excel exports do not accept list cursors');

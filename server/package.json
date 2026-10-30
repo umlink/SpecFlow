@@ -49,6 +49,7 @@
     "argon2": "0.45.1",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
+    "exceljs": "4.4.0",
     "fastify": "5.12.7",
     "file-type": "22.2.0",
     "mdast-util-from-markdown": "2.0.2",

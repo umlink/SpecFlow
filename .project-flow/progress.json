@@ -1,23 +1,23 @@
 {
   "schemaVersion": 1,
   "mode": "autonomous",
-  "modeReason": "用户已授权需求资料、综合拆解与 UI 增量并反馈测试；本轮对齐文档后提交推送，未授权部署或新增功能。",
+  "modeReason": "2026-10-30 用户要求此前开发建议先记待办，本轮仅将全部 CSV 导出改为 Excel；未授权提交推送或部署。",
   "phase": "build",
   "status": "in_progress",
   "revisions": {
-    "spec": 14,
-    "design": 6,
+    "spec": 15,
+    "design": 7,
     "architecture": 6,
     "plan": 2,
-    "api": 6
+    "api": 7
   },
   "stages": {
     "analyze": {
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 14,
-          "sha256": "e021a640021fbd2fb19ef1704727ca018a1b972d21cff5ee7d3c7d75603dec44"
+          "revision": 15,
+          "sha256": "63b2fe5c6f65fa034ec741fa641a8481d6119ffa3a0aae0bf70ac870c9bec1f6"
         }
       },
       "evidence": [
@@ -51,8 +51,8 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 14,
-          "sha256": "e021a640021fbd2fb19ef1704727ca018a1b972d21cff5ee7d3c7d75603dec44"
+          "revision": 15,
+          "sha256": "63b2fe5c6f65fa034ec741fa641a8481d6119ffa3a0aae0bf70ac870c9bec1f6"
         }
       },
       "evidence": [
@@ -69,8 +69,8 @@
       "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
       "outputs": {
         "design.md": {
-          "revision": 6,
-          "sha256": "94287a005d9b50c54d7882c2dcf3711b847b18b9650e6fda86231dd2dfdc17f8"
+          "revision": 7,
+          "sha256": "8a3fd5510c2a861b12bd5d5904d723a5a335aa4a05b8eba69b28a41f40b0a986"
         }
       },
       "historicalEvidence": [
@@ -84,12 +84,12 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "revision": 14,
-          "sha256": "e021a640021fbd2fb19ef1704727ca018a1b972d21cff5ee7d3c7d75603dec44"
+          "revision": 15,
+          "sha256": "63b2fe5c6f65fa034ec741fa641a8481d6119ffa3a0aae0bf70ac870c9bec1f6"
         },
         "design": {
-          "revision": 6,
-          "sha256": "94287a005d9b50c54d7882c2dcf3711b847b18b9650e6fda86231dd2dfdc17f8"
+          "revision": 7,
+          "sha256": "8a3fd5510c2a861b12bd5d5904d723a5a335aa4a05b8eba69b28a41f40b0a986"
         },
         "dataModel": {
           "revision": 6,
@@ -125,8 +125,8 @@
           "sha256": "07f30eec7fdea02d1c1c78bb24370193cf2570697928a8bd00306f7a6d477982"
         },
         "api-contracts.md": {
-          "revision": 6,
-          "sha256": "f4fb7b7999ee2fa7d0fa12d1925ad5018a0ba2737f9c61448afe8c50544ecd77"
+          "revision": 7,
+          "sha256": "e35d25bca71e41a1994faf2e27d357ffec9cb0656014e9c1ef02dabcfaef76f4"
         },
         "data-model.md": {
           "revision": 6,
@@ -148,10 +148,10 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "sha256": "e021a640021fbd2fb19ef1704727ca018a1b972d21cff5ee7d3c7d75603dec44"
+          "sha256": "63b2fe5c6f65fa034ec741fa641a8481d6119ffa3a0aae0bf70ac870c9bec1f6"
         },
         "apiContracts": {
-          "sha256": "f4fb7b7999ee2fa7d0fa12d1925ad5018a0ba2737f9c61448afe8c50544ecd77"
+          "sha256": "e35d25bca71e41a1994faf2e27d357ffec9cb0656014e9c1ef02dabcfaef76f4"
         },
         "architecture": {
           "sha256": "07f30eec7fdea02d1c1c78bb24370193cf2570697928a8bd00306f7a6d477982"
@@ -188,7 +188,7 @@
         "changes/requirement-breakdown-context.md",
         "changes/project-overview-redesign.md"
       ],
-      "completionScope": "主体业务前后端及需求资料/综合拆解/UI 增量已实现；正式任务看板、CSV 筛选透传等仍未闭环，生产与容量验收独立待办。"
+      "completionScope": "主体业务前后端及需求资料/综合拆解/UI 增量已实现；正式任务看板、Excel 筛选透传等仍未闭环，生产与容量验收独立待办。"
     },
     "verify": {
       "status": "in_progress",
@@ -563,7 +563,7 @@
     },
     {
       "id": "BE-17",
-      "title": "审计读取与CSV导出",
+      "title": "审计读取与Excel导出",
       "status": "completed",
       "dependsOn": [
         "BE-04",
@@ -575,7 +575,8 @@
         "REQ-016"
       ],
       "evidence": [
-        "changes/audit-exports.md"
+        "changes/audit-exports.md",
+        "changes/excel-exports.md"
       ]
     },
     {
@@ -805,7 +806,7 @@
       "evidence": [
         "changes/frontend-timesheets.md"
       ],
-      "completionScope": "工时录入、七日投入/记录/周表、项目汇总与 CSV 入口已实现；录入参数在组织设置。初版延期与后续针对性验证分别见记录，最终视觉微调未追加验证。"
+      "completionScope": "工时录入、七日投入/记录/周表、项目汇总与 Excel 入口已实现；录入参数在组织设置。初版延期与后续针对性验证分别见记录，最终视觉微调未追加验证。"
     },
     {
       "id": "FE-RISK",
@@ -854,12 +855,13 @@
     },
     {
       "id": "FE-12",
-      "title": "审计日志与 CSV 导出入口",
+      "title": "审计日志与 Excel 导出入口",
       "status": "completed",
       "evidence": [
-        "changes/frontend-audit-exports.md"
+        "changes/frontend-audit-exports.md",
+        "changes/excel-exports.md"
       ],
-      "completionScope": "入口已实现，列表筛选条件透传仍待实现。"
+      "completionScope": "原入口已实现，Excel 格式增量与验证见新记录；列表筛选透传待办。"
     },
     {
       "id": "FE-13",
@@ -1013,8 +1015,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "按当前交付清单优先评估正式任务看板/列分页虚拟化与 CSV 筛选透传；真实需求资料云链路、模型、独立 HTTPS 预览、多副本/恢复/容量验收独立记录。",
-  "updatedAt": "2026-10-30T09:54:21.172Z",
+  "nextAction": "正式看板/列分页虚拟化、Excel 列表筛选透传、AI 提示词虚拟预览已记待办；本轮只实施 Excel 导出，外部云服务及生产验收仍单列。",
+  "updatedAt": "2026-10-30T11:50:44.719725Z",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1112,10 +1114,13 @@
     "implementationStatus": "not_started",
     "schedulingStatus": "deferred_to_development_cadence",
     "change": "changes/developer-assistant-v1.1.md",
-    "evidence": "evidence/developer-assistant-v1.1-validation.json",
+    "evidence": "evidence/developer-assistant-r2-validation.json",
     "runtimeVerified": false,
     "v1LogicalTableCount": 35,
-    "baselineTableCountScope": "Original v1 plan baseline only; current schema count is in backendImplementation."
+    "baselineTableCountScope": "Original v1 plan baseline only; current schema count is in backendImplementation.",
+    "revision": 2,
+    "historicalEvidence": "evidence/developer-assistant-v1.1-validation.json",
+    "ruleAlignment": "2026-10-30 文档对齐：需求直接迭代归属、选定 PRD 来源版本及关闭结转限制；实现未开始。"
   },
   "performanceBoundaries": {
     "source": "SRC-026",
@@ -1212,7 +1217,7 @@
       "account-password-and-recovery",
       "platform-management",
       "owner-transfer",
-      "audit-and-csv-entry-points",
+      "audit-and-excel-entry-points",
       "global-search",
       "tenant-ai-settings",
       "breakdown-and-risk-advice-entry-points",
@@ -1226,7 +1231,7 @@
     "validation": "changes/delivery-status-sync.md",
     "remaining": [
       "formal task board with paginated virtualized status columns",
-      "CSV task/requirement current-list filter propagation",
+      "Excel task/requirement current-list filter propagation",
       "AI template virtual preview UI",
       "top notification recent-items popover deferred under current sidebar-only layout",
       "scope-specific real model/private storage/HTTPS preview evidence",
@@ -1404,5 +1409,44 @@
     "codeBaseline": "bd0c90e",
     "source": "changes/delivery-status-sync.md",
     "scope": "Documentation only; no new app tests, database migrations, cloud calls or deployment."
+  },
+  "excelExports": {
+    "source": "changes/excel-exports.md",
+    "status": "implemented_with_verification_limits",
+    "scope": [
+      "tasks",
+      "requirements",
+      "time-entries"
+    ],
+    "deferred": [
+      "formal task board with paginated virtualized columns",
+      "current-list filter propagation",
+      "AI template virtual preview"
+    ],
+    "checks": {
+      "serverTypecheck": true,
+      "serverLint": true,
+      "serverBuild": true,
+      "serverUnitPassed": 54,
+      "finalWorkbookUnitPassed": 4,
+      "webTypecheck": true,
+      "webBuild": true,
+      "webApiCheck": true,
+      "webChangedLint": true,
+      "relatedWebUnitPassed": 50,
+      "mysqlFocusedExportPassed": 7,
+      "securityRegressionPassed": 10,
+      "mockBrowserPassed": 3,
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ]
+    },
+    "limits": [
+      "full integration run had two unrelated audit fixture/retention failures with existing test-database records; focused exports passed",
+      "global web lint fails on existing redundant region role in project-overview-dashboard.tsx:61",
+      "production capacity and native Excel application acceptance not performed"
+    ]
   }
 }

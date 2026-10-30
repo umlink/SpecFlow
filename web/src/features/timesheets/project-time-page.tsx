@@ -1,5 +1,5 @@
 import { TimeTaskPicker } from './time-task-picker';
-import { ExportCsvButton } from '@/features/exports/export-csv-button';
+import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { z } from 'zod';
 import { useState } from 'react';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -187,11 +187,11 @@ function ProjectTimeContent({
             区间投入与任务累计分开查看，明细按当前权限展示。
           </p>
         </div>
-        <ExportCsvButton
+        <ExportExcelButton
           tenantId={tenantId}
           projectId={projectId}
           kind="time-entries"
-          label="导出工时 CSV"
+          label="导出工时 Excel"
           range={range}
         />
       </header>

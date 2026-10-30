@@ -17,7 +17,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { paths } from '@/lib/paths';
-import { ExportCsvButton } from '@/features/exports/export-csv-button';
+import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { priorityLabels, taskStatusLabels } from '@/features/projects';
 import { projectCandidatesQuery } from '@/features/projects';
@@ -150,11 +150,11 @@ export function TaskListPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <ExportCsvButton
+          <ExportExcelButton
             tenantId={tenantId}
             projectId={projectId}
             kind="tasks"
-            label="导出任务 CSV"
+            label="导出任务 Excel"
           />
           <CreateTaskDialog
             tenantId={tenantId}

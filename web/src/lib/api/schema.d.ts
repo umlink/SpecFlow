@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 50d923a5de1e0a39e4da98d36b381023a36d306067e1ca0376d4c2bd8b817499
+// Generated from web/openapi.json; SHA-256: f8389c2de435559431546b3dbcd33e29113f731fe9a39bd5b17eef4e43d6690a
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -1636,14 +1636,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/exports/tasks.csv": {
+    "/api/tenants/{tenantId}/projects/{projectId}/exports/tasks.xlsx": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["exportTasksCsv"];
+        get: operations["exportTasksExcel"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1652,14 +1652,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/exports/requirements.csv": {
+    "/api/tenants/{tenantId}/projects/{projectId}/exports/requirements.xlsx": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["exportRequirementsCsv"];
+        get: operations["exportRequirementsExcel"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1668,14 +1668,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/exports/time-entries.csv": {
+    "/api/tenants/{tenantId}/projects/{projectId}/exports/time-entries.xlsx": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["exportTimeEntriesCsv"];
+        get: operations["exportTimeEntriesExcel"];
         put?: never;
         post?: never;
         delete?: never;
@@ -46062,7 +46062,7 @@ export interface operations {
             };
         };
     };
-    exportTasksCsv: {
+    exportTasksExcel: {
         parameters: {
             query?: {
                 limit?: number;
@@ -46087,13 +46087,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description UTF-8 CSV; limit is batch size. Live batches, maximum 5 MiB; midstream error or permission loss terminates transmission. */
+            /** @description Excel workbook; limit is batch size. Live batches, maximum 5 MiB source cells and XLSX file; errors or permission loss abort the download. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             /** @description Error envelope */
@@ -46388,7 +46388,7 @@ export interface operations {
             };
         };
     };
-    exportRequirementsCsv: {
+    exportRequirementsExcel: {
         parameters: {
             query?: {
                 limit?: number;
@@ -46410,13 +46410,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description UTF-8 CSV; limit is batch size. Live batches, maximum 5 MiB; midstream error or permission loss terminates transmission. */
+            /** @description Excel workbook; limit is batch size. Live batches, maximum 5 MiB source cells and XLSX file; errors or permission loss abort the download. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             /** @description Error envelope */
@@ -46711,7 +46711,7 @@ export interface operations {
             };
         };
     };
-    exportTimeEntriesCsv: {
+    exportTimeEntriesExcel: {
         parameters: {
             query: {
                 startDate: string;
@@ -46731,13 +46731,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description UTF-8 CSV; limit is batch size. Live batches, maximum 5 MiB; midstream error or permission loss terminates transmission. */
+            /** @description Excel workbook; limit is batch size. Live batches, maximum 5 MiB source cells and XLSX file; errors or permission loss abort the download. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             /** @description Error envelope */

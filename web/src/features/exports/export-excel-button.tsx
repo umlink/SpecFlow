@@ -6,8 +6,8 @@ import { ApiError } from '@/lib/api/client';
 import { downloadExport } from './api';
 import type { ExportKind, ExportRange } from './api';
 
-/** Exports the whole project as CSV; the server enforces who may export what. */
-export function ExportCsvButton({
+/** Exports the whole project as Excel; the server enforces who may export what. */
+export function ExportExcelButton({
   tenantId,
   projectId,
   kind,

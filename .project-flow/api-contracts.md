@@ -1,6 +1,6 @@
 # AIFlow API 实现契约
 
-- 修订：api-contracts r6；基线 spec r14 / design r6 / [architecture r6](architecture.md) / data-model r6；上版见 [r5](history/api-contracts-r5.md)。本文件说明v1行为与已落实的具体传输约定；实际接口以Controller/Zod生成的OpenAPI为准，全集静态核对见[接口清单](evidence/api-inventory.json)。接口存在不代表所有验收、浏览器或部署/真实云联调已通过。
+- 修订：api-contracts r7；基线 spec r15 / design r7 / [architecture r6](architecture.md) / data-model r6；上版见 [r6](history/api-contracts-r6.md)、[r5](history/api-contracts-r5.md)。本文件说明v1行为与已落实的具体传输约定；实际接口以Controller/Zod生成的OpenAPI为准，全集静态核对见[接口清单](evidence/api-inventory.json)。接口存在不代表所有验收、浏览器或部署/真实云联调已通过。
 - 前缀 `/api`；生产同源 HTTPS。表中 `T=/tenants/{tenantId}`，`P=T/projects/{projectId}`，`id` 均在所属资源路径下。T 必须与 access 当前作用域一致；不能凭路径切组织。
 - 业务状态与权限采用 B-01/B-05/B-09/B-10/B-11；下表缩写 PM=项目负责人或已加入项目的组织 Owner/Admin，OA=组织 Owner/Admin。组织管理权不自动给项目内容权。
 
@@ -15,7 +15,7 @@
 | 文本     | title≤200、项目/迭代名≤120、备注≤500，沿模型长度；Markdown utf8 预算由 DTO/请求限制明确，返回 FIELD_VALIDATION，不能静默截断；禁止原始 HTML/JSX 执行，图片仅稳定附件引用                                                                                                                                                                                                                   |
 | 写入版本 | 有独立version的可编辑对象，其Patch/状态/删除携带version整数≥0；DELETE使用查询参数`?version=n`。状态单独action，不接受普通Patch.status；受保护字段严格拒绝。无独立version的资格/一次令牌/附件状态动作按下方例外保护，不补造版本字段                                                                                                                                                         |
 | 幂等     | 明确使用短写/AI请求幂等的创建、状态、删除关键写带Idempotency-Key；工时Patch也带该键。具体必填header由各操作OpenAPI声明，下方例外不存秘密响应缓存。键为1～64位可见非空白ASCII且大小写敏感；scope 是≤40位固定操作码，如 task.reopen；摘要覆盖方法、含真实资源ID的规范路径、规范化Body与版本（含DELETE查询version）。纯读取不带幂等键；同键不同对象/参数409；同次操作保留键，明确新操作用新键 |
-| 成功     | 读取/命令 200；新建资源 201；删除无响应正文 204；AI 已有请求仍处理中 202。成功统一返回 `{code:0,data,message:"OK",success:true,requestId}`，业务对象放在 `data`；204、CSV/附件流和健康检查不套壳                                                                                                                                                                                              |
+| 成功     | 读取/命令 200；新建资源 201；删除无响应正文 204；AI 已有请求仍处理中 202。成功统一返回 `{code:0,data,message:"OK",success:true,requestId}`，业务对象放在 `data`；204、Excel/附件流和健康检查不套壳                                                                                                                                                                                              |
 | List     | 外壳 `data` 内为 `{items,pageInfo:{nextCursor,hasMore},total}`；游标列表默认20/最大100、显式稳定排序含唯一 id，total 为本次同过滤/同作用域的精确数量；配置/管理列表`{items,total,offset,limit}`；`/me/tenants`为本人组织选择摘要数组，附件列表为单文档引用集合`{items}`，二者不是全租户业务分页接口                                                                                            |
 | 游标     | 服务端不透明 cursor 绑定 tenant/project/过滤/排序，越界或换筛选返回400；同一数据集不重复不丢失。列表变化时重新刷新，不提供跨多个 HTTP 页的长期数据库事务快照                                                                                                                                                                                                                               |
 | 错误     | `application/json`：`{code,data:null,message,success:false,requestId,errors?,aiRequestId?}`；HTTP 状态仍为真实 4xx/5xx，不把失败包装成 200；errors 项 `{path,code,message}`。`code` 为数字业务码，不把 SQL/堆栈/原始上游错误给用户                                                                                                                                                         |
@@ -176,10 +176,10 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 | POST `T/notifications/{id}/read`、`/read-all`         | →204                                                                      | 本人；read_at 不改回空，仅当前组织，不重复触发业务通知                         |
 | GET/PUT `T/notification-preferences`                  | →类型开关 / 本人类型开关 →生效偏好                                        | 本人；个人已设优先，组织默认后改不覆盖                                         |
 | GET `T/audit-logs`                                    | 时间/action/actor筛选 →列表                                               | OA；只本组织元数据，无密码/token/Key/业务正文，不提供额外审计导出              |
-| GET `P/exports/requirements.csv`、`/tasks.csv`        | 沿对应列表筛选（limit仅为批大小、默认100/最高100，不接列表cursor） →CSV流 | 项目成员；查询/导出作用域一致；首字节前验权限，公式前缀按安全CSV策略转义       |
-| GET `P/exports/time-entries.csv`                      | 区间/成员/任务筛选（同样按批读取） →CSV流                                 | 仅 PM；普通成员直接拒绝，不因能看项目合计而获得导出明细                        |
+| GET `P/exports/requirements.xlsx`、`/tasks.xlsx`        | 沿对应列表筛选（limit仅为批大小、默认100/最高100，不接列表cursor） →Excel文件流 | 项目成员；查询/导出作用域一致；首字节前验权限，单元格字符串不解释为公式       |
+| GET `P/exports/time-entries.xlsx`                      | 区间/成员/任务筛选（同样按批读取） →Excel文件流                                 | 仅 PM；普通成员直接拒绝，不因能看项目合计而获得导出明细                        |
 
-通知未读数只统计本人的通知记录，源不可用仍可读占位，但不返回源内容；退出项目后也不能从搜索/铃铛恢复标题。导出为逐批当前数据（X-Export-Consistency: live-batched），不承诺全程不可变快照；5MiB硬上限或中途失权时中断。首次首字节后流式失败中断传输，前端不把部分 CSV 当成功；不建立后台导出队列。
+通知未读数只统计本人的通知记录，源不可用仍可读占位，但不返回源内容；退出项目后也不能从搜索/铃铛恢复标题。导出为逐批当前数据（X-Export-Consistency: live-batched），不承诺全程不可变快照；源单元格 JSON 序列化 UTF-8 累计与生成 XLSX 文件分别为 5MiB 硬上限，生成期间失权则中断。分批读取后在有界内存生成工作簿，不在事务内等待客户端；传输失败中断下载，前端不把部分 Excel 文件当成功；不建立后台导出队列。
 
 ## 9. AI 管理设置（REQ-009）
 
@@ -228,3 +228,5 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 ## AI 综合拆解增量（2026-10-30）
 
 generateRequirementBreakdown 增加 selectedPrds 数组（resourceId与contentRevision），省略/空即无PRD；成功响应含 assessment/questions/sources/contextHash/staticPrototypeOnly，drafts为0–8；确认body仍只收任务创建字段，仍须选1–8条。契约来源为Controller/Zod，见 [变更](changes/requirement-breakdown-context.md)。
+
+Excel 响应 MIME 为 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`，Content-Disposition 使用对应 `.xlsx` 文件名；三条原 `.csv` 路由被 `.xlsx` 替换，operationId 后缀为 `Excel`。无数据库迁移。

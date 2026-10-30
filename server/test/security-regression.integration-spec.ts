@@ -1,3 +1,5 @@
+import ExcelJS from 'exceljs';
+import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { JwtService } from '@nestjs/jwt';
 import { newId } from '../src/common/utils/id.js';
@@ -148,7 +150,7 @@ describe('cross-module security regression with real guards and MySQL', () => {
       });
     }
   });
-  it('keeps lists, exact counts, search and CSV scoped to tenant/project membership', async () => {
+  it('keeps lists, exact counts, search and Excel scoped to tenant/project membership', async () => {
     const first = await task(a, '=private-A-formula'),
       foreign = await task(b, 'NEVER-LEAK-B');
     const list = await a.request(a.member, 'GET', '/tasks');
@@ -163,17 +165,21 @@ describe('cross-module security regression with real guards and MySQL', () => {
     const out = await a.request(a.outsider, 'GET', '/tasks');
     expect(out.statusCode).toBe(404);
     expect(out.body).not.toContain(first.id);
-    const csv = await a.request(a.member, 'GET', '/exports/tasks.csv?limit=1');
+    const csv = await a.request(a.member, 'GET', '/exports/tasks.xlsx?limit=1');
     expect(csv.statusCode, csv.body).toBe(200);
-    expect(csv.body).toContain("'=private-A-formula");
-    expect(csv.body).not.toContain('NEVER-LEAK-B');
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.read(Readable.from([csv.rawPayload]));
+    const sheet = workbook.getWorksheet(1);
+    expect(sheet?.getCell('C2').value).toBe('=private-A-formula');
+    expect(sheet?.getCell('C2').type).toBe(ExcelJS.ValueType.String);
+    expect(JSON.stringify(sheet?.getSheetValues())).not.toContain('NEVER-LEAK-B');
     expect(csv.headers['cache-control']).toBe('private, no-store');
     const search = await call(a, a.member, `/tenants/${a.tenantId}/search?q=NEVER-LEAK-B`);
     expect(search.statusCode, search.body).toBe(200);
     expect(search.body).not.toContain(foreign.id);
-    expect((await a.request(a.outsider, 'GET', '/exports/tasks.csv')).statusCode).toBe(404);
+    expect((await a.request(a.outsider, 'GET', '/exports/tasks.xlsx')).statusCode).toBe(404);
   });
-  it('refuses member-level personal filters and time CSV while keeping project aggregates accessible', async () => {
+  it('refuses member-level personal filters and time Excel while keeping project aggregates accessible', async () => {
     const range = 'startDate=2026-01-01&endDate=2026-01-02';
     expect(
       (await a.request(a.member, 'GET', '/time-summary?' + range + '&groupBy=user')).statusCode,
@@ -183,7 +189,7 @@ describe('cross-module security regression with real guards and MySQL', () => {
         .statusCode,
     ).toBe(403);
     expect(
-      (await a.request(a.member, 'GET', '/exports/time-entries.csv?' + range)).statusCode,
+      (await a.request(a.member, 'GET', '/exports/time-entries.xlsx?' + range)).statusCode,
     ).toBe(403);
     const total = await a.request(a.member, 'GET', '/time-summary?' + range);
     expect(total.statusCode, total.body).toBe(200);

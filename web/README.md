@@ -58,6 +58,6 @@ access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认�
 
 当前通用 Markdown 编辑器为 `@uiw/react-md-editor`；PRD 与 AI 回答复用安全渲染组件。需求详情提供 MD 目录、专用 HTML 隔离预览和个人 AI 分析；AI 拆解支持手选 PRD、覆盖评估和增量草稿。工作台按需只读详情仍保留自身的简要说明展示，不等同于完整需求详情。开发规范见 [docs/development.md](docs/development.md)。
 
-工时录入/汇总及 CSV 入口已实现，录入参数在组织设置维护。最新工时与工作台布局已有针对性 Mock 浏览器/只读真实页面记录；最终 UI 微调按用户要求未追加验证，见[工时记录](../.project-flow/changes/frontend-timesheets.md)、[工作台记录](../.project-flow/changes/frontend-login-workbench.md)及[概览记录](../.project-flow/changes/project-overview-redesign.md)。
+工时录入/汇总及 Excel 入口已实现，录入参数在组织设置维护。最新工时与工作台布局已有针对性 Mock 浏览器/只读真实页面记录；最终 UI 微调按用户要求未追加验证，见[工时记录](../.project-flow/changes/frontend-timesheets.md)、[工作台记录](../.project-flow/changes/frontend-login-workbench.md)及[概览记录](../.project-flow/changes/project-overview-redesign.md)。
 
-仍需开发/收尾：正式任务看板与列虚拟化、CSV 当前列表筛选透传、AI 提示词虚拟预览。云服务与生产部署验收单列，不将 Mock 成功视作真实联调。
+仍需开发/收尾：正式任务看板与列虚拟化、Excel 当前列表筛选透传、AI 提示词虚拟预览。云服务与生产部署验收单列，不将 Mock 成功视作真实联调。

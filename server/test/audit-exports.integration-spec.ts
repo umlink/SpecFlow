@@ -15,7 +15,8 @@ import { ExportsModule } from '../src/modules/exports/exports.module.js';
 import { ExportsService } from '../src/modules/exports/exports.service.js';
 import { AuditRetentionService } from '../src/modules/audit/audit-retention.service.js';
 import { auditResponseSchema } from '../src/modules/audit/dto/audit.dto.js';
-import { csvCell, csvChunks, CSV_MAX_BYTES } from '../src/modules/exports/csv.js';
+import ExcelJS from 'exceljs';
+import { xlsxChunks, EXPORT_MAX_BYTES, XLSX_MIME } from '../src/modules/exports/xlsx.js';
 import { taskExportQuery } from '../src/modules/exports/dto/exports.dto.js';
 import type { Actor } from '../src/modules/identity/actor.js';
 import { taskList } from '../src/modules/tasks/dto/tasks.dto.js';
@@ -64,6 +65,13 @@ async function audit(tenant: string | null, action: string, extra: object = {}) 
     },
   });
   return id;
+}
+async function readSheet(data: Buffer) {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.read(Readable.from([data]));
+  const sheet = book.getWorksheet(1);
+  if (!sheet) throw new Error('Missing worksheet');
+  return sheet;
 }
 beforeAll(async () => {
   const module = await Test.createTestingModule({
@@ -232,17 +240,17 @@ afterAll(async () => {
   await db.$disconnect();
 });
 describe('audit and exports real Fastify/MySQL', () => {
-  it('declares CSV success and Problem Details errors as different media types', () => {
+  it('declares Excel success and Problem Details errors as different media types', () => {
     const document = createOpenApiDocument(app);
     for (const kind of ['tasks', 'requirements', 'time-entries']) {
       const operation =
-        document.paths['/api/tenants/{tenantId}/projects/{projectId}/exports/' + kind + '.csv']
+        document.paths['/api/tenants/{tenantId}/projects/{projectId}/exports/' + kind + '.xlsx']
           ?.get;
       const success = operation?.responses['200'],
         failure = operation?.responses['403'];
       if (!success || '$ref' in success || !failure || '$ref' in failure)
-        throw new Error('Missing concrete CSV responses');
-      expect(Object.keys(success.content ?? {})).toEqual(['text/csv']);
+        throw new Error('Missing concrete Excel responses');
+      expect(Object.keys(success.content ?? {})).toEqual([XLSX_MIME]);
       expect(Object.keys(failure.content ?? {})).toEqual(['application/json']);
       const rateLimit = operation?.responses['429'];
       if (!rateLimit || '$ref' in rateLimit) throw new Error('Missing rate limit response');
@@ -284,25 +292,30 @@ describe('audit and exports real Fastify/MySQL', () => {
       '&unplanned=true&limit=1';
     const listed = taskList.parse((await get(project + '/tasks?' + query, member)).json<unknown>());
     expect(listed.total).toBe(1);
-    const response = await get(project + '/exports/tasks.csv?' + query, member);
+    const response = await get(project + '/exports/tasks.xlsx?' + query, member);
     expect(response.statusCode, response.body).toBe(200);
-    expect(response.headers['content-type']).toContain('text/csv');
+    expect(response.headers['content-type']).toBe(XLSX_MIME);
     expect(response.headers['cache-control']).toBe('private, no-store');
-    expect(response.body).toContain(taskA);
-    expect(response.body).not.toContain(taskB);
-    expect(response.body).toContain('"\'=SUM(1,2)"');
-    expect(response.body).not.toContain('PRIVATE FULL MARKDOWN');
+    expect(response.headers['content-disposition']).toContain('tasks.xlsx');
+    const sheet = await readSheet(response.rawPayload);
+    expect(sheet.rowCount).toBe(2);
+    expect(sheet.getCell('A2').value).toBe(taskA);
+    expect(sheet.getCell('C2').value).toBe('=SUM(1,2)');
+    expect(sheet.getCell('C2').type).toBe(ExcelJS.ValueType.String);
+    expect(JSON.stringify(sheet.getSheetValues())).not.toContain('PRIVATE FULL MARKDOWN');
     const requirements = await get(
-      project + '/exports/requirements.csv?status=confirmed&unplanned=true&limit=1',
+      project + '/exports/requirements.xlsx?status=confirmed&unplanned=true&limit=1',
       member,
     );
     expect(requirements.statusCode, requirements.body).toBe(200);
-    expect(requirements.body).toContain('"\' @danger"');
+    const requirementSheet = await readSheet(requirements.rawPayload);
+    expect(requirementSheet.getCell('C2').value).toBe(' @danger');
+    expect(requirementSheet.getCell('C2').type).toBe(ExcelJS.ValueType.String);
   });
-  it('restricts time export to project managers and preserves exact decimals and quoting', async () => {
+  it('restricts time export to project managers and preserves numeric hours and text notes', async () => {
     const path =
       project +
-      '/exports/time-entries.csv?startDate=' +
+      '/exports/time-entries.xlsx?startDate=' +
       today +
       '&endDate=' +
       today +
@@ -312,8 +325,11 @@ describe('audit and exports real Fastify/MySQL', () => {
     expect((await get(path, outsider)).statusCode).toBe(404);
     const response = await get(path);
     expect(response.statusCode, response.body).toBe(200);
-    expect(response.body).toContain('"1.50"');
-    expect(response.body).toContain('"\'\t=1+1"');
+    const sheet = await readSheet(response.rawPayload);
+    expect(sheet.getCell('G2').value).toBe(1.5);
+    expect(sheet.getCell('G2').numFmt).toBe('0.00');
+    expect(sheet.getCell('H2').value).toBe('\t=1+1');
+    expect(sheet.getCell('H2').type).toBe(ExcelJS.ValueType.String);
     await db.projects.update({ where: { id: pid }, data: { status: 'archived' } });
     expect((await get(path)).statusCode).toBe(200);
     await db.projects.update({ where: { id: pid }, data: { status: 'active' } });
@@ -324,9 +340,19 @@ describe('audit and exports real Fastify/MySQL', () => {
     const stream = await app
       .get(ExportsService)
       .open(actor, tenantId, pid, { kind: 'tasks', query: taskExportQuery.parse({ limit: 1 }) });
-    await expect(runHeavyQuery(tenantId, () => Promise.resolve())).rejects.toMatchObject({
-      status: 429,
+    let release = () => {};
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
     });
+    const slots = [runHeavyQuery(tenantId, () => hold), runHeavyQuery(tenantId, () => hold)];
+    try {
+      await expect(runHeavyQuery(tenantId, () => Promise.resolve())).rejects.toMatchObject({
+        status: 429,
+      });
+    } finally {
+      release();
+      await Promise.all(slots);
+    }
     await db.projectMembers.update({
       where: { projectId_userId: { projectId: pid, userId: owner } },
       data: { status: 'removed' },
@@ -375,7 +401,7 @@ describe('audit and exports real Fastify/MySQL', () => {
     try {
       await app.listen(0, '127.0.0.1');
       const address = await app.getUrl();
-      const response = await fetch(address + '/api' + project + '/exports/tasks.csv?limit=1', {
+      const response = await fetch(address + '/api' + project + '/exports/tasks.xlsx?limit=1', {
         headers: { authorization: 'Bearer ' + tokens.get(owner) },
       });
       expect(response.status).toBe(200);
@@ -399,24 +425,21 @@ describe('audit and exports real Fastify/MySQL', () => {
       await db.tasks.deleteMany({ where: { id: { in: ids } } });
     }
   });
-  it('enforces exact byte limits through a real Node stream and handles formula/control prefixes', async () => {
-    for (const cell of ['=1', ' +1', '\ttext', '\r=1', '\0@x'])
-      expect(csvCell(cell).startsWith('"\'')).toBe(true);
-    expect(csvCell('a,"b\n')).toBe('"a,""b\n"');
-    async function* chunks() {
-      yield await Promise.resolve('header\r\n');
-      yield 'x'.repeat(CSV_MAX_BYTES);
+  it('bounds source data before sending workbook bytes', async () => {
+    async function* rows() {
+      yield await Promise.resolve(['x'.repeat(EXPORT_MAX_BYTES)]);
     }
-    const stream = Readable.from(csvChunks(chunks()), { objectMode: false });
+    const stream = Readable.from(xlsxChunks(['title'], rows()), { objectMode: false });
     let bytes = 0;
     await expect(
       (async () => {
         for await (const chunk of stream) {
-          bytes += Buffer.byteLength(Buffer.isBuffer(chunk) ? chunk : String(chunk));
+          if (!Buffer.isBuffer(chunk)) throw new Error('Expected workbook bytes');
+          bytes += chunk.length;
         }
       })(),
     ).rejects.toMatchObject({ status: 413, response: { code: 'EXPORT_TOO_LARGE' } });
-    expect(bytes).toBeLessThanOrEqual(CSV_MAX_BYTES);
+    expect(bytes).toBe(0);
   });
   it('applies 180-day retention in batches and rolls back all shared changes in the test', async () => {
     const oldIds = Array.from({ length: 1001 }, () => newId());

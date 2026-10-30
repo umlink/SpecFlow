@@ -140206,9 +140206,9 @@
         ]
       }
     },
-    "/api/tenants/{tenantId}/projects/{projectId}/exports/tasks.csv": {
+    "/api/tenants/{tenantId}/projects/{projectId}/exports/tasks.xlsx": {
       "get": {
-        "operationId": "exportTasksCsv",
+        "operationId": "exportTasksExcel",
         "parameters": [
           {
             "name": "tenantId",
@@ -140358,9 +140358,9 @@
         ],
         "responses": {
           "200": {
-            "description": "UTF-8 CSV; limit is batch size. Live batches, maximum 5 MiB; midstream error or permission loss terminates transmission.",
+            "description": "Excel workbook; limit is batch size. Live batches, maximum 5 MiB source cells and XLSX file; errors or permission loss abort the download.",
             "content": {
-              "text/csv": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -141277,9 +141277,9 @@
         ]
       }
     },
-    "/api/tenants/{tenantId}/projects/{projectId}/exports/requirements.csv": {
+    "/api/tenants/{tenantId}/projects/{projectId}/exports/requirements.xlsx": {
       "get": {
-        "operationId": "exportRequirementsCsv",
+        "operationId": "exportRequirementsExcel",
         "parameters": [
           {
             "name": "tenantId",
@@ -141403,9 +141403,9 @@
         ],
         "responses": {
           "200": {
-            "description": "UTF-8 CSV; limit is batch size. Live batches, maximum 5 MiB; midstream error or permission loss terminates transmission.",
+            "description": "Excel workbook; limit is batch size. Live batches, maximum 5 MiB source cells and XLSX file; errors or permission loss abort the download.",
             "content": {
-              "text/csv": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -142322,9 +142322,9 @@
         ]
       }
     },
-    "/api/tenants/{tenantId}/projects/{projectId}/exports/time-entries.csv": {
+    "/api/tenants/{tenantId}/projects/{projectId}/exports/time-entries.xlsx": {
       "get": {
-        "operationId": "exportTimeEntriesCsv",
+        "operationId": "exportTimeEntriesExcel",
         "parameters": [
           {
             "name": "tenantId",
@@ -142413,9 +142413,9 @@
         ],
         "responses": {
           "200": {
-            "description": "UTF-8 CSV; limit is batch size. Live batches, maximum 5 MiB; midstream error or permission loss terminates transmission.",
+            "description": "Excel workbook; limit is batch size. Live batches, maximum 5 MiB source cells and XLSX file; errors or permission loss abort the download.",
             "content": {
-              "text/csv": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
                 "schema": {
                   "type": "string",
                   "format": "binary"

@@ -12,14 +12,15 @@ import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
+import { XLSX_MIME } from './xlsx.js';
 import { ExportsService } from './exports.service.js';
 import { taskExportQuery, requirementExportQuery, timeExportQuery } from './dto/exports.dto.js';
 const uuid = new ParseUUIDPipe({ version: '7' });
-const csv = {
+const excel = {
   status: 200,
   description:
-    'UTF-8 CSV; limit is batch size. Live batches, maximum 5 MiB; midstream error or permission loss terminates transmission.',
-  content: { 'text/csv': { schema: { type: 'string' as const, format: 'binary' } } },
+    'Excel workbook; limit is batch size. Live batches, maximum 5 MiB source cells and XLSX file; errors or permission loss abort the download.',
+  content: { [XLSX_MIME]: { schema: { type: 'string' as const, format: 'binary' } } },
 };
 @ApiTags('exports')
 @ApiBearerAuth()
@@ -31,9 +32,9 @@ export class ExportsController {
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('X-Export-Max-Bytes', '5242880')
   @Header('X-Export-Consistency', 'live-batched')
-  @Get('tasks.csv')
-  @ApiOperation({ operationId: 'exportTasksCsv' })
-  @ApiResponse(csv)
+  @Get('tasks.xlsx')
+  @ApiOperation({ operationId: 'exportTasksExcel' })
+  @ApiResponse(excel)
   async tasks(
     @CurrentActor() actor: Actor,
     @Param('tenantId', uuid) tid: string,
@@ -41,17 +42,17 @@ export class ExportsController {
     @Query({ schema: taskExportQuery }) query: z.infer<typeof taskExportQuery>,
   ) {
     return new StreamableFile(await this.exports.open(actor, tid, pid, { kind: 'tasks', query }), {
-      type: 'text/csv; charset=utf-8',
-      disposition: 'attachment; filename="tasks.csv"',
+      type: XLSX_MIME,
+      disposition: 'attachment; filename="tasks.xlsx"',
     });
   }
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('X-Export-Max-Bytes', '5242880')
   @Header('X-Export-Consistency', 'live-batched')
-  @Get('requirements.csv')
-  @ApiOperation({ operationId: 'exportRequirementsCsv' })
-  @ApiResponse(csv)
+  @Get('requirements.xlsx')
+  @ApiOperation({ operationId: 'exportRequirementsExcel' })
+  @ApiResponse(excel)
   async requirements(
     @CurrentActor() actor: Actor,
     @Param('tenantId', uuid) tid: string,
@@ -60,16 +61,16 @@ export class ExportsController {
   ) {
     return new StreamableFile(
       await this.exports.open(actor, tid, pid, { kind: 'requirements', query }),
-      { type: 'text/csv; charset=utf-8', disposition: 'attachment; filename="requirements.csv"' },
+      { type: XLSX_MIME, disposition: 'attachment; filename="requirements.xlsx"' },
     );
   }
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('X-Export-Max-Bytes', '5242880')
   @Header('X-Export-Consistency', 'live-batched')
-  @Get('time-entries.csv')
-  @ApiOperation({ operationId: 'exportTimeEntriesCsv' })
-  @ApiResponse(csv)
+  @Get('time-entries.xlsx')
+  @ApiOperation({ operationId: 'exportTimeEntriesExcel' })
+  @ApiResponse(excel)
   async time(
     @CurrentActor() actor: Actor,
     @Param('tenantId', uuid) tid: string,
@@ -78,7 +79,7 @@ export class ExportsController {
   ) {
     return new StreamableFile(
       await this.exports.open(actor, tid, pid, { kind: 'time-entries', query }),
-      { type: 'text/csv; charset=utf-8', disposition: 'attachment; filename="time-entries.csv"' },
+      { type: XLSX_MIME, disposition: 'attachment; filename="time-entries.xlsx"' },
     );
   }
 }

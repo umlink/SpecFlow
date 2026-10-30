@@ -2,9 +2,9 @@ import { apiClient, apiError } from '@/lib/api/client';
 
 export type ExportKind = 'tasks' | 'requirements' | 'time-entries';
 const fileNames: Record<ExportKind, string> = {
-  tasks: 'tasks.csv',
-  requirements: 'requirements.csv',
-  'time-entries': 'time-entries.csv',
+  tasks: 'tasks.xlsx',
+  requirements: 'requirements.xlsx',
+  'time-entries': 'time-entries.xlsx',
 };
 async function errorBody(response: Response): Promise<unknown> {
   try {
@@ -22,24 +22,24 @@ function request(
 ) {
   const params = { path: { tenantId, projectId } };
   if (kind === 'tasks')
-    return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/tasks.csv', {
+    return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/tasks.xlsx', {
       params,
       parseAs: 'blob',
     });
   if (kind === 'requirements')
-    return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/requirements.csv', {
+    return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/requirements.xlsx', {
       params,
       parseAs: 'blob',
     });
   if (!range) throw new Error('Time entry exports need a date range');
-  return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/time-entries.csv', {
+  return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/time-entries.xlsx', {
     params: { ...params, query: range },
     parseAs: 'blob',
   });
 }
 /**
- * Fetches the CSV with the bearer token, then hands it to the browser as a file.
- * The server streams live batches, so a mid-stream failure surfaces as a failed response.
+ * Fetches the Excel workbook with the bearer token, then hands it to the browser as a file.
+ * The server reads live batches and builds a bounded workbook; interrupted downloads fail.
  */
 export async function downloadExport(
   tenantId: string,

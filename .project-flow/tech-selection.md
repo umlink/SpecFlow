@@ -150,3 +150,7 @@
 ## 需求交互稿静态解析（2026-10-30）
 
 拆解增量使用 parse5 8.0.1 作为后端直接依赖，仅做 HTML AST 解析，不执行脚本或联网；原技术栈及模型适配器版本不变。见 [变更](changes/requirement-breakdown-context.md)。
+
+## Excel 导出（2026-10-30）
+
+采用服务端 `exceljs 4.4.0`（固定版本及 lockfile），仅写原生 `.xlsx`；不引入前端工作簿库。参考 [ExcelJS 4.4 文档](https://github.com/exceljs/exceljs/tree/v4.4.0#xlsx)：有界源数据、类型化单元格、分批权限重验，详见 [变更](changes/excel-exports.md)。原可选 CSV 工具不再用于业务导出。

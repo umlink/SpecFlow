@@ -794,6 +794,7 @@ model AiRequests {
   projectId                  String?           @map("project_id") @db.Char(36)
   sourceRequirementId        String?           @map("source_requirement_id") @db.Char(36)
   sourceVersion              Int?              @map("source_version") @db.UnsignedInt
+  generatedDraftCount        Int?              @map("generated_draft_count") @db.UnsignedTinyInt
   feature                    String            @db.VarChar(32)
   requestKey                 String            @map("request_key") @db.VarChar(64)
   requestParamsJson          Json              @map("request_params_json")

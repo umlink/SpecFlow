@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Sparkles } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -21,11 +21,15 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, isAbortError } from '@/lib/api/client';
+import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
+import { MarkdownPreview } from '@/components/business/markdown-preview';
+import { useSession } from '@/lib/auth/session';
+import { resourceTreeQuery } from './resource-queries';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import { confirmBreakdown, generateBreakdown } from '@/features/ai/api';
 import { invalidateRequirementScope } from './queries';
-import type { BreakdownDraft } from '@/features/ai/schemas';
+import type { BreakdownDraft, BreakdownResult } from '@/features/ai/schemas';
 
 const reasonText: Record<string, string> = {
   AI_DISABLED: '组织尚未启用 AI 能力，请联系管理员在设置中开启。',
@@ -73,6 +77,42 @@ export function BreakdownDialog({
   const [selected, setSelected] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [created, setCreated] = useState(0);
+  const [evaluation, setEvaluation] = useState<Extract<
+    BreakdownResult,
+    { status: 'success' }
+  > | null>(null);
+  const [prdIds, setPrdIds] = useState<string[]>([]);
+  const [generationLocked, setGenerationLocked] = useState(false);
+  const [confirmationLocked, setConfirmationLocked] = useState(false);
+  const prds = useQuery({
+    ...resourceTreeQuery({ tenantId, projectId, requirementId }, 'prd'),
+    enabled: open,
+  });
+  const files = prds.data?.items.filter((n) => n.nodeType === 'file') ?? [];
+  const fileLabel = (file: (typeof files)[number]) => {
+    const names = [file.name];
+    let parentId = file.parentId;
+    for (let depth = 0; parentId && depth < 3; depth++) {
+      const parent = prds.data?.items.find((n) => n.id === parentId);
+      if (!parent) break;
+      names.unshift(parent.name);
+      parentId = parent.parentId;
+    }
+    return names.join(' / ');
+  };
+  const generationAttempt = useRef<{
+    key: string;
+    version: number;
+    selectedPrds: Array<{ resourceId: string; contentRevision: number }>;
+  } | null>(null);
+  const confirmationAttempt = useRef<{
+    key: string;
+    body: { requestId: string; sourceVersion: number; tasks: BreakdownDraft[] };
+  } | null>(null);
+  const outcomeUnknown = (error: unknown) =>
+    !(error instanceof ApiError) ||
+    error.code === clientErrorCodes.NETWORK_ERROR ||
+    (error.status !== null && error.status >= 500 && !error.aiRequestId);
   function updateDraft(index: number, patch: Partial<BreakdownDraft>): void {
     setDrafts((previous) =>
       previous.map((draft, current) => (current === index ? { ...draft, ...patch } : draft)),
@@ -85,55 +125,95 @@ export function BreakdownDialog({
     .map((index) => ({ index, issue: draftIssue(drafts[index]!) }))
     .filter((entry) => entry.issue !== null);
   const generate = useMutation({
-    mutationFn: () =>
-      generateBreakdown(
+    mutationFn: () => {
+      setGenerationLocked(true);
+      if (!generationAttempt.current && prdIds.some((id) => !files.some((file) => file.id === id)))
+        throw new ApiError(409, serverErrorCodes.SOURCE_CHANGED, '所选 PRD 已变化，请重新选择。');
+      generationAttempt.current ??= {
+        key: crypto.randomUUID(),
+        version: requirementVersion,
+        selectedPrds: files
+          .filter((n) => prdIds.includes(n.id))
+          .map((n) => ({ resourceId: n.id, contentRevision: n.contentRevision })),
+      };
+      const attempt = generationAttempt.current;
+      return generateBreakdown(
         tenantId,
         projectId,
         requirementId,
-        requirementVersion,
-        crypto.randomUUID(),
-      ),
+        attempt.version,
+        attempt.key,
+        attempt.selectedPrds,
+      );
+    },
     onSuccess: (result) => {
       setMessage(null);
       setCreated(0);
       if (result.status === 'success') {
-        setDrafts(result.drafts);
+        setGenerationLocked(false);
+        generationAttempt.current = null;
+        setEvaluation(result);
+        setDrafts(
+          result.drafts.map((draft) => ({
+            title: draft.title,
+            descriptionMd: draft.descriptionMd,
+            priority: draft.priority,
+            estimateHours: draft.estimateHours,
+          })),
+        );
         setRequestId(result.requestId);
         setSelected(result.drafts.map((_, index) => index));
       } else {
-        setMessage('模型仍在生成，稍后重试；结果不会自动写入任务。');
+        setMessage('模型仍在生成。可检查上次请求，结果不会自动写入任务。');
       }
     },
     onError: (error: unknown) => {
+      if (isAbortError(error)) return;
+      if (!outcomeUnknown(error)) {
+        generationAttempt.current = null;
+        setGenerationLocked(false);
+      }
       if (error instanceof ApiError && error.code === 1012)
-        setMessage('需求内容已变化，请刷新后重新拆解。');
+        setMessage('需求、所选资料或已有任务已变化，请刷新资料后重新评估。本人草稿已保留。');
+      else if (error instanceof ApiError && error.code === serverErrorCodes.FIELD_VALIDATION)
+        setMessage('拆解参数未被接受，请刷新页面后重新选择参考资料；若仍失败，请联系管理员。');
+      else if (error instanceof ApiError && error.code === serverErrorCodes.AI_INPUT_TOO_LARGE)
+        setMessage('所选资料或任务内容超出模型预算，请减少参考 PRD 或缩小需求范围后重试。');
       else if (error instanceof ApiError && typeof error.code === 'number')
         setMessage(reasonText[String(error.code)] ?? error.message);
       else setMessage('拆解未完成，请稍后重试。');
     },
   });
   const confirm = useMutation({
-    mutationFn: () =>
-      confirmBreakdown(
-        tenantId,
-        projectId,
-        requirementId,
-        {
+    mutationFn: () => {
+      setConfirmationLocked(true);
+      confirmationAttempt.current ??= {
+        key: crypto.randomUUID(),
+        body: {
           requestId: requestId ?? '',
-          sourceVersion: requirementVersion,
-          tasks: selected.map((index) => {
-            const draft = drafts[index]!;
-            return {
-              ...draft,
-              title: draft.title.trim(),
-              descriptionMd: draft.descriptionMd?.trim() ? draft.descriptionMd.trim() : null,
-              estimateHours: normaliseEstimate(estimateValue(draft.estimateHours)),
-            };
+          sourceVersion: evaluation?.sourceVersion ?? requirementVersion,
+          tasks: selected.flatMap((index) => {
+            const draft = drafts[index];
+            return draft
+              ? [
+                  {
+                    ...draft,
+                    title: draft.title.trim(),
+                    descriptionMd: draft.descriptionMd?.trim() || null,
+                    estimateHours: normaliseEstimate(estimateValue(draft.estimateHours)),
+                  },
+                ]
+              : [];
           }),
         },
-        crypto.randomUUID(),
-      ),
+      };
+      const attempt = confirmationAttempt.current;
+      return confirmBreakdown(tenantId, projectId, requirementId, attempt.body, attempt.key);
+    },
     onSuccess: async (result) => {
+      setConfirmationLocked(false);
+      confirmationAttempt.current = null;
+      setEvaluation(null);
       setCreated(result.createdTasks.length);
       setDrafts([]);
       setSelected([]);
@@ -148,8 +228,20 @@ export function BreakdownDialog({
         }),
       ]);
     },
-    onError: (error: unknown) =>
-      setMessage(error instanceof ApiError ? error.message : '创建任务未完成，请稍后重试。'),
+    onError: (error: unknown) => {
+      if (isAbortError(error)) return;
+      if (!outcomeUnknown(error)) {
+        confirmationAttempt.current = null;
+        setConfirmationLocked(false);
+      }
+      setMessage(
+        error instanceof ApiError && error.code === serverErrorCodes.SOURCE_CHANGED
+          ? '参考资料或已有任务已变化，请重新评估。本人草稿已保留。'
+          : error instanceof ApiError
+            ? error.message
+            : '创建结果尚未确定，请检查上次提交。',
+      );
+    },
   });
   return (
     <Dialog
@@ -164,12 +256,12 @@ export function BreakdownDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>AI 需求拆解</DialogTitle>
           <DialogDescription>
-            草稿可逐条修改标题、优先级、预估与描述；只有勾选的草稿会在确认后创建任务，AI
-            不会自行写入。
+            综合需求说明、所选 PRD、交互稿与已有任务，评估覆盖和缺口；勾选草稿并确认后创建任务。AI
+            生成，需人工核对。
           </DialogDescription>
         </DialogHeader>
         {message && (
@@ -178,24 +270,166 @@ export function BreakdownDialog({
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         )}
+        {!evaluation && (
+          <section className="space-y-3 rounded-lg border p-4" aria-label="选择分析资料">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium">参考 PRD（可多选）</span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={generate.isPending || generationLocked}
+                  onClick={() => setPrdIds(files.map((f) => f.id))}
+                >
+                  全选
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={generate.isPending || generationLocked}
+                  onClick={() => setPrdIds([])}
+                >
+                  清空
+                </Button>
+              </div>
+            </div>
+            {prds.isPending ? (
+              <p className="text-sm text-muted-foreground">正在加载 PRD 列表…</p>
+            ) : prds.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                PRD 列表读取失败。
+                <Button variant="ghost" onClick={() => void prds.refetch()}>
+                  重试
+                </Button>
+              </p>
+            ) : files.length ? (
+              <div className="max-h-40 space-y-2 overflow-y-auto">
+                {files.map((file) => (
+                  <label key={file.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={prdIds.includes(file.id)}
+                      disabled={generate.isPending || generationLocked}
+                      onChange={(event) =>
+                        setPrdIds((ids) =>
+                          event.target.checked
+                            ? [...ids, file.id]
+                            : ids.filter((id) => id !== file.id),
+                        )
+                      }
+                    />
+                    <span className="break-all">{fileLabel(file)}</span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">当前需求暂无 PRD。</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {prdIds.length ? `已选择 ${prdIds.length} 份 PRD。` : '未选择 PRD，本次不参考 PRD。'}
+              始终参考需求说明、全部交互稿及已有任务描述。交互稿仅分析静态结构，不含脚本运行、图片与视觉效果。
+            </p>
+          </section>
+        )}
+        {evaluation && (
+          <section className="space-y-3" aria-label="需求覆盖评估">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">覆盖评估</h3>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={confirm.isPending || confirmationLocked}
+                onClick={() => {
+                  setEvaluation(null);
+                  setRequestId(null);
+                  setSelected([]);
+                  setMessage(null);
+                  void prds.refetch();
+                }}
+              >
+                调整资料并重新评估
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              本次参考：{evaluation.sources.map((s) => s.name).join('、')}
+              ；关联任务包含描述。交互稿仅静态分析。
+            </p>
+            <div className="space-y-2">
+              {evaluation.assessment.map((item, index) => (
+                <div key={index} className="rounded-lg border p-3">
+                  <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+                    <span className="rounded bg-muted px-2 py-0.5 text-xs">
+                      {
+                        {
+                          covered: '已覆盖',
+                          partial: '部分覆盖',
+                          uncovered: '未覆盖',
+                          uncertain: '待确认',
+                        }[item.coverage]
+                      }
+                    </span>
+                    <span className="font-medium">{item.requirement}</span>
+                  </div>
+                  <MarkdownPreview source={item.explanation} />
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    依据：
+                    {item.sourceIds
+                      .map(
+                        (id) =>
+                          evaluation.sources.find((s) => s.sourceId === id)?.name ?? '来源不可用',
+                      )
+                      .join('、')}
+                    {item.taskIds.length > 0 && ` · 关联 ${item.taskIds.length} 个已有任务`}
+                  </p>
+                </div>
+              ))}
+            </div>
+            {evaluation.questions.length > 0 && (
+              <div className="rounded-lg border p-3">
+                <h4 className="mb-2 text-sm font-medium">待确认问题</h4>
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  {evaluation.questions.map((q, i) => (
+                    <li key={i}>{q}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {drafts.length === 0 && (
+              <Alert>
+                <AlertTitle>本次无需新增任务，或需要先澄清</AlertTitle>
+                <AlertDescription>
+                  请结合覆盖评估与待确认问题核对；本次没有创建任务。
+                </AlertDescription>
+              </Alert>
+            )}
+          </section>
+        )}
         {created > 0 && (
           <Alert>
             <AlertTitle>已创建 {created} 个任务</AlertTitle>
             <AlertDescription>可在任务列表找到这些任务；草稿不会再保留。</AlertDescription>
           </Alert>
         )}
-        {drafts.length === 0 ? (
+        {!evaluation ? (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
-              将按需求标题与描述生成 2–8 条任务草稿，估算与优先级为建议值。
+              先评估已有任务覆盖，再生成本批 0–8 条增量草稿。估算与优先级为建议值。
             </p>
-            <Button type="button" onClick={() => generate.mutate()} disabled={generate.isPending}>
+            <Button
+              type="button"
+              onClick={() => generate.mutate()}
+              disabled={generate.isPending || prds.isPending || prds.isError}
+            >
               {generate.isPending && <Spinner />}
-              {generate.isPending ? '正在生成…' : '开始拆解'}
+              {generate.isPending
+                ? '正在综合评估…'
+                : generationLocked
+                  ? '检查上次请求'
+                  : '开始拆解'}
             </Button>
           </div>
         ) : (
-          <div className="flex max-h-[52vh] flex-col gap-2 overflow-y-auto">
+          <fieldset disabled={confirmationLocked} className="flex flex-col gap-2">
             {drafts.map((draft, index) => {
               const issue = selected.includes(index) ? draftIssue(draft) : null;
               return (
@@ -265,11 +499,20 @@ export function BreakdownDialog({
                         updateDraft(index, { descriptionMd: event.target.value || null })
                       }
                     />
+                    <p className="text-xs text-muted-foreground">
+                      任务依据：
+                      {evaluation.drafts[index]?.sourceIds
+                        .map(
+                          (id) =>
+                            evaluation.sources.find((s) => s.sourceId === id)?.name ?? '来源不可用',
+                        )
+                        .join('、')}
+                    </p>
                   </div>
                 </div>
               );
             })}
-          </div>
+          </fieldset>
         )}
         {selectedIssues.length > 0 && (
           <p className="text-xs text-destructive">
@@ -306,6 +549,7 @@ export function BreakdownButton({
   requirementId: string;
   requirementVersion: number;
 }) {
+  const session = useSession();
   const [open, setOpen] = useState(false);
   const availability = useQuery(aiAvailabilityQuery(tenantId));
   const feature = featureAvailability(availability.data, 'breakdown');
@@ -325,14 +569,17 @@ export function BreakdownButton({
         <Sparkles data-icon="inline-start" />
         AI 拆解
       </Button>
-      <BreakdownDialog
-        tenantId={tenantId}
-        projectId={projectId}
-        requirementId={requirementId}
-        requirementVersion={requirementVersion}
-        open={open}
-        onOpenChange={setOpen}
-      />
+      {open && (
+        <BreakdownDialog
+          key={`${tenantId}-${projectId}-${requirementId}-${session.scopeVersion}`}
+          tenantId={tenantId}
+          projectId={projectId}
+          requirementId={requirementId}
+          requirementVersion={requirementVersion}
+          open={open}
+          onOpenChange={setOpen}
+        />
+      )}
     </>
   );
 }

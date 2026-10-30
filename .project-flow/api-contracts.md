@@ -224,3 +224,7 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 ## 需求资料 API 增量
 
 新增接口草案与错误语义见 [方案 §6](changes/requirement-resources-ai-analysis.md#6-接口草案)。Controller/Zod → OpenAPI → Web 生成类型链保持不变；按切片导出实际已实现端点。
+
+## AI 综合拆解增量（2026-10-30）
+
+generateRequirementBreakdown 增加 selectedPrds 数组（resourceId与contentRevision），省略/空即无PRD；成功响应含 assessment/questions/sources/contextHash/staticPrototypeOnly，drafts为0–8；确认body仍只收任务创建字段，仍须选1–8条。契约来源为Controller/Zod，见 [变更](changes/requirement-breakdown-context.md)。

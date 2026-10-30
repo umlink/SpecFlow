@@ -14,3 +14,9 @@
 | 反馈与状态画面       | new   | 加载、空、错误、无权；仅开发预览控制               |
 
 不新增品牌色或全局 token；语义色在原型样式中有名定义，使用蓝/橙/绿区分进行/阻塞/完成。
+
+## 2026-10-30 我的工时实际业务页增量
+
+- reuse：现有 Button/Dialog/Table/Empty、TimeEntriesPanel、工时 API/query 与精确小时换算。
+- extend：TimeEntryDialog 增加可选默认打开、隐藏内部触发器和关闭回调，保留原保护行为与其他调用默认值。
+- new：本页 DailyTimeOverview、TimeWorkList、TimeWeekTable 为纯展示组合，采用真实已有工时响应；项目选择和明细组合留在 timesheets feature，不引入全局报表配置组件。

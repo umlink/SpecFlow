@@ -303,7 +303,13 @@ export class AiService {
             'conversationVersion',
           ]
         : options.feature === 'breakdown'
-          ? ['projectId', 'sourceRequirementId', 'sourceVersion', 'confirmCompletedRequirement']
+          ? [
+              'projectId',
+              'sourceRequirementId',
+              'sourceVersion',
+              'confirmCompletedRequirement',
+              'sourceSnapshot',
+            ]
           : options.feature === 'weekly_report'
             ? ['projectId', 'periodStart', 'periodEnd']
             : ['projectId', 'riskType', 'subjectId', 'dataAsOf'];

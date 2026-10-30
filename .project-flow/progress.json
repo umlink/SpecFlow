@@ -855,7 +855,7 @@
     }
   ],
   "nextAction": "已验证登录、组织选择、工作台与只读事项首切片；后续按用例推进其余前端页面，正式任务表格/看板必须虚拟化。后端既有未达NFR与真实云/多副本/8.4/恢复验收继续单列，不从本切片推出全部完成。",
-  "updatedAt": "2026-10-30T06:49:48.274382+00:00",
+  "updatedAt": "2026-10-30T08:28:14.592842+00:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1100,5 +1100,43 @@
       "productionPreviewVerified": false,
       "independentReviewer": "/root/backend_review"
     }
+  },
+  "requirementBreakdown": {
+    "source": "changes/requirement-breakdown-context.md",
+    "approval": "2026-10-30 用户：先提交本次代码，然后开始AI拆分优化；补充手动选择PRD；后续反馈已测试没问题",
+    "baseCommit": "103e5aa",
+    "status": "implemented_with_local_verification",
+    "phase": "verify",
+    "maxFixIterations": 3,
+    "codeReview": "/root/backend_review",
+    "checks": {
+      "mysqlCombinedPassed": 50,
+      "mysqlCombinedFailed": 2,
+      "mysqlFinalFocusedPassed": 6,
+      "mysqlFinalFocusedSkipped": 47,
+      "webUnitPassed": 14,
+      "serverUnitPassed": 7,
+      "mockBrowserWorkflowPassed": 1,
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ]
+    },
+    "limits": [
+      "real model and private storage acceptance remains separate",
+      "one eight-task confirmation503 under combined regression; two subsequent targeted checks passed without changing production budget"
+    ],
+    "nextAction": "按用户实际后续任务推进；生产云端/多副本验收独立记录，本地不自动部署或推送。"
+  },
+  "workbenchNavigation": {
+    "status": "implemented",
+    "source": "changes/frontend-login-workbench.md#2026-10-30-导航收敛",
+    "behavior": "移除重复my-tasks菜单，workbench所有视图共用一个高亮入口",
+    "checks": [
+      "web typecheck",
+      "targeted ESLint",
+      "Prettier"
+    ]
   }
 }

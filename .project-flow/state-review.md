@@ -129,3 +129,7 @@ flowchart LR
 ## 需求资料新增场景
 
 新增 RR-03～14 覆盖目录写并发、替换/删除补偿、凭证消费、归档/撤权、上下文修订和取消/恢复竞态；逐项预期以 [方案 §12](changes/requirement-resources-ai-analysis.md#12-行为与验收清单待实施) 为准，未执行前不标通过。
+
+## AI 综合拆解增量（2026-10-30）
+
+BD新增场景：未选PRD不得外发；取消任务不得作为covered；资料或已有任务变化后拒绝旧草稿；同键确认回放；相同快照并发确认仅先提交者成功；归档/取消/撤权规则继续适用。见 [变更](changes/requirement-breakdown-context.md)。

@@ -132,7 +132,28 @@ export const breakdownResultSchema = z.union([
     requestId: z.uuid(),
     sourceVersion: z.number().int(),
     status: z.literal('success'),
-    drafts: z.array(breakdownDraftSchema).min(2).max(8),
+    drafts: z.array(breakdownDraftSchema.extend({ sourceIds: z.array(z.string()).min(1) })).max(8),
+    assessment: z.array(
+      z.object({
+        requirement: z.string(),
+        coverage: z.enum(['covered', 'partial', 'uncovered', 'uncertain']),
+        taskIds: z.array(z.uuid()),
+        sourceIds: z.array(z.string()),
+        explanation: z.string(),
+      }),
+    ),
+    questions: z.array(z.string()),
+    sources: z.array(
+      z.object({
+        sourceId: z.string(),
+        name: z.string(),
+        category: z.enum(['brief', 'prd', 'prototype']),
+        resourceId: z.uuid().nullable(),
+        contentRevision: z.number().int(),
+      }),
+    ),
+    contextHash: z.string().length(64),
+    staticPrototypeOnly: z.literal(true),
   }),
   z.object({
     requestId: z.uuid(),

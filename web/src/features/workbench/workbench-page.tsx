@@ -1,24 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import {
-  ArrowRight,
-  CalendarDays,
-  CircleAlert,
-  ListTodo,
-  RefreshCw,
-  ScrollText,
-} from 'lucide-react';
+import { ArrowRight, CalendarDays, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import {
   Select,
   SelectContent,
@@ -32,11 +17,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { myTasksQuery, workbenchQuery } from './queries';
 import type { DetailTarget, Workbench } from './schemas';
 import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from './workbench-feedback';
-import { calendarLabel, TaskItems, updateLabel } from './workbench-items';
-import { StatusBadge } from '@/components/business/status-badge';
-import { MetricSummary } from '@/components/business/metric-summary';
-import type { MetricSummaryItem } from '@/components/business/metric-summary';
+import { calendarLabel, TaskItems } from './workbench-items';
 import { WorkItemSheet } from './work-item-sheet';
+import { WorkbenchOverview, WorkbenchRequirements, WorkbenchRecent } from './workbench-sections';
 
 export interface WorkbenchPageProps {
   tenantId: string;
@@ -188,44 +171,52 @@ function WorkbenchSummary({
     });
   }
   return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <CardHeader className="px-5 pt-5 pb-4">
-        <div className="flex items-center justify-between gap-3">
-          <CardTitle>
-            我的任务 <Badge variant="secondary">{data.allTasksTotal}</Badge>
-          </CardTitle>
-          <Button type="button" variant="ghost" size="sm" onClick={() => choose('all')}>
-            查看全部
-            <ArrowRight data-icon="inline-end" />
-          </Button>
+    <section aria-label="我的任务" className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-base font-semibold">我的任务</h2>
+            <span className="text-xs text-muted-foreground">{data.allTasksTotal} 项未完成</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">当前组织中，分配给我的未完成任务</p>
         </div>
-        <CardDescription>当前组织中，分配给我的未完成任务</CardDescription>
-      </CardHeader>
-      <Tabs value={active} onValueChange={choose} className="gap-0">
-        <div className="border-b px-5">
-          <TabsList variant="line" className="w-max gap-3">
+        <Button type="button" variant="ghost" size="sm" onClick={() => choose('all')}>
+          查看全部
+          <ArrowRight data-icon="inline-end" />
+        </Button>
+      </div>
+      <Tabs value={active} onValueChange={choose} className="min-w-0 gap-4">
+        <div className="overflow-x-auto pb-[4px]">
+          <TabsList variant="line" className="w-max gap-3" aria-label="任务分组">
             {groups.map((group) => (
               <TabsTrigger key={group.key} value={group.key}>
                 {group.label}
-                <Badge variant="secondary">{data.groups[group.key].count}</Badge>
+                <Badge variant="secondary" className="font-normal tabular-nums">
+                  {data.groups[group.key].count}
+                </Badge>
               </TabsTrigger>
             ))}
             <TabsTrigger value="all">
-              全部<Badge variant="secondary">{data.allTasksTotal}</Badge>
+              全部
+              <Badge variant="secondary" className="font-normal tabular-nums">
+                {data.allTasksTotal}
+              </Badge>
             </TabsTrigger>
           </TabsList>
         </div>
         {groups.map((group) => (
-          <TabsContent key={group.key} value={group.key} className="mt-0">
-            <CardContent className="px-0">
-              <TaskGroup
-                data={data.groups[group.key]}
-                label={group.label}
-                today={data.today}
-                onOpen={onOpen}
-              />
-            </CardContent>
-            <CardFooter className="justify-between border-t px-5 py-3">
+          <TabsContent
+            key={group.key}
+            value={group.key}
+            className="mt-0 overflow-hidden rounded-xl border"
+          >
+            <TaskGroup
+              data={data.groups[group.key]}
+              label={group.label}
+              today={data.today}
+              onOpen={onOpen}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-2">
               <span className="text-xs text-muted-foreground">
                 显示前 {data.groups[group.key].items.length} 项，共 {data.groups[group.key].count}{' '}
                 项
@@ -234,14 +225,14 @@ function WorkbenchSummary({
                 全部未完成任务
                 <ArrowRight data-icon="inline-end" />
               </Button>
-            </CardFooter>
+            </div>
           </TabsContent>
         ))}
-        <TabsContent value="all" className="mt-0">
+        <TabsContent value="all" className="mt-0 overflow-hidden rounded-xl border pt-4">
           <MyTasksPage tenantId={tenantId} today={data.today} onOpen={onOpen} />
         </TabsContent>
       </Tabs>
-    </Card>
+    </section>
   );
 }
 function TaskGroup({
@@ -268,54 +259,19 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
   const summary = useQuery(workbenchQuery(tenantId));
   const [target, setTarget] = useState<DetailTarget | null>(null);
   const data = summary.isError ? undefined : summary.data;
-  const metrics: MetricSummaryItem[] = data
-    ? [
-        {
-          label: '我的未完成',
-          value: data.allTasksTotal,
-          icon: ListTodo,
-          tone: 'todo',
-          caption: '覆盖所有截止日期',
-        },
-        {
-          label: '已逾期',
-          value: data.groups.overdue.count,
-          icon: CircleAlert,
-          tone: data.groups.overdue.count > 0 ? 'danger' : 'todo',
-          caption: '优先关注交付进度',
-        },
-        {
-          label: '今日到期',
-          value: data.groups.today.count,
-          icon: CalendarDays,
-          tone: data.groups.today.count > 0 ? 'progress' : 'todo',
-          caption: '按组织时区计算',
-        },
-        {
-          label: '我的需求',
-          value: data.requirements.total,
-          icon: ScrollText,
-          tone: 'todo',
-          caption: '我当前负责的有效需求',
-        },
-      ]
-    : [];
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 max-w-full flex-col gap-2">
-          <h1 className="break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
+    <div className="flex min-w-0 w-full flex-col gap-7">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="break-words text-2xl font-semibold [overflow-wrap:anywhere]">
             你好，{userName}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {data
-              ? `${calendarLabel(data.today)} · ${data.timezone}`
-              : '集中查看手头的工作与最近更新'}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">查看手头的工作，安排接下来的事项。</p>
         </div>
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={summary.isFetching}
           onClick={() => void summary.refetch()}
         >
@@ -324,115 +280,23 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
         </Button>
       </header>
       {summary.isPending ? (
-        <Card>
-          <WorkbenchLoading />
-        </Card>
+        <WorkbenchLoading />
       ) : summary.isError ? (
         <WorkbenchError error={summary.error} onRetry={() => void summary.refetch()} />
       ) : (
         data && (
           <>
-            <MetricSummary label="我的工作概况" items={metrics} />
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-              <div className="flex min-w-0 flex-col gap-6">
-                <WorkbenchSummary data={data} tenantId={tenantId} onOpen={setTarget} />
-                <Card>
-                  <CardHeader>
-                    <CardTitle>最近动态</CardTitle>
-                    <CardDescription>当前可访问项目的最新更新</CardDescription>
-                  </CardHeader>
-                  <CardContent className="px-0">
-                    {data.recent.length ? (
-                      <ul className="divide-y divide-border">
-                        {data.recent.map((item) => (
-                          <li key={`${item.type}:${item.id}`}>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className="h-auto w-full justify-start rounded-none px-5 py-3 text-left"
-                              onClick={() =>
-                                setTarget({ type: item.type, id: item.id, project: item.project })
-                              }
-                            >
-                              <span className="flex min-w-0 flex-1 items-center gap-3">
-                                <Badge variant="outline">
-                                  {item.type === 'task' ? '任务' : '需求'}
-                                </Badge>
-                                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                                  <span className="truncate">{item.title}</span>
-                                  <span className="truncate text-xs text-muted-foreground">
-                                    {item.code} · {item.project.name}
-                                  </span>
-                                </span>
-                                <time
-                                  dateTime={item.updatedAt}
-                                  className="shrink-0 text-xs text-muted-foreground"
-                                >
-                                  {updateLabel(item.updatedAt, data.timezone)}
-                                </time>
-                              </span>
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <WorkbenchEmpty
-                        title="还没有最近动态"
-                        description="可访问项目的更新会显示在这里。"
-                      />
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between gap-3">
-                    <CardTitle>我的需求</CardTitle>
-                    <Badge variant="secondary">{data.requirements.total}</Badge>
-                  </div>
-                  <CardDescription>当前由我负责的有效需求</CardDescription>
-                </CardHeader>
-                <CardContent className="px-0">
-                  {data.requirements.items.length ? (
-                    <ul className="divide-y divide-border">
-                      {data.requirements.items.map((item) => (
-                        <li key={item.id}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            className="h-auto w-full justify-start rounded-none px-5 py-4 text-left"
-                            onClick={() =>
-                              setTarget({ type: 'requirement', id: item.id, project: item.project })
-                            }
-                          >
-                            <span className="flex min-w-0 flex-1 flex-col items-start gap-2">
-                              <span className="line-clamp-2">{item.title}</span>
-                              <span className="truncate text-xs text-muted-foreground">
-                                {item.code} · {item.project.name}
-                              </span>
-                              <StatusBadge
-                                status={item.status}
-                                label={item.status === 'in_progress' ? '实现中' : undefined}
-                              />
-                            </span>
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <WorkbenchEmpty
-                      title="暂无负责的需求"
-                      description="分配给你的有效需求会显示在这里。"
-                    />
-                  )}
-                </CardContent>
-                <CardFooter>
-                  <p className="text-xs text-muted-foreground">
-                    显示最近更新的前 {data.requirements.items.length} 项
-                  </p>
-                </CardFooter>
-              </Card>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
+                <CalendarDays className="size-4 text-muted-foreground" />
+                <time dateTime={data.today}>{calendarLabel(data.today)}</time>
+              </span>
+              <span>{data.timezone}</span>
             </div>
+            <WorkbenchOverview data={data} />
+            <WorkbenchSummary data={data} tenantId={tenantId} onOpen={setTarget} />
+            <WorkbenchRequirements data={data} onOpen={setTarget} />
+            <WorkbenchRecent data={data} onOpen={setTarget} />
             {target && (
               <WorkItemSheet
                 tenantId={tenantId}

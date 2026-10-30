@@ -144,3 +144,7 @@
 [版本兼容性记录 r2](version-compatibility-review.md) 记录已安装的新版本组合及实际最小框架检查；原官方文档/npm 元数据候选分析移入历史快照，未采纳候选不覆盖当前 package/lockfile。
 
 用户后续明确使用最新 Nest CLI，已采纳 NestJS 12/Swagger 12/后端 TS 6、原生 Standard Schema/ESM/Vitest；前端 TS 5.9/ESLint 9 保留。该决定取代原评估的 Nest 11 建议。Prisma 7 仍须另行 MySQL 验证，框架通过不代表业务或云服务验收。
+
+## 需求交互稿静态解析（2026-10-30）
+
+拆解增量使用 parse5 8.0.1 作为后端直接依赖，仅做 HTML AST 解析，不执行脚本或联网；原技术栈及模型适配器版本不变。见 [变更](changes/requirement-breakdown-context.md)。

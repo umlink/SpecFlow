@@ -30,6 +30,7 @@ import { attachmentSchema } from '../src/modules/attachments/dto/attachments.dto
 import { FakeStorage } from './support/fake-storage.js';
 import { testDatabase } from './support/database.js';
 import { fixtureCode } from './support/business-code.js';
+import { breakdownResponse } from '../src/modules/ai/dto/breakdown.dto.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 
 const db = testDatabase(),
@@ -99,7 +100,12 @@ async function tree(rid: string, category: 'prd' | 'prototype' = 'prd', user = o
   expect(response.headers['cache-control']).toBe('private, no-store');
   return resourceTree.parse(response.json<unknown>());
 }
-async function file(rid: string, category: 'prd' | 'prototype' = 'prd', body?: string) {
+async function file(
+  rid: string,
+  category: 'prd' | 'prototype' = 'prd',
+  body?: string,
+  name?: string,
+) {
   const attachment = await upload(rid, category, body);
   const current = await tree(rid, category);
   const response = await app.inject({
@@ -109,7 +115,7 @@ async function file(rid: string, category: 'prd' | 'prototype' = 'prd', body?: s
     payload: {
       category,
       nodeType: 'file',
-      name: category === 'prd' ? 'PRD' : 'HTML',
+      name: name ?? (category === 'prd' ? 'PRD' : 'HTML'),
       attachmentId: attachment.id,
       treeVersion: current.treeVersion,
     },
@@ -253,6 +259,16 @@ beforeAll(async () => {
       model: 'fixture',
     },
   });
+  await db.aiFeatureConfigs.create({
+    data: {
+      id: newId(),
+      tenantId,
+      feature: 'breakdown',
+      enabled: true,
+      providerId: pid,
+      model: 'fixture',
+    },
+  });
 });
 afterAll(async () => {
   await app?.close();
@@ -279,6 +295,10 @@ afterAll(async () => {
       await tx.aiProviders.deleteMany({ where: { tenantId } });
       await tx.idempotencyKeys.deleteMany({ where: { tenantId } });
       await tx.auditLogs.deleteMany({ where: { tenantId } });
+      await tx.notifications.deleteMany({ where: { tenantId } });
+      await tx.taskStatusHistory.deleteMany({ where: { tenantId } });
+      await tx.iterationScopeEvents.deleteMany({ where: { tenantId } });
+      await tx.tasks.deleteMany({ where: { tenantId } });
       await tx.requirements.deleteMany({ where: { tenantId } });
       await tx.projectMembers.deleteMany({ where: { tenantId } });
       await tx.projects.deleteMany({ where: { tenantId } });
@@ -291,6 +311,283 @@ afterAll(async () => {
     { timeout: 20000 },
   );
   await db.$disconnect();
+});
+
+const incrementalDraft = {
+  sourceIds: ['brief'],
+  title: '新增异常处理',
+  descriptionMd: '根据需求说明补齐异常路径与验收',
+  priority: 'P2',
+  estimateHours: null,
+};
+const incrementalAnswer = (drafts = [incrementalDraft]) => ({
+  assessment: [
+    {
+      requirement: '异常流程',
+      coverage: 'uncovered',
+      taskIds: [],
+      sourceIds: ['brief'],
+      explanation: '需要补充异常处理任务',
+    },
+  ],
+  questions: [],
+  drafts,
+});
+const jsonModel = (value: unknown) =>
+  Promise.resolve({
+    content: JSON.stringify(value),
+    usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+    httpStatus: 200,
+  });
+
+describe('comprehensive incremental breakdown, real HTTP/MySQL', () => {
+  it('reads only selected PRD, static prototype semantics and existing descriptions; unselected PRD edits do not invalidate confirmation', async () => {
+    const rid = await req();
+    const chosen = await file(rid, 'prd', '# SELECTED_PRD_SENTINEL');
+    const omitted = await file(rid, 'prd', '# UNSELECTED_PRD_SENTINEL', 'Other PRD');
+    await file(
+      rid,
+      'prototype',
+      '<!doctype html><label>HTML_FIELD_SENTINEL<input required></label><script>NEVER_SEND_SCRIPT</script><img src="https://private.test/token">',
+    );
+    const tid = newId();
+    await db.tasks.create({
+      data: {
+        id: tid,
+        tenantId,
+        projectId,
+        requirementId: rid,
+        code: fixtureCode('T'),
+        title: 'Existing work',
+        descriptionMd: 'TASK_DESCRIPTION_SENTINEL',
+        priority: 'P2',
+        createdBy: owner,
+      },
+    });
+    const original = modelHandler,
+      start = calls.length;
+    modelHandler = () => jsonModel(incrementalAnswer());
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: `${prefix}/requirements/${rid}/breakdown-requests`,
+        headers: headers(),
+        payload: {
+          sourceVersion: 0,
+          selectedPrds: [{ resourceId: chosen.node.id, contentRevision: 1 }],
+        },
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      const result = breakdownResponse.parse(response.json<unknown>());
+      if (result.status !== 'success') throw new Error('Expected success');
+      const input = calls[start]?.input ?? '';
+      expect(input).toContain('SELECTED_PRD_SENTINEL');
+      expect(input).toContain('HTML_FIELD_SENTINEL');
+      expect(input).toContain('TASK_DESCRIPTION_SENTINEL');
+      expect(input).not.toMatch(/UNSELECTED_PRD_SENTINEL|NEVER_SEND_SCRIPT|private.test/);
+      expect(result.sources.map((s) => s.sourceId)).not.toContain(omitted.node.id);
+      await db.requirementResources.update({
+        where: { id: omitted.node.id },
+        data: { contentRevision: { increment: 1 } },
+      });
+      const confirmed = await app.inject({
+        method: 'POST',
+        url: `${prefix}/requirements/${rid}/confirm-breakdown`,
+        headers: headers(),
+        payload: {
+          requestId: result.requestId,
+          sourceVersion: 0,
+          tasks: result.drafts.map(({ title, descriptionMd, priority, estimateHours }) => ({
+            title,
+            descriptionMd,
+            priority,
+            estimateHours,
+          })),
+        },
+      });
+      expect(confirmed.statusCode, confirmed.body).toBe(200);
+      expect(await db.tasks.count({ where: { requirementId: rid } })).toBe(2);
+    } finally {
+      modelHandler = original;
+    }
+  });
+  it('allows zero incremental drafts and omits every PRD when none was selected', async () => {
+    const rid = await req();
+    await file(rid, 'prd', '# DO_NOT_INCLUDE_WITHOUT_SELECTION');
+    const original = modelHandler,
+      start = calls.length;
+    modelHandler = () => jsonModel(incrementalAnswer([]));
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: `${prefix}/requirements/${rid}/breakdown-requests`,
+        headers: headers(),
+        payload: { sourceVersion: 0, selectedPrds: [] },
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      const result = breakdownResponse.parse(response.json<unknown>());
+      expect(result.status === 'success' && result.drafts.length).toBe(0);
+      const forced = await app.inject({
+        method: 'POST',
+        url: `${prefix}/requirements/${rid}/confirm-breakdown`,
+        headers: headers(),
+        payload: {
+          requestId: result.requestId,
+          sourceVersion: 0,
+          tasks: [
+            { title: '不可凭空创建', descriptionMd: null, priority: 'P2', estimateHours: null },
+          ],
+        },
+      });
+      expect(forced.statusCode, forced.body).toBe(409);
+      expect(calls[start]?.input).not.toContain('DO_NOT_INCLUDE_WITHOUT_SELECTION');
+      expect(await db.tasks.count({ where: { requirementId: rid } })).toBe(0);
+    } finally {
+      modelHandler = original;
+    }
+  });
+  it.each(['prd', 'task', 'prototype'] as const)(
+    'rejects old drafts after a %s change',
+    async (kind) => {
+      const rid = await req(),
+        chosen = await file(rid),
+        prototype = await file(rid, 'prototype', '<!doctype html><p>UI</p>');
+      const tid = newId();
+      await db.tasks.create({
+        data: {
+          id: tid,
+          tenantId,
+          projectId,
+          requirementId: rid,
+          code: fixtureCode('T'),
+          title: 'Existing',
+          priority: 'P2',
+          createdBy: owner,
+        },
+      });
+      const original = modelHandler;
+      modelHandler = () => jsonModel(incrementalAnswer());
+      try {
+        const response = await app.inject({
+          method: 'POST',
+          url: `${prefix}/requirements/${rid}/breakdown-requests`,
+          headers: headers(),
+          payload: {
+            sourceVersion: 0,
+            selectedPrds: [{ resourceId: chosen.node.id, contentRevision: 1 }],
+          },
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        const result = breakdownResponse.parse(response.json<unknown>());
+        if (result.status !== 'success') throw new Error('Expected success');
+        if (kind === 'task')
+          await db.tasks.update({
+            where: { id: tid },
+            data: { descriptionMd: 'Changed description', version: { increment: 1 } },
+          });
+        else
+          await db.requirementResources.update({
+            where: { id: kind === 'prd' ? chosen.node.id : prototype.node.id },
+            data: { contentRevision: { increment: 1 } },
+          });
+        const confirmed = await app.inject({
+          method: 'POST',
+          url: `${prefix}/requirements/${rid}/confirm-breakdown`,
+          headers: headers(),
+          payload: {
+            requestId: result.requestId,
+            sourceVersion: 0,
+            tasks: result.drafts.map(({ title, descriptionMd, priority, estimateHours }) => ({
+              title,
+              descriptionMd,
+              priority,
+              estimateHours,
+            })),
+          },
+        });
+        expect(confirmed.statusCode, confirmed.body).toBe(409);
+        expect(await db.tasks.count({ where: { requirementId: rid } })).toBe(1);
+      } finally {
+        modelHandler = original;
+      }
+    },
+  );
+  it('serializes two confirmations of the same task-set snapshot and preserves same-key replay', async () => {
+    const rid = await req(),
+      original = modelHandler;
+    modelHandler = () => jsonModel(incrementalAnswer());
+    try {
+      const generated = [];
+      for (let i = 0; i < 2; i++) {
+        const response = await app.inject({
+          method: 'POST',
+          url: `${prefix}/requirements/${rid}/breakdown-requests`,
+          headers: headers(),
+          payload: { sourceVersion: 0 },
+        });
+        expect(response.statusCode, response.body).toBe(200);
+        const parsed = breakdownResponse.parse(response.json<unknown>());
+        if (parsed.status !== 'success') throw new Error('Expected success');
+        generated.push(parsed);
+      }
+      const commands = generated.map((r) => ({
+        method: 'POST' as const,
+        url: `${prefix}/requirements/${rid}/confirm-breakdown`,
+        headers: headers(),
+        payload: {
+          requestId: r.requestId,
+          sourceVersion: 0,
+          tasks: r.drafts.map(({ title, descriptionMd, priority, estimateHours }) => ({
+            title,
+            descriptionMd,
+            priority,
+            estimateHours,
+          })),
+        },
+      }));
+      const responses = await Promise.all(commands.map((command) => app.inject(command)));
+      expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      const winner = commands[responses.findIndex((r) => r.statusCode === 200)];
+      if (!winner) throw new Error('Missing successful command');
+      expect((await app.inject(winner)).statusCode).toBe(200);
+      expect(await db.tasks.count({ where: { requirementId: rid } })).toBe(1);
+    } finally {
+      modelHandler = original;
+    }
+  });
+  it.each(['assessment', 'draft'] as const)(
+    'rejects fabricated %s sources before returning successful drafts',
+    async (where) => {
+      const rid = await req(),
+        original = modelHandler;
+      modelHandler = () =>
+        jsonModel(
+          where === 'draft'
+            ? {
+                ...incrementalAnswer(),
+                drafts: [{ ...incrementalDraft, sourceIds: ['fabricated-source'] }],
+              }
+            : {
+                ...incrementalAnswer(),
+                assessment: [
+                  { ...incrementalAnswer().assessment[0], sourceIds: ['fabricated-source'] },
+                ],
+              },
+        );
+      try {
+        const response = await app.inject({
+          method: 'POST',
+          url: `${prefix}/requirements/${rid}/breakdown-requests`,
+          headers: headers(),
+          payload: { sourceVersion: 0 },
+        });
+        expect(response.statusCode, response.body).toBe(502);
+        expect(await db.tasks.count({ where: { requirementId: rid } })).toBe(0);
+      } finally {
+        modelHandler = original;
+      }
+    },
+  );
 });
 
 describe('requirement resources, real HTTP/MySQL; storage and model boundaries replaced', () => {

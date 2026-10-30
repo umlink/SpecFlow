@@ -98,7 +98,6 @@ function WorkspaceSidebar() {
               ))}
               <SearchNavItem />
               <NotificationNavItem />
-              <SettingsNavItem />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -109,12 +108,12 @@ function WorkspaceSidebar() {
     </Sidebar>
   );
 }
-/** 侧栏左下角的账号小窗：组织切换、外观、帮助与退出集中在此。 */
+/** 侧栏左下角的账号小窗：组织切换、设置、外观、帮助与退出集中在此。 */
 function WorkspaceUserMenu() {
   const session = useSession();
   const { tenantId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, isMobile, toggleSidebar } = useSidebar();
+  const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
   const collapsed = state === 'collapsed' && !isMobile;
   const [open, setOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -237,6 +236,13 @@ function WorkspaceUserMenu() {
                   展开侧边栏
                 </DropdownMenuItem>
               )}
+              <SettingsNavItem
+                disabled={busy}
+                onNavigate={() => {
+                  setOpen(false);
+                  setOpenMobile(false);
+                }}
+              />
               <DropdownMenuItem
                 onClick={() => {
                   setOpen(false);

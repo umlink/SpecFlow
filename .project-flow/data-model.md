@@ -917,3 +917,7 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 ## 需求资料数据增量
 
 新增四张需求资料/个人会话/消息/一次性预览凭证表，扩展需求 resourceVersion/prdVersion 与附件用途；不改变原业务状态。字段、索引与引用/删除一致性按 [方案 §5](changes/requirement-resources-ai-analysis.md#5-数据模型与一致性) 实施；实际 Prisma/追加迁移为实现来源，不改历史迁移。
+
+## AI 综合拆解（2026-10-30）
+
+AiRequests 新增 generated_draft_count 可空 unsigned tinyint；仅拆解成功提交写入0–8，用于确认任务数量的服务端校验。旧值null不作为有效新草稿。来源选择与哈希位于既有request_params_json，正文不入此字段。迁移追加20261030000200，详见 [变更](changes/requirement-breakdown-context.md)。

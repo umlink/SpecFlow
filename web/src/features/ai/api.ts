@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiClient, apiError, expectApi, readApi } from '@/lib/api/client';
+import { apiClient, apiError, expectApi, readApi, idempotentWriteApi } from '@/lib/api/client';
 import {
   aiFeatureConfigSchema,
   breakdownResultSchema,
@@ -180,18 +180,22 @@ export async function generateBreakdown(
   requirementId: string,
   sourceVersion: number,
   idempotencyKey: string,
+  selectedPrds: Array<{ resourceId: string; contentRevision: number }> = [],
 ): Promise<BreakdownResult> {
-  const result = await apiClient.POST(
-    '/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/breakdown-requests',
-    {
-      params: {
-        path: { tenantId, projectId, requirementId },
-        header: { 'Idempotency-Key': idempotencyKey, 'idempotency-key': idempotencyKey },
-      },
-      body: { sourceVersion },
-    },
+  return idempotentWriteApi(
+    () =>
+      apiClient.POST(
+        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/breakdown-requests',
+        {
+          params: {
+            path: { tenantId, projectId, requirementId },
+            header: { 'Idempotency-Key': idempotencyKey, 'idempotency-key': idempotencyKey },
+          },
+          body: { sourceVersion, selectedPrds },
+        },
+      ),
+    breakdownResultSchema,
   );
-  return expectApi(result, breakdownResultSchema);
 }
 export async function confirmBreakdown(
   tenantId: string,
@@ -200,18 +204,18 @@ export async function confirmBreakdown(
   input: { requestId: string; sourceVersion: number; tasks: BreakdownDraft[] },
   idempotencyKey: string,
 ): Promise<{ createdTasks: { id: string }[] }> {
-  const result = await apiClient.POST(
-    '/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/confirm-breakdown',
-    {
-      params: {
-        path: { tenantId, projectId, requirementId },
-        header: { 'Idempotency-Key': idempotencyKey, 'idempotency-key': idempotencyKey },
-      },
-      body: input,
-    },
-  );
-  return expectApi(
-    result,
+  return idempotentWriteApi(
+    () =>
+      apiClient.POST(
+        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/confirm-breakdown',
+        {
+          params: {
+            path: { tenantId, projectId, requirementId },
+            header: { 'Idempotency-Key': idempotencyKey, 'idempotency-key': idempotencyKey },
+          },
+          body: input,
+        },
+      ),
     z.object({ requestId: z.uuid(), createdTasks: z.array(z.object({ id: z.uuid() })) }),
   );
 }

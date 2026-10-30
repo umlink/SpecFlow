@@ -74,6 +74,9 @@ export function TimeEntryDialog({
   date,
   disabled = false,
   recordUserId,
+  defaultOpen = false,
+  hideTrigger = false,
+  onClose,
 }: {
   tenantId: string;
   projectId: string;
@@ -83,8 +86,11 @@ export function TimeEntryDialog({
   date?: string;
   disabled?: boolean;
   recordUserId?: string;
+  defaultOpen?: boolean;
+  hideTrigger?: boolean;
+  onClose?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [unknown, setUnknown] = useState(false);
   const queryClient = useQueryClient();
   const requestKey = useRef<string | null>(null);
@@ -130,6 +136,7 @@ export function TimeEntryDialog({
       setUnknown(false);
       setOpen(false);
       form.reset();
+      onClose?.();
       await invalidateTime(queryClient, tenantId, projectId);
     } catch (error) {
       const uncertain =
@@ -167,6 +174,7 @@ export function TimeEntryDialog({
       requestKey.current = null;
       setUnknown(false);
       mutation.reset();
+      onClose?.();
     }
   }
   const { errors } = form.formState;
@@ -180,19 +188,21 @@ export function TimeEntryDialog({
           uncertain={unknown}
         />
       )}
-      <DialogTrigger
-        render={
-          <Button
-            type="button"
-            size="sm"
-            variant={entry ? 'outline' : 'default'}
-            disabled={disabled || policy.projectArchived}
-          >
-            {!entry && <Plus data-icon="inline-start" />}
-            {entry ? '编辑' : '记录工时'}
-          </Button>
-        }
-      />
+      {!hideTrigger && (
+        <DialogTrigger
+          render={
+            <Button
+              type="button"
+              size="sm"
+              variant={entry ? 'outline' : 'default'}
+              disabled={disabled || policy.projectArchived}
+            >
+              {!entry && <Plus data-icon="inline-start" />}
+              {entry ? '编辑' : '记录工时'}
+            </Button>
+          }
+        />
+      )}
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{entry ? '编辑工时记录' : '记录实际投入'}</DialogTitle>

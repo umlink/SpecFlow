@@ -297,3 +297,7 @@ r3 结构文档的历史核对见 [结构优化验证](evidence/data-model-refin
 ## 需求资料与分析架构增量
 
 采用现有 NestJS/Prisma/七牛/AI 管理，新增需求内资料与个人对话；HTML 必须走独立来源的凭证入口，不能同源 inline。资源预算、锁顺序、受限完整回复式调用和恢复按 [技术方案](changes/requirement-resources-ai-analysis.md) §3/5/8/9 实施。
+
+## AI 综合拆解增量（2026-10-30）
+
+拆解新增授权资料读取和parse5静态HTML语义提取，资料读取在事务外；只保存选择与摘要快照元数据。确认事务先保护项目写入，重验任务集合/所选资料并原子创建；不把模型或云读取放入事务。见 [变更](changes/requirement-breakdown-context.md)。

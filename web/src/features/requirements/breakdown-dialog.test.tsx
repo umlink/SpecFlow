@@ -3,8 +3,20 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as aiApi from '@/features/ai/api';
 import { BreakdownDialog } from './breakdown-button';
+import * as resourceApi from './resource-api';
+import { ApiError } from '@/lib/api/client';
+import { clientErrorCodes } from '@/lib/api/error-codes';
 
 vi.mock('@/features/ai/api');
+vi.mock('./resource-api', () => ({
+  getResourceTree: vi.fn().mockResolvedValue({
+    treeVersion: 0,
+    prdVersion: 0,
+    previewAvailable: false,
+    canManage: true,
+    items: [],
+  }),
+}));
 vi.mock('./queries', () => ({
   invalidateRequirementScope: vi.fn().mockResolvedValue(undefined),
 }));
@@ -46,23 +58,133 @@ function harness() {
 }
 async function generate() {
   harness();
+  await waitFor(() => expect(screen.getByRole('button', { name: /开始拆解/ })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: /开始拆解/ }));
   await screen.findByLabelText('草稿 1 标题');
 }
 
 beforeEach(() => {
-  vi.mocked(aiApi.generateBreakdown).mockReset().mockResolvedValue({
-    requestId: '01900000-0000-7000-8000-0000000000f1',
-    sourceVersion: 7,
-    status: 'success',
-    drafts: drafts(),
-  });
+  vi.mocked(aiApi.generateBreakdown)
+    .mockReset()
+    .mockResolvedValue({
+      requestId: '01900000-0000-7000-8000-0000000000f1',
+      sourceVersion: 7,
+      status: 'success',
+      drafts: drafts().map((draft) => ({ ...draft, sourceIds: ['brief'] })),
+      assessment: [
+        {
+          requirement: '看板配置',
+          coverage: 'uncovered',
+          taskIds: [],
+          sourceIds: ['brief'],
+          explanation: '缺少开发任务',
+        },
+      ],
+      questions: [],
+      sources: [
+        {
+          sourceId: 'brief',
+          name: '需求简要说明',
+          category: 'brief',
+          resourceId: null,
+          contentRevision: 7,
+        },
+      ],
+      contextHash: 'a'.repeat(64),
+      staticPrototypeOnly: true,
+    });
   vi.mocked(aiApi.confirmBreakdown)
     .mockReset()
     .mockResolvedValue({ createdTasks: [{ id: '01900000-0000-7000-8000-0000000000g1' }] });
 });
 
 describe('requirement breakdown drafts', () => {
+  it('sends only the manually selected PRD revision', async () => {
+    const a = '01900000-0000-7000-8000-0000000000a1',
+      b = '01900000-0000-7000-8000-0000000000b1';
+    const node = (id: string, name: string) => ({
+      id,
+      name,
+      category: 'prd' as const,
+      nodeType: 'file' as const,
+      parentId: null,
+      sortOrder: 0,
+      attachmentId: id,
+      contentRevision: 3,
+      version: 1,
+      createdBy: id,
+      uploaderId: id,
+      updatedAt: '2026-10-30T00:00:00Z',
+      mimeType: 'text/markdown',
+      sizeBytes: 10,
+    });
+    vi.mocked(resourceApi.getResourceTree).mockResolvedValueOnce({
+      treeVersion: 1,
+      prdVersion: 1,
+      previewAvailable: false,
+      canManage: true,
+      items: [node(a, '选定文档'), node(b, '未选文档')],
+    });
+    harness();
+    fireEvent.click(await screen.findByLabelText('选定文档'));
+    fireEvent.click(screen.getByRole('button', { name: '开始拆解' }));
+    await screen.findByLabelText('草稿 1 标题');
+    expect(vi.mocked(aiApi.generateBreakdown).mock.calls[0]?.[5]).toEqual([
+      { resourceId: a, contentRevision: 3 },
+    ]);
+  });
+  it('shows a zero-draft assessment without offering task creation', async () => {
+    const base = await vi.mocked(aiApi.generateBreakdown).getMockImplementation()?.(
+      tenantId,
+      projectId,
+      requirementId,
+      7,
+      'test',
+    );
+    if (!base || base.status !== 'success') throw new Error('Missing success fixture');
+    vi.mocked(aiApi.generateBreakdown).mockResolvedValueOnce({ ...base, drafts: [] });
+    harness();
+    await waitFor(() => expect(screen.getByRole('button', { name: '开始拆解' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '开始拆解' }));
+    await screen.findByText('本次无需新增任务，或需要先澄清');
+    expect(screen.queryByRole('button', { name: /确认创建/ })).not.toBeInTheDocument();
+    expect(aiApi.confirmBreakdown).not.toHaveBeenCalled();
+  });
+  it('preserves edited drafts after a source conflict', async () => {
+    vi.mocked(aiApi.confirmBreakdown).mockRejectedValueOnce(
+      new ApiError(409, 1012, 'Source changed'),
+    );
+    await generate();
+    fireEvent.change(screen.getByLabelText('草稿 1 标题'), { target: { value: '保留我的修改' } });
+    fireEvent.click(screen.getByRole('button', { name: '确认创建 2 个任务' }));
+    await screen.findByText('参考资料或已有任务已变化，请重新评估。本人草稿已保留。');
+    expect(screen.getByLabelText('草稿 1 标题')).toHaveValue('保留我的修改');
+  });
+  it('explains a rejected request in Chinese', async () => {
+    vi.mocked(aiApi.generateBreakdown).mockRejectedValueOnce(
+      new ApiError(400, 1005, 'The request was rejected.'),
+    );
+    harness();
+    await waitFor(() => expect(screen.getByRole('button', { name: '开始拆解' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '开始拆解' }));
+    await screen.findByText(
+      '拆解参数未被接受，请刷新页面后重新选择参考资料；若仍失败，请联系管理员。',
+    );
+    expect(screen.queryByText('The request was rejected.')).not.toBeInTheDocument();
+  });
+  it('uses the original operation key to check an unknown generation result', async () => {
+    vi.mocked(aiApi.generateBreakdown).mockRejectedValueOnce(
+      new ApiError(null, clientErrorCodes.NETWORK_ERROR, 'Network unknown'),
+    );
+    harness();
+    await waitFor(() => expect(screen.getByRole('button', { name: '开始拆解' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '开始拆解' }));
+    fireEvent.click(await screen.findByRole('button', { name: '检查上次请求' }));
+    await screen.findByLabelText('草稿 1 标题');
+    const attempts = vi.mocked(aiApi.generateBreakdown).mock.calls;
+    expect(attempts[0]?.[4]).toBe(attempts[1]?.[4]);
+    expect(attempts[0]?.[5]).toEqual(attempts[1]?.[5]);
+  });
   it('starts from the generated drafts with every row selected', async () => {
     await generate();
     expect(screen.getByLabelText('草稿 1 标题')).toHaveValue('拆出看板列配置');

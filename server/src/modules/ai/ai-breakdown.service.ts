@@ -14,7 +14,7 @@ import { TasksService } from '../tasks/tasks.service.js';
 import { openIteration } from '../work-items/work-item-policy.js';
 import { AiService } from './ai.service.js';
 import { AiSettingsService } from './ai-settings.service.js';
-import { modelMarkdown } from './ai-input.js';
+import { BreakdownContextService, breakdownSnapshot } from './breakdown-context.service.js';
 import { breakdownOutput, confirmBreakdownResponse } from './dto/breakdown.dto.js';
 import type { breakdownBody, confirmBreakdownBody } from './dto/breakdown.dto.js';
 
@@ -37,6 +37,7 @@ export class AiBreakdownService {
     private readonly ai: AiService,
     private readonly settings: AiSettingsService,
     private readonly tasks: TasksService,
+    private readonly context: BreakdownContextService,
   ) {}
 
   private async source(
@@ -66,67 +67,44 @@ export class AiBreakdownService {
     body: z.infer<typeof breakdownBody>,
     key: string,
   ) {
-    const variables = await runHeavyQuery(tenantId, () =>
-      this.db.$transaction(async (tx) => {
-        await this.access.project(actor, tenantId, projectId, { tx, write: true });
-        const requirement = await tx.requirements.findFirst({
-          where: { tenantId, projectId, id },
-          select: { title: true, descriptionMd: true, priority: true, version: true, status: true },
-        });
-        if (!requirement) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-        if (requirement.status === 'cancelled')
-          throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-        if (requirement.version !== body.sourceVersion)
-          throw new BusinessError(409, 'SOURCE_CHANGED');
-        const project = await tx.projects.findFirstOrThrow({
-          where: { tenantId, id: projectId },
-          select: { name: true, description: true },
-        });
-        const linked = await tx.$queryRaw<
-          unknown[]
-        >`SELECT /*+ MAX_EXECUTION_TIME(2000) */ title,status,CAST(estimate_hours AS CHAR) AS estimateHours FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND requirement_id=${id} ORDER BY id LIMIT 1001`;
-        if (linked.length > 1000)
-          throw new BusinessError(
-            400,
-            'AI_INPUT_TOO_LARGE',
-            'Too many linked tasks; narrow the requirement before generating.',
-          );
-        const tasks = z
-          .array(
-            z.object({
-              title: z.string(),
-              status: z.string(),
-              estimateHours: z.string().nullable(),
-            }),
-          )
-          .parse(linked);
-        return {
-          requirement: JSON.stringify({
-            title: requirement.title,
-            descriptionMd: modelMarkdown(requirement.descriptionMd),
-            priority: requirement.priority,
-          }),
-          project: JSON.stringify({
-            name: project.name,
-            description: modelMarkdown(project.description),
-          }),
-          linked_tasks: JSON.stringify(tasks),
-        };
-      }),
+    const scope = { tenantId, projectId, requirementId: id };
+    const facts = await runHeavyQuery(tenantId, () =>
+      this.context.build(actor, scope, body.sourceVersion, body.selectedPrds),
     );
+    const outputSchema = breakdownOutput.superRefine((output, ctx) => {
+      try {
+        this.context.validateOutput(output, facts.sources, facts.tasks);
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Invalid source, task coverage or duplicate draft',
+        });
+      }
+    });
     const result = await this.ai.generate(actor, tenantId, {
       feature: 'breakdown',
       projectId,
       key,
-      params: { sourceRequirementId: id, sourceVersion: body.sourceVersion },
+      params: {
+        sourceRequirementId: id,
+        sourceVersion: body.sourceVersion,
+        sourceSnapshot: facts.snapshot,
+      },
       sourceRequirementId: id,
       sourceVersion: body.sourceVersion,
-      variables,
-      outputSchema: breakdownOutput,
+      variables: facts.variables,
+      outputSchema,
       outputInstructions:
-        'Return only a JSON object {"drafts":[{"title":"string <=200 characters","descriptionMd":"Markdown string or null","priority":"P0|P1|P2|P3","estimateHours":"positive decimal string <=9999.99 or null"}]}. Initially return 2 to 8 drafts. No assignee, iteration, status, tools, or other fields. These are suggestions requiring manual confirmation.',
+        'Return only JSON {"assessment":[{"requirement":"business outcome","coverage":"covered|partial|uncovered|uncertain","taskIds":["provided task ID"],"sourceIds":["brief or provided document ID"],"explanation":"coverage, overlap or clarification rationale"}],"questions":["question"],"drafts":[{"title":"string <=200 characters","descriptionMd":"Markdown or null, include source references, acceptance suggestions and remaining scope","priority":"P0|P1|P2|P3","estimateHours":"positive decimal <=9999.99 or null","sourceIds":["brief or supplied document ID"]}]}. Return at least one assessment and 0 to 8 incremental drafts. Zero drafts is valid when already covered or clarification is needed. Compare ALL provided existing tasks including their descriptions; cancelled tasks do not provide active coverage, and done does not prove acceptance. Do not duplicate existing work. Only provided source/task IDs are valid. Explain contradictions and remaining scope, never claim full dynamic HTML or image understanding. No assignee, iteration, status, tools or automatic writes.',
       validateSource: async (tx) => {
         await this.source(tx, tenantId, projectId, id, body.sourceVersion);
+        await this.context.validate(tx, actor, scope, body.sourceVersion, facts.snapshot);
+      },
+      commit: async (tx, output, context) => {
+        await tx.aiRequests.update({
+          where: { id: context.requestId },
+          data: { generatedDraftCount: output.drafts.length },
+        });
       },
     });
     if (!result.replayed)
@@ -134,7 +112,10 @@ export class AiBreakdownService {
         requestId: result.requestId,
         sourceVersion: body.sourceVersion,
         status: 'success' as const,
-        drafts: result.result.drafts,
+        ...result.result,
+        sources: facts.sources,
+        contextHash: facts.contextHash,
+        staticPrototypeOnly: true as const,
       };
     if (result.status === 'processing')
       return {
@@ -164,7 +145,12 @@ export class AiBreakdownService {
     key: string,
   ) {
     return this.settings.transaction(async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      // Serialize only this short confirmation against project writes so the task-set check and creation are atomic.
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        write: true,
+        exclusiveProject: true,
+      });
       const settings = await this.settings.lockSettings(tx, tenantId);
       if (!settings.aiEnabled) throw new BusinessError(409, 'AI_DISABLED');
       const hint = await tx.requirements.findFirst({
@@ -235,6 +221,38 @@ export class AiBreakdownService {
         async () => {
           if (request.confirmedAt) throw new BusinessError(409, 'ALREADY_CONFIRMED');
           if (request.status !== 'success') throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+          if (!request.generatedDraftCount || body.tasks.length > request.generatedDraftCount)
+            throw new BusinessError(
+              409,
+              'STATE_CONFLICT',
+              '本次评估没有可创建草稿，或所选数量超出本次生成结果。',
+            );
+          const parsed = z
+            .object({ sourceSnapshot: breakdownSnapshot })
+            .safeParse(request.requestParamsJson);
+          if (!parsed.success) throw new BusinessError(409, 'SOURCE_CHANGED');
+          const current = await this.context.validate(
+            tx,
+            actor,
+            { tenantId, projectId, requirementId: id },
+            body.sourceVersion,
+            parsed.data.sourceSnapshot,
+          );
+          const titles = new Set(
+            current.tasks
+              .filter((t) => t.status !== 'cancelled')
+              .map((t) => t.title.normalize('NFKC').trim().toLocaleLowerCase()),
+          );
+          for (const task of body.tasks) {
+            const title = task.title.normalize('NFKC').trim().toLocaleLowerCase();
+            if (titles.has(title))
+              throw new BusinessError(
+                409,
+                'STATE_CONFLICT',
+                '任务标题与已有任务或所选草稿重复，请核对。',
+              );
+            titles.add(title);
+          }
           const created = [];
           for (const input of body.tasks) {
             if (input.requirementId !== undefined && input.requirementId !== id)

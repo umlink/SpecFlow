@@ -27,7 +27,10 @@ async function setup(page: Page) {
   await page.route('**/api/tenants/*/ai/availability', (route) =>
     route.fulfill({
       json: envelope({
-        features: [{ feature: 'requirement_analysis', available: true, reason: null }],
+        features: [
+          { feature: 'requirement_analysis', available: true, reason: null },
+          { feature: 'breakdown', available: true, reason: null },
+        ],
       }),
     }),
   );
@@ -217,4 +220,86 @@ test('AI analysis sends an explicit question and renders the stored response', a
   await page.getByLabel('需求分析问题').fill('请检查需求遗漏');
   await page.getByRole('button', { name: '发送', exact: true }).click();
   await expect(page.getByText('此需求围绕团队协作展开，建议补充异常分支。')).toBeVisible();
+});
+
+test('incremental breakdown selects PRD, explains coverage and confirms edited tasks', async ({
+  page,
+}, testInfo) => {
+  await setup(page);
+  await page.route('**/requirements/*/breakdown-requests', async (route) => {
+    const body: unknown = route.request().postDataJSON();
+    expect(body).toMatchObject({
+      sourceVersion: 0,
+      selectedPrds: [{ resourceId, contentRevision: 1 }],
+    });
+    return route.fulfill({
+      json: envelope({
+        requestId,
+        sourceVersion: 0,
+        status: 'success',
+        contextHash: 'a'.repeat(64),
+        staticPrototypeOnly: true,
+        sources: [
+          {
+            sourceId: 'brief',
+            name: '需求简要说明',
+            category: 'brief',
+            resourceId: null,
+            contentRevision: 0,
+          },
+          {
+            sourceId: resourceId,
+            name: '用户流程.md',
+            category: 'prd',
+            resourceId,
+            contentRevision: 1,
+          },
+        ],
+        assessment: [
+          {
+            requirement: '权限异常处理',
+            coverage: 'uncovered',
+            taskIds: [],
+            sourceIds: [resourceId],
+            explanation: '尚缺少异常反馈，建议补充可验收任务。',
+          },
+        ],
+        questions: ['错误提示文案是否已有约定？'],
+        drafts: [
+          {
+            title: '补充权限异常反馈',
+            descriptionMd: '根据用户流程补齐错误分支与验收。',
+            priority: 'P2',
+            estimateHours: null,
+            sourceIds: [resourceId],
+          },
+        ],
+      }),
+    });
+  });
+  await page.route('**/requirements/*/confirm-breakdown', async (route) => {
+    const body: unknown = route.request().postDataJSON();
+    expect(body).toMatchObject({
+      requestId,
+      sourceVersion: 0,
+      tasks: [{ title: '补充登录与权限异常反馈', priority: 'P2', estimateHours: null }],
+    });
+    expect(JSON.stringify(body)).not.toContain('sourceIds');
+    return route.fulfill({ json: envelope({ requestId, createdTasks: [{ id: otherId }] }) });
+  });
+  await page.getByRole('button', { name: 'AI 拆解', exact: true }).click();
+  await page.getByLabel('用户流程.md', { exact: true }).check();
+  await page.getByRole('button', { name: '开始拆解', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '覆盖评估', exact: true })).toBeVisible();
+  await expect(page.getByText('错误提示文案是否已有约定？')).toBeVisible();
+  await page.getByLabel('草稿 1 标题').fill('补充登录与权限异常反馈');
+  for (const width of [1440, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth')).toBe(
+      true,
+    );
+    await page.screenshot({ path: testInfo.outputPath(`breakdown-${width}.png`), fullPage: true });
+  }
+  await page.getByRole('button', { name: '确认创建 1 个任务' }).click();
+  await expect(page.getByText('已创建 1 个任务')).toBeVisible();
 });

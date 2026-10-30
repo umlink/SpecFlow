@@ -126,6 +126,7 @@ describe('time pages scope and weekly cells', () => {
     );
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /^周表$/ }));
     expect(screen.getByRole('button', { name: /实现工时 2026-10-30/ })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: /^下一页$/ }));
     await waitFor(() =>
@@ -134,6 +135,22 @@ describe('time pages scope and weekly cells', () => {
         expect.objectContaining({ offset: 20, limit: 20 }),
         expect.any(AbortSignal),
       ),
+    );
+  });
+  it('opens the complete selected week from a work item without changing the personal scope', async () => {
+    const user = show(`/organizations/${tid}/my-time`, 'week');
+    await user.click(await screen.findByRole('button', { name: '查看实现工时本周明细' }));
+    await screen.findByText('独立记录');
+    expect(api.listTimeEntries).toHaveBeenCalledWith(
+      tid,
+      pid,
+      expect.objectContaining({
+        taskId: task,
+        userId: uid,
+        startDate: '2026-10-26',
+        endDate: '2026-11-01',
+      }),
+      expect.any(AbortSignal),
     );
   });
   it('ignores forged member filters for ordinary members and reads only their notes', async () => {

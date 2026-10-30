@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import { z } from 'zod';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, List, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -13,23 +12,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { projectsQuery } from '@/features/projects';
 import { useSession } from '@/lib/auth/session';
 import { displayHours, hourUnits, shiftDate, weekStart } from './calendar';
@@ -37,87 +19,140 @@ import { myTimeQuery, timePolicyQuery } from './queries';
 import { TimeEntriesPanel } from './time-entries-panel';
 import { TimeEntryDialog } from './time-entry-dialog';
 import { TimeError, TimeLoading } from './time-feedback';
-import type { TimePolicy } from './schemas';
+import type { DateRange, TimePolicy } from './schemas';
+import { DailyTimeOverview, TimeWeekTable, TimeWorkList, shortTimeDate } from './my-time-week-view';
+import type { TimeWorkRow } from './my-time-week-view';
 
 function ProjectRecorder({ tenantId }: { tenantId: string }) {
-  const [offset, setOffset] = useState(0),
-    [projectId, setProjectId] = useState('');
-  const projects = useQuery(projectsQuery(tenantId, 'active', offset, 20));
-  const policy = useQuery({ ...timePolicyQuery(tenantId, projectId), enabled: Boolean(projectId) });
+  const [open, setOpen] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const projects = useQuery({ ...projectsQuery(tenantId, 'active', offset, 20), enabled: open });
+  const policy = useQuery({
+    ...timePolicyQuery(tenantId, projectId ?? undefined),
+    enabled: projectId !== null,
+  });
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Select value={projectId} onValueChange={(value) => setProjectId(value ?? '')}>
-        <SelectTrigger aria-label="选择录入项目" className="w-52">
-          <SelectValue placeholder="选择项目记录工时">
-            {projects.data?.items.find((item) => item.id === projectId)?.name ??
-              (projectId ? '所选项目' : '选择项目记录工时')}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {projectId && !projects.data?.items.some((item) => item.id === projectId) && (
-              <SelectItem value={projectId}>所选项目</SelectItem>
+    <>
+      <Button onClick={() => setOpen(true)}>
+        <Plus data-icon="inline-start" />
+        记录工时
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>这笔工时记在哪个项目？</DialogTitle>
+            <DialogDescription>选择项目后，可以关联任务，也可以记录非任务投入。</DialogDescription>
+          </DialogHeader>
+          {projects.isPending ? (
+            <TimeLoading />
+          ) : projects.isError ? (
+            <TimeError error={projects.error} retry={() => void projects.refetch()} />
+          ) : (
+            <>
+              <div className="max-h-80 divide-y overflow-y-auto rounded-lg border">
+                {projects.data.items.length ? (
+                  projects.data.items.map((project) => (
+                    <button
+                      type="button"
+                      key={project.id}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                      onClick={() => {
+                        setProjectId(project.id);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="min-w-0 break-words font-medium">{project.name}</span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  ))
+                ) : (
+                  <p className="p-6 text-sm text-muted-foreground">
+                    暂无可录入的项目，请先加入一个进行中的项目。
+                  </p>
+                )}
+              </div>
+              {projects.data.total > 20 && (
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>共 {projects.data.total} 个项目</span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={offset === 0}
+                      onClick={() => setOffset(Math.max(0, offset - 20))}
+                    >
+                      上一页项目
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={offset + 20 >= projects.data.total}
+                      onClick={() => setOffset(offset + 20)}
+                    >
+                      下一页项目
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      {projectId && (policy.isPending || policy.isError) && (
+        <Dialog
+          open
+          onOpenChange={(next) => {
+            if (!next) setProjectId(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>记录工时</DialogTitle>
+              <DialogDescription>正在读取项目的录入规则。</DialogDescription>
+            </DialogHeader>
+            {policy.isError ? (
+              <TimeError error={policy.error} retry={() => void policy.refetch()} />
+            ) : (
+              <TimeLoading />
             )}
-            {projects.data?.items.map((project) => (
-              <SelectItem key={project.id} value={project.id}>
-                {project.name}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="上一页项目"
-        disabled={offset === 0}
-        onClick={() => setOffset(Math.max(0, offset - 20))}
-      >
-        <ChevronLeft />
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="下一页项目"
-        disabled={!projects.data || offset + 20 >= projects.data.total}
-        onClick={() => setOffset(offset + 20)}
-      >
-        <ChevronRight />
-      </Button>
-      {policy.data && projectId && (
+          </DialogContent>
+        </Dialog>
+      )}
+      {projectId && policy.data && (
         <TimeEntryDialog
           key={projectId}
           tenantId={tenantId}
           projectId={projectId}
           policy={policy.data}
+          defaultOpen
+          hideTrigger
+          onClose={() => setProjectId(null)}
         />
       )}
-      {(projects.isError || policy.isError) && (
-        <p role="alert" className="text-sm text-destructive">
-          无法加载录入项目或策略，请重新选择。
-        </p>
-      )}
-    </div>
+    </>
   );
 }
-function CellDetails({
-  tenantId,
-  cell,
-}: {
-  tenantId: string;
-  cell: { projectId: string; taskId: string | null; date: string };
-}) {
-  const policy = useQuery(timePolicyQuery(tenantId, cell.projectId)),
-    session = useSession();
+
+type TimeDetailTarget = {
+  projectId: string;
+  taskId: string | null;
+  title: string;
+  projectName: string;
+  range: DateRange;
+};
+function WorkDetails({ tenantId, target }: { tenantId: string; target: TimeDetailTarget }) {
+  const policy = useQuery(timePolicyQuery(tenantId, target.projectId));
+  const session = useSession();
   if (policy.isPending || !session.user) return <TimeLoading />;
   if (policy.isError) return <TimeError error={policy.error} retry={() => void policy.refetch()} />;
   return (
     <TimeEntriesPanel
       tenantId={tenantId}
-      projectId={cell.projectId}
+      projectId={target.projectId}
       policy={policy.data}
-      range={{ startDate: cell.date, endDate: cell.date }}
-      taskId={cell.taskId}
+      range={target.range}
+      taskId={target.taskId}
       userId={session.user.id}
     />
   );
@@ -136,13 +171,10 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
   const previous = useQuery(
     myTimeQuery(tenantId, { startDate: shiftDate(start, -7), endDate: shiftDate(start, -1) }, 0),
   );
-  const [cell, setCell] = useState<{
-    projectId: string;
-    taskId: string | null;
-    date: string;
-  } | null>(null);
+  const [detail, setDetail] = useState<TimeDetailTarget | null>(null);
+  const [view, setView] = useState<'records' | 'grid'>('records');
   function week(value: string): void {
-    setCell(null);
+    setDetail(null);
     setParams({ week: value });
   }
   const dates = Array.from({ length: 7 }, (_, index) => shiftDate(start, index));
@@ -152,148 +184,192 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
     total !== undefined && previous.data
       ? Number(hourUnits(total) - hourUnits(previous.data.totalHours)) / 100
       : null;
-  let comparison = '—';
-  if (previous.isPending) comparison = '加载中';
-  if (previous.isError) comparison = '暂不可用';
-  if (delta !== null) comparison = `${delta > 0 ? '+' : ''}${delta.toFixed(2)}h`;
 
+  const currentWeek = start === weekStart(policy.today);
+  function openDetails(row: TimeWorkRow, date?: string): void {
+    setDetail({
+      projectId: row.projectId,
+      taskId: row.taskId,
+      title: row.taskTitle ?? '非任务工时',
+      projectName: row.projectName,
+      range: date ? { startDate: date, endDate: date } : range,
+    });
+  }
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
+        <div>
           <h1 className="text-2xl font-semibold">我的工时</h1>
-          <p className="text-sm text-muted-foreground">
-            逐条记录真实投入，按租户时区 {policy.timezone} 汇总。
+          <p className="mt-1 text-sm text-muted-foreground">
+            查看每天的投入，管理任务与非任务工时。
           </p>
         </div>
         <ProjectRecorder tenantId={tenantId} />
       </header>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[
-          ['本周合计', total === undefined ? '—' : `${displayHours(total)}h`],
-          ['日均投入', average === null ? '—' : `${average.toFixed(2)}h`],
-          ['较上周', comparison],
-        ].map(([title, value]) => (
-          <Card key={title}>
-            <CardHeader>
-              <CardDescription>{title}</CardDescription>
-              <CardTitle className="text-2xl tabular-nums">{value}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              {title === '日均投入'
-                ? '本周合计 / 7个自然日'
-                : title === '较上周'
-                  ? '与上一完整周比较，非绩效指标'
-                  : '所有分页的当前可访问项目合计'}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      <Card>
-        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <CardTitle>
-              {start} — {range.endDate}
-            </CardTitle>
-            <CardDescription>点击单元格逐条维护；同任务同日可有多条记录。</CardDescription>
+      <section aria-label="本周投入概览" className="space-y-6 border-b pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <CalendarDays className="size-4 text-muted-foreground" />
+            <h2 className="text-base font-semibold">
+              {start.slice(0, 4)}年 {shortTimeDate(start)} 至{' '}
+              {start.slice(0, 4) !== range.endDate.slice(0, 4) && `${range.endDate.slice(0, 4)}年 `}
+              {shortTimeDate(range.endDate)}
+            </h2>
+            {currentWeek && (
+              <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                本周
+              </span>
+            )}
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => week(shiftDate(start, -7))}>
-              上一周
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => week(weekStart(policy.today))}>
-              本周
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="上一周"
+              onClick={() => week(shiftDate(start, -7))}
+            >
+              <ChevronLeft />
             </Button>
             <Button
               variant="outline"
               size="sm"
+              disabled={currentWeek}
+              onClick={() => week(weekStart(policy.today))}
+            >
+              回到本周
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="下一周"
               disabled={shiftDate(start, 7) > policy.today}
               onClick={() => week(shiftDate(start, 7))}
             >
-              下一周
+              <ChevronRight />
             </Button>
           </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {query.isPending ? (
-            <TimeLoading />
-          ) : query.isError ? (
-            <TimeError error={query.error} retry={() => void query.refetch()} />
-          ) : (
-            <>
-              {query.data.rows.length ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>项目 / 任务</TableHead>
-                      {dates.map((date, index) => (
-                        <TableHead key={date}>
-                          {['周一', '周二', '周三', '周四', '周五', '周六', '周日'][index]}
-                          <span className="block text-xs text-muted-foreground">
-                            {date.slice(5)}
-                          </span>
-                        </TableHead>
-                      ))}
-                      <TableHead>合计</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {query.data.rows.map((row) => (
-                      <TableRow key={`${row.projectId}:${row.taskId}`}>
-                        <TableCell className="max-w-52">
-                          <div className="truncate font-medium">{row.projectName}</div>
-                          <div className="truncate text-xs text-muted-foreground">
-                            {row.taskCode ? `${row.taskCode} · ` : ''}
-                            {row.taskTitle ?? '非任务工时'}
-                            {row.projectArchived && '（已归档）'}
-                          </div>
-                        </TableCell>
-                        {dates.map((date) => (
-                          <TableCell key={date}>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="w-full tabular-nums"
-                              disabled={date > policy.today}
-                              aria-label={`${row.taskTitle ?? '非任务工时'} ${date} ${row.hoursByDate[date] ?? '0.00'}小时`}
-                              onClick={() =>
-                                setCell({ projectId: row.projectId, taskId: row.taskId, date })
-                              }
-                            >
-                              {displayHours(row.hoursByDate[date] ?? '0.00')}
-                            </Button>
-                          </TableCell>
-                        ))}
-                        <TableCell className="tabular-nums">
-                          {displayHours(row.totalHours)}h
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow>
-                      <TableCell>全项目日合计</TableCell>
-                      {dates.map((date) => (
-                        <TableCell key={date}>
-                          {displayHours(query.data.dailyTotals[date] ?? '0.00')}
-                        </TableCell>
-                      ))}
-                      <TableCell>{displayHours(query.data.totalHours)}h</TableCell>
-                    </TableRow>
-                  </TableFooter>
-                </Table>
-              ) : (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>本周还没有工时记录</EmptyTitle>
-                    <EmptyDescription>选择上方项目，记录任务投入或非任务工作。</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
+        </div>
+        <div className="grid grid-cols-3 divide-x">
+          <div className="pr-3 sm:pr-6">
+            <p className="text-[13px] font-semibold text-foreground">周总工时</p>
+            <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
+              {total === undefined ? (query.isError ? '—' : '…') : displayHours(total)}
+              <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
+                小时
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">跨项目的实际投入</p>
+          </div>
+          <div className="px-3 sm:px-6">
+            <p className="text-[13px] font-semibold text-foreground">日均投入</p>
+            <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
+              {average === null ? (query.isError ? '—' : '…') : average.toFixed(2)}
+              <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
+                小时
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">周总工时 ÷ 7 个自然日</p>
+          </div>
+          <div className="pl-3 sm:pl-6">
+            <p className="text-[13px] font-semibold text-foreground">较前一周</p>
+            <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
+              {delta === null
+                ? query.isError || previous.isError
+                  ? '—'
+                  : '…'
+                : `${delta > 0 ? '+' : ''}${Number.isInteger(delta) ? delta : delta.toFixed(2)}`}
+              <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
+                小时
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {previous.isError ? '上一周数据暂不可用' : '投入变化，仅供记录参考'}
+            </p>
+          </div>
+        </div>
+        <DailyTimeOverview
+          dates={dates}
+          today={policy.today}
+          totals={query.data?.dailyTotals}
+          unavailable={query.isError}
+        />
+      </section>
+      <section className="min-w-0 space-y-4" aria-label="本周工作记录">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-base font-semibold">工作记录</h2>
+              {query.data && (
+                <span className="text-xs text-muted-foreground">{query.data.totalRows} 项工作</span>
               )}
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">
-                  共 {query.data.totalRows} 个项目/任务分组
-                </span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              点日期查看当日记录，点明细查看这项工作的整周投入。
+            </p>
+          </div>
+          <div role="group" aria-label="工时展示方式" className="flex rounded-lg border p-0.5">
+            <Button
+              size="sm"
+              variant={view === 'records' ? 'secondary' : 'ghost'}
+              aria-pressed={view === 'records'}
+              onClick={() => setView('records')}
+            >
+              <List className="size-3.5" />
+              记录
+            </Button>
+            <Button
+              size="sm"
+              variant={view === 'grid' ? 'secondary' : 'ghost'}
+              aria-pressed={view === 'grid'}
+              onClick={() => setView('grid')}
+            >
+              <Table2 className="size-3.5" />
+              周表
+            </Button>
+          </div>
+        </div>
+        {query.isPending ? (
+          <TimeLoading />
+        ) : query.isError ? (
+          <TimeError error={query.error} retry={() => void query.refetch()} />
+        ) : (
+          <>
+            {query.data.rows.length ? (
+              <div className="min-w-0 overflow-hidden rounded-xl border">
+                {view === 'records' ? (
+                  <TimeWorkList
+                    rows={query.data.rows}
+                    dates={dates}
+                    today={policy.today}
+                    onDay={openDetails}
+                    onWeek={(row) => openDetails(row)}
+                  />
+                ) : (
+                  <TimeWeekTable
+                    data={query.data}
+                    dates={dates}
+                    today={policy.today}
+                    onDay={openDetails}
+                  />
+                )}
+              </div>
+            ) : (
+              <Empty className="min-h-52 rounded-xl border">
+                <EmptyHeader>
+                  <EmptyTitle>这一周还没有工时记录</EmptyTitle>
+                  <EmptyDescription>
+                    点击右上角“记录工时”，选择项目，记下任务、会议或调研等实际投入。
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )}
+            <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+              <span>
+                {query.data.rows.length
+                  ? `第 ${offset + 1}–${offset + query.data.rows.length} 项，共 ${query.data.totalRows} 项工作`
+                  : '暂无工作记录'}
+              </span>
+              {query.data.totalRows > 20 && (
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
@@ -314,23 +390,32 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
                     下一页
                   </Button>
                 </div>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
+              )}
+            </div>
+          </>
+        )}
+      </section>
       <Dialog
-        open={cell !== null}
+        open={detail !== null}
         onOpenChange={(open) => {
-          if (!open) setCell(null);
+          if (!open) setDetail(null);
         }}
       >
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>{cell?.date} 的工时记录</DialogTitle>
-            <DialogDescription>逐条新增、编辑或删除，保留真实投入。</DialogDescription>
+            <DialogTitle>{detail?.title}</DialogTitle>
+            <DialogDescription>
+              {detail?.projectName} ·{' '}
+              {detail &&
+                (detail.range.startDate === detail.range.endDate
+                  ? detail.range.startDate
+                  : `${detail.range.startDate} 至 ${detail.range.endDate}`)}
+              ；逐条维护，合计自动更新。
+            </DialogDescription>
           </DialogHeader>
-          {cell && <CellDetails key={JSON.stringify(cell)} tenantId={tenantId} cell={cell} />}
+          {detail && (
+            <WorkDetails key={JSON.stringify(detail)} tenantId={tenantId} target={detail} />
+          )}
         </DialogContent>
       </Dialog>
     </div>

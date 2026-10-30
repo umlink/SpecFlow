@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: c410ca0ce8d68e783c79e73ff60d52864072f20ce3986022049231f3e508304e
+// Generated from web/openapi.json; SHA-256: 50d923a5de1e0a39e4da98d36b381023a36d306067e1ca0376d4c2bd8b817499
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -37620,6 +37620,12 @@ export interface operations {
             content: {
                 "application/json": {
                     sourceVersion: number;
+                    /** @default [] */
+                    selectedPrds?: {
+                        /** Format: uuid */
+                        resourceId: string;
+                        contentRevision: number;
+                    }[];
                 };
             };
         };
@@ -37647,7 +37653,29 @@ export interface operations {
                                  */
                                 priority: "P0" | "P1" | "P2" | "P3";
                                 estimateHours?: string | null;
+                                sourceIds: string[];
                             }[];
+                            assessment: {
+                                requirement: string;
+                                /** @enum {string} */
+                                coverage: "covered" | "partial" | "uncovered" | "uncertain";
+                                taskIds: string[];
+                                sourceIds: string[];
+                                explanation: string;
+                            }[];
+                            questions: string[];
+                            sources: {
+                                sourceId: string;
+                                name: string;
+                                /** @enum {string} */
+                                category: "brief" | "prd" | "prototype";
+                                /** Format: uuid */
+                                resourceId: string | null;
+                                contentRevision: number;
+                            }[];
+                            contextHash: string;
+                            /** @enum {boolean} */
+                            staticPrototypeOnly: true;
                         } | {
                             /** Format: uuid */
                             requestId: string;
@@ -37685,7 +37713,29 @@ export interface operations {
                                  */
                                 priority: "P0" | "P1" | "P2" | "P3";
                                 estimateHours?: string | null;
+                                sourceIds: string[];
                             }[];
+                            assessment: {
+                                requirement: string;
+                                /** @enum {string} */
+                                coverage: "covered" | "partial" | "uncovered" | "uncertain";
+                                taskIds: string[];
+                                sourceIds: string[];
+                                explanation: string;
+                            }[];
+                            questions: string[];
+                            sources: {
+                                sourceId: string;
+                                name: string;
+                                /** @enum {string} */
+                                category: "brief" | "prd" | "prototype";
+                                /** Format: uuid */
+                                resourceId: string | null;
+                                contentRevision: number;
+                            }[];
+                            contextHash: string;
+                            /** @enum {boolean} */
+                            staticPrototypeOnly: true;
                         } | {
                             /** Format: uuid */
                             requestId: string;

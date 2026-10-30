@@ -723,7 +723,7 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
           })
         ).statusCode,
       ).toBe(200);
-      expect(fake.calls[0]?.input).toContain('小型研发团队');
+      expect(fake.calls[0]?.input).toContain('综合评估需求覆盖');
       expect(
         (
           await request(f, 'PATCH', 'settings', {
@@ -866,7 +866,21 @@ const drafts = (count = 2) =>
     descriptionMd: 'A bounded task suggestion.',
     priority: 'P2',
     estimateHours: '1.00',
+    sourceIds: ['brief'],
   }));
+const breakdownAnswer = (count = 2) => ({
+  assessment: [
+    {
+      requirement: 'Current source',
+      coverage: 'uncovered',
+      taskIds: [],
+      sourceIds: ['brief'],
+      explanation: 'Implementation tasks are missing.',
+    },
+  ],
+  questions: [],
+  drafts: drafts(count),
+});
 async function requirement(f: Fixture, iterationId: string | null = null) {
   return db.requirements.create({
     data: {
@@ -899,7 +913,7 @@ function breakdownRequest(
 async function generated(f: Fixture, id: string, count = 2, key = newId()) {
   fake.handler = () =>
     Promise.resolve({
-      content: JSON.stringify({ drafts: drafts(count) }),
+      content: JSON.stringify(breakdownAnswer(count)),
       usage: { promptTokens: 7, completionTokens: 3, totalTokens: 10 },
       httpStatus: 200,
     });
@@ -907,10 +921,18 @@ async function generated(f: Fixture, id: string, count = 2, key = newId()) {
   expect(response.statusCode, response.body).toBe(200);
   const result = breakdownResponse.parse(response.json<unknown>());
   if (result.status !== 'success') throw new Error('Expected generated drafts');
-  return result;
+  return {
+    ...result,
+    drafts: result.drafts.map(({ title, descriptionMd, priority, estimateHours }) => ({
+      title,
+      descriptionMd,
+      priority,
+      estimateHours,
+    })),
+  };
 }
 describe('AI requirement breakdown with real HTTP/MySQL and shared task creation', () => {
-  it('generates 2-8 transient drafts, strips image URLs, creates no tasks and never re-calls the same key', async () => {
+  it('generates incremental transient drafts, strips image URLs, creates no tasks and never re-calls the same key', async () => {
     const f = await fixture();
     await enabled(f);
     const source = await requirement(f),
@@ -1038,7 +1060,7 @@ describe('AI requirement breakdown with real HTTP/MySQL and shared task creation
     const source = await requirement(f);
     fake.handler = () =>
       Promise.resolve({
-        content: JSON.stringify({ drafts: drafts(1) }),
+        content: JSON.stringify(breakdownAnswer(9)),
         usage: { promptTokens: 7, completionTokens: 3, totalTokens: 10 },
         httpStatus: 200,
       });
@@ -1060,7 +1082,7 @@ describe('AI requirement breakdown with real HTTP/MySQL and shared task creation
     const f = await fixture();
     await enabled(f);
     const source = await requirement(f),
-      held = gate(JSON.stringify({ drafts: drafts(2) }));
+      held = gate(JSON.stringify(breakdownAnswer(2)));
     const pending = breakdownRequest(f, source.id, 'breakdown-requests', { sourceVersion: 0 });
     await held.started;
     await db.requirements.update({

@@ -1,0 +1,172 @@
+import { ArrowUpRight, ListTodo, ScrollText } from 'lucide-react';
+import { StatusBadge } from '@/components/business/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { WorkbenchEmpty } from './workbench-feedback';
+import { updateLabel } from './workbench-items';
+import type { DetailTarget, Workbench } from './schemas';
+
+export function WorkbenchOverview({ data }: { data: Workbench }) {
+  const metrics = [
+    { label: '我的未完成', value: data.allTasksTotal, caption: '覆盖所有截止日期' },
+    {
+      label: '已逾期',
+      value: data.groups.overdue.count,
+      caption: '优先关注交付进度',
+      warning: true,
+    },
+    { label: '今日到期', value: data.groups.today.count, caption: '按组织时区计算' },
+    { label: '我的需求', value: data.requirements.total, caption: '我当前负责的有效需求' },
+  ];
+  return (
+    <section
+      aria-label="我的工作概况"
+      className="grid grid-cols-2 gap-y-6 border-b pb-7 sm:grid-cols-4"
+    >
+      {metrics.map((metric, index) => (
+        <div
+          key={metric.label}
+          className={cn(
+            'min-w-0',
+            index % 2 === 1 && 'border-l pl-5',
+            index > 0 && 'sm:border-l sm:pl-6',
+            index < 3 && 'pr-3',
+          )}
+        >
+          <p className="text-[13px] font-semibold text-foreground">{metric.label}</p>
+          <p
+            className={cn(
+              'mt-2 text-3xl font-semibold tracking-tight tabular-nums',
+              metric.warning && metric.value > 0 && 'text-destructive',
+            )}
+          >
+            {metric.value}
+            <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
+              项
+            </span>
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">{metric.caption}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+type ItemsProps = { data: Workbench; onOpen: (target: DetailTarget) => void };
+export function WorkbenchRequirements({ data, onOpen }: ItemsProps) {
+  return (
+    <section aria-label="我的需求" className="min-w-0 space-y-4 border-t pt-7">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-base font-semibold">我的需求</h2>
+            <span className="text-xs text-muted-foreground">{data.requirements.total} 项</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">当前由我负责的有效需求</p>
+        </div>
+        <span className="text-xs text-muted-foreground">
+          显示最近更新的前 {data.requirements.items.length} 项
+        </span>
+      </div>
+      <div className="overflow-hidden rounded-xl border">
+        {data.requirements.items.length ? (
+          <ul className="divide-y">
+            {data.requirements.items.map((item) => (
+              <li key={item.id}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-auto w-full justify-start rounded-none px-5 py-3.5 text-left font-normal whitespace-normal"
+                  onClick={() =>
+                    onOpen({ type: 'requirement', id: item.id, project: item.project })
+                  }
+                >
+                  <span className="flex min-w-0 flex-1 items-center gap-5">
+                    <span className="flex min-w-0 flex-1 items-start gap-3">
+                      <ScrollText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span className="line-clamp-2 break-words font-medium [overflow-wrap:anywhere]">
+                          {item.title}
+                        </span>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {item.code} · {item.project.name}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 md:w-[100px]">
+                      <StatusBadge
+                        status={item.status}
+                        label={item.status === 'in_progress' ? '实现中' : undefined}
+                      />
+                    </span>
+                    <ArrowUpRight className="hidden size-4 shrink-0 text-muted-foreground md:block" />
+                  </span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <WorkbenchEmpty title="暂无负责的需求" description="分配给你的有效需求会显示在这里。" />
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function WorkbenchRecent({ data, onOpen }: ItemsProps) {
+  return (
+    <section aria-label="最近动态" className="min-w-0 space-y-4 border-t pt-7">
+      <div>
+        <h2 className="text-base font-semibold">最近动态</h2>
+        <p className="mt-1 text-xs text-muted-foreground">当前可访问项目的最新更新</p>
+      </div>
+      {data.recent.length ? (
+        <ul className="divide-y">
+          {data.recent.map((item) => (
+            <li key={`${item.type}:${item.id}`}>
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-auto w-full justify-start rounded-md px-2 py-3.5 text-left font-normal whitespace-normal"
+                onClick={() => onOpen({ type: item.type, id: item.id, project: item.project })}
+              >
+                <span className="flex min-w-0 flex-1 items-center gap-4">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border text-muted-foreground">
+                    {item.type === 'task' ? (
+                      <ListTodo className="size-4" />
+                    ) : (
+                      <ScrollText className="size-4" />
+                    )}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <span className="flex min-w-0 items-start gap-2">
+                      <span className="line-clamp-2 break-words font-medium [overflow-wrap:anywhere]">
+                        {item.title}
+                      </span>
+                      <Badge variant="outline" className="mt-0.5 shrink-0 text-xs font-normal">
+                        {item.type === 'task' ? '任务' : '需求'}
+                      </Badge>
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {item.code} · {item.project.name}
+                    </span>
+                  </span>
+                  <time
+                    dateTime={item.updatedAt}
+                    className="shrink-0 text-xs tabular-nums text-muted-foreground"
+                  >
+                    {updateLabel(item.updatedAt, data.timezone)}
+                  </time>
+                  <ArrowUpRight className="hidden size-4 shrink-0 text-muted-foreground md:block" />
+                </span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <WorkbenchEmpty title="还没有最近动态" description="可访问项目的更新会显示在这里。" />
+      )}
+    </section>
+  );
+}

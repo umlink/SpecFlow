@@ -112727,6 +112727,31 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 4294967295
+                  },
+                  "selectedPrds": {
+                    "default": [],
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "resourceId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                        },
+                        "contentRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        }
+                      },
+                      "required": [
+                        "resourceId",
+                        "contentRevision"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
@@ -112780,7 +112805,6 @@
                               ]
                             },
                             "drafts": {
-                              "minItems": 2,
                               "maxItems": 8,
                               "type": "array",
                               "items": {
@@ -112813,21 +112837,153 @@
                                       "null"
                                     ],
                                     "pattern": "^(0|[1-9]\\d{0,3})(\\.\\d{1,2})?$"
+                                  },
+                                  "sourceIds": {
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    }
                                   }
                                 },
                                 "required": [
                                   "title",
-                                  "priority"
+                                  "priority",
+                                  "sourceIds"
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "assessment": {
+                              "maxItems": 80,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "requirement": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  },
+                                  "coverage": {
+                                    "type": "string",
+                                    "enum": [
+                                      "covered",
+                                      "partial",
+                                      "uncovered",
+                                      "uncertain"
+                                    ]
+                                  },
+                                  "taskIds": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                    }
+                                  },
+                                  "sourceIds": {
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    }
+                                  },
+                                  "explanation": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  }
+                                },
+                                "required": [
+                                  "requirement",
+                                  "coverage",
+                                  "taskIds",
+                                  "sourceIds",
+                                  "explanation"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "questions": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "sources": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "sourceId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "category": {
+                                    "type": "string",
+                                    "enum": [
+                                      "brief",
+                                      "prd",
+                                      "prototype"
+                                    ]
+                                  },
+                                  "resourceId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "contentRevision": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 4294967295
+                                  }
+                                },
+                                "required": [
+                                  "sourceId",
+                                  "name",
+                                  "category",
+                                  "resourceId",
+                                  "contentRevision"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "contextHash": {
+                              "type": "string",
+                              "minLength": 64,
+                              "maxLength": 64
+                            },
+                            "staticPrototypeOnly": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
                             }
                           },
                           "required": [
                             "requestId",
                             "sourceVersion",
                             "status",
-                            "drafts"
+                            "drafts",
+                            "assessment",
+                            "questions",
+                            "sources",
+                            "contextHash",
+                            "staticPrototypeOnly"
                           ],
                           "additionalProperties": false
                         },
@@ -112919,7 +113075,6 @@
                               ]
                             },
                             "drafts": {
-                              "minItems": 2,
                               "maxItems": 8,
                               "type": "array",
                               "items": {
@@ -112952,21 +113107,153 @@
                                       "null"
                                     ],
                                     "pattern": "^(0|[1-9]\\d{0,3})(\\.\\d{1,2})?$"
+                                  },
+                                  "sourceIds": {
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    }
                                   }
                                 },
                                 "required": [
                                   "title",
-                                  "priority"
+                                  "priority",
+                                  "sourceIds"
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "assessment": {
+                              "maxItems": 80,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "requirement": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  },
+                                  "coverage": {
+                                    "type": "string",
+                                    "enum": [
+                                      "covered",
+                                      "partial",
+                                      "uncovered",
+                                      "uncertain"
+                                    ]
+                                  },
+                                  "taskIds": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                    }
+                                  },
+                                  "sourceIds": {
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    }
+                                  },
+                                  "explanation": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 4000
+                                  }
+                                },
+                                "required": [
+                                  "requirement",
+                                  "coverage",
+                                  "taskIds",
+                                  "sourceIds",
+                                  "explanation"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "questions": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "sources": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "sourceId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "category": {
+                                    "type": "string",
+                                    "enum": [
+                                      "brief",
+                                      "prd",
+                                      "prototype"
+                                    ]
+                                  },
+                                  "resourceId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "contentRevision": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 4294967295
+                                  }
+                                },
+                                "required": [
+                                  "sourceId",
+                                  "name",
+                                  "category",
+                                  "resourceId",
+                                  "contentRevision"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "contextHash": {
+                              "type": "string",
+                              "minLength": 64,
+                              "maxLength": 64
+                            },
+                            "staticPrototypeOnly": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
                             }
                           },
                           "required": [
                             "requestId",
                             "sourceVersion",
                             "status",
-                            "drafts"
+                            "drafts",
+                            "assessment",
+                            "questions",
+                            "sources",
+                            "contextHash",
+                            "staticPrototypeOnly"
                           ],
                           "additionalProperties": false
                         },

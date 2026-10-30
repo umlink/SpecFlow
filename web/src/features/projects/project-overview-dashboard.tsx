@@ -12,7 +12,6 @@ import {
 import { StatusBadge } from '@/components/business/status-badge';
 import { MetricSummary } from '@/components/business/metric-summary';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   dateLabel,
@@ -59,27 +58,47 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <Card className="po-panel" role="region" aria-labelledby={`${id}-heading`} id={id}>
-      <CardHeader className="po-panel-heading">
+    <section className="po-panel" role="region" aria-labelledby={`${id}-heading`} id={id}>
+      <header className="po-panel-heading">
         <div>
-          <CardTitle>
-            <h2 id={`${id}-heading`}>{title}</h2>
-          </CardTitle>
-          <CardDescription className="mt-1">{description}</CardDescription>
+          <h2 className="po-panel-title" id={`${id}-heading`}>
+            {title}
+          </h2>
+          <p className="po-panel-description">{description}</p>
         </div>
         {extra}
-      </CardHeader>
+      </header>
       {children}
-    </Card>
+    </section>
   );
 }
 
 export function OverviewLoading() {
   return (
     <div className="project-overview" role="status" aria-label="正在加载项目概览">
-      <Skeleton className="h-32 rounded-xl" />
-      {[0, 1, 2].map((index) => (
-        <Skeleton key={index} className="h-64 rounded-xl" />
+      <div className="po-weekly-summary border-b" aria-hidden="true">
+        {[0, 1, 2, 3].map((index) => (
+          <div key={index} className="flex flex-col gap-3">
+            <Skeleton className="h-4 w-20 max-w-full" />
+            <Skeleton className="h-8 w-16 max-w-full" />
+            <Skeleton className="h-3 w-32 max-w-full" />
+          </div>
+        ))}
+      </div>
+      {[0, 1, 2, 3, 4, 5].map((index) => (
+        <div key={index} className="po-panel" aria-hidden="true">
+          <div className="po-panel-heading">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-3 w-48 max-w-full" />
+            </div>
+          </div>
+          <div className="space-y-3">
+            {[0, 1, 2].map((row) => (
+              <Skeleton key={row} className="h-8 rounded-md" />
+            ))}
+          </div>
+        </div>
       ))}
       <span className="sr-only">正在加载项目概览</span>
     </div>
@@ -308,21 +327,15 @@ function RiskSummary({ data }: { data: ProjectDashboard }) {
 
 function WeeklyTime({ data }: { data: ProjectDashboard }) {
   return (
-    <Panel
-      id="weekly-time"
-      title="本周工时"
-      description={rangeLabel(data.time.dateRange.startDate, data.time.dateRange.endDate)}
-    >
-      <div className="po-weekly-summary">
-        <div className="po-time-total">
-          <span>总工时</span>
-          <strong>
-            {formatHours(data.time.totalHours)}
-            <small>h</small>
-          </strong>
-        </div>
-        <dl className="po-weekly-details">
+    <>
+      <Panel
+        id="weekly-time"
+        title="本周工时"
+        description={rangeLabel(data.time.dateRange.startDate, data.time.dateRange.endDate)}
+      >
+        <dl className="po-weekly-summary">
           {[
+            { label: '总工时', value: data.time.totalHours },
             { label: '任务工时', value: data.time.taskHours },
             { label: '非任务工时', value: data.time.nonTaskHours },
             { label: '已取消任务', value: data.time.cancelledTaskHours },
@@ -336,42 +349,53 @@ function WeeklyTime({ data }: { data: ProjectDashboard }) {
             </div>
           ))}
         </dl>
-      </div>
-      <p className="po-note">非独占统计，不同任务段不可相加。</p>
-      <div className="po-cumulative-heading">
-        <h3>整个任务累计</h3>
-        <span>不受本周区间限制</span>
-      </div>
-      <div className="po-table-scroll po-cumulative-wrap">
-        <table className="po-cumulative">
-          <thead>
-            <tr>
-              {['任务集', '任务数', '估时', '实际', '偏差'].map((label) => (
-                <th key={label} scope="col">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {cumulativeRows.map((row) => {
-              const value = data.time.cumulative[row.key];
-              return (
-                <tr key={row.key}>
-                  <th scope="row">{row.label}</th>
-                  <td>{countFormat.format(value.taskCount)}</td>
-                  <td>{formatHours(value.estimateHours)}h</td>
-                  <td>{formatHours(value.actualHours)}h</td>
-                  <td>
-                    {value.deviationApplicable ? `${formatHours(value.deviationHours)}h` : '不适用'}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Panel>
+        <p className="po-note">非独占统计，不同任务段不可相加。</p>
+      </Panel>
+      <Panel id="cumulative-time" title="整个任务累计" description="不受本周区间限制">
+        <div className="po-table-scroll po-cumulative-wrap">
+          <table className="po-cumulative">
+            <thead>
+              <tr>
+                {['任务集', '任务数', '估时', '实际', '偏差'].map((label) => (
+                  <th key={label} scope="col">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {cumulativeRows.map((row) => {
+                const value = data.time.cumulative[row.key];
+                return (
+                  <tr key={row.key}>
+                    <th scope="row">{row.label}</th>
+                    <td>{countFormat.format(value.taskCount)}</td>
+                    <td>
+                      {formatHours(value.estimateHours)}
+                      <span className="po-unit">h</span>
+                    </td>
+                    <td className="po-cumulative-actual">
+                      {formatHours(value.actualHours)}
+                      <span className="po-unit">h</span>
+                    </td>
+                    <td data-applicable={value.deviationApplicable}>
+                      {value.deviationApplicable ? (
+                        <>
+                          {formatHours(value.deviationHours)}
+                          <span className="po-unit">h</span>
+                        </>
+                      ) : (
+                        '不适用'
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </>
   );
 }
 
@@ -449,28 +473,32 @@ export function OverviewDashboard({
   const stats = [
     {
       label: '任务完成率',
-      value: formatPercent(data.completion.rate),
+      value: formatPercent(data.completion.rate).replace('%', ''),
+      unit: '%',
       caption: `已完成 ${countFormat.format(data.completion.done)} / 有效 ${countFormat.format(data.completion.effective)}`,
       icon: ListChecks,
       target: 'status-distribution',
     },
     {
       label: '本周实际工时',
-      value: `${formatHours(data.time.totalHours)}h`,
+      value: formatHours(data.time.totalHours),
+      unit: 'h',
       caption: `任务 ${formatHours(data.time.taskHours)}h · 非任务 ${formatHours(data.time.nonTaskHours)}h`,
       icon: Timer,
       target: 'weekly-time',
     },
     {
       label: '成员待办负载',
-      value: `${countFormat.format(data.load.total)}人`,
+      value: countFormat.format(data.load.total),
+      unit: '人',
       caption: '有未完成任务的成员数',
       icon: Users,
       target: 'workload',
     },
     {
       label: '规则风险',
-      value: `${countFormat.format(data.risks.total)}项`,
+      value: countFormat.format(data.risks.total),
+      unit: '项',
       caption: '按规则自动统计',
       icon: CircleAlert,
       target: 'risks',
@@ -493,6 +521,7 @@ export function OverviewDashboard({
         items={stats.map((stat) => ({
           label: stat.label,
           value: stat.value,
+          unit: stat.unit,
           caption: stat.caption,
           icon: stat.icon,
           tone: stat.target === 'risks' && data.risks.total > 0 ? 'danger' : 'todo',

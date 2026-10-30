@@ -109,3 +109,7 @@
 ## 需求分析能力增量
 
 新增默认关闭的 requirement_analysis，仅输入当前需求简述、当前授权 PRD 文本、本人本上下文段历史与问题；仅输出分析 Markdown 及合法来源引用，无工具/业务写入。原三能力的系统边界不变。独立模板、外发展示、默认恢复与调用生命周期按 [方案 §9](changes/requirement-resources-ai-analysis.md#9-ai-上下文会话与请求生命周期) 实施。
+
+## AI 综合拆解增量（2026-10-30）
+
+拆解采用独立只读系统边界，新增 documents 变量（手动选定 PRD + 静态交互稿），linked_tasks 包含关联任务描述；固定输出覆盖评估/澄清和 0–8 条增量草稿，确认仍 1–8 条。自定义模板遗漏变量时补齐必需上下文。详见 [变更](changes/requirement-breakdown-context.md)。

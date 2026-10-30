@@ -216,9 +216,9 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 
 验证优先四类：同作用域成功与越权/归档拒绝；旧版本/非法状态/同键异参；DB持久化与并发；模型/云错误的真实HTTP映射。所有17个REQ的模块与验收映射见 architecture §8，字段长度/数量/枚举在实际 Zod schema 中实施并导出；端点覆盖与生成契约核对见接口清单；全量后端回归、性能、UI和外部真实联调分别记录，不能互相替代。
 
-## 12. v1.1编码助手接入（方案已归档，待实施）
+## 12. v1.1编码助手接入（只读切片实施）
 
-当前v1路径与字段保持；[V11-16方案](changes/developer-assistant-v1.1.md)规划单一 `/api/mcp` Streamable HTTP入口及七个固定工具，使用个人项目令牌，身份从令牌取，不要求浏览器Cookie/JWT登录会话。允许读有权项目背景/需求/迭代/任务，状态写入收窄到本人选中任务；复用版本、真实资源摘要幂等及稳定错误码，完成记录与状态原子提交。没有通用Patch、删除、取消、重开、改派或迭代关闭工具。具体工具输入/输出职责与失败路径只在归档方案维护；当前OpenAPI与生成类型不添加占位端点，不把JSON-RPC id当业务幂等键。
+[V11-16方案](changes/developer-assistant-v1.1.md)改用组织级个人令牌。REST增加本人组织令牌 GET/POST `T/developer-tokens`、DELETE `T/developer-tokens/:id`；组织设置增加 developerAccessEnabled（默认false）。`/api/mcp` 是独立组织令牌认证的原始JSON-RPC响应，不套REST外壳；首个切片仅注册五个只读工具，projectId由工具参数指定并实时校验资格。两个任务状态工具和原子完成记录待后续切片。实际契约由Controller/Zod生成，[开发记录](changes/developer-assistant-implementation.md)与[使用说明](../web/docs/developer-access.md)单列验证范围。没有通用Patch、删除、取消、重开、改派或迭代关闭工具；JSON-RPC id不替代业务幂等键。
 
 
 ## 需求资料 API 增量

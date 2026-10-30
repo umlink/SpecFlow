@@ -58,3 +58,5 @@ pnpm openapi:export
 OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前端按导出快照生成类型。真实MySQL与并发、七牛/模型桩、外部真实联调、浏览器和容量测试分别记录。
 
 [Compose、HTTPS、备份恢复和退出流程](../deploy/README.md) · [开发规范](docs/development.md)
+
+编码助手首个只读切片已接入：组织级个人令牌、独立组织开关及 `/api/mcp`，部署需应用新增迁移；当前未开放任务回写。范围与验证见[开发记录](../.project-flow/changes/developer-assistant-implementation.md)。

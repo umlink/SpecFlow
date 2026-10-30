@@ -62,6 +62,10 @@ export class AccessService {
       );
     if (!user || user.status !== 'active' || user.tokenVersion !== actor.tokenVersion)
       throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
+    if (actor.personalTokenId) {
+      await this.personalToken(sql, actor, Prisma.empty);
+      return user;
+    }
     const sessions = z
       .array(z.object({ id: z.string() }))
       .parse(
@@ -69,6 +73,19 @@ export class AccessService {
       );
     if (!sessions.length) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return user;
+  }
+
+  private async personalToken(
+    sql: Prisma.TransactionClient | PrismaService,
+    actor: Actor,
+    lock: Prisma.Sql,
+  ) {
+    const rows = z
+      .array(z.object({ id: z.string() }))
+      .parse(
+        await sql.$queryRaw`SELECT id FROM personal_access_tokens WHERE id=${actor.personalTokenId} AND user_id=${actor.userId} AND tenant_id=${actor.tenantId} AND user_token_version=${actor.tokenVersion} AND scope='developer' AND revoked_at IS NULL AND expires_at>UTC_TIMESTAMP(3) ${lock}`,
+      );
+    if (!rows.length) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
   }
 
   async tenant(
@@ -102,6 +119,18 @@ export class AccessService {
     if (!member || member.status !== 'active') throw new BusinessError(403, 'MEMBERSHIP_INACTIVE');
     if (options.manage && !['owner', 'admin'].includes(member.role))
       throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+    if (actor.personalTokenId) {
+      await this.personalToken(sql, actor, memberLock);
+      const settings = z
+        .array(
+          z.object({ enabled: z.union([z.boolean(), z.number(), z.bigint()]).transform(Boolean) }),
+        )
+        .parse(
+          await sql.$queryRaw`SELECT developer_access_enabled AS enabled FROM tenant_settings WHERE tenant_id=${tenantId} ${memberLock}`,
+        );
+      if (!settings[0]?.enabled)
+        throw new BusinessError(403, commonErrorCodes.FORBIDDEN, 'Developer access is disabled.');
+    }
     return { tenant, member };
   }
 

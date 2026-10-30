@@ -291,9 +291,9 @@ r3 结构文档的历史核对见 [结构优化验证](evidence/data-model-refin
 
 官方事实依据：[NestJS Modules](https://docs.nestjs.com/modules)、[Prisma 6 MySQL 映射](https://docs.prisma.io/docs/orm/v6/overview/databases/mysql#native-type-mappings)、[MySQL 8.4 锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)、[OpenAI Node SDK v5 重试/超时](https://github.com/openai/openai-node/blob/v5.0.0/README.md#retries)。用户后续要求使用最新 Nest CLI，框架已更新为 NestJS 12/配套 Fastify 5；原生 Zod/Swagger 和检查见 [初始化记录](changes/framework-bootstrap.md)。业务架构和数据库方案尚待实现验证。
 
-## 10. v1.1编码助手接入（方案已归档，待实施）
+## 10. v1.1编码助手接入（只读切片实施）
 
-保持本文当前v1架构修订；SRC-024的 [V11-16归档方案](changes/developer-assistant-v1.1.md) 是未来增量，不代表已实现。后续在既有NestJS应用内加薄MCP适配、项目范围个人令牌和统一开发Skill，复用业务Service/授权/事务/版本/幂等；不新增微服务、向量库、消息队列或编码运行平台。只读项目上下文与本人写入分开授权，终态不连带更新需求/迭代；确认由客户端/Skill承担，服务端仍按当前资格与版本决定是否提交。接入不属于现有三项AI业务能力，也不使用其提供商或配额。现有ADR对v1仍有效，不把未来接入作为已完成的ADR实现。
+保持v1架构；SRC-024原[V11-16方案](changes/developer-assistant-v1.1.md)已按SRC-028进入首个只读切片，实际实现见本节末。后续统一开发Skill与写入能力仍待实施，复用业务Service/授权/事务/版本/幂等；不新增微服务、向量库、消息队列或编码运行平台。只读项目上下文与本人写入分开授权，终态不连带更新需求/迭代；确认由客户端/Skill承担，服务端仍按当前资格与版本决定是否提交。接入不属于现有三项AI业务能力，也不使用其提供商或配额。现有ADR对v1仍有效，不把未来接入作为已完成的ADR实现。
 
 
 ## 需求资料与分析架构增量
@@ -303,3 +303,5 @@ r3 结构文档的历史核对见 [结构优化验证](evidence/data-model-refin
 ## AI 综合拆解增量（2026-10-30）
 
 拆解新增授权资料读取和parse5静态HTML语义提取，资料读取在事务外；只保存选择与摘要快照元数据。确认事务先保护项目写入，重验任务集合/所选资料并原子创建；不把模型或云读取放入事务。见 [变更](changes/requirement-breakdown-context.md)。
+
+2026-10-30 首个切片在既有Nest/Fastify内接入官方SDK 2.x无会话Streamable HTTP（JSON响应），组织令牌与浏览器JWT分离认证，复用AccessService及现有需求/任务/资料读取服务。仅五个只读工具开放；实际范围见[开发记录](changes/developer-assistant-implementation.md)，不表示后续任务回写或三宿主验收完成。

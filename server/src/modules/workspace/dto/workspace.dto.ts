@@ -46,6 +46,7 @@ const amount = z
   .refine((value) => new Prisma.Decimal(value).gt(0));
 const dayAmount = amount.refine((value) => new Prisma.Decimal(value).lte(24));
 export const settingsPatchSchema = z.strictObject({
+  developerAccessEnabled: z.boolean().optional(),
   version: versionSchema,
   name: z.string().trim().min(1).max(120).optional(),
   timezone: z
@@ -133,6 +134,7 @@ export const invitationInspectSchema = z.strictObject({
   availability: z.enum(['available', 'used', 'revoked', 'expired', 'tenant_unavailable']),
 });
 export const settingsResponseSchema = z.strictObject({
+  developerAccessEnabled: z.boolean(),
   name: z.string(),
   timezone: z.string(),
   riskOverloadTaskCount: z.number().int(),

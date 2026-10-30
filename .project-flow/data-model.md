@@ -911,15 +911,6 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 
 保留项目成员区间、工时日合计、AI尝试/月汇总及认证窗口；移除可选守卫/执行历史表，模板自定义状态派生、周报仅一条关联，共35张。jobs保留当前状态/次数/最后错误；成功任务默认7天后可清，未解决失败不自动丢弃；过程日志按部署保留策略有限保存，不代替审计。
 
-## 13. v1.1编码助手接入（方案已归档，待实施）
+## 13. v1.1编码助手接入（只读切片实施）
 
-当前v1表清单及字段保持35张。[V11-16方案](changes/developer-assistant-v1.1.md)仅规划v1.1新增personal_access_tokens，存用户/组织/项目、令牌摘要/识别前缀、固定范围、签发凭据版本、期限及撤销/使用时刻；组织设置增加独立接入开关。该未来表不计入本节v1清单/主键计数，未生成Prisma/SQL或迁移。完成摘要复用评论、来源复用审计，不新增执行/确认/同步历史表；详细职责以归档方案为准。
-
-
-## 需求资料数据增量
-
-新增四张需求资料/个人会话/消息/一次性预览凭证表，扩展需求 resourceVersion/prdVersion 与附件用途；不改变原业务状态。字段、索引与引用/删除一致性按 [方案 §5](changes/requirement-resources-ai-analysis.md#5-数据模型与一致性) 实施；实际 Prisma/追加迁移为实现来源，不改历史迁移。
-
-## AI 综合拆解（2026-10-30）
-
-AiRequests 新增 generated_draft_count 可空 unsigned tinyint；仅拆解成功提交写入0–8，用于确认任务数量的服务端校验。旧值null不作为有效新草稿。来源选择与哈希位于既有request_params_json，正文不入此字段。迁移追加20261030000200，详见 [变更](changes/requirement-breakdown-context.md)。
+原35表为历史逻辑基线，当前源码盘点见交付状态。首个切片新增personal_access_tokens：用户/组织、名称、唯一SHA-256摘要、识别前缀、固定developer范围、签发凭据版本、期限及撤销/使用时刻，不存project_id或令牌明文；用户/组织外键RESTRICT，组织/用户/创建时间/id为列表索引。tenant_settings增加developer_access_enabled默认false，沿既有version更新。迁移20261030000300_developer_access仅在专用测试库应用。完成摘要仍规划复用评论/审计，未新增执行/确认/同步历史表。见[开发记录](changes/developer-assistant-implementation.md)。

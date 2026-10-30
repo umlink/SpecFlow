@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/checkbox';
 import { useState } from 'react';
 import { paths } from '@/lib/paths';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +40,7 @@ const notificationLabels: Record<string, string> = {
 };
 function formFrom(settings: TenantSettings): TenantSettingsForm {
   return {
+    developerAccessEnabled: settings.developerAccessEnabled,
     name: settings.name,
     timezone: settings.timezone,
     riskOverloadTaskCount: settings.riskOverloadTaskCount,
@@ -82,6 +84,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
     },
   });
   const workdays = useWatch({ control: form.control, name: 'workdays' });
+  const developerEnabled = useWatch({ control: form.control, name: 'developerAccessEnabled' });
   const defaults = useWatch({ control: form.control, name: 'notificationDefaults' });
   const errors = form.formState.errors;
   return (
@@ -275,6 +278,27 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
               <FieldError>{errors.workdays?.message}</FieldError>
             </Field>
           </div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>编码助手接入</CardTitle>
+          <CardDescription>
+            独立于 AI
+            模型开关；开启后，成员可创建个人组织令牌，在编码工具中读取有权项目的资料。关闭后阻止后续接入。
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Field orientation="horizontal">
+            <Checkbox
+              id="developer-access-enabled"
+              checked={developerEnabled}
+              onCheckedChange={(checked) =>
+                form.setValue('developerAccessEnabled', checked === true, { shouldDirty: true })
+              }
+            />
+            <FieldLabel htmlFor="developer-access-enabled">允许编码助手接入</FieldLabel>
+          </Field>
         </CardContent>
       </Card>
       <Card>

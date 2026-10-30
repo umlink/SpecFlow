@@ -7,6 +7,7 @@ import { BusinessError } from '../../common/errors/business-error.js';
 export interface Actor {
   userId: string;
   sessionId: string;
+  personalTokenId?: string; // Set only by the MCP credential verifier, never JWT claims.
   tokenVersion: number;
   tenantId: string | null;
   platformRole: string; // From current DB state, never an old JWT role.

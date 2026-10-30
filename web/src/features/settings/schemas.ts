@@ -17,6 +17,7 @@ export const notificationDefaultKeys = [
   'weekly_report',
 ] as const;
 export const tenantSettingsSchema = z.object({
+  developerAccessEnabled: z.boolean().default(false),
   name: z.string(),
   timezone: z.string(),
   riskOverloadTaskCount: z.number().int(),
@@ -44,6 +45,7 @@ export const isValidTimezone = (value: string): boolean => {
 };
 /** The form keeps the completion threshold as a percentage for readable input. */
 export const tenantSettingsFormSchema = z.object({
+  developerAccessEnabled: z.boolean(),
   name: z.string().trim().min(1, '请输入组织名称').max(120, '组织名称不能超过 120 个字符'),
   timezone: z
     .string()
@@ -98,6 +100,7 @@ export function settingsPatch(
   values: TenantSettingsForm,
 ): Omit<TenantSettings, 'version'> & { version: number } {
   return {
+    developerAccessEnabled: values.developerAccessEnabled,
     version: settings.version,
     name: values.name.trim(),
     timezone: values.timezone.trim(),

@@ -1,0 +1,259 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
+import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
+import type { Actor } from '../identity/actor.js';
+import { RequirementsService } from '../requirements/requirements.service.js';
+import { RequirementResourcesService } from '../requirements/requirement-resources.service.js';
+import { requirementQuery } from '../requirements/dto/requirements.dto.js';
+import { TasksService } from '../tasks/tasks.service.js';
+import { taskQuery } from '../tasks/dto/tasks.dto.js';
+import { taskStatus } from '../work-items/work-item-status.js';
+
+export const projectInput = z.strictObject({ projectId: z.uuid() });
+export const myTasksInput = projectInput.extend({
+  iterationId: z.uuid().optional(),
+  requirementId: z.uuid().optional(),
+  status: taskStatus.optional(),
+  limit: z.number().int().min(1).max(100).default(20),
+  cursor: z.string().max(2048).optional(),
+});
+export const requirementsInput = projectInput.extend(requirementQuery.shape);
+export const requirementInput = projectInput
+  .extend({
+    requirementId: z.uuid(),
+    resourceId: z.uuid().optional(),
+    contentRevision: z.number().int().positive().optional(),
+  })
+  .refine(
+    (v) => Boolean(v.resourceId) === (v.contentRevision !== undefined),
+    'File ID and content revision must be supplied together',
+  );
+export const taskInput = projectInput.extend({ taskId: z.uuid() });
+
+@Injectable()
+export class DeveloperContextService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly access: AccessService,
+    private readonly requirements: RequirementsService,
+    private readonly resources: RequirementResourcesService,
+    private readonly tasks: TasksService,
+  ) {}
+  private tenant(actor: Actor) {
+    if (!actor.personalTokenId || !actor.tenantId)
+      throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
+    return actor.tenantId;
+  }
+  async authorize(actor: Actor, projectId: string) {
+    await this.access.project(actor, this.tenant(actor), projectId);
+  }
+  async project(actor: Actor, input: z.infer<typeof projectInput>) {
+    const tenantId = this.tenant(actor);
+    const context = await this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, input.projectId, { tx });
+      const project = await tx.projects.findFirstOrThrow({
+        where: { tenantId, id: input.projectId },
+        select: { id: true, name: true, key: true, description: true, version: true, status: true },
+      });
+      const iterations = await tx.iterations.findMany({
+        where: { tenantId, projectId: input.projectId, status: { in: ['planned', 'active'] } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 11,
+        select: { id: true, code: true, name: true, goalMd: true, status: true, version: true },
+      });
+      return {
+        project,
+        iterations: { items: iterations.slice(0, 10), hasMore: iterations.length > 10 },
+      };
+    });
+    const requirements = await this.requirements.list(
+      actor,
+      tenantId,
+      input.projectId,
+      requirementQuery.parse({ limit: 10 }),
+    );
+    return { tenantId, userId: actor.userId, ...context, requirements, readOnly: true };
+  }
+  async myTasks(actor: Actor, input: z.infer<typeof myTasksInput>) {
+    const tenantId = this.tenant(actor);
+    return this.db.$transaction(async (tx) => {
+      const scope = await this.access.project(actor, tenantId, input.projectId, { tx });
+      const binding = {
+        ...input,
+        cursor: null,
+        userId: actor.userId,
+        tenantId,
+        resource: 'developer-tasks',
+      };
+      const cursor = decodeCursor(input.cursor, binding);
+      const where: Prisma.TasksWhereInput = {
+        tenantId,
+        projectId: input.projectId,
+        assigneeId: actor.userId,
+        ...(input.iterationId ? { iterationId: input.iterationId } : {}),
+        ...(input.requirementId ? { requirementId: input.requirementId } : {}),
+        ...(input.status
+          ? { status: input.status }
+          : {
+              AND: [
+                {
+                  OR: [
+                    { status: { in: ['in_progress', 'blocked'] } },
+                    {
+                      status: 'todo',
+                      OR: [
+                        { requirementId: null },
+                        {
+                          requirementIdRelation: {
+                            status: { in: ['confirmed', 'in_progress', 'done'] },
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+                ...(scope.project.status === 'archived' ? [{ id: { in: [] } }] : []),
+              ],
+            }),
+      };
+      const [rows, total] = await Promise.all([
+        tx.tasks.findMany({
+          where: {
+            AND: [
+              where,
+              ...(cursor
+                ? [
+                    {
+                      OR: [
+                        { updatedAt: { lt: cursor.at } },
+                        { updatedAt: cursor.at, id: { lt: cursor.id } },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          take: input.limit + 1,
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            status: true,
+            priority: true,
+            iterationId: true,
+            requirementId: true,
+            version: true,
+            updatedAt: true,
+            requirementIdRelation: { select: { status: true } },
+          },
+        }),
+        tx.tasks.count({ where }),
+      ]);
+      const items = rows.slice(0, input.limit),
+        last = items.at(-1),
+        hasMore = rows.length > input.limit;
+      return {
+        items: items.map(({ requirementIdRelation, updatedAt, ...row }) => ({
+          ...row,
+          updatedAt: updatedAt.toISOString(),
+          needsClarification: requirementIdRelation
+            ? ['draft', 'cancelled'].includes(requirementIdRelation.status)
+            : false,
+        })),
+        total,
+        pageInfo: {
+          hasMore,
+          nextCursor:
+            hasMore && last ? encodeCursor({ at: last.updatedAt, id: last.id }, binding) : null,
+        },
+        groupBy: 'iterationId',
+        readOnly: true,
+      };
+    });
+  }
+  listRequirements(actor: Actor, input: z.infer<typeof requirementsInput>) {
+    const { projectId, ...query } = input;
+    return this.requirements.list(
+      actor,
+      this.tenant(actor),
+      projectId,
+      requirementQuery.parse(query),
+    );
+  }
+  private async iteration(actor: Actor, projectId: string, id: string | null) {
+    if (!id) return null;
+    const tenantId = this.tenant(actor);
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      return tx.iterations.findFirst({
+        where: { id, tenantId, projectId },
+        select: { id: true, code: true, name: true, goalMd: true, status: true, version: true },
+      });
+    });
+  }
+  async requirement(actor: Actor, input: z.infer<typeof requirementInput>, signal: AbortSignal) {
+    const tenantId = this.tenant(actor),
+      scope = { tenantId, projectId: input.projectId, requirementId: input.requirementId };
+    const requirement = await this.requirements.get(
+      actor,
+      tenantId,
+      input.projectId,
+      input.requirementId,
+    );
+    const [directory, prototypes] = await Promise.all([
+      this.resources.list(actor, scope, 'prd'),
+      this.resources.list(actor, scope, 'prototype'),
+    ]);
+    let document = null;
+    if (input.resourceId) {
+      const read = await this.resources.text(actor, scope, input.resourceId, 'prd', signal);
+      if (read.contentRevision !== input.contentRevision)
+        throw new BusinessError(409, 'SOURCE_CHANGED');
+      document = read;
+    }
+    const tasks = await this.tasks.list(
+      actor,
+      tenantId,
+      input.projectId,
+      taskQuery.parse({ requirementId: input.requirementId, limit: 20 }),
+    );
+    // Content reads may wait for cloud I/O: authorize once more before returning their result.
+    await this.access.project(actor, tenantId, input.projectId);
+    return {
+      requirement,
+      iteration: await this.iteration(actor, input.projectId, requirement.iterationId),
+      prds: {
+        treeVersion: directory.treeVersion,
+        items: directory.items.map((n) => ({ ...n, contentRead: n.id === input.resourceId })),
+        document,
+      },
+      tasks,
+      prototypes: { items: prototypes.items.map((node) => ({ ...node, contentRead: false })) },
+      otherAttachmentsRead: false,
+      readOnly: true,
+    };
+  }
+  async task(actor: Actor, input: z.infer<typeof taskInput>, signal: AbortSignal) {
+    const task = await this.tasks.get(actor, this.tenant(actor), input.projectId, input.taskId);
+    const requirement = task.requirementId
+      ? await this.requirement(
+          actor,
+          { projectId: input.projectId, requirementId: task.requirementId },
+          signal,
+        )
+      : null;
+    return {
+      task,
+      requirement,
+      iteration: await this.iteration(actor, input.projectId, task.iterationId),
+      availableActions: [],
+      readOnly: true,
+    };
+  }
+}

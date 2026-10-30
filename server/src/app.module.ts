@@ -1,3 +1,4 @@
+import { DeveloperAccessModule } from './modules/developer-access/developer-access.module.js';
 import { commonErrorCodes } from './common/errors/error-codes.js';
 import { AiWeeklyReportsModule } from './modules/ai/ai-weekly-reports.module.js';
 import { AiRiskAdviceModule } from './modules/ai/ai-risk-advice.module.js';
@@ -81,6 +82,7 @@ import { HealthModule } from './modules/health/health.module.js';
     ExportsModule,
     ProjectsModule,
     RecoveryModule,
+    DeveloperAccessModule,
   ],
   providers: [
     {

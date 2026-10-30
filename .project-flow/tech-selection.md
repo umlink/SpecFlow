@@ -154,3 +154,7 @@
 ## Excel 导出（2026-10-30）
 
 采用服务端 `exceljs 4.4.0`（固定版本及 lockfile），仅写原生 `.xlsx`；不引入前端工作簿库。参考 [ExcelJS 4.4 文档](https://github.com/exceljs/exceljs/tree/v4.4.0#xlsx)：有界源数据、类型化单元格、分批权限重验，详见 [变更](changes/excel-exports.md)。原可选 CSV 工具不再用于业务导出。
+
+## MCP 只读接入（2026-10-30）
+
+新增固定 @modelcontextprotocol/server 2.4.0、@modelcontextprotocol/node 2.1.2，兼容Node22/Zod4/Nest12/Fastify5；Node transport处理已解析请求体，无跨请求会话，无需新建Express或Fastify应用。前端Checkbox源码复用现有Base UI，无新增前端依赖。见[开发记录](changes/developer-assistant-implementation.md)。

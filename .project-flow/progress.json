@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "mode": "autonomous",
-  "modeReason": "2026-10-30 用户要求此前开发建议先记待办，本轮仅将全部 CSV 导出改为 Excel；未授权提交推送或部署。",
+  "modeReason": "2026-10-30 用户授权开发V11-16，明确个人令牌为组织级；首个只读切片已实现，后续任务回写/宿主验收单列。",
   "phase": "build",
   "status": "in_progress",
   "revisions": {
@@ -17,7 +17,7 @@
       "inputs": {
         "spec": {
           "revision": 15,
-          "sha256": "63b2fe5c6f65fa034ec741fa641a8481d6119ffa3a0aae0bf70ac870c9bec1f6"
+          "sha256": "37b94c939b93b82511dd1c58e5872553878b3d9bfd1d0a87a9d9e7fd9011fcb9"
         }
       },
       "evidence": [
@@ -52,7 +52,7 @@
       "inputs": {
         "spec": {
           "revision": 15,
-          "sha256": "63b2fe5c6f65fa034ec741fa641a8481d6119ffa3a0aae0bf70ac870c9bec1f6"
+          "sha256": "37b94c939b93b82511dd1c58e5872553878b3d9bfd1d0a87a9d9e7fd9011fcb9"
         }
       },
       "evidence": [
@@ -70,7 +70,7 @@
       "outputs": {
         "design.md": {
           "revision": 7,
-          "sha256": "8a3fd5510c2a861b12bd5d5904d723a5a335aa4a05b8eba69b28a41f40b0a986"
+          "sha256": "be65d2e47cf97fa7bc68ef0a3f63df83282ca3921a372d8b0ab7a1553ed5d701"
         }
       },
       "historicalEvidence": [
@@ -85,15 +85,15 @@
       "inputs": {
         "spec": {
           "revision": 15,
-          "sha256": "63b2fe5c6f65fa034ec741fa641a8481d6119ffa3a0aae0bf70ac870c9bec1f6"
+          "sha256": "37b94c939b93b82511dd1c58e5872553878b3d9bfd1d0a87a9d9e7fd9011fcb9"
         },
         "design": {
           "revision": 7,
-          "sha256": "8a3fd5510c2a861b12bd5d5904d723a5a335aa4a05b8eba69b28a41f40b0a986"
+          "sha256": "be65d2e47cf97fa7bc68ef0a3f63df83282ca3921a372d8b0ab7a1553ed5d701"
         },
         "dataModel": {
           "revision": 6,
-          "sha256": "ac58222e1eb052b45be4643ce0babe2c6ae7b93532d730c36676826d8798b5fa"
+          "sha256": "12b0af1a71789845e4ec51f852c239b7a0d16438815e8867a18d086181b8646c"
         },
         "backendTooling": {
           "revision": 5,
@@ -122,15 +122,15 @@
       "outputs": {
         "architecture.md": {
           "revision": 6,
-          "sha256": "07f30eec7fdea02d1c1c78bb24370193cf2570697928a8bd00306f7a6d477982"
+          "sha256": "bd8661e76ee9104ead50759899f592e1ef9cb410cdac859e172372356de17257"
         },
         "api-contracts.md": {
           "revision": 7,
-          "sha256": "e35d25bca71e41a1994faf2e27d357ffec9cb0656014e9c1ef02dabcfaef76f4"
+          "sha256": "2293475fc96010dfbfa9d8a0938dc1d28bfb05dfdb9d722ba56a970cb545931d"
         },
         "data-model.md": {
           "revision": 6,
-          "sha256": "ac58222e1eb052b45be4643ce0babe2c6ae7b93532d730c36676826d8798b5fa"
+          "sha256": "12b0af1a71789845e4ec51f852c239b7a0d16438815e8867a18d086181b8646c"
         }
       },
       "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
@@ -148,16 +148,16 @@
       "status": "completed",
       "inputs": {
         "spec": {
-          "sha256": "63b2fe5c6f65fa034ec741fa641a8481d6119ffa3a0aae0bf70ac870c9bec1f6"
+          "sha256": "37b94c939b93b82511dd1c58e5872553878b3d9bfd1d0a87a9d9e7fd9011fcb9"
         },
         "apiContracts": {
-          "sha256": "e35d25bca71e41a1994faf2e27d357ffec9cb0656014e9c1ef02dabcfaef76f4"
+          "sha256": "2293475fc96010dfbfa9d8a0938dc1d28bfb05dfdb9d722ba56a970cb545931d"
         },
         "architecture": {
-          "sha256": "07f30eec7fdea02d1c1c78bb24370193cf2570697928a8bd00306f7a6d477982"
+          "sha256": "bd8661e76ee9104ead50759899f592e1ef9cb410cdac859e172372356de17257"
         },
         "dataModel": {
-          "sha256": "ac58222e1eb052b45be4643ce0babe2c6ae7b93532d730c36676826d8798b5fa"
+          "sha256": "12b0af1a71789845e4ec51f852c239b7a0d16438815e8867a18d086181b8646c"
         }
       },
       "evidence": [
@@ -1015,8 +1015,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "正式看板/列分页虚拟化、Excel 列表筛选透传、AI 提示词虚拟预览已记待办；本轮只实施 Excel 导出，外部云服务及生产验收仍单列。",
-  "updatedAt": "2026-10-30T11:50:44.719725Z",
+  "nextAction": "继续V11-16：本人任务状态与确认后完成回写、统一Skill及三个宿主验收；只读切片已实现，非测试环境迁移须单独应用。",
+  "updatedAt": "2026-10-30T12:20:47.478260Z",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1111,16 +1111,20 @@
     "source": "SRC-024",
     "priority": "high within v1.1",
     "status": "documented",
-    "implementationStatus": "not_started",
-    "schedulingStatus": "deferred_to_development_cadence",
+    "implementationStatus": "partially_implemented",
+    "schedulingStatus": "first_readonly_slice_authorized",
     "change": "changes/developer-assistant-v1.1.md",
-    "evidence": "evidence/developer-assistant-r2-validation.json",
+    "evidence": "evidence/developer-assistant-implementation-validation.json",
     "runtimeVerified": false,
     "v1LogicalTableCount": 35,
     "baselineTableCountScope": "Original v1 plan baseline only; current schema count is in backendImplementation.",
-    "revision": 2,
-    "historicalEvidence": "evidence/developer-assistant-v1.1-validation.json",
-    "ruleAlignment": "2026-10-30 文档对齐：需求直接迭代归属、选定 PRD 来源版本及关闭结转限制；实现未开始。"
+    "revision": 3,
+    "historicalEvidence": [
+      "evidence/developer-assistant-v1.1-validation.json",
+      "evidence/developer-assistant-r2-validation.json"
+    ],
+    "ruleAlignment": "r3按新用户决定改为组织令牌，首个只读切片已实现；旧r1/r2检查保留历史范围。",
+    "amendmentSource": "SRC-028"
   },
   "performanceBoundaries": {
     "source": "SRC-026",
@@ -1153,14 +1157,14 @@
     "evidenceHistorical": true
   },
   "backendImplementation": {
-    "operations": 146,
+    "operations": 149,
     "scope": "Current generated contracts include requirement resources, personal analysis and comprehensive breakdown; source counts do not prove migrations applied or production readiness.",
     "status": "interfaces_implemented_with_acceptance_limits",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
     "productionMysql84Verified": false,
-    "paths": 116,
+    "paths": 118,
     "allPerformanceTargetsMet": false,
     "delivery": "changes/backend-delivery.md",
     "historicalBaseline": {
@@ -1183,12 +1187,13 @@
       "validation": "evidence/backend-final-validation.json",
       "scope": "Original backend delivery evidence; not a current full-suite run."
     },
-    "prismaModels": 40,
-    "schemaMigrationDirectories": 8,
+    "prismaModels": 41,
+    "schemaMigrationDirectories": 9,
     "currentValidationSources": [
       "changes/delivery-status-sync.md",
       "changes/requirement-resources-ai-analysis.md",
-      "changes/requirement-breakdown-context.md"
+      "changes/requirement-breakdown-context.md",
+      "changes/developer-assistant-implementation.md"
     ],
     "realQiniuVerifiedScope": "Full backend acceptance pending; generic attachment upload/display has real Qiniu evidence in markdown-editor-upgrade.md and attachment-media-preview.md, new requirement resources remain separate."
   },
@@ -1225,7 +1230,9 @@
       "requirement-resource-tree-and-html-preview",
       "personal-requirement-analysis",
       "comprehensive-incremental-breakdown",
-      "workbench-my-time-and-overview-redesign"
+      "workbench-my-time-and-overview-redesign",
+      "organization-developer-access-setting",
+      "organization-personal-token-management"
     ],
     "routeEntry": "../web/src/app/router.tsx",
     "validation": "changes/delivery-status-sync.md",
@@ -1235,7 +1242,8 @@
       "AI template virtual preview UI",
       "top notification recent-items popover deferred under current sidebar-only layout",
       "scope-specific real model/private storage/HTTPS preview evidence",
-      "cross-browser, production load and deployment acceptance"
+      "cross-browser, production load and deployment acceptance",
+      "V11-16 confirmed task writeback, unified Skill and real host acceptance"
     ],
     "initialBrowserValidation": {
       "mockBrowserTestsPassed": 7,
@@ -1400,8 +1408,9 @@
       "scope": "图片缩略图/放大与 PDF 预览主体已有实现。"
     },
     "V11-16": {
-      "status": "documented_not_started",
-      "source": "changes/developer-assistant-v1.1.md"
+      "status": "partially_implemented",
+      "source": "changes/developer-assistant-v1.1.md",
+      "implementationSource": "changes/developer-assistant-implementation.md"
     }
   },
   "documentationAlignment": {
@@ -1447,6 +1456,35 @@
       "full integration run had two unrelated audit fixture/retention failures with existing test-database records; focused exports passed",
       "global web lint fails on existing redundant region role in project-overview-dashboard.tsx:61",
       "production capacity and native Excel application acceptance not performed"
+    ]
+  },
+  "developerAssistant": {
+    "status": "readonly_implemented",
+    "phase": "verify",
+    "scope": "organization personal tokens and five read-only MCP tools",
+    "source": "changes/developer-assistant-implementation.md",
+    "runtimeVerified": false,
+    "fullFeatureComplete": false,
+    "readonlyRuntimeVerified": true,
+    "threeClientsVerified": false,
+    "checks": {
+      "serverUnitPassed": 54,
+      "mysqlInitialCombinedPassed": 19,
+      "mysqlFinalFocusedPassed": 10,
+      "relatedWebUnitPassed": 48,
+      "mockBrowserPassed": 3,
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ]
+    },
+    "pending": [
+      "confirmed task write tools and atomic completion records",
+      "unified development Skill",
+      "Codex App/CLI and Claude Code real host acceptance",
+      "target non-test database migration",
+      "production concurrency and capacity"
     ]
   }
 }

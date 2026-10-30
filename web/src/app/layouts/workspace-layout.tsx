@@ -1,3 +1,4 @@
+import { DeveloperAccessDialog } from '@/features/developer-access/developer-access-dialog';
 import { useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
@@ -119,6 +120,7 @@ function WorkspaceUserMenu() {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [developerOpen, setDeveloperOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const tenant = session.tenants.find((item) => item.id === tenantId);
@@ -236,6 +238,15 @@ function WorkspaceUserMenu() {
                   展开侧边栏
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem
+                onClick={() => {
+                  setOpen(false);
+                  setDeveloperOpen(true);
+                }}
+              >
+                <KeyRound />
+                编码助手接入
+              </DropdownMenuItem>
               <SettingsNavItem
                 disabled={busy}
                 onNavigate={() => {
@@ -306,6 +317,14 @@ function WorkspaceUserMenu() {
         )}
       </SidebarMenuItem>
       <AppearanceSettings open={appearanceOpen} onOpenChange={setAppearanceOpen} />
+      {developerOpen && tenantId && (
+        <DeveloperAccessDialog
+          key={tenantId}
+          tenantId={tenantId}
+          tenantName={tenant?.name ?? '当前组织'}
+          onClose={() => setDeveloperOpen(false)}
+        />
+      )}
       <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent>

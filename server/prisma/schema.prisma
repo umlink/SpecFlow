@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Users {
+  personalAccessTokens                          PersonalAccessTokens[]
   id                                            String                     @id @db.Char(36)
   email                                         String                     @db.VarChar(255)
   username                                      String                     @db.VarChar(64)
@@ -70,6 +71,7 @@ model Users {
 }
 
 model Tenants {
+  personalAccessTokens               PersonalAccessTokens[]
   id                                 String                     @id @db.Char(36)
   name                               String                     @db.VarChar(120)
   slug                               String                     @db.VarChar(64)
@@ -211,6 +213,7 @@ model TenantSettings {
   workdays                     Json     @default("[1,2,3,4,5]")
   standardDailyHours           Decimal  @default(8.00) @map("standard_daily_hours") @db.Decimal(4, 2)
   notificationDefaults         Json     @map("notification_defaults")
+  developerAccessEnabled       Boolean  @default(false) @map("developer_access_enabled")
   aiEnabled                    Boolean  @default(false) @map("ai_enabled")
   allowTimeAggregationExternal Boolean  @default(false) @map("allow_time_aggregation_external")
   aiMonthlyQuota               Int      @default(1000000) @map("ai_monthly_quota") @db.UnsignedInt
@@ -1005,4 +1008,24 @@ model RequirementPreviewTickets {
   @@index([expiresAt], map: "idx_preview_expiry")
   @@index([requirementId, resourceId], map: "idx_preview_resource")
   @@map("requirement_preview_tickets")
+}
+
+model PersonalAccessTokens {
+  id               String    @id @db.Char(36)
+  userId           String    @map("user_id") @db.Char(36)
+  tenantId         String    @map("tenant_id") @db.Char(36)
+  name             String    @db.VarChar(100)
+  tokenHash        String    @unique(map: "uq_personal_access_token_hash") @map("token_hash") @db.Char(64)
+  tokenPrefix      String    @map("token_prefix") @db.VarChar(16)
+  scope            String    @default("developer") @db.VarChar(32)
+  userTokenVersion Int       @map("user_token_version") @db.UnsignedInt
+  expiresAt        DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt        DateTime? @map("revoked_at") @db.DateTime(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  lastUsedAt       DateTime? @map("last_used_at") @db.DateTime(3)
+  user             Users     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant           Tenants   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, userId, createdAt, id], map: "idx_personal_access_tokens_owner")
+  @@map("personal_access_tokens")
 }

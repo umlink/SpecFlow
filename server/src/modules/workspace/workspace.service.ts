@@ -63,6 +63,7 @@ const settingsView = (name: string, s: TenantSettings) => ({
   timesheetEditWindowDays: s.timesheetEditWindowDays,
   workdays: z.array(z.number()).parse(s.workdays),
   standardDailyHours: s.standardDailyHours.toFixed(2),
+  developerAccessEnabled: s.developerAccessEnabled,
   notificationDefaults: z.record(z.string(), z.boolean()).parse(s.notificationDefaults),
   version: s.version,
 });

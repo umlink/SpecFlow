@@ -12,6 +12,7 @@ vi.mock('./api');
 const tenantId = '01900000-0000-7000-8000-000000000002';
 function settings(overrides: Partial<TenantSettings> = {}): TenantSettings {
   return {
+    developerAccessEnabled: false,
     name: '研发协作演示组织',
     timezone: 'Asia/Shanghai',
     riskOverloadTaskCount: 5,
@@ -64,6 +65,17 @@ describe('tenant settings page', () => {
     expect(screen.getByLabelText('周一')).toBeChecked();
     expect(screen.getByLabelText('周六')).not.toBeChecked();
   });
+  it('saves the independent developer access switch', async () => {
+    harness();
+    const toggle = await screen.findByRole('checkbox', { name: '允许编码助手接入' });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: /保存设置/ }));
+    await waitFor(() => expect(api.updateTenantSettings).toHaveBeenCalled());
+    expect(vi.mocked(api.updateTenantSettings).mock.calls[0]?.[2].developerAccessEnabled).toBe(
+      true,
+    );
+  });
   it('keeps saving disabled until something changes', async () => {
     harness();
     const save = await screen.findByRole('button', { name: /保存设置/ });
@@ -108,6 +120,7 @@ describe('settings payload', () => {
     expect(thresholdPercent('0.8000')).toBe(80);
     expect(thresholdFraction(65)).toBe('0.6500');
     const patch = settingsPatch(settings(), {
+      developerAccessEnabled: false,
       name: '  改名  ',
       timezone: ' Asia/Tokyo ',
       riskOverloadTaskCount: 6,

@@ -1,14 +1,23 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, Download, Paperclip, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, Eye, Paperclip, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { deleteAttachment, fetchAttachmentContent, uploadAttachment } from './api';
+import { fetchAttachmentObjectUrl } from './attachment-media';
+import { AttachmentThumb } from '@/components/business/attachment-image';
 import { documentAttachmentsQuery, documentKeys } from './queries';
 import type { AttachmentDocumentType } from './schemas';
 
@@ -43,6 +52,8 @@ export function DocumentAttachmentsCard({
   const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ url: string; name: string; mime: string } | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
   const query = useQuery(documentAttachmentsQuery(tenantId, projectId, documentType, documentId));
   const upload = useMutation({
     mutationFn: (file: File) => uploadAttachment(tenantId, projectId, file),
@@ -111,6 +122,27 @@ export function DocumentAttachmentsCard({
     } catch {
       setCopiedId(null);
       setError('复制失败，请手动复制引用格式：![文件名](aiflow-attachment:附件ID)。');
+    }
+  }
+  async function onPreview(item: {
+    id: string;
+    originalName: string;
+    mimeType: string;
+  }): Promise<void> {
+    setError(null);
+    setPreviewBusy(true);
+    try {
+      const url = await fetchAttachmentObjectUrl(
+        tenantId,
+        projectId,
+        item.id,
+        new AbortController().signal,
+      );
+      setPreview({ url, name: item.originalName, mime: item.mimeType });
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : '预览未完成，请稍后重试。');
+    } finally {
+      setPreviewBusy(false);
     }
   }
   async function onDelete(id: string): Promise<void> {
@@ -183,6 +215,13 @@ export function DocumentAttachmentsCard({
                 key={item.referenceId}
                 className="flex flex-wrap items-center gap-3 py-2.5 text-sm"
               >
+                {item.mimeType.startsWith('image/') && item.referenceType === 'mount' && (
+                  <AttachmentThumb
+                    attachmentId={item.id}
+                    name={item.originalName}
+                    onOpen={() => void onPreview(item)}
+                  />
+                )}
                 <span className="min-w-0 flex-1 truncate">{item.originalName}</span>
                 <Badge variant={item.referenceType === 'inline' ? 'secondary' : 'outline'}>
                   {item.referenceType === 'inline' ? '描述内嵌' : '普通附件'}
@@ -201,6 +240,19 @@ export function DocumentAttachmentsCard({
                     >
                       {copiedId === item.id ? <Check /> : <Copy />}
                       {copiedId === item.id ? '已复制' : '复制引用'}
+                    </Button>
+                  )}
+                  {(item.mimeType.startsWith('image/') || item.mimeType === 'application/pdf') && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`预览 ${item.originalName}`}
+                      disabled={previewBusy}
+                      onClick={() => void onPreview(item)}
+                    >
+                      <Eye />
+                      预览
                     </Button>
                   )}
                   <Button
@@ -234,6 +286,36 @@ export function DocumentAttachmentsCard({
           <p className="py-2 text-sm text-muted-foreground">还没有附件。</p>
         )}
       </CardContent>
+      <Dialog
+        open={preview !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreview(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>预览 {preview?.name}</DialogTitle>
+            <DialogDescription>
+              {preview?.mime === 'application/pdf'
+                ? 'PDF 由浏览器内建阅读器渲染；内容通过鉴权接口取回。'
+                : '内容通过鉴权接口取回，不使用七牛签名地址。'}
+            </DialogDescription>
+          </DialogHeader>
+          {preview?.mime === 'application/pdf' ? (
+            <iframe
+              src={preview.url}
+              title={preview.name}
+              className="h-[60vh] w-full rounded-lg border border-border"
+            />
+          ) : (
+            <img
+              src={preview?.url}
+              alt={preview?.name}
+              className="max-h-[60vh] w-full rounded-lg object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

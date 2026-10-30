@@ -7,6 +7,7 @@ import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { BreakdownButton } from './breakdown-button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -107,7 +108,7 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
     </div>
   );
 }
-export function RequirementDetailPage() {
+function RequirementDetailPageBody() {
   const { tenantId = '', projectId = '', requirementId = '' } = useParams();
   const queryClient = useQueryClient();
   const query = useQuery(requirementDetailQuery(tenantId, projectId, requirementId));
@@ -726,5 +727,14 @@ export function RequirementDetailPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export function RequirementDetailPage() {
+  const { tenantId = '', projectId = '' } = useParams();
+  return (
+    <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+      <RequirementDetailPageBody />
+    </WorkItemAttachmentMedia>
   );
 }

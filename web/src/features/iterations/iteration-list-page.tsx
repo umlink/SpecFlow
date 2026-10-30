@@ -25,8 +25,7 @@ import type { IterationFilters } from './api';
 import type { IterationOption } from './schemas';
 
 const ROW_HEIGHT = 52;
-const columns =
-  'grid grid-cols-[92px_minmax(0,1fr)_88px_180px_180px_88px_88px] items-center gap-3';
+const columns = 'grid grid-cols-[92px_minmax(0,1fr)_88px_180px_180px_88px_88px] items-center gap-3';
 const iterationStatuses = ['planned', 'active', 'completed'] as const;
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
   return options.find((option) => option === value) ?? '';
@@ -63,10 +62,7 @@ function IterationRow({
     >
       <span className="font-mono text-xs text-muted-foreground">{iteration.code}</span>
       <span className="truncate font-medium">{iteration.name}</span>
-      <StatusBadge
-        status={iteration.status}
-        label={iterationStatusLabels[iteration.status]}
-      />
+      <StatusBadge status={iteration.status} label={iterationStatusLabels[iteration.status]} />
       <span className="truncate text-xs text-muted-foreground">
         {dateLabel(iteration.plannedStartDate)} – {dateLabel(iteration.plannedEndDate)}
       </span>
@@ -82,9 +78,7 @@ function IterationRow({
       <span className="text-xs text-muted-foreground tabular-nums">
         需求 {iteration.requirementCount}
       </span>
-      <span className="text-xs text-muted-foreground tabular-nums">
-        任务 {iteration.taskCount}
-      </span>
+      <span className="text-xs text-muted-foreground tabular-nums">任务 {iteration.taskCount}</span>
     </button>
   );
 }

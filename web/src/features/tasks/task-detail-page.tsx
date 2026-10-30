@@ -8,6 +8,7 @@ import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -166,7 +167,7 @@ function ScheduleFields({
     </div>
   );
 }
-export function TaskDetailPage() {
+function TaskDetailPageBody() {
   const { tenantId = '', projectId = '', taskId = '' } = useParams();
   const queryClient = useQueryClient();
   const query = useQuery(taskDetailQuery(tenantId, projectId, taskId));
@@ -849,5 +850,14 @@ function MemberOptions({ tenantId, projectId }: { tenantId: string; projectId: s
         </SelectItem>
       ))}
     </>
+  );
+}
+
+export function TaskDetailPage() {
+  const { tenantId = '', projectId = '' } = useParams();
+  return (
+    <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+      <TaskDetailPageBody />
+    </WorkItemAttachmentMedia>
   );
 }

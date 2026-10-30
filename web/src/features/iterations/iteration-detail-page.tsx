@@ -7,6 +7,7 @@ import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -107,7 +108,9 @@ function SummaryCards({ iteration }: { iteration: IterationDetail }) {
         <strong className="text-2xl font-semibold tabular-nums">
           {summary ? `${summary.completedRequirementCount}/${summary.requirementCount}` : '—'}
           {summary?.requirementCount ? (
-            <span className="ml-2 text-sm font-normal text-muted-foreground">{requirementRate}</span>
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              {requirementRate}
+            </span>
           ) : null}
         </strong>
         <p className="text-xs text-muted-foreground">
@@ -150,14 +153,12 @@ function SummaryCards({ iteration }: { iteration: IterationDetail }) {
         ) : (
           <p className="text-xs text-muted-foreground">开始执行后才会累计。</p>
         )}
-        <p className="text-xs text-muted-foreground">
-          按日期累计，非独占，不可跨执行段/迭代相加。
-        </p>
+        <p className="text-xs text-muted-foreground">按日期累计，非独占，不可跨执行段/迭代相加。</p>
       </div>
     </section>
   );
 }
-export function IterationDetailPage() {
+function IterationDetailPageBody() {
   const { tenantId = '', projectId = '', iterationId = '' } = useParams();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -250,10 +251,7 @@ export function IterationDetailPage() {
           <Badge variant="outline" className="font-mono">
             {iteration.code}
           </Badge>
-          <StatusBadge
-            status={iteration.status}
-            label={iterationStatusLabels[iteration.status]}
-          />
+          <StatusBadge status={iteration.status} label={iterationStatusLabels[iteration.status]} />
           <span className="text-sm text-muted-foreground">计划 {plannedRange}</span>
           {iteration.actualStartedAt && (
             <span className="text-sm text-muted-foreground">
@@ -472,13 +470,7 @@ export function IterationDetailPage() {
             documentId={iterationId}
             entityLabel="迭代"
             onAttach={(mountIds) =>
-              attachIterationFiles(
-                tenantId,
-                projectId,
-                iterationId,
-                mountIds,
-                iteration.version,
-              )
+              attachIterationFiles(tenantId, projectId, iterationId, mountIds, iteration.version)
             }
           />
         </div>
@@ -836,12 +828,14 @@ function SnapshotDialog({
         ) : (
           <div className="flex flex-col gap-4">
             <p className="text-sm">
-              任务 完成 {snapshot.summary.completedCount} / 取消 {snapshot.summary.cancelledCount}{' '}
-              / 结转 {snapshot.summary.remainingCount}；需求 完成{' '}
+              任务 完成 {snapshot.summary.completedCount} / 取消 {snapshot.summary.cancelledCount} /
+              结转 {snapshot.summary.remainingCount}；需求 完成{' '}
               {snapshot.summary.completedRequirementCount} / {snapshot.summary.requirementCount}。
             </p>
             <div>
-              <h3 className="mb-2 text-sm font-medium">需求清单（{snapshot.requirements.length}）</h3>
+              <h3 className="mb-2 text-sm font-medium">
+                需求清单（{snapshot.requirements.length}）
+              </h3>
               <ul className="flex list-none flex-col gap-1 p-0 text-sm">
                 {snapshot.requirements.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-2">
@@ -863,17 +857,32 @@ function SnapshotDialog({
                   <li key={item.id} className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate">{item.title}</span>
                     <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                      {item.estimateHours != null ? `预估 ${formatHours(item.estimateHours)}h` : null}
-                      <Badge variant="secondary">{taskStatusLabels[item.status] ?? item.status}</Badge>
+                      {item.estimateHours != null
+                        ? `预估 ${formatHours(item.estimateHours)}h`
+                        : null}
+                      <Badge variant="secondary">
+                        {taskStatusLabels[item.status] ?? item.status}
+                      </Badge>
                     </span>
                   </li>
                 ))}
-                {snapshot.tasks.length === 0 && <li className="text-muted-foreground">无关联任务。</li>}
+                {snapshot.tasks.length === 0 && (
+                  <li className="text-muted-foreground">无关联任务。</li>
+                )}
               </ul>
             </div>
           </div>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function IterationDetailPage() {
+  const { tenantId = '', projectId = '' } = useParams();
+  return (
+    <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+      <IterationDetailPageBody />
+    </WorkItemAttachmentMedia>
   );
 }

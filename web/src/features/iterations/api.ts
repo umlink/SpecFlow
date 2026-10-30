@@ -224,10 +224,9 @@ export function getIterationClose(
 ) {
   return readApi(
     () =>
-      apiClient.GET(
-        '/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/closes/{seq}',
-        { params: { path: { tenantId, projectId, id: iterationId, seq: closeSeq }, signal } },
-      ),
+      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/closes/{seq}', {
+        params: { path: { tenantId, projectId, id: iterationId, seq: closeSeq }, signal },
+      }),
     closeSnapshotSchema,
   );
 }

@@ -33,15 +33,7 @@ export const iterationKeys = {
   burndown: (tenantId: string, projectId: string, iterationId: string) =>
     ['tenant', tenantId, 'project', projectId, 'iteration', iterationId, 'burndown'] as const,
   closePreview: (tenantId: string, projectId: string, iterationId: string) =>
-    [
-      'tenant',
-      tenantId,
-      'project',
-      projectId,
-      'iteration',
-      iterationId,
-      'close-preview',
-    ] as const,
+    ['tenant', tenantId, 'project', projectId, 'iteration', iterationId, 'close-preview'] as const,
 };
 export const iterationListQuery = (
   tenantId: string,
@@ -61,22 +53,14 @@ export const iterationListQuery = (
     staleTime: 15000,
     retry: retryReadFailure,
   });
-export const iterationDetailQuery = (
-  tenantId: string,
-  projectId: string,
-  iterationId: string,
-) =>
+export const iterationDetailQuery = (tenantId: string, projectId: string, iterationId: string) =>
   queryOptions({
     queryKey: iterationKeys.detail(tenantId, projectId, iterationId),
     queryFn: ({ signal }) => getIteration(tenantId, projectId, iterationId, signal),
     staleTime: 0,
     retry: retryReadFailure,
   });
-export const iterationClosesQuery = (
-  tenantId: string,
-  projectId: string,
-  iterationId: string,
-) =>
+export const iterationClosesQuery = (tenantId: string, projectId: string, iterationId: string) =>
   queryOptions({
     queryKey: iterationKeys.closes(tenantId, projectId, iterationId),
     queryFn: ({ signal }) => listIterationCloses(tenantId, projectId, iterationId, signal),
@@ -95,11 +79,7 @@ export const iterationCloseQuery = (
     staleTime: Infinity,
     retry: retryReadFailure,
   });
-export const iterationBurndownQuery = (
-  tenantId: string,
-  projectId: string,
-  iterationId: string,
-) =>
+export const iterationBurndownQuery = (tenantId: string, projectId: string, iterationId: string) =>
   queryOptions({
     queryKey: iterationKeys.burndown(tenantId, projectId, iterationId),
     queryFn: ({ signal }) => getIterationBurndown(tenantId, projectId, iterationId, signal),

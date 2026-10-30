@@ -30,9 +30,7 @@ vi.mock('@/features/projects', async (importOriginal) => {
   };
 });
 beforeEach(() => {
-  vi.mocked(api.getIteration)
-    .mockReset()
-    .mockResolvedValue(iterationDetailFixture());
+  vi.mocked(api.getIteration).mockReset().mockResolvedValue(iterationDetailFixture());
   vi.mocked(api.getIterationBurndown).mockResolvedValue(burndownFixture());
   vi.mocked(api.listIterationCloses).mockResolvedValue({
     items: [],

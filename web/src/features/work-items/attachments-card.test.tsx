@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DocumentAttachmentsCard } from './attachments-card';
 
 vi.mock('./api');
+const writeText = vi.fn();
 const tenantId = '01900000-0000-7000-8000-000000000002';
 const projectId = '01900000-0000-7000-8000-000000000003';
 const taskId = '01900000-0000-7000-8000-0000000000e2';
@@ -53,7 +54,8 @@ function harness() {
 
 beforeEach(() => {
   items = [attachment()];
-  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+  writeText.mockReset().mockResolvedValue(undefined);
+  Object.assign(navigator, { clipboard: { writeText } });
 });
 
 describe('attachment inline reference', () => {
@@ -62,7 +64,7 @@ describe('attachment inline reference', () => {
     const button = await screen.findByRole('button', { name: /复制 看板截图.png 的正文引用/ });
     fireEvent.click(button);
     await waitFor(() =>
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect(writeText).toHaveBeenCalledWith(
         '![看板截图.png](aiflow-attachment:01a18000-0000-7000-8000-0000000000a1)',
       ),
     );
@@ -79,9 +81,8 @@ describe('attachment inline reference', () => {
   });
 
   it('tells the operator the format when the clipboard is unavailable', async () => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
-    });
+    writeText.mockReset().mockRejectedValue(new Error('denied'));
+    Object.assign(navigator, { clipboard: { writeText } });
     harness();
     fireEvent.click(await screen.findByRole('button', { name: /复制 看板截图.png 的正文引用/ }));
     expect(await screen.findByText(/手动复制引用格式/)).toBeInTheDocument();

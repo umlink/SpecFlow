@@ -120,10 +120,10 @@ export async function fetchAttachmentContent(
 ): Promise<Blob> {
   const result = await apiClient.GET(
     '/api/tenants/{tenantId}/projects/{projectId}/attachments/{id}/content',
-    { params: { path: { tenantId, projectId, id: attachmentId } }, signal },
+    { params: { path: { tenantId, projectId, id: attachmentId } }, signal, parseAs: 'blob' },
   );
   if (!result.response.ok) throw apiError(result.response.status, result.error);
-  return result.response.blob();
+  return result.data as unknown as Blob;
 }
 export async function deleteAttachment(
   tenantId: string,

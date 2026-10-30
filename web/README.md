@@ -1,10 +1,10 @@
 # AIFlow Web
 
-React 19 / Vite 8 / React Router 7，沿用 shadcn Base UI / neutral 主题。当前已实现登录、组织选择和个人工作台首个业务切片，接入真实后端；其余业务页面按用例继续。实现与限制见[切片记录](../.project-flow/changes/frontend-login-workbench.md)。
+React 19 / Vite 8 / React Router 7，沿用 shadcn Base UI / neutral 主题。项目、需求、虚拟任务列表、迭代、工时、风险/周报、组织/平台管理及需求资料/AI 分析等业务页面已实现；正式任务看板等剩余项与各阶段验收边界见[当前交付状态](../.project-flow/changes/delivery-status-sync.md)。
 
 ## 启动
 
-Node/pnpm版本以 `.nvmrc`、`package.json` 为准。
+Node/pnpm 版本以本应用 `.nvmrc`、`package.json` 为准。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -16,6 +16,11 @@ pnpm dev
 - `/login`：账号登录、字段错误、密码显隐及恢复说明。
 - `/organizations`：组织选择、未加入/不可用状态。
 - `/organizations/:tenantId/workbench`：四类任务摘要、全部未完成任务游标分页、我的需求、最近动态和只读详情。
+- `/register`、`/invitations/accept`、`/password-reset`：注册、接受邀请和账号恢复落地；自助改密位于账号菜单。
+- `/organizations/:tenantId/projects` 及 `/:projectId` 下的需求/任务/迭代/风险/周报/工时/设置：当前业务页面；任务详情按需打开。
+- `/organizations/:tenantId/my-time`：侧栏名“工时”，包含七日投入、按项目归组记录、周表及逐条明细。
+- `/organizations/:tenantId/settings`：组织设置/成员/邀请/审计，入口位于左下角账号菜单；`/ai` 为组织 AI 设置，`/search`、`/notifications` 为搜索和通知。
+- `/platform`：平台管理，按独立平台身份访问。
 - `?view=all`：全部未完成任务；关闭页面后不保留无限游标页缓存。
 - `/design-preview/*`：仅开发环境的原设计预览；正式页面不使用其Mock。
 
@@ -40,7 +45,7 @@ pnpm test:e2e
 
 ## API与认证
 
-`web/openapi.json` 与服务端生成快照同步，`schema.d.ts` 由命令生成，不手写。当前快照覆盖129个后端操作；成功响应统一为 `{code:0,data,message,success,requestId}`，由 `src/lib/api/client.ts` 的 `expectApi` 集中解包，错误由 `apiError` 解析同一外壳并保留真实 HTTP 状态。
+`web/openapi.json` 与服务端生成快照同步，`schema.d.ts` 由命令生成，不手写；当前数量见[交付状态](../.project-flow/changes/delivery-status-sync.md)。成功响应统一为 `{code:0,data,message,success,requestId}`，由 `src/lib/api/client.ts` 的 `expectApi` 集中解包，错误由 `apiError` 解析同一外壳并保留真实 HTTP 状态。
 
 ```sh
 pnpm --dir ../server openapi:export
@@ -51,6 +56,8 @@ pnpm api:check
 
 access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认证写串行，广播只含退出/凭据变化。401的可重放读取最多刷新/重放一次；写操作不盲重试。403取消旧范围请求、清受限数据并显示权限错误，不退出全局账号。
 
-注册/邀请接受、账号改密与恢复表单、正式任务看板/虚拟列表等页面尚未实现；只读详情的描述暂按纯文本显示，不执行HTML。开发规范见 [docs/development.md](docs/development.md)。
+当前通用 Markdown 编辑器为 `@uiw/react-md-editor`；PRD 与 AI 回答复用安全渲染组件。需求详情提供 MD 目录、专用 HTML 隔离预览和个人 AI 分析；AI 拆解支持手选 PRD、覆盖评估和增量草稿。工作台按需只读详情仍保留自身的简要说明展示，不等同于完整需求详情。开发规范见 [docs/development.md](docs/development.md)。
 
-工时入口：`/organizations/:tenantId/my-time`、项目“工时”页签及任务详情。支持逐条维护、周格、区间投入与累计偏差；本轮按用户要求未执行 E2E/浏览器联调，见[工时记录](../.project-flow/changes/frontend-timesheets.md)。
+工时录入/汇总及 CSV 入口已实现，录入参数在组织设置维护。最新工时与工作台布局已有针对性 Mock 浏览器/只读真实页面记录；最终 UI 微调按用户要求未追加验证，见[工时记录](../.project-flow/changes/frontend-timesheets.md)、[工作台记录](../.project-flow/changes/frontend-login-workbench.md)及[概览记录](../.project-flow/changes/project-overview-redesign.md)。
+
+仍需开发/收尾：正式任务看板与列虚拟化、CSV 当前列表筛选透传、AI 提示词虚拟预览。云服务与生产部署验收单列，不将 Mock 成功视作真实联调。

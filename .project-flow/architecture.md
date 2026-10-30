@@ -1,5 +1,7 @@
 # AIFlow 技术方案
 
+> 当前实现说明（2026-10-30）：以下保留原架构决策及其阶段记录，业务模块和需求资料/综合拆解已有代码。当前实现、真实剩余项及历史验证边界以[交付状态](changes/delivery-status-sync.md)和[进度](progress.json)为准。
+
 - 修订：architecture r6，2026-10-28；输入为 spec r14 / design r6、data-model r6 及 backend-tooling r5；上版见 [r5](history/architecture-r5.md)。
 - 范围：v1 技术设计与结构修正；SRC-023 同步已初始化的新版本。已存在最小应用与存活探针 OpenAPI；开发库已按35表应用首个Prisma迁移并接入共享PrismaService；业务模块、部署和云联调尚未完成，见 [数据库初始化](changes/database-bootstrap.md)。
 - 工作区状态：web/server 已出现 package.json 与工程初始化文件，进度/实际运行证据由 [工程初始化变更](changes/framework-bootstrap.md) 维护；本轮仅核对产品契约，不重跑或接管工程初始化。实际 Git 查询均回溯工作区根，与两独立仓库的目标布局有差异；保留现有文件/暂存区，不擅自拆仓或迁移历史。

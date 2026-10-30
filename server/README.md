@@ -4,7 +4,7 @@ NestJS 12 / Fastify 5 / Prisma 6 / MySQL。TypeScript strict、ESM、Zod 4及Vit
 
 ## 本地启动
 
-Node 22 LTS，仓库.nvmrc固定22.23.4；本轮实际工具链为兼容的Node24.22.1/pnpm10.33.4。
+本应用 `.nvmrc` 固定 Node 22.23.4，pnpm 10.33.4；兼容范围以 `package.json` 为准，历史运行版本见对应验证记录。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -36,7 +36,9 @@ pnpm seed:demo
 
 平台初始化/恢复从环境读取凭据，不在启动时覆盖账号。`seed:demo`仅新增固定演示组织`aiflow-demo`，重复执行不重置密码、角色、项目状态或用户编辑内容；与已有身份/标识冲突时失败，不覆盖真实记录。
 
-35表及迁移保留历史，使用`migrate deploy`发布，不对共享环境reset/db push。生产迁移单独使用DDL账号、运行服务使用DML账号。数据库连接池示例每副本10；副本总连接另计迁移和运维余量。当前本机开发/测试连接实际为connection_limit=10、pool_timeout=2、connect_timeout=10；Compose独立配置connect_timeout=3，不能将部署模板视为本机配置已变更。
+当前 Prisma schema 为 40 个映射模型，迁移目录 8 个；这是源码盘点，不表示目标库均已应用。迁移保留历史，使用`migrate deploy`发布，不对共享环境reset/db push。生产迁移单独使用DDL账号、运行服务使用DML账号。数据库连接池示例每副本10；副本总连接另计迁移和运维余量，以目标环境实际配置为准。
+
+需求资料、个人分析与综合拆解增量已实现，包含 `generated_draft_count` 新迁移和 parse5 静态 HTML 解析。当前契约、真实检查范围和未验收项见[交付状态](../.project-flow/changes/delivery-status-sync.md)。已有通用附件真实七牛记录与新增需求资料用途的完整验收分别核对。
 
 集成测试只允许显式TEST_DATABASE_URL指向`krflow_test`或`krflow_test_*`，测试只清理各自fixture。当前真实测试库为CynosDB MySQL8.0.30，不能代替生产MySQL8.4验证。
 

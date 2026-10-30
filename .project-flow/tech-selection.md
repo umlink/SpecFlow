@@ -1,5 +1,7 @@
 # AIFlow 技术选型确认表
 
+> 当前实现说明（2026-10-30）：历史 MDXEditor 3 选型已由用户后续确认的 @uiw/react-md-editor 4 通用组件替代，见[编辑器增量](changes/markdown-editor-upgrade.md)。本文早期“尚未实施”描述保留当轮范围；当前依赖、模块与验收状态见[交付状态](changes/delivery-status-sync.md)，安装版本以两应用 package/lockfile 为准。
+
 - 修订：tech-selection r5；同步 spec r14 / design r6 的文档基线引用；初始化前见 [技术基线快照](history/tech-selection-before-framework-bootstrap.md)，更早基线见 [历史技术选型](history/tech-selection-before-qiniu.md)
 - 来源：SRC-004、SRC-006、SRC-010、SRC-013、SRC-014、SRC-017、SRC-018、SRC-019、SRC-023
 - 状态：已确认（2026-10-28）；将写入 architecture.md，并作为 Plan 与验证配置的依据

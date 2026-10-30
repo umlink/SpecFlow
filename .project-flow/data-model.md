@@ -1,5 +1,7 @@
 # AIFlow 数据模型与表结构（v1）
 
+> 当前实现说明（2026-10-30）：本文件保留原逻辑模型基线与后续增量；当前 Prisma 源码有 40 个映射模型、8 个迁移目录，不代表目标库已应用。当前范围与验收边界见[交付状态](changes/delivery-status-sync.md)，不要将历史“仅文档/35 表”当作当前运行状态。
+
 - 修订：data-model r6；对齐 [architecture r6](architecture.md) / [API r5](api-contracts.md)。保留 r11 闭环修正、删除保护/幂等/登录标识与快照工时精度；本轮增加需求当前迭代归属、需求范围事件和关闭快照需求口径，共35张表；现已生成并应用首个Prisma迁移至开发库，见 [初始化记录](changes/database-bootstrap.md)，业务事务/并发仍待实现验证。上版见 [r5](history/data-model-r5.md)。
 - 基线：spec r14（REQ-001～REQ-017、B-01～B-11、AC-001～AC-105）、design r6、tech-selection.md
 - 数据库：MySQL 8.4 LTS / InnoDB / utf8mb4；ORM：Prisma 6

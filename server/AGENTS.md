@@ -13,4 +13,4 @@
 - Fastify 上传使用已选 @fastify/multipart；异常码区分用户认证与外部服务错误，供应商 401 不直接透传为用户登录失败。
 - API 变化同步 OpenAPI 与前端生成类型；权限/状态/工时逻辑验证拒绝路径、持久化与关键并发。按 [简单 SDD](../.project-flow/development.md) 记录对应 REQ/AC 和实际证据。
 
-已实现认证及v1业务模块、live/ready、OpenAPI生成、运维初始化和运行交付文件；模块自测范围见[后端计划](../.project-flow/backend-plan.md)及对应changes记录，接口清单见[契约核对](../.project-flow/evidence/api-inventory.json)。实际数据库自测使用专用CynosDB MySQL8.0.30测试库；生产MySQL8.4、Docker多副本、真实七牛/模型、恢复演练和容量测试未由模块功能测试代替。修改现有实现前检查实际源码与脚本，保留最终总回归gate，不再假定业务目录为空。
+当前后端实现、契约盘点和真实剩余项见[交付状态](../.project-flow/changes/delivery-status-sync.md)、[后端计划](../.project-flow/backend-plan.md)及相关 changes；当前契约读 [OpenAPI](openapi.json)，原 [接口核对](../.project-flow/evidence/api-inventory.json) 保留历史范围。继续开发前核对实际源码与 scripts，区分模块/专用 MySQL 自测、通用附件真实七牛记录、新资料云链路和生产 MySQL8.4/多副本/恢复/容量验收。

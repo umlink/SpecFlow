@@ -49,6 +49,6 @@
 
 ## 已知遗留
 
-- **Owner 转让未实现**：`POST /tenants/:id/owner-transfer` 要求 `tenants.version`，但客户端可用的读模型（`GET /me/tenants`、`GET /tenants/:id/settings`）都不返回该字段——settings 返回的是 `tenant_settings` 的版本，两者当前恰好相等但会各自独立增长。为避免用错版本号造成误判，页面不提供转让按钮；需要后端补一个返回租户版本（或接受无条件转移）的接口后再做。
+- **已由后续切片解决：Owner 转让**。初版因缺少 `tenants.version` 未开放；读模型与前端入口已在 [FE-18](owner-transfer.md) 补齐，并有真实转出/转回记录，不再列为当前未实现项。
 - 组织侧「通知默认值」对已存在的成员不追溯（服务端行为），页面文案已说明。
 - 成员列表暂不支持按角色/状态筛选（接口支持，页面未做，等有更多成员时再加）。

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "mode": "autonomous",
-  "modeReason": "用户在技术方案 r1 后明确要求开始按节奏开发；按已授权增量实现，不发布或推送。",
+  "modeReason": "用户已授权需求资料、综合拆解与 UI 增量并反馈测试；本轮对齐文档后提交推送，未授权部署或新增功能。",
   "phase": "build",
   "status": "in_progress",
   "revisions": {
@@ -43,7 +43,9 @@
         "evidence/product-closure-r11-validation.json",
         "evidence/runtime-baseline-validation.json"
       ],
-      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred"
+      "completionScope": "Current documentation and previously recorded product rules; current checks cover minimal framework only, business runtime acceptance pending; V11-16 additions are archived roadmap documentation only, implementation deferred",
+      "evidenceHistorical": true,
+      "currentStatusSource": "changes/delivery-status-sync.md"
     },
     "design": {
       "status": "completed",
@@ -74,7 +76,9 @@
       "historicalEvidence": [
         "evidence/product-closure-r11-validation.json",
         "evidence/runtime-baseline-validation.json"
-      ]
+      ],
+      "evidenceHistorical": true,
+      "currentStatusSource": "changes/delivery-status-sync.md"
     },
     "architect": {
       "status": "completed",
@@ -136,7 +140,9 @@
         "evidence/data-model-refinement-validation.json",
         "evidence/product-closure-r11-validation.json",
         "evidence/runtime-baseline-validation.json"
-      ]
+      ],
+      "evidenceHistorical": true,
+      "currentStatusSource": "changes/delivery-status-sync.md"
     },
     "plan": {
       "status": "completed",
@@ -164,7 +170,9 @@
           "revision": 2,
           "sha256": "fd79c7f1b2211a7af45586153ff04efeaf073fdb717b4c4c1c1e8b8587552fab"
         }
-      }
+      },
+      "evidenceHistorical": true,
+      "currentStatusSource": "changes/delivery-status-sync.md"
     },
     "build": {
       "status": "in_progress",
@@ -174,9 +182,13 @@
         "changes/frontend-login-workbench.md",
         "evidence/backend-final-validation.json",
         "evidence/frontend-login-workbench-validation.json",
-        "changes/frontend-timesheets.md"
+        "changes/frontend-timesheets.md",
+        "changes/delivery-status-sync.md",
+        "changes/requirement-resources-ai-analysis.md",
+        "changes/requirement-breakdown-context.md",
+        "changes/project-overview-redesign.md"
       ],
-      "completionScope": "Backend interfaces and frontend login/organization/workbench slice implemented and verified; remaining frontend and production/performance acceptance incomplete."
+      "completionScope": "主体业务前后端及需求资料/综合拆解/UI 增量已实现；正式任务看板、CSV 筛选透传等仍未闭环，生产与容量验收独立待办。"
     },
     "verify": {
       "status": "in_progress",
@@ -184,7 +196,9 @@
       "evidence": [
         "evidence/backend-final-validation.json",
         "evidence/frontend-login-workbench-validation.json",
-        "changes/frontend-timesheets.md"
+        "changes/frontend-timesheets.md",
+        "changes/delivery-status-sync.md",
+        "changes/requirement-breakdown-context.md"
       ]
     }
   },
@@ -740,7 +754,8 @@
       "title": "项目列表与概览",
       "status": "completed",
       "evidence": [
-        "changes/frontend-projects.md"
+        "changes/frontend-projects.md",
+        "changes/project-overview-redesign.md"
       ],
       "completionScope": "Implemented frontend slice; verification limits remain in the associated change record."
     },
@@ -790,7 +805,151 @@
       "evidence": [
         "changes/frontend-timesheets.md"
       ],
-      "completionScope": "Time-entry, personal week and project summary slice implemented. Unit/component and real MySQL checks passed; browser E2E deferred by user. CSV export, independent settings UI and browser/visual acceptance remain pending."
+      "completionScope": "工时录入、七日投入/记录/周表、项目汇总与 CSV 入口已实现；录入参数在组织设置。初版延期与后续针对性验证分别见记录，最终视觉微调未追加验证。"
+    },
+    {
+      "id": "FE-RISK",
+      "title": "项目规则风险页",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-risks.md"
+      ],
+      "completionScope": "初版文档编号为 FE-07，与工时切片历史重号；此 ID 用于区分风险记录。"
+    },
+    {
+      "id": "FE-08",
+      "title": "站内通知中心与个人通知偏好",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-notifications.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-09",
+      "title": "项目周报生成入口、历史与详情",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-reports.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-10",
+      "title": "组织设置与工时参数",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-tenant-settings.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-11",
+      "title": "成员、邀请、注册与加入流程",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-members-invitations.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-12",
+      "title": "审计日志与 CSV 导出入口",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-audit-exports.md"
+      ],
+      "completionScope": "入口已实现，列表筛选条件透传仍待实现。"
+    },
+    {
+      "id": "FE-13",
+      "title": "全局搜索与命令面板",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-search.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-14",
+      "title": "组织 AI 配置与用量",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-ai-settings.md"
+      ],
+      "completionScope": "提示词虚拟预览未接；真实模型成功链路验收另列。"
+    },
+    {
+      "id": "FE-15",
+      "title": "需求拆解与风险建议入口",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-ai-entry-points.md"
+      ],
+      "completionScope": "需求拆解当前有效行为已由 requirement-breakdown-context 覆盖。"
+    },
+    {
+      "id": "FE-16",
+      "title": "自助改密与账号恢复落地",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-account.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-17",
+      "title": "平台管理",
+      "status": "completed",
+      "evidence": [
+        "changes/frontend-platform.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-18",
+      "title": "组织负责人转让",
+      "status": "completed",
+      "evidence": [
+        "changes/owner-transfer.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-19",
+      "title": "AI 拆解草稿逐条编辑",
+      "status": "completed",
+      "evidence": [
+        "changes/breakdown-editable.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-20",
+      "title": "附件内嵌引用复制",
+      "status": "completed",
+      "evidence": [
+        "changes/attachment-inline-reference.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-MARKDOWN",
+      "title": "通用 Markdown 编辑与安全预览",
+      "status": "completed",
+      "evidence": [
+        "changes/markdown-editor-upgrade.md"
+      ],
+      "completionScope": "代码已实现；实际检查与未验收范围以本切片和当前交付记录为准。"
+    },
+    {
+      "id": "FE-MEDIA",
+      "title": "附件缩略图、图片与 PDF 预览",
+      "status": "completed",
+      "evidence": [
+        "changes/attachment-media-preview.md"
+      ],
+      "completionScope": "V11-14 主体已实现，其他类型和生产验收仍按原范围核对。"
     }
   ],
   "budget": {
@@ -854,8 +1013,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "已验证登录、组织选择、工作台与只读事项首切片；后续按用例推进其余前端页面，正式任务表格/看板必须虚拟化。后端既有未达NFR与真实云/多副本/8.4/恢复验收继续单列，不从本切片推出全部完成。",
-  "updatedAt": "2026-10-30T08:28:14.592842+00:00",
+  "nextAction": "按当前交付清单优先评估正式任务看板/列分页虚拟化与 CSV 筛选透传；真实需求资料云链路、模型、独立 HTTPS 预览、多副本/恢复/容量验收独立记录。",
+  "updatedAt": "2026-10-30T09:54:21.172Z",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -877,8 +1036,16 @@
     "change": "changes/data-model-refinement.md",
     "evidence": "evidence/data-model-refinement-validation.json",
     "logicalTableCount": 35,
-    "implementationStarted": false,
-    "runtimeVerified": false
+    "evidenceHistorical": true,
+    "historicalRuntimeSnapshot": {
+      "implementationStarted": false,
+      "runtimeVerified": false
+    },
+    "currentImplementation": {
+      "status": "implemented_with_verification_limits",
+      "source": "changes/delivery-status-sync.md",
+      "scope": "Implementation now exists; follow current delivery and module records rather than historical document-only flags."
+    }
   },
   "productClosure": {
     "status": "completed",
@@ -926,8 +1093,16 @@
     "change": "changes/requirement-iteration-model.md",
     "evidence": "evidence/requirement-iteration-model-validation.json",
     "logicalTableCount": 35,
-    "implementationStarted": false,
-    "runtimeVerified": false
+    "evidenceHistorical": true,
+    "historicalRuntimeSnapshot": {
+      "implementationStarted": false,
+      "runtimeVerified": false
+    },
+    "currentImplementation": {
+      "status": "implemented_with_verification_limits",
+      "source": "changes/delivery-status-sync.md",
+      "scope": "Implementation now exists; follow current delivery and module records rather than historical document-only flags."
+    }
   },
   "roadmapDocumentation": {
     "feature": "V11-16",
@@ -939,7 +1114,8 @@
     "change": "changes/developer-assistant-v1.1.md",
     "evidence": "evidence/developer-assistant-v1.1-validation.json",
     "runtimeVerified": false,
-    "v1LogicalTableCount": 35
+    "v1LogicalTableCount": 35,
+    "baselineTableCountScope": "Original v1 plan baseline only; current schema count is in backendImplementation."
   },
   "performanceBoundaries": {
     "source": "SRC-026",
@@ -947,51 +1123,72 @@
     "scope": "Technical design and development constraints only; virtual task lists and board columns required",
     "change": "changes/performance-boundaries.md",
     "evidence": "evidence/performance-boundaries-validation.json",
-    "implementationStarted": false,
-    "runtimeVerified": false,
-    "previousEvidence": "Earlier validation reports retain their original input hashes; see current performance evidence for supplemented documents."
+    "previousEvidence": "Earlier validation reports retain their original input hashes; see current performance evidence for supplemented documents.",
+    "evidenceHistorical": true,
+    "historicalRuntimeSnapshot": {
+      "implementationStarted": false,
+      "runtimeVerified": false
+    },
+    "currentImplementation": {
+      "status": "partially_implemented",
+      "source": "changes/delivery-status-sync.md",
+      "scope": "Task virtual list and server query boundaries exist; task board and production capacity acceptance remain pending."
+    }
   },
   "databaseBootstrap": {
     "status": "initialized",
-    "scope": "Prisma 6 integration and empty development database initialization only",
+    "scope": "Historical empty-database initialization snapshot; current schema and applied target migrations must be checked separately.",
     "change": "changes/database-bootstrap.md",
     "evidence": "evidence/database-bootstrap-validation.json",
     "databaseVersion": "8.0.30-cynos",
     "applicationTables": 35,
     "prismaMigrationTables": 1,
     "businessRuntimeVerified": false,
-    "productionMySQL84Verified": false
+    "productionMySQL84Verified": false,
+    "evidenceHistorical": true
   },
   "backendImplementation": {
-    "operations": 129,
-    "scope": "v1 backend interfaces; frontend pages deferred",
-    "status": "interfaces_implemented_and_backend_verified",
+    "operations": 146,
+    "scope": "Current generated contracts include requirement resources, personal analysis and comprehensive breakdown; source counts do not prove migrations applied or production readiness.",
+    "status": "interfaces_implemented_with_acceptance_limits",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
     "productionMysql84Verified": false,
-    "paths": 103,
-    "initialFinalFullSuite": {
-      "passed": 238,
-      "failed": 0,
-      "skippedOptIn": 2
-    },
-    "additionalExactIntegrationTests": 14,
-    "scenarioEvidence": {
-      "backend": 54,
-      "newExactCombinations": 16,
-      "relatedExistingModuleMappings": 38,
-      "frontendPartial": 2
-    },
+    "paths": 116,
     "allPerformanceTargetsMet": false,
-    "databaseMigrationsApplied": 5,
-    "validation": "evidence/backend-final-validation.json",
     "delivery": "changes/backend-delivery.md",
-    "verifiedAt": "2026-10-28T17:07:53.365498+00:00"
+    "historicalBaseline": {
+      "paths": 103,
+      "operations": 129,
+      "initialFinalFullSuite": {
+        "passed": 238,
+        "failed": 0,
+        "skippedOptIn": 2
+      },
+      "additionalExactIntegrationTests": 14,
+      "scenarioEvidence": {
+        "backend": 54,
+        "newExactCombinations": 16,
+        "relatedExistingModuleMappings": 38,
+        "frontendPartial": 2
+      },
+      "databaseMigrationsApplied": 5,
+      "verifiedAt": "2026-10-28T17:07:53.365498+00:00",
+      "validation": "evidence/backend-final-validation.json",
+      "scope": "Original backend delivery evidence; not a current full-suite run."
+    },
+    "prismaModels": 40,
+    "schemaMigrationDirectories": 8,
+    "currentValidationSources": [
+      "changes/delivery-status-sync.md",
+      "changes/requirement-resources-ai-analysis.md",
+      "changes/requirement-breakdown-context.md"
+    ],
+    "realQiniuVerifiedScope": "Full backend acceptance pending; generic attachment upload/display has real Qiniu evidence in markdown-editor-upgrade.md and attachment-media-preview.md, new requirement resources remain separate."
   },
   "frontendImplementation": {
     "status": "business_slices_implemented_with_verification_limits",
-    "verifiedAt": "2026-10-29T10:36:52.518481+00:00",
     "scope": [
       "login",
       "organization-selection",
@@ -1005,18 +1202,35 @@
       "iterations",
       "timesheet-entry",
       "my-time-week",
-      "project-time-summary"
+      "project-time-summary",
+      "rules-risks",
+      "weekly-reports",
+      "notifications-and-preferences",
+      "tenant-settings-and-time-policy",
+      "members-and-invitations",
+      "registration-and-invitation-acceptance",
+      "account-password-and-recovery",
+      "platform-management",
+      "owner-transfer",
+      "audit-and-csv-entry-points",
+      "global-search",
+      "tenant-ai-settings",
+      "breakdown-and-risk-advice-entry-points",
+      "markdown-editor-and-media-preview",
+      "requirement-resource-tree-and-html-preview",
+      "personal-requirement-analysis",
+      "comprehensive-incremental-breakdown",
+      "workbench-my-time-and-overview-redesign"
     ],
     "routeEntry": "../web/src/app/router.tsx",
-    "unitTestsPassed": 87,
-    "validation": "changes/frontend-timesheets.md",
+    "validation": "changes/delivery-status-sync.md",
     "remaining": [
-      "registration/invitations/password-change-and-recovery-forms",
-      "task-board",
-      "risk/report/notification/search/organization-settings-pages",
-      "time CSV export and independent time-settings UI",
-      "browser/real API verification for later slices; E2E deferred this turn",
-      "cross-browser-and-production-load-acceptance"
+      "formal task board with paginated virtualized status columns",
+      "CSV task/requirement current-list filter propagation",
+      "AI template virtual preview UI",
+      "top notification recent-items popover deferred under current sidebar-only layout",
+      "scope-specific real model/private storage/HTTPS preview evidence",
+      "cross-browser, production load and deployment acceptance"
     ],
     "initialBrowserValidation": {
       "mockBrowserTestsPassed": 7,
@@ -1030,25 +1244,44 @@
       "verifiedAt": "2026-10-28T23:52:20.261561+00:00",
       "validation": "evidence/frontend-login-workbench-validation.json"
     },
-    "latestSliceValidation": {
-      "scope": "FE-07",
-      "unitComponentTestsPassed": 87,
-      "timesheetIntegrationTestsPassed": 15,
-      "browserE2ERun": false,
-      "visualAcceptanceComplete": false,
-      "globalFormatCheckPassed": false,
-      "changedFileFormatCheckPassed": true
+    "historicalValidation": {
+      "verifiedAt": "2026-10-29T10:36:52.518481+00:00",
+      "unitTestsPassed": 87,
+      "fe07": {
+        "scope": "FE-07",
+        "unitComponentTestsPassed": 87,
+        "timesheetIntegrationTestsPassed": 15,
+        "browserE2ERun": false,
+        "visualAcceptanceComplete": false,
+        "globalFormatCheckPassed": false,
+        "changedFileFormatCheckPassed": true
+      },
+      "scope": "Historical per-slice results; no current global total is derived."
+    },
+    "latestUiValidation": {
+      "workbenchUnitPassed": 10,
+      "workbenchMockBrowserPassed": 7,
+      "timesheetUnitPassed": 10,
+      "timesheetMockBrowserPassed": 2,
+      "realReadOnlyScreenshots": true,
+      "finalMicroAdjustmentsRetested": false,
+      "sources": [
+        "changes/frontend-login-workbench.md",
+        "changes/frontend-timesheets.md",
+        "changes/project-overview-redesign.md"
+      ],
+      "scope": "Earlier layout checks only; final font/color/overview adjustments followed user instruction not to rerun validation."
     }
   },
   "requirementResources": {
     "source": "changes/requirement-resources-ai-analysis.md",
     "approval": "2026-10-30 用户：开始按节奏开发",
-    "status": "in_progress",
+    "status": "implemented_with_external_acceptance_pending",
     "phase": "verify",
     "tasks": [
       {
         "id": "RR-A",
-        "status": "implemented_pending_acceptance",
+        "status": "implemented_with_local_verification",
         "attempts": 0,
         "evidence": [
           "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
@@ -1056,7 +1289,7 @@
       },
       {
         "id": "RR-B",
-        "status": "implemented_pending_acceptance",
+        "status": "implemented_with_local_verification",
         "attempts": 0,
         "evidence": [
           "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
@@ -1064,7 +1297,7 @@
       },
       {
         "id": "RR-C",
-        "status": "implemented_pending_acceptance",
+        "status": "implemented_with_local_verification",
         "attempts": 0,
         "evidence": [
           "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
@@ -1072,7 +1305,7 @@
       },
       {
         "id": "RR-D",
-        "status": "implemented_pending_acceptance",
+        "status": "implemented_with_local_verification",
         "attempts": 0,
         "evidence": [
           "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
@@ -1080,7 +1313,7 @@
       },
       {
         "id": "RR-E",
-        "status": "in_progress",
+        "status": "partial",
         "attempts": 0,
         "evidence": [
           "changes/requirement-resources-ai-analysis.md#15-开发检查点2026-10-30"
@@ -1088,7 +1321,7 @@
       }
     ],
     "maxFixIterations": 3,
-    "nextAction": "完成最终构建与工程证据；真实七牛/模型/HTTPS独立来源和多副本仍另行验收。用户当前先评估AI拆解综合资料输入，不修改原拆解。",
+    "nextAction": "主体代码与工程记录已提交；核实用户已测范围并补记新资料真实七牛、实际模型、独立 HTTPS 预览和多副本验收，不重复列为待开发。综合拆解已另行实现。",
     "latestValidation": {
       "realMysqlIntegrationPassed": 61,
       "relatedWebTestsPassed": 15,
@@ -1098,8 +1331,14 @@
       "realQiniuVerified": false,
       "realModelVerified": false,
       "productionPreviewVerified": false,
-      "independentReviewer": "/root/backend_review"
-    }
+      "independentReviewer": "/root/backend_review",
+      "scope": "Requirement resources increment; generic attachment cloud evidence is tracked separately."
+    },
+    "commits": [
+      "103e5aa",
+      "bd0c90e"
+    ],
+    "userFeedback": "用户已反馈测试没问题；反馈范围未细分为各云服务/生产验收，不推定全部通过。"
   },
   "requirementBreakdown": {
     "source": "changes/requirement-breakdown-context.md",
@@ -1127,16 +1366,43 @@
       "real model and private storage acceptance remains separate",
       "one eight-task confirmation503 under combined regression; two subsequent targeted checks passed without changing production budget"
     ],
-    "nextAction": "按用户实际后续任务推进；生产云端/多副本验收独立记录，本地不自动部署或推送。"
+    "nextAction": "代码已提交推送，保留分轮回归与用户测试反馈；真实模型/私有存储及多副本验收继续按当前交付清单补证据。",
+    "implementationCommit": "bd0c90e"
   },
   "workbenchNavigation": {
     "status": "implemented",
     "source": "changes/frontend-login-workbench.md#2026-10-30-导航收敛",
-    "behavior": "移除重复my-tasks菜单，workbench所有视图共用一个高亮入口",
+    "behavior": "移除重复 my-tasks 菜单，workbench 所有视图共用入口；my-time 菜单简称工时，设置移入左下角账号菜单，原角色和路由规则保留。",
     "checks": [
       "web typecheck",
       "targeted ESLint",
       "Prettier"
-    ]
+    ],
+    "commit": "bd0c90e"
+  },
+  "currentDelivery": {
+    "source": "changes/delivery-status-sync.md",
+    "codeBaseline": "bd0c90e",
+    "reviewedAt": "2026-10-30T09:54:21.172Z",
+    "reviewScope": "Source and document alignment only; no new runtime acceptance"
+  },
+  "roadmapProgress": {
+    "V11-14": {
+      "status": "partially_implemented",
+      "evidence": [
+        "changes/attachment-media-preview.md"
+      ],
+      "scope": "图片缩略图/放大与 PDF 预览主体已有实现。"
+    },
+    "V11-16": {
+      "status": "documented_not_started",
+      "source": "changes/developer-assistant-v1.1.md"
+    }
+  },
+  "documentationAlignment": {
+    "reviewedAt": "2026-10-30T09:54:21.172Z",
+    "codeBaseline": "bd0c90e",
+    "source": "changes/delivery-status-sync.md",
+    "scope": "Documentation only; no new app tests, database migrations, cloud calls or deployment."
   }
 }

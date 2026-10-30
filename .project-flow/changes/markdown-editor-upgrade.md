@@ -1,6 +1,6 @@
 # Markdown 编辑器升级：@uiw/react-md-editor 通用组件
 
-状态：实施中。日期：2026-10-30。选型经用户多轮确认（对比 Milkdown / Cherry / Vditor / TipTap 等，最终定案 @uiw/react-md-editor）。
+状态：已实现并有本地/真实上传记录。日期：2026-10-30。选型经用户多轮确认（对比 Milkdown / Cherry / Vditor / TipTap 等，最终定案 @uiw/react-md-editor）。历史检查结果见文末，当前剩余项见 [交付状态](delivery-status-sync.md)。
 
 ## 目标与边界
 
@@ -53,4 +53,4 @@ AI 拆解草稿无 Markdown 正文（title/estimate 结构化字段），不接�
   - 附件上传完整闭环通过：本地 `server/.env` 已补 QINIU 五项配置（用户提供，2026-10-30）后，真实上传 → 插入 `aiflow-attachment:` 引用 → 保存 → 只读侧权限校验 blob 图片回显。
 - 联调中修复一处真实缺陷：上传失败/完成时占位符替换依赖 effect 同步的 valueRef 存在竞态，改为 onChange 回调内同步维护 latestRef。
 - 已知边界：七牛 bucket 为 `fresume`（static.wktline.com 私有域名），配额与目录前缀沿用后端现有策略；拖拽多文件、编辑器内附件管理不在本轮。
-- 待办（与本次改动无关）：拉取的 16 个提交后既有 E2E 契约测试基线失败（bootstrap 5/7 等，stash 隔离验证与编辑器改动无关），需另行排查 mockApi 与新登录/工作区流程的偏差。
+- 历史问题：当轮发现 E2E 契约基线失败（bootstrap 5/7 等）；后续 `115018d` 已修复基线，本轮工作台记录另有 bootstrap 7/7。保留原失败范围，不再把这一历史基线问题列为当前未修复项。

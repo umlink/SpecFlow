@@ -6,7 +6,7 @@
 
 [项目定位](#项目定位) · [功能范围](#功能范围) · [技术架构](#技术架构) · [本地开发](#本地开发) · [开发与验证](#开发与验证) · [文档导航](#文档导航)
 
-> **当前阶段：129个后端接口已实现并进行回归，前端登录与个人工作台已接入真实API。** 已实现接口以实际Controller和生成契约为准；跨模块总回归、浏览器、真实云联调及容量/多副本部署验收分别记录，不能将单模块自测视为全部交付完成。部署运行入口见[运行与恢复](deploy/README.md)。
+> **当前阶段：主要业务前后端已实现，需求资料/个人 AI 分析、综合拆解和工作空间 UI 增量已提交。** 正式任务看板、导出筛选透传等功能及生产联调仍有待办；当前实现、实际检查与未完成项统一见[交付状态](.project-flow/changes/delivery-status-sync.md)和[进度](.project-flow/progress.json)。部署运行入口见[运行与恢复](deploy/README.md)。
 
 ## 项目定位
 
@@ -25,17 +25,17 @@ AIFlow 服务于需要统一研发过程、部署在自有环境并接入可配�
 
 下表描述已定义的 **v1 产品范围**，具体行为及验收条件以[产品规格](.project-flow/spec.md)为准。
 
-| 领域       | 目标能力                                                   | 对应需求          |
-| ---------- | ---------------------------------------------------------- | ----------------- |
-| 账号与组织 | 登录、邀请加入、账号恢复、组织切换、组织生命周期与租户隔离 | REQ-001、011      |
-| 项目与需求 | 项目成员管理、归档恢复、Markdown 需求、关联任务与变更记录  | REQ-002、003      |
-| 任务与迭代 | 任务列表与看板、固定状态流转、迭代计划与关闭、燃尽图       | REQ-004、014      |
-| 工时管理   | 工时录入、周视图、项目统计、估算偏差与可配置录入规则       | REQ-017           |
-| 日常协作   | 评论与 @、站内通知、个人工作台、授权范围内搜索             | REQ-012、013      |
-| AI 辅助    | 需求拆解、项目周报、规则风险识别与 AI 处置建议             | REQ-005、006、007 |
-| AI 配置    | 组织级提供商、能力级模型与提示词、默认模板恢复、用量与配额 | REQ-009           |
-| 文件与治理 | 私有附件与内嵌图片、仪表盘、审计日志、CSV 导出             | REQ-008、015、016 |
-| 部署与运维 | MySQL 持久化、迁移、健康检查、演示数据与多实例部署         | REQ-010           |
+| 领域       | 目标能力                                                                  | 对应需求                    |
+| ---------- | ------------------------------------------------------------------------- | --------------------------- |
+| 账号与组织 | 登录、邀请加入、账号恢复、组织切换、组织生命周期与租户隔离                | REQ-001、011                |
+| 项目与需求 | 项目成员管理、归档恢复、Markdown 需求、PRD 目录与隔离 HTML 预览、关联任务 | REQ-002、003                |
+| 任务与迭代 | 任务列表与看板、固定状态流转、迭代计划与关闭、燃尽图                      | REQ-004、014                |
+| 工时管理   | 工时录入、周视图、项目统计、估算偏差与可配置录入规则                      | REQ-017                     |
+| 日常协作   | 评论与 @、站内通知、个人工作台、授权范围内搜索                            | REQ-012、013                |
+| AI 辅助    | 需求资料分析、综合增量拆解、项目周报、规则风险识别与 AI 处置建议          | REQ-003、005、006、007、009 |
+| AI 配置    | 组织级提供商、能力级模型与提示词、默认模板恢复、用量与配额                | REQ-009                     |
+| 文件与治理 | 私有附件与内嵌图片、仪表盘、审计日志、CSV 导出                            | REQ-008、015、016           |
+| 部署与运维 | MySQL 持久化、迁移、健康检查、演示数据与多实例部署                        | REQ-010                     |
 
 ### 关键产品边界
 
@@ -47,7 +47,7 @@ AIFlow 服务于需要统一研发过程、部署在自有环境并接入可配�
 
 ### 后续路线图
 
-v1.1 保留项目标签、子任务、需求验收标准字段、迭代速度图、附件预览与缩略图、AI 流式输出。具体范围见[产品规格中的路线图](.project-flow/spec.md#v11-路线图不阻塞-v1)。
+v1.1 保留项目标签、子任务、需求验收标准字段、迭代速度图、附件预览与缩略图、AI 流式输出及编码助手接入（MCP/Skill）。附件预览主体已有实现，其他项按记录排期；编码助手目前仅方案归档。具体范围见[产品规格中的路线图](.project-flow/spec.md#v11-路线图不阻塞-v1)。
 
 v1 不包含知识库问答、移动端 App、实时协同编辑、外部 IM 通知、第三方研发平台集成、自定义工作流、工时审批或成本核算。
 
@@ -66,16 +66,16 @@ flowchart LR
 
 上图为部署目标，已提供Compose/Nginx配置，实际多副本运行与恢复演练仍待验收。
 
-| 层次           | 当前工程声明 / 目标选型                                                 |
-| -------------- | ----------------------------------------------------------------------- |
-| 运行时         | Node.js 22 LTS 起；当前 `.nvmrc` 固定 `22.23.4`，pnpm `10.33.4`         |
-| 前端基础       | React 19、TypeScript 5.9、Vite 8、React Router 7、TanStack Query 5      |
-| UI 与编辑器    | Tailwind CSS 4、shadcn/ui、MDXEditor 3，按页面需要逐步接入              |
-| 后端基础       | NestJS 12、Fastify 5、TypeScript 6、Zod 4原生schema、结构化日志                   |
-| API 契约       | Controller / Zod → OpenAPI 3.1 → openapi-typescript → openapi-fetch     |
-| 数据与后台处理 | Prisma 6 / MySQL数据库任务；生产8.4目标与当前8.0.30-cynos分列                    |
-| 质量验证       | ESLint 9、Prettier 3、TypeScript strict、Vitest / RTL、Playwright |
-| 部署目标       | Docker Compose、Nginx、MySQL、多个 server 副本                          |
+| 层次           | 当前工程声明 / 目标选型                                                        |
+| -------------- | ------------------------------------------------------------------------------ |
+| 运行时         | 两应用 `.nvmrc` 固定 `22.23.4`，pnpm `10.33.4`；兼容范围以各 package.json 为准 |
+| 前端基础       | React 19、TypeScript 5.9、Vite 8、React Router 7、TanStack Query 5             |
+| UI 与编辑器    | Tailwind CSS 4、shadcn/ui、@uiw/react-md-editor 4 与统一 Markdown 安全渲染     |
+| 后端基础       | NestJS 12、Fastify 5、TypeScript 6、Zod 4原生schema、结构化日志                |
+| API 契约       | Controller / Zod → OpenAPI 3.1 → openapi-typescript → openapi-fetch            |
+| 数据与后台处理 | Prisma 6 / MySQL数据库任务；生产8.4目标与当前8.0.30-cynos分列                  |
+| 质量验证       | ESLint 9、Prettier 3、TypeScript strict、Vitest / RTL、Playwright              |
+| 部署目标       | Docker Compose、Nginx、MySQL、多个 server 副本                                 |
 
 依赖的实际版本以各应用 `package.json` 和锁文件为准；完整选型与兼容性记录见[技术基线](.project-flow/tech-selection.md)及[版本评估](.project-flow/version-compatibility-review.md)。文档中的选型不代表相应模块已经安装或实现。
 
@@ -113,9 +113,9 @@ WktlineAIFlow/
 
 ### 1. 准备环境
 
-- 使用 `.nvmrc` 指定的 Node.js；`package.json` 声明兼容范围为 `^22.22.1 || ^24.0.0`，切换其他版本仍需验证。
+- 使用 `web/.nvmrc`、`server/.nvmrc` 指定的 Node.js；兼容范围分别以两应用 `package.json` 为准。
 - 准备 pnpm `10.33.4`，与两个应用的 `packageManager` 声明保持一致。
-- 当前最小健康检查不依赖 MySQL、七牛或模型凭据；业务功能接入时再按对应规范配置。
+- 进程探针不访问外部服务；就绪探针与业务持久化需要 MySQL，附件和 AI 另需对应配置。
 
 在项目根目录核对环境并分别安装依赖：
 
@@ -143,7 +143,16 @@ if (-not (Test-Path server/.env)) {
 | `PORT`      | `3000`        | 服务监听端口 |
 | `LOG_LEVEL` | `info`        | 日志级别     |
 
-以上为当前已实现的配置项。数据库、模型与七牛配置按后续实现补充，不将设计文档中的变量视为已接入。真实凭据只在服务端配置，不写入 Git、前端构建变量或日志。
+上表仅列基本监听参数。认证与数据库需设置 `APP_ORIGIN`、`JWT_ACCESS_SECRET`、`CSRF_SECRET`、`DATABASE_URL`；AI 使用 `AI_ENCRYPTION_KEY` 等服务端参数和组织内提供商配置，七牛使用 `QINIU_*`，HTML 隔离预览另需 `REQUIREMENT_PREVIEW_ORIGIN` 与代理规则。完整变量及约束见 [server/.env.example](server/.env.example) 和[部署说明](deploy/README.md)，真实凭据只在服务端配置。
+
+数据库初始化或拉取新增迁移后，在已确认的目标环境执行：
+
+```powershell
+pnpm --dir server db:generate
+pnpm --dir server db:migrate:deploy
+```
+
+保留已有迁移，不对共享环境执行 reset/db push；迁移命令在此仅作操作说明，本轮未执行。
 
 ### 3. 导出契约与生成类型
 
@@ -174,7 +183,7 @@ pnpm --dir web dev
 
 前端默认地址为 [http://127.0.0.1:5173](http://127.0.0.1:5173)，后端进程探针为 [http://127.0.0.1:3000/api/health/live](http://127.0.0.1:3000/api/health/live)。
 
-`GET /api/health/live` 的预期响应为 `{"status":"ok"}`，仅表示应用进程可响应，不证明数据库、七牛或模型服务就绪。当前最小工程不提供业务登录账号。
+`GET /api/health/live` 的预期响应为 `{"status":"ok"}`，仅表示应用进程可响应；`/api/health/ready` 额外检查 MySQL。平台管理员通过显式 `platform:init` 初始化；演示组织通过 `seed:demo` 创建，两者均需操作人员提供环境变量，不在启动时重置账号。见 [Server README](server/README.md)。
 
 ### 关键页面 UI 预览
 
@@ -201,10 +210,9 @@ pnpm --dir web dev
 | 生产构建        | `pnpm --dir web build`                      | `pnpm --dir server build`          |
 | API 契约        | `pnpm --dir web api:generate` / `api:check` | `pnpm --dir server openapi:export` |
 
-前端 Playwright 配置会启动前后端进程：运行前先构建后端、准备 Chromium，并释放 `3000` 和 `5173` 端口：
+默认 Playwright 仅启动或复用 Vite，并拦截 API 请求，不启动后端或写入共享开发库。准备 Chromium 后运行：
 
 ```powershell
-pnpm --dir server build
 pnpm --dir web exec playwright install chromium
 pnpm --dir web test:e2e
 ```
@@ -218,22 +226,23 @@ pnpm --dir web test:e2e
 
 ## 文档导航
 
-| 需要了解                     | 阅读入口                                                                                                |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 产品目标、需求与验收         | [当前产品规格](.project-flow/spec.md)                                                                   |
-| 页面布局与交互               | [设计规范](.project-flow/design.md)                                                                     |
-| 权限、终态、重开与跨对象约束 | [状态场景审查](.project-flow/state-review.md)                                                           |
-| 模块职责、事务与部署设计     | [系统架构](.project-flow/architecture.md)                                                               |
-| 表结构、索引与数据约束       | [数据模型](.project-flow/data-model.md)                                                                 |
-| 业务 API 设计                | [接口契约](.project-flow/api-contracts.md)                                                              |
-| 依赖选型及兼容性             | [技术基线](.project-flow/tech-selection.md) · [版本评估](.project-flow/version-compatibility-review.md) |
-| 三项 AI 能力与默认提示词     | [AI 配置规则](.project-flow/ai-prompts.md)                                                              |
-| 私有附件与图片访问           | [七牛接入约束](.project-flow/qiniu-integration.md)                                                      |
-| 工作流与跨应用契约协作       | [共享开发约定](.project-flow/development.md)                                                            |
-| 前端 / 后端编码要求          | [前端规范](web/docs/development.md) · [后端规范](server/docs/development.md)                            |
-| 后端接口全集核对             | [API契约及接口清单](.project-flow/evidence/api-inventory.json)                                          |
-| 部署运行与恢复               | [Compose、HTTPS、探针和备份恢复](deploy/README.md)                                                      |
-| 工程初始化与验证进度         | [初始化变更记录](.project-flow/changes/framework-bootstrap.md)                                          |
+| 需要了解                      | 阅读入口                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 产品目标、需求与验收          | [当前产品规格](.project-flow/spec.md)                                                                   |
+| 页面布局与交互                | [设计规范](.project-flow/design.md)                                                                     |
+| 权限、终态、重开与跨对象约束  | [状态场景审查](.project-flow/state-review.md)                                                           |
+| 模块职责、事务与部署设计      | [系统架构](.project-flow/architecture.md)                                                               |
+| 表结构、索引与数据约束        | [数据模型](.project-flow/data-model.md)                                                                 |
+| 业务 API 设计                 | [接口契约](.project-flow/api-contracts.md)                                                              |
+| 依赖选型及兼容性              | [技术基线](.project-flow/tech-selection.md) · [版本评估](.project-flow/version-compatibility-review.md) |
+| AI 能力、资料输入与默认提示词 | [AI 配置规则](.project-flow/ai-prompts.md)                                                              |
+| 私有附件与图片访问            | [七牛接入约束](.project-flow/qiniu-integration.md)                                                      |
+| 工作流与跨应用契约协作        | [共享开发约定](.project-flow/development.md)                                                            |
+| 前端 / 后端编码要求           | [前端规范](web/docs/development.md) · [后端规范](server/docs/development.md)                            |
+| 当前接口契约 / 历史核对       | [当前 OpenAPI](server/openapi.json) · [历史接口清单](.project-flow/evidence/api-inventory.json)         |
+| 部署运行与恢复                | [Compose、HTTPS、探针和备份恢复](deploy/README.md)                                                      |
+| 工程初始化与验证进度          | [初始化变更记录](.project-flow/changes/framework-bootstrap.md)                                          |
+| 当前交付范围与剩余工作        | [交付状态](.project-flow/changes/delivery-status-sync.md) · [进度](.project-flow/progress.json)         |
 
 当前文档作为实现依据；`history/` 中的内容用于追溯，不替代当前规格。部分阶段文档尚保留初始化前的快照描述，判断工程现状时需结合实际源码、`package.json` 与初始化记录。
 

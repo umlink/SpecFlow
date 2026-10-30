@@ -64,3 +64,5 @@ OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前�
 编码助手完整开发交付、原生客户端检查与尚未执行的验收见[收尾记录](../.project-flow/changes/developer-assistant-completion.md)。
 
 需求验收标准字段已接入现有读写、AI及MCP链路，使用前目标数据库须应用新增迁移；实际验证见[交付记录](../.project-flow/changes/requirement-acceptance-criteria.md)。
+
+个人需求分析与需求任务拆解新增认证 POST SSE，沿用请求幂等、来源/权限重验、取消与用量记录，原 JSON 接口兼容；没有新增迁移。反向代理须允许逐块转发并将读取超时配置为高于140秒，不缓存/缓冲该路径。应用发送 `X-Accel-Buffering: no` 和15秒心跳，实际HTTPS代理仍须部署验收；周报和风险建议未接流式。见[本轮交付](../.project-flow/changes/ai-streaming.md)。

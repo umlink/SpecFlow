@@ -13,9 +13,16 @@ import type { Actor } from '../identity/actor.js';
 import { TasksService } from '../tasks/tasks.service.js';
 import { openIteration } from '../work-items/work-item-policy.js';
 import { AiService } from './ai.service.js';
+import type { AiGenerationStream } from './ai.service.js';
+import { aiStreamResponse } from './ai-stream-response.js';
+import { breakdownPreview } from './breakdown-preview.js';
 import { AiSettingsService } from './ai-settings.service.js';
 import { BreakdownContextService, breakdownSnapshot } from './breakdown-context.service.js';
-import { breakdownOutput, confirmBreakdownResponse } from './dto/breakdown.dto.js';
+import {
+  breakdownOutput,
+  breakdownStreamEvent,
+  confirmBreakdownResponse,
+} from './dto/breakdown.dto.js';
 import type { breakdownBody, confirmBreakdownBody } from './dto/breakdown.dto.js';
 
 const sourceCounter = z
@@ -66,6 +73,7 @@ export class AiBreakdownService {
     id: string,
     body: z.infer<typeof breakdownBody>,
     key: string,
+    stream?: AiGenerationStream,
   ) {
     const scope = { tenantId, projectId, requirementId: id };
     const facts = await runHeavyQuery(tenantId, () =>
@@ -85,6 +93,7 @@ export class AiBreakdownService {
       feature: 'breakdown',
       projectId,
       key,
+      stream,
       params: {
         sourceRequirementId: id,
         sourceVersion: body.sourceVersion,
@@ -135,6 +144,77 @@ export class AiBreakdownService {
       },
       result.status === 'failed' ? (code === 'AI_TIMEOUT' ? 504 : 502) : 409,
     );
+  }
+  async stream(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    body: z.infer<typeof breakdownBody>,
+    key: string,
+  ) {
+    await this.settings.transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      await this.source(tx, tenantId, projectId, id, body.sourceVersion);
+    });
+    return aiStreamResponse(
+      breakdownStreamEvent,
+      (stream) => this.generate(actor, tenantId, projectId, id, body, key, stream),
+      (content) => {
+        const progress = breakdownPreview(content);
+        return progress ? { type: 'preview', progress } : null;
+      },
+    );
+  }
+  async request(actor: Actor, tenantId: string, projectId: string, id: string, key: string) {
+    const requestId = await this.settings.transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      const row = await tx.aiRequests.findFirst({
+        where: {
+          tenantId,
+          projectId,
+          userId: actor.userId,
+          sourceRequirementId: id,
+          feature: 'breakdown',
+          requestKey: key,
+        },
+      });
+      if (!row) throw new BusinessError(404, 'NOT_FOUND');
+      return row.id;
+    });
+    const result = await this.ai.request(actor, tenantId, projectId, {
+      id: requestId,
+      feature: 'breakdown',
+    });
+    return {
+      requestId: result.requestId,
+      status: result.status,
+      errorCode: result.errorCode ?? null,
+      resultUnavailable: result.resultUnavailable ?? false,
+    };
+  }
+  async cancel(actor: Actor, tenantId: string, projectId: string, id: string, requestId: string) {
+    const key = await this.settings.transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      const row = await tx.aiRequests.findFirst({
+        where: {
+          id: requestId,
+          tenantId,
+          projectId,
+          userId: actor.userId,
+          sourceRequirementId: id,
+          feature: 'breakdown',
+        },
+      });
+      if (!row) throw new BusinessError(404, 'NOT_FOUND');
+      await tx.aiRequests.updateMany({
+        where: { id: row.id, status: 'processing' },
+        data: { status: 'invalid', errorCode: 'AI_CANCELLED', finishedAt: new Date() },
+      });
+      return row.requestKey;
+    });
+    this.ai.abortRequest(requestId);
+    return this.request(actor, tenantId, projectId, id, key);
   }
   async confirm(
     actor: Actor,

@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: f885657e14947d6ed5551c4e82d7b922280c800cd259c95b1717a19d62e08e8a
+// Generated from web/openapi.json; SHA-256: b24538a6c12dd3fa0c30b2084d351a2fc4e73ce49cf2c7e7f61fc7660632c96a
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -1267,6 +1267,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/analysis-conversations/{cid}/messages/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description SSE data frames follow analysisStreamEvent; previews are provisional until completed. */
+        post: operations["streamRequirementAnalysisMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/analysis-conversations/{cid}/requests/{rid}": {
         parameters: {
             query?: never;
@@ -1325,6 +1342,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["generateRequirementBreakdown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/breakdown-requests/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["streamRequirementBreakdown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/breakdown-requests/by-key/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getRequirementBreakdownRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/breakdown-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelRequirementBreakdownRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -36677,6 +36742,373 @@ export interface operations {
             };
         };
     };
+    streamRequirementAnalysisMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                tenantId: string;
+                projectId: string;
+                requirementId: string;
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    conversationVersion: number;
+                    question: string;
+                    context: {
+                        /** @enum {string} */
+                        mode: "all" | "selected";
+                        requirementVersion: number;
+                        prdVersion: number;
+                        documents?: {
+                            /** Format: uuid */
+                            resourceId: string;
+                            contentRevision: number;
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Schema describes the JSON data of each SSE frame, not a JSON response body. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": {
+                        /** @enum {string} */
+                        type: "started";
+                        /** Format: uuid */
+                        requestId: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "preview";
+                        text: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "reset";
+                    } | {
+                        /** @enum {string} */
+                        type: "completed";
+                        result: {
+                            /** Format: uuid */
+                            requestId: string;
+                            /** @enum {string} */
+                            status: "processing" | "success" | "failed" | "invalid";
+                            /** Format: uuid */
+                            messageId: string | null;
+                            errorCode: string | null;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        type: "error";
+                        status: number;
+                        code: number;
+                        /** Format: uuid */
+                        requestId: string | null;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+        };
+    };
     getRequirementAnalysisRequest: {
         parameters: {
             query?: never;
@@ -37793,6 +38225,1077 @@ export interface operations {
                             sourceVersion: number;
                             /** @enum {string} */
                             status: "processing";
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+        };
+    };
+    streamRequirementBreakdown: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                tenantId: string;
+                projectId: string;
+                requirementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sourceVersion: number;
+                    /** @default [] */
+                    selectedPrds?: {
+                        /** Format: uuid */
+                        resourceId: string;
+                        contentRevision: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Schema describes each SSE data frame. Preview is provisional. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": {
+                        /** @enum {string} */
+                        type: "started";
+                        /** Format: uuid */
+                        requestId: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "preview";
+                        progress: {
+                            /** @default [] */
+                            assessment: {
+                                /** @default  */
+                                requirement: string;
+                                /** @default  */
+                                explanation: string;
+                            }[];
+                            /** @default [] */
+                            questions: string[];
+                            /** @default [] */
+                            drafts: {
+                                /** @default  */
+                                title: string;
+                                /** @default null */
+                                descriptionMd: string | null;
+                            }[];
+                        };
+                    } | {
+                        /** @enum {string} */
+                        type: "reset";
+                    } | {
+                        /** @enum {string} */
+                        type: "completed";
+                        result: {
+                            /** Format: uuid */
+                            requestId: string;
+                            sourceVersion: number;
+                            /** @enum {string} */
+                            status: "success";
+                            drafts: {
+                                title: string;
+                                descriptionMd?: string | null;
+                                /**
+                                 * @default P2
+                                 * @enum {string}
+                                 */
+                                priority: "P0" | "P1" | "P2" | "P3";
+                                estimateHours?: string | null;
+                                sourceIds: string[];
+                            }[];
+                            assessment: {
+                                requirement: string;
+                                /** @enum {string} */
+                                coverage: "covered" | "partial" | "uncovered" | "uncertain";
+                                taskIds: string[];
+                                sourceIds: string[];
+                                explanation: string;
+                            }[];
+                            questions: string[];
+                            sources: {
+                                sourceId: string;
+                                name: string;
+                                /** @enum {string} */
+                                category: "brief" | "prd" | "prototype";
+                                /** Format: uuid */
+                                resourceId: string | null;
+                                contentRevision: number;
+                            }[];
+                            contextHash: string;
+                            /** @enum {boolean} */
+                            staticPrototypeOnly: true;
+                        } | {
+                            /** Format: uuid */
+                            requestId: string;
+                            sourceVersion: number;
+                            /** @enum {string} */
+                            status: "processing";
+                        };
+                    } | {
+                        /** @enum {string} */
+                        type: "error";
+                        status: number;
+                        code: number;
+                        /** Format: uuid */
+                        requestId: string | null;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+        };
+    };
+    getRequirementBreakdownRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+                requirementId: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            /** Format: uuid */
+                            requestId: string;
+                            /** @enum {string} */
+                            status: "processing" | "success" | "failed" | "invalid";
+                            errorCode: string | null;
+                            resultUnavailable: boolean;
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: number;
+                        /** @enum {string|null} */
+                        data: null;
+                        message: string;
+                        /** @enum {boolean} */
+                        success: false;
+                        requestId: string;
+                        errors?: {
+                            path: string;
+                            code: string;
+                            message: string;
+                        }[];
+                        /** Format: uuid */
+                        aiRequestId?: string;
+                    };
+                };
+            };
+        };
+    };
+    cancelRequirementBreakdownRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+                requirementId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            /** Format: uuid */
+                            requestId: string;
+                            /** @enum {string} */
+                            status: "processing" | "success" | "failed" | "invalid";
+                            errorCode: string | null;
+                            resultUnavailable: boolean;
                         };
                         message: string;
                         /** @enum {boolean} */

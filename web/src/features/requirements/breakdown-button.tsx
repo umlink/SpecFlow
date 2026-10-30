@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Sparkles } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -27,9 +27,14 @@ import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { useSession } from '@/lib/auth/session';
 import { resourceTreeQuery } from './resource-queries';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
-import { confirmBreakdown, generateBreakdown } from '@/features/ai/api';
+import {
+  confirmBreakdown,
+  generateBreakdown,
+  getBreakdownRequest,
+  cancelBreakdownRequest,
+} from '@/features/ai/api';
 import { invalidateRequirementScope } from './queries';
-import type { BreakdownDraft, BreakdownResult } from '@/features/ai/schemas';
+import type { BreakdownDraft, BreakdownResult, BreakdownProgress } from '@/features/ai/schemas';
 
 const reasonText: Record<string, string> = {
   AI_DISABLED: '组织尚未启用 AI 能力，请联系管理员在设置中开启。',
@@ -84,6 +89,10 @@ export function BreakdownDialog({
   const [prdIds, setPrdIds] = useState<string[]>([]);
   const [generationLocked, setGenerationLocked] = useState(false);
   const [confirmationLocked, setConfirmationLocked] = useState(false);
+  const [progress, setProgress] = useState<BreakdownProgress | null>(null);
+  const [liveRequest, setLiveRequest] = useState<string | null>(null);
+  const connection = useRef<AbortController | null>(null);
+  useEffect(() => () => connection.current?.abort(), []);
   const prds = useQuery({
     ...resourceTreeQuery({ tenantId, projectId, requirementId }, 'prd'),
     enabled: open,
@@ -112,7 +121,7 @@ export function BreakdownDialog({
   const outcomeUnknown = (error: unknown) =>
     !(error instanceof ApiError) ||
     error.code === clientErrorCodes.NETWORK_ERROR ||
-    (error.status !== null && error.status >= 500 && !error.aiRequestId);
+    (error.status !== null && error.status >= 500 && (error.status === 500 || !error.aiRequestId));
   function updateDraft(index: number, patch: Partial<BreakdownDraft>): void {
     setDrafts((previous) =>
       previous.map((draft, current) => (current === index ? { ...draft, ...patch } : draft)),
@@ -121,12 +130,18 @@ export function BreakdownDialog({
   // Drafts are cleared right after a successful create, so guard against a
   // stale selection instead of assuming the index still exists.
   const selectedIssues = selected
-    .filter((index) => Boolean(drafts[index]))
-    .map((index) => ({ index, issue: draftIssue(drafts[index]!) }))
+    .flatMap((index) => {
+      const draft = drafts[index];
+      return draft ? [{ index, issue: draftIssue(draft) }] : [];
+    })
     .filter((entry) => entry.issue !== null);
   const generate = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       setGenerationLocked(true);
+      setProgress(null);
+      setMessage(null);
+      const controller = new AbortController();
+      connection.current = controller;
       if (!generationAttempt.current && prdIds.some((id) => !files.some((file) => file.id === id)))
         throw new ApiError(409, serverErrorCodes.SOURCE_CHANGED, '所选 PRD 已变化，请重新选择。');
       generationAttempt.current ??= {
@@ -137,21 +152,33 @@ export function BreakdownDialog({
           .map((n) => ({ resourceId: n.id, contentRevision: n.contentRevision })),
       };
       const attempt = generationAttempt.current;
-      return generateBreakdown(
+      const result = await generateBreakdown(
         tenantId,
         projectId,
         requirementId,
         attempt.version,
         attempt.key,
         attempt.selectedPrds,
+        {
+          signal: controller.signal,
+          onProgress: (event) => {
+            if (controller.signal.aborted) return;
+            if (event.type === 'started') setLiveRequest(event.requestId);
+            else setProgress(event.type === 'reset' ? null : event.progress);
+          },
+        },
       );
+      controller.signal.throwIfAborted();
+      return result;
     },
     onSuccess: (result) => {
       setMessage(null);
       setCreated(0);
+      setProgress(null);
       if (result.status === 'success') {
         setGenerationLocked(false);
         generationAttempt.current = null;
+        setLiveRequest(null);
         setEvaluation(result);
         setDrafts(
           result.drafts.map((draft) => ({
@@ -164,14 +191,17 @@ export function BreakdownDialog({
         setRequestId(result.requestId);
         setSelected(result.drafts.map((_, index) => index));
       } else {
+        setLiveRequest(result.requestId);
         setMessage('模型仍在生成。可检查上次请求，结果不会自动写入任务。');
       }
     },
     onError: (error: unknown) => {
       if (isAbortError(error)) return;
+      setProgress(null);
       if (!outcomeUnknown(error)) {
         generationAttempt.current = null;
         setGenerationLocked(false);
+        setLiveRequest(null);
       }
       if (error instanceof ApiError && error.code === 1012)
         setMessage('需求、所选资料或已有任务已变化，请刷新资料后重新评估。本人草稿已保留。');
@@ -184,6 +214,81 @@ export function BreakdownDialog({
       else setMessage('拆解未完成，请稍后重试。');
     },
   });
+  const recover = useMutation({
+    mutationFn: async () => {
+      const attempt = generationAttempt.current;
+      if (!attempt) return;
+      const controller = new AbortController();
+      connection.current = controller;
+      try {
+        const result = await getBreakdownRequest(
+          tenantId,
+          projectId,
+          requirementId,
+          attempt.key,
+          controller.signal,
+        );
+        controller.signal.throwIfAborted();
+        if (result.status === 'processing') {
+          setLiveRequest(result.requestId);
+          setMessage('原请求仍在处理中，可等待或停止；不会重复生成。');
+        } else {
+          generationAttempt.current = null;
+          setGenerationLocked(false);
+          setLiveRequest(null);
+          setMessage(
+            result.status === 'success'
+              ? '上次拆解已完成，但临时草稿无法恢复。可重新评估后生成，不会自动创建任务。'
+              : '上次请求已结束，可重新发起拆解。',
+          );
+        }
+      } catch (error) {
+        if (isAbortError(error)) return;
+        if (error instanceof ApiError && error.status === 404) generate.mutate();
+        else throw error;
+      }
+    },
+    onError: () => setMessage('原请求状态读取失败，请稍后再检查，不要重复生成。'),
+  });
+  const stop = useMutation({
+    mutationFn: async () => {
+      if (liveRequest) {
+        const result = await cancelBreakdownRequest(
+          tenantId,
+          projectId,
+          requirementId,
+          liveRequest,
+        );
+        generationAttempt.current = null;
+        setGenerationLocked(false);
+        setLiveRequest(null);
+        setMessage(
+          result.status === 'success'
+            ? '拆解已完成，临时结果如未显示可重新评估。'
+            : '已停止拆解，已发生用量仍计入。',
+        );
+      } else setMessage('已停止连接，请检查上次请求以确认最终状态。');
+      connection.current?.abort();
+      setProgress(null);
+    },
+    onError: () => {
+      connection.current?.abort();
+      setProgress(null);
+      setGenerationLocked(true);
+      setMessage('停止结果尚未确定，请检查上次请求。');
+    },
+  });
+  function close() {
+    connection.current?.abort();
+    connection.current = null;
+    setProgress(null);
+    setLiveRequest(null);
+    setDrafts([]);
+    setRequestId(null);
+    setMessage(null);
+    setCreated(0);
+    onOpenChange(false);
+  }
   const confirm = useMutation({
     mutationFn: () => {
       setConfirmationLocked(true);
@@ -247,13 +352,8 @@ export function BreakdownDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) {
-          setDrafts([]);
-          setRequestId(null);
-          setMessage(null);
-          setCreated(0);
-        }
-        onOpenChange(next);
+        if (!next) close();
+        else onOpenChange(true);
       }}
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
@@ -410,6 +510,45 @@ export function BreakdownDialog({
             <AlertDescription>可在任务列表找到这些任务；草稿不会再保留。</AlertDescription>
           </Alert>
         )}
+        {generate.isPending && (
+          <section
+            aria-label="拆解流式进度"
+            className="space-y-3 rounded-lg border border-dashed p-4"
+            aria-live="polite"
+          >
+            <p className="text-sm font-medium">正在拆解 · 临时预览，尚未校验</p>
+            {!progress && (
+              <p className="text-sm text-muted-foreground">正在读取参考资料并等待模型输出…</p>
+            )}
+            {progress?.assessment.map((item, index) => (
+              <article key={index} className="space-y-1 text-sm">
+                <h4 className="font-medium">{item.requirement || '正在评估覆盖…'}</h4>
+                <p className="whitespace-pre-wrap break-words">{item.explanation}</p>
+              </article>
+            ))}
+            {Boolean(progress?.questions.length) && (
+              <div className="space-y-1 text-sm">
+                <h4 className="font-medium">待澄清问题</h4>
+                {progress?.questions.map((text, index) => (
+                  <p key={index} className="whitespace-pre-wrap break-words">
+                    {text}
+                  </p>
+                ))}
+              </div>
+            )}
+            {progress?.drafts.map((draft, index) => (
+              <article key={index} className="space-y-1 rounded-md border p-3 text-sm">
+                <h4 className="font-medium">
+                  任务草稿 {index + 1} · {draft.title || '正在生成标题…'}
+                </h4>
+                <p className="whitespace-pre-wrap break-words">{draft.descriptionMd}</p>
+              </article>
+            ))}
+            <p className="text-xs text-muted-foreground">
+              完整校验通过后才能编辑和确认创建；当前没有创建任务。
+            </p>
+          </section>
+        )}
         {!evaluation ? (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
@@ -417,8 +556,14 @@ export function BreakdownDialog({
             </p>
             <Button
               type="button"
-              onClick={() => generate.mutate()}
-              disabled={generate.isPending || prds.isPending || prds.isError}
+              onClick={() => (generationLocked ? recover.mutate() : generate.mutate())}
+              disabled={
+                generate.isPending ||
+                recover.isPending ||
+                stop.isPending ||
+                prds.isPending ||
+                prds.isError
+              }
             >
               {generate.isPending && <Spinner />}
               {generate.isPending
@@ -520,7 +665,12 @@ export function BreakdownDialog({
           </p>
         )}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          {(generate.isPending || liveRequest) && (
+            <Button variant="outline" disabled={stop.isPending} onClick={() => stop.mutate()}>
+              停止拆解
+            </Button>
+          )}
+          <Button type="button" variant="outline" onClick={close}>
             关闭
           </Button>
           {drafts.length > 0 && (

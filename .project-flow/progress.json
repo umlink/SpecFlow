@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "mode": "autonomous",
-  "modeReason": "2026-10-30用户授权完成V11-07；独立需求验收标准、AI/MCP上下文及编辑保护已实现并本地验证，目标环境迁移和外部验收单列。",
-  "phase": "build",
+  "modeReason": "2026-10-30 用户授权下一步开发，并追加需求任务拆分过程流式展示；个人需求分析与任务拆解切片均已实现。",
+  "phase": "verify",
   "status": "in_progress",
   "revisions": {
     "spec": 15,
@@ -1015,7 +1015,7 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "全量前端回归已恢复；后续优先编码助手真实宿主流程验收与目标环境联调，新增功能按剩余路线图实施。",
+  "nextAction": "V11-15个人需求分析和任务拆解流式切片已实现；后续接入周报和风险建议，两个入口不代表整个V11-15完成。真实模型、HTTPS代理、编码助手宿主对话与目标环境验收继续单列。",
   "updatedAt": "2026-10-30T14:21:09.295371Z",
   "engineeringStandards": {
     "revision": 1,
@@ -1159,14 +1159,14 @@
     "evidenceHistorical": true
   },
   "backendImplementation": {
-    "operations": 149,
+    "operations": 153,
     "scope": "Current generated contracts include requirement resources, personal analysis and comprehensive breakdown; source counts do not prove migrations applied or production readiness.",
     "status": "interfaces_implemented_with_acceptance_limits",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
     "productionMysql84Verified": false,
-    "paths": 118,
+    "paths": 122,
     "allPerformanceTargetsMet": false,
     "delivery": "changes/backend-delivery.md",
     "historicalBaseline": {
@@ -1198,7 +1198,9 @@
       "changes/developer-assistant-implementation.md",
       "changes/developer-assistant-completion.md",
       "changes/requirement-acceptance-criteria.md",
-      "evidence/requirement-acceptance-criteria-validation.json"
+      "evidence/requirement-acceptance-criteria-validation.json",
+      "changes/ai-streaming.md",
+      "evidence/ai-streaming-validation.json"
     ],
     "realQiniuVerifiedScope": "Full backend acceptance pending; generic attachment upload/display has real Qiniu evidence in markdown-editor-upgrade.md and attachment-media-preview.md, new requirement resources remain separate."
   },
@@ -1239,7 +1241,9 @@
       "organization-developer-access-setting",
       "organization-personal-token-management",
       "developer-client-setup-and-unified-skill",
-      "requirement-acceptance-criteria"
+      "requirement-acceptance-criteria",
+      "personal-requirement-analysis-streaming",
+      "requirement-breakdown-streaming"
     ],
     "routeEntry": "../web/src/app/router.tsx",
     "validation": "changes/delivery-status-sync.md",
@@ -1250,7 +1254,8 @@
       "top notification recent-items popover deferred under current sidebar-only layout",
       "scope-specific real model/private storage/HTTPS preview evidence",
       "cross-browser, production load and deployment acceptance",
-      "V11-16 real host conversation / App UI / target deployment acceptance"
+      "V11-16 real host conversation / App UI / target deployment acceptance",
+      "V11-15 streaming for weekly reports and risk advice"
     ],
     "initialBrowserValidation": {
       "mockBrowserTestsPassed": 7,
@@ -1313,6 +1318,16 @@
       "build": true,
       "browserVerified": false,
       "databaseVerified": false
+    },
+    "latestFeatureRegression": {
+      "source": "changes/ai-streaming.md",
+      "evidence": "evidence/ai-streaming-validation.json",
+      "checkedAt": "2026-10-30T15:31:36.255353Z",
+      "fullWeb": {
+        "files": 39,
+        "passed": 193,
+        "failed": 0
+      }
     }
   },
   "requirementResources": {
@@ -1428,11 +1443,11 @@
     "reviewedAt": "2026-10-30T09:54:21.172Z",
     "reviewScope": "Source and document alignment only; no new runtime acceptance",
     "latestIncrement": {
-      "source": "changes/requirement-acceptance-criteria.md",
-      "reviewedAt": "2026-10-30T14:11:13.439519Z",
-      "baseCommit": "03e888f",
+      "source": "changes/ai-streaming.md",
+      "baseCommit": "1f9df10",
       "workingTreeUncommitted": true,
-      "scope": "V11-07 implementation and dedicated MySQL/Mock-model/browser verification only; no deployment"
+      "scope": "V11-15 personal analysis and requirement breakdown; dedicated MySQL/model stub and local chunked transport/Mock browser only; no deployment",
+      "reviewedAt": "2026-10-30T15:31:36.255353Z"
     },
     "latestRegression": "evidence/web-regression-validation.json"
   },
@@ -1458,6 +1473,20 @@
       "developmentComplete": true,
       "realModelVerified": false,
       "productionMigrationApplied": false
+    },
+    "V11-15": {
+      "status": "partially_implemented",
+      "source": "changes/ai-streaming.md",
+      "evidence": "evidence/ai-streaming-validation.json",
+      "personalAnalysisDevelopmentComplete": true,
+      "remainingFeatures": [
+        "weekly_report",
+        "risk_advice"
+      ],
+      "realModelVerified": false,
+      "productionProxyVerified": false,
+      "multipleReplicasVerified": false,
+      "breakdownDevelopmentComplete": true
     }
   },
   "documentationAlignment": {
@@ -1702,5 +1731,63 @@
     "build": true,
     "browserVerified": false,
     "databaseVerified": false
+  },
+  "aiStreaming": {
+    "status": "analysis_and_breakdown_slices_implemented",
+    "phase": "verify",
+    "source": "changes/ai-streaming.md",
+    "evidence": "evidence/ai-streaming-validation.json",
+    "baseCommit": "1f9df10",
+    "checkedAt": "2026-10-30T15:35:21.178221Z",
+    "checks": {
+      "serverUnit": {
+        "files": 16,
+        "passed": 65
+      },
+      "mysqlRelatedRegression": {
+        "files": 2,
+        "passed": 24,
+        "scope": "Earlier personal-analysis slice, before breakdown extension; historical independent run"
+      },
+      "mysqlFinalFocused": {
+        "files": 1,
+        "passed": 11,
+        "exitCode": 0
+      },
+      "webUnit": {
+        "files": 39,
+        "passed": 193
+      },
+      "browser": {
+        "passed": 3,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ],
+        "transport": "real local HTTP chunked SSE",
+        "businessData": "Mock",
+        "scope": "Both personal analysis and breakdown preview/final/stop/explicit confirm"
+      },
+      "serverLint": true,
+      "serverTypecheck": true,
+      "serverFormat": true,
+      "serverBuild": true,
+      "webLint": true,
+      "webTypecheck": true,
+      "webFormat": true,
+      "webBuild": true,
+      "webApiCheck": true,
+      "openapiSnapshotsEqual": true,
+      "independentRunsNotSummed": true
+    },
+    "remainingFeatures": [
+      "weekly_report",
+      "risk_advice"
+    ],
+    "realModelVerified": false,
+    "productionProxyVerified": false,
+    "multipleReplicasVerified": false,
+    "migrationRequired": false
   }
 }

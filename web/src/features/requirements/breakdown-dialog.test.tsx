@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as aiApi from '@/features/ai/api';
 import { BreakdownDialog } from './breakdown-button';
@@ -64,6 +64,15 @@ async function generate() {
 }
 
 beforeEach(() => {
+  vi.mocked(aiApi.getBreakdownRequest)
+    .mockReset()
+    .mockRejectedValue(new ApiError(404, 1004, 'not found'));
+  vi.mocked(aiApi.cancelBreakdownRequest).mockReset().mockResolvedValue({
+    requestId: '01900000-0000-7000-8000-0000000000f1',
+    status: 'invalid',
+    errorCode: 'AI_CANCELLED',
+    resultUnavailable: false,
+  });
   vi.mocked(aiApi.generateBreakdown)
     .mockReset()
     .mockResolvedValue({
@@ -99,6 +108,75 @@ beforeEach(() => {
 });
 
 describe('requirement breakdown drafts', () => {
+  it('streams a read-only task preview before allowing edits and task creation', async () => {
+    const fixture = await vi.mocked(aiApi.generateBreakdown).getMockImplementation()?.(
+      tenantId,
+      projectId,
+      requirementId,
+      7,
+      'fixture',
+    );
+    if (!fixture) throw new Error('Missing fixture');
+    let finish: (() => void) | undefined;
+    vi.mocked(aiApi.generateBreakdown).mockImplementation((_t, _p, _r, _v, _k, _docs, stream) => {
+      stream?.onProgress({ type: 'started', requestId: fixture.requestId });
+      stream?.onProgress({
+        type: 'preview',
+        progress: {
+          assessment: [{ requirement: '确认登录边界', explanation: '逐步评估覆盖' }],
+          questions: ['是否需要验证码？'],
+          drafts: [{ title: '校验登录输入', descriptionMd: '逐步补全的任务描述' }],
+        },
+      });
+      return new Promise((resolve) => {
+        finish = () => resolve(fixture);
+      });
+    });
+    harness();
+    await waitFor(() => expect(screen.getByRole('button', { name: '开始拆解' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '开始拆解' }));
+    expect(await screen.findByLabelText('拆解流式进度')).toHaveTextContent('校验登录输入');
+    expect(screen.getByLabelText('拆解流式进度')).toHaveTextContent('是否需要验证码？');
+    expect(screen.queryByLabelText('草稿 1 标题')).toBeNull();
+    expect(screen.queryByRole('button', { name: /确认创建/ })).toBeNull();
+    expect(aiApi.confirmBreakdown).not.toHaveBeenCalled();
+    await act(() => Promise.resolve(finish?.()));
+    await screen.findByLabelText('草稿 1 标题');
+    expect(screen.queryByLabelText('拆解流式进度')).toBeNull();
+  });
+  it.each([false, true])(
+    'stops an in-flight stream and preserves unknown cancellation state: %s',
+    async (unknownCancellation) => {
+      if (unknownCancellation)
+        vi.mocked(aiApi.cancelBreakdownRequest).mockRejectedValueOnce(
+          new ApiError(null, clientErrorCodes.NETWORK_ERROR, 'unknown'),
+        );
+      let signal: AbortSignal | undefined;
+      vi.mocked(aiApi.generateBreakdown).mockImplementation((_t, _p, _r, _v, _k, _docs, stream) => {
+        signal = stream?.signal;
+        stream?.onProgress({ type: 'started', requestId: '01900000-0000-7000-8000-0000000000f1' });
+        return new Promise((_resolve, reject) =>
+          stream?.signal.addEventListener(
+            'abort',
+            () => reject(new DOMException('stopped', 'AbortError')),
+            { once: true },
+          ),
+        );
+      });
+      harness();
+      await waitFor(() => expect(screen.getByRole('button', { name: '开始拆解' })).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', { name: '开始拆解' }));
+      fireEvent.click(await screen.findByRole('button', { name: '停止拆解' }));
+      await waitFor(() => expect(signal?.aborted).toBe(true));
+      expect(aiApi.cancelBreakdownRequest).toHaveBeenCalledTimes(1);
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: unknownCancellation ? '检查上次请求' : '开始拆解' }),
+        ).toBeEnabled(),
+      );
+      expect(screen.queryByRole('button', { name: /确认创建/ })).toBeNull();
+    },
+  );
   it('sends only the manually selected PRD revision', async () => {
     const a = '01900000-0000-7000-8000-0000000000a1',
       b = '01900000-0000-7000-8000-0000000000b1';
@@ -184,6 +262,25 @@ describe('requirement breakdown drafts', () => {
     const attempts = vi.mocked(aiApi.generateBreakdown).mock.calls;
     expect(attempts[0]?.[4]).toBe(attempts[1]?.[4]);
     expect(attempts[0]?.[5]).toEqual(attempts[1]?.[5]);
+  });
+  it('queries a stream failure before permitting regeneration even when a request ID is known', async () => {
+    const requestId = '01900000-0000-7000-8000-0000000000f1';
+    vi.mocked(aiApi.generateBreakdown).mockRejectedValueOnce(
+      Object.assign(new ApiError(500, 1017, 'Unknown commit'), { aiRequestId: requestId }),
+    );
+    vi.mocked(aiApi.getBreakdownRequest).mockResolvedValueOnce({
+      requestId,
+      status: 'processing',
+      errorCode: null,
+      resultUnavailable: false,
+    });
+    harness();
+    await waitFor(() => expect(screen.getByRole('button', { name: '开始拆解' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '开始拆解' }));
+    fireEvent.click(await screen.findByRole('button', { name: '检查上次请求' }));
+    await screen.findByText('原请求仍在处理中，可等待或停止；不会重复生成。');
+    expect(aiApi.generateBreakdown).toHaveBeenCalledTimes(1);
+    expect(aiApi.getBreakdownRequest).toHaveBeenCalledTimes(1);
   });
   it('starts from the generated drafts with every row selected', async () => {
     await generate();

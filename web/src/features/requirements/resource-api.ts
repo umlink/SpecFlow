@@ -6,6 +6,8 @@ import {
   writeApi,
   writeNoContentApi,
   assertResponseScope,
+  streamWriteApi,
+  streamOperationError,
 } from '@/lib/api/client';
 import { attachmentSchema } from '@/features/work-items/schemas';
 import {
@@ -17,6 +19,7 @@ import {
   analysisConversationListSchema,
   analysisMessagesSchema,
   analysisRequestSchema,
+  analysisStreamEventSchema,
 } from './resource-schemas';
 import type {
   ResourceScope,
@@ -183,6 +186,44 @@ export function sendAnalysisMessage(
       }),
     analysisRequestSchema,
   );
+}
+export async function streamAnalysisMessage(
+  scope: ResourceScope,
+  cid: string,
+  body: AnalysisInput,
+  key: string,
+  signal: AbortSignal,
+  onProgress: (
+    event:
+      | { type: 'started'; requestId: string }
+      | { type: 'preview'; text: string }
+      | { type: 'reset' },
+  ) => void,
+) {
+  let result: import('zod').z.infer<typeof analysisRequestSchema> | undefined;
+  await streamWriteApi(
+    () =>
+      apiClient.POST(`${root}/analysis-conversations/{cid}/messages/stream`, {
+        params: { path: { ...scope, cid }, header: headers(key) },
+        body,
+        signal,
+        parseAs: 'stream',
+      }),
+    analysisStreamEventSchema,
+    signal,
+    (event) => {
+      if (event.type === 'error')
+        throw streamOperationError(event.status, event.code, event.requestId);
+      if (event.type === 'completed') {
+        result = event.result;
+        return true;
+      }
+      onProgress(event);
+      return false;
+    },
+  );
+  if (!result) throw new Error('回答未完成，请回查会话。');
+  return result;
 }
 export function getAnalysisRequest(
   scope: ResourceScope,

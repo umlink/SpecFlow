@@ -6,6 +6,10 @@
 
 ## 1. 通用数据与失败语义
 
+同轮按用户要求增加 `POST P/requirements/{requirementId}/breakdown-requests/stream`、`GET .../breakdown-requests/by-key/{key}` 和 `POST .../breakdown-requests/{requestId}/cancel`。流式事件与分析相同，preview载荷为结构化只读progress（覆盖说明、问题、草稿标题/描述）；最终completed复用原Breakdown响应。原普通生成/确认接口不变。按键读取与取消绑定本人、组织、项目及源需求；成功临时结果只回查状态，不持久化或重建草稿。未完成/失效/取消的预览不能提交创建任务。
+
+V11-15 增加 `POST P/requirements/{requirementId}/analysis-conversations/{cid}/messages/stream`，复用分析请求体、JWT 和 Idempotency-Key。成功为 SSE，不套 JSON 外壳；每帧 data 的 Zod schema 直接导出到 `text/event-stream`，该 schema 描述单帧内容。开启流前的错误仍为原 JSON 外壳及真实 HTTP 状态，流内错误用 error 事件（数字业务码、status、可空 AI requestId）表示。started/preview/reset/completed/error 及断流回查规则见[变更](changes/ai-streaming.md)。当前静态 REST 为122 paths/153 operations；MCP仍独立计数。
+
 需求、任务、迭代的响应增加只读 `code`（最长32字符，`<项目key>-<R/T/I>-<流水号>`）；对应项目列表 GET 支持可选 `code` 精确筛选。工作台各事项及组织搜索结果返回 code；评论搜索结果的 code 表示所属需求/任务编码。组织搜索 `q` 为完整需求/任务编码时使用唯一索引精确匹配，`mode=code`；全文与字面搜索仍返回 `fulltext/like`，迭代不加入组织搜索。创建/编辑 Body 不接受 code，仍以原 UUID 路径定位并重验访问权限。详见 [业务编码变更](changes/business-codes.md)。
 
 | 契约     | 字段/规则                                                                                                                                                                                                                                                                                                                                                                                  |

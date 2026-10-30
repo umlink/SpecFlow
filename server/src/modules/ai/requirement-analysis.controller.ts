@@ -13,6 +13,7 @@ import {
   SerializeOptions,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { SchemaObject } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
@@ -88,6 +89,38 @@ export class RequirementAnalysisController {
     @Headers('idempotency-key') key: string,
   ) {
     return this.analysis.send(actor, { tenantId, projectId, requirementId }, cid, body, key);
+  }
+  @Post(':cid/messages/stream')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store, no-transform')
+  @Header('X-Accel-Buffering', 'no')
+  @ApiOperation({
+    operationId: 'streamRequirementAnalysisMessage',
+    description:
+      'SSE data frames follow analysisStreamEvent; previews are provisional until completed.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Schema describes the JSON data of each SSE frame, not a JSON response body.',
+    content: {
+      'text/event-stream': {
+        // This DTO emits only schema objects in Zod's OpenAPI target. Its broader
+        // JSON Schema type also permits booleans, absent from Swagger's type.
+        schema: z.toJSONSchema(dto.analysisStreamEvent, { target: 'openapi-3.0' }) as SchemaObject,
+      },
+    },
+  })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, schema: { type: 'string' } })
+  async streamRequirementAnalysisMessage(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
+    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
+    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
+    @Param('cid', new ParseUUIDPipe({ version: '7' })) cid: string,
+    @Body({ schema: dto.analysisInput }) body: z.infer<typeof dto.analysisInput>,
+    @Headers('idempotency-key') key: string,
+  ) {
+    return this.analysis.stream(actor, { tenantId, projectId, requirementId }, cid, body, key);
   }
   @Get(':cid/requests/:rid')
   @Header('Cache-Control', 'private, no-store')

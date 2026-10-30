@@ -36,6 +36,7 @@ export type AiGenerateOptions<T> = {
   variables: Readonly<Record<string, string>>;
   outputSchema: z.ZodType<T>;
   outputInstructions: string;
+  stream?: AiGenerationStream;
   sourceRequirementId?: string;
   sourceVersion?: number;
   usesTimeAggregation?: boolean;
@@ -46,6 +47,12 @@ export type AiGenerateOptions<T> = {
     result: T,
     context: { requestId: string; model: string; providerName: string | null; generatedAt: Date },
   ) => Promise<void>;
+};
+export type AiGenerationStream = {
+  signal: AbortSignal;
+  started: (requestId: string) => Promise<void>;
+  content: (content: string) => Promise<void>;
+  reset: () => Promise<void>;
 };
 export type AiGeneration<T> =
   | ({ replayed: true } & AiRequestView)
@@ -286,6 +293,7 @@ export class AiService {
     tenantId: string,
     options: AiGenerateOptions<T>,
   ): Promise<AiGeneration<T>> {
+    options.stream?.signal.throwIfAborted();
     this.validateKey(options.key);
     const allowed = templateVariables[options.feature];
     if (Object.keys(options.variables).some((key) => !allowed.includes(key)))
@@ -380,6 +388,7 @@ export class AiService {
               system,
               input,
             };
+            options.stream?.signal.throwIfAborted();
             const request = await tx.aiRequests.create({
               data: {
                 id: newId(),
@@ -439,6 +448,7 @@ export class AiService {
         options.outputSchema,
         options.validateSource,
         options.commit,
+        options.stream,
       );
       return {
         requestId: prepared.request.id,
@@ -509,6 +519,7 @@ export class AiService {
     schema: z.ZodType<T>,
     validateSource?: (tx: Prisma.TransactionClient) => Promise<void>,
     commit?: AiGenerateOptions<T>['commit'],
+    stream?: AiGenerationStream,
   ): Promise<T> {
     let attempt = prepared.attempt;
     for (let number = 1; number <= 2; number++) {
@@ -516,20 +527,44 @@ export class AiService {
       let result: ProviderResult | null = null;
       let parsed: T;
       try {
+        stream?.signal.throwIfAborted();
+        if (number === 1) await stream?.started(prepared.request.id);
+        else await stream?.reset();
         const remaining = prepared.request.deadlineAt.getTime() - Date.now();
         if (remaining <= 0) throw new AiProviderError('AI_TIMEOUT', false);
-        result = await this.provider.complete({
-          ...prepared.call,
-          timeoutMs: Math.min(prepared.call.timeoutMs, remaining),
-          signal: AbortSignal.any([
-            AbortSignal.timeout(Math.min(prepared.call.timeoutMs, remaining)),
-            ...(this.cancellations.get(prepared.request.id)
-              ? [this.cancellations.get(prepared.request.id)?.signal].filter(
-                  (signal): signal is AbortSignal => Boolean(signal),
-                )
-              : []),
-          ]),
-        });
+        let lastPreview = 0;
+        result = await this.provider.complete(
+          {
+            ...prepared.call,
+            timeoutMs: Math.min(prepared.call.timeoutMs, remaining),
+            signal: AbortSignal.any([
+              AbortSignal.timeout(Math.min(prepared.call.timeoutMs, remaining)),
+              ...(stream ? [stream.signal] : []),
+              ...(this.cancellations.get(prepared.request.id)
+                ? [this.cancellations.get(prepared.request.id)?.signal].filter(
+                    (signal): signal is AbortSignal => Boolean(signal),
+                  )
+                : []),
+            ]),
+          },
+          stream
+            ? async (content) => {
+                stream.signal.throwIfAborted();
+                if (Date.now() - lastPreview < 250) return;
+                await this.settings.transaction(async (tx) => {
+                  await this.valid(tx, actor, prepared.request, validateSource);
+                  const row = await tx.aiRequests.findUniqueOrThrow({
+                    where: { id: prepared.request.id },
+                  });
+                  if (row.status !== 'processing' || row.deadlineAt.getTime() <= Date.now())
+                    throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+                });
+                await stream.content(content);
+                lastPreview = Date.now();
+              }
+            : undefined,
+        );
+        stream?.signal.throwIfAborted();
         let json: unknown;
         try {
           json = JSON.parse(result.content);
@@ -541,6 +576,20 @@ export class AiService {
         parsed = checked.data;
         await this.settle(attempt, result, null, Date.now() - started);
       } catch (error) {
+        if (stream?.signal.aborted || error instanceof HttpException) {
+          const code = stream?.signal.aborted
+            ? 'AI_CANCELLED'
+            : z
+                .object({ code: z.string() })
+                .parse(error instanceof HttpException ? error.getResponse() : {}).code;
+          await this.settle(attempt, result, code, Date.now() - started);
+          await this.fail(prepared.request, code, true);
+          throw this.operationError(
+            error instanceof HttpException ? error.getStatus() : 409,
+            code,
+            prepared.request.id,
+          );
+        }
         const failure =
           error instanceof AiProviderError ? error : new AiProviderError('UPSTREAM_ERROR', false);
         await this.settle(attempt, result, failure.code, Date.now() - started, failure.httpStatus);
@@ -567,12 +616,14 @@ export class AiService {
         );
       }
       try {
+        stream?.signal.throwIfAborted();
         if (prepared.request.deadlineAt.getTime() <= Date.now())
           throw this.operationError(504, 'AI_TIMEOUT', prepared.request.id);
         await this.settings.transaction(async (tx) => {
           await this.valid(tx, actor, prepared.request, validateSource);
           const row = await this.lockRequest(tx, prepared.request.id);
           if (row.status !== 'processing') throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+          stream?.signal.throwIfAborted();
           if (row.deadlineAt.getTime() <= Date.now())
             throw this.operationError(504, 'AI_TIMEOUT', row.id);
           const generatedAt = new Date();
@@ -584,6 +635,7 @@ export class AiService {
               generatedAt,
             });
           const finishedAt = new Date();
+          stream?.signal.throwIfAborted();
           const committed = await tx.aiRequests.updateMany({
             where: { id: row.id, status: 'processing', deadlineAt: { gt: finishedAt } },
             data: { status: 'success', errorCode: null, finishedAt },
@@ -595,11 +647,13 @@ export class AiService {
         });
         return parsed;
       } catch (error) {
-        const code =
-          error instanceof HttpException
+        const code = stream?.signal.aborted
+          ? 'AI_CANCELLED'
+          : error instanceof HttpException
             ? z.object({ code: z.string() }).parse(error.getResponse()).code
             : 'AI_REQUEST_INVALIDATED';
         await this.fail(prepared.request, code, code !== 'AI_TIMEOUT');
+        if (stream?.signal.aborted) throw this.operationError(409, code, prepared.request.id);
         if (error instanceof HttpException)
           throw this.operationError(error.getStatus(), code, prepared.request.id);
         throw error;

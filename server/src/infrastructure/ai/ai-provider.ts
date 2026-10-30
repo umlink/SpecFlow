@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { HttpException } from '@nestjs/common';
 import OpenAI from 'openai';
 import { z } from 'zod';
 import { AiRuntime } from './ai-runtime.js';
@@ -46,12 +47,25 @@ const responseSchema = z.object({
     })
     .nullish(),
 });
+const streamChunkSchema = z.object({
+  choices: z.array(
+    z.object({
+      index: z.number().int(),
+      delta: z.object({ content: z.string().nullish() }),
+      finish_reason: z.string().nullish(),
+    }),
+  ),
+  usage: responseSchema.shape.usage,
+});
 
 @Injectable()
 export class AiProvider {
   constructor(private readonly runtime: AiRuntime) {}
 
-  async complete(call: ProviderCall): Promise<ProviderResult> {
+  async complete(
+    call: ProviderCall,
+    onContent?: (content: string) => Promise<void>,
+  ): Promise<ProviderResult> {
     this.runtime.assertOrigin(call.baseUrl);
     // Never follow redirects to another origin. Bound response bytes before SDK JSON parsing.
     let responseTooLarge = false;
@@ -86,6 +100,48 @@ export class AiProvider {
       fetch: boundedFetch,
     });
     try {
+      if (onContent) {
+        const stream = await client.chat.completions.create(
+          {
+            model: call.model,
+            messages: [
+              { role: 'system', content: call.system },
+              { role: 'user', content: call.input },
+            ],
+            max_tokens: call.maxOutputTokens,
+            ...(call.temperature === null ? {} : { temperature: call.temperature }),
+            stream: true,
+            stream_options: { include_usage: true },
+          },
+          { signal: call.signal },
+        );
+        let content = '';
+        let finish: string | null = null;
+        let usage: ProviderResult['usage'] = null;
+        try {
+          for await (const chunk of stream) {
+            const parsed = streamChunkSchema.safeParse(chunk);
+            if (!parsed.success) throw new AiProviderError('AI_OUTPUT_INVALID', false);
+            const first = parsed.data.choices.find((choice) => choice.index === 0);
+            if (parsed.data.usage) {
+              usage = {
+                promptTokens: parsed.data.usage.prompt_tokens,
+                completionTokens: parsed.data.usage.completion_tokens,
+                totalTokens: parsed.data.usage.total_tokens,
+              };
+            }
+            if (first?.finish_reason) finish = first.finish_reason;
+            if (first?.delta.content) {
+              content += first.delta.content;
+              await onContent(content);
+            }
+          }
+        } finally {
+          stream.controller.abort();
+        }
+        call.signal.throwIfAborted();
+        return { content: finish === 'stop' ? content : '', usage, httpStatus: 200 };
+      }
       const raw: unknown = await client.chat.completions.create(
         {
           model: call.model,
@@ -118,6 +174,8 @@ export class AiProvider {
         httpStatus: 200,
       };
     } catch (error) {
+      // The business callback may reject access/source changes; do not recast it as an upstream fault.
+      if (error instanceof HttpException) throw error;
       if (responseTooLarge) throw new AiProviderError('AI_RESPONSE_TOO_LARGE', false);
       if (error instanceof AiProviderError) throw error;
       if (error instanceof OpenAI.APIConnectionTimeoutError || call.signal.aborted)

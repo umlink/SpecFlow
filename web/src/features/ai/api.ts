@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { apiClient, apiError, expectApi, readApi, idempotentWriteApi } from '@/lib/api/client';
+import {
+  apiClient,
+  apiError,
+  expectApi,
+  readApi,
+  idempotentWriteApi,
+  writeApi,
+  streamWriteApi,
+  streamOperationError,
+} from '@/lib/api/client';
 import {
   aiFeatureConfigSchema,
   breakdownResultSchema,
@@ -10,6 +19,8 @@ import {
   aiTemplateSchema,
   aiUsageSchema,
   connectionTestResultSchema,
+  breakdownRequestSchema,
+  breakdownStreamSchema,
 } from './schemas';
 import type {
   AiFeatureConfig,
@@ -181,7 +192,48 @@ export async function generateBreakdown(
   sourceVersion: number,
   idempotencyKey: string,
   selectedPrds: Array<{ resourceId: string; contentRevision: number }> = [],
+  stream?: {
+    signal: AbortSignal;
+    onProgress: (
+      event: Exclude<
+        z.infer<typeof breakdownStreamSchema>,
+        { type: 'completed' } | { type: 'error' }
+      >,
+    ) => void;
+  },
 ): Promise<BreakdownResult> {
+  if (stream) {
+    let result: BreakdownResult | undefined;
+    await streamWriteApi(
+      () =>
+        apiClient.POST(
+          '/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/breakdown-requests/stream',
+          {
+            params: {
+              path: { tenantId, projectId, requirementId },
+              header: idempotency(idempotencyKey),
+            },
+            body: { sourceVersion, selectedPrds },
+            signal: stream.signal,
+            parseAs: 'stream',
+          },
+        ),
+      breakdownStreamSchema,
+      stream.signal,
+      (event) => {
+        if (event.type === 'error')
+          throw streamOperationError(event.status, event.code, event.requestId);
+        if (event.type === 'completed') {
+          result = event.result;
+          return true;
+        }
+        stream.onProgress(event);
+        return false;
+      },
+    );
+    if (!result) throw new Error('拆解连接已中断，请检查原请求。');
+    return result;
+  }
   return idempotentWriteApi(
     () =>
       apiClient.POST(
@@ -195,6 +247,37 @@ export async function generateBreakdown(
         },
       ),
     breakdownResultSchema,
+  );
+}
+export function getBreakdownRequest(
+  tenantId: string,
+  projectId: string,
+  requirementId: string,
+  key: string,
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET(
+        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/breakdown-requests/by-key/{key}',
+        { params: { path: { tenantId, projectId, requirementId, key } }, signal },
+      ),
+    breakdownRequestSchema,
+  );
+}
+export function cancelBreakdownRequest(
+  tenantId: string,
+  projectId: string,
+  requirementId: string,
+  requestId: string,
+) {
+  return writeApi(
+    () =>
+      apiClient.POST(
+        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{requirementId}/breakdown-requests/{requestId}/cancel',
+        { params: { path: { tenantId, projectId, requirementId, requestId } } },
+      ),
+    breakdownRequestSchema,
   );
 }
 export async function confirmBreakdown(

@@ -112,3 +112,17 @@ export const analysisRequestSchema = z.object({
   messageId: z.uuid().nullable(),
   errorCode: z.string().nullable(),
 });
+export const analysisStreamEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('started'), requestId: z.uuid() }),
+  z.object({ type: z.literal('preview'), text: z.string().max(65536) }),
+  z.object({ type: z.literal('reset') }),
+  z.object({ type: z.literal('completed'), result: analysisRequestSchema }),
+  z.object({
+    type: z.literal('error'),
+    status: z.number().int(),
+    code: z.number().int(),
+    requestId: z.uuid().nullable(),
+  }),
+]) satisfies z.ZodType<
+  operations['streamRequirementAnalysisMessage']['responses'][200]['content']['text/event-stream']
+>;

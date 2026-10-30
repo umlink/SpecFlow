@@ -67,3 +67,5 @@ access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认�
 编码助手完整开发交付、原生客户端检查与尚未执行的验收见[收尾记录](../.project-flow/changes/developer-assistant-completion.md)。
 
 需求验收标准字段已接入现有读写、AI及MCP链路，使用前目标数据库须应用新增迁移；实际验证见[交付记录](../.project-flow/changes/requirement-acceptance-criteria.md)。
+
+个人需求分析和需求任务拆解现支持流式纯文本预览；完整校验保存后读取正式Markdown。停止或关闭面板中止连接；断流保留问题，先“回查原请求”，没有请求ID时沿用原幂等键和原输入。周报、风险建议仍为原协议，见[流式切片](../.project-flow/changes/ai-streaming.md)。

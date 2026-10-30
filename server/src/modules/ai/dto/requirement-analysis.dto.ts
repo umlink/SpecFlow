@@ -85,3 +85,15 @@ export const analysisRequest = z.object({
   messageId: z.uuidv7().nullable(),
   errorCode: z.string().nullable(),
 });
+export const analysisStreamEvent = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('started'), requestId: z.uuidv7() }),
+  z.object({ type: z.literal('preview'), text: z.string().max(65536) }),
+  z.object({ type: z.literal('reset') }),
+  z.object({ type: z.literal('completed'), result: analysisRequest }),
+  z.object({
+    type: z.literal('error'),
+    status: z.number().int(),
+    code: z.number().int(),
+    requestId: z.uuidv7().nullable(),
+  }),
+]);

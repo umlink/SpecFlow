@@ -46,6 +46,79 @@ afterEach(async () => {
   );
 });
 describe('OpenAI 5 transport adapter against local HTTP server', () => {
+  it('streams real SSE chunks before completion and retains terminal usage', async () => {
+    let body = '';
+    const parts: string[] = [];
+    const { provider, call } = await local((req, res) => {
+      req.setEncoding('utf8');
+      req.on('data', (chunk: unknown) => {
+        if (typeof chunk === 'string') body += chunk;
+      });
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.write(
+          'data: ' +
+            JSON.stringify({
+              choices: [{ index: 0, delta: { content: '{"answerMd":"你好' }, finish_reason: null }],
+            }) +
+            '\n\n',
+        );
+        setTimeout(() => {
+          res.write(
+            'data: ' +
+              JSON.stringify({
+                choices: [
+                  { index: 0, delta: { content: '","citations":[]}' }, finish_reason: 'stop' },
+                ],
+              }) +
+              '\n\n',
+          );
+          res.end(
+            'data: ' +
+              JSON.stringify({
+                choices: [],
+                usage: { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7 },
+              }) +
+              '\n\ndata: [DONE]\n\n',
+          );
+        }, 20);
+      });
+    });
+    const result = await provider.complete(call, (content) => {
+      parts.push(content);
+      return Promise.resolve();
+    });
+    expect(JSON.parse(body)).toMatchObject({
+      stream: true,
+      stream_options: { include_usage: true },
+    });
+    expect(parts).toEqual(['{"answerMd":"你好', '{"answerMd":"你好","citations":[]}']);
+    expect(result).toMatchObject({ content: parts[1], usage: { totalTokens: 7 } });
+  });
+  it('never treats a truncated stream as a valid answer and cancels promptly', async () => {
+    const truncated = await local((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(
+        'data: {"choices":[{"index":0,"delta":{"content":"{}"},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n',
+      );
+    });
+    expect(
+      await truncated.provider.complete(truncated.call, () => Promise.resolve()),
+    ).toMatchObject({ content: '' });
+    const controller = new AbortController();
+    const pending = await local((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write(
+        'data: {"choices":[{"index":0,"delta":{"content":"partial"},"finish_reason":null}]}\n\n',
+      );
+    });
+    await expect(
+      pending.provider.complete({ ...pending.call, signal: controller.signal }, () => {
+        controller.abort();
+        return Promise.resolve();
+      }),
+    ).rejects.toMatchObject({ code: 'AI_TIMEOUT' });
+  });
   it('sends a bounded non-streaming Chat Completions request and parses actual usage', async () => {
     let path = '',
       body = '';

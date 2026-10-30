@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { Plus, Send, Square, Trash2 } from 'lucide-react';
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { ApiError, isAbortError } from '@/lib/api/client';
+import { useSession } from '@/lib/auth/session';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import {
   analysisKeys,
@@ -24,13 +25,25 @@ import {
 } from './resource-queries';
 import {
   createAnalysisConversation,
-  sendAnalysisMessage,
+  streamAnalysisMessage,
+  getAnalysisRequest,
   cancelAnalysisRequest,
   deleteAnalysisConversation,
 } from './resource-api';
-import type { ResourceScope, AnalysisMessage } from './resource-schemas';
+import type { ResourceScope, AnalysisMessage, AnalysisInput } from './resource-schemas';
 
-export function RequirementAnalysisPanel({
+export function RequirementAnalysisPanel(props: {
+  scope: ResourceScope;
+  requirementVersion: number;
+  archived: boolean;
+  onSource: (id: string, heading?: string) => void;
+}) {
+  const session = useSession();
+  const [params] = useSearchParams();
+  const key = `${session.scopeVersion}:${props.scope.tenantId}:${props.scope.projectId}:${props.scope.requirementId}:${params.get('conversationId') ?? ''}`;
+  return <AnalysisPanelBody key={key} {...props} />;
+}
+function AnalysisPanelBody({
   scope,
   requirementVersion,
   archived,
@@ -49,8 +62,18 @@ export function RequirementAnalysisPanel({
     [mode, setMode] = useState<'all' | 'selected'>('all'),
     [error, setError] = useState(''),
     [sending, setSending] = useState(false),
+    [preview, setPreview] = useState(''),
+    [liveRequest, setLiveRequest] = useState<string | null>(null),
+    [uncertain, setUncertain] = useState(false),
     [confirmDelete, setConfirmDelete] = useState(false);
-  const retainedSend = useRef<{ signature: string; key: string } | null>(null);
+  const retainedSend = useRef<{
+    cid: string;
+    body: AnalysisInput;
+    key: string;
+    requestId?: string;
+  } | null>(null);
+  const connection = useRef<AbortController | null>(null);
+  useEffect(() => () => connection.current?.abort(), []);
   const availability = useQuery(aiAvailabilityQuery(scope.tenantId)),
     gate = featureAvailability(availability.data, 'requirement_analysis');
   const documents = useQuery(resourceTreeQuery(scope, 'prd'));
@@ -62,7 +85,7 @@ export function RequirementAnalysisPanel({
       : (query) => (query.state.data?.pages[0]?.conversation.inFlightRequestId ? 2000 : false),
   });
   const conversation = messages.data?.pages[0]?.conversation;
-  const pendingRequest = conversation?.inFlightRequestId;
+  const pendingRequest = liveRequest ?? conversation?.inFlightRequestId;
   const rows =
     messages.data?.pages
       .slice()
@@ -115,17 +138,45 @@ export function RequirementAnalysisPanel({
           .sort()
           .join(',')),
   );
-  async function send() {
-    if (!question.trim() || !documents.data || !gate.available) return;
+  async function send(recover = false) {
+    if ((!recover && (!question.trim() || !gate.available || archived)) || !documents.data) return;
+    const controller = new AbortController();
+    connection.current = controller;
     setSending(true);
+    setPreview('');
     setError('');
     try {
-      const active =
-        cid && conversation
+      const original = recover ? retainedSend.current : null;
+      if (original?.requestId) {
+        const existing = await getAnalysisRequest(
+          scope,
+          original.cid,
+          original.requestId,
+          controller.signal,
+        );
+        if (existing.status === 'processing') {
+          setError('原请求仍在处理中，可继续等待或停止；不会重复生成。');
+          return;
+        }
+        setUncertain(false);
+        retainedSend.current = null;
+        setLiveRequest(null);
+        if (existing.status === 'success') {
+          setQuestion('');
+          if (!cid) {
+            await refresh();
+            if (!controller.signal.aborted) choose(original.cid);
+          }
+        } else setError('原请求已结束，未产生有效回答。可保留问题重新发送。');
+        return;
+      }
+      const active = original
+        ? { id: original.cid, version: original.body.conversationVersion }
+        : cid && conversation
           ? conversation
           : await createAnalysisConversation(scope, crypto.randomUUID());
-      if (!cid) choose(active.id);
-      const body = {
+      controller.signal.throwIfAborted();
+      const body: AnalysisInput = original?.body ?? {
         conversationVersion: active.version,
         question: question.trim(),
         context: {
@@ -142,20 +193,52 @@ export function RequirementAnalysisPanel({
             : {}),
         },
       };
-      const signature = JSON.stringify({ cid: active.id, body });
-      const key =
-        retainedSend.current?.signature === signature
-          ? retainedSend.current.key
-          : crypto.randomUUID();
-      retainedSend.current = { signature, key };
-      const result = await sendAnalysisMessage(scope, active.id, body, key);
+      const key = original?.key ?? crypto.randomUUID();
+      const retained = { cid: active.id, body, key, requestId: original?.requestId };
+      retainedSend.current = retained;
+      const result = await streamAnalysisMessage(
+        scope,
+        active.id,
+        body,
+        key,
+        controller.signal,
+        (event) => {
+          if (controller.signal.aborted) return;
+          if (event.type === 'started') {
+            retained.requestId = event.requestId;
+            setLiveRequest(event.requestId);
+          } else setPreview(event.type === 'reset' ? '' : event.text);
+        },
+      );
+      if (controller.signal.aborted) return;
+      setPreview('');
+      setUncertain(result.status === 'processing');
+      if (result.status === 'processing') {
+        retained.requestId = result.requestId;
+        setLiveRequest(result.requestId);
+      }
       if (result.status === 'success') {
         setQuestion('');
         retainedSend.current = null;
+        if (!cid) {
+          await refresh();
+          if (!controller.signal.aborted) choose(active.id);
+        }
       } else if (result.status !== 'processing')
         setError(result.errorCode ?? '本次回答未生效，请检查资料后重新提问。');
+      if (result.status !== 'processing') {
+        retainedSend.current = null;
+        setLiveRequest(null);
+      }
     } catch (cause) {
-      if (!isAbortError(cause))
+      if (!controller.signal.aborted && !isAbortError(cause)) {
+        const knownFailure =
+          cause instanceof ApiError && cause.status !== null && cause.status < 500;
+        setUncertain(!knownFailure && Boolean(retainedSend.current));
+        if (knownFailure) {
+          retainedSend.current = null;
+          setLiveRequest(null);
+        }
         setError(
           cause instanceof ApiError
             ? cause.status === 409
@@ -163,9 +246,38 @@ export function RequirementAnalysisPanel({
               : cause.message
             : '网络结果尚未确定，请刷新会话查看原请求，避免重复发送。',
         );
+      }
     } finally {
-      setSending(false);
+      if (connection.current === controller) {
+        connection.current = null;
+        if (!controller.signal.aborted) {
+          setPreview('');
+          setSending(false);
+          await refresh();
+        }
+      }
+    }
+  }
+  async function stop() {
+    if (!pendingRequest) return;
+    const activeCid = retainedSend.current?.cid ?? cid;
+    const result = await cancelAnalysisRequest(scope, activeCid, pendingRequest);
+    connection.current?.abort();
+    connection.current = null;
+    retainedSend.current = null;
+    setSending(false);
+    setUncertain(false);
+    setPreview('');
+    setLiveRequest(null);
+    setError(
+      result.status === 'success'
+        ? '回答已完成，请查看已保存的会话。'
+        : '已停止，已发生用量仍计入。',
+    );
+    if (result.status === 'success') {
+      setQuestion('');
       await refresh();
+      if (!cid) choose(activeCid);
     }
   }
   const statusLabel: Record<AnalysisMessage['status'], string> = {
@@ -191,7 +303,7 @@ export function RequirementAnalysisPanel({
               variant="ghost"
               size="icon-sm"
               aria-label="新建分析会话"
-              disabled={archived || sending || mutation.isPending}
+              disabled={archived || sending || uncertain || mutation.isPending}
               onClick={() =>
                 mutation.mutate(async () => {
                   const created = await createAnalysisConversation(scope, crypto.randomUUID());
@@ -205,7 +317,7 @@ export function RequirementAnalysisPanel({
               variant="ghost"
               size="icon-sm"
               aria-label="删除分析会话"
-              disabled={archived || !conversation || sending}
+              disabled={archived || !conversation || sending || uncertain}
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 />
@@ -218,7 +330,7 @@ export function RequirementAnalysisPanel({
             className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm text-foreground"
             value={cid}
             onChange={(event) => choose(event.target.value)}
-            disabled={sending}
+            disabled={sending || uncertain}
           >
             <option value="">新会话</option>
             {conversations.data?.pages
@@ -302,7 +414,7 @@ export function RequirementAnalysisPanel({
             加载更早消息
           </Button>
         )}
-        {!rows.length && (
+        {!rows.length && !sending && (
           <div className="space-y-3 py-5 text-sm text-muted-foreground">
             <p>从需求目标、流程和边界开始提问。</p>
             {['概括需求目标与主要流程', '检查遗漏、矛盾与待确认问题', '提炼验收点与测试关注点'].map(
@@ -312,6 +424,7 @@ export function RequirementAnalysisPanel({
                   variant="outline"
                   size="sm"
                   className="h-auto w-full justify-start whitespace-normal py-2 text-left"
+                  disabled={sending || uncertain}
                   onClick={() => setQuestion(text)}
                 >
                   {text}
@@ -372,11 +485,30 @@ export function RequirementAnalysisPanel({
             )}
           </article>
         ))}
+        {preview && (
+          <article
+            aria-label="流式回答预览"
+            className="space-y-2 rounded-lg border border-dashed p-3"
+          >
+            <p className="text-xs text-muted-foreground">正在生成 · 临时预览，尚未保存</p>
+            <p className="whitespace-pre-wrap break-words text-sm">{preview}</p>
+          </article>
+        )}
       </div>
       {(error || messages.isError || conversations.isError) && (
         <Alert variant="destructive">
           <AlertDescription>
             {error || '会话加载失败。'}
+            {uncertain && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={sending}
+                onClick={() => void send(true)}
+              >
+                回查原请求
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -408,7 +540,7 @@ export function RequirementAnalysisPanel({
           maxLength={8000}
           placeholder="输入问题，AI 将基于上方参考资料回答…"
           className="min-h-24"
-          disabled={archived}
+          disabled={archived || sending || uncertain}
         />
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">{question.length}/8000</span>
@@ -418,9 +550,7 @@ export function RequirementAnalysisPanel({
                 variant="outline"
                 size="sm"
                 disabled={mutation.isPending}
-                onClick={() =>
-                  mutation.mutate(() => cancelAnalysisRequest(scope, cid, pendingRequest))
-                }
+                onClick={() => mutation.mutate(stop)}
               >
                 <Square data-icon="inline-start" />
                 停止
@@ -431,6 +561,7 @@ export function RequirementAnalysisPanel({
               disabled={
                 archived ||
                 sending ||
+                uncertain ||
                 Boolean(pendingRequest) ||
                 !gate.available ||
                 !question.trim() ||

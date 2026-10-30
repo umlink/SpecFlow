@@ -11,6 +11,9 @@ import type { Actor } from '../identity/actor.js';
 import { RequirementResourcesService } from '../requirements/requirement-resources.service.js';
 import type { ResourceScope } from '../requirements/requirement-resources.service.js';
 import { AiService } from './ai.service.js';
+import type { AiGenerationStream } from './ai.service.js';
+import { analysisPreview } from './analysis-preview.js';
+import { aiStreamResponse } from './ai-stream-response.js';
 import { modelMarkdown } from './ai-input.js';
 import * as dto from './dto/requirement-analysis.dto.js';
 import { z } from 'zod';
@@ -332,6 +335,7 @@ export class RequirementAnalysisService {
     cid: string,
     body: z.infer<typeof dto.analysisInput>,
     key: string,
+    stream?: AiGenerationStream,
   ) {
     const facts = await this.context(actor, scope, cid, body);
     const validate = async (tx: Sql) => {
@@ -348,6 +352,7 @@ export class RequirementAnalysisService {
         feature: 'requirement_analysis',
         projectId: scope.projectId,
         key,
+        stream,
         sourceRequirementId: scope.requirementId,
         sourceVersion: body.context.requirementVersion,
         params: {
@@ -367,7 +372,7 @@ export class RequirementAnalysisService {
           ),
         ),
         outputInstructions:
-          'Return JSON {"answerMd":"Markdown analysis, distinguishing facts/suggestions/questions","citations":[{"sourceId":"one of the provided source identifiers","headingId":"optional provided heading ID"}]}. Cite only supplied documents. No tools, actions, HTML execution or invented sources.',
+          'Return JSON with answerMd as the FIRST field: {"answerMd":"Markdown analysis, distinguishing facts/suggestions/questions","citations":[{"sourceId":"one of the provided source identifiers","headingId":"optional provided heading ID"}]}. Cite only supplied documents. No tools, actions, HTML execution or invented sources.',
         validateSource: validate,
         prepare: async (tx, rid) => {
           const conversation = await this.reconcile(
@@ -465,6 +470,28 @@ export class RequirementAnalysisService {
       throw error;
     }
   }
+  async stream(
+    actor: Actor,
+    scope: ResourceScope,
+    cid: string,
+    body: z.infer<typeof dto.analysisInput>,
+    key: string,
+  ) {
+    // Reject unauthorized streams before sending HTTP headers or creating any model request.
+    await this.db.$transaction(async (tx) => {
+      await this.resources.parent(tx, actor, scope, true);
+      await this.conversation(tx, actor, scope, cid);
+    });
+    return aiStreamResponse(
+      dto.analysisStreamEvent,
+      (stream) => this.send(actor, scope, cid, body, key, stream),
+      (content) => {
+        const text = analysisPreview(content);
+        return text ? { type: 'preview', text } : null;
+      },
+    );
+  }
+
   async cancel(actor: Actor, scope: ResourceScope, cid: string, rid: string) {
     await this.db.$transaction(async (tx) => {
       await this.resources.parent(tx, actor, scope, true);

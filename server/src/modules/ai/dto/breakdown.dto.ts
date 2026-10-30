@@ -52,6 +52,45 @@ export const breakdownResponse = z.union([
     status: z.literal('processing'),
   }),
 ]);
+export const breakdownPreviewSchema = z.object({
+  assessment: z
+    .array(
+      z.object({
+        requirement: z.string().max(1000).default(''),
+        explanation: z.string().max(4000).default(''),
+      }),
+    )
+    .max(80)
+    .default([]),
+  questions: z.array(z.string().max(2000)).max(20).default([]),
+  drafts: z
+    .array(
+      z.object({
+        title: z.string().max(200).default(''),
+        descriptionMd: z.string().max(102400).nullable().default(null),
+      }),
+    )
+    .max(8)
+    .default([]),
+});
+export const breakdownRequestStatus = z.object({
+  requestId: z.uuid(),
+  status: z.enum(['processing', 'success', 'failed', 'invalid']),
+  errorCode: z.string().nullable(),
+  resultUnavailable: z.boolean(),
+});
+export const breakdownStreamEvent = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('started'), requestId: z.uuidv7() }),
+  z.object({ type: z.literal('preview'), progress: breakdownPreviewSchema }),
+  z.object({ type: z.literal('reset') }),
+  z.object({ type: z.literal('completed'), result: breakdownResponse }),
+  z.object({
+    type: z.literal('error'),
+    status: z.number().int(),
+    code: z.number().int(),
+    requestId: z.uuidv7().nullable(),
+  }),
+]);
 export const confirmBreakdownBody = z.strictObject({
   requestId: z.uuid(),
   sourceVersion: versionSchema,

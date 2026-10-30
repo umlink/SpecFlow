@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequirementResourcesPanel } from './requirement-resources-panel';
 import { RequirementAnalysisPanel } from './requirement-analysis-panel';
 import * as api from './resource-api';
 import type { ResourceNode } from './resource-schemas';
+import { ApiError } from '@/lib/api/client';
 
 const scope = {
   tenantId: '00000000-0000-4000-8000-000000000001',
@@ -96,7 +97,7 @@ beforeEach(() => {
     nextCursor: null,
   });
   vi.mocked(api.createAnalysisConversation).mockResolvedValue(conversation);
-  vi.mocked(api.sendAnalysisMessage).mockResolvedValue({
+  vi.mocked(api.streamAnalysisMessage).mockResolvedValue({
     requestId: fileB,
     status: 'success',
     messageId: fileA,
@@ -156,7 +157,7 @@ describe('requirement document workspace', () => {
     fireEvent.change(screen.getByLabelText('需求分析问题'), { target: { value: '边界是什么？' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     await waitFor(() =>
-      expect(api.sendAnalysisMessage).toHaveBeenCalledWith(
+      expect(api.streamAnalysisMessage).toHaveBeenCalledWith(
         scope,
         cid,
         {
@@ -170,7 +171,151 @@ describe('requirement document workspace', () => {
           },
         },
         expect.any(String),
+        expect.any(AbortSignal),
+        expect.any(Function),
       ),
     );
+  });
+  it('shows provisional text while pending, then stops without publishing it as an answer', async () => {
+    let release: (() => void) | undefined;
+    let signal: AbortSignal | undefined;
+    vi.mocked(api.streamAnalysisMessage).mockImplementation(
+      (_scope, _cid, _body, _key, sentSignal, progress) => {
+        signal = sentSignal;
+        progress({ type: 'started', requestId: fileB });
+        progress({ type: 'preview', text: '<script>untrusted</script>预览' });
+        return new Promise((resolve) => {
+          release = () =>
+            resolve({ requestId: fileB, status: 'success', messageId: fileA, errorCode: null });
+        });
+      },
+    );
+    vi.mocked(api.cancelAnalysisRequest).mockResolvedValue({
+      requestId: fileB,
+      status: 'invalid',
+      messageId: fileA,
+      errorCode: 'AI_CANCELLED',
+    });
+    const { container } = harness(
+      <RequirementAnalysisPanel
+        scope={scope}
+        requirementVersion={7}
+        archived={false}
+        onSource={() => undefined}
+      />,
+    );
+    fireEvent.change(await screen.findByLabelText('需求分析问题'), {
+      target: { value: '分析问题' },
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: '发送' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    expect(await screen.findByLabelText('流式回答预览')).toHaveTextContent('临时预览，尚未保存');
+    expect(container.querySelector('script')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '停止' }));
+    await waitFor(() => expect(api.cancelAnalysisRequest).toHaveBeenCalledWith(scope, cid, fileB));
+    await waitFor(() => expect(signal?.aborted).toBe(true));
+    await act(() => Promise.resolve(release?.()));
+    expect(screen.queryByLabelText('流式回答预览')).toBeNull();
+    expect(screen.getByLabelText('需求分析问题')).toHaveValue('分析问题');
+    expect(screen.getByRole('button', { name: '发送' })).toBeEnabled();
+  });
+  it('queries an unknown original request before allowing another generation', async () => {
+    vi.mocked(api.streamAnalysisMessage).mockImplementation((_s, _c, _b, _k, _signal, progress) => {
+      progress({ type: 'started', requestId: fileB });
+      return Promise.reject(new ApiError(null, 'NETWORK_ERROR', '断流'));
+    });
+    vi.mocked(api.getAnalysisRequest).mockResolvedValue({
+      requestId: fileB,
+      status: 'failed',
+      messageId: fileA,
+      errorCode: 'AI_TIMEOUT',
+    });
+    harness(
+      <RequirementAnalysisPanel
+        scope={scope}
+        requirementVersion={7}
+        archived={false}
+        onSource={() => undefined}
+      />,
+    );
+    fireEvent.change(await screen.findByLabelText('需求分析问题'), {
+      target: { value: '保留的问题' },
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: '发送' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    fireEvent.click(await screen.findByRole('button', { name: '回查原请求' }));
+    await waitFor(() =>
+      expect(api.getAnalysisRequest).toHaveBeenCalledWith(
+        scope,
+        cid,
+        fileB,
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(api.streamAnalysisMessage).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('需求分析问题')).toHaveValue('保留的问题');
+    await waitFor(() => expect(screen.getByRole('button', { name: '发送' })).toBeEnabled());
+  });
+  it('reuses the exact original body and key if connection breaks before the request ID arrives', async () => {
+    vi.mocked(api.streamAnalysisMessage)
+      .mockRejectedValueOnce(new ApiError(null, 'NETWORK_ERROR', '断流'))
+      .mockResolvedValueOnce({
+        requestId: fileB,
+        status: 'success',
+        messageId: fileA,
+        errorCode: null,
+      });
+    harness(
+      <RequirementAnalysisPanel
+        scope={scope}
+        requirementVersion={7}
+        archived={false}
+        onSource={() => undefined}
+      />,
+    );
+    fireEvent.change(await screen.findByLabelText('需求分析问题'), { target: { value: '原问题' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: '发送' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    const recover = await screen.findByRole('button', { name: '回查原请求' });
+    vi.mocked(api.getAnalysisMessages).mockResolvedValue({
+      conversation: { ...conversation, version: 99 },
+      items: [],
+      nextCursor: null,
+    });
+    fireEvent.click(recover);
+    await waitFor(() => expect(api.streamAnalysisMessage).toHaveBeenCalledTimes(2));
+    const calls = vi.mocked(api.streamAnalysisMessage).mock.calls;
+    expect(calls[1]?.slice(0, 4)).toEqual(calls[0]?.slice(0, 4));
+    expect(calls[1]?.[2].conversationVersion).toBe(1);
+  });
+  it('aborts an active stream when the panel is closed', async () => {
+    let signal: AbortSignal | undefined;
+    vi.mocked(api.streamAnalysisMessage).mockImplementation(
+      (_s, _c, _b, _k, sentSignal, progress) => {
+        signal = sentSignal;
+        progress({ type: 'started', requestId: fileB });
+        return new Promise((_resolve, reject) =>
+          sentSignal.addEventListener(
+            'abort',
+            () => reject(new DOMException('closed', 'AbortError')),
+            { once: true },
+          ),
+        );
+      },
+    );
+    const result = harness(
+      <RequirementAnalysisPanel
+        scope={scope}
+        requirementVersion={7}
+        archived={false}
+        onSource={() => undefined}
+      />,
+    );
+    fireEvent.change(await screen.findByLabelText('需求分析问题'), { target: { value: '问题' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: '发送' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    await waitFor(() => expect(signal).toBeDefined());
+    result.unmount();
+    expect(signal?.aborted).toBe(true);
   });
 });

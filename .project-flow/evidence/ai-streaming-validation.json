@@ -1,0 +1,167 @@
+{
+  "feature": "V11-15",
+  "checkedAt": "2026-10-30T15:35:21.178221Z",
+  "baseCommit": "1f9df105225283bf815a8b15bea99087ac1e0fa3",
+  "scope": [
+    "personal requirement analysis streaming",
+    "requirement task breakdown streaming",
+    "cancel, lookup, bounded transport and strict final validation"
+  ],
+  "status": "two_slices_implemented_with_external_acceptance_pending",
+  "roadmapComplete": false,
+  "checks": {
+    "serverUnit": {
+      "files": 16,
+      "passed": 65
+    },
+    "mysqlRelatedRegression": {
+      "files": 2,
+      "passed": 24,
+      "scope": "Earlier personal-analysis slice, before breakdown extension; historical independent run"
+    },
+    "mysqlFinalFocused": {
+      "files": 1,
+      "passed": 11,
+      "exitCode": 0
+    },
+    "webUnit": {
+      "files": 39,
+      "passed": 193
+    },
+    "browser": {
+      "passed": 3,
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ],
+      "transport": "real local HTTP chunked SSE",
+      "businessData": "Mock",
+      "scope": "Both personal analysis and breakdown preview/final/stop/explicit confirm"
+    },
+    "serverLint": true,
+    "serverTypecheck": true,
+    "serverFormat": true,
+    "serverBuild": true,
+    "webLint": true,
+    "webTypecheck": true,
+    "webFormat": true,
+    "webBuild": true,
+    "webApiCheck": true,
+    "openapiSnapshotsEqual": true,
+    "independentRunsNotSummed": true,
+    "sharedDocuments": {
+      "markdownFiles": 10,
+      "localLinks": 158,
+      "failures": 0,
+      "progressJsonValid": true,
+      "existingRestContractsUnchanged": true,
+      "diffCheck": true
+    }
+  },
+  "contract": {
+    "paths": 122,
+    "operations": 153,
+    "sseSuccessMediaType": "text/event-stream",
+    "initialHttpErrorsMediaType": "application/json",
+    "snapshotsEqual": true
+  },
+  "commands": {
+    "runner": "node /Users/krlin/Library/pnpm/.tools/pnpm/10.33.4/node_modules/pnpm/bin/pnpm.cjs",
+    "server": [
+      "run lint",
+      "run typecheck",
+      "run format:check",
+      "run build",
+      "run openapi:export",
+      "run test",
+      "exec vitest run --config vitest.config.integration.ts test/ai-streaming.integration-spec.ts"
+    ],
+    "web": [
+      "run lint",
+      "run typecheck",
+      "run format:check",
+      "run api:generate",
+      "run api:check",
+      "run build",
+      "run test",
+      "PLAYWRIGHT_CHANNEL=chrome exec playwright test e2e/ai-streaming.spec.ts --workers=1"
+    ]
+  },
+  "scenarioEvidence": [
+    "Preview is received while assistant message remains pending and empty in real MySQL",
+    "Analysis replay never invokes model twice; source edits, archive, feature disable and project revocation stop new preview and reject final output",
+    "Cancel/disconnect preserves usage and leaves no official partial answer",
+    "Breakdown previews partial title/description; zero tasks before explicit confirmation; one task only after full validation and explicit confirm",
+    "Breakdown source changes reject late result and stale confirmation; only original user can query/cancel original scoped request",
+    "SSE reader handles split UTF-8, CRLF, abort, unknown EOF, scope changes and initial 401 refresh",
+    "Unknown generation retains original key/body; cancellation failure closes local stream and retains original request for lookup",
+    "Three Chrome viewport workflows show analysis/breakdown preview, final result, explicit create and stop with real local HTTP chunk delivery and Mock business APIs",
+    "A stream 500 with known AI request ID remains unknown until status lookup, never permits a second automatic generation"
+  ],
+  "visualReview": {
+    "widths": [
+      1440,
+      1024
+    ],
+    "scope": "analysis and breakdown provisional preview screenshots",
+    "allBrowserWidths": [
+      1440,
+      1280,
+      1024
+    ]
+  },
+  "independentRunsNotSummed": true,
+  "migrationRequired": false,
+  "dependencyChanges": false,
+  "limits": [
+    "weekly reports and risk advice streaming remain unimplemented",
+    "real model output quality, provider streaming compatibility and production HTTPS proxy not verified",
+    "production MySQL 8.4, multiple replicas, recovery and capacity acceptance remain separate",
+    "breakdown drafts are temporary; success lookup does not restore a lost draft; explicit regeneration required",
+    "no final provider usage means conservative estimates; existing large Web chunks remain",
+    "no commit, push or deployment"
+  ],
+  "hashes": {
+    ".project-flow/ai-prompts.md": "4d3f217f5c7a826e89ae56f3076f05bea263903050c6c5b008e55e92817c4889",
+    ".project-flow/api-contracts.md": "cc94e51b7d185aa020e1b60ad4945d9feec446bea16ec7084235c52e050c7dc4",
+    ".project-flow/changes/ai-streaming.md": "77538305857c8659d85d10e5a6b5bc7d2dade6b21c1b60f01af976208783fb48",
+    ".project-flow/changes/delivery-status-sync.md": "0ad2d3dff5db2385d547f792875ee6cfb70cb361b20e650cdbeaeb0cfd41a00e",
+    ".project-flow/design.md": "5ca1a68c5ef20fc5242ac0529b6c2472e4e6d2b9e37c6e9f11b745c121a101e1",
+    ".project-flow/progress.json": "a657de6fa7b648824ff65b816f3e118b7899c7a8184b7417984e58a996d11268",
+    ".project-flow/scope-candidates.md": "cd2b9d6f86cb8275b06dd0a9cb0d1c85a48b4a230eb0d9af318ef9dbc1aded52",
+    ".project-flow/spec.md": "f3b2a4609ebe83865d04d04c191d8bfcdaa935206875fa4fa4d39e995e0f3679",
+    "README.md": "fac5974faa33195adb6f692124ceef4eed17d6aab1c44e0009a1be9182541172",
+    "server/README.md": "24f9cd70a5abc6a89fec6a299e9a0068b1ff873ead06ff0653eaeec75ad69bdd",
+    "server/openapi.json": "b24538a6c12dd3fa0c30b2084d351a2fc4e73ce49cf2c7e7f61fc7660632c96a",
+    "server/src/infrastructure/ai/ai-provider.spec.ts": "cde86c781a6fe3f2781a5204e71b100bb9aa11ca08ca1ca3878dce068621588a",
+    "server/src/infrastructure/ai/ai-provider.ts": "114e319389bd4a56a392f501cb994a7332d6693b7780101aa76b64e9c3a37eec",
+    "server/src/modules/ai/ai-breakdown.controller.ts": "5ec56f2480de9332d209bf90f87ba9ef41e1b3ef81c003bb08c115c9d6a8845c",
+    "server/src/modules/ai/ai-breakdown.service.ts": "dc901e15ee1d92fe8210b5602812ed37c5dc32bec8d8503d23b9a5a827d65ca9",
+    "server/src/modules/ai/ai-stream-response.ts": "f63c07e8bf7297c2d2dfa71d9512c550b57363515e8591e2d25accdd5dec5b32",
+    "server/src/modules/ai/ai.service.ts": "596caab5101a752520be14f05cafc0bba1791f76bff5204193f696de8ea802eb",
+    "server/src/modules/ai/analysis-preview.spec.ts": "75e988b2f43fc42de6b4661eec93c7416c2bdfe9e790db278862c5e18baed540",
+    "server/src/modules/ai/analysis-preview.ts": "033846dfa880198f5468aa602e0e95612e3c61f97df5559f7154970a82d3cd73",
+    "server/src/modules/ai/breakdown-preview.spec.ts": "65e713f4eff681c04d6e93fe6604a1c10b8dc360091cb3b9201b8aa43c1d90d0",
+    "server/src/modules/ai/breakdown-preview.ts": "c8f4167005664d3f042709dacc40c010668791cc9d7dabef2e39a0cc6bdba757",
+    "server/src/modules/ai/dto/breakdown.dto.ts": "aceb61686cc9df47575505a85c7fd5461cd0f8c6917a922c6b96636880e89238",
+    "server/src/modules/ai/dto/requirement-analysis.dto.ts": "9af0dd925e1e6ab45fcf9af54a72e56774b309a41ece8ffd1da44fe5d0461537",
+    "server/src/modules/ai/requirement-analysis.controller.ts": "1814bb20e069175fdbb982238407b4b5c4b5d6ed40c161a8b9e4739179c09f2d",
+    "server/src/modules/ai/requirement-analysis.service.ts": "0e28e339d46a7d0ece3924177504c0d6ad97caad64a2a4b24032e42763523b97",
+    "server/test/ai-streaming.integration-spec.ts": "de7ffdbafea0b35516c508b04b8937fd766f33ac70cf7fd2b69fd5bcc69e1e31",
+    "web/README.md": "43c84e6f7799b193d48d4812432ec2a797e61f7c46bbcd33e65178e9437fac2b",
+    "web/e2e/ai-streaming.spec.ts": "2bff1692a4ff2384e5db8d0872cc3c9e2bad87aec0da0d986e4c2a6f3503cf7d",
+    "web/openapi.json": "b24538a6c12dd3fa0c30b2084d351a2fc4e73ce49cf2c7e7f61fc7660632c96a",
+    "web/src/features/ai/api.ts": "317bba8917a0d7b4988b3eb91233ef8a3b4afed09c54dcf1d53a9e151f7e5fb7",
+    "web/src/features/ai/schemas.ts": "abc6c9f29f2f7f16de8e94e8bc6235925059e3fe7e9eb2a10de255c01a153693",
+    "web/src/features/requirements/breakdown-button.tsx": "103c7b2b187e1761a8c72c864373f88eb52453ada1523466bc7578768314d53c",
+    "web/src/features/requirements/breakdown-dialog.test.tsx": "23c92f30a366a6ea4c720907060a66cef5d2e17acbee629338fe449f7b8768c8",
+    "web/src/features/requirements/requirement-analysis-panel.tsx": "2e5090f8d152ca05d85e88f5994e060875bd8dfbb94a8d4318c41ff06f73bb9d",
+    "web/src/features/requirements/requirement-resources-panel.test.tsx": "06f315a61ad34331dc2b50f3dcfa84577ae6e3214cdeb505526f013c39c8ff41",
+    "web/src/features/requirements/resource-api.ts": "616cb1946446573d1253cfcd8478a8044b833cb1997946da120bfd9ccc070940",
+    "web/src/features/requirements/resource-schemas.ts": "82a25c6a8207e726be8468c0fed0e529797663e9d03945c8d30d5d1d275035ba",
+    "web/src/lib/api/client.ts": "23118f6b330b77f526cf777e45359d30e53545cb8664842e0869b3ff93d94e1f",
+    "web/src/lib/api/schema.d.ts": "6389e6821842d69cb0b1378b5d6073a2543079fa3b8804a3aeda16f3b67df3fb",
+    "web/src/lib/api/stream.test.ts": "ba3d222f681b8000d8b80181c62f32292d526a28b075f08a663cd30f598e337d"
+  }
+}

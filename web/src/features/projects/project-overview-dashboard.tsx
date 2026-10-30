@@ -1,0 +1,520 @@
+import type { ReactNode } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  ListChecks,
+  RefreshCw,
+  ScrollText,
+  Timer,
+  Users,
+} from 'lucide-react';
+import { StatusBadge } from '@/components/business/status-badge';
+import { MetricSummary } from '@/components/business/metric-summary';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  dateLabel,
+  formatHours,
+  formatPercent,
+  rangeLabel,
+  requirementStatusLabels,
+  riskSubjectLabels,
+  riskTypeLabels,
+  taskStatusLabels,
+  updateLabel,
+} from './format';
+import { DashboardEmpty } from './project-feedback';
+import type { ProjectDashboard, RiskItem } from './schemas';
+import './project-overview.css';
+
+const countFormat = new Intl.NumberFormat('zh-CN');
+const statuses = ['todo', 'in_progress', 'blocked', 'done', 'cancelled'] as const;
+const riskTypes = [
+  'overdue',
+  'blocked',
+  'overload',
+  'requirement_without_tasks',
+  'project_due',
+  'overtime',
+] as const;
+const cumulativeRows = [
+  { key: 'active', label: '有效任务' },
+  { key: 'cancelled', label: '已取消任务' },
+  { key: 'unestimated', label: '未估算任务' },
+] as const;
+
+function Panel({
+  id,
+  title,
+  description,
+  extra,
+  children,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  extra?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="po-panel" role="region" aria-labelledby={`${id}-heading`} id={id}>
+      <CardHeader className="po-panel-heading">
+        <div>
+          <CardTitle>
+            <h2 id={`${id}-heading`}>{title}</h2>
+          </CardTitle>
+          <CardDescription className="mt-1">{description}</CardDescription>
+        </div>
+        {extra}
+      </CardHeader>
+      {children}
+    </Card>
+  );
+}
+
+export function OverviewLoading() {
+  return (
+    <div className="project-overview" role="status" aria-label="正在加载项目概览">
+      <Skeleton className="h-32 rounded-xl" />
+      {[0, 1, 2].map((index) => (
+        <Skeleton key={index} className="h-64 rounded-xl" />
+      ))}
+      <span className="sr-only">正在加载项目概览</span>
+    </div>
+  );
+}
+
+function StatusDistribution({ data }: { data: ProjectDashboard }) {
+  const entries = statuses.map((status) => ({
+    status,
+    label: taskStatusLabels[status] ?? status,
+    count: data.statusDistribution[status] ?? 0,
+  }));
+  const total = entries.reduce((sum, entry) => sum + entry.count, 0);
+  const maximum = Math.max(1, ...entries.map((entry) => entry.count));
+  return (
+    <Panel
+      id="status-distribution"
+      title="任务状态分布"
+      description="按任务当前状态统计"
+      extra={<span className="po-meta">共 {countFormat.format(total)} 个任务</span>}
+    >
+      {total ? (
+        <div
+          className="po-status-chart"
+          role="img"
+          aria-label={entries
+            .map((entry) => `${entry.label} ${countFormat.format(entry.count)} 项`)
+            .join('，')}
+        >
+          <div className="po-status-rows" aria-hidden="true">
+            {entries.map((entry) => (
+              <div className="po-status-row" key={entry.status} data-status={entry.status}>
+                <span className="po-status-name">
+                  <i />
+                  {entry.label}
+                </span>
+                <div className="po-status-track">
+                  <div
+                    className="po-status-fill"
+                    style={{ width: `${(entry.count / maximum) * 100}%` }}
+                  />
+                </div>
+                <span className="po-status-count">
+                  <strong>{countFormat.format(entry.count)}</strong>
+                  <span>项</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <DashboardEmpty description="项目还没有任务，创建后这里会显示状态分布。" />
+      )}
+      <p className="po-note">含已取消任务；取消任务不计入完成率分母。</p>
+    </Panel>
+  );
+}
+
+function Workload({
+  data,
+  pageSize,
+  onPageChange,
+  paginating,
+}: {
+  data: ProjectDashboard;
+  pageSize: number;
+  onPageChange: (offset: number) => void;
+  paginating: boolean;
+}) {
+  const { items, total, offset } = data.load;
+  const maximum = Math.max(1, ...items.map((item) => item.taskCount));
+  const lastOffset = Math.max(0, (Math.ceil(total / pageSize) - 1) * pageSize);
+  const currentPage = Math.floor(offset / pageSize) + 1;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  return (
+    <Panel
+      id="workload"
+      title="成员负载"
+      description="仅统计当前项目未完成任务；成员负载不跨项目合并。"
+      extra={<span className="po-meta">{countFormat.format(total)} 人</span>}
+    >
+      {items.length ? (
+        <div className="po-table-scroll po-member-table-wrap" aria-busy={paginating}>
+          <table className="po-member-table">
+            <thead>
+              <tr>
+                <th scope="col">成员</th>
+                <th scope="col">
+                  未完成任务<span>本页任务数对比</span>
+                </th>
+                <th scope="col">未估算</th>
+                <th scope="col">估时</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => {
+                const name = item.displayName ?? '未分配';
+                return (
+                  <tr key={item.userId ?? 'unassigned'}>
+                    <th scope="row">
+                      <span className="po-member-name">
+                        <span className="po-avatar" aria-hidden="true">
+                          {Array.from(name)[0]}
+                        </span>
+                        <span>{name}</span>
+                      </span>
+                    </th>
+                    <td>
+                      <span className="po-member-count">
+                        <span className="po-member-track" aria-hidden="true">
+                          <i style={{ width: `${(item.taskCount / maximum) * 100}%` }} />
+                        </span>
+                        <strong>{countFormat.format(item.taskCount)}</strong>
+                      </span>
+                    </td>
+                    <td data-zero={item.unestimatedTaskCount === 0}>
+                      {countFormat.format(item.unestimatedTaskCount)}
+                    </td>
+                    <td>
+                      {formatHours(item.estimateHours)}
+                      <span className="po-unit">h</span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <DashboardEmpty
+          description={
+            total > 0
+              ? '这一页已没有成员负载，请返回上一页查看。'
+              : '当前没有未完成任务，成员负载为空。'
+          }
+        />
+      )}
+      <footer className="po-pagination">
+        <span aria-live="polite">
+          {paginating
+            ? '正在加载成员…'
+            : items.length
+              ? `显示 ${countFormat.format(offset + 1)}–${countFormat.format(offset + items.length)} / ${countFormat.format(total)} 人`
+              : `共 ${countFormat.format(total)} 人`}
+        </span>
+        <div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="上一页成员"
+            disabled={paginating || offset === 0}
+            onClick={() => onPageChange(Math.max(0, Math.min(offset - pageSize, lastOffset)))}
+          >
+            <ChevronLeft />
+          </Button>
+          <span>
+            {items.length ? currentPage : '—'} / {totalPages}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="下一页成员"
+            disabled={paginating || offset + pageSize >= total}
+            onClick={() => onPageChange(offset + pageSize)}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      </footer>
+    </Panel>
+  );
+}
+
+function RiskLine({ item }: { item: RiskItem }) {
+  return (
+    <li className="po-risk-line">
+      <div className="po-risk-kind">
+        <StatusBadge
+          status={item.type === 'overdue' ? 'overdue' : 'blocked'}
+          label={riskTypeLabels[item.type] ?? item.type}
+        />
+        <span>{riskSubjectLabels[item.subject.type] ?? item.subject.type}</span>
+      </div>
+      <h3>{item.subject.title}</h3>
+      <p className="po-risk-owner">
+        {item.assignee && <span>负责人 {item.assignee.displayName}</span>}
+        {item.dueDate && <span>截止 {dateLabel(item.dueDate)}</span>}
+      </p>
+      {item.blockedReason && <p className="po-blocked-reason">原因 {item.blockedReason}</p>}
+    </li>
+  );
+}
+function RiskSummary({ data }: { data: ProjectDashboard }) {
+  return (
+    <Panel
+      id="risks"
+      title="规则风险"
+      description="规则风险独立于 AI，不随 AI 开关关闭。"
+      extra={
+        <span className="po-risk-total" data-active={data.risks.total > 0}>
+          {countFormat.format(data.risks.total)} 项
+        </span>
+      }
+    >
+      <dl className="po-risk-counts">
+        {riskTypes.map((type) => (
+          <div key={type} data-active={(data.risks.counts[type] ?? 0) > 0}>
+            <dt>{riskTypeLabels[type]}</dt>
+            <dd>{countFormat.format(data.risks.counts[type] ?? 0)}</dd>
+          </div>
+        ))}
+      </dl>
+      {data.risks.preview.length ? (
+        <ul className="po-risk-list">
+          {data.risks.preview.map((item) => (
+            <RiskLine key={`${item.type}:${item.subject.id}`} item={item} />
+          ))}
+        </ul>
+      ) : (
+        <DashboardEmpty description="当前没有规则命中的风险。" />
+      )}
+      <p className="po-note">显示前 {data.risks.preview.length} 条。</p>
+    </Panel>
+  );
+}
+
+function WeeklyTime({ data }: { data: ProjectDashboard }) {
+  return (
+    <Panel
+      id="weekly-time"
+      title="本周工时"
+      description={rangeLabel(data.time.dateRange.startDate, data.time.dateRange.endDate)}
+    >
+      <div className="po-weekly-summary">
+        <div className="po-time-total">
+          <span>总工时</span>
+          <strong>
+            {formatHours(data.time.totalHours)}
+            <small>h</small>
+          </strong>
+        </div>
+        <dl className="po-weekly-details">
+          {[
+            { label: '任务工时', value: data.time.taskHours },
+            { label: '非任务工时', value: data.time.nonTaskHours },
+            { label: '已取消任务', value: data.time.cancelledTaskHours },
+          ].map((item) => (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>
+                {formatHours(item.value)}
+                <small>h</small>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <p className="po-note">非独占统计，不同任务段不可相加。</p>
+      <div className="po-cumulative-heading">
+        <h3>整个任务累计</h3>
+        <span>不受本周区间限制</span>
+      </div>
+      <div className="po-table-scroll po-cumulative-wrap">
+        <table className="po-cumulative">
+          <thead>
+            <tr>
+              {['任务集', '任务数', '估时', '实际', '偏差'].map((label) => (
+                <th key={label} scope="col">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {cumulativeRows.map((row) => {
+              const value = data.time.cumulative[row.key];
+              return (
+                <tr key={row.key}>
+                  <th scope="row">{row.label}</th>
+                  <td>{countFormat.format(value.taskCount)}</td>
+                  <td>{formatHours(value.estimateHours)}h</td>
+                  <td>{formatHours(value.actualHours)}h</td>
+                  <td>
+                    {value.deviationApplicable ? `${formatHours(value.deviationHours)}h` : '不适用'}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
+function RecentUpdates({ data }: { data: ProjectDashboard }) {
+  return (
+    <Panel id="recent-updates" title="最近更新" description="当前项目最近变化的任务与需求。">
+      {data.recent.length ? (
+        <div className="po-table-scroll po-recent-wrap">
+          <table className="po-recent">
+            <thead>
+              <tr>
+                {['类型', '名称', '当前状态', '更新时间'].map((label) => (
+                  <th key={label} scope="col">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.recent.map((item) => (
+                <tr key={`${item.type}:${item.id}`}>
+                  <td>
+                    <span className="po-update-type">
+                      {item.type === 'task' ? (
+                        <ListChecks size={14} aria-hidden="true" />
+                      ) : (
+                        <ScrollText size={14} aria-hidden="true" />
+                      )}
+                      {item.type === 'task' ? '任务' : '需求'}
+                    </span>
+                  </td>
+                  <th scope="row">{item.title}</th>
+                  <td>
+                    <StatusBadge
+                      status={item.status}
+                      label={
+                        (item.type === 'task' ? taskStatusLabels : requirementStatusLabels)[
+                          item.status
+                        ]
+                      }
+                    />
+                  </td>
+                  <td>
+                    <time dateTime={item.updatedAt}>
+                      {updateLabel(item.updatedAt, data.timezone)}
+                    </time>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <DashboardEmpty description="项目暂时没有可展示的更新。" />
+      )}
+    </Panel>
+  );
+}
+
+export function OverviewDashboard({
+  data,
+  fetching,
+  paginating,
+  pageSize,
+  onRefresh,
+  onPageChange,
+}: {
+  data: ProjectDashboard;
+  fetching: boolean;
+  paginating: boolean;
+  pageSize: number;
+  onRefresh: () => void;
+  onPageChange: (offset: number) => void;
+}) {
+  const stats = [
+    {
+      label: '任务完成率',
+      value: formatPercent(data.completion.rate),
+      caption: `已完成 ${countFormat.format(data.completion.done)} / 有效 ${countFormat.format(data.completion.effective)}`,
+      icon: ListChecks,
+      target: 'status-distribution',
+    },
+    {
+      label: '本周实际工时',
+      value: `${formatHours(data.time.totalHours)}h`,
+      caption: `任务 ${formatHours(data.time.taskHours)}h · 非任务 ${formatHours(data.time.nonTaskHours)}h`,
+      icon: Timer,
+      target: 'weekly-time',
+    },
+    {
+      label: '成员待办负载',
+      value: `${countFormat.format(data.load.total)}人`,
+      caption: '有未完成任务的成员数',
+      icon: Users,
+      target: 'workload',
+    },
+    {
+      label: '规则风险',
+      value: `${countFormat.format(data.risks.total)}项`,
+      caption: '按规则自动统计',
+      icon: CircleAlert,
+      target: 'risks',
+    },
+  ];
+  return (
+    <div className="project-overview">
+      <div className="po-toolbar">
+        <p>
+          <span aria-hidden="true" />
+          数据截至 {updateLabel(data.dataAsOf, data.timezone)} · 时区 {data.timezone}
+        </p>
+        <Button type="button" variant="ghost" size="sm" disabled={fetching} onClick={onRefresh}>
+          <RefreshCw data-icon="inline-start" />
+          刷新概览
+        </Button>
+      </div>
+      <MetricSummary
+        label="项目统计"
+        items={stats.map((stat) => ({
+          label: stat.label,
+          value: stat.value,
+          caption: stat.caption,
+          icon: stat.icon,
+          tone: stat.target === 'risks' && data.risks.total > 0 ? 'danger' : 'todo',
+          onSelect: () =>
+            document.getElementById(stat.target)?.scrollIntoView({
+              block: 'start',
+              behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? 'instant'
+                : 'smooth',
+            }),
+        }))}
+      />
+      <StatusDistribution data={data} />
+      <Workload
+        data={data}
+        pageSize={pageSize}
+        onPageChange={onPageChange}
+        paginating={paginating}
+      />
+      <RiskSummary data={data} />
+      <WeeklyTime data={data} />
+      <RecentUpdates data={data} />
+    </div>
+  );
+}

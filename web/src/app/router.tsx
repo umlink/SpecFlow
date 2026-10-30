@@ -201,6 +201,38 @@ export const router = createBrowserRouter([
   ...(import.meta.env.DEV
     ? [
         {
+          path: '/design-preview/project-overview',
+          lazy: async () => ({
+            Component: (await import('../features/design-preview/pages/06-project-overview-v4'))
+              .ProjectOverviewPreviewV4,
+          }),
+          errorElement: <RouteErrorPage />,
+        },
+        {
+          path: '/design-preview/project-overview-v3',
+          lazy: async () => ({
+            Component: (await import('../features/design-preview/pages/06-project-overview-v3'))
+              .ProjectOverviewPreviewV3,
+          }),
+          errorElement: <RouteErrorPage />,
+        },
+        {
+          path: '/design-preview/project-overview-v2',
+          lazy: async () => ({
+            Component: (await import('../features/design-preview/pages/06-project-overview-v2'))
+              .ProjectOverviewPreviewV2,
+          }),
+          errorElement: <RouteErrorPage />,
+        },
+        {
+          path: '/design-preview/project-overview-v1',
+          lazy: async () => ({
+            Component: (await import('../features/design-preview/pages/06-project-overview-v1'))
+              .ProjectOverviewPreview,
+          }),
+          errorElement: <RouteErrorPage />,
+        },
+        {
           path: '/design-preview/:screen?',
           lazy: async () => ({
             Component: (await import('../features/design-preview/preview-shell')).DesignPreview,

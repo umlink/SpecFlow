@@ -9,7 +9,7 @@ status: in-progress
 
 ## 当前阶段
 
-阶段 5：已有系统核心页面集合 v1 已完成并获方向确认；待选择后续阶段6打磨或阶段7规范整理
+阶段 6：按最新反馈，将项目概览 v3 改为所有模块单行满宽，等待评审；此前阶段 5 四页方向保持已确认
 
 ## 关键页面
 
@@ -37,16 +37,18 @@ core-set
 
 ## 阶段 6 模式
 
-not-applicable
+单屏模式：项目概览（2026-10-30）
 
 ## 当前打磨项
 
-首版实现与运行核对完成
+项目概览信息层级与图表表达；范围仅限候选预览，未修改正式业务页面
 
 ## 候选决策
 
 - 四页集合：沿用既有中性色方向；用户明确选择“保持当前方向”
-- 已拒绝候选：无
+- 已拒绝候选：项目概览 v1（未考虑动态规模）、v2 的两列结构（用户要求全部单行显示）。
+- 项目概览 v2：用户明确授权忘掉旧模块布局从 0 设计，保持现有 UI 风格；新候选以 15/45 成员与可变任务量评审，尚未批准为正式页面。
+- 项目概览 v3：保留动态数据适配，每个模块各占完整行宽，纵向展开；待用户反馈。
 
 ## 设计系统来源
 
@@ -71,12 +73,14 @@ not-applicable
 ## 待决问题
 
 - 后续可选择细节打磨或最终规范整理，不阻塞本轮四页交付
+- 项目概览候选 v3 等待用户评价；预览 `/design-preview/project-overview`，v1/v2 各保留对应归档入口。
 
 ## 工艺检查记录
 
 - 四页1440/1280/1024视口通过；图标栏、内部滚动、字阶与弹窗已观察。
 - 修正辅助字号、连续URL筛选与错误态保留草稿；详见05-pages-implementation-v1.md。
 - 24项本地交互、16项状态核对；详见ui-verification.json。
+- 项目概览 v2：四种规模场景、三档桌面、45 人三页、统一对比尺度、状态/重试已观察；详见06-project-overview-v2-verification.json。
 
 ## 文件清单
 
@@ -87,3 +91,9 @@ not-applicable
 - [x] 05-pages-implementation-v1.md
 - [x] ui-verification.json
 - [x] docs/prototype/web/README.md
+- [x] 06-polish-log.md
+- [x] 06-project-overview-verification.json
+- [x] 06-project-overview-v1-1440.png
+- [x] 06-project-overview-v1-1280.png
+- [x] 06-project-overview-v1-1024.png
+- [x] 06-project-overview-v2-verification.json

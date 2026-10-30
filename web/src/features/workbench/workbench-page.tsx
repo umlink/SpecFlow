@@ -34,6 +34,8 @@ import type { DetailTarget, Workbench } from './schemas';
 import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from './workbench-feedback';
 import { calendarLabel, TaskItems, updateLabel } from './workbench-items';
 import { StatusBadge } from '@/components/business/status-badge';
+import { MetricSummary } from '@/components/business/metric-summary';
+import type { MetricSummaryItem } from '@/components/business/metric-summary';
 import { WorkItemSheet } from './work-item-sheet';
 
 export interface WorkbenchPageProps {
@@ -266,7 +268,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
   const summary = useQuery(workbenchQuery(tenantId));
   const [target, setTarget] = useState<DetailTarget | null>(null);
   const data = summary.isError ? undefined : summary.data;
-  const metrics = data
+  const metrics: MetricSummaryItem[] = data
     ? [
         {
           label: '我的未完成',
@@ -330,35 +332,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
       ) : (
         data && (
           <>
-            <section
-              aria-label="我的工作概况"
-              className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border ring-1 ring-border xl:grid-cols-4"
-            >
-              {metrics.map((metric) => (
-                <div key={metric.label} className="flex min-w-0 flex-col gap-2 bg-card p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm text-muted-foreground">{metric.label}</span>
-                    <span
-                      className="rounded-md p-1.5"
-                      style={{ backgroundColor: `var(--status-${metric.tone}-bg)` }}
-                    >
-                      <metric.icon
-                        className="size-4"
-                        aria-hidden="true"
-                        style={{ color: `var(--status-${metric.tone})` }}
-                      />
-                    </span>
-                  </div>
-                  <strong
-                    className="text-3xl font-semibold tabular-nums"
-                    style={metric.tone === 'danger' ? { color: 'var(--status-danger)' } : undefined}
-                  >
-                    {metric.value}
-                  </strong>
-                  <p className="text-xs text-muted-foreground">{metric.caption}</p>
-                </div>
-              ))}
-            </section>
+            <MetricSummary label="我的工作概况" items={metrics} />
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
               <div className="flex min-w-0 flex-col gap-6">
                 <WorkbenchSummary data={data} tenantId={tenantId} onOpen={setTarget} />

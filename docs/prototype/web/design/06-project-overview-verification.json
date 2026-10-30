@@ -1,0 +1,50 @@
+[
+  {
+    "width": 1440,
+    "scrollWidth": 1425,
+    "height": 2025,
+    "updates": 10,
+    "risks": 4,
+    "panelWidths": [
+      709,
+      616,
+      709,
+      616,
+      1345
+    ]
+  },
+  {
+    "width": 1280,
+    "scrollWidth": 1265,
+    "height": 2025,
+    "updates": 10,
+    "risks": 4,
+    "panelWidths": [
+      623,
+      542,
+      623,
+      542,
+      1185
+    ]
+  },
+  {
+    "width": 1024,
+    "scrollWidth": 1009,
+    "height": 2016,
+    "updates": 10,
+    "risks": 4,
+    "panelWidths": [
+      473,
+      473,
+      473,
+      473,
+      961
+    ]
+  },
+  {
+    "metricAnchor": "passed"
+  },
+  {
+    "loadingEmptyErrorRetry": "passed"
+  }
+]

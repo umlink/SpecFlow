@@ -104,11 +104,29 @@ for (const viewport of [
     });
     await login(page);
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', viewport.width);
-    const tabScroller = page.locator('[data-slot="tabs-list"]').first().locator('..');
-    const tabOverflow = await tabScroller.evaluate(
-      (el: { scrollHeight: number; clientHeight: number }) => el.scrollHeight - el.clientHeight,
+    // 030f673 起 line 页签的下划线伪元素（after:bottom-[-5px]）有意悬垂在 border-b 包装层外 1px，
+    // overflow 为 visible 时不会产生真实滚动条，因此断言"实际可滚动"而非裸比较 scrollHeight。
+    const tabsRow = page.locator('[data-slot="tabs-list"]').first().locator('..');
+    const tabScroll = await tabsRow.evaluate(
+      (el: {
+        scrollHeight: number;
+        clientHeight: number;
+        scrollWidth: number;
+        clientWidth: number;
+      }) => {
+        const style = (
+          globalThis as unknown as {
+            getComputedStyle: (node: unknown) => { overflowY: string; overflowX: string };
+          }
+        ).getComputedStyle(el);
+        return {
+          vertical: style.overflowY !== 'visible' && el.scrollHeight > el.clientHeight,
+          horizontal: style.overflowX !== 'visible' && el.scrollWidth > el.clientWidth,
+        };
+      },
     );
-    expect(tabOverflow, '工作台页签不应产生纵向滚动').toBeLessThanOrEqual(0);
+    expect(tabScroll.vertical, '工作台页签不应产生纵向滚动').toBe(false);
+    expect(tabScroll.horizontal, '工作台页签不应产生横向滚动').toBe(false);
     await page.screenshot({
       path: 'test-results/workbench-' + viewport.width + '.png',
       fullPage: true,

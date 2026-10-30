@@ -30,7 +30,7 @@ test('iteration list shows rows and the detail renders stats and burndown', asyn
   await page.getByRole('button', { name: '打开迭代 迭代一' }).click();
   await expect(page).toHaveURL(new RegExp('/iterations/' + fixtureIterationId));
   await expect(page.getByRole('heading', { name: '迭代一' })).toBeVisible();
-  await expect(page.getByText('需求完成')).toBeVisible();
+  await expect(page.getByText('需求完成', { exact: true })).toBeVisible();
   await expect(page.getByText('按日期累计，非独占，不可跨执行段/迭代相加。')).toBeVisible();
   await expect(page.getByRole('img', { name: '任务数燃尽图：实际剩余与理想线' })).toBeVisible();
   await expect(page.getByText('暂无关闭记录。')).toBeVisible();
@@ -53,7 +53,7 @@ test('completing an iteration confirms carry-over and exposes the close snapshot
   await page.getByRole('button', { name: /第 1 次关闭/ }).click();
   await expect(page.getByText('关闭快照（第 1 次）')).toBeVisible();
   await expect(page.getByText('实现登录表单校验')).toBeVisible();
-  await expect(page.getByText('统一登录体验')).toBeVisible();
+  await expect(page.getByText('统一登录体验', { exact: true })).toBeVisible();
 });
 test('a planned iteration blocks deletion while tasks remain and can start', async ({ page }) => {
   await mockApi(page, { iterationStatus: 'planned' });

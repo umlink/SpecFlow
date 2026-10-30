@@ -44,6 +44,7 @@ const tenants = [tenantA, tenantB].map((id) => ({
   status: 'active',
   membershipStatus: 'active',
   role: 'member',
+  version: 0,
 }));
 const projectShape = (id: string, name: string, status: 'active' | 'archived') => ({
   id,

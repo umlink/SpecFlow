@@ -32,6 +32,8 @@ for (const viewport of [
   test(`official themes preserve contrast and persistence at ${viewport.width}px`, async ({
     page,
   }, testInfo) => {
+    // 官方主题扩到 24 个后，1440px 需逐个校验对比度，接近默认 30s 超时，标记为慢用例（3 倍超时）。
+    test.slow();
     await page.setViewportSize(viewport);
     await mockApi(page);
     await page.goto('/login');

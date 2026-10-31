@@ -1,3 +1,4 @@
+import { replaceLabels } from '../labels/label-links.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { inlineAttachmentIds } from '../attachments/markdown-references.js';
@@ -20,6 +21,8 @@ import { qualifiedAssignee, openIteration, scopeEvent } from '../work-items/work
 import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 import * as dto from './dto/tasks.dto.js';
 const summarySelect = {
+  parentTaskId: true,
+  labelLinks: { select: { label: { select: { id: true, name: true, color: true } } } },
   requirementId: true,
   estimateHours: true,
   dueDate: true,
@@ -46,6 +49,8 @@ type Summary = Prisma.TasksGetPayload<{ select: typeof summarySelect }>;
 type Detail = Prisma.TasksGetPayload<{ select: typeof detailSelect }>;
 function summary(row: Summary) {
   return dto.taskSummary.parse({
+    parentTaskId: row.parentTaskId,
+    labels: row.labelLinks.map((link) => link.label),
     requirementId: row.requirementId,
     estimateHours: row.estimateHours?.toFixed(2) ?? null,
     dueDate: row.dueDate?.toISOString().slice(0, 10) ?? null,
@@ -87,6 +92,8 @@ export class TasksService {
         tenantId,
         projectId,
         resource: 'tasks',
+        parentTaskId: query.parentTaskId ?? null,
+        labelId: query.labelId ?? null,
         code: query.code ?? null,
         requirementId: query.requirementId ?? null,
         dueFrom: query.dueFrom ?? null,
@@ -104,6 +111,8 @@ export class TasksService {
         tenantId,
         projectId,
         ...(query.code ? { code: query.code } : {}),
+        ...(query.parentTaskId ? { parentTaskId: query.parentTaskId } : {}),
+        ...(query.labelId ? { labelLinks: { some: { labelId: query.labelId } } } : {}),
         ...(query.requirementId ? { requirementId: query.requirementId } : {}),
         ...(query.dueFrom || query.dueTo
           ? {
@@ -180,6 +189,44 @@ export class TasksService {
       return detail(row);
     });
   }
+  async children(actor: Actor, tenantId: string, projectId: string, id: string) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      if (!(await tx.tasks.findFirst({ where: { id, tenantId, projectId }, select: { id: true } })))
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      const rows = await tx.tasks.findMany({
+        where: { tenantId, projectId, parentTaskId: id },
+        select: summarySelect,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: 100,
+      });
+      const time = await tx.timeEntries.groupBy({
+        by: ['taskId'],
+        where: { tenantId, projectId, taskId: { in: [id, ...rows.map((row) => row.id)] } },
+        _sum: { hours: true },
+      });
+      const hours = new Map(
+        time.map((row) => [row.taskId, row._sum.hours ?? new Prisma.Decimal(0)]),
+      );
+      const sum = (items: typeof rows) =>
+        items
+          .reduce((total, row) => total.add(hours.get(row.id) ?? 0), new Prisma.Decimal(0))
+          .toFixed(2);
+      return {
+        items: rows.map(summary),
+        total: rows.length,
+        completed: rows.filter((row) => row.status === 'done').length,
+        cancelled: rows.filter((row) => row.status === 'cancelled').length,
+        estimateHours: rows
+          .filter((row) => row.status !== 'cancelled')
+          .reduce((total, row) => total.add(row.estimateHours ?? 0), new Prisma.Decimal(0))
+          .toFixed(2),
+        actualHours: sum(rows),
+        cancelledActualHours: sum(rows.filter((row) => row.status === 'cancelled')),
+        parentActualHours: (hours.get(id) ?? new Prisma.Decimal(0)).toFixed(2),
+      };
+    });
+  }
   private async requirement(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -202,7 +249,11 @@ export class TasksService {
     key: string,
   ) {
     return dbTransaction(this.db, async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        write: true,
+        exclusiveProject: Boolean(body.parentTaskId),
+      });
       return idempotent(
         tx,
         {
@@ -215,6 +266,14 @@ export class TasksService {
           path: `/tenants/${tenantId}/projects/${projectId}/tasks`,
           body: {
             ...body,
+            // Omitted child ownership inherits from the parent; explicit null detaches it.
+            // Keep those distinct in the replay hash without changing legacy root requests.
+            ...(body.parentTaskId
+              ? {
+                  inheritRequirement: body.requirementId === undefined,
+                  inheritIteration: body.iterationId === undefined,
+                }
+              : {}),
             descriptionMd: body.descriptionMd ?? null,
             assigneeId: body.assigneeId ?? null,
             requirementId: body.requirementId ?? null,
@@ -246,7 +305,11 @@ export class TasksService {
     projectId: string,
     input: dto.TaskCreate,
   ): Promise<dto.TaskResponse> {
-    await this.access.project(actor, tenantId, projectId, { tx, write: true });
+    await this.access.project(actor, tenantId, projectId, {
+      tx,
+      write: true,
+      exclusiveProject: Boolean(input.parentTaskId),
+    });
     return this.createAuthorizedInTransaction(tx, actor, tenantId, projectId, input);
   }
   private async createAuthorizedInTransaction(
@@ -257,6 +320,35 @@ export class TasksService {
     input: dto.TaskCreate,
   ): Promise<dto.TaskResponse> {
     const body = dto.taskCreate.parse(input);
+    if (body.parentTaskId) {
+      const parent = await tx.tasks.findFirst({
+        where: { id: body.parentTaskId, tenantId, projectId },
+        select: { parentTaskId: true, status: true, requirementId: true, iterationId: true },
+      });
+      if (!parent) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (parent.parentTaskId)
+        throw new BusinessError(
+          400,
+          commonErrorCodes.FIELD_VALIDATION,
+          'Only one child level is supported.',
+        );
+      if (['done', 'cancelled'].includes(parent.status))
+        throw new BusinessError(
+          409,
+          commonErrorCodes.STATE_CONFLICT,
+          'Reopen the parent before adding children.',
+        );
+      if (
+        (await tx.tasks.count({
+          where: { tenantId, projectId, parentTaskId: body.parentTaskId },
+        })) >= 100
+      )
+        throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT, 'Child task limit reached.');
+      if (body.requirementId === undefined) body.requirementId = parent.requirementId;
+      if (body.iterationId === undefined && body.requirementId === null)
+        body.iterationId = parent.iterationId;
+    }
+
     await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
     let iterationId = body.iterationId ?? null;
     // Project scope is already held; lock iteration before requirement to preserve global order.
@@ -283,6 +375,7 @@ export class TasksService {
     const row = await tx.tasks.create({
       data: {
         id: newId(),
+        parentTaskId: body.parentTaskId ?? null,
         code: await nextBusinessCode(tx, tenantId, projectId, 'T'),
         tenantId,
         projectId,
@@ -359,6 +452,10 @@ export class TasksService {
       objectType: 'task',
       objectId: row.id,
     });
+    if (body.labelIds?.length) {
+      await replaceLabels(tx, tenantId, projectId, row.id, 'task', body.labelIds);
+      return this.responseInTransaction(tx, actor, tenantId, projectId, row.id);
+    }
     return detail(row);
   }
   async patch(
@@ -426,6 +523,8 @@ export class TasksService {
       }
       if (!targetRequirement && iterationId !== old.iterationId)
         await openIteration(tx, tenantId, projectId, iterationId);
+      if (body.labelIds !== undefined)
+        await replaceLabels(tx, tenantId, projectId, id, 'task', body.labelIds);
       const row = await tx.tasks.update({
         where: { id, version: body.version },
         data: {

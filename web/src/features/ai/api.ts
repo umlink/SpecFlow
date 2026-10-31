@@ -1,3 +1,4 @@
+import { riskAdviceStreamSchema, riskAdviceRequestSchema } from './schemas';
 import { z } from 'zod';
 import {
   apiClient,
@@ -312,7 +313,43 @@ export async function requestRiskAdvice(
     dataAsOf: string;
   },
   idempotencyKey: string,
+  stream?: {
+    signal: AbortSignal;
+    onProgress: (
+      event: Exclude<
+        z.infer<typeof riskAdviceStreamSchema>,
+        { type: 'completed' } | { type: 'error' }
+      >,
+    ) => void;
+  },
 ): Promise<RiskAdvice> {
+  if (stream) {
+    let result: RiskAdvice | undefined;
+    await streamWriteApi(
+      () =>
+        apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/risk-advice-requests/stream', {
+          params: { path: { tenantId, projectId }, header: { 'idempotency-key': idempotencyKey } },
+          body: input,
+          signal: stream.signal,
+          parseAs: 'stream',
+        }),
+      riskAdviceStreamSchema,
+      stream.signal,
+      (event) => {
+        if (event.type === 'error')
+          throw streamOperationError(event.status, event.code, event.requestId);
+        if (event.type === 'completed') {
+          result = event.result;
+          return true;
+        }
+        stream.onProgress(event);
+        return false;
+      },
+    );
+    stream.signal.throwIfAborted();
+    if (!result) throw new Error('Advice interrupted; check the original request.');
+    return result;
+  }
   const result = await apiClient.POST(
     '/api/tenants/{tenantId}/projects/{projectId}/risk-advice-requests',
     {
@@ -324,4 +361,30 @@ export async function requestRiskAdvice(
     },
   );
   return expectApi(result, riskAdviceSchema);
+}
+
+export function getRiskAdviceRequest(
+  tenantId: string,
+  projectId: string,
+  key: string,
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET(
+        '/api/tenants/{tenantId}/projects/{projectId}/risk-advice-requests/by-key/{key}',
+        { params: { path: { tenantId, projectId, key } }, signal },
+      ),
+    riskAdviceRequestSchema,
+  );
+}
+export function cancelRiskAdviceRequest(tenantId: string, projectId: string, requestId: string) {
+  return idempotentWriteApi(
+    () =>
+      apiClient.POST(
+        '/api/tenants/{tenantId}/projects/{projectId}/risk-advice-requests/{requestId}/cancel',
+        { params: { path: { tenantId, projectId, requestId } } },
+      ),
+    riskAdviceRequestSchema,
+  );
 }

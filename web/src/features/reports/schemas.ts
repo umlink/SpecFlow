@@ -116,3 +116,23 @@ export type ReportList = z.infer<typeof reportListSchema>;
 export type ReportRequest = z.infer<typeof reportRequestSchema>;
 export type ReportGenerateResult = z.infer<typeof reportGenerateResultSchema>;
 export type ReportRange = z.infer<typeof reportRangeSchema>;
+
+export const reportProgressSchema = z.object({
+  summary: z.string(),
+  progress: z.string(),
+  risks: z.string(),
+  nextSteps: z.string(),
+});
+export const reportStreamSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('started'), requestId: z.uuid() }),
+  z.object({ type: z.literal('preview'), progress: reportProgressSchema }),
+  z.object({ type: z.literal('reset') }),
+  z.object({ type: z.literal('completed'), result: reportGenerateResultSchema }),
+  z.object({
+    type: z.literal('error'),
+    status: z.number(),
+    code: z.number(),
+    requestId: z.uuid().nullable(),
+  }),
+]);
+export type ReportProgress = z.infer<typeof reportProgressSchema>;

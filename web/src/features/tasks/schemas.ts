@@ -1,3 +1,4 @@
+import { labelSummarySchema } from '@/features/labels';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
@@ -11,6 +12,8 @@ const pageInfo = z.object({
 export const taskStatusSchema = z.enum(['todo', 'in_progress', 'blocked', 'done', 'cancelled']);
 export const taskPrioritySchema = z.enum(['P0', 'P1', 'P2', 'P3']);
 export const taskSummarySchema = z.object({
+  parentTaskId: z.uuid().nullable().optional(),
+  labels: z.array(labelSummarySchema).optional(),
   id: z.uuid(),
   code: z.string(),
   projectId: z.uuid(),
@@ -87,3 +90,14 @@ export type TaskDetail = z.infer<typeof taskDetailSchema>;
 export type TaskHistory = z.infer<typeof taskHistorySchema>;
 export type TaskFormValues = z.infer<typeof taskFormSchema>;
 export type TaskPropertiesValues = z.infer<typeof taskPropertiesSchema>;
+
+export const childTasksSchema = z.object({
+  items: z.array(taskSummarySchema).max(100),
+  total: z.number().int(),
+  completed: z.number().int(),
+  cancelled: z.number().int(),
+  estimateHours: z.string(),
+  actualHours: z.string(),
+  cancelledActualHours: z.string(),
+  parentActualHours: z.string(),
+});

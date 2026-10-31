@@ -26,6 +26,14 @@ export class TasksController {
   ) {
     return this.tasks.list(actor, params.tenantId, params.projectId, query);
   }
+  @Get(':id/children')
+  @ApiEndpoint({ operationId: 'listChildTasks', status: 200, response: dto.childTasksResponse })
+  children(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectItemParams }) { tenantId, projectId, id }: ProjectItemParams,
+  ) {
+    return this.tasks.children(actor, tenantId, projectId, id);
+  }
   @Get(':id')
   @ApiEndpoint({ operationId: 'getTask', status: 200, response: dto.taskResponse })
   getTask(

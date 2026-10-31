@@ -51,6 +51,9 @@ export function invalidateTaskScope(
 ): Promise<void> {
   return Promise.all([
     queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'task-children'],
+    }),
+    queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'task', taskId],
     }),
     queryClient.invalidateQueries({ queryKey: taskScope(tenantId, projectId) }),

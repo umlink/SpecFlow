@@ -217,3 +217,29 @@ export const breakdownRequestSchema = z.object({
 >;
 export type BreakdownProgress = z.infer<typeof breakdownProgressSchema>;
 export type RiskAdvice = z.infer<typeof riskAdviceSchema>;
+
+export const riskAdviceProgressSchema = z.object({
+  riskExplanation: z.string(),
+  actions: z.array(z.string()),
+  schedulingBasis: z.string(),
+  questions: z.array(z.string()),
+});
+export const riskAdviceRequestSchema = z.object({
+  requestId: z.uuid(),
+  status: z.enum(['processing', 'success', 'failed', 'invalid']),
+  errorCode: z.string().optional(),
+  resultUnavailable: z.boolean().optional(),
+});
+export const riskAdviceStreamSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('started'), requestId: z.uuid() }),
+  z.object({ type: z.literal('preview'), progress: riskAdviceProgressSchema }),
+  z.object({ type: z.literal('reset') }),
+  z.object({ type: z.literal('completed'), result: riskAdviceSchema }),
+  z.object({
+    type: z.literal('error'),
+    status: z.number(),
+    code: z.number(),
+    requestId: z.uuid().nullable(),
+  }),
+]);
+export type RiskAdviceProgress = z.infer<typeof riskAdviceProgressSchema>;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertCircle, Sparkles } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -12,10 +12,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, isAbortError } from '@/lib/api/client';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
-import { requestRiskAdvice } from '@/features/ai/api';
-import type { RiskAdvice } from '@/features/ai/schemas';
+import {
+  requestRiskAdvice,
+  getRiskAdviceRequest,
+  cancelRiskAdviceRequest,
+} from '@/features/ai/api';
+import type { RiskAdvice, RiskAdviceProgress } from '@/features/ai/schemas';
 import type { RiskType } from './schemas';
 
 const reasonText: Record<string, string> = {
@@ -40,6 +44,28 @@ export function RiskAdviceButton({
   const [open, setOpen] = useState(false);
   const [advice, setAdvice] = useState<RiskAdvice | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [progress, setProgress] = useState<RiskAdviceProgress | null>(null);
+  const [unknown, setUnknown] = useState(false);
+  const connection = useRef<AbortController | null>(null);
+  const lookup = useRef<AbortController | null>(null);
+  const liveRequest = useRef<string | null>(null);
+  const key = useRef<string | null>(null);
+  const originalInput = useRef<{ riskType: RiskType; subjectId?: string; dataAsOf: string } | null>(
+    null,
+  );
+  useEffect(
+    () => () => {
+      connection.current?.abort();
+      lookup.current?.abort();
+    },
+    [],
+  );
+  function stop() {
+    connection.current?.abort();
+    setProgress(null);
+    if (liveRequest.current)
+      void cancelRiskAdviceRequest(tenantId, projectId, liveRequest.current).catch(() => undefined);
+  }
   const availability = useQuery(aiAvailabilityQuery(tenantId));
   const feature = featureAvailability(availability.data, 'risk_advice');
   const timeBlocked =
@@ -52,26 +78,95 @@ export function RiskAdviceButton({
       ? '组织未允许工时聚合外发，工时类建议不可用；规则风险仍然有效。'
       : null;
   const ask = useMutation({
-    mutationFn: () =>
-      requestRiskAdvice(
+    mutationFn: async () => {
+      const controller = new AbortController();
+      connection.current = controller;
+      setProgress(null);
+      const result = await requestRiskAdvice(
         tenantId,
         projectId,
-        {
+        (originalInput.current ??= {
           riskType,
           ...(riskType === 'project_due' ? {} : { subjectId }),
           dataAsOf,
+        }),
+        (key.current ??= crypto.randomUUID()),
+        {
+          signal: controller.signal,
+          onProgress: (event) => {
+            if (controller.signal.aborted) return;
+            if (event.type === 'started') liveRequest.current = event.requestId;
+            else setProgress(event.type === 'reset' ? null : event.progress);
+          },
         },
-        crypto.randomUUID(),
-      ),
+      );
+      controller.signal.throwIfAborted();
+      return result;
+    },
     onSuccess: (result) => {
       setMessage(null);
-      if (result.status === 'success') setAdvice(result);
-      else setMessage('模型仍在生成，请稍后再试；建议不会自动修改任务或排期。');
+      setProgress(null);
+      if (result.status === 'success') {
+        setAdvice(result);
+        setUnknown(false);
+        key.current = null;
+        originalInput.current = null;
+      } else {
+        setUnknown(true);
+        setMessage('模型仍在生成，请回查原请求；建议不会自动修改任务或排期。');
+      }
     },
     onError: (error: unknown) => {
+      setProgress(null);
+      const unresolved =
+        isAbortError(error) ||
+        !(error instanceof ApiError) ||
+        error.status === null ||
+        error.status >= 500;
+      setUnknown(unresolved);
+      if (!unresolved) {
+        key.current = null;
+        originalInput.current = null;
+      }
       if (error instanceof ApiError && typeof error.code === 'number')
         setMessage(reasonText[String(error.code)] ?? error.message);
       else setMessage('建议请求未完成，请稍后重试。');
+    },
+  });
+  const check = useMutation({
+    mutationFn: async () => {
+      if (!key.current) throw new Error('没有待回查请求');
+      const controller = new AbortController();
+      lookup.current = controller;
+      const request = await getRiskAdviceRequest(
+        tenantId,
+        projectId,
+        key.current,
+        controller.signal,
+      );
+      controller.signal.throwIfAborted();
+      return request;
+    },
+    onSuccess: (result) => {
+      if (result.status === 'processing') {
+        setMessage('原建议仍在生成，请稍后回查。');
+        return;
+      }
+      setUnknown(false);
+      key.current = null;
+      originalInput.current = null;
+      setMessage(
+        result.status === 'success'
+          ? '临时建议已生成但正文不持久保存；请刷新风险后明确重新生成。'
+          : '原请求已结束，可重新生成建议。',
+      );
+    },
+    onError: (error: unknown) => {
+      if (isAbortError(error)) return;
+      if (error instanceof ApiError && error.status === 404) {
+        setUnknown(false);
+        setMessage('请求尚未建立，可用原键重试。');
+      } else setMessage('回查失败，请保留原请求稍后重试。');
     },
   });
   return (
@@ -86,13 +181,20 @@ export function RiskAdviceButton({
           setOpen(true);
           setAdvice(null);
           setMessage(null);
-          ask.mutate();
+          if (!unknown) ask.mutate();
         }}
       >
         <Sparkles data-icon="inline-start" />
         AI 建议
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next && ask.isPending) stop();
+          if (!next) lookup.current?.abort();
+          setOpen(next);
+        }}
+      >
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>AI 处置建议</DialogTitle>
@@ -101,10 +203,30 @@ export function RiskAdviceButton({
             </DialogDescription>
           </DialogHeader>
           {ask.isPending ? (
-            <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-              <Spinner />
-              正在生成建议…
-            </p>
+            <section
+              className="flex max-h-[55vh] flex-col gap-3 overflow-auto rounded-lg border p-4 text-sm"
+              aria-live="polite"
+            >
+              <p role="status" className="flex items-center gap-2 text-muted-foreground">
+                <Spinner />
+                临时预览 · 尚未完成校验
+              </p>
+              {progress && (
+                <p className="whitespace-pre-wrap">
+                  {[
+                    progress.riskExplanation,
+                    ...progress.actions,
+                    progress.schedulingBasis,
+                    ...progress.questions,
+                  ]
+                    .filter(Boolean)
+                    .join('\n\n')}
+                </p>
+              )}
+              <Button type="button" variant="outline" onClick={stop}>
+                停止生成
+              </Button>
+            </section>
           ) : message ? (
             <Alert variant="destructive">
               <AlertCircle />
@@ -154,6 +276,28 @@ export function RiskAdviceButton({
               <AlertTitle>暂无建议</AlertTitle>
               <AlertDescription>可以重试，或先处理该风险的源数据。</AlertDescription>
             </Alert>
+          )}
+          {!ask.isPending && unknown && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={check.isPending}
+              onClick={() => check.mutate()}
+            >
+              回查原请求
+            </Button>
+          )}
+          {!ask.isPending && !unknown && message && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setMessage(null);
+                ask.mutate();
+              }}
+            >
+              重新生成建议
+            </Button>
           )}
         </DialogContent>
       </Dialog>

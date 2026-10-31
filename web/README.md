@@ -68,4 +68,4 @@ access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认�
 
 需求验收标准字段已接入现有读写、AI及MCP链路，使用前目标数据库须应用新增迁移；实际验证见[交付记录](../.project-flow/changes/requirement-acceptance-criteria.md)。
 
-个人需求分析和需求任务拆解现支持流式纯文本预览；完整校验保存后读取正式Markdown。停止或关闭面板中止连接；断流保留问题，先“回查原请求”，没有请求ID时沿用原幂等键和原输入。周报、风险建议仍为原协议，见[流式切片](../.project-flow/changes/ai-streaming.md)。
+个人需求分析、需求任务拆解、周报和风险建议均支持流式纯文本预览；完整校验后才转正式结果，周报保存一次、风险正文临时展示。停止或关闭面板中止连接；断流保留原幂等键和原输入，先“回查原请求”。周报同标签页恢复日期范围。项目设置维护标签，需求/任务详情分配、列表筛选；任务详情支持单层独立状态子任务及只读汇总，迭代列表提供最新关闭快照速度图。实际验证见[本轮交付](../.project-flow/changes/v11-remaining-development.md)。

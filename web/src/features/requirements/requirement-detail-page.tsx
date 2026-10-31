@@ -1,3 +1,4 @@
+import { ItemLabels } from '@/features/labels';
 import { RequirementWorkspace } from './requirement-workspace';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -416,6 +417,23 @@ function RequirementDetailPageBody() {
         version={requirement.version}
         archived={archived}
       >
+        <ItemLabels
+          key={`${requirement.id}/${requirement.version}`}
+          tenantId={tenantId}
+          projectId={projectId}
+          labels={requirement.labels ?? []}
+          disabled={archived}
+          onSave={async (labelIds) => {
+            await updateRequirementFields(
+              tenantId,
+              projectId,
+              requirement.id,
+              { labelIds },
+              requirement.version,
+            );
+            await invalidateRequirementScope(queryClient, tenantId, projectId, requirement.id);
+          }}
+        />
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-6">
             <Card>

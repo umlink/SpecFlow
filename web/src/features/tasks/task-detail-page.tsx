@@ -1,3 +1,5 @@
+import { SubtaskPanel } from './subtask-panel';
+import { ItemLabels } from '@/features/labels';
 import { TaskTimeCard } from '@/features/timesheets';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -198,7 +200,7 @@ function TaskDetailPageBody() {
       if (cause.code === serverErrorCodes.TASK_ITERATION_MISMATCH)
         return '有需求任务的迭代跟随需求；请先在需求上调整迭代。';
       if (cause.code === serverErrorCodes.STATE_CONFLICT)
-        return '当前状态不允许该操作；关联需求未重开时，请先重开需求对齐迭代归属，再继续本任务。';
+        return '当前状态不允许该操作；请先检查子任务。关联需求未重开时，请先重开需求对齐迭代归属，再继续本任务。';
       if (cause.code === serverErrorCodes.PROJECT_ARCHIVED)
         return '项目已归档；请先恢复项目再修改任务。';
       return cause.message || fallback;
@@ -396,6 +398,17 @@ function TaskDetailPageBody() {
           </Alert>
         )}
       </header>
+      <ItemLabels
+        key={`${task.id}/${task.version}`}
+        tenantId={tenantId}
+        projectId={projectId}
+        labels={task.labels ?? []}
+        disabled={archived}
+        onSave={async (labelIds) => {
+          await updateTaskFields(tenantId, projectId, task.id, { labelIds }, task.version);
+          await invalidateTaskScope(queryClient, tenantId, projectId, task.id);
+        }}
+      />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card>
@@ -445,6 +458,13 @@ function TaskDetailPageBody() {
             projectId={projectId}
             documentType="task"
             documentId={taskId}
+          />
+          <SubtaskPanel
+            key={`${tenantId}:${projectId}:${task.id}`}
+            tenantId={tenantId}
+            projectId={projectId}
+            parent={task}
+            archived={archived}
           />
           <DocumentAttachmentsCard
             tenantId={tenantId}

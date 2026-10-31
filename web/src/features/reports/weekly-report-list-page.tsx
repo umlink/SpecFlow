@@ -177,6 +177,7 @@ export function WeeklyReportListPage() {
       )}
       {policy.data && (
         <WeeklyReportGenerateDialog
+          key={`${tenantId}:${projectId}`}
           tenantId={tenantId}
           projectId={projectId}
           today={policy.data.today}

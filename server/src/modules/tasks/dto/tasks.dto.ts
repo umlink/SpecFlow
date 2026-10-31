@@ -1,3 +1,4 @@
+import { labelIds, labelSummary } from '../../labels/labels.dto.js';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import {
@@ -16,6 +17,8 @@ const estimate = z
   .regex(/^(0|[1-9]\d{0,3})(\.\d{1,2})?$/)
   .refine((value) => new Prisma.Decimal(value).greaterThan(0), 'Estimate must be positive');
 export const taskCreate = z.strictObject({
+  parentTaskId: z.uuidv7().optional(),
+  labelIds: labelIds.optional(),
   title: z.string().trim().min(1).max(200),
   descriptionMd: markdownSchema.nullable().optional(),
   priority: prioritySchema.default('P2'),
@@ -28,6 +31,7 @@ export const taskCreate = z.strictObject({
   confirmCompletedRequirement: z.boolean().optional(),
 });
 export const taskPatch = z.strictObject({
+  labelIds: labelIds.optional(),
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
   descriptionMd: markdownSchema.nullable().optional(),
@@ -43,6 +47,8 @@ export const taskPatch = z.strictObject({
 export const taskQuery = z
   .strictObject({
     ...pageQuery,
+    labelId: z.uuidv7().optional(),
+    parentTaskId: z.uuidv7().optional(),
     code: businessCodeSchema.optional(),
     status: taskStatus.optional(),
     priority: prioritySchema.optional(),
@@ -69,6 +75,8 @@ export const taskQuery = z
   );
 export const taskSummary = z.strictObject({
   ...commonResponse,
+  parentTaskId: z.uuid().nullable().optional(),
+  labels: z.array(labelSummary).optional(),
   status: taskStatus,
   requirementId: z.uuid().nullable(),
   estimateHours: z.string().nullable(),
@@ -85,3 +93,14 @@ export const taskList = z.strictObject({
 });
 export type TaskCreate = z.infer<typeof taskCreate>;
 export type TaskResponse = z.infer<typeof taskResponse>;
+
+export const childTasksResponse = z.strictObject({
+  items: z.array(taskSummary).max(100),
+  total: z.number().int(),
+  completed: z.number().int(),
+  cancelled: z.number().int(),
+  estimateHours: z.string(),
+  actualHours: z.string(),
+  cancelledActualHours: z.string(),
+  parentActualHours: z.string(),
+});

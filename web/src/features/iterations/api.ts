@@ -1,3 +1,4 @@
+import { velocitySchema } from './schemas';
 import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
 import {
@@ -260,4 +261,15 @@ export async function attachIterationFiles(
     },
   );
   return expectApi(result, iterationDetailSchema);
+}
+
+export function getIterationVelocity(tenantId: string, projectId: string, signal: AbortSignal) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations/velocity', {
+        params: { path: { tenantId, projectId } },
+        signal,
+      }),
+    velocitySchema,
+  );
 }

@@ -1,3 +1,4 @@
+import { labelSummarySchema } from '@/features/labels';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
@@ -17,6 +18,7 @@ export const pageInfoSchema = z.object({
   hasMore: z.boolean(),
 });
 export const requirementSummarySchema = z.object({
+  labels: z.array(labelSummarySchema).optional(),
   id: z.uuid(),
   code: z.string(),
   projectId: z.uuid(),

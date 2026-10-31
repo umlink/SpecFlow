@@ -14,6 +14,7 @@ const idempotencyHeaders = (key: string) => ({
 const requirementPath = '/api/tenants/{tenantId}/projects/{projectId}/requirements' as const;
 type ListQuery = NonNullable<NonNullable<operations['listRequirements']['parameters']>['query']>;
 export type RequirementFilters = {
+  labelId?: string;
   status?: RequirementStatus;
   priority?: RequirementDetail['priority'];
   assigneeId?: string;
@@ -24,6 +25,7 @@ export type RequirementFilters = {
 function listQuery(filters: RequirementFilters, cursor: string | null, limit: number): ListQuery {
   return {
     limit,
+    ...(filters.labelId ? { labelId: filters.labelId } : {}),
     ...(cursor ? { cursor } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
@@ -120,7 +122,11 @@ export async function updateRequirementFields(
   tenantId: string,
   projectId: string,
   requirementId: string,
-  fields: { priority?: RequirementDetail['priority']; assigneeId?: string | null },
+  fields: {
+    priority?: RequirementDetail['priority'];
+    assigneeId?: string | null;
+    labelIds?: string[];
+  },
   version: number,
 ): Promise<RequirementDetail> {
   const result = await apiClient.PATCH(
@@ -129,6 +135,7 @@ export async function updateRequirementFields(
       params: { path: { tenantId, projectId, id: requirementId } },
       body: {
         version,
+        ...(fields.labelIds !== undefined ? { labelIds: fields.labelIds } : {}),
         ...(fields.priority ? { priority: fields.priority } : {}),
         ...(fields.assigneeId !== undefined ? { assigneeId: fields.assigneeId } : {}),
       },

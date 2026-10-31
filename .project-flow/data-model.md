@@ -1,6 +1,6 @@
 # AIFlow 数据模型与表结构（v1）
 
-> 当前实现说明（2026-10-30）：本文件保留原逻辑模型基线与后续增量；当前 Prisma 源码有 40 个映射模型、8 个迁移目录，不代表目标库已应用。当前范围与验收边界见[交付状态](changes/delivery-status-sync.md)，不要将历史“仅文档/35 表”当作当前运行状态。
+> 当前实现说明（2026-10-31）：本文件保留原逻辑模型基线与后续增量；当前 Prisma 源码有 44 个映射模型、12 个迁移目录，不代表目标库已应用。本轮标签/子任务迁移仅应用专用测试库。当前范围与验收边界见[交付状态](changes/delivery-status-sync.md)，不要将历史“仅文档/35 表”当作当前运行状态。
 
 - 修订：data-model r6；对齐 [architecture r6](architecture.md) / [API r5](api-contracts.md)。保留 r11 闭环修正、删除保护/幂等/登录标识与快照工时精度；本轮增加需求当前迭代归属、需求范围事件和关闭快照需求口径，共35张表；现已生成并应用首个Prisma迁移至开发库，见 [初始化记录](changes/database-bootstrap.md)，业务事务/并发仍待实现验证。上版见 [r5](history/data-model-r5.md)。
 - 基线：spec r14（REQ-001～REQ-017、B-01～B-11、AC-001～AC-105）、design r6、tech-selection.md
@@ -918,3 +918,11 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 ## V11-07 数据增量（2026-10-30）
 
 requirements增加nullable MEDIUMTEXT列acceptance_criteria_md，Prisma字段acceptanceCriteriaMd；旧行默认为null，不拷贝或覆盖description_md。共用原version，不新增表/状态/索引；附件仍使用同一需求文档引用，分别解析双正文再取并集。新增迁移20261030000400_requirement_acceptance_criteria，仅自动应用krflow_test；目标环境部署单独应用。当前源码41映射模型、10迁移目录，早期35逻辑表及旧验证仍是历史基线。见[本次交付](changes/requirement-acceptance-criteria.md)。
+
+## 2026-10-31 项目标签与单层子任务增量
+
+新增 project_labels（id、tenant_id、project_id、name、color、version、时间戳）及 requirement_labels/task_labels（tenant_id、project_id、item_id、label_id）。名称在项目内唯一；绑定以 (item_id,label_id) 为主键，组织/项目复合 FK 禁止跨作用域引用，事项或标签删除时仅级联其绑定。新增 Projects(tenantId,id)、Requirements/Tasks(tenantId,projectId,id) 唯一索引用于复合 FK。
+
+Tasks 增加可空 parent_task_id 与同组织/项目自关联 FK，删除/更新 Restrict，旧行 null；应用在项目锁下约束单层/100 子项及创建父状态。关系创建后只读，父子状态、需求/迭代和负责人独立；汇总是只读派生值，不新增工时/估算冗余列。删除有子项的父任务先返回业务冲突，再沿原删除限制处理。
+
+两份历史保留迁移为 20261031000100_project_labels、20261031000200_subtasks；仅专用测试库已应用，其他目标环境仍须迁移。流式与速度复用既有 AI 请求、关闭快照，不新增表。当前源码 44 个模型、12 个迁移目录，范围/证据见 [变更](changes/v11-remaining-development.md)。

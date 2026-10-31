@@ -46,10 +46,12 @@ export function CreateTaskDialog({
   tenantId,
   projectId,
   onCreated,
+  parent,
 }: {
   tenantId: string;
   projectId: string;
   onCreated: (task: TaskDetail) => void;
+  parent?: TaskDetail;
 }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -61,8 +63,8 @@ export function CreateTaskDialog({
       descriptionMd: '',
       priority: 'P2',
       assigneeId: '',
-      requirementId: '',
-      iterationId: '',
+      requirementId: parent?.requirementId ?? '',
+      iterationId: parent?.iterationId ?? '',
       estimateHours: '',
       dueDate: '',
     },
@@ -79,7 +81,9 @@ export function CreateTaskDialog({
   const mutation = useMutation({
     mutationFn: (values: TaskFormValues) => {
       const key = (idempotency.current ??= crypto.randomUUID());
-      return createTask(tenantId, projectId, values, key);
+      return parent
+        ? createTask(tenantId, projectId, values, key, parent.id)
+        : createTask(tenantId, projectId, values, key);
     },
   });
   function changeOpen(next: boolean): void {
@@ -97,7 +101,12 @@ export function CreateTaskDialog({
       const task = await mutation.mutateAsync(values);
       idempotency.current = null;
       setOpen(false);
-      await queryClient.invalidateQueries({ queryKey: taskScope(tenantId, projectId) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: taskScope(tenantId, projectId) }),
+        queryClient.invalidateQueries({
+          queryKey: ['tenant', tenantId, 'project', projectId, 'task-children'],
+        }),
+      ]);
       onCreated(task);
     } catch (error) {
       if (error instanceof ApiError && error.code !== clientErrorCodes.NETWORK_ERROR)
@@ -114,13 +123,13 @@ export function CreateTaskDialog({
         render={
           <Button type="button">
             <Plus data-icon="inline-start" />
-            新建任务
+            {parent ? '新建子任务' : '新建任务'}
           </Button>
         }
       />
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>新建任务</DialogTitle>
+          <DialogTitle>{parent ? '新建子任务' : '新建任务'}</DialogTitle>
           <DialogDescription>
             任务初始为待办；关联需求时迭代自动取需求当前迭代，也可不关联需求单独排入迭代。
           </DialogDescription>

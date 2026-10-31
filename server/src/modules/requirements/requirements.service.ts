@@ -1,3 +1,4 @@
+import { replaceLabels } from '../labels/label-links.js';
 import { inlineAttachmentIds } from '../attachments/markdown-references.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
@@ -20,6 +21,7 @@ import { qualifiedAssignee, openIteration, scopeEvent } from '../work-items/work
 import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 import * as dto from './dto/requirements.dto.js';
 const summarySelect = {
+  labelLinks: { select: { label: { select: { id: true, name: true, color: true } } } },
   id: true,
   code: true,
   projectId: true,
@@ -43,6 +45,7 @@ type Summary = Prisma.RequirementsGetPayload<{ select: typeof summarySelect }>;
 type Detail = Prisma.RequirementsGetPayload<{ select: typeof detailSelect }>;
 function summary(row: Summary) {
   return dto.requirementSummary.parse({
+    labels: row.labelLinks.map((link) => link.label),
     id: row.id,
     code: row.code,
     projectId: row.projectId,
@@ -98,6 +101,7 @@ export class RequirementsService {
         tenantId,
         projectId,
         resource: 'requirements',
+        labelId: query.labelId ?? null,
         code: query.code ?? null,
         sort: 'updatedAt_desc_id_desc',
         status: query.status ?? null,
@@ -112,6 +116,7 @@ export class RequirementsService {
         tenantId,
         projectId,
         ...(query.code ? { code: query.code } : {}),
+        ...(query.labelId ? { labelLinks: { some: { labelId: query.labelId } } } : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.priority ? { priority: query.priority } : {}),
         ...(query.unassigned
@@ -284,6 +289,10 @@ export class RequirementsService {
             objectType: 'requirement',
             objectId: row.id,
           });
+          if (body.labelIds?.length) {
+            await replaceLabels(tx, tenantId, projectId, row.id, 'requirement', body.labelIds);
+            return this.responseInTransaction(tx, actor, tenantId, projectId, row.id);
+          }
           return detail(row);
         },
       );
@@ -307,6 +316,8 @@ export class RequirementsService {
       if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (old.version !== body.version)
         throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+      if (body.labelIds !== undefined)
+        await replaceLabels(tx, tenantId, projectId, id, 'requirement', body.labelIds);
       const row = await tx.requirements.update({
         where: { id, version: body.version },
         data: {

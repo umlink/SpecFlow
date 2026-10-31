@@ -1,3 +1,4 @@
+import { ProjectLabelsPanel } from '@/features/labels';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -363,6 +364,11 @@ export function ProjectSettingsPage() {
           leaderId={project.leader.id}
           leaderName={project.leader.displayName}
           version={project.version}
+        />
+        <ProjectLabelsPanel
+          key={`${tenantId}:${projectId}`}
+          tenantId={tenantId}
+          projectId={projectId}
         />
         <LifecycleCard tenantId={tenantId} project={project} />
       </div>

@@ -87,10 +87,11 @@ describe('task declaration HTTP and OpenAPI contract', () => {
     await app?.close();
   });
 
-  it('preserves the nine operation IDs, success schemas/statuses, auth and canonical idempotency header', () => {
+  it('preserves task operation IDs, success schemas/statuses, auth and canonical idempotency header', () => {
     const document = createOpenApiDocument(app);
     const expected: Record<string, number> = {
       listTasks: 200,
+      listChildTasks: 200,
       getTask: 200,
       createTask: 201,
       updateTask: 200,

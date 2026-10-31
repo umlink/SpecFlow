@@ -179,6 +179,27 @@ export class AiService {
       return this.view(tx, await this.expire(tx, row));
     });
   }
+  async cancel(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    requestId: string,
+    feature: AiFeature,
+  ) {
+    await this.settings.transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      const row = await tx.aiRequests.findFirst({
+        where: { id: requestId, tenantId, projectId, userId: actor.userId, feature },
+      });
+      if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      await tx.aiRequests.updateMany({
+        where: { id: row.id, status: 'processing' },
+        data: { status: 'invalid', errorCode: 'AI_CANCELLED', finishedAt: new Date() },
+      });
+    });
+    this.abortRequest(requestId);
+    return this.request(actor, tenantId, projectId, { id: requestId, feature });
+  }
   private async quota(
     tx: Prisma.TransactionClient,
     tenantId: string,

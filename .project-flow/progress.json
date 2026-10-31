@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "mode": "autonomous",
-  "modeReason": "2026-10-30 用户授权下一步开发，并追加需求任务拆分过程流式展示；个人需求分析与任务拆解切片均已实现。",
+  "modeReason": "2026-10-31 user authorized the remaining v1.1 plan and confirmed one-level independent subtasks; implementation and scoped verification completed.",
   "phase": "verify",
   "status": "in_progress",
   "revisions": {
@@ -1015,8 +1015,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "任务9接口声明精简和共享Problem契约已验证；其他Controller可逐模块按同方案迁移。V11-15周报/风险流式、编码助手真实对话、HTTPS/目标环境及容量验收继续单列。",
-  "updatedAt": "2026-10-31T00:07:10.239527Z",
+  "nextAction": "V11-02/06/13/15 development complete. Continue separately with real host/model/private-storage/HTTPS and target migration, production MySQL8.4, multi-replica, recovery and capacity acceptance. Task board, Excel filter propagation and AI template preview remain explicitly deferred. Commit/push only when requested.",
+  "updatedAt": "2026-10-31T00:48:59.312933+00:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1159,14 +1159,14 @@
     "evidenceHistorical": true
   },
   "backendImplementation": {
-    "operations": 153,
+    "operations": 165,
     "scope": "Current generated contracts include requirement resources, personal analysis and comprehensive breakdown; source counts do not prove migrations applied or production readiness.",
     "status": "interfaces_implemented_with_acceptance_limits",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
     "productionMysql84Verified": false,
-    "paths": 122,
+    "paths": 132,
     "allPerformanceTargetsMet": false,
     "delivery": "changes/backend-delivery.md",
     "historicalBaseline": {
@@ -1189,8 +1189,8 @@
       "validation": "evidence/backend-final-validation.json",
       "scope": "Original backend delivery evidence; not a current full-suite run."
     },
-    "prismaModels": 41,
-    "schemaMigrationDirectories": 10,
+    "prismaModels": 44,
+    "schemaMigrationDirectories": 12,
     "currentValidationSources": [
       "changes/delivery-status-sync.md",
       "changes/requirement-resources-ai-analysis.md",
@@ -1202,7 +1202,8 @@
       "changes/ai-streaming.md",
       "evidence/ai-streaming-validation.json",
       "changes/task-controller-simplification.md",
-      "evidence/task-controller-simplification-validation.json"
+      "evidence/task-controller-simplification-validation.json",
+      "evidence/v11-remaining-validation.json"
     ],
     "realQiniuVerifiedScope": "Full backend acceptance pending; generic attachment upload/display has real Qiniu evidence in markdown-editor-upgrade.md and attachment-media-preview.md, new requirement resources remain separate."
   },
@@ -1245,7 +1246,12 @@
       "developer-client-setup-and-unified-skill",
       "requirement-acceptance-criteria",
       "personal-requirement-analysis-streaming",
-      "requirement-breakdown-streaming"
+      "requirement-breakdown-streaming",
+      "project-labels",
+      "one-level-independent-subtasks",
+      "iteration-velocity",
+      "weekly-report-streaming",
+      "risk-advice-streaming"
     ],
     "routeEntry": "../web/src/app/router.tsx",
     "validation": "changes/delivery-status-sync.md",
@@ -1256,8 +1262,7 @@
       "top notification recent-items popover deferred under current sidebar-only layout",
       "scope-specific real model/private storage/HTTPS preview evidence",
       "cross-browser, production load and deployment acceptance",
-      "V11-16 real host conversation / App UI / target deployment acceptance",
-      "V11-15 streaming for weekly reports and risk advice"
+      "V11-16 real host conversation / App UI / target deployment acceptance"
     ],
     "initialBrowserValidation": {
       "mockBrowserTestsPassed": 7,
@@ -1445,13 +1450,29 @@
     "reviewedAt": "2026-10-30T09:54:21.172Z",
     "reviewScope": "Source and document alignment only; no new runtime acceptance",
     "latestIncrement": {
+      "source": "changes/v11-remaining-development.md",
+      "evidence": "evidence/v11-remaining-validation.json",
+      "baseCommit": "b8fe793a6c562f9ecf3053f4a58c039986840db3",
+      "workingTreeUncommitted": true,
+      "reviewedAt": "2026-10-31T00:48:59.312933+00:00",
+      "scope": [
+        "V11-15 weekly report streaming",
+        "V11-15 risk advice streaming",
+        "V11-02 project labels",
+        "V11-13 iteration velocity",
+        "V11-06 one-level independent subtasks"
+      ],
+      "developmentComplete": true,
+      "productionAcceptanceComplete": false
+    },
+    "latestRegression": "evidence/v11-remaining-validation.json",
+    "previousIncrement": {
       "source": "changes/controller-declarations-rollout.md",
       "baseCommit": "b8f8274",
       "workingTreeUncommitted": true,
       "reviewedAt": "2026-10-31T00:07:10.239527Z",
       "scope": "All Controller rollout with five prior failures repaired in four tests; 56 related MySQL tests passed; full earlier run kept as history, no deployment"
-    },
-    "latestRegression": "evidence/web-regression-validation.json"
+    }
   },
   "roadmapProgress": {
     "V11-14": {
@@ -1477,18 +1498,47 @@
       "productionMigrationApplied": false
     },
     "V11-15": {
-      "status": "partially_implemented",
-      "source": "changes/ai-streaming.md",
-      "evidence": "evidence/ai-streaming-validation.json",
-      "personalAnalysisDevelopmentComplete": true,
-      "remainingFeatures": [
-        "weekly_report",
-        "risk_advice"
-      ],
+      "historicalSnapshot": {
+        "status": "partially_implemented",
+        "source": "changes/ai-streaming.md",
+        "evidence": "evidence/ai-streaming-validation.json",
+        "personalAnalysisDevelopmentComplete": true,
+        "remainingFeatures": [
+          "weekly_report",
+          "risk_advice"
+        ],
+        "realModelVerified": false,
+        "productionProxyVerified": false,
+        "multipleReplicasVerified": false,
+        "breakdownDevelopmentComplete": true
+      },
+      "status": "implemented_with_local_verification",
+      "developmentComplete": true,
+      "source": "changes/v11-remaining-development.md",
+      "evidence": "evidence/v11-remaining-validation.json",
+      "remainingFeatures": [],
       "realModelVerified": false,
       "productionProxyVerified": false,
-      "multipleReplicasVerified": false,
-      "breakdownDevelopmentComplete": true
+      "multipleReplicasVerified": false
+    },
+    "V11-02": {
+      "status": "implemented_with_local_verification",
+      "developmentComplete": true,
+      "source": "changes/v11-remaining-development.md",
+      "evidence": "evidence/v11-remaining-validation.json"
+    },
+    "V11-06": {
+      "status": "implemented_with_local_verification",
+      "developmentComplete": true,
+      "source": "changes/v11-remaining-development.md",
+      "evidence": "evidence/v11-remaining-validation.json",
+      "confirmedScope": "one level; parent/child states independent; derived progress/hours only"
+    },
+    "V11-13": {
+      "status": "implemented_with_local_verification",
+      "developmentComplete": true,
+      "source": "changes/v11-remaining-development.md",
+      "evidence": "evidence/v11-remaining-validation.json"
     }
   },
   "documentationAlignment": {
@@ -1735,13 +1785,17 @@
     "databaseVerified": false
   },
   "aiStreaming": {
-    "status": "analysis_and_breakdown_slices_implemented",
+    "status": "four_features_implemented_with_local_verification",
     "phase": "verify",
     "source": "changes/ai-streaming.md",
-    "evidence": "evidence/ai-streaming-validation.json",
     "baseCommit": "1f9df10",
-    "checkedAt": "2026-10-30T15:35:21.178221Z",
-    "checks": {
+    "checkedAt": "2026-10-31T00:48:59.312933+00:00",
+    "remainingFeatures": [],
+    "realModelVerified": false,
+    "productionProxyVerified": false,
+    "multipleReplicasVerified": false,
+    "migrationRequired": false,
+    "historicalChecks": {
       "serverUnit": {
         "files": 16,
         "passed": 65
@@ -1783,14 +1837,89 @@
       "openapiSnapshotsEqual": true,
       "independentRunsNotSummed": true
     },
-    "remainingFeatures": [
-      "weekly_report",
-      "risk_advice"
-    ],
-    "realModelVerified": false,
-    "productionProxyVerified": false,
-    "multipleReplicasVerified": false,
-    "migrationRequired": false
+    "historicalEvidence": "evidence/ai-streaming-validation.json",
+    "evidence": "evidence/v11-remaining-validation.json",
+    "latestIncrement": {
+      "source": "changes/v11-remaining-development.md",
+      "checks": {
+        "serverUnit": {
+          "files": 17,
+          "passed": 68,
+          "failed": 0
+        },
+        "serverHttpE2e": {
+          "files": 5,
+          "passed": 51,
+          "failed": 0,
+          "declarationSuitesUseBusinessStubs": true
+        },
+        "mysqlRelatedRegression": {
+          "files": 6,
+          "passed": 52,
+          "failed": 0,
+          "database": "dedicated krflow_test",
+          "realAuthHttpTransactions": true,
+          "externalModelProvider": "stub",
+          "durationSeconds": 241.15
+        },
+        "mysqlFinalProjectFeatures": {
+          "files": 1,
+          "passed": 9,
+          "failed": 0,
+          "durationSeconds": 35.47,
+          "scope": "Complete project features file after inheritance idempotency and parent-delete/create race tests; overlaps related regression"
+        },
+        "webUnit": {
+          "files": 43,
+          "passed": 204,
+          "failed": 0,
+          "newTests": 11
+        },
+        "browserRelated": {
+          "passed": 9,
+          "failed": 0,
+          "viewports": [
+            1440,
+            1280,
+            1024
+          ],
+          "transport": "real local HTTP chunked SSE",
+          "businessData": "Mock",
+          "scope": "Existing analysis/breakdown and new report/risk, labels, child tasks, velocity"
+        },
+        "browserFinalUi": {
+          "passed": 6,
+          "failed": 0,
+          "viewports": [
+            1440,
+            1280,
+            1024
+          ],
+          "scope": "New feature file independently rerun after chart/loading-state changes; same Mock and local SSE boundary"
+        },
+        "serverLint": true,
+        "serverTypecheck": true,
+        "serverFormat": true,
+        "serverBuild": true,
+        "webLint": true,
+        "webTypecheck": true,
+        "webFormat": true,
+        "webBuild": true,
+        "openapiExport": true,
+        "webApiGenerate": true,
+        "webApiCheck": true,
+        "independentRunsNotSummed": true,
+        "openapiSnapshotsEqual": true,
+        "documentation": {
+          "markdownFiles": 13,
+          "localLinksChecked": 206,
+          "sourceFingerprintsVerified": 69,
+          "problems": 0
+        },
+        "diffCheck": true
+      },
+      "scope": "Weekly report and risk advice streaming completed; existing personal analysis and breakdown regression retained"
+    }
   },
   "controllerSimplification": {
     "status": "task_pilot_implemented",
@@ -2005,5 +2134,90 @@
       "fullIntegrationSuiteRerun": false,
       "historicalFullRunPreserved": true
     }
+  },
+  "v11RemainingDevelopment": {
+    "status": "implemented_with_local_verification",
+    "developmentComplete": true,
+    "source": "changes/v11-remaining-development.md",
+    "evidence": "evidence/v11-remaining-validation.json",
+    "checks": {
+      "serverUnit": {
+        "files": 17,
+        "passed": 68,
+        "failed": 0
+      },
+      "serverHttpE2e": {
+        "files": 5,
+        "passed": 51,
+        "failed": 0,
+        "declarationSuitesUseBusinessStubs": true
+      },
+      "mysqlRelatedRegression": {
+        "files": 6,
+        "passed": 52,
+        "failed": 0,
+        "database": "dedicated krflow_test",
+        "realAuthHttpTransactions": true,
+        "externalModelProvider": "stub",
+        "durationSeconds": 241.15
+      },
+      "mysqlFinalProjectFeatures": {
+        "files": 1,
+        "passed": 9,
+        "failed": 0,
+        "durationSeconds": 35.47,
+        "scope": "Complete project features file after inheritance idempotency and parent-delete/create race tests; overlaps related regression"
+      },
+      "webUnit": {
+        "files": 43,
+        "passed": 204,
+        "failed": 0,
+        "newTests": 11
+      },
+      "browserRelated": {
+        "passed": 9,
+        "failed": 0,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ],
+        "transport": "real local HTTP chunked SSE",
+        "businessData": "Mock",
+        "scope": "Existing analysis/breakdown and new report/risk, labels, child tasks, velocity"
+      },
+      "browserFinalUi": {
+        "passed": 6,
+        "failed": 0,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ],
+        "scope": "New feature file independently rerun after chart/loading-state changes; same Mock and local SSE boundary"
+      },
+      "serverLint": true,
+      "serverTypecheck": true,
+      "serverFormat": true,
+      "serverBuild": true,
+      "webLint": true,
+      "webTypecheck": true,
+      "webFormat": true,
+      "webBuild": true,
+      "openapiExport": true,
+      "webApiGenerate": true,
+      "webApiCheck": true,
+      "independentRunsNotSummed": true,
+      "openapiSnapshotsEqual": true,
+      "documentation": {
+        "markdownFiles": 13,
+        "localLinksChecked": 206,
+        "sourceFingerprintsVerified": 69,
+        "problems": 0
+      },
+      "diffCheck": true
+    },
+    "productionAcceptanceComplete": false,
+    "commitPushAuthorized": false
   }
 }

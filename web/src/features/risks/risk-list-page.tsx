@@ -126,6 +126,7 @@ function RiskRow({
         {item.dueDate ? dateLabel(item.dueDate) : '—'}
       </span>
       <RiskAdviceButton
+        key={`${tenantId}:${projectId}:${item.type}:${item.subject.id}`}
         tenantId={tenantId}
         projectId={projectId}
         riskType={item.type}

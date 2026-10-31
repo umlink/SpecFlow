@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -24,6 +24,9 @@ import { iterationStatusLabels } from './format';
 import type { IterationFilters } from './api';
 import type { IterationOption } from './schemas';
 
+const VelocityChart = lazy(() =>
+  import('./velocity-chart').then((module) => ({ default: module.VelocityChart })),
+);
 const ROW_HEIGHT = 52;
 const columns = 'grid grid-cols-[92px_minmax(0,1fr)_88px_180px_180px_88px_88px] items-center gap-3';
 const iterationStatuses = ['planned', 'active', 'completed'] as const;
@@ -251,6 +254,9 @@ export function IterationListPage() {
           }
         />
       )}
+      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+        <VelocityChart tenantId={tenantId} projectId={projectId} />
+      </Suspense>
     </div>
   );
 }

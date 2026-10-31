@@ -6,11 +6,11 @@
 
 ## 1. 通用数据与失败语义
 
-全部153个REST接口已沿任务试点统一响应声明（本轮推广144个）；operationId、路径、成功状态/对象、额外202、Cookie/CSRF与业务规则不变。普通JSON/204采用ApiEndpoint；SSE、Excel、附件、HTML用不启用JSON序列化的ApiRawEndpoint；MCP保留原生入口。路径使用原生Param schema，保留各入口原UUID版本及大小写/Nil/Max范围、已有feature/key约束和ParseIntPipe序号语义，不一律收紧为v7。由ParseUUIDPipe迁移的非法UUID仍HTTP400、业务码统一FIELD_VALIDATION(1005)，替代HTTP_ERROR(1018)并提供字段错误；原schema入口错误码不变。41个幂等操作只保留一个小写idempotency-key文档参数（HTTP头仍大小写不敏感），范围与现有1～64位可见非空白ASCII一致。公共错误仍通过同一problemSchema导出Problem组件，实际错误外壳/状态/Retry-After不变。当前122 paths/153 operations，特殊协议、兼容边界及逐操作比较见[全量改造](changes/controller-declarations-rollout.md)，原[试点记录](changes/task-controller-simplification.md)保留。
+之前的153个REST接口已沿任务试点统一响应声明（本轮推广144个）；operationId、路径、成功状态/对象、额外202、Cookie/CSRF与业务规则不变。普通JSON/204采用ApiEndpoint；SSE、Excel、附件、HTML用不启用JSON序列化的ApiRawEndpoint；MCP保留原生入口。路径使用原生Param schema，保留各入口原UUID版本及大小写/Nil/Max范围、已有feature/key约束和ParseIntPipe序号语义，不一律收紧为v7。由ParseUUIDPipe迁移的非法UUID仍HTTP400、业务码统一FIELD_VALIDATION(1005)，替代HTTP_ERROR(1018)并提供字段错误；原schema入口错误码不变。41个幂等操作只保留一个小写idempotency-key文档参数（HTTP头仍大小写不敏感），范围与现有1～64位可见非空白ASCII一致。公共错误仍通过同一problemSchema导出Problem组件，实际错误外壳/状态/Retry-After不变。当时为122 paths/153 operations，特殊协议、兼容边界及逐操作比较见[全量改造](changes/controller-declarations-rollout.md)，原[试点记录](changes/task-controller-simplification.md)保留。
 
 同轮按用户要求增加 `POST P/requirements/{requirementId}/breakdown-requests/stream`、`GET .../breakdown-requests/by-key/{key}` 和 `POST .../breakdown-requests/{requestId}/cancel`。流式事件与分析相同，preview载荷为结构化只读progress（覆盖说明、问题、草稿标题/描述）；最终completed复用原Breakdown响应。原普通生成/确认接口不变。按键读取与取消绑定本人、组织、项目及源需求；成功临时结果只回查状态，不持久化或重建草稿。未完成/失效/取消的预览不能提交创建任务。
 
-V11-15 增加 `POST P/requirements/{requirementId}/analysis-conversations/{cid}/messages/stream`，复用分析请求体、JWT 和 Idempotency-Key。成功为 SSE，不套 JSON 外壳；每帧 data 的 Zod schema 直接导出到 `text/event-stream`，该 schema 描述单帧内容。开启流前的错误仍为原 JSON 外壳及真实 HTTP 状态，流内错误用 error 事件（数字业务码、status、可空 AI requestId）表示。started/preview/reset/completed/error 及断流回查规则见[变更](changes/ai-streaming.md)。当前静态 REST 为122 paths/153 operations；MCP仍独立计数。
+V11-15 增加 `POST P/requirements/{requirementId}/analysis-conversations/{cid}/messages/stream`，复用分析请求体、JWT 和 Idempotency-Key。成功为 SSE，不套 JSON 外壳；每帧 data 的 Zod schema 直接导出到 `text/event-stream`，该 schema 描述单帧内容。开启流前的错误仍为原 JSON 外壳及真实 HTTP 状态，流内错误用 error 事件（数字业务码、status、可空 AI requestId）表示。started/preview/reset/completed/error 及断流回查规则见[变更](changes/ai-streaming.md)。该阶段静态 REST 为122 paths/153 operations；MCP仍独立计数。
 
 需求、任务、迭代的响应增加只读 `code`（最长32字符，`<项目key>-<R/T/I>-<流水号>`）；对应项目列表 GET 支持可选 `code` 精确筛选。工作台各事项及组织搜索结果返回 code；评论搜索结果的 code 表示所属需求/任务编码。组织搜索 `q` 为完整需求/任务编码时使用唯一索引精确匹配，`mode=code`；全文与字面搜索仍返回 `fulltext/like`，迭代不加入组织搜索。创建/编辑 Body 不接受 code，仍以原 UUID 路径定位并重验访问权限。详见 [业务编码变更](changes/business-codes.md)。
 
@@ -242,3 +242,23 @@ V11-16收尾补齐 `get_requirement_context` 的 `taskLimit`（1～100、默认2
 ## V11-07 验收标准字段增量（2026-10-30）
 
 POST/PATCH P/requirements及完整Requirement响应增加acceptanceCriteriaMd；创建/更新可选，字符串或null，单份100KiB UTF-8。PATCH省略保持原值、null清空，共用version/实时写授权；列表摘要仍不携带正文。旧创建幂等结果缺少字段时按null读取，输入未提供新字段时保持旧摘要形状。AI的requirement变量增加独立验收标准，MCP完整需求/任务上下文沿同一响应返回；标准更新后旧源版本拒绝。路径/operationId不变，仍118 paths/149 operations。契约由Zod导出并同步两端快照/前端类型，见[字段交付](changes/requirement-acceptance-criteria.md)。
+
+## 2026-10-31 v1.1 接口增量
+
+本节覆盖前文流式切片时期的静态数量：当前 Controller/Zod 导出 **132 paths / 165 operations**，两端快照与前端生成类型同源；历史接口盘点不代表本轮证据。新增仍使用 ApiEndpoint/ApiRawEndpoint、原全局身份及错误规则。
+
+| 路径 | 操作与约束 |
+| --- | --- |
+| `P/labels` | GET 项目成员读取（items/total/canManage）；POST 有内容访问权的管理者创建，Idempotency-Key，201。 |
+| `P/labels/{id}` | PATCH 名称/颜色与 version；DELETE query.version，204；归档禁止写，删除只解绑。 |
+| `P/tasks/{id}/children` | GET 子项及完成/取消/估算/实际/取消工时/父直接工时汇总，最多 100；父子关系不授权跨项目读取。 |
+| `P/iterations/velocity` | GET unit=tasks、basis=latest_close_snapshot_per_iteration、items（迭代 ID/code/name、closeSeq、closedAt、completedCount），最近 12 个迭代最新关闭快照。 |
+| `P/weekly-report-requests/stream` | POST 原生成 Body、Idempotency-Key，200 SSE。 |
+| `P/weekly-report-requests/{requestId}/cancel` | POST 本人周报请求取消，200 当前状态；成功保存后取消不撤销报告。 |
+| `P/risk-advice-requests/stream` | POST 原建议 Body、Idempotency-Key，200 SSE。 |
+| `P/risk-advice-requests/by-key/{key}`、`.../{requestId}` | GET 本人建议请求状态；成功临时正文不持久化，resultUnavailable。 |
+| `P/risk-advice-requests/{requestId}/cancel` | POST 本人建议请求取消，200 当前状态。 |
+
+周报原按键/ID 回查及两类普通 JSON 生成保留。SSE 帧为 started、reset、preview（结构化临时 progress）、completed（原生成结果）、error（数字 code/status/可空 AI requestId）；最终严格校验、权限复验及取消/提交竞态沿原规则。
+
+需求/任务 create/patch 可传 labelIds（最多20、不重复、同项目），GET 列表可传 labelId 并绑定游标。响应 labels 为 `{id,name,color}[]`，兼容旧幂等缓存缺少新字段。任务 create 新增可选 parentTaskId（同项目根任务），响应为可空只读字段；PATCH 不接受改父关系。省略子项归属代表继承，显式 null 代表不关联，复用原任务创建/状态/版本规则。完整行为、迁移前提与验证见 [变更](changes/v11-remaining-development.md)。

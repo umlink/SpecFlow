@@ -1,3 +1,4 @@
+import { childTasksSchema } from './schemas';
 import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
 import { taskDetailSchema, taskHistorySchema, taskListSchema } from './schemas';
@@ -10,6 +11,7 @@ const idempotencyHeaders = (key: string) => ({
 const taskPath = '/api/tenants/{tenantId}/projects/{projectId}/tasks' as const;
 type ListQuery = NonNullable<NonNullable<operations['listTasks']['parameters']>['query']>;
 export type TaskFilters = {
+  labelId?: string;
   status?: TaskStatus;
   priority?: TaskPriority;
   assigneeId?: string;
@@ -22,6 +24,7 @@ export type TaskFilters = {
 function listQuery(filters: TaskFilters, cursor: string | null, limit: number): ListQuery {
   return {
     limit,
+    ...(filters.labelId ? { labelId: filters.labelId } : {}),
     ...(cursor ? { cursor } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
@@ -89,12 +92,13 @@ export function createTask(
   projectId: string,
   values: TaskFormValues,
   idempotencyKey: string,
+  parentTaskId?: string,
 ): Promise<TaskDetail> {
   return idempotentWriteApi(
     () =>
       apiClient.POST(taskPath, {
         params: { path: { tenantId, projectId }, header: idempotencyHeaders(idempotencyKey) },
-        body: createBody(values),
+        body: { ...createBody(values), ...(parentTaskId ? { parentTaskId } : {}) },
       }),
     taskDetailSchema,
   );
@@ -121,6 +125,7 @@ export async function updateTaskFields(
   projectId: string,
   taskId: string,
   fields: {
+    labelIds?: string[];
     priority?: TaskPriority;
     assigneeId?: string | null;
     iterationId?: string | null;
@@ -133,6 +138,7 @@ export async function updateTaskFields(
     params: { path: { tenantId, projectId, id: taskId } },
     body: {
       version,
+      ...(fields.labelIds !== undefined ? { labelIds: fields.labelIds } : {}),
       ...(fields.priority ? { priority: fields.priority } : {}),
       ...(fields.assigneeId !== undefined ? { assigneeId: fields.assigneeId } : {}),
       ...(fields.iterationId !== undefined ? { iterationId: fields.iterationId } : {}),
@@ -267,5 +273,21 @@ export function listTaskHistory(
         signal,
       }),
     taskHistorySchema,
+  );
+}
+
+export function listChildTasks(
+  tenantId: string,
+  projectId: string,
+  id: string,
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}/children', {
+        params: { path: { tenantId, projectId, id } },
+        signal,
+      }),
+    childTasksSchema,
   );
 }

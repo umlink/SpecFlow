@@ -22,6 +22,11 @@ vi.mock('@tanstack/react-virtual', () => ({
   }),
 }));
 beforeEach(() => {
+  vi.mocked(api.getIterationVelocity).mockResolvedValue({
+    unit: 'tasks',
+    basis: 'latest_close_snapshot_per_iteration',
+    items: [],
+  });
   vi.mocked(api.listIterations)
     .mockReset()
     .mockResolvedValue({

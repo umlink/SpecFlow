@@ -1,4 +1,7 @@
-import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { Header } from '@nestjs/common';
+import type { SchemaObject } from '@nestjs/swagger';
+import { reportStreamEvent } from './dto/generation-stream.dto.js';
+import { ApiEndpoint, ApiRawEndpoint } from '../../common/decorators/api-endpoint.js';
 import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
 import { projectScopeParams, uuidV7PathSchema } from '../../common/dto/project-params.dto.js';
 import { Body, Controller, Get, Headers, Param, Post, Res } from '@nestjs/common';
@@ -69,5 +72,43 @@ export class AiWeeklyReportsController {
     { tenantId: tid, projectId: pid, requestId: id }: z.infer<typeof requestParams>,
   ) {
     return this.reports.request(actor, tid, pid, { id });
+  }
+  @Post('stream')
+  @Header('Cache-Control', 'private, no-store, no-transform')
+  @Header('X-Accel-Buffering', 'no')
+  @ApiIdempotencyHeader()
+  @ApiRawEndpoint({
+    operationId: 'streamWeeklyReport',
+    status: 200,
+    response: {
+      description: 'Temporary preview frames; only completed results are authoritative.',
+      content: {
+        'text/event-stream': {
+          schema: z.toJSONSchema(reportStreamEvent, { target: 'openapi-3.0' }) as SchemaObject,
+        },
+      },
+    },
+  })
+  stream(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
+    @Body({ schema: reportGenerateBody }) body: z.infer<typeof reportGenerateBody>,
+    @Headers('idempotency-key') key: string,
+  ) {
+    return this.reports.stream(actor, tenantId, projectId, body, key);
+  }
+  @Post(':requestId/cancel')
+  @ApiEndpoint({
+    operationId: 'cancelWeeklyReportRequest',
+    status: 200,
+    response: reportRequestSchema,
+  })
+  cancel(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: requestParams })
+    { tenantId, projectId, requestId }: z.infer<typeof requestParams>,
+  ) {
+    return this.reports.cancel(actor, tenantId, projectId, requestId);
   }
 }

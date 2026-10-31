@@ -150,6 +150,7 @@ export async function scopedFixture(storage?: StorageProvider) {
         await tx.timeEntryDailyTotals.deleteMany({ where });
         await tx.taskStatusHistory.deleteMany({ where });
         await tx.iterationScopeEvents.deleteMany({ where });
+        await tx.tasks.deleteMany({ where: { ...where, parentTaskId: { not: null } } });
         await tx.tasks.deleteMany({ where });
         await tx.requirementStatusHistory.deleteMany({ where });
         await tx.requirements.deleteMany({ where });

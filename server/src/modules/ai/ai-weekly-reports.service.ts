@@ -1,3 +1,7 @@
+import { aiStreamResponse } from './ai-stream-response.js';
+import { jsonPrefix } from './json-prefix.js';
+import type { AiGenerationStream } from './ai.service.js';
+import { reportStreamEvent, reportPreviewSchema } from './dto/generation-stream.dto.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { HttpException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -51,6 +55,7 @@ export class AiWeeklyReportsService {
     projectId: string,
     body: z.infer<typeof reportGenerateBody>,
     key: string,
+    stream?: AiGenerationStream,
   ) {
     if (typeof key !== 'string' || !/^[\x21-\x7e]{1,64}$/.test(key))
       throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
@@ -100,6 +105,7 @@ export class AiWeeklyReportsService {
       feature: 'weekly_report',
       projectId,
       key,
+      stream,
       params,
       variables: {
         project: JSON.stringify({
@@ -150,5 +156,27 @@ export class AiWeeklyReportsService {
     lookup: { id?: string; key?: string },
   ) {
     return this.ai.request(actor, tenantId, projectId, { ...lookup, feature: 'weekly_report' });
+  }
+  async stream(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    body: z.infer<typeof reportGenerateBody>,
+    key: string,
+  ) {
+    await this.db.$transaction((tx) =>
+      this.access.project(actor, tenantId, projectId, { tx, write: true }),
+    );
+    return aiStreamResponse(
+      reportStreamEvent,
+      (stream) => this.generate(actor, tenantId, projectId, body, key, stream),
+      (content) => {
+        const parsed = reportPreviewSchema.safeParse(jsonPrefix(content.slice(0, 60000)));
+        return parsed.success ? { type: 'preview', progress: parsed.data } : null;
+      },
+    );
+  }
+  cancel(actor: Actor, tenantId: string, projectId: string, requestId: string) {
+    return this.ai.cancel(actor, tenantId, projectId, requestId, 'weekly_report');
   }
 }

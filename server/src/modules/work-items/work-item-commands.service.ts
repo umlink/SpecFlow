@@ -594,6 +594,15 @@ export class WorkItemCommandsService {
                 commonErrorCodes.STATE_CONFLICT,
                 'Task has recorded time.',
               );
+            if (
+              type === 'task' &&
+              (await tx.tasks.count({ where: { tenantId, projectId, parentTaskId: id } }))
+            )
+              throw new BusinessError(
+                409,
+                commonErrorCodes.STATE_CONFLICT,
+                'Remove child tasks before deleting the parent.',
+              );
             await this.comments.removeForDocument(tx, actor, tenantId, projectId, type, id);
             await this.attachments.removeDocumentReferences(tx, actor, {
               tenantId,

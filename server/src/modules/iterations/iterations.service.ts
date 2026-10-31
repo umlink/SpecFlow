@@ -20,6 +20,10 @@ import type { Actor } from '../identity/actor.js';
 import { iterationResponseSchema, iterationListItemSchema } from './dto/iterations.dto.js';
 import type { IterationCreate, IterationPatch, iterationListQuery } from './dto/iterations.dto.js';
 type Tx = Prisma.TransactionClient;
+const snapshotCount = z
+  .union([z.number(), z.bigint()])
+  .transform(Number)
+  .pipe(z.number().int().nonnegative().max(4294967295));
 const emptySchema = z.strictObject({});
 
 @Injectable()
@@ -104,6 +108,39 @@ export class IterationsService {
       requirementCount,
       taskCount,
     });
+  }
+  async velocity(actor: Actor, tenantId: string, projectId: string) {
+    return runHeavyQuery(tenantId, () =>
+      this.db.$transaction(async (tx) => {
+        await this.access.project(actor, tenantId, projectId, { tx });
+        const rows = z
+          .array(
+            z.object({
+              iterationId: z.string(),
+              code: z.string(),
+              name: z.string(),
+              closeSeq: snapshotCount,
+              closedAt: z.date(),
+              completedCount: snapshotCount,
+            }),
+          )
+          .parse(
+            await tx.$queryRaw`
+        SELECT /*+ MAX_EXECUTION_TIME(2000) */ s.iteration_id AS iterationId,i.code,
+          COALESCE(JSON_UNQUOTE(JSON_EXTRACT(s.snapshot_json,'$.iteration.name')),i.name) AS name,
+          s.close_seq AS closeSeq,s.closed_at AS closedAt,s.completed_count AS completedCount
+        FROM iteration_close_snapshots s JOIN iterations i ON i.id=s.iteration_id AND i.tenant_id=s.tenant_id
+        WHERE s.tenant_id=${tenantId} AND i.project_id=${projectId}
+          AND NOT EXISTS (SELECT 1 FROM iteration_close_snapshots n WHERE n.iteration_id=s.iteration_id AND n.close_seq>s.close_seq)
+        ORDER BY s.closed_at DESC,s.id DESC LIMIT 12`,
+          );
+        return {
+          unit: 'tasks' as const,
+          basis: 'latest_close_snapshot_per_iteration' as const,
+          items: rows.reverse().map((row) => ({ ...row, closedAt: row.closedAt.toISOString() })),
+        };
+      }),
+    );
   }
   async list(
     actor: Actor,

@@ -1,3 +1,4 @@
+import { labelIds, labelSummary } from '../../labels/labels.dto.js';
 import { z } from 'zod';
 import {
   prioritySchema,
@@ -10,6 +11,7 @@ import { requirementStatus } from '../../work-items/work-item-status.js';
 import { businessCodeSchema } from '../../work-items/business-code.js';
 export { requirementStatus } from '../../work-items/work-item-status.js';
 export const requirementCreate = z.strictObject({
+  labelIds: labelIds.optional(),
   title: z.string().trim().min(1).max(200),
   descriptionMd: markdownSchema.nullable().optional(),
   acceptanceCriteriaMd: markdownSchema.nullable().optional(),
@@ -19,6 +21,7 @@ export const requirementCreate = z.strictObject({
   attachments: attachmentsSchema.default({ mountIds: [] }),
 });
 export const requirementPatch = z.strictObject({
+  labelIds: labelIds.optional(),
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
   descriptionMd: markdownSchema.nullable().optional(),
@@ -30,6 +33,7 @@ export const requirementPatch = z.strictObject({
 export const requirementQuery = z
   .strictObject({
     ...pageQuery,
+    labelId: z.uuidv7().optional(),
     code: businessCodeSchema.optional(),
     status: requirementStatus.optional(),
     priority: prioritySchema.optional(),
@@ -48,7 +52,11 @@ export const requirementQuery = z
     (value) => !(value.unplanned && value.iterationId) && !(value.unassigned && value.assigneeId),
     'Conflicting filters',
   );
-export const requirementSummary = z.strictObject({ ...commonResponse, status: requirementStatus });
+export const requirementSummary = z.strictObject({
+  ...commonResponse,
+  labels: z.array(labelSummary).optional(),
+  status: requirementStatus,
+});
 export const requirementResponse = requirementSummary.extend({
   descriptionMd: z.string().nullable(),
   acceptanceCriteriaMd: z.string().nullable().default(null),

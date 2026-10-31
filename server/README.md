@@ -65,4 +65,4 @@ OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前�
 
 需求验收标准字段已接入现有读写、AI及MCP链路，使用前目标数据库须应用新增迁移；实际验证见[交付记录](../.project-flow/changes/requirement-acceptance-criteria.md)。
 
-个人需求分析与需求任务拆解新增认证 POST SSE，沿用请求幂等、来源/权限重验、取消与用量记录，原 JSON 接口兼容；没有新增迁移。反向代理须允许逐块转发并将读取超时配置为高于140秒，不缓存/缓冲该路径。应用发送 `X-Accel-Buffering: no` 和15秒心跳，实际HTTPS代理仍须部署验收；周报和风险建议未接流式。见[本轮交付](../.project-flow/changes/ai-streaming.md)。
+个人需求分析、需求任务拆解、周报及风险建议均提供认证 POST SSE，沿用请求幂等、来源/权限重验、取消与用量记录，原 JSON 接口兼容。反向代理须允许逐块转发并将读取超时配置为高于140秒，不缓存/缓冲该路径。应用发送 `X-Accel-Buffering: no` 和15秒心跳，实际 HTTPS 代理仍须部署验收；见[流式交付](../.project-flow/changes/ai-streaming.md)。项目标签、单层子任务、最新关闭快照速度查询已接入；两份新迁移只应用 krflow_test，其他库运行新服务前需迁移，见[本轮交付](../.project-flow/changes/v11-remaining-development.md)。

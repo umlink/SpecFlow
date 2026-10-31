@@ -258,6 +258,7 @@ model AuthRateLimits {
 }
 
 model Projects {
+  labels                          ProjectLabels[]
   id                              String                 @id @db.Char(36)
   tenantId                        String                 @map("tenant_id") @db.Char(36)
   key                             String                 @db.VarChar(16)
@@ -292,6 +293,7 @@ model Projects {
   weeklyReportsByProjectId        WeeklyReports[]        @relation("weekly_reports_project_id")
   aiRequestsByProjectId           AiRequests[]           @relation("ai_requests_project_id")
 
+  @@unique([tenantId, id], map: "uk_project_scope_id")
   @@unique([tenantId, key], map: "uk_projects_tenant_key")
   @@index([tenantId, status], map: "idx_projects_tenant_status")
   @@index([leaderId], map: "idx_projects_leader")
@@ -348,6 +350,7 @@ model BusinessCodeCounters {
 }
 
 model Requirements {
+  labelLinks                              RequirementLabels[]
   resourceVersion                         Int                          @default(0) @map("resource_version") @db.UnsignedInt
   prdVersion                              Int                          @default(0) @map("prd_version") @db.UnsignedInt
   resources                               RequirementResources[]
@@ -376,6 +379,7 @@ model Requirements {
   requirementStatusHistoryByRequirementId RequirementStatusHistory[]   @relation("requirement_status_history_requirement_id")
   tasksByRequirementId                    Tasks[]                      @relation("tasks_requirement_id")
 
+  @@unique([tenantId, projectId, id], map: "uk_req_scope_id")
   @@unique([tenantId, code], map: "uq_requirements_tenant_code")
   @@index([tenantId, projectId, status], map: "idx_req_project_status")
   @@index([tenantId, projectId, iterationId], map: "idx_req_project_iteration")
@@ -403,6 +407,11 @@ model RequirementStatusHistory {
 }
 
 model Tasks {
+  parentTaskId String? @map("parent_task_id") @db.Char(36)
+  parentTask   Tasks?  @relation("task_children", fields: [tenantId, projectId, parentTaskId], references: [tenantId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+  children     Tasks[] @relation("task_children")
+
+  labelLinks            TaskLabels[]
   id                    String        @id @db.Char(36)
   code                  String        @db.VarChar(32)
   tenantId              String        @map("tenant_id") @db.Char(36)
@@ -430,7 +439,9 @@ model Tasks {
   createdByRelation     Users         @relation("tasks_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   timeEntriesByTaskId   TimeEntries[] @relation("time_entries_task_id")
 
+  @@unique([tenantId, projectId, id], map: "uk_task_scope_id")
   @@unique([tenantId, code], map: "uq_tasks_tenant_code")
+  @@index([tenantId, projectId, parentTaskId], map: "idx_tasks_parent")
   @@index([tenantId, projectId, status, estimateHours], map: "idx_tasks_project_status")
   @@index([tenantId, projectId, iterationId], map: "idx_tasks_project_iteration")
   @@index([tenantId, assigneeId, status], map: "idx_tasks_assignee_status")
@@ -1029,4 +1040,49 @@ model PersonalAccessTokens {
 
   @@index([tenantId, userId, createdAt, id], map: "idx_personal_access_tokens_owner")
   @@map("personal_access_tokens")
+}
+
+model ProjectLabels {
+  id           String              @id @db.Char(36)
+  tenantId     String              @map("tenant_id") @db.Char(36)
+  projectId    String              @map("project_id") @db.Char(36)
+  name         String              @db.VarChar(32)
+  color        String              @db.VarChar(20)
+  version      Int                 @default(0) @db.UnsignedInt
+  createdAt    DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  project      Projects            @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
+  requirements RequirementLabels[]
+  tasks        TaskLabels[]
+
+  @@unique([tenantId, projectId, name], map: "uk_label_project_name")
+  @@unique([tenantId, projectId, id], map: "uk_label_scope_id")
+  @@map("project_labels")
+}
+
+model RequirementLabels {
+  tenantId    String        @map("tenant_id") @db.Char(36)
+  projectId   String        @map("project_id") @db.Char(36)
+  itemId      String        @map("item_id") @db.Char(36)
+  labelId     String        @map("label_id") @db.Char(36)
+  requirement Requirements  @relation(fields: [tenantId, projectId, itemId], references: [tenantId, projectId, id], onDelete: Cascade, onUpdate: Restrict)
+  label       ProjectLabels @relation(fields: [tenantId, projectId, labelId], references: [tenantId, projectId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([itemId, labelId])
+  @@index([tenantId, projectId, itemId], map: "idx_req_labels_item")
+  @@index([tenantId, projectId, labelId], map: "idx_req_labels_label")
+  @@map("requirement_labels")
+}
+
+model TaskLabels {
+  tenantId  String        @map("tenant_id") @db.Char(36)
+  projectId String        @map("project_id") @db.Char(36)
+  itemId    String        @map("item_id") @db.Char(36)
+  labelId   String        @map("label_id") @db.Char(36)
+  task      Tasks         @relation(fields: [tenantId, projectId, itemId], references: [tenantId, projectId, id], onDelete: Cascade, onUpdate: Restrict)
+  label     ProjectLabels @relation(fields: [tenantId, projectId, labelId], references: [tenantId, projectId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([itemId, labelId])
+  @@index([tenantId, projectId, itemId], map: "idx_task_labels_item")
+  @@index([tenantId, projectId, labelId], map: "idx_task_labels_label")
+  @@map("task_labels")
 }

@@ -1,3 +1,7 @@
+import { aiStreamResponse } from './ai-stream-response.js';
+import { jsonPrefix } from './json-prefix.js';
+import type { AiGenerationStream } from './ai.service.js';
+import { riskAdviceStreamEvent, riskAdvicePreviewSchema } from './dto/generation-stream.dto.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { HttpException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -27,6 +31,7 @@ export class AiRiskAdviceService {
     projectId: string,
     body: z.infer<typeof riskAdviceBody>,
     key: string,
+    stream?: AiGenerationStream,
   ) {
     if (typeof key !== 'string' || !/^[\x21-\x7e]{1,64}$/.test(key))
       throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
@@ -153,6 +158,7 @@ export class AiRiskAdviceService {
       feature: 'risk_advice',
       projectId,
       key,
+      stream,
       params: { riskType: body.riskType, subjectId, dataAsOf: body.dataAsOf },
       variables: {
         risk: JSON.stringify(facts.risk.item),
@@ -192,5 +198,35 @@ export class AiRiskAdviceService {
       },
       result.status === 'failed' ? (code === 'AI_TIMEOUT' ? 504 : 502) : 409,
     );
+  }
+  async stream(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    body: z.infer<typeof riskAdviceBody>,
+    key: string,
+  ) {
+    await this.db.$transaction((tx) =>
+      this.access.project(actor, tenantId, projectId, { tx, write: true }),
+    );
+    return aiStreamResponse(
+      riskAdviceStreamEvent,
+      (stream) => this.generate(actor, tenantId, projectId, body, key, stream),
+      (content) => {
+        const parsed = riskAdvicePreviewSchema.safeParse(jsonPrefix(content.slice(0, 60000)));
+        return parsed.success ? { type: 'preview', progress: parsed.data } : null;
+      },
+    );
+  }
+  cancel(actor: Actor, tenantId: string, projectId: string, requestId: string) {
+    return this.ai.cancel(actor, tenantId, projectId, requestId, 'risk_advice');
+  }
+  request(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    lookup: { id?: string; key?: string },
+  ) {
+    return this.ai.request(actor, tenantId, projectId, { ...lookup, feature: 'risk_advice' });
   }
 }

@@ -121,3 +121,7 @@ V11-15 仅改变传输与展示方式，不增加模型私有推理输出。仍�
 ## V11-07 独立验收标准输入（2026-10-30）
 
 需求综合拆解与个人需求分析的requirement对象纳入acceptanceCriteriaMd，与descriptionMd分开注入；继续使用同一变量名，不新增自由数据源。正文按现有Markdown模型输入清洗，排除图片地址和原始HTML，并计入既有输入/上下文预算。拆解逐项对齐验收标准，缺失、矛盾和未验证项明确待确认，不将完成状态推断成验收通过；自定义模板也不能删除系统必需上下文与授权。标准参与上下文哈希与需求源版本，变更后旧草稿不能确认；不触发自动模型调用。模型桩与真实质量验证范围见[交付记录](changes/requirement-acceptance-criteria.md)。
+
+## 2026-10-31 周报与风险建议流式
+
+不改变原固定 JSON 协议和业务决策提示词。周报只投影 summary/progress/risks/nextSteps，风险只投影 riskExplanation/actions/schedulingBasis/questions 的已解码文字；限长临时预览不可保存或自动采纳。完整输出仍按原严格 schema、事实/来源/权限/配置校验，retry reset 清除旧预览。周报成功只保存一次，风险正文不持久化。四类流式共用既有请求生命周期，生产模型支持、代理和多副本验收独立；见 [变更](changes/v11-remaining-development.md)。

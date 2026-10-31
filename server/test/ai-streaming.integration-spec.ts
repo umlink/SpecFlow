@@ -1,3 +1,8 @@
+import {
+  reportStreamEvent,
+  riskAdviceStreamEvent,
+} from '../src/modules/ai/dto/generation-stream.dto.js';
+import { todayIn } from '../src/common/utils/calendar.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
@@ -83,6 +88,17 @@ beforeAll(async () => {
       model: 'fixture',
     },
   });
+  for (const feature of ['weekly_report', 'risk_advice'])
+    await f.db.aiFeatureConfigs.create({
+      data: {
+        id: newId(),
+        tenantId: f.tenantId,
+        feature,
+        enabled: true,
+        providerId: pid,
+        model: 'fixture',
+      },
+    });
   vi.spyOn(f.app.get(AiProvider), 'complete').mockImplementation((call, progress) => {
     modelCalls++;
     return handler(call, progress);
@@ -450,5 +466,135 @@ describe('real HTTP SSE and dedicated MySQL lifecycle (model stub)', () => {
     expect(frames.map((e) => e.type)).toEqual(['started', 'preview', 'reset', 'preview', 'error']);
     expect(attempts).toBe(2);
     expect(await assistant(s.conv.id)).toMatchObject({ status: 'failed', contentMd: '' });
+  });
+});
+
+describe('weekly report and risk streaming, real HTTP/MySQL', () => {
+  async function seedReportableTime() {
+    await f.db.timeEntries.create({
+      data: {
+        id: newId(),
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        userId: f.leader.userId,
+        workDate: new Date(todayIn('Asia/Shanghai')),
+        hours: '1.00',
+        createdBy: f.leader.userId,
+        updatedBy: f.leader.userId,
+      },
+    });
+  }
+  const narrative = {
+    summary: 'Summary',
+    progress: 'Progress',
+    risks: 'Risks',
+    nextSteps: 'Next steps',
+  };
+  const advice = {
+    riskExplanation: 'Risk',
+    priority: 'P2',
+    actions: ['Review scope'],
+    schedulingBasis: 'Check dates',
+    questions: [],
+  };
+  async function stream(path: string, body: object, key: string) {
+    return fetch(`${origin}/api/tenants/${f.tenantId}/projects/${f.projectId}${path}/stream`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        'idempotency-key': key,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+  it('previews reports before saving and replays one durable report after stream completion', async () => {
+    await seedReportableTime();
+    const key = newId(),
+      today = todayIn('Asia/Shanghai'),
+      body = { periodStart: today, periodEnd: today };
+    const before = await f.db.weeklyReports.count({ where: { tenantId: f.tenantId } });
+    const calls = modelCalls;
+    handler = async (_call, progress) => {
+      await progress?.('{"summary":"Live report');
+      expect(await f.db.weeklyReports.count({ where: { tenantId: f.tenantId } })).toBe(before);
+      return { ...answer, content: JSON.stringify(narrative) };
+    };
+    const response = await stream('/weekly-report-requests', body, key);
+    const frames = (await response.text())
+      .split('\n\n')
+      .filter((frame) => frame.startsWith('data: '))
+      .map((frame) => reportStreamEvent.parse(JSON.parse(frame.slice(6))));
+    expect(frames.map((frame) => frame.type)).toEqual(['started', 'preview', 'completed']);
+    expect(frames[1]).toMatchObject({ type: 'preview', progress: { summary: 'Live report' } });
+    expect(await f.db.weeklyReports.count({ where: { tenantId: f.tenantId } })).toBe(before + 1);
+    const replay = await f.request(f.leader, 'POST', '/weekly-report-requests', body, key);
+    expect(replay.statusCode).toBe(200);
+    expect(modelCalls - calls).toBe(1);
+    expect(
+      (await f.request(f.member, 'GET', `/weekly-report-requests/by-key/${key}`)).statusCode,
+    ).toBe(404);
+  });
+  it('cancels report generation without committing a partial report', async () => {
+    await seedReportableTime();
+    const key = newId(),
+      today = todayIn('Asia/Shanghai');
+    const before = await f.db.weeklyReports.count({ where: { tenantId: f.tenantId } });
+    handler = async (_call, progress) => {
+      await progress?.('{"summary":"Do not save');
+      const row = await f.db.aiRequests.findFirstOrThrow({
+        where: { tenantId: f.tenantId, requestKey: key },
+      });
+      expect(
+        (await f.request(f.member, 'POST', `/weekly-report-requests/${row.id}/cancel`)).statusCode,
+      ).toBe(404);
+      expect(
+        (await f.request(f.leader, 'POST', `/weekly-report-requests/${row.id}/cancel`)).statusCode,
+      ).toBe(200);
+      return { ...answer, content: JSON.stringify(narrative) };
+    };
+    const text = await (
+      await stream('/weekly-report-requests', { periodStart: today, periodEnd: today }, key)
+    ).text();
+    expect(text).toContain('"type":"error"');
+    expect(text).not.toContain('"type":"completed"');
+    expect(await f.db.weeklyReports.count({ where: { tenantId: f.tenantId } })).toBe(before);
+  });
+  it('streams temporary risk advice and keeps the final advice out of persistent request storage', async () => {
+    const id = newId();
+    await f.db.tasks.create({
+      data: {
+        id,
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        code: fixtureCode('T'),
+        title: 'Blocked task',
+        status: 'blocked',
+        blockedReason: 'Waiting',
+        priority: 'P2',
+        createdBy: f.leader.userId,
+      },
+    });
+    const key = newId(),
+      body = { riskType: 'blocked', subjectId: id, dataAsOf: new Date().toISOString() };
+    handler = async (_call, progress) => {
+      await progress?.('{"riskExplanation":"Live advice');
+      return { ...answer, content: JSON.stringify(advice) };
+    };
+    const frames = (await (await stream('/risk-advice-requests', body, key)).text())
+      .split('\n\n')
+      .filter((frame) => frame.startsWith('data: '))
+      .map((frame) => riskAdviceStreamEvent.parse(JSON.parse(frame.slice(6))));
+    expect(frames.map((frame) => frame.type)).toEqual(['started', 'preview', 'completed']);
+    expect(
+      (await f.request(f.member, 'GET', `/risk-advice-requests/by-key/${key}`)).statusCode,
+    ).toBe(404);
+    expect(
+      (await f.request(f.leader, 'GET', `/risk-advice-requests/by-key/${key}`)).json<unknown>(),
+    ).toMatchObject({ status: 'success', resultUnavailable: true });
+    expect(await f.db.tasks.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: 'blocked',
+      version: 0,
+    });
   });
 });

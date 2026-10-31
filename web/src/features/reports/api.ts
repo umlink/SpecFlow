@@ -1,3 +1,6 @@
+import { streamWriteApi, streamOperationError } from '@/lib/api/client';
+import { reportStreamSchema, reportRequestSchema as requestSchema } from './schemas';
+import type { z } from 'zod';
 import { apiClient, apiError, idempotentWriteApi, readApi } from '@/lib/api/client';
 import {
   reportDetailSchema,
@@ -54,12 +57,51 @@ export function getWeeklyReport(
   );
 }
 /** The request key makes retries safe: the server replays the original outcome. */
-export function generateWeeklyReport(
+export async function generateWeeklyReport(
   tenantId: string,
   projectId: string,
   range: ReportRange,
   idempotencyKey: string,
+  stream?: {
+    signal: AbortSignal;
+    onProgress: (
+      event: Exclude<z.infer<typeof reportStreamSchema>, { type: 'completed' } | { type: 'error' }>,
+    ) => void;
+  },
 ): Promise<ReportGenerateResult> {
+  if (stream) {
+    let result: ReportGenerateResult | undefined;
+    await streamWriteApi(
+      () =>
+        apiClient.POST(
+          '/api/tenants/{tenantId}/projects/{projectId}/weekly-report-requests/stream',
+          {
+            params: {
+              path: { tenantId, projectId },
+              header: { 'idempotency-key': idempotencyKey },
+            },
+            body: range,
+            signal: stream.signal,
+            parseAs: 'stream',
+          },
+        ),
+      reportStreamSchema,
+      stream.signal,
+      (event) => {
+        if (event.type === 'error')
+          throw streamOperationError(event.status, event.code, event.requestId);
+        if (event.type === 'completed') {
+          result = event.result;
+          return true;
+        }
+        stream.onProgress(event);
+        return false;
+      },
+    );
+    stream.signal.throwIfAborted();
+    if (!result) throw new Error('Generation interrupted; check the original request.');
+    return result;
+  }
   return idempotentWriteApi(
     () =>
       apiClient.POST(requestsPath, {
@@ -102,4 +144,30 @@ export async function deleteWeeklyReport(
     },
   );
   if (!result.response.ok) throw apiError(result.response.status, result.error);
+}
+
+export function getWeeklyReportRequestByKey(
+  tenantId: string,
+  projectId: string,
+  key: string,
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET(
+        '/api/tenants/{tenantId}/projects/{projectId}/weekly-report-requests/by-key/{key}',
+        { params: { path: { tenantId, projectId, key } }, signal },
+      ),
+    requestSchema,
+  );
+}
+export function cancelWeeklyReportRequest(tenantId: string, projectId: string, requestId: string) {
+  return idempotentWriteApi(
+    () =>
+      apiClient.POST(
+        '/api/tenants/{tenantId}/projects/{projectId}/weekly-report-requests/{requestId}/cancel',
+        { params: { path: { tenantId, projectId, requestId } } },
+      ),
+    requestSchema,
+  );
 }

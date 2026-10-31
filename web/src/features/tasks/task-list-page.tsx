@@ -1,3 +1,4 @@
+import { LabelFilter, LabelBadges } from '@/features/labels';
 import { useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -68,7 +69,10 @@ function TaskRow({
       aria-label={`打开任务 ${task.title}`}
     >
       <span className="font-mono text-xs text-muted-foreground">{task.code}</span>
-      <span className="truncate font-medium">{task.title}</span>
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate font-medium">{task.title}</span>
+        <LabelBadges labels={(task.labels ?? []).slice(0, 1)} />
+      </span>
       <StatusBadge status={task.status} />
       <PriorityBadge priority={task.priority} compact />
       <span className="truncate text-xs text-muted-foreground">
@@ -93,6 +97,7 @@ export function TaskListPage() {
   const iteration = parseParam(params.get('iteration'));
   const assignee = parseParam(params.get('assignee'));
   const code = parseParam(params.get('code'));
+  const labelId = parseParam(params.get('labelId'));
   const filters: TaskFilters = useMemo(() => {
     const parsed: TaskFilters = {};
     if (status) parsed.status = status;
@@ -101,8 +106,9 @@ export function TaskListPage() {
     else if (iteration) parsed.iterationId = iteration;
     if (assignee) parsed.assigneeId = assignee;
     if (code) parsed.code = code;
+    if (labelId) parsed.labelId = labelId;
     return parsed;
-  }, [status, priority, iteration, assignee, code]);
+  }, [status, priority, iteration, assignee, code, labelId]);
   const query = useInfiniteQuery(taskListQuery(tenantId, projectId, filters));
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', true));
@@ -166,6 +172,12 @@ export function TaskListPage() {
         </div>
       </header>
       <div className="flex flex-wrap items-center gap-3">
+        <LabelFilter
+          tenantId={tenantId}
+          projectId={projectId}
+          value={labelId}
+          onChange={(id) => update({ labelId: id })}
+        />
         <Select
           value={status || 'all'}
           onValueChange={(value) => update({ status: value === 'all' ? null : value })}

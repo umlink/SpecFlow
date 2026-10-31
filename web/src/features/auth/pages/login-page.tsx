@@ -48,9 +48,7 @@ function returnPath(value: unknown, next: string | null) {
   if (explicit) return explicit;
   const state = z.object({ from: z.string() }).safeParse(value);
   if (!state.success) return paths.home;
-  return /^\/organizations\/[0-9a-f-]+\/workbench(?:\?.*)?$/i.test(state.data.from)
-    ? state.data.from
-    : paths.home;
+  return safeInternalPath(state.data.from) ?? paths.home;
 }
 
 export function LoginPage() {

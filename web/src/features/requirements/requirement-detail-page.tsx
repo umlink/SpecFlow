@@ -1,6 +1,7 @@
+import { ConflictReview } from '@/components/business/conflict-review';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
-import { useEffect } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { useLocation, useSearchParams, useNavigate } from 'react-router';
 import { detailReturnPath, requirementTasksPath } from '@/lib/detail-navigation';
 import { AiAvailabilityNotice } from '@/features/ai/availability-notice';
 import { RequirementTasksCard } from './requirement-tasks-card';
@@ -130,6 +131,8 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
 function RequirementDetailPageBody() {
   const { tenantId = '', projectId = '', requirementId = '' } = useParams();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const actionLock = useRef(false);
   const query = useQuery(requirementDetailQuery(tenantId, projectId, requirementId));
   const history = useQuery(requirementHistoryQuery(tenantId, projectId, requirementId));
   const [params] = useSearchParams();
@@ -139,10 +142,12 @@ function RequirementDetailPageBody() {
   const overview = !params.get('tab') || params.get('tab') === 'overview';
   const summary = useQuery({
     ...requirementTaskSummaryQuery(tenantId, projectId, requirementId),
-    enabled: overview && Boolean(query.data) && !query.isError,
+    enabled: Boolean(query.data) && !query.isError,
   });
   const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
   useEffect(() => {
+    if (overview && location.hash === '#detail-iteration')
+      document.getElementById('detail-iteration')?.focus();
     if (overview && location.hash === '#related-tasks')
       document.getElementById('related-tasks')?.scrollIntoView({ block: 'start' });
   }, [overview, location.hash, query.data?.id]);
@@ -164,6 +169,7 @@ function RequirementDetailPageBody() {
   const [original, setOriginal] = useState(form);
   const [saving, setSaving] = useState(false);
   const [acting, setActing] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const dirty =
     editing &&
@@ -180,7 +186,7 @@ function RequirementDetailPageBody() {
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
-        return '需求已被他人更新，请刷新页面后重试。';
+        return '需求已被他人更新，请核对最新内容后重试。';
       if (cause.code === serverErrorCodes.REQUIREMENT_NOT_PLANNED)
         return '进入实现中前，请先在下方把需求排入计划中或进行中的迭代。';
       return cause.message || fallback;
@@ -192,7 +198,8 @@ function RequirementDetailPageBody() {
     action: () => Promise<RequirementDetail>,
     fallback: string,
   ): Promise<RequirementDetail | null> {
-    if (acting) return null;
+    if (actionLock.current) return null;
+    actionLock.current = true;
     setActing(true);
     setSavedMessage('正在保存…');
     setError(null);
@@ -200,16 +207,22 @@ function RequirementDetailPageBody() {
       const updated = await action();
       await invalidateRequirementScope(queryClient, tenantId, projectId, requirementId);
       setSavedMessage('已保存。');
+      setConflict(false);
       return updated;
     } catch (cause) {
       setSavedMessage(null);
+      setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
       setError(`${fallback} ${message(cause, fallback)}`);
       return null;
     } finally {
+      actionLock.current = false;
       setActing(false);
     }
   }
   async function complete(): Promise<void> {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    setActing(true);
     setError(null);
     try {
       await transitionRequirement(tenantId, projectId, requirementId, 'done', requirement.version, {
@@ -222,10 +235,17 @@ function RequirementDetailPageBody() {
         setCompletionOpen(true);
         return;
       }
+      setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
       setError(message(cause, '标记完成未完成，请重试。'));
+    } finally {
+      actionLock.current = false;
+      setActing(false);
     }
   }
   async function confirmComplete(): Promise<void> {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    setActing(true);
     setCompletionOpen(false);
     try {
       await transitionRequirement(tenantId, projectId, requirementId, 'done', requirement.version, {
@@ -234,7 +254,11 @@ function RequirementDetailPageBody() {
       });
       await invalidateRequirementScope(queryClient, tenantId, projectId, requirementId);
     } catch (cause) {
+      setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
       setError(message(cause, '标记完成未完成，请重试。'));
+    } finally {
+      actionLock.current = false;
+      setActing(false);
     }
   }
   if (query.isPending) return <DetailSkeleton />;
@@ -276,6 +300,41 @@ function RequirementDetailPageBody() {
   }
   return (
     <div className="flex min-w-0 w-full flex-col gap-6">
+      {conflict &&
+        (editing ? (
+          <ConflictReview
+            draft={`标题：${form.title}\n\n描述：\n${form.descriptionMd}\n\n验收标准：\n${form.acceptanceCriteriaMd}`}
+            load={async () => {
+              const result = await query.refetch();
+              if (!result.data || result.isError) throw new Error('Latest requirement unavailable');
+              const value = result.data;
+              return {
+                version: value.version,
+                content: `标题：${value.title}\n\n描述：\n${value.descriptionMd ?? ''}\n\n验收标准：\n${value.acceptanceCriteriaMd ?? ''}`,
+              };
+            }}
+            onReviewed={(version) => {
+              setForm((old) => ({ ...old, version }));
+              setConflict(false);
+              setError(null);
+            }}
+          />
+        ) : (
+          <Button
+            variant="outline"
+            onClick={() => {
+              void query.refetch().then((result) => {
+                if (!result.isError) {
+                  setConflict(false);
+                  setError(null);
+                }
+              });
+            }}
+          >
+            加载最新需求
+          </Button>
+        ))}
+
       <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link
           to={returnPath ?? paths.project(tenantId, projectId) + '/requirements'}
@@ -412,7 +471,13 @@ function RequirementDetailPageBody() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => document.getElementById('detail-iteration')?.focus()}
+                  onClick={() => {
+                    if (!overview) {
+                      const next = new URLSearchParams(params);
+                      next.delete('tab');
+                      void navigate({ search: next.toString(), hash: '#detail-iteration' });
+                    } else document.getElementById('detail-iteration')?.focus();
+                  }}
                 >
                   排入迭代
                 </Button>
@@ -488,7 +553,7 @@ function RequirementDetailPageBody() {
                   )}
                   <DropdownMenuItem
                     variant="destructive"
-                    disabled={requirement.hasCloseSnapshot}
+                    disabled={dirty || requirement.hasCloseSnapshot}
                     onClick={() => setDeleteOpen(true)}
                   >
                     删除需求
@@ -681,6 +746,7 @@ function RequirementDetailPageBody() {
               projectId={projectId}
               documentType="requirement"
               documentId={requirementId}
+              readOnly={archived}
             />
             <DocumentAttachmentsCard
               tenantId={tenantId}
@@ -862,7 +928,16 @@ function RequirementDetailPageBody() {
                 <CardDescription>最近 20 条状态变化。</CardDescription>
               </CardHeader>
               <CardContent>
-                {history.isPending ? (
+                {history.isError ? (
+                  <Alert variant="destructive">
+                    <AlertTitle>需求时间线加载失败</AlertTitle>
+                    <AlertDescription>
+                      <Button size="sm" variant="outline" onClick={() => void history.refetch()}>
+                        重新加载需求时间线
+                      </Button>
+                    </AlertDescription>
+                  </Alert>
+                ) : history.isPending ? (
                   <p
                     role="status"
                     aria-label="正在加载状态时间线"
@@ -1039,7 +1114,9 @@ function RequirementDetailPageBody() {
                   '删除需求未完成，请重试。',
                 ).then((deleted) => {
                   if (deleted)
-                    window.location.assign(paths.project(tenantId, projectId) + '/requirements');
+                    void navigate(
+                      returnPath ?? paths.project(tenantId, projectId) + '/requirements',
+                    );
                 });
               }}
             >

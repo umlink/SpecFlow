@@ -165,6 +165,12 @@ export function ProjectListPage() {
             </div>
           </div>
         </>
+      ) : offset > 0 && query.data.total > 0 ? (
+        <ProjectEmpty
+          title="当前页已没有项目"
+          description="项目列表已变化，请返回第一页查看。"
+          action={<Button onClick={() => update({ offset: 0 })}>返回第一页</Button>}
+        />
       ) : (
         <ProjectEmpty
           title={status === 'archived' ? '还没有归档项目' : '还没有加入任何项目'}

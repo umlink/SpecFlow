@@ -60,6 +60,47 @@ async function editor() {
   return within(await screen.findByRole('region', { name: '需求拆解配置' }));
 }
 describe('AI template draft preview and explicit save', () => {
+  it('sends only the prompt draft when its existing model is not configured in the runtime', async () => {
+    vi.mocked(api.getAiFeature).mockImplementation((_tenant, feature) =>
+      Promise.resolve({
+        ...config(feature),
+        enabled: true,
+        model: 'unregistered-model',
+        providerId: tenant,
+      }),
+    );
+    mount();
+    const card = await editor();
+    fireEvent.change(card.getByLabelText('业务提示词'), {
+      target: { value: '仅保存策略 {{requirement}}' },
+    });
+    fireEvent.click(card.getByRole('button', { name: '保存提示词' }));
+    await waitFor(() =>
+      expect(api.updateAiFeature).toHaveBeenCalledWith(
+        tenant,
+        expect.objectContaining({ version: 3, model: 'unregistered-model' }),
+        { promptTemplate: '仅保存策略 {{requirement}}' },
+      ),
+    );
+  });
+  it('updates temperature independently and translates missing model budgets on budget changes', async () => {
+    mount();
+    const card = await editor();
+    fireEvent.blur(card.getByLabelText('温度（可空）'), { target: { value: '1' } });
+    await waitFor(() =>
+      expect(api.updateAiFeature).toHaveBeenCalledWith(tenant, expect.anything(), {
+        temperature: 1,
+      }),
+    );
+    await waitFor(() => expect(card.getByLabelText('最大输出 token')).toBeEnabled());
+    vi.mocked(api.updateAiFeature).mockRejectedValue(
+      new ApiError(503, serverErrorCodes.MODEL_LIMIT_UNKNOWN, 'The operation is not allowed.'),
+    );
+    fireEvent.blur(card.getByLabelText('最大输出 token'), { target: { value: '8192' } });
+    await screen.findByText(/服务器尚未登记此模型的上下文与输出限制/);
+    expect(screen.queryByText('The operation is not allowed.')).not.toBeInTheDocument();
+  });
+
   it('previews the unsaved draft and never saves configuration', async () => {
     mount();
     const card = await editor();
@@ -107,7 +148,7 @@ describe('AI template draft preview and explicit save', () => {
       await Promise.resolve();
     });
     fireEvent.click(card.getByRole('button', { name: '保存提示词' }));
-    await screen.findByText('内容已更新');
+    await screen.findByText(/配置已被他人更新/);
     expect(api.updateAiFeature).toHaveBeenCalledWith(
       tenant,
       expect.objectContaining({ version: 3 }),
@@ -121,7 +162,7 @@ describe('AI template draft preview and explicit save', () => {
     const card = await editor();
     fireEvent.blur(card.getByLabelText('模型标识'), { target: { value: 'another-model' } });
     await waitFor(() => expect(api.updateAiFeature).toHaveBeenCalled());
-    expect(vi.mocked(api.updateAiFeature).mock.calls[0]?.[2].promptTemplate).toBeNull();
+    expect(vi.mocked(api.updateAiFeature).mock.calls[0]?.[2]).toEqual({ model: 'another-model' });
     await waitFor(() => expect(card.getByLabelText('业务提示词')).toBeEnabled());
     fireEvent.change(card.getByLabelText('业务提示词'), { target: { value: '尚未确认的草稿' } });
     expect(card.getByLabelText('模型标识')).toBeDisabled();
@@ -175,4 +216,33 @@ describe('AI template draft preview and explicit save', () => {
     }
     expect(api.previewAiTemplate).not.toHaveBeenCalled();
   });
+});
+
+it('requires explicit review before retrying a prompt draft with the newest version', async () => {
+  vi.mocked(api.updateAiFeature).mockRejectedValueOnce(
+    new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'stale'),
+  );
+  mount();
+  const card = await editor();
+  fireEvent.change(card.getByLabelText('业务提示词'), {
+    target: { value: '保留的策略 {{requirement}}' },
+  });
+  fireEvent.click(card.getByRole('button', { name: '保存提示词' }));
+  const review = await card.findByRole('button', { name: '查看最新内容' });
+  vi.mocked(api.getAiFeature).mockImplementation((_tenant, feature) =>
+    Promise.resolve({ ...config(feature, 9), promptTemplate: '服务器策略' }),
+  );
+  fireEvent.click(review);
+  await screen.findByDisplayValue('服务器策略');
+  expect(api.updateAiFeature).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: '已核对，保留我的编辑' }));
+  expect(card.getByLabelText('业务提示词')).toHaveValue('保留的策略 {{requirement}}');
+  fireEvent.click(card.getByRole('button', { name: '保存提示词' }));
+  await waitFor(() =>
+    expect(api.updateAiFeature).toHaveBeenLastCalledWith(
+      tenant,
+      expect.objectContaining({ version: 9 }),
+      { promptTemplate: '保留的策略 {{requirement}}' },
+    ),
+  );
 });

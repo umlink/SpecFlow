@@ -79,7 +79,7 @@ export class ExportsService {
         const rows = z
           .array(timeRow)
           .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ x.id,x.task_id AS taskId,x.user_id AS userId,u.display_name AS displayName,x.work_date AS workDate,x.hours,x.note FROM time_entries x INNER JOIN users u ON u.id=x.user_id WHERE ${common} AND x.work_date>=${calendarDate(query.startDate)} AND x.work_date<=${calendarDate(query.endDate)} ${query.taskId ? Prisma.sql`AND x.task_id=${query.taskId}` : Prisma.empty} ${query.userId ? Prisma.sql`AND x.user_id=${query.userId}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
+            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ x.id,x.task_id AS taskId,x.user_id AS userId,u.display_name AS displayName,x.work_date AS workDate,x.hours,x.note FROM time_entries x INNER JOIN users u ON u.id=x.user_id WHERE ${common} AND x.work_date>=${calendarDate(query.startDate)} AND x.work_date<=${calendarDate(query.endDate)} ${query.nonTask ? Prisma.sql`AND x.task_id IS NULL` : query.taskId ? Prisma.sql`AND x.task_id=${query.taskId}` : Prisma.empty} ${query.userId ? Prisma.sql`AND x.user_id=${query.userId}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
           );
         return rows.map((row) => ({
           id: row.id,

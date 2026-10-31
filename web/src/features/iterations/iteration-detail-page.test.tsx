@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import * as api from './api';
 import * as workItems from '@/features/work-items/api';
 import { IterationDetailPage } from './iteration-detail-page';
@@ -48,16 +48,21 @@ function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter
-        initialEntries={[`/organizations/${tenantA}/projects/${projectA}/iterations/${iterationA}`]}
-      >
-        <Routes>
-          <Route
-            path="/organizations/:tenantId/projects/:projectId/iterations/:iterationId"
-            element={<IterationDetailPage />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter(
+          [
+            {
+              path: '/organizations/:tenantId/projects/:projectId/iterations/:iterationId',
+              element: <IterationDetailPage />,
+            },
+          ],
+          {
+            initialEntries: [
+              `/organizations/${tenantA}/projects/${projectA}/iterations/${iterationA}`,
+            ],
+          },
+        )}
+      />
     </QueryClientProvider>,
   );
 }
@@ -264,4 +269,15 @@ describe('iteration detail page', () => {
     expect(screen.getByText('统一登录体验')).toBeInTheDocument();
     expect(screen.getByText(/后续移出、重开或补记工时均不回写。/)).toBeInTheDocument();
   });
+});
+
+it('locks a pending start command so repeated clicks cannot dispatch twice', async () => {
+  vi.mocked(api.getIteration).mockResolvedValue(iterationDetailFixture({ status: 'planned' }));
+  vi.mocked(api.startIteration).mockImplementation(() => new Promise(() => {}));
+  harness();
+  const start = await screen.findByRole('button', { name: '开始迭代' });
+  fireEvent.click(start);
+  fireEvent.click(start);
+  expect(api.startIteration).toHaveBeenCalledTimes(1);
+  expect(start).toBeDisabled();
 });

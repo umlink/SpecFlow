@@ -1,3 +1,5 @@
+import { ConflictReview } from '@/components/business/conflict-review';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +31,11 @@ import { labelColors, labelColorNames, labelColorSchema } from './schemas';
 import type { ItemLabel, ProjectLabel, LabelColor } from './schemas';
 import { ApiError } from '@/lib/api/client';
 const message = (error: unknown) =>
-  error instanceof ApiError ? error.message : '保存未完成，请重试。';
+  error instanceof ApiError
+    ? error.code === serverErrorCodes.VERSION_CONFLICT
+      ? '标签已被更新，请核对最新内容后重试。'
+      : error.message
+    : '保存未完成，请重试。';
 function ColorSelect({
   value,
   onChange,
@@ -213,16 +219,20 @@ function LabelRow({
   label: ProjectLabel;
   changed: () => Promise<void>;
 }) {
+  const queryClient = useQueryClient();
+  const [version, setVersion] = useState(label.version);
   const [name, setName] = useState(label.name);
   const [color, setColor] = useState(label.color);
   const [removing, setRemoving] = useState(false);
   const edit = useMutation({
-    mutationFn: () =>
-      updateLabel(tenantId, projectId, label.id, { name, color, version: label.version }),
-    onSuccess: changed,
+    mutationFn: () => updateLabel(tenantId, projectId, label.id, { name, color, version }),
+    onSuccess: async (next) => {
+      setVersion(next.version);
+      await changed();
+    },
   });
   const remove = useMutation({
-    mutationFn: () => deleteLabel(tenantId, projectId, label.id, label.version),
+    mutationFn: () => deleteLabel(tenantId, projectId, label.id, version),
     onSuccess: changed,
   });
   return (
@@ -249,9 +259,30 @@ function LabelRow({
           删除
         </Button>
       </div>
+      {edit.error instanceof ApiError && edit.error.code === serverErrorCodes.VERSION_CONFLICT && (
+        <ConflictReview
+          draft={`名称：${name}\n颜色：${labelColorNames[color]}`}
+          load={async () => {
+            const next = await queryClient.fetchQuery({
+              ...labelsQuery(tenantId, projectId),
+              staleTime: 0,
+            });
+            const current = next.items.find((item) => item.id === label.id);
+            if (!current) throw new Error('Label unavailable');
+            return {
+              version: current.version,
+              content: `名称：${current.name}\n颜色：${labelColorNames[current.color]}`,
+            };
+          }}
+          onReviewed={(next) => {
+            setVersion(next);
+            edit.reset();
+          }}
+        />
+      )}
       {edit.error && (
         <Alert variant="destructive">
-          <AlertDescription>{message(edit.error)} 请刷新后核对版本；输入已保留。</AlertDescription>
+          <AlertDescription>{message(edit.error)} 输入已保留，请先核对最新内容。</AlertDescription>
         </Alert>
       )}
       <Dialog open={removing} onOpenChange={setRemoving}>
@@ -378,7 +409,7 @@ export function ProjectLabelsPanel({
             )}
             {query.data.items.map((label) => (
               <LabelRow
-                key={`${label.id}/${label.version}`}
+                key={label.id}
                 tenantId={tenantId}
                 projectId={projectId}
                 label={label}

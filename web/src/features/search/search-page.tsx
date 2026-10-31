@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { withDetailReturn } from '@/lib/detail-navigation';
+import { useUrlDraft } from '@/hooks/use-url-draft';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { AlertCircle, FileText, ListTodo, MessageSquare, Search } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -31,9 +32,11 @@ export function SearchPage() {
   const { tenantId = '' } = useParams();
   const session = useSession();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const sourcePath = location.pathname + location.search;
   const q = params.get('q') ?? '';
   const type = searchTypeSchema.safeParse(params.get('type') ?? undefined).data;
-  const [draft, setDraft] = useState(q);
+  const [draft, setDraft] = useUrlDraft(q);
   const query = useInfiniteQuery(searchResultsQuery(tenantId, q, type, PAGE_SIZE));
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   function update(next: Record<string, string | null>): void {
@@ -138,7 +141,7 @@ export function SearchPage() {
               return (
                 <li key={`${hit.type}-${hit.id}`}>
                   <Link
-                    to={hitPath(tenantId, hit)}
+                    to={withDetailReturn(hitPath(tenantId, hit), sourcePath)}
                     className="flex items-start gap-3 px-3 py-3 text-sm transition-colors hover:bg-accent/60"
                   >
                     <Icon

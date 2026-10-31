@@ -1,4 +1,9 @@
-import { useState } from 'react';
+import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
+import { ConflictReview } from '@/components/business/conflict-review';
+import { detailReturnPath } from '@/lib/detail-navigation';
+import { useSearchParams } from 'react-router';
+import { iterationFormSchema } from './schemas';
+import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Eye, History, Pencil, Save } from 'lucide-react';
@@ -161,7 +166,13 @@ function SummaryCards({ iteration }: { iteration: IterationDetail }) {
 function IterationDetailPageBody() {
   const { tenantId = '', projectId = '', iterationId = '' } = useParams();
   const queryClient = useQueryClient();
+  const actionLock = useRef(false);
+  const [acting, setActing] = useState(false);
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
+  const [editVersion, setEditVersion] = useState(0);
+  const [conflict, setConflict] = useState(false);
   const query = useQuery(iterationDetailQuery(tenantId, projectId, iterationId));
   const burndown = useQuery(iterationBurndownQuery(tenantId, projectId, iterationId));
   const closes = useQuery(iterationClosesQuery(tenantId, projectId, iterationId));
@@ -179,10 +190,12 @@ function IterationDetailPageBody() {
     plannedStartDate: '',
     plannedEndDate: '',
   });
+  const [original, setOriginal] = useState(form);
+  const dirty = editing && JSON.stringify(form) !== JSON.stringify(original);
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
-        return '迭代已被他人更新，请刷新页面后重试。';
+        return '迭代已被他人更新，请核对最新内容后重试。';
       if (cause.code === serverErrorCodes.ITERATION_ALREADY_ACTIVE)
         return '同项目已有进行中的迭代；请先完成它，再开始当前迭代。';
       if (cause.code === serverErrorCodes.STATE_CONFLICT)
@@ -194,14 +207,22 @@ function IterationDetailPageBody() {
     return fallback;
   }
   async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
+    if (actionLock.current) return false;
+    actionLock.current = true;
+    setActing(true);
     setError(null);
     try {
       await action();
+      setConflict(false);
       await invalidateIterationScope(queryClient, tenantId, projectId, iterationId);
       return true;
     } catch (cause) {
+      setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
       setError(message(cause, fallback));
       return false;
+    } finally {
+      actionLock.current = false;
+      setActing(false);
     }
   }
   if (query.isPending) return <DetailSkeleton />;
@@ -217,16 +238,13 @@ function IterationDetailPageBody() {
   const readOnly = archived || iteration.status === 'completed';
   const plannedRange = `${iteration.plannedStartDate} ~ ${iteration.plannedEndDate}`;
   async function submitEdit(): Promise<void> {
-    if (!form.name.trim()) {
-      setError('名称不能为空。');
-      return;
-    }
-    if (form.plannedEndDate < form.plannedStartDate) {
-      setError('计划结束不能早于计划开始。');
+    const parsed = iterationFormSchema.safeParse(form);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? '请检查迭代内容。');
       return;
     }
     const saved = await run(
-      () => updateIteration(tenantId, projectId, iterationId, form, iteration.version),
+      () => updateIteration(tenantId, projectId, iterationId, parsed.data, editVersion),
       '保存迭代未完成，请重试。',
     );
     if (saved) {
@@ -236,9 +254,45 @@ function IterationDetailPageBody() {
   }
   return (
     <div className="flex min-w-0 w-full flex-col gap-6">
+      <UnsavedNavigation dirty={dirty || acting} />
+      {conflict &&
+        (editing ? (
+          <ConflictReview
+            draft={`名称：${form.name}\n计划：${form.plannedStartDate} 至 ${form.plannedEndDate}\n\n目标：\n${form.goalMd}`}
+            load={async () => {
+              const result = await query.refetch();
+              if (!result.data || result.isError) throw new Error('Latest iteration unavailable');
+              const value = result.data;
+              return {
+                version: value.version,
+                content: `名称：${value.name}\n计划：${value.plannedStartDate} 至 ${value.plannedEndDate}\n\n目标：\n${value.goalMd ?? ''}`,
+              };
+            }}
+            onReviewed={(version) => {
+              setEditVersion(version);
+              setConflict(false);
+              setError(null);
+            }}
+          />
+        ) : (
+          <Button
+            variant="outline"
+            onClick={() => {
+              void query.refetch().then((result) => {
+                if (!result.isError) {
+                  setConflict(false);
+                  setError(null);
+                }
+              });
+            }}
+          >
+            加载最新迭代
+          </Button>
+        ))}
+
       <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link
-          to={paths.project(tenantId, projectId) + '/iterations'}
+          to={returnPath ?? paths.project(tenantId, projectId) + '/iterations'}
           className="hover:text-foreground"
         >
           迭代
@@ -266,6 +320,7 @@ function IterationDetailPageBody() {
         </div>
         {editing ? (
           <Input
+            disabled={acting || readOnly}
             value={form.name}
             onChange={(event) => setForm((previous) => ({ ...previous, name: event.target.value }))}
             aria-label="迭代名称"
@@ -294,10 +349,18 @@ function IterationDetailPageBody() {
           <div className="flex flex-wrap items-center gap-2">
             {!readOnly && (
               <Button
+                disabled={acting}
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  setEditVersion(iteration.version);
+                  setOriginal({
+                    name: iteration.name,
+                    goalMd: iteration.goalMd ?? '',
+                    plannedStartDate: iteration.plannedStartDate,
+                    plannedEndDate: iteration.plannedEndDate,
+                  });
                   setForm({
                     name: iteration.name,
                     goalMd: iteration.goalMd ?? '',
@@ -313,6 +376,7 @@ function IterationDetailPageBody() {
             )}
             {iteration.status === 'planned' && (
               <Button
+                disabled={acting}
                 type="button"
                 size="sm"
                 onClick={() =>
@@ -333,12 +397,18 @@ function IterationDetailPageBody() {
               </Button>
             )}
             {iteration.status === 'active' && (
-              <Button type="button" size="sm" onClick={() => setCloseOpen(true)}>
+              <Button disabled={acting} type="button" size="sm" onClick={() => setCloseOpen(true)}>
                 完成迭代
               </Button>
             )}
             {iteration.status === 'completed' && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setReopenOpen(true)}>
+              <Button
+                disabled={acting}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setReopenOpen(true)}
+              >
                 重开迭代
               </Button>
             )}
@@ -348,7 +418,7 @@ function IterationDetailPageBody() {
                 variant="ghost"
                 size="sm"
                 className="text-destructive hover:text-destructive"
-                disabled={iteration.requirementCount > 0 || iteration.taskCount > 0}
+                disabled={acting || iteration.requirementCount > 0 || iteration.taskCount > 0}
                 title={
                   iteration.requirementCount > 0 || iteration.taskCount > 0
                     ? '迭代内仍有需求或任务；请先移出，再删除该迭代。'
@@ -363,11 +433,17 @@ function IterationDetailPageBody() {
         )}
         {editing && (
           <div className="flex gap-2">
-            <Button type="button" size="sm" onClick={() => void submitEdit()}>
+            <Button
+              disabled={acting || readOnly}
+              type="button"
+              size="sm"
+              onClick={() => void submitEdit()}
+            >
               <Save data-icon="inline-start" />
               保存
             </Button>
             <Button
+              disabled={acting}
               type="button"
               variant="outline"
               size="sm"
@@ -397,6 +473,7 @@ function IterationDetailPageBody() {
                 <CardTitle>目标</CardTitle>
                 {editing && (
                   <Button
+                    disabled={acting}
                     type="button"
                     variant="ghost"
                     size="sm"
@@ -416,6 +493,7 @@ function IterationDetailPageBody() {
                   <MarkdownPreview source={form.goalMd} />
                 ) : (
                   <Textarea
+                    disabled={acting || readOnly}
                     value={form.goalMd}
                     onChange={(event) =>
                       setForm((previous) => ({ ...previous, goalMd: event.target.value }))
@@ -487,6 +565,7 @@ function IterationDetailPageBody() {
                     <Field>
                       <FieldLabel htmlFor="iteration-detail-start">计划开始</FieldLabel>
                       <Input
+                        disabled={acting || readOnly}
                         id="iteration-detail-start"
                         type="date"
                         value={form.plannedStartDate}
@@ -501,6 +580,7 @@ function IterationDetailPageBody() {
                     <Field>
                       <FieldLabel htmlFor="iteration-detail-end">计划结束</FieldLabel>
                       <Input
+                        disabled={acting || readOnly}
                         id="iteration-detail-end"
                         type="date"
                         value={form.plannedEndDate}
@@ -542,7 +622,21 @@ function IterationDetailPageBody() {
               <CardDescription>每次完成形成一个只读关闭快照；补记工时不回写。</CardDescription>
             </CardHeader>
             <CardContent>
-              {closes.isPending ? (
+              {closes.isError ? (
+                <Alert variant="destructive">
+                  <AlertTitle>关闭记录加载失败</AlertTitle>
+                  <AlertDescription>
+                    <Button
+                      disabled={acting}
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void closes.refetch()}
+                    >
+                      重新加载关闭记录
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              ) : closes.isPending ? (
                 <p role="status" className="text-sm text-muted-foreground">
                   正在加载…
                 </p>
@@ -598,10 +692,16 @@ function IterationDetailPageBody() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setReopenOpen(false)}>
+            <Button
+              disabled={acting}
+              type="button"
+              variant="outline"
+              onClick={() => setReopenOpen(false)}
+            >
               返回
             </Button>
             <Button
+              disabled={acting}
               type="button"
               onClick={() => {
                 setReopenOpen(false);
@@ -632,10 +732,16 @@ function IterationDetailPageBody() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
+            <Button
+              disabled={acting}
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteOpen(false)}
+            >
               返回
             </Button>
             <Button
+              disabled={acting}
               type="button"
               variant="destructive"
               onClick={() => {

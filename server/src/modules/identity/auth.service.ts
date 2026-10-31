@@ -31,7 +31,9 @@ const claimsSchema = z.object({
 const lockedUsersSchema = z.array(z.object({ id: z.string() })).length(1);
 export const tokenHash = (value: string): string =>
   createHash('sha256').update(value).digest('hex');
-export const userSummary = (user: Users) => ({
+export const userSummary = (
+  user: Pick<Users, 'id' | 'email' | 'username' | 'displayName' | 'platformRole'>,
+) => ({
   id: user.id,
   email: user.email,
   username: user.username,

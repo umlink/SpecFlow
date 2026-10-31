@@ -1,3 +1,7 @@
+import { ConflictReview } from '@/components/business/conflict-review';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
+import { featureSaveError } from './feature-save-error';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { AiTemplatePreview } from './ai-template-preview';
 import { useCallback, useEffect, useState } from 'react';
@@ -19,7 +23,6 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { ApiError } from '@/lib/api/client';
 import { updateAiFeature } from './api';
 import { aiFeatureLabels, aiFeatures } from './schemas';
 import { aiFeatureQuery, aiTemplateQuery, invalidateAi } from './queries';
@@ -43,33 +46,28 @@ function FeatureCard({
   const [promptEdit, setPromptEdit] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [draftVersion, setDraftVersion] = useState<number | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const save = useMutation({
-    mutationFn: (values: {
-      promptSave?: boolean;
-      sourceVersion?: number;
-      enabled: boolean;
-      providerId: string | null;
-      model: string | null;
-      temperature: number | null;
-      maxOutputTokens: number;
-      promptTemplate: string | null;
-    }) => {
+    mutationFn: (
+      values: { promptSave?: boolean; sourceVersion?: number } & Parameters<
+        typeof updateAiFeature
+      >[2],
+    ) => {
       const current = config.data;
       if (!current) throw new Error('请等待能力配置加载后再保存。');
-      const { promptSave, sourceVersion, ...fields } = values;
+      const { sourceVersion, promptSave, ...fields } = values;
       return updateAiFeature(
         tenantId,
-        { ...current, version: sourceVersion ?? current.version },
-        { ...fields, promptTemplate: promptSave ? fields.promptTemplate : current.promptTemplate },
+        { ...current, version: promptSave ? (sourceVersion ?? current.version) : current.version },
+        fields,
       );
     },
     onSuccess: async (_result, submitted) => {
       await invalidateAi(queryClient, tenantId);
-      setMessage(null);
+      setFailure(null);
+      setSaved(true);
       if (submitted.promptSave) {
-        setSaved(true);
         setPending(false);
         setPromptEdit(null);
         setDraftVersion(null);
@@ -77,7 +75,7 @@ function FeatureCard({
     },
     onError: (error: unknown) => {
       setSaved(false);
-      setMessage(error instanceof ApiError ? error.message : '保存未完成，请稍后重试。');
+      setFailure(error);
     },
   });
   useEffect(() => {
@@ -122,16 +120,7 @@ function FeatureCard({
               type="checkbox"
               className="size-4 accent-[var(--primary)]"
               checked={value.enabled}
-              onChange={(event) =>
-                save.mutate({
-                  enabled: event.target.checked,
-                  providerId: value.providerId,
-                  model: value.model,
-                  temperature: value.temperature,
-                  maxOutputTokens: value.maxOutputTokens,
-                  promptTemplate: value.promptTemplate,
-                })
-              }
+              onChange={(event) => save.mutate({ enabled: event.target.checked })}
               disabled={save.isPending || pending}
               aria-label={`启用${aiFeatureLabels[feature]}`}
             />
@@ -143,14 +132,7 @@ function FeatureCard({
                 value={value.providerId ?? 'none'}
                 disabled={save.isPending || pending}
                 onValueChange={(next) =>
-                  save.mutate({
-                    enabled: value.enabled,
-                    providerId: !next || next === 'none' ? null : String(next),
-                    model: value.model,
-                    temperature: value.temperature,
-                    maxOutputTokens: value.maxOutputTokens,
-                    promptTemplate: value.promptTemplate,
-                  })
+                  save.mutate({ providerId: !next || next === 'none' ? null : String(next) })
                 }
               >
                 <SelectTrigger id={`${feature}-provider`} className="w-full">
@@ -181,14 +163,7 @@ function FeatureCard({
                 onBlur={(event) => {
                   const next = event.target.value.trim();
                   if (next === (value.model ?? '')) return;
-                  save.mutate({
-                    enabled: value.enabled,
-                    providerId: value.providerId,
-                    model: next || null,
-                    temperature: value.temperature,
-                    maxOutputTokens: value.maxOutputTokens,
-                    promptTemplate: value.promptTemplate,
-                  });
+                  save.mutate({ model: next || null });
                 }}
               />
             </Field>
@@ -203,14 +178,7 @@ function FeatureCard({
                 onBlur={(event) => {
                   const next = Number(event.target.value);
                   if (!Number.isFinite(next) || next === value.maxOutputTokens) return;
-                  save.mutate({
-                    enabled: value.enabled,
-                    providerId: value.providerId,
-                    model: value.model,
-                    temperature: value.temperature,
-                    maxOutputTokens: next,
-                    promptTemplate: value.promptTemplate,
-                  });
+                  save.mutate({ maxOutputTokens: next });
                 }}
               />
             </Field>
@@ -229,14 +197,7 @@ function FeatureCard({
                   const next = raw === '' ? null : Number(raw);
                   if (next !== null && (!Number.isFinite(next) || next < 0 || next > 2)) return;
                   if (next === value.temperature) return;
-                  save.mutate({
-                    enabled: value.enabled,
-                    providerId: value.providerId,
-                    model: value.model,
-                    temperature: next,
-                    maxOutputTokens: value.maxOutputTokens,
-                    promptTemplate: value.promptTemplate,
-                  });
+                  save.mutate({ temperature: next });
                 }}
               />
             </Field>
@@ -279,12 +240,33 @@ function FeatureCard({
             <AlertDescription>当前输入已保留，请检查网络或访问资格后重试。</AlertDescription>
           </Alert>
         )}
-        {message && (
+        {failure instanceof ApiError && failure.code === serverErrorCodes.VERSION_CONFLICT && (
+          <ConflictReview
+            draft={prompt}
+            load={async () => {
+              const [next, nextTemplate] = await Promise.all([
+                config.refetch(),
+                template.refetch(),
+              ]);
+              if (!next.data || next.isError || !nextTemplate.data || nextTemplate.isError)
+                throw new Error('Latest AI config unavailable');
+              return {
+                version: next.data.version,
+                content: next.data.promptTemplate ?? nextTemplate.data.builtInTemplate,
+              };
+            }}
+            onReviewed={(version) => {
+              setDraftVersion(version);
+              setFailure(null);
+            }}
+          />
+        )}
+        {failure !== null && (
           <Alert variant="destructive">
-            <AlertDescription>{message}</AlertDescription>
+            <AlertDescription>{featureSaveError(failure)}</AlertDescription>
           </Alert>
         )}
-        {saved && !message && (
+        {saved && failure === null && (
           <Alert>
             <AlertTitle>已保存</AlertTitle>
             <AlertDescription>仅影响之后的调用，历史结果不重写。</AlertDescription>
@@ -296,15 +278,10 @@ function FeatureCard({
             disabled={!pending || save.isPending || Boolean(invalidPrompt)}
             onClick={() => {
               setSaved(false);
-              setMessage(null);
+              setFailure(null);
               save.mutate({
                 promptSave: true,
                 sourceVersion: draftVersion ?? value.version,
-                enabled: value.enabled,
-                providerId: value.providerId,
-                model: value.model,
-                temperature: value.temperature,
-                maxOutputTokens: value.maxOutputTokens,
                 promptTemplate:
                   prompt.trim() === detail.builtInTemplate.trim() ? null : prompt.trim(),
               });
@@ -343,7 +320,7 @@ function FeatureCard({
                 setPromptEdit(null);
                 setDraftVersion(null);
                 setPending(false);
-                setMessage(null);
+                setFailure(null);
                 setSaved(false);
               }}
             >

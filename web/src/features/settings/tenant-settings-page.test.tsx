@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import * as api from './api';
 import { TenantSettingsPage } from './tenant-settings-page';
 import { settingsPatch, thresholdFraction, thresholdPercent } from './schemas';
@@ -47,11 +47,12 @@ function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/organizations/${tenantId}/settings`]}>
-        <Routes>
-          <Route path="/organizations/:tenantId/settings" element={<TenantSettingsPage />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter(
+          [{ path: '/organizations/:tenantId/settings', element: <TenantSettingsPage /> }],
+          { initialEntries: [`/organizations/${tenantId}/settings`] },
+        )}
+      />
     </QueryClientProvider>,
   );
 }
@@ -142,4 +143,14 @@ describe('settings payload', () => {
     expect(patch.workdays).toEqual([1, 3, 5]);
     expect(patch.notificationDefaults).toEqual({ comment: false });
   });
+});
+
+it('asks before switching away from an unsaved settings form', async () => {
+  harness();
+  await screen.findByDisplayValue('研发协作演示组织');
+  fireEvent.change(screen.getByLabelText('组织名称'), { target: { value: '未保存组织名' } });
+  fireEvent.click(screen.getByRole('tab', { name: '成员' }));
+  await screen.findByRole('dialog', { name: '放弃未保存的修改？' });
+  fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
+  expect(screen.getByLabelText('组织名称')).toHaveValue('未保存组织名');
 });

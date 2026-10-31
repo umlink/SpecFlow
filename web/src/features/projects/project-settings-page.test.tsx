@@ -114,3 +114,40 @@ describe('project settings page', () => {
     expect(screen.getByRole('link', { name: '返回项目概览' })).toBeInTheDocument();
   });
 });
+
+it('excludes already joined members from later pages when adding a project member', async () => {
+  const joined = '00000000-0000-4000-8000-000000000099',
+    fresh = '00000000-0000-4000-8000-000000000098';
+  const directory = (id: string, name: string) => ({
+    id,
+    userId: id,
+    role: 'member',
+    status: 'active',
+    displayName: name,
+    email: id + '@test.invalid',
+    username: id,
+  });
+  vi.mocked(api.listTenantMemberDirectory).mockResolvedValue([
+    directory(joined, '后页已加入成员'),
+    directory(fresh, '可添加成员'),
+  ]);
+  vi.mocked(api.listProjectMembers).mockImplementation((_tenant, _project, query) =>
+    Promise.resolve(
+      query.limit === 100
+        ? query.offset === 0
+          ? memberList([member({ userId: leaderId })], { total: 101, limit: 100 })
+          : memberList([member({ userId: joined })], { total: 101, offset: 100, limit: 100 })
+        : memberList([member({ userId: leaderId })], { total: 101 }),
+    ),
+  );
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: '添加成员' }));
+  await screen.findByText('可添加成员');
+  expect(screen.queryByText('后页已加入成员')).not.toBeInTheDocument();
+  expect(api.listProjectMembers).toHaveBeenCalledWith(
+    tenantA,
+    projectA,
+    { q: '', offset: 100, limit: 100 },
+    expect.any(AbortSignal),
+  );
+});

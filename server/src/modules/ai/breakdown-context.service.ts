@@ -199,7 +199,7 @@ export class BreakdownContextService {
   ) {
     const taskIds = new Map(tasks.map((t) => [t.id, t]));
     const sourceIds = new Set(sources.map((s) => s.sourceId));
-    if (!result.assessment.length) throw new BusinessError(502, 'AI_INVALID_OUTPUT');
+    if (!result.assessment.length) throw new BusinessError(502, 'AI_OUTPUT_INVALID');
     for (const item of result.assessment) {
       if (
         item.sourceIds.some((id) => !sourceIds.has(id)) ||
@@ -207,7 +207,7 @@ export class BreakdownContextService {
         (item.coverage === 'covered' &&
           !item.taskIds.some((id) => taskIds.get(id)?.status !== 'cancelled'))
       )
-        throw new BusinessError(502, 'AI_INVALID_OUTPUT');
+        throw new BusinessError(502, 'AI_OUTPUT_INVALID');
     }
     const activeTitles = new Set(
       tasks.filter((t) => t.status !== 'cancelled').map((t) => normalizedTitle(t.title)),
@@ -215,10 +215,10 @@ export class BreakdownContextService {
     const proposed = new Set<string>();
     for (const draft of result.drafts) {
       if (draft.sourceIds.some((id) => !sourceIds.has(id)))
-        throw new BusinessError(502, 'AI_INVALID_OUTPUT');
+        throw new BusinessError(502, 'AI_OUTPUT_INVALID');
       const title = normalizedTitle(draft.title);
       if (activeTitles.has(title) || proposed.has(title))
-        throw new BusinessError(502, 'AI_INVALID_OUTPUT');
+        throw new BusinessError(502, 'AI_OUTPUT_INVALID');
       proposed.add(title);
     }
   }

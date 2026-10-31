@@ -30,3 +30,17 @@ describe('scoped detail return paths', () => {
     expect(detailReturnPath(value, tenant, project)).toBeNull();
   });
 });
+
+it('retains same-scope list and search filters without accepting arbitrary return parameters', () => {
+  for (const suffix of [
+    '/requirements?status=confirmed&labelId=tag',
+    '/iterations?status=active&code=FLOW-I-1',
+  ]) {
+    const value = paths.project(tenant, project) + suffix;
+    expect(detailReturnPath(value, tenant, project)).toBe(value);
+  }
+  const search = paths.search(tenant) + '?q=看板&type=task';
+  expect(detailReturnPath(search + '&untrusted=1', tenant, project)).toBe(
+    paths.search(tenant) + '?q=' + encodeURIComponent('看板') + '&type=task',
+  );
+});

@@ -19,26 +19,36 @@ export function detailReturnPath(
     if (url.origin !== 'https://internal.invalid' || /%2f|%5c/i.test(url.pathname)) return null;
     const project = paths.project(tenantId, projectId);
     const isWorkbench = url.pathname === paths.workbench(tenantId);
+    const isSearch = url.pathname === paths.search(tenantId);
+    const isRequirements = url.pathname === `${project}/requirements`;
+    const isIterations = url.pathname === `${project}/iterations`;
     const isTasks = url.pathname === `${project}/tasks`;
     const requirementPrefix = `${project}/requirements/`;
     const isRequirement =
       url.pathname.startsWith(requirementPrefix) &&
       /^[\da-f-]{36}$/i.test(url.pathname.slice(requirementPrefix.length));
-    if (!isWorkbench && !isTasks && !isRequirement) return null;
+    if (!isWorkbench && !isSearch && !isRequirements && !isIterations && !isTasks && !isRequirement)
+      return null;
     const allowed = isWorkbench
       ? ['view', 'wbGroup', 'wbCursor', 'wbLimit']
-      : isTasks
-        ? [
-            'view',
-            'status',
-            'priority',
-            'iteration',
-            'assignee',
-            'code',
-            'labelId',
-            'requirementId',
-          ]
-        : ['tab', 'resourceId', 'heading'];
+      : isSearch
+        ? ['q', 'type']
+        : isRequirements
+          ? ['status', 'priority', 'assignee', 'iteration', 'code', 'labelId']
+          : isIterations
+            ? ['status', 'code']
+            : isTasks
+              ? [
+                  'view',
+                  'status',
+                  'priority',
+                  'iteration',
+                  'assignee',
+                  'code',
+                  'labelId',
+                  'requirementId',
+                ]
+              : ['tab', 'resourceId', 'heading'];
     for (const key of [...url.searchParams.keys()])
       if (!allowed.includes(key)) url.searchParams.delete(key);
     if (url.hash !== '#related-tasks') url.hash = '';

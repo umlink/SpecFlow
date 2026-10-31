@@ -7,6 +7,7 @@ export const jobTypeSchema = z.enum([
   'attachment_delete_retry',
   'audit_retention_cleanup',
   'job_retention_cleanup',
+  'idempotency_retention_cleanup',
 ]);
 export type JobType = z.infer<typeof jobTypeSchema>;
 

@@ -1,8 +1,10 @@
+import { useUrlDraft } from '@/hooks/use-url-draft';
+import { withDetailReturn } from '@/lib/detail-navigation';
 import { requirementFilterQuery } from './api';
 import { LabelFilter, LabelBadges } from '@/features/labels';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
@@ -100,8 +102,10 @@ function RequirementRow({
 export function RequirementListPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const sourcePath = location.pathname + location.search;
   const navigate = useNavigate();
-  const [codeDraft, setCodeDraft] = useState(parseParam(params.get('code')));
+  const [codeDraft, setCodeDraft] = useUrlDraft(parseParam(params.get('code')));
   const status = parseEnum(params.get('status'), requirementStatuses);
   const priority = parseEnum(params.get('priority'), priorities);
   const iteration = parseParam(params.get('iteration'));
@@ -334,7 +338,10 @@ export function RequirementListPage() {
                       iterationNames={iterationNames}
                       onSelect={() =>
                         void navigate(
-                          `${paths.project(tenantId, projectId)}/requirements/${requirement.id}`,
+                          withDetailReturn(
+                            `${paths.project(tenantId, projectId)}/requirements/${requirement.id}`,
+                            sourcePath,
+                          ),
                         )
                       }
                     />

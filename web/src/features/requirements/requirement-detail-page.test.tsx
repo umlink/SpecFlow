@@ -196,7 +196,7 @@ describe('requirement detail page', () => {
       await Promise.resolve();
     });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await screen.findByText(/需求已被他人更新，请刷新页面后重试。/);
+    await screen.findByText(/需求已被他人更新，请核对最新内容后重试。/);
     expect(api.updateRequirement).toHaveBeenCalledWith(
       tenantA,
       projectA,
@@ -256,4 +256,48 @@ describe('requirement detail page', () => {
     harness();
     await screen.findByText('需求详情加载失败');
   });
+});
+
+it('prevents repeated completion requests while the first command is pending', async () => {
+  vi.mocked(api.transitionRequirement).mockImplementation(() => new Promise(() => {}));
+  harness();
+  await screen.findByText('统一登录体验');
+  const button = screen.getByRole('button', { name: '标记完成' });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(api.transitionRequirement).toHaveBeenCalledTimes(1);
+  expect(button).toBeDisabled();
+});
+it('loads the latest requirement for comparison without replacing its conflicting draft', async () => {
+  vi.mocked(api.updateRequirement).mockRejectedValueOnce(
+    new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'stale'),
+  );
+  harness();
+  await screen.findByText('统一登录体验');
+  fireEvent.click(screen.getByRole('button', { name: '编辑需求' }));
+  fireEvent.change(screen.getByLabelText('需求标题'), { target: { value: '我的修改' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  const review = await screen.findByRole('button', { name: '查看最新内容' });
+  vi.mocked(api.getRequirement).mockResolvedValue(
+    requirementDetailFixture({ title: '服务器新标题', version: 2 }),
+  );
+  fireEvent.click(review);
+  await screen.findByDisplayValue(/服务器新标题/);
+  expect(screen.getByLabelText<HTMLTextAreaElement>('本次输入').value).toContain('我的修改');
+  expect(api.updateRequirement).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: '已核对，保留我的编辑' }));
+  expect(screen.getByLabelText('需求标题')).toHaveValue('我的修改');
+  vi.mocked(api.updateRequirement).mockResolvedValue(
+    requirementDetailFixture({ title: '我的修改', version: 3 }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  await waitFor(() =>
+    expect(api.updateRequirement).toHaveBeenLastCalledWith(
+      tenantA,
+      projectA,
+      requirementA,
+      expect.objectContaining({ title: '我的修改' }),
+      2,
+    ),
+  );
 });

@@ -20,7 +20,7 @@ import {
 import type { LoginInput, SessionTenant, SessionUser } from './schemas';
 export type { LoginInput, SessionTenant, SessionUser } from './schemas';
 export type SessionEvent =
-  | { type: 'access-denied'; tenantId: string | null; error: ApiError }
+  | { type: 'access-denied'; tenantId: string | null; projectId?: string; error: ApiError }
   | { type: 'scope-changed'; tenantId: string | null }
   | { type: 'signed-out'; reason: 'logout' | 'expired' | 'credentials-changed' };
 export type SessionSnapshot = {
@@ -305,9 +305,9 @@ configureApiAuth({
       ? Promise.reject(new ApiError(401, serverErrorCodes.AUTH_REQUIRED, '请先登录。'))
       : refreshSession(),
   expired: () => clear('expired'),
-  denied: (error, tenantId) => {
+  denied: (error, tenantId, projectId) => {
     publish({ ...snapshot, error });
-    emit({ type: 'access-denied', tenantId, error });
+    emit({ type: 'access-denied', tenantId, ...(projectId ? { projectId } : {}), error });
   },
 });
 

@@ -1,3 +1,13 @@
+import { useQuery } from '@tanstack/react-query';
+import { projectQuery } from '@/features/projects';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
@@ -39,6 +49,18 @@ export function DocumentCommentsCard({
   readOnly?: boolean;
 }) {
   const session = useSession();
+  const project = useQuery(projectQuery(tenantId, projectId));
+  const canModerate =
+    Boolean(project.data) &&
+    (project.data?.leader.id === session.user?.id ||
+      session.tenants.some(
+        (tenant) =>
+          tenant.id === tenantId &&
+          tenant.status === 'active' &&
+          tenant.membershipStatus === 'active' &&
+          ['owner', 'admin'].includes(tenant.role),
+      ));
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; version: number } | null>(null);
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
   useEffect(() => {
@@ -80,6 +102,7 @@ export function DocumentCommentsCard({
     setError(null);
     try {
       await remove.mutateAsync(comment);
+      setDeleteTarget(null);
       await queryClient.invalidateQueries({
         queryKey: documentKeys.comments(tenantId, projectId, documentType, documentId),
       });
@@ -125,6 +148,22 @@ export function DocumentCommentsCard({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
+        {query.isError && (
+          <Alert variant="destructive">
+            <AlertTitle>评论加载失败</AlertTitle>
+            <AlertDescription>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+                }
+              >
+                重新加载评论
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {query.isPending ? (
           <p role="status" aria-label="正在加载评论" className="py-2 text-sm text-muted-foreground">
             正在加载评论…
@@ -143,8 +182,7 @@ export function DocumentCommentsCard({
                       minute: '2-digit',
                     }).format(new Date(comment.createdAt))}
                   </time>
-                  {(comment.author.id === session.user?.id ||
-                    comment.attachments.mountIds.length > 0) && (
+                  {(comment.author.id === session.user?.id || canModerate) && (
                     <span className="ml-auto">
                       <Button
                         type="button"
@@ -152,7 +190,10 @@ export function DocumentCommentsCard({
                         size="sm"
                         aria-label={`删除 ${comment.author.displayName} 的评论`}
                         disabled={readOnly || remove.isPending}
-                        onClick={() => void onDelete({ id: comment.id, version: comment.version })}
+                        onClick={() => {
+                          setError(null);
+                          setDeleteTarget({ id: comment.id, version: comment.version });
+                        }}
                       >
                         <Trash2 />
                         删除
@@ -168,7 +209,7 @@ export function DocumentCommentsCard({
               </li>
             ))}
           </ul>
-        ) : (
+        ) : query.isError ? null : (
           <p className="py-2 text-sm text-muted-foreground">还没有评论。</p>
         )}
         {query.hasNextPage && (
@@ -183,6 +224,42 @@ export function DocumentCommentsCard({
             加载更早的评论
           </Button>
         )}
+        <Dialog
+          open={deleteTarget !== null}
+          onOpenChange={(open) => {
+            if (!open && !remove.isPending) setDeleteTarget(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>删除这条评论？</DialogTitle>
+              <DialogDescription>删除后不能恢复，相关通知将不再展示评论内容。</DialogDescription>
+            </DialogHeader>
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            <DialogFooter>
+              <Button
+                variant="outline"
+                disabled={remove.isPending}
+                onClick={() => setDeleteTarget(null)}
+              >
+                返回
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={readOnly || remove.isPending}
+                onClick={() => {
+                  if (deleteTarget) void onDelete(deleteTarget);
+                }}
+              >
+                确认删除评论
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   );

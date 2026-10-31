@@ -372,13 +372,20 @@ export class AiSettingsService {
         body.providerId === undefined ? (row?.providerId ?? null) : body.providerId;
       const model = body.model === undefined ? (row?.model ?? null) : body.model;
       const enabled = body.enabled ?? row?.enabled ?? false;
-      const provider = providerId
-        ? await tx.aiProviders.findFirst({ where: { id: providerId, tenantId } })
-        : null;
-      if (providerId && !provider) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      if (enabled && (!provider?.enabled || !model))
+      // Template/temperature maintenance and disabling a feature must remain
+      // possible when its existing model configuration is unavailable.
+      const validateBinding =
+        body.providerId !== undefined || body.model !== undefined || body.enabled === true;
+      const validateBudget = validateBinding || body.maxOutputTokens !== undefined;
+      const provider =
+        providerId && validateBudget
+          ? await tx.aiProviders.findFirst({ where: { id: providerId, tenantId } })
+          : null;
+      if (validateBinding && providerId && !provider)
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (validateBinding && enabled && (!provider?.enabled || !model))
         throw new BusinessError(409, 'AI_NOT_CONFIGURED');
-      if (provider && model) {
+      if (validateBudget && provider && model) {
         const limit = this.runtime.modelLimit(provider.baseUrl, model);
         if ((body.maxOutputTokens ?? row?.maxOutputTokens ?? 4096) > limit.maxOutputTokens)
           throw new BusinessError(400, 'MODEL_OUTPUT_BUDGET_EXCEEDED');

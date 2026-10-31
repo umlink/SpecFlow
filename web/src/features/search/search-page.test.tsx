@@ -1,3 +1,4 @@
+import { withDetailReturn } from '@/lib/detail-navigation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -68,7 +69,10 @@ describe('search page', () => {
     const link = await screen.findByRole('link', { name: /实现任务看板四列视图/ });
     expect(link).toHaveAttribute(
       'href',
-      `/organizations/${tenantId}/projects/${projectId}/tasks/${taskId}`,
+      withDetailReturn(
+        `/organizations/${tenantId}/projects/${projectId}/tasks/${taskId}`,
+        `/organizations/${tenantId}/search?q=看板`,
+      ),
     );
     fireEvent.click(link);
     expect(await screen.findByTestId('location')).toHaveTextContent(

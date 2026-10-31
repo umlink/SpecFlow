@@ -30,7 +30,7 @@ it('keeps selected labels and the dialog open when an item version conflicts', a
   fireEvent.click(screen.getByRole('button', { name: '设置标签' }));
   fireEvent.click(await screen.findByRole('checkbox', { name: '前端' }));
   fireEvent.click(screen.getByRole('button', { name: '保存标签' }));
-  await screen.findByText('版本冲突');
+  await screen.findByText(/标签已被更新/);
   expect(save).toHaveBeenCalledWith(['label']);
   expect(screen.getByRole('checkbox', { name: '前端' })).toBeChecked();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -53,4 +53,32 @@ it('shows a read-only catalog to ordinary members', async () => {
   harness(<ProjectLabelsPanel tenantId="tenant" projectId="project" />);
   await screen.findByText(/标签管理只对/);
   expect(screen.queryByRole('button', { name: '添加标签' })).not.toBeInTheDocument();
+});
+
+it('does not silently adopt a refreshed label version until its conflicting input has been reviewed', async () => {
+  vi.mocked(api.updateLabel).mockRejectedValueOnce(new ApiError(409, 1007, 'stale'));
+  harness(<ProjectLabelsPanel tenantId="tenant" projectId="project" />);
+  fireEvent.change(await screen.findByLabelText('标签名称 前端'), {
+    target: { value: '我的标签' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  const review = await screen.findByRole('button', { name: '查看最新内容' });
+  vi.mocked(api.listLabels).mockResolvedValue({
+    items: [{ ...label, name: '服务端标签', version: 7 }],
+    total: 1,
+    canManage: true,
+  });
+  fireEvent.click(review);
+  await screen.findByDisplayValue(/服务端标签/);
+  expect(api.updateLabel).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: '已核对，保留我的编辑' }));
+  vi.mocked(api.updateLabel).mockResolvedValue({ ...label, name: '我的标签', version: 8 });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  await waitFor(() =>
+    expect(api.updateLabel).toHaveBeenLastCalledWith('tenant', 'project', 'label', {
+      name: '我的标签',
+      color: 'blue',
+      version: 7,
+    }),
+  );
 });

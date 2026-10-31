@@ -19,7 +19,10 @@ export class MeController {
   @Get()
   @ApiEndpoint({ operationId: 'getCurrentUser', status: 200, response: userSummarySchema })
   async me(@CurrentActor() actor: Actor) {
-    const user = await this.db.users.findUnique({ where: { id: actor.userId } });
+    const user = await this.db.users.findUnique({
+      where: { id: actor.userId },
+      select: { id: true, email: true, username: true, displayName: true, platformRole: true },
+    });
     if (!user) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return userSummary(user);
   }

@@ -1,6 +1,8 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { useUrlDraft } from '@/hooks/use-url-draft';
+import { withDetailReturn } from '@/lib/detail-navigation';
+import { lazy, Suspense, useMemo, useRef } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
@@ -88,8 +90,10 @@ function IterationRow({
 export function IterationListPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const sourcePath = location.pathname + location.search;
   const navigate = useNavigate();
-  const [codeDraft, setCodeDraft] = useState(parseParam(params.get('code')));
+  const [codeDraft, setCodeDraft] = useUrlDraft(parseParam(params.get('code')));
   const status = parseEnum(params.get('status'), iterationStatuses);
   const code = parseParam(params.get('code'));
   const filters: IterationFilters = useMemo(() => {
@@ -140,7 +144,9 @@ export function IterationListPage() {
           tenantId={tenantId}
           projectId={projectId}
           onCreated={(iteration) =>
-            void navigate(paths.iteration(tenantId, projectId, iteration.id))
+            void navigate(
+              withDetailReturn(paths.iteration(tenantId, projectId, iteration.id), sourcePath),
+            )
           }
         />
       </header>
@@ -226,7 +232,12 @@ export function IterationListPage() {
                     <IterationRow
                       iteration={iteration}
                       onSelect={() =>
-                        void navigate(paths.iteration(tenantId, projectId, iteration.id))
+                        void navigate(
+                          withDetailReturn(
+                            paths.iteration(tenantId, projectId, iteration.id),
+                            sourcePath,
+                          ),
+                        )
                       }
                     />
                   </div>

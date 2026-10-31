@@ -1,10 +1,11 @@
+import { useUrlDraft } from '@/hooks/use-url-draft';
 import { z } from 'zod';
 import { requirementDetailQuery } from '@/features/requirements';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { useLocation } from 'react-router';
 import { taskFilterQuery } from './api';
 import { LabelFilter, LabelBadges } from '@/features/labels';
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -108,7 +109,7 @@ export function TaskListPage() {
   const contextReady =
     !requirementId || (validRequirement && Boolean(requirement.data) && !requirement.isError);
   const view = params.get('view') === 'board' ? 'board' : 'list';
-  const [codeDraft, setCodeDraft] = useState(parseParam(params.get('code')));
+  const [codeDraft, setCodeDraft] = useUrlDraft(parseParam(params.get('code')));
   const status = parseEnum(params.get('status'), taskStatuses);
   const priority = parseEnum(params.get('priority'), priorities);
   const iteration = parseParam(params.get('iteration'));

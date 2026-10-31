@@ -1,3 +1,4 @@
+import { projectMemberIdsQuery } from './queries';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, UserPlus } from 'lucide-react';
@@ -72,13 +73,14 @@ function AddMemberDialog({
   const idempotency = useIdempotencyKey();
   const queryClient = useQueryClient();
   const query = useQuery(tenantDirectoryQuery(tenantId, open));
+  const memberships = useQuery(projectMemberIdsQuery(tenantId, projectId, open));
   const mutation = useMutation({
     mutationFn: (userId: string) =>
       addProjectMember(tenantId, projectId, userId, idempotency.current()),
   });
-  const joined = new Set(existingUserIds);
+  const joined = new Set([...existingUserIds, ...(memberships.data ?? [])]);
   const keywordValue = keyword.trim();
-  const candidates = (query.data ?? []).filter(
+  const candidates = (memberships.isSuccess ? (query.data ?? []) : []).filter(
     (item) =>
       !joined.has(item.userId) &&
       (!keywordValue ||
@@ -131,9 +133,9 @@ function AddMemberDialog({
             placeholder="搜索姓名、用户名或邮箱"
             aria-label="搜索候选成员"
           />
-          {query.isPending ? (
+          {query.isPending || memberships.isPending ? (
             <p className="py-4 text-center text-sm text-muted-foreground">正在加载候选成员…</p>
-          ) : query.isError ? (
+          ) : query.isError || memberships.isError ? (
             <p className="py-4 text-center text-sm text-muted-foreground">
               {query.error instanceof ApiError && query.error.status === 403
                 ? '当前账号无组织成员目录查看权限；请由组织管理员添加项目成员。'
@@ -515,7 +517,14 @@ export function ProjectMembersCard({
         tenantId={tenantId}
         projectId={projectId}
         existingUserIds={
-          query.isSuccess ? [leaderId, ...query.data.items.map((item) => item.userId)] : [leaderId]
+          query.isSuccess
+            ? [
+                leaderId,
+                ...query.data.items
+                  .filter((item) => item.status === 'active')
+                  .map((item) => item.userId),
+              ]
+            : [leaderId]
         }
         open={addOpen}
         onOpenChange={setAddOpen}

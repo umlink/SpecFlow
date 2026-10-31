@@ -172,7 +172,7 @@ describe('task detail page', () => {
         0,
       ),
     );
-    await screen.findByText('任务已被他人更新，请刷新页面后重试。');
+    await screen.findByText('任务已被他人更新，请核对最新内容后重试。');
     expect(screen.getByLabelText('任务标题')).toHaveValue('本人尚未保存的标题');
   });
   it('retains dirty scheduling input and its original version instead of remounting on refresh', async () => {
@@ -200,7 +200,7 @@ describe('task detail page', () => {
         0,
       ),
     );
-    await screen.findByText('任务已被他人更新，请刷新页面后重试。');
+    await screen.findByText('任务已被他人更新，请核对最新内容后重试。');
     expect(screen.getByLabelText('估算工时（小时）')).toHaveValue('8');
   });
   it('requires a reason before moving a task to blocked', async () => {
@@ -268,4 +268,29 @@ describe('task detail page', () => {
     await screen.findByText('统一登录体验');
     expect(screen.getByText(/当前状态：/)).toBeInTheDocument();
   });
+});
+
+it('prevents duplicate state commands while the previous task action is pending', async () => {
+  vi.mocked(api.completeTask).mockImplementation(() => new Promise(() => {}));
+  harness();
+  const button = await screen.findByRole('button', { name: '标记完成' });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(api.completeTask).toHaveBeenCalledTimes(1);
+  expect(button).toBeDisabled();
+});
+
+it('retains a blocked reason inside the dialog when the command conflicts', async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.transitionTask).mockRejectedValue(
+    new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'stale'),
+  );
+  harness();
+  await screen.findByText('实现登录表单校验');
+  await user.click(screen.getByRole('combobox', { name: '状态（执行态互转）' }));
+  await user.click(await screen.findByRole('option', { name: '阻塞' }));
+  fireEvent.change(screen.getByLabelText('阻塞原因'), { target: { value: '保留这条阻塞原因' } });
+  await user.click(screen.getByRole('button', { name: '确认转入阻塞' }));
+  await waitFor(() => expect(screen.getByLabelText('阻塞原因')).toHaveValue('保留这条阻塞原因'));
+  expect(screen.getByRole('dialog', { name: '转入阻塞' })).toBeInTheDocument();
 });

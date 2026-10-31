@@ -139,3 +139,28 @@ describe('notification list page', () => {
     await screen.findByText('没有未读通知');
   });
 });
+
+it('shows a failed mark-all operation instead of claiming it succeeded', async () => {
+  vi.mocked(api.markAllNotificationsRead).mockRejectedValue(new Error('offline'));
+  harness(`/organizations/${tenantId}/notifications`);
+  const button = await screen.findByRole('button', { name: '全部已读' });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  await screen.findByText('标记已读未完成');
+});
+it('keeps unread quantity unknown and offers retry when the count query fails', async () => {
+  vi.mocked(api.getUnreadCount).mockRejectedValue(new Error('offline'));
+  harness(`/organizations/${tenantId}/notifications`);
+  await screen.findByText('未读数量加载失败');
+  expect(screen.getByRole('button', { name: '全部已读' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '重新加载未读数量' })).toBeEnabled();
+});
+
+it('retains the notification page and explains a failed single-item read instead of losing feedback during navigation', async () => {
+  vi.mocked(api.markNotificationRead).mockRejectedValue(new Error('offline'));
+  harness(`/organizations/${tenantId}/notifications`);
+  fireEvent.click(await screen.findByRole('link', { name: /接入阻塞原因必填校验/ }));
+  await screen.findByText('标记已读未完成');
+  expect(screen.queryByTestId('location')).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /接入阻塞原因必填校验/ })).toBeInTheDocument();
+});

@@ -45,6 +45,25 @@ export const paths = {
 
 /** Only same-origin absolute paths are honoured so redirect parameters cannot escape. */
 export function safeInternalPath(value: string | null | undefined): string | null {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return null;
-  return value;
+  if (
+    !value ||
+    value.length > 8192 ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\') ||
+    Array.from(value).some((character) => character.charCodeAt(0) <= 32)
+  )
+    return null;
+  try {
+    const url = new URL(value, 'https://internal.invalid');
+    if (
+      url.origin !== 'https://internal.invalid' ||
+      url.pathname.startsWith('//') ||
+      /%2f|%5c/i.test(url.pathname)
+    )
+      return null;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
 }

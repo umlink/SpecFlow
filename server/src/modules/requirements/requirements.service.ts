@@ -214,8 +214,6 @@ export class RequirementsService {
   ) {
     return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true });
-      await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
-      await openIteration(tx, tenantId, projectId, body.iterationId);
       return idempotent(
         tx,
         {
@@ -244,6 +242,8 @@ export class RequirementsService {
         },
         dto.requirementResponse,
         async () => {
+          await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
+          await openIteration(tx, tenantId, projectId, body.iterationId);
           const row = await tx.requirements.create({
             data: {
               id: newId(),

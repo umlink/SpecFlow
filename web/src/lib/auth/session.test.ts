@@ -158,7 +158,7 @@ describe('session coordination and authenticated request boundary', () => {
     expect(await Promise.all([read(), read()])).toEqual([{ id: user.id }, { id: user.id }]);
     expect(refreshes).toBe(1);
   });
-  it('keeps global identity on forbidden content and signals scope cache removal', async () => {
+  it('keeps ordinary forbidden content local without clearing the organization cache', async () => {
     const session = await login();
     const events: unknown[] = [];
     session.subscribeSessionEvents((event) => events.push(event));
@@ -181,7 +181,7 @@ describe('session coordination and authenticated request boundary', () => {
     ).rejects.toMatchObject({ status: 403 });
     expect(session.getSessionSnapshot().status).toBe('authenticated');
     expect(refreshes).toBe(0);
-    expect(events).toEqual([expect.objectContaining({ type: 'access-denied' })]);
+    expect(events).toEqual([]);
   });
   it('never automatically rotates a refresh token again after an unknown network result', async () => {
     const session = await login();

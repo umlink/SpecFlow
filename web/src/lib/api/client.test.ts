@@ -152,3 +152,62 @@ describe('generated HTTP client', () => {
     expect(expirations).toBe(0);
   });
 });
+
+describe('scope-specific access failures', () => {
+  const tenantId = '01900000-0000-7000-8000-000000000002',
+    projectId = '01900000-0000-7000-8000-000000000003';
+  function setup(code: number, status = 403) {
+    const denied = vi.fn();
+    configureApiAuth({
+      context: () => ({ token: 'test', scopeVersion: 100, tenantId }),
+      refresh: () => Promise.resolve(),
+      denied,
+      expired: () => undefined,
+    });
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code,
+          data: null,
+          message: 'Denied',
+          success: false,
+          requestId: 'scope',
+        }),
+        { status, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    return { denied, fetcher };
+  }
+  it('keeps management FORBIDDEN local and clears the whole organization only for explicit membership denial', async () => {
+    const normal = setup(serverErrorCodes.FORBIDDEN);
+    await apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/management', {
+      params: { path: { tenantId, projectId } },
+      baseUrl: window.location.origin,
+      fetch: normal.fetcher,
+    });
+    expect(normal.denied).not.toHaveBeenCalled();
+    const revoked = setup(serverErrorCodes.MEMBERSHIP_INACTIVE);
+    await apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/management', {
+      params: { path: { tenantId, projectId } },
+      baseUrl: window.location.origin,
+      fetch: revoked.fetcher,
+    });
+    expect(revoked.denied).toHaveBeenCalledWith(
+      expect.objectContaining({ code: serverErrorCodes.MEMBERSHIP_INACTIVE }),
+      tenantId,
+    );
+  });
+  it('limits a denied project identity to that project instead of the entire tenant', async () => {
+    const { denied, fetcher } = setup(serverErrorCodes.NOT_FOUND, 404);
+    await apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}', {
+      params: { path: { tenantId, projectId } },
+      baseUrl: window.location.origin,
+      fetch: fetcher,
+    });
+    expect(denied).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 404 }),
+      tenantId,
+      projectId,
+    );
+  });
+});

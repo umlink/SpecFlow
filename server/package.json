@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "test:e2e": "vitest run --config vitest.config.e2e.ts",
     "openapi:export": "pnpm build && node dist/openapi-export.js",
+    "openapi:check": "pnpm build && node dist/openapi-export.js --check",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:check": "node --env-file-if-exists=.env scripts/check-database.mjs",

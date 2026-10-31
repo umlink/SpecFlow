@@ -7,7 +7,11 @@ export function AuthLifecycle() {
   useEffect(() => {
     const unsubscribe = subscribeSessionEvents((event) => {
       if (event.type === 'access-denied') {
-        const queryKey = event.tenantId ? ['tenant', event.tenantId] : ['tenant'];
+        const queryKey = event.tenantId
+          ? event.projectId
+            ? ['tenant', event.tenantId, 'project', event.projectId]
+            : ['tenant', event.tenantId]
+          : ['tenant'];
         const queries = client.getQueryCache().findAll({ queryKey });
         void client.cancelQueries({ queryKey }, { silent: true, revert: false });
         for (const query of queries) {

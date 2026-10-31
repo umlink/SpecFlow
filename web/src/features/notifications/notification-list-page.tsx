@@ -72,10 +72,16 @@ export function NotificationListPage() {
       return values;
     });
   }
-  function open(item: NotificationItem): void {
-    if (item.readAt === null) markRead.mutate(item.id);
+  async function open(item: NotificationItem): Promise<boolean> {
+    if (item.readAt !== null) return true;
+    try {
+      await markRead.mutateAsync(item.id);
+      return true;
+    } catch {
+      return false;
+    }
   }
-  const unreadCount = unread.data?.count ?? 0;
+  const unreadCount = unread.data?.count;
   return (
     <div className="flex min-w-0 w-full flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -92,12 +98,28 @@ export function NotificationListPage() {
           <Button
             type="button"
             onClick={() => markAll.mutate()}
-            disabled={unreadCount === 0 || markAll.isPending}
+            disabled={unreadCount === undefined || unreadCount === 0 || markAll.isPending}
           >
             {markAll.isPending ? '处理中…' : '全部已读'}
           </Button>
         </div>
       </header>
+      {(markRead.isError || markAll.isError) && (
+        <Alert variant="destructive">
+          <AlertTitle>标记已读未完成</AlertTitle>
+          <AlertDescription>请检查网络后重试，本次未确认成功。</AlertDescription>
+        </Alert>
+      )}
+      {unread.isError && (
+        <Alert variant="destructive">
+          <AlertTitle>未读数量加载失败</AlertTitle>
+          <AlertDescription>
+            <Button variant="outline" size="sm" onClick={() => void unread.refetch()}>
+              重新加载未读数量
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Tabs
           value={unreadOnly ? 'unread' : 'all'}

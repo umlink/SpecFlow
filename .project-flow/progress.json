@@ -1016,7 +1016,7 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "AI 提示词虚拟预览已完成。后续按用户安排提交本次增量；编码助手真实宿主对话、真实模型/资料云链路与 HTTPS、生产 MySQL8.4、多副本/恢复/容量验收单列；顶栏通知浮层仍延期。",
+  "nextAction": "已核实问题修复完成并更新开发API，代码尚未提交推送；结构性性能风险按实测推进，真实模型/云、生产多副本/恢复/容量验收单列。",
   "updatedAt": "2026-10-31T01:40:14.810993+00:00",
   "engineeringStandards": {
     "revision": 1,
@@ -1451,16 +1451,15 @@
     "reviewedAt": "2026-10-30T09:54:21.172Z",
     "reviewScope": "Source and document alignment only; no new runtime acceptance",
     "latestIncrement": {
-      "source": "changes/ai-template-preview.md",
-      "evidence": "evidence/ai-template-preview-validation.json",
-      "baseCommit": "d4c95e5640e9f4cedb47386f8594de4eb67db242",
+      "source": "changes/verified-issues-fix.md",
+      "evidence": "evidence/verified-issues-fix-validation.json",
+      "baseCommit": "ec3c1d285eaf643fa0c151b99be4db0493c5d7f5",
       "workingTreeUncommitted": true,
-      "reviewedAt": "2026-10-31T10:18:42.797730+00:00",
-      "scope": "Four virtual prompt previews, draft isolation and explicit save safeguards",
+      "scope": "18 verified findings and six scoped related corrections",
       "developmentComplete": true,
       "productionAcceptanceComplete": false
     },
-    "latestRegression": "evidence/ai-template-preview-validation.json",
+    "latestRegression": "evidence/verified-issues-fix-validation.json",
     "previousIncrement": {
       "source": "changes/controller-declarations-rollout.md",
       "baseCommit": "b8f8274",
@@ -1506,6 +1505,27 @@
         "productionAcceptanceComplete": false,
         "deliveredCommit": "d4c95e5",
         "pushed": true
+      },
+      {
+        "source": "changes/ai-template-preview.md",
+        "evidence": "evidence/ai-template-preview-validation.json",
+        "baseCommit": "d4c95e5640e9f4cedb47386f8594de4eb67db242",
+        "workingTreeUncommitted": false,
+        "reviewedAt": "2026-10-31T10:18:42.797730+00:00",
+        "scope": "Four virtual prompt previews, draft isolation and explicit save safeguards",
+        "developmentComplete": true,
+        "productionAcceptanceComplete": false,
+        "deliveredCommit": "ec3c1d2",
+        "pushed": true
+      },
+      {
+        "source": "changes/ai-template-preview.md",
+        "evidence": "evidence/ai-feature-patch-fix-validation.json",
+        "baseCommit": "ec3c1d285eaf643fa0c151b99be4db0493c5d7f5",
+        "workingTreeUncommitted": true,
+        "scope": "Screenshot feedback: independent field PATCH and localized model budget errors",
+        "developmentComplete": true,
+        "productionAcceptanceComplete": false
       }
     ]
   },
@@ -2385,6 +2405,74 @@
       "browserPassed": 3,
       "independentRunsNotSummed": true
     },
-    "newChangesCommitted": false
+    "newChangesCommitted": true,
+    "commit": "ec3c1d2",
+    "latestFix": "evidence/ai-feature-patch-fix-validation.json"
+  },
+  "aiFeaturePatchFix": {
+    "status": "implemented_with_local_verification",
+    "source": "changes/ai-template-preview.md",
+    "evidence": "evidence/ai-feature-patch-fix-validation.json",
+    "baseCommit": "ec3c1d285eaf643fa0c151b99be4db0493c5d7f5",
+    "rootCause": "MODEL_LIMIT_UNKNOWN coupled to independent feature maintenance",
+    "developmentComplete": true,
+    "realModelBudgetConfigured": false,
+    "realUserSettingsWritten": false,
+    "checks": {
+      "webUnitPassed": 249,
+      "webUnitMaxWorkers": 2,
+      "mysqlRegressionPassed": 7,
+      "foundationTargetedPassed": 4,
+      "foundationFilteredSkipped": 33,
+      "browserMockPassed": 6,
+      "independentRunsNotSummed": true
+    },
+    "committed": false
+  },
+  "verifiedIssuesFix": {
+    "status": "implemented_with_local_verification",
+    "developmentComplete": true,
+    "source": "changes/verified-issues-fix.md",
+    "review": "changes/ai-review-verification.md",
+    "evidence": "evidence/verified-issues-fix-validation.json",
+    "baseCommit": "ec3c1d285eaf643fa0c151b99be4db0493c5d7f5",
+    "confirmedFindingsImplemented": 18,
+    "implementedConfirmedFindings": [
+      "1.1",
+      "1.2",
+      "1.3",
+      "1.8",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11",
+      "4.7",
+      "5.10",
+      "extra-17"
+    ],
+    "checks": {
+      "webUnitPassed": 277,
+      "serverUnitPassed": 68,
+      "serverHttpPassed": 51,
+      "mysqlCorePassed": 37,
+      "mysqlEarlierRelatedPassed": 22,
+      "mcpTargetedPassed": 2,
+      "mcpFilteredSkipped": 9,
+      "browserPassed": 9,
+      "browserFinalSubsetPassed": 3,
+      "independentRunsNotSummed": true
+    },
+    "developmentApiUpdated": true,
+    "migrationRequired": false,
+    "productionAcceptanceComplete": false,
+    "committed": false,
+    "pushed": false
   }
 }

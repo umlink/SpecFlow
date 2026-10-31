@@ -1,0 +1,272 @@
+{
+  "checkedAt": "2026-10-31T11:22:51.480Z",
+  "baseCommit": "ec3c1d285eaf643fa0c151b99be4db0493c5d7f5",
+  "workingTreeContainsPriorAiSettingsFix": true,
+  "sourceSha256": {
+    "server/src/modules/exports/exports.service.ts": "071fe472bade544c9f80f3ed1deefdb1d39e75a70bd76e41fca7591019671d7f",
+    "server/src/modules/requirements/requirements.service.ts": "2f33cf22ba491a8a8f4a65354f9575450ff0fa53f626393a41e5e74a05a43d6d",
+    "server/src/modules/insights/workbench-search.service.ts": "4ca9d8a23c31d42b0056944886a2446e4a9328a9848dc10cfe131ac4b6c8db9c",
+    "server/src/modules/attachments/markdown-references.ts": "8939c857e73380ad0978d84f562e54b22c5ef40f086b64ad9cfe540171a808db",
+    "server/src/modules/attachments/dto/attachments.dto.ts": "9204049b37eb7a9d77b83898aae1a85a84ebae0178c4e0a7d387447a3aae93f2",
+    "server/src/common/utils/idempotency.ts": "31513969c1771c2c5ae64c549a4328a3569ae683c4c64ecedc4b5b0c8e26dc99",
+    "server/src/common/errors/error-code-numbers.ts": "22a687545a81e168d0262f06f90e355a82af96aca0c989e0588e1052bbaa307a",
+    "server/src/common/filters/problem.filter.ts": "f557123b7da217584f4085fe40621132e351b2f771d02e12b473868639141bd1",
+    "server/prisma/schema.prisma": "04455a80cfbfff66568e6b6574963fb9b47a58d62609d392d87df51a4b94ec43",
+    "web/src/lib/api/client.ts": "23118f6b330b77f526cf777e45359d30e53545cb8664842e0869b3ff93d94e1f",
+    "web/src/app/auth-lifecycle.tsx": "c4da66d1f915cc6e7a48551730f479ee887a096f7c7efe858f23822530ece9f3",
+    "web/src/features/tasks/task-board-detail.tsx": "702a6d5b6c7d621912de3c12fd09b76d3f0c13218c2c0b49fcad6e5a5a7fc312",
+    "web/src/features/tasks/task-list-page.tsx": "2b73e796a31315f9adc51ca1dd6bbbca8a9a47ca2dd6de4a2a8ee7f860509664",
+    "web/src/features/ai/ai-features-panel.tsx": "63e5d1d7d766214f30e92155f201420abd71795f18d93bc31d4123ac8400c241",
+    "web/src/features/requirements/requirement-detail-page.tsx": "d43ff6ba790e7424eaba2aa243450abddb8663c1a9d4c0eefb21bf433f97a07b"
+  },
+  "freshBuildChecked": true,
+  "controlled": {
+    "attachmentReferences": {
+      "maxMounts": 100,
+      "maxInline": 100,
+      "rejects101Mounts": true,
+      "rejects101Inline": true,
+      "maximumReferences": 200,
+      "listTake": 201
+    },
+    "exportNonTask": {
+      "nonTaskAccepted": true,
+      "taskNullFilterApplied": false,
+      "sql": "SELECT /*+ MAX_EXECUTION_TIME(2000) */ x.id,x.task_id AS taskId,x.user_id AS userId,u.display_name AS displayName,x.work_date AS workDate,x.hours,x.note FROM time_entries x INNER JOIN users u ON u.id=x.user_id WHERE x.tenant_id=? AND x.project_id=? AND x.created_at<=?  AND x.work_date>=? AND x.work_date<=?   ORDER BY x.id LIMIT ?",
+      "boundary": "Actual Service SQL capture with stub database; no real export executed"
+    },
+    "requirementCreate": {
+      "completedTargetRejectedBeforeIdempotencyLookup": true,
+      "boundary": "Controlled service call; no successful create/replay persisted"
+    },
+    "recent": {
+      "limitClauses": 1,
+      "sql": "SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (SELECT 'task' AS type,t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=? AND p.tenant_id=? AND p.status='active' AND EXISTS(SELECT 1 FROM project_members pm WHERE pm.tenant_id=? AND pm.project_id=p.id AND pm.user_id=? AND pm.status='active') UNION ALL SELECT 'requirement',r.id,r.code,r.project_id,p.name,r.title,r.status,r.updated_at FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=? AND p.tenant_id=? AND p.status='active' AND EXISTS(SELECT 1 FROM project_members pm WHERE pm.tenant_id=? AND pm.project_id=p.id AND pm.user_id=? AND pm.status='active')) source ORDER BY updatedAt DESC,id DESC LIMIT 10",
+      "boundary": "Captured actual workbench SQL with stub database; no materialization timing measured"
+    },
+    "errorCodes": {
+      "AI_INVALID_OUTPUT": 1018,
+      "CONTEXT_TOO_LARGE": 1018,
+      "fallback": 1018
+    }
+  },
+  "developmentDatabase": {
+    "readOnly": true,
+    "indexMetadata": [
+      {
+        "tableName": "audit_logs",
+        "indexName": "idx_audit_action",
+        "columnsInOrder": "action"
+      },
+      {
+        "tableName": "audit_logs",
+        "indexName": "idx_audit_actor_time",
+        "columnsInOrder": "actor_user_id,created_at"
+      },
+      {
+        "tableName": "audit_logs",
+        "indexName": "idx_audit_tenant_time",
+        "columnsInOrder": "tenant_id,created_at"
+      },
+      {
+        "tableName": "audit_logs",
+        "indexName": "PRIMARY",
+        "columnsInOrder": "id"
+      },
+      {
+        "tableName": "notifications",
+        "indexName": "idx_notif_type",
+        "columnsInOrder": "tenant_id,user_id,type"
+      },
+      {
+        "tableName": "notifications",
+        "indexName": "idx_notif_user_time",
+        "columnsInOrder": "tenant_id,user_id,created_at"
+      },
+      {
+        "tableName": "notifications",
+        "indexName": "idx_notif_user_unread",
+        "columnsInOrder": "tenant_id,user_id,read_at"
+      },
+      {
+        "tableName": "notifications",
+        "indexName": "notifications_actor_id_fkey",
+        "columnsInOrder": "actor_id"
+      },
+      {
+        "tableName": "notifications",
+        "indexName": "notifications_project_id_fkey",
+        "columnsInOrder": "project_id"
+      },
+      {
+        "tableName": "notifications",
+        "indexName": "notifications_user_id_fkey",
+        "columnsInOrder": "user_id"
+      },
+      {
+        "tableName": "notifications",
+        "indexName": "PRIMARY",
+        "columnsInOrder": "id"
+      },
+      {
+        "tableName": "notifications",
+        "indexName": "uk_notifications_dedupe",
+        "columnsInOrder": "tenant_id,user_id,dedupe_key"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "ft_req_text",
+        "columnsInOrder": "title,description_md"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "idx_req_project_assignee",
+        "columnsInOrder": "tenant_id,project_id,assignee_id"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "idx_req_project_iteration",
+        "columnsInOrder": "tenant_id,project_id,iteration_id"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "idx_req_project_status",
+        "columnsInOrder": "tenant_id,project_id,status"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "idx_req_project_updated",
+        "columnsInOrder": "tenant_id,project_id,updated_at"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "PRIMARY",
+        "columnsInOrder": "id"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "requirements_assignee_id_fkey",
+        "columnsInOrder": "assignee_id"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "requirements_created_by_fkey",
+        "columnsInOrder": "created_by"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "requirements_iteration_id_fkey",
+        "columnsInOrder": "iteration_id"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "requirements_project_id_fkey",
+        "columnsInOrder": "project_id"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "uk_req_scope_id",
+        "columnsInOrder": "tenant_id,project_id,id"
+      },
+      {
+        "tableName": "requirements",
+        "indexName": "uq_requirements_tenant_code",
+        "columnsInOrder": "tenant_id,code"
+      },
+      {
+        "tableName": "task_status_history",
+        "indexName": "idx_tsh_task_time",
+        "columnsInOrder": "tenant_id,task_id,created_at"
+      },
+      {
+        "tableName": "task_status_history",
+        "indexName": "idx_tsh_tenant_time",
+        "columnsInOrder": "tenant_id,created_at"
+      },
+      {
+        "tableName": "task_status_history",
+        "indexName": "PRIMARY",
+        "columnsInOrder": "id"
+      },
+      {
+        "tableName": "task_status_history",
+        "indexName": "task_status_history_actor_id_fkey",
+        "columnsInOrder": "actor_id"
+      },
+      {
+        "tableName": "task_status_history",
+        "indexName": "task_status_history_project_id_fkey",
+        "columnsInOrder": "project_id"
+      },
+      {
+        "tableName": "task_status_history",
+        "indexName": "uk_tsh_task_version",
+        "columnsInOrder": "task_id,task_version"
+      }
+    ],
+    "explain": {
+      "history": [
+        {
+          "table": "task_status_history",
+          "type": "ref",
+          "key": "idx_tsh_task_time",
+          "estimatedRows": "54156",
+          "extra": "Using index condition; Using where"
+        }
+      ],
+      "notification": [
+        {
+          "table": "notifications",
+          "type": "ref",
+          "key": "uk_notifications_dedupe",
+          "estimatedRows": "562",
+          "extra": "Using where"
+        }
+      ],
+      "auditRetention": [
+        {
+          "table": "audit_logs",
+          "type": "index",
+          "key": "idx_audit_tenant_time",
+          "estimatedRows": "676",
+          "extra": "Using where; Using index; Using filesort"
+        }
+      ],
+      "auditPlatform": [
+        {
+          "table": "audit_logs",
+          "type": "ref",
+          "key": "idx_audit_tenant_time",
+          "estimatedRows": "334",
+          "extra": "Using where; Backward index scan; Using index"
+        }
+      ]
+    },
+    "estimatesAreNotMeasuredTimings": true,
+    "fullEndpointPlansChecked": false
+  },
+  "validation": {
+    "serverBuild": "passed using installed nest binary; pnpm wrapper attempted dependency reinstall and was stopped without changing dependencies",
+    "uiDiagnostics": {
+      "passed": 3,
+      "filteredSkipped": 22,
+      "scope": "Mock API: repeated requirement completion, ordinary 403 denied handler, unchanged failed AI model retry",
+      "log": "/tmp/krflow-review-ui-diagnostics.log",
+      "temporaryTestsRemoved": true
+    },
+    "browser": {
+      "passed": 1,
+      "scope": "Existing 1440px Mock board interaction case including close dirty confirmation",
+      "log": "/tmp/krflow-review-board-chrome.log",
+      "initialDefaultBrowserRun": "2 launch failures: missing Playwright bundled executable; used installed Chrome for targeted rerun"
+    }
+  },
+  "businessCodeChanged": false,
+  "productionCapacityVerified": false,
+  "realProviderCalls": 0,
+  "limits": [
+    "47 numbered claims and two additional findings reviewed; most are source/spec verification, not runtime reproductions",
+    "Database plans cover representative predicates, not full report/burndown SQL or concurrency load",
+    "No security-wide assurance or full regression pass claimed"
+  ]
+}

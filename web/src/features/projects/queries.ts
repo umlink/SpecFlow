@@ -126,3 +126,33 @@ export const tenantDirectoryQuery = (tenantId: string, enabled: boolean) =>
     staleTime: 30000,
     retry: retryReadFailure,
   });
+
+/** Loaded only while adding a member; organization size bounds the paginated directory. */
+export const projectMemberIdsQuery = (tenantId: string, projectId: string, enabled: boolean) =>
+  queryOptions({
+    queryKey: [...projectScope(tenantId, projectId), 'member-ids'],
+    enabled,
+    staleTime: 0,
+    retry: retryReadFailure,
+    queryFn: async ({ signal }) => {
+      const first = await listProjectMembers(
+        tenantId,
+        projectId,
+        { q: '', offset: 0, limit: 100 },
+        signal,
+      );
+      const remaining = await Promise.all(
+        Array.from({ length: Math.max(0, Math.ceil(first.total / 100) - 1) }, (_, index) =>
+          listProjectMembers(
+            tenantId,
+            projectId,
+            { q: '', offset: (index + 1) * 100, limit: 100 },
+            signal,
+          ),
+        ),
+      );
+      return [first, ...remaining].flatMap((page) =>
+        page.items.filter((member) => member.status === 'active').map((member) => member.userId),
+      );
+    },
+  });

@@ -101,3 +101,17 @@ describe('project list', () => {
     expect(screen.getByRole('button', { name: /重新加载/ })).toBeInTheDocument();
   });
 });
+
+it('recovers from an out-of-range project page instead of claiming the user has no projects', async () => {
+  vi.mocked(api.listProjects).mockResolvedValue({ items: [], total: 1, offset: 24, limit: 12 });
+  harness(`/organizations/${tenantA}/projects?offset=24`);
+  await screen.findByText('当前页已没有项目');
+  fireEvent.click(screen.getByRole('button', { name: '返回第一页' }));
+  await waitFor(() =>
+    expect(api.listProjects).toHaveBeenLastCalledWith(
+      tenantA,
+      { status: 'active', offset: 0, limit: 12 },
+      expect.any(AbortSignal),
+    ),
+  );
+});

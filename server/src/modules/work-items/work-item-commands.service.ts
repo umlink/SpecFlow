@@ -319,13 +319,13 @@ export class WorkItemCommandsService {
         exclusiveProject: true,
       });
       await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`;
-      await openIteration(tx, tenantId, projectId, body.iterationId);
       const row = await this.requirement(tx, tenantId, projectId, id);
       return idempotent(
         tx,
         this.input(actor, tenantId, projectId, id, 'requirement', 'move-iteration', key, body),
         requirementResponse,
         async () => {
+          await openIteration(tx, tenantId, projectId, body.iterationId);
           this.version(row, body.version);
           if (!unfinishedRequirements.includes(row.status))
             throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);

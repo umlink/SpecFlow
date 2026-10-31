@@ -79,11 +79,7 @@ export class McpController {
         });
         const text = JSON.stringify(data);
         if (Buffer.byteLength(text) > 1024 * 1024)
-          throw new BusinessError(
-            413,
-            'CONTEXT_TOO_LARGE',
-            'Choose fewer records or a smaller PRD.',
-          );
+          throw new BusinessError(413, 'TOO_LARGE', 'Choose fewer records or a smaller PRD.');
         // Every call also revalidates after any cloud read or composed response.
         await this.tokens.authenticate(request.headers.authorization);
         await this.context.authorize(actor, projectId);

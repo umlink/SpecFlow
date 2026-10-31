@@ -90,7 +90,11 @@ export function AuthGate() {
   if (session.status === 'unavailable' && !session.user) return <RecoveryScreen />;
   if (session.status === 'anonymous')
     return (
-      <Navigate to={paths.login} replace state={{ from: location.pathname + location.search }} />
+      <Navigate
+        to={paths.login}
+        replace
+        state={{ from: location.pathname + location.search + location.hash }}
+      />
     );
   return <Outlet />;
 }

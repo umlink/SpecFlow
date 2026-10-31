@@ -1,3 +1,5 @@
+import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
+import { ConflictReview } from '@/components/business/conflict-review';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useState } from 'react';
 import { paths } from '@/lib/paths';
@@ -58,6 +60,49 @@ function formFrom(settings: TenantSettings): TenantSettingsForm {
     ),
   };
 }
+const settingsLabels: Record<keyof TenantSettingsForm, string> = {
+  developerAccessEnabled: '允许编码助手接入',
+  name: '组织名称',
+  timezone: '时区',
+  riskOverloadTaskCount: '过载任务数阈值',
+  riskOverloadHours: '过载工时阈值',
+  riskDueSoonDays: '临近截止天数',
+  riskCompletionThresholdPercent: '完成率阈值（%）',
+  riskOvertimeMultiplier: '工时超支倍数',
+  timesheetStepHours: '工时步长',
+  timesheetDailyMaxHours: '每日工时上限',
+  timesheetEditWindowDays: '工时编辑窗口天数',
+  workdays: '工作日',
+  standardDailyHours: '标准日工时',
+  notificationDefaults: '默认通知',
+};
+function settingsContent(
+  values: Partial<Omit<TenantSettingsForm, 'notificationDefaults'>> & {
+    notificationDefaults?: Record<string, boolean | undefined>;
+  },
+): string {
+  const fields: Record<string, unknown> = values;
+  return Object.entries(settingsLabels)
+    .map(([key, label]) => {
+      let text = '';
+      const value = fields[key];
+      if (key === 'workdays')
+        text = (values.workdays ?? [])
+          .map((day) => workdayLabels.find((item) => item.value === day)?.label ?? '')
+          .join('、');
+      else if (key === 'notificationDefaults')
+        text = Object.entries(values.notificationDefaults ?? {})
+          .map(
+            ([type, enabled]) =>
+              `${notificationLabels[type] ?? '通知'}：${enabled ? '开启' : '关闭'}`,
+          )
+          .join('；');
+      else if (typeof value === 'boolean') text = value ? '开启' : '关闭';
+      else if (typeof value === 'string' || typeof value === 'number') text = String(value);
+      return `${label}：${text}`;
+    })
+    .join('\n');
+}
 function SettingsForm({ tenantId, settings }: { tenantId: string; settings: TenantSettings }) {
   const queryClient = useQueryClient();
   const form = useForm<TenantSettingsForm>({
@@ -65,19 +110,25 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
     defaultValues: formFrom(settings),
   });
   const [message, setMessage] = useState<string | null>(null);
+  const [version, setVersion] = useState(settings.version);
+  const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
   const save = useMutation({
-    mutationFn: (values: TenantSettingsForm) => updateTenantSettings(tenantId, settings, values),
+    mutationFn: (values: TenantSettingsForm) =>
+      updateTenantSettings(tenantId, { ...settings, version }, values),
     onSuccess: (next) => {
       queryClient.setQueryData(settingsQuery(tenantId).queryKey, next);
       form.reset(formFrom(next));
+      setVersion(next.version);
+      setConflict(false);
       setMessage(null);
       setSaved(true);
     },
     onError: (error: unknown) => {
       setSaved(false);
       if (error instanceof ApiError && error.code === serverErrorCodes.VERSION_CONFLICT) {
-        setMessage('设置已被其他人修改，请刷新后重试；你的输入仍保留在表单中。');
+        setConflict(true);
+        setMessage('设置已被其他人修改，请核对最新内容后重试；你的输入仍保留在表单中。');
         return;
       }
       setMessage(error instanceof ApiError ? error.message : '保存未完成，请稍后重试。');
@@ -87,6 +138,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
   const developerEnabled = useWatch({ control: form.control, name: 'developerAccessEnabled' });
   const defaults = useWatch({ control: form.control, name: 'notificationDefaults' });
   const errors = form.formState.errors;
+  const draft = useWatch({ control: form.control });
   return (
     <form
       className="flex flex-col gap-6"
@@ -98,6 +150,21 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
         })(event);
       }}
     >
+      <UnsavedNavigation dirty={form.formState.isDirty || save.isPending} />
+      {conflict && (
+        <ConflictReview
+          draft={settingsContent(draft)}
+          load={async () => {
+            const next = await queryClient.fetchQuery({ ...settingsQuery(tenantId), staleTime: 0 });
+            return { version: next.version, content: settingsContent(formFrom(next)) };
+          }}
+          onReviewed={(next) => {
+            setVersion(next);
+            setConflict(false);
+            setMessage(null);
+          }}
+        />
+      )}
       <Card>
         <CardHeader>
           <CardTitle>基本信息</CardTitle>
@@ -450,7 +517,7 @@ export function TenantSettingsPage() {
         </TabsList>
       </Tabs>
       {tab === 'basic' ? (
-        <SettingsForm tenantId={tenantId} settings={query.data} />
+        <SettingsForm key={tenantId} tenantId={tenantId} settings={query.data} />
       ) : tab === 'members' ? (
         <MembersPanel tenantId={tenantId} />
       ) : tab === 'invitations' ? (

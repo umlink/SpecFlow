@@ -1,5 +1,6 @@
 import createClient from 'openapi-fetch';
 import { z } from 'zod';
+import { serverErrorCodes } from './error-codes';
 import { clientErrorCodes } from './error-codes';
 import type { ApiErrorCode } from './error-codes';
 import type { paths } from './schema';
@@ -45,7 +46,7 @@ type AuthContext = { token: string | null; scopeVersion: number; tenantId: strin
 type AuthHandlers = {
   context: () => AuthContext;
   refresh: () => Promise<unknown>;
-  denied: (error: ApiError, tenantId: string | null) => void;
+  denied: (error: ApiError, tenantId: string | null, projectId?: string) => void;
   expired: () => void;
 };
 let auth: AuthHandlers | undefined;
@@ -109,7 +110,7 @@ apiClient.use({
     const sent = requestContexts.get(request) ?? context();
     responseContexts.set(response, { ...sent, method: request.method, signal: request.signal });
     if (
-      response.status === 403 &&
+      (response.status === 403 || response.status === 404) &&
       !authPath(request.url) &&
       sent.scopeVersion === context().scopeVersion
     ) {
@@ -119,7 +120,21 @@ apiClient.use({
       } catch {
         body = undefined;
       }
-      auth?.denied(apiError(response.status, body), sent.tenantId);
+      const error = apiError(response.status, body);
+      if (
+        error.code === serverErrorCodes.TENANT_DISABLED ||
+        error.code === serverErrorCodes.MEMBERSHIP_INACTIVE
+      ) {
+        auth?.denied(error, sent.tenantId);
+      } else {
+        // Only a denied project identity read proves loss of this entire project.
+        // A management action's FORBIDDEN or a missing child must stay local.
+        const project = /^\/api\/tenants\/([^/]+)\/projects\/([^/]+)$/.exec(
+          new URL(request.url).pathname,
+        );
+        if (request.method === 'GET' && project?.[1] === sent.tenantId && project[2])
+          auth?.denied(error, sent.tenantId, project[2]);
+      }
     }
     return response;
   },

@@ -1,12 +1,13 @@
+import { ConflictReview } from '@/components/business/conflict-review';
 import { useSearchParams } from 'react-router';
 import { detailReturnPath } from '@/lib/detail-navigation';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { SubtaskPanel } from './subtask-panel';
 import { ItemLabels } from '@/features/labels';
 import { TaskTimeCard } from '@/features/timesheets';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
 import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
@@ -228,6 +229,10 @@ function TaskDetailPageBody({
   const [params] = useSearchParams();
   const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
   const queryClient = useQueryClient();
+  const actionLock = useRef(false);
+  const [acting, setActing] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const navigate = useNavigate();
   const query = useQuery(taskDetailQuery(tenantId, projectId, taskId));
   const history = useQuery(taskHistoryQuery(tenantId, projectId, taskId));
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
@@ -261,7 +266,7 @@ function TaskDetailPageBody({
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
-        return '任务已被他人更新，请刷新页面后重试。';
+        return '任务已被他人更新，请核对最新内容后重试。';
       if (cause.code === serverErrorCodes.TASK_ITERATION_MISMATCH)
         return '有需求任务的迭代跟随需求；请先在需求上调整迭代。';
       if (cause.code === serverErrorCodes.STATE_CONFLICT)
@@ -277,14 +282,22 @@ function TaskDetailPageBody({
     action: () => Promise<TaskDetail>,
     fallback: string,
   ): Promise<TaskDetail | null> {
+    if (actionLock.current) return null;
+    actionLock.current = true;
+    setActing(true);
     setError(null);
     try {
       const updated = await action();
       await invalidateTaskScope(queryClient, tenantId, projectId, taskId);
+      setConflict(false);
       return updated;
     } catch (cause) {
+      setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
       setError(message(cause, fallback));
       return null;
+    } finally {
+      actionLock.current = false;
+      setActing(false);
     }
   }
   if (query.isPending) return <DetailSkeleton />;
@@ -306,10 +319,8 @@ function TaskDetailPageBody({
       setError('进入阻塞必须填写阻塞原因。');
       return;
     }
-    setBlockedOpen(false);
     const reason = blockedReason.trim();
-    setBlockedReason('');
-    await run(
+    const updated = await run(
       () =>
         transitionTask(tenantId, projectId, taskId, 'blocked', task.version, {
           blockedReason: reason,
@@ -317,6 +328,10 @@ function TaskDetailPageBody({
         }),
       '状态变更未完成，请重试。',
     );
+    if (updated) {
+      setBlockedOpen(false);
+      setBlockedReason('');
+    }
   }
   async function submitEdit(): Promise<void> {
     if (!form.title.trim()) {
@@ -334,6 +349,40 @@ function TaskDetailPageBody({
   }
   return (
     <div className="flex min-w-0 w-full flex-col gap-6">
+      {conflict &&
+        (editing ? (
+          <ConflictReview
+            draft={`标题：${form.title}\n\n描述：\n${form.descriptionMd}`}
+            load={async () => {
+              const next = await query.refetch();
+              if (!next.data || next.isError) throw new Error('Latest task unavailable');
+              return {
+                version: next.data.version,
+                content: `标题：${next.data.title}\n\n描述：\n${next.data.descriptionMd ?? ''}`,
+              };
+            }}
+            onReviewed={(version) => {
+              setOriginal((old) => ({ ...old, version }));
+              setConflict(false);
+              setError(null);
+            }}
+          />
+        ) : (
+          <Button
+            variant="outline"
+            onClick={() => {
+              void query.refetch().then((next) => {
+                if (!next.isError) {
+                  setConflict(false);
+                  setError(null);
+                }
+              });
+            }}
+          >
+            加载最新任务
+          </Button>
+        ))}
+
       <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link
           to={
@@ -363,6 +412,7 @@ function TaskDetailPageBody({
         </div>
         {editing ? (
           <Input
+            disabled={acting || archived}
             value={form.title}
             onChange={(event) =>
               setForm((previous) => ({ ...previous, title: event.target.value }))
@@ -390,6 +440,7 @@ function TaskDetailPageBody({
         {!editing && !archived && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
+              disabled={acting}
               type="button"
               variant="outline"
               size="sm"
@@ -408,6 +459,7 @@ function TaskDetailPageBody({
             </Button>
             {actions.canComplete && (
               <Button
+                disabled={acting}
                 type="button"
                 size="sm"
                 onClick={() =>
@@ -422,12 +474,19 @@ function TaskDetailPageBody({
               </Button>
             )}
             {actions.canReopen && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setReopenOpen(true)}>
+              <Button
+                disabled={acting}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setReopenOpen(true)}
+              >
                 重开任务
               </Button>
             )}
             {actions.canCancel && (
               <Button
+                disabled={acting}
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -442,7 +501,14 @@ function TaskDetailPageBody({
               variant="ghost"
               size="sm"
               className="text-destructive hover:text-destructive"
-              disabled={archived || task.hasCloseSnapshot}
+              disabled={
+                acting ||
+                archived ||
+                editing ||
+                commentDirty ||
+                scheduleDirty ||
+                task.hasCloseSnapshot
+              }
               title={
                 task.hasCloseSnapshot ? '已进入关闭快照的任务不能删除，请改用取消。' : undefined
               }
@@ -454,11 +520,17 @@ function TaskDetailPageBody({
         )}
         {editing && (
           <div className="flex gap-2">
-            <Button type="button" size="sm" onClick={() => void submitEdit()}>
+            <Button
+              disabled={acting || archived}
+              type="button"
+              size="sm"
+              onClick={() => void submitEdit()}
+            >
               <Save data-icon="inline-start" />
               保存
             </Button>
             <Button
+              disabled={acting}
               type="button"
               variant="outline"
               size="sm"
@@ -484,7 +556,7 @@ function TaskDetailPageBody({
         tenantId={tenantId}
         projectId={projectId}
         labels={task.labels ?? []}
-        disabled={archived}
+        disabled={acting || archived}
         onSave={async (labelIds) => {
           await updateTaskFields(tenantId, projectId, task.id, { labelIds }, task.version);
           await invalidateTaskScope(queryClient, tenantId, projectId, task.id);
@@ -498,6 +570,7 @@ function TaskDetailPageBody({
                 <CardTitle>描述</CardTitle>
                 {editing && (
                   <Button
+                    disabled={acting}
                     type="button"
                     variant="ghost"
                     size="sm"
@@ -555,7 +628,7 @@ function TaskDetailPageBody({
             documentType="task"
             documentId={taskId}
             entityLabel="任务"
-            disabled={archived}
+            disabled={acting || archived}
             onAttach={(mountIds) =>
               attachTaskFiles(tenantId, projectId, taskId, mountIds, task.version)
             }
@@ -573,7 +646,7 @@ function TaskDetailPageBody({
                   <FieldLabel htmlFor="detail-priority">优先级</FieldLabel>
                   <Select
                     value={task.priority}
-                    disabled={archived}
+                    disabled={acting || archived}
                     onValueChange={(value) => {
                       if (value)
                         void run(
@@ -607,7 +680,7 @@ function TaskDetailPageBody({
                   <FieldLabel htmlFor="detail-assignee">负责人</FieldLabel>
                   <Select
                     value={task.assignee?.id ?? 'none'}
-                    disabled={archived}
+                    disabled={acting || archived}
                     onValueChange={(value) => {
                       if (!value) return;
                       void run(
@@ -636,7 +709,7 @@ function TaskDetailPageBody({
                   <FieldLabel htmlFor="detail-status">状态（执行态互转）</FieldLabel>
                   <Select
                     value={task.status}
-                    disabled={archived || actions.transitions.length === 0}
+                    disabled={acting || archived || actions.transitions.length === 0}
                     onValueChange={(value) => {
                       if (!value || !actions.transitions.includes(value as ExecutionState)) return;
                       if (value === 'blocked') {
@@ -679,7 +752,7 @@ function TaskDetailPageBody({
                   <FieldLabel htmlFor="detail-iteration">所属迭代</FieldLabel>
                   <Select
                     value={task.iterationId ?? 'unplanned'}
-                    disabled={archived || Boolean(task.requirementId)}
+                    disabled={acting || archived || Boolean(task.requirementId)}
                     onValueChange={(value) => {
                       if (value === (task.iterationId ?? 'unplanned')) return;
                       void run(
@@ -784,7 +857,21 @@ function TaskDetailPageBody({
               <CardDescription>最近 20 条状态变化。</CardDescription>
             </CardHeader>
             <CardContent>
-              {history.isPending ? (
+              {history.isError ? (
+                <Alert variant="destructive">
+                  <AlertTitle>任务时间线加载失败</AlertTitle>
+                  <AlertDescription>
+                    <Button
+                      disabled={acting}
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void history.refetch()}
+                    >
+                      重新加载任务时间线
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              ) : history.isPending ? (
                 <p
                   role="status"
                   aria-label="正在加载状态时间线"
@@ -835,19 +922,30 @@ function TaskDetailPageBody({
             <DialogDescription>请填写阻塞原因；离开阻塞后原因保留为历史。</DialogDescription>
           </DialogHeader>
           <Textarea
+            disabled={acting || archived}
             value={blockedReason}
             onChange={(event) => setBlockedReason(event.target.value)}
             rows={3}
             aria-label="阻塞原因"
             placeholder="什么阻塞了这项任务？"
           />
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setBlockedOpen(false)}>
+            <Button
+              disabled={acting}
+              type="button"
+              variant="outline"
+              onClick={() => setBlockedOpen(false)}
+            >
               取消
             </Button>
             <Button
               type="button"
-              disabled={!blockedReason.trim()}
+              disabled={acting || !blockedReason.trim()}
               onClick={() => void submitBlocked()}
             >
               确认转入阻塞
@@ -864,10 +962,16 @@ function TaskDetailPageBody({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setCancelOpen(false)}>
+            <Button
+              disabled={acting}
+              type="button"
+              variant="outline"
+              onClick={() => setCancelOpen(false)}
+            >
               返回
             </Button>
             <Button
+              disabled={acting}
               type="button"
               variant="destructive"
               onClick={() => {
@@ -892,10 +996,16 @@ function TaskDetailPageBody({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setReopenOpen(false)}>
+            <Button
+              disabled={acting}
+              type="button"
+              variant="outline"
+              onClick={() => setReopenOpen(false)}
+            >
               返回
             </Button>
             <Button
+              disabled={acting}
               type="button"
               onClick={() => {
                 setReopenOpen(false);
@@ -919,10 +1029,16 @@ function TaskDetailPageBody({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
+            <Button
+              disabled={acting}
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteOpen(false)}
+            >
               返回
             </Button>
             <Button
+              disabled={acting}
               type="button"
               variant="destructive"
               onClick={() => {
@@ -935,7 +1051,15 @@ function TaskDetailPageBody({
                   '删除任务未完成，请重试。',
                 ).then((deleted) => {
                   if (deleted)
-                    window.location.assign(paths.project(tenantId, projectId) + '/tasks');
+                    void navigate(
+                      taskIdOverride
+                        ? (() => {
+                            const next = new URLSearchParams(params);
+                            next.delete('taskId');
+                            return paths.project(tenantId, projectId) + '/tasks?' + next.toString();
+                          })()
+                        : (returnPath ?? paths.project(tenantId, projectId) + '/tasks'),
+                    );
                 });
               }}
             >

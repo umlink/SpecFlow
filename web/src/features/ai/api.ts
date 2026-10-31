@@ -147,14 +147,14 @@ export function getAiFeature(
 export async function updateAiFeature(
   tenantId: string,
   config: AiFeatureConfig,
-  values: {
+  values: Partial<{
     enabled: boolean;
     providerId: string | null;
     model: string | null;
     temperature: number | null;
     maxOutputTokens: number;
     promptTemplate: string | null;
-  },
+  }>,
 ): Promise<AiFeatureConfig> {
   const result = await apiClient.PATCH('/api/tenants/{tenantId}/ai/features/{feature}', {
     params: { path: { tenantId, feature: config.feature } },

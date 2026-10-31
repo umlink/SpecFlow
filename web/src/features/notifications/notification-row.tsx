@@ -1,4 +1,5 @@
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
   notificationTargetPath,
@@ -16,8 +17,11 @@ export function NotificationRow({
 }: {
   tenantId: string;
   item: NotificationItem;
-  onOpen: (item: NotificationItem) => void;
+  onOpen: (item: NotificationItem) => Promise<boolean>;
 }) {
+  const navigate = useNavigate();
+  const opening = useRef(false);
+  const [pending, setPending] = useState(false);
   const Icon = notificationTypeIcons[item.type];
   const to = notificationTargetPath(tenantId, item);
   const unread = item.readAt === null;
@@ -69,7 +73,32 @@ export function NotificationRow({
   return (
     <Link
       to={to}
-      onClick={() => onOpen(item)}
+      aria-busy={pending}
+      onClick={(event) => {
+        if (!unread) return;
+        if (
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          event.button !== 0
+        ) {
+          void onOpen(item);
+          return;
+        }
+        event.preventDefault();
+        if (opening.current) return;
+        opening.current = true;
+        setPending(true);
+        void onOpen(item)
+          .then((allowed) => {
+            if (allowed) void navigate(to);
+          })
+          .finally(() => {
+            opening.current = false;
+            setPending(false);
+          });
+      }}
       className={cn(className, 'transition-colors hover:bg-accent/60')}
     >
       {content}

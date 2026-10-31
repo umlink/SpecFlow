@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import 'reflect-metadata';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -18,16 +18,21 @@ async function exportOpenApi(): Promise<void> {
     app.get(ConfigService).set('NODE_ENV', 'test');
     await setupApp(app);
     await app.init();
-    await writeFile(
-      resolve('openapi.json'),
-      JSON.stringify(createOpenApiDocument(app), null, 2) + '\n',
-    );
+    const document = JSON.stringify(createOpenApiDocument(app), null, 2) + '\n';
+    if (process.argv.includes('--check')) {
+      if ((await readFile(resolve('openapi.json'), 'utf8')) !== document)
+        throw new Error('OpenAPI snapshot differs from source. Run openapi:export.');
+    } else {
+      await writeFile(resolve('openapi.json'), document);
+    }
   } finally {
     await app.close();
   }
 }
 
 exportOpenApi().catch(() => {
-  process.stderr.write('OpenAPI export failed. Check server configuration and schemas.\n');
+  process.stderr.write(
+    'OpenAPI export/check failed. Check configuration, schemas and snapshot freshness.\n',
+  );
   process.exitCode = 1;
 });

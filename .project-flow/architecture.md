@@ -309,3 +309,7 @@ r3 结构文档的历史核对见 [结构优化验证](evidence/data-model-refin
 2026-10-30 回写切片复用WorkItemCommandsService的任务锁与事务内状态方法、CommentsService的事务内创建方法；开发助手用例统一授权、限定当前负责人、校验任务/需求/PRD版本并包裹幂等。状态/评论/通知/审计一起提交，事务不下载文件、不执行客户端检查命令。回写响应以事务提交为准，不在提交后将成功改报为新授权失败；读取响应仍执行返回前再验权。见[回写记录](changes/developer-assistant-writeback.md)。
 
 V11-16统一Skill采用单个静态文件随Web public资源发布，三个客户端安装同一正文；无新增执行服务、AI供应商调用或独立状态存储。关联任务分页复用既有任务查询/绑定游标。原生宿主测试仅使用专用测试库和临时配置，不修改用户设置；详见[收尾记录](changes/developer-assistant-completion.md)。
+
+## TC 架构增量（设计未实施，2026-10-31）
+
+沿既有Nest/Prisma/MySQL及React/shadcn栈增加testing业务模块，源码不跨应用导入；AI生成复用请求/配额/SSE/人工确认，MCP仅做同服务的薄适配。本地宿主执行，平台无shell或远程浏览器执行器。新增运行时npm依赖目标为0，不新增消息队列/向量库/权限引擎。事务/来源版本/CAS租约及切片见[实施设计](changes/requirement-testing.md#7-技术实施设计)；现有容量结论不自动覆盖测试快照和执行记录。

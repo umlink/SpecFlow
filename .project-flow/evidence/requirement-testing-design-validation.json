@@ -1,0 +1,59 @@
+{
+  "checkedAt": "2026-10-31T13:52:50.001281+00:00",
+  "baseCommit": "9edfe52becb03241d46db2704c61ef0f2aaf7f93",
+  "scope": "Design artifacts, local license metadata/files, source alignment and rule walkthrough only",
+  "checks": {
+    "documents": 12,
+    "localLinkTargets": 241,
+    "newAnchors": 7,
+    "acceptanceIdsUniqueAndComplete": 26,
+    "progressJsonValid": true,
+    "licenseInventoryValid": true,
+    "packageAndLockfilesUnchanged": true,
+    "trackedChangesOnlyProjectFlow": true,
+    "currentOpenapiPaths": 133,
+    "currentOpenapiOperations": 166
+  },
+  "reviewCorrections": [
+    "Full source snapshots instead of version-only baseline",
+    "Partial adoption retains coverage gaps",
+    "Concurrent case edits guarded by testingRevision",
+    "TestingSourceRevision makes source validity queryable without per-row cloud calls",
+    "Separate terminal run facts from effective validity",
+    "Newer failed/running attempt cannot fall back to old passing result",
+    "Selected cases must be reviewed for current basis",
+    "Old PATs do not silently acquire test execution write permission",
+    "Long local execution requires nonblocking sessions and heartbeats",
+    "PRD history copy retention and no binary evidence upload are explicit",
+    "Inherited unknown licenses are not marked release approved"
+  ],
+  "productDesignReadyForImplementation": true,
+  "runtimeVerified": false,
+  "modelQualityVerified": false,
+  "wholeProductCommercialReleaseApproved": false,
+  "notRun": [
+    "Application unit/integration/browser tests: no implementation changes",
+    "New migrations/API/MCP/AI generation/local execution/capacity checks: not implemented",
+    "Full distributed artifact SBOM and service contract approval"
+  ],
+  "gitStateAtValidation": {
+    "committed": false,
+    "pushed": false
+  },
+  "deliveryTracking": "Subsequent document delivery is tracked by dev-hotfix Git history",
+  "sha256": {
+    "changes/requirement-testing.md": "3fb6b76033649473f3e911e8062758811481c091d4dba1048b2c967d63f3bd78",
+    "spec.md": "dad4c1dcc031127d654988fb754149a632f1c462b4d1d523bc4d91bc379ca9a3",
+    "scope-candidates.md": "9ec7c3a64644a81decbdcf4c6614796fa81e5922d19276a444a27ce6003f84f7",
+    "design.md": "3f90f86b7b31219321456cebbd0d56d89c19fa8dbc9dfe7d32cb1c2a5b73bd71",
+    "architecture.md": "c30954b3483012e49f9e21b19d0231d40fb53c55585425f6ad610b5c8e0d0191",
+    "data-model.md": "8767cffb526cda7a882a26f2eab15576e5253064c0892901fffe1f3484f2e524",
+    "api-contracts.md": "1dda34e1e893fa876fe9437d2a462d3001d69ab7ef63df882b5cf2b35ba922ce",
+    "ai-prompts.md": "5c37c579d03a9c5d46c33ca632fafa979e843b9d74a8af4fa1f290bb2885fea5",
+    "state-review.md": "64bf0d11820d2752f6b706730d190c3dfaf62836dc0e6fdf80b13dadb3bd7f8b",
+    "tech-selection.md": "b14605370a80e8486cb136e964b967c50a4a6c5c03ad7c5e0b85de5501efae54",
+    "qiniu-integration.md": "cef0864517d27ac0c1be8fa70cc4d87211741ba1a189d030085446ce8b0ce1f2",
+    "changes/delivery-status-sync.md": "2e29d43c9055676a7aacf7774f481ed621e5cbeb12d6a609b0b99f0cc825d675"
+  },
+  "licenseInventorySha256": "d1a33f0a7fa3bf7a12a5e97384959d0559511f98857282316fb365aaaa96b5cf"
+}

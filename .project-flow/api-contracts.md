@@ -262,3 +262,7 @@ POST/PATCH P/requirements及完整Requirement响应增加acceptanceCriteriaMd；
 周报原按键/ID 回查及两类普通 JSON 生成保留。SSE 帧为 started、reset、preview（结构化临时 progress）、completed（原生成结果）、error（数字 code/status/可空 AI requestId）；最终严格校验、权限复验及取消/提交竞态沿原规则。
 
 需求/任务 create/patch 可传 labelIds（最多20、不重复、同项目），GET 列表可传 labelId 并绑定游标。响应 labels 为 `{id,name,color}[]`，兼容旧幂等缓存缺少新字段。任务 create 新增可选 parentTaskId（同项目根任务），响应为可空只读字段；PATCH 不接受改父关系。省略子项归属代表继承，显式 null 代表不关联，复用原任务创建/状态/版本规则。完整行为、迁移前提与验证见 [变更](changes/v11-remaining-development.md)。
+
+## TC 契约规划（未导出，2026-10-31）
+
+计划增加需求/项目用例、依据、AI建议确认和执行批次REST及专用MCP读写工具。路径、版本/幂等、本人批次/新PAT标志和逐项结果协议统一见[TC接口草案](changes/requirement-testing.md#73-rest契约草案)。实施后由Controller/Zod导出两端快照并生成前端类型；本文规划不计入当前OpenAPI盘点，不手工增加schema.d.ts类型。

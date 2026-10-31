@@ -150,3 +150,9 @@ Web 全量 44 文件 214 项、真实 HTTP/MySQL 相关 3 文件 21 项、Chrome
 ### 复核后的小修补充（2026-10-31）
 
 通知点击增加可见的“正在打开…”提示，成功写入后不等待后台缓存刷新，失败仍留页重试；Web 契约检查增加 server/web 快照一致性比较。同步本入口、原修复说明、progress 和证据中的实际交付状态，保留历史验证快照；成员分页不做无测量依据的扩容改造。当前小修验证单列在[修复说明](verified-issues-fix.md#复核后的小修补充2026-10-31)和证据 `followupValidation`；代码已提交推送 `dfbe70a`（`dev-hotfix`），后续交付记录在 `followupDelivery`，验证时状态保留。
+
+## TC 测试用例方案（2026-10-31，仅设计）
+
+已细化并复核[产品、商用选型与实施方案](requirement-testing.md)，包括完整依据基线、按需求变更生成、部分采纳留缺口、独立AI执行批次、旧PAT不自动扩权及TC-AC-01～26。四个纵向切片为手工用例/依据、增量生成、本地执行回写、交付收口。仅静态证据和规则推演，尚未实现页面/API/表或迁移，当前业务完成范围不变。
+
+[许可证清单](../evidence/requirement-testing-license-inventory.json)记录实际安装依赖及未决项；核心选型有商用路径，不表示现有全产品已通过闭源分发审查。MySQL分发授权、elkjs义务、buffers许可缺口和外部服务合同按方案明确处理。详细检查见[设计证据](../evidence/requirement-testing-design-validation.json)。证据中的Git状态属于提交前验证快照；本方案的后续提交/推送以dev-hotfix分支Git记录为准。

@@ -158,3 +158,9 @@
 ## MCP 只读接入（2026-10-30）
 
 新增固定 @modelcontextprotocol/server 2.4.0、@modelcontextprotocol/node 2.1.2，兼容Node22/Zod4/Nest12/Fastify5；Node transport处理已解析请求体，无跨请求会话，无需新建Express或Fastify应用。前端Checkbox源码复用现有Base UI，无新增前端依赖。见[开发记录](changes/developer-assistant-implementation.md)。
+
+## TC 商用技术选型增量（2026-10-31）
+
+本轮仅设计，沿当前实际package/lockfile栈，目标新增运行时npm依赖0；用现有Table/Sheet/Virtual和自有字段比较，不新增付费表格/diff/Agent框架或托管执行器。核心MIT/Apache组件存在商用路径，具体已安装版本、NOTICE义务与官方依据见[选型](changes/requirement-testing.md#6-技术选型与商用准入)及[本地检查](evidence/requirement-testing-license-inventory.json)。MCP当前安装包声明Apache-2.0，不复用旧MIT假设。
+
+全项目商用分发尚未认定通过：现有buffers0.1.1许可证据缺口、elkjs EPL-2.0义务、MySQL闭源组合分发和模型/云/客户端合同需按交付形态处理。不得把许可证元数据扫描当完整SBOM/许可义务履行；本轮不升级/替换依赖或购买授权。

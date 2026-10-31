@@ -930,3 +930,7 @@ requirements增加nullable MEDIUMTEXT列acceptance_criteria_md，Prisma字段acc
 Tasks 增加可空 parent_task_id 与同组织/项目自关联 FK，删除/更新 Restrict，旧行 null；应用在项目锁下约束单层/100 子项及创建父状态。关系创建后只读，父子状态、需求/迭代和负责人独立；汇总是只读派生值，不新增工时/估算冗余列。删除有子项的父任务先返回业务冲突，再沿原删除限制处理。
 
 两份历史保留迁移为 20261031000100_project_labels、20261031000200_subtasks；仅专用测试库已应用，其他目标环境仍须迁移。流式与速度复用既有 AI 请求、关闭快照，不新增表。当前源码 44 个模型、12 个迁移目录，范围/证据见 [变更](changes/v11-remaining-development.md)。
+
+## TC 数据模型增量（规划，未迁移，2026-10-31）
+
+计划新增test_basis_snapshots/test_cases/test_runs/test_run_items四表；requirements增加testingRevision/testingSourceRevision及currentTestBasisId，PAT增加默认false的allow_test_execution。基线与批次/条目保存不可变历史，详情保存快照、列表只读摘要；测试集合版本不影响需求业务version。存在测试记录的需求删除RESTRICT，旧PAT不自动扩权。字段、索引及保留规则以[TC数据设计](changes/requirement-testing.md#72-最小数据增量规划未写迁移)为准。当前Prisma模型/迁移数量不因规划改变。

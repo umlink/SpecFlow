@@ -60,7 +60,7 @@ access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认�
 
 工时录入/汇总及 Excel 入口已实现，录入参数在组织设置维护。最新工时与工作台布局已有针对性 Mock 浏览器/只读真实页面记录；最终 UI 微调按用户要求未追加验证，见[工时记录](../.project-flow/changes/frontend-timesheets.md)、[工作台记录](../.project-flow/changes/frontend-login-workbench.md)及[概览记录](../.project-flow/changes/project-overview-redesign.md)。
 
-仍需开发/收尾：正式任务看板与列虚拟化、Excel 当前列表筛选透传、AI 提示词虚拟预览。云服务与生产部署验收单列，不将 Mock 成功视作真实联调。
+正式任务看板与列虚拟化、Excel 当前列表筛选透传、[AI 提示词虚拟预览](../.project-flow/changes/ai-template-preview.md)均已实现并有局部验证。云服务与生产部署验收单列，不将 Mock 成功视作真实联调。
 
 编码助手入口位于当前组织左下角账号菜单，可创建/列出/撤销个人组织令牌；组织管理员在组织设置开启接入。支持上下文读取及本人任务回写，完成须先明确确认；统一 Skill 与安装入口已交付，真实对话及发布验收单列，使用前须应用令牌切片的后端迁移，见[接入说明](docs/developer-access.md)。
 

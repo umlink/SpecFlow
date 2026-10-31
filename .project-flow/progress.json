@@ -880,7 +880,7 @@
       "evidence": [
         "changes/frontend-ai-settings.md"
       ],
-      "completionScope": "提示词虚拟预览未接；真实模型成功链路验收另列。"
+      "completionScope": "提示词虚拟预览已由 changes/ai-template-preview.md 补齐；真实模型成功链路验收另列。"
     },
     {
       "id": "FE-15",
@@ -1016,7 +1016,7 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "Excel 列表筛选透传已完成。后续补编码助手真实宿主对话、真实模型/资料云链路与 HTTPS、生产 MySQL8.4、多副本/恢复/容量验收；AI 模板虚拟预览继续按先前决定暂缓。提交/推送按当轮授权。",
+  "nextAction": "AI 提示词虚拟预览已完成。后续按用户安排提交本次增量；编码助手真实宿主对话、真实模型/资料云链路与 HTTPS、生产 MySQL8.4、多副本/恢复/容量验收单列；顶栏通知浮层仍延期。",
   "updatedAt": "2026-10-31T01:40:14.810993+00:00",
   "engineeringStandards": {
     "revision": 1,
@@ -1451,16 +1451,16 @@
     "reviewedAt": "2026-10-30T09:54:21.172Z",
     "reviewScope": "Source and document alignment only; no new runtime acceptance",
     "latestIncrement": {
-      "source": "changes/product-experience-technical-design.md",
-      "evidence": "evidence/product-experience-validation.json",
-      "baseCommit": "3158a2b60a81bb264fe17c18d5fcd73cc73c07ba",
+      "source": "changes/ai-template-preview.md",
+      "evidence": "evidence/ai-template-preview-validation.json",
+      "baseCommit": "d4c95e5640e9f4cedb47386f8594de4eb67db242",
       "workingTreeUncommitted": true,
-      "reviewedAt": "2026-10-31T09:49:22.118818+00:00",
-      "scope": "Requirement execution navigation, workbench full detail, AI recovery, ownership/actions and edit-conflict safeguards",
+      "reviewedAt": "2026-10-31T10:18:42.797730+00:00",
+      "scope": "Four virtual prompt previews, draft isolation and explicit save safeguards",
       "developmentComplete": true,
       "productionAcceptanceComplete": false
     },
-    "latestRegression": "evidence/product-experience-validation.json",
+    "latestRegression": "evidence/ai-template-preview-validation.json",
     "previousIncrement": {
       "source": "changes/controller-declarations-rollout.md",
       "baseCommit": "b8f8274",
@@ -1494,6 +1494,18 @@
         "scope": "Formal task board, scoped independent pagination and bounded cache/DOM, existing state actions and editable detail safeguards",
         "developmentComplete": true,
         "productionAcceptanceComplete": false
+      },
+      {
+        "source": "changes/product-experience-technical-design.md",
+        "evidence": "evidence/product-experience-validation.json",
+        "baseCommit": "3158a2b60a81bb264fe17c18d5fcd73cc73c07ba",
+        "workingTreeUncommitted": false,
+        "reviewedAt": "2026-10-31T09:49:22.118818+00:00",
+        "scope": "Requirement execution navigation, workbench full detail, AI recovery, ownership/actions and edit-conflict safeguards",
+        "developmentComplete": true,
+        "productionAcceptanceComplete": false,
+        "deliveredCommit": "d4c95e5",
+        "pushed": true
       }
     ]
   },
@@ -2347,7 +2359,7 @@
     "developmentComplete": true,
     "productionAcceptanceComplete": false,
     "migrationRequired": false,
-    "commitPushPerformed": false,
+    "commitPushPerformed": true,
     "checks": {
       "webUnitPassed": 240,
       "serverUnitPassed": 68,
@@ -2356,6 +2368,23 @@
       "browserFinalPassed": 12,
       "browserWorkbenchPassed": 2,
       "independentRunsNotSummed": true
-    }
+    },
+    "commit": "d4c95e5"
+  },
+  "aiTemplatePreview": {
+    "status": "implemented_with_local_verification",
+    "source": "changes/ai-template-preview.md",
+    "evidence": "evidence/ai-template-preview-validation.json",
+    "developmentComplete": true,
+    "productionAcceptanceComplete": false,
+    "contractChanged": false,
+    "providerCalls": 0,
+    "checks": {
+      "webUnitPassed": 247,
+      "mysqlPassed": 3,
+      "browserPassed": 3,
+      "independentRunsNotSummed": true
+    },
+    "newChangesCommitted": false
   }
 }

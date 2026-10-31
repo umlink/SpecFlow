@@ -18,6 +18,7 @@ import {
   aiProviderListSchema,
   aiSettingsSchema,
   aiTemplateSchema,
+  aiTemplatePreviewSchema,
   aiUsageSchema,
   connectionTestResultSchema,
   breakdownRequestSchema,
@@ -173,6 +174,22 @@ export function getAiTemplate(
         signal,
       }),
     aiTemplateSchema,
+  );
+}
+export function previewAiTemplate(
+  tenantId: string,
+  feature: AiFeature,
+  promptTemplate: string,
+  signal: AbortSignal,
+) {
+  return writeApi(
+    () =>
+      apiClient.POST('/api/tenants/{tenantId}/ai/features/{feature}/preview', {
+        params: { path: { tenantId, feature } },
+        body: { promptTemplate },
+        signal,
+      }),
+    aiTemplatePreviewSchema,
   );
 }
 export function getAiUsage(tenantId: string, month: string, signal: AbortSignal): Promise<AiUsage> {

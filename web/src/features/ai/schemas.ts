@@ -67,6 +67,13 @@ export const aiTemplateSchema = z.object({
 }) satisfies z.ZodType<
   operations['getAiTemplate']['responses'][200]['content']['application/json']['data']
 >;
+export const aiTemplatePreviewSchema = z.object({
+  preview: z.string(),
+  usesVirtualData: z.literal(true),
+  callsProvider: z.literal(false),
+}) satisfies z.ZodType<
+  operations['previewAiTemplate']['responses'][200]['content']['application/json']['data']
+>;
 export const aiUsageSchema = z.object({
   month: z.string(),
   items: z.array(

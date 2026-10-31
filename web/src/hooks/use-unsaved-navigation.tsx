@@ -9,8 +9,14 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 
-/** Used by the full task route; the board already owns its navigation blocker. */
-export function UnsavedNavigation({ dirty }: { dirty: boolean }) {
+/** One blocker per editor surface; the board owns its own dialog blocker. */
+export function UnsavedNavigation({
+  dirty,
+  description = '正文、排期或评论还有未保存输入，离开会丢失本次编辑。',
+}: {
+  dirty: boolean;
+  description?: string;
+}) {
   const blocker = useBlocker(dirty);
   useBeforeUnload((event) => {
     if (dirty) {
@@ -28,9 +34,7 @@ export function UnsavedNavigation({ dirty }: { dirty: boolean }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>放弃未保存的修改？</DialogTitle>
-          <DialogDescription>
-            正文、排期或评论还有未保存输入，离开会丢失本次编辑。
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => blocker.state === 'blocked' && blocker.reset()}>

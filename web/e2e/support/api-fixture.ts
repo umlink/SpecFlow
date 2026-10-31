@@ -186,6 +186,7 @@ export async function mockApi(
   page: Page,
   options: {
     noTenants?: boolean;
+    role?: 'member' | 'admin' | 'owner';
     authenticated?: boolean;
     iterationStatus?: 'planned' | 'active' | 'completed';
   } = {},
@@ -213,7 +214,9 @@ export async function mockApi(
   };
   const tokens = new Map<string, string | null>();
   let seq = 0;
-  const memberships = options.noTenants ? [] : tenants;
+  const memberships = options.noTenants
+    ? []
+    : tenants.map((tenant) => ({ ...tenant, role: options.role ?? tenant.role }));
   const token = (tenantId: string | null) => {
     const value = 'fixture-token-' + ++seq;
     tokens.set(value, tenantId);

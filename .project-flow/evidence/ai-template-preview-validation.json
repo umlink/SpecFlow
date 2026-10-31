@@ -1,0 +1,91 @@
+{
+  "checkedAt": "2026-10-31T10:18:42.797730+00:00",
+  "baseCommit": "d4c95e5640e9f4cedb47386f8594de4eb67db242",
+  "scope": "AI settings virtual prompt preview only; no model/streaming optimization",
+  "previousDeliveryPushedCommit": "d4c95e5",
+  "developmentComplete": true,
+  "productionAcceptanceComplete": false,
+  "newChangesCommitted": false,
+  "migrationRequired": false,
+  "contractChanged": false,
+  "callsRealProvider": false,
+  "checks": {
+    "webUnit": {
+      "files": 49,
+      "passed": 247,
+      "failed": 0,
+      "newPreviewTests": 7
+    },
+    "mysqlPreview": {
+      "files": 1,
+      "passed": 3,
+      "failed": 0,
+      "database": "dedicated krflow_test",
+      "providerCalls": 0,
+      "covers": [
+        "four features",
+        "AI disabled and zero quota",
+        "unchanged configurations, requests and usage",
+        "invalid placeholders and lengths",
+        "ordinary member denial",
+        "cross-tenant denial",
+        "revoked role denial",
+        "disabled tenant denial"
+      ]
+    },
+    "browser": {
+      "passed": 3,
+      "failed": 0,
+      "viewports": [1440, 1280, 1024],
+      "businessApi": "Mock",
+      "covers": [
+        "unsaved drafts for four features",
+        "no preview PATCH writes",
+        "HTML remains text",
+        "dirty navigation confirmation",
+        "restore requires explicit save"
+      ]
+    },
+    "visualRecheck": {
+      "passed": 1,
+      "failed": 0,
+      "viewport": 1024,
+      "overlapsBrowser": true,
+      "output": "/tmp/krflow-template-visual"
+    },
+    "webLint": true,
+    "webTypecheck": true,
+    "webFormat": true,
+    "webBuild": true,
+    "webApiCheck": true,
+    "serverTestLint": true,
+    "serverTestFormat": true,
+    "openapiSnapshotsEqual": true,
+    "independentRunsNotSummed": true,
+    "documentation": {
+      "files": 9,
+      "links": 145,
+      "fingerprints": 7,
+      "passed": true
+    },
+    "diffCheck": true
+  },
+  "sourceFingerprints": {
+    "web/src/features/ai/ai-features-panel.tsx": "b1de387f5bc58e9ec99d9a5849caff2008dc680879467e8758faf0c815b115bd",
+    "web/src/features/ai/ai-template-preview.tsx": "69c3aa7698e5a025600e5acac4c6cc9ff310a13253950507621f93d168eeaa63",
+    "web/src/features/ai/api.ts": "83c7ffbcbc47cfee0007deef6eba2a9bad42ea710f3ea967974c099370623173",
+    "web/src/features/ai/schemas.ts": "94e9d483182df3e50cf8fa697bc352e13c9a33740733b18380aefb0182d18b91",
+    "web/src/hooks/use-unsaved-navigation.tsx": "84bd2b579ca65ac72bff2ba7ec5bab8cdef22a2ed5b49d67257454404ad9aaad",
+    "server/src/modules/ai/ai-settings.service.ts": "764fadea9f81682acdd2af1d1d1966b68bd9fbb4bed6b93f321aea170afa3464",
+    "server/src/modules/ai/templates.ts": "ca7ebf6096879e629222d71fc328e31b335e9e1f87408cd42fb246ba37862b3c"
+  },
+  "limits": [
+    "Virtual expansion does not evaluate real model output quality",
+    "Existing Vite large chunk warnings remain",
+    "No schema migration, production deployment, new provider call or new-change commit/push"
+  ],
+  "notes": [
+    "Role option added only to browser Mock fixture; no live organization role was changed",
+    "Screenshot recheck waits for dialog opacity to reach 1 before capture"
+  ]
+}

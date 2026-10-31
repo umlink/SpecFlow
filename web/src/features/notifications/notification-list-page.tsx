@@ -55,7 +55,10 @@ export function NotificationListPage() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: notificationScope(tenantId) });
   const markRead = useMutation({
     mutationFn: (id: string) => markNotificationRead(tenantId, id),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      // Opening the source only waits for the write, not background list/count refreshes.
+      void invalidate();
+    },
   });
   const markAll = useMutation({
     mutationFn: () => markAllNotificationsRead(tenantId),

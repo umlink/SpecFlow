@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import * as api from './api';
@@ -163,4 +163,37 @@ it('retains the notification page and explains a failed single-item read instead
   await screen.findByText('标记已读未完成');
   expect(screen.queryByTestId('location')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: /接入阻塞原因必填校验/ })).toBeInTheDocument();
+  expect(screen.queryByText('正在打开…')).not.toBeInTheDocument();
+});
+
+it('shows opening feedback during a slow read and ignores repeated clicks until it succeeds', async () => {
+  let finishRead: (() => void) | undefined;
+  const read = new Promise<void>((resolve) => {
+    finishRead = resolve;
+  });
+  vi.mocked(api.markNotificationRead).mockReturnValue(read);
+  harness(`/organizations/${tenantId}/notifications`);
+  const link = await screen.findByRole('link', { name: /接入阻塞原因必填校验/ });
+  fireEvent.click(link);
+  fireEvent.click(link);
+  expect(await screen.findByText('正在打开…')).toBeVisible();
+  expect(link).toHaveAttribute('aria-busy', 'true');
+  expect(api.markNotificationRead).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId('location')).not.toBeInTheDocument();
+  await act(async () => {
+    finishRead?.();
+    await read;
+  });
+  expect(await screen.findByTestId('location')).toHaveTextContent(`/tasks/${taskId}`);
+});
+
+it('opens the source after read success without waiting for stalled list and count refreshes', async () => {
+  harness(`/organizations/${tenantId}/notifications`);
+  const link = await screen.findByRole('link', { name: /接入阻塞原因必填校验/ });
+  vi.mocked(api.listNotifications).mockReturnValue(new Promise<NotificationList>(() => undefined));
+  vi.mocked(api.getUnreadCount).mockReturnValue(new Promise<{ count: number }>(() => undefined));
+  fireEvent.click(link);
+  expect(await screen.findByTestId('location')).toHaveTextContent(`/tasks/${taskId}`);
+  expect(api.listNotifications).toHaveBeenCalledTimes(2);
+  expect(api.getUnreadCount).toHaveBeenCalledTimes(2);
 });

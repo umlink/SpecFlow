@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router';
 import { useRef, useState } from 'react';
+import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import {
   notificationTargetPath,
@@ -50,6 +51,15 @@ export function NotificationRow({
                 className="block size-1.5 rounded-full bg-[var(--status-danger)]"
               />
               <span className="sr-only">未读</span>
+            </span>
+          )}
+          {pending && (
+            <span
+              role="status"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+            >
+              <Spinner aria-hidden="true" />
+              正在打开…
             </span>
           )}
         </span>

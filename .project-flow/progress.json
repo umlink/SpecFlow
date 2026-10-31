@@ -1016,8 +1016,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "TC测试用例产品方案/商用选型/技术实施设计已完成静态复核，尚未开发；按TC-S1～S4逐片实施并分别验收，buffers许可等全项目分发条件未关闭不得宣称商用发布通过。真实模型/云及生产验收继续单列。",
-  "updatedAt": "2026-10-31T13:28:55.433850+00:00",
+  "nextAction": "TC r2只读导图、人工/AI并行结果及不明确标注/澄清方案已完成静态核对，尚未开发；按TC-S1～S4实施，商用发布未决项仍单列。文档交付状态以dev-hotfix分支Git记录为准。",
+  "updatedAt": "2026-10-31T14:06:33.588658+00:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -2545,7 +2545,19 @@
       "TC-AC-23",
       "TC-AC-24",
       "TC-AC-25",
-      "TC-AC-26"
+      "TC-AC-26",
+      "TC-AC-27",
+      "TC-AC-28",
+      "TC-AC-29",
+      "TC-AC-30",
+      "TC-AC-31",
+      "TC-AC-32",
+      "TC-AC-33",
+      "TC-AC-34",
+      "TC-AC-35",
+      "TC-AC-36",
+      "TC-AC-37",
+      "TC-AC-38"
     ],
     "slices": [
       "TC-S1",
@@ -2555,13 +2567,28 @@
     ],
     "developmentComplete": false,
     "runtimeVerified": false,
-    "plannedNewTables": 4,
+    "plannedNewTables": 5,
     "newRuntimeDependenciesPlanned": 0,
     "wholeProductCommercialReleaseApproved": false,
     "openLicenseEvidence": [
       "buffers@0.1.1"
     ],
     "designChecks": {
+      "markdownDocuments": 12,
+      "localLinks": 243,
+      "newAnchors": 8,
+      "acceptanceCases": 38,
+      "dualChannelDesignPresent": true,
+      "clarificationDesignPresent": true,
+      "mindmapDesignPresent": true,
+      "runtimeTestsRun": false
+    },
+    "gitStateAtDesignValidation": {
+      "committed": false,
+      "pushed": false
+    },
+    "deliveryTracking": "Subsequent document commit/push is tracked by dev-hotfix Git history; validation flags are historical",
+    "previousDesignChecks": {
       "markdownDocuments": 12,
       "localLinks": 241,
       "newAnchors": 7,
@@ -2570,10 +2597,16 @@
       "uniquePackages": 912,
       "runtimeTestsRun": false
     },
-    "gitStateAtDesignValidation": {
-      "committed": false,
-      "pushed": false
-    },
-    "deliveryTracking": "Subsequent document commit/push is tracked by dev-hotfix Git history; validation flags are historical"
+    "designRevision": 2,
+    "previousDesignCommit": "0bb2e4c9a63d4be1b1346e5c9a280f5609d46318",
+    "views": [
+      "table",
+      "read_only_mindmap"
+    ],
+    "resultChannels": [
+      "human",
+      "ai"
+    ],
+    "clarificationWorkflow": "open -> human resolved -> separate channel retest"
   }
 }

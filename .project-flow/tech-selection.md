@@ -161,6 +161,6 @@
 
 ## TC 商用技术选型增量（2026-10-31）
 
-本轮仅设计，沿当前实际package/lockfile栈，目标新增运行时npm依赖0；用现有Table/Sheet/Virtual和自有字段比较，不新增付费表格/diff/Agent框架或托管执行器。核心MIT/Apache组件存在商用路径，具体已安装版本、NOTICE义务与官方依据见[选型](changes/requirement-testing.md#6-技术选型与商用准入)及[本地检查](evidence/requirement-testing-license-inventory.json)。MCP当前安装包声明Apache-2.0，不复用旧MIT假设。
+r2仅更新设计，沿当前package/lockfile栈，目标新增运行时npm依赖0。用现有Table/Sheet/Virtual及自有字段比较；新增只读思维导图采用React/CSS/原生SVG连接线与HTML节点，不新增收费或许可不明导图库，不使用Mermaid/elkjs作为该视图实现。双通道/标注用现有Nest/Prisma持久化，无新框架。
 
-全项目商用分发尚未认定通过：现有buffers0.1.1许可证据缺口、elkjs EPL-2.0义务、MySQL闭源组合分发和模型/云/客户端合同需按交付形态处理。不得把许可证元数据扫描当完整SBOM/许可义务履行；本轮不升级/替换依赖或购买授权。
+实际版本、许可/NOTICE义务及官方依据见[选型](changes/requirement-testing.md#6-技术选型与商用准入)和[本地检查](evidence/requirement-testing-license-inventory.json)。r2没有改变包/锁文件，原清单保留其核对时间。现有buffers0.1.1许可缺口、elkjs EPL-2.0义务、MySQL闭源组合分发和外部服务合同仍未认定通过；不能因导图零新增依赖就宣称全产品闭源分发无条件通过。

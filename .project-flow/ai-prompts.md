@@ -133,4 +133,6 @@ V11-15 仅改变传输与展示方式，不增加模型私有推理输出。仍�
 
 ## TC 需求测试用例生成能力（规划，2026-10-31）
 
-计划新增默认关闭的test_case_generation，复用提供商/模型预算/额度/审计/SSE和模板预览。只读系统层限定来源、合法ID、增量建议协议、不得执行工具或自动修改用例；业务变量为requirement/baseline/changes/documents/existing_cases/coverage_gaps。完整旧/新依据及已有用例一起评估，缺依据先澄清，partial/未采纳保留覆盖缺口，不把任务2～8条限制挪给测试。具体协议与确认生命周期见[TC方案§3](changes/requirement-testing.md#3-需求变更与增量生成规则)。执行由另行授权的本地助手负责，与模型生成分离；原四能力规则不放宽，当前尚未增加第五能力。
+计划新增默认关闭的test_case_generation，复用提供商/模型预算/额度/审计/SSE和模板预览。只读系统层限定来源、合法ID、增量建议协议、不得执行工具或自动修改用例；业务变量为requirement/baseline/changes/documents/existing_cases/coverage_gaps/clarifications。完整旧/新依据及已有用例一起评估，缺依据先澄清，partial/未采纳保留覆盖缺口，不把任务2～8条限制挪给测试。具体协议与确认生命周期见[TC方案§3](changes/requirement-testing.md#3-需求变更与增量生成规则)。执行由另行授权的本地助手负责，与模型生成分离；原四能力规则不放宽，当前尚未增加第五能力。
+
+r2：生成输入纳入未澄清标注（带case/step/版本和来源），作为待核对业务数据，不能覆盖系统规则；建议可解释/修改用例草稿，但不自动解决标注、改变正式预期或证明测试通过。MCP仅写AI结果，人工通过/标注解决仅JWT人工入口，导图直接读取已确认数据，不再调用模型生成另一份结构。

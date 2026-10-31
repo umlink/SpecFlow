@@ -312,4 +312,6 @@ V11-16统一Skill采用单个静态文件随Web public资源发布，三个客�
 
 ## TC 架构增量（设计未实施，2026-10-31）
 
-沿既有Nest/Prisma/MySQL及React/shadcn栈增加testing业务模块，源码不跨应用导入；AI生成复用请求/配额/SSE/人工确认，MCP仅做同服务的薄适配。本地宿主执行，平台无shell或远程浏览器执行器。新增运行时npm依赖目标为0，不新增消息队列/向量库/权限引擎。事务/来源版本/CAS租约及切片见[实施设计](changes/requirement-testing.md#7-技术实施设计)；现有容量结论不自动覆盖测试快照和执行记录。
+r2沿既有Nest/Prisma/MySQL及React/shadcn栈增加testing业务模块；AI生成复用请求/配额/SSE/人工确认，MCP为同服务薄适配。本地宿主执行，平台无shell/远程浏览器执行器。human/ai使用相同批次/条目模型并由服务端按入口隔离结果；不明确独立建表，人类澄清后按clarityRevision要求分别重测，不自动改业务完成状态。
+
+表格和只读思维导图共用数据/版本/筛选，原生DOM/SVG有界渲染，目标新增运行时npm依赖仍为0，不新增图布局库/队列/向量库/权限引擎。事务/来源版本/CAS租约及切片见[实施设计](changes/requirement-testing.md#7-技术实施设计)，容量和宿主实际支持仍需验收。

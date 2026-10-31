@@ -265,4 +265,6 @@ POST/PATCH P/requirements及完整Requirement响应增加acceptanceCriteriaMd；
 
 ## TC 契约规划（未导出，2026-10-31）
 
-计划增加需求/项目用例、依据、AI建议确认和执行批次REST及专用MCP读写工具。路径、版本/幂等、本人批次/新PAT标志和逐项结果协议统一见[TC接口草案](changes/requirement-testing.md#73-rest契约草案)。实施后由Controller/Zod导出两端快照并生成前端类型；本文规划不计入当前OpenAPI盘点，不手工增加schema.d.ts类型。
+r2计划包括用例、依据/AI建议、导图摘要、human/ai批次及不明确标注/人工澄清。人工作业结果只由JWT本人human批次入口写；MCP强制ai，只能回写本人AI批次或对已选用例新增标注，不能写人工通过或解决标注；普通REST仍拒绝PAT，AI回写经MCP直接调用业务服务。channel/来源由服务端限制，澄清携带标注/用例版本及clarityRevision，原子幂等，不能顺带标通过。双通道结果、未澄清和不一致筛选在服务端分页前应用，导图不另存数据。
+
+路径与协议统一见[TC接口草案](changes/requirement-testing.md#73-rest契约草案)。实施后由Controller/Zod导出两端快照再生成前端类型；本文规划不计入当前OpenAPI盘点，未改schema.d.ts。

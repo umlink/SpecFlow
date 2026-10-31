@@ -933,4 +933,6 @@ Tasks 增加可空 parent_task_id 与同组织/项目自关联 FK，删除/更�
 
 ## TC 数据模型增量（规划，未迁移，2026-10-31）
 
-计划新增test_basis_snapshots/test_cases/test_runs/test_run_items四表；requirements增加testingRevision/testingSourceRevision及currentTestBasisId，PAT增加默认false的allow_test_execution。基线与批次/条目保存不可变历史，详情保存快照、列表只读摘要；测试集合版本不影响需求业务version。存在测试记录的需求删除RESTRICT，旧PAT不自动扩权。字段、索引及保留规则以[TC数据设计](changes/requirement-testing.md#72-最小数据增量规划未写迁移)为准。当前Prisma模型/迁移数量不因规划改变。
+r2计划新增test_basis_snapshots/test_cases/test_runs/test_run_items/test_case_clarifications五表；requirements增加testingRevision/testingSourceRevision及currentTestBasisId，PAT增加默认false的allow_test_execution。test_runs.channel固定human/ai；结果各自保存，不在case上覆盖两个汇总状态。test_cases增加clarityRevision，条目快照记录该值；不明确标注保留原文/版本/来源及人工解决结论，重提新增记录。
+
+基线/批次/条目历史不可变，列表只读摘要，测试维护不额外递增需求业务version；存在测试记录的需求删除RESTRICT，旧PAT不自动扩权。字段/索引/保留规则见[TC数据设计](changes/requirement-testing.md#72-最小数据增量规划未写迁移)。当前Prisma模型/迁移数量未改。

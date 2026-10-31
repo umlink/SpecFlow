@@ -1016,8 +1016,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "已核实问题修复完成并更新开发API，代码尚未提交推送；结构性性能风险按实测推进，真实模型/云、生产多副本/恢复/容量验收单列。",
-  "updatedAt": "2026-10-31T01:40:14.810993+00:00",
+  "nextAction": "上一轮修复 c288c30 及本轮通知等待反馈、跨端契约校验 dfbe70a 均已提交推送 dev-hotfix；结构性风险按实测推进，真实模型/云、生产多副本/恢复/容量验收单列。",
+  "updatedAt": "2026-10-31T13:07:01.231545+00:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1447,17 +1447,20 @@
   },
   "currentDelivery": {
     "source": "changes/delivery-status-sync.md",
-    "codeBaseline": "bd0c90e",
-    "reviewedAt": "2026-10-30T09:54:21.172Z",
-    "reviewScope": "Source and document alignment only; no new runtime acceptance",
+    "codeBaseline": "dfbe70a",
+    "reviewedAt": "2026-10-31T12:56:40.439968+00:00",
+    "reviewScope": "Notification opening and cross-snapshot tooling followup; targeted unit and Mock browser validation only",
     "latestIncrement": {
       "source": "changes/verified-issues-fix.md",
       "evidence": "evidence/verified-issues-fix-validation.json",
-      "baseCommit": "ec3c1d285eaf643fa0c151b99be4db0493c5d7f5",
-      "workingTreeUncommitted": true,
-      "scope": "18 verified findings and six scoped related corrections",
+      "baseCommit": "c288c30686239997c9c39f52b0c60e4d610da479",
+      "workingTreeUncommitted": false,
+      "scope": "Notification waiting feedback, cross-snapshot contract check and accurate delivery records",
       "developmentComplete": true,
-      "productionAcceptanceComplete": false
+      "productionAcceptanceComplete": false,
+      "deliveredCommit": "dfbe70a9a8d2dd5989fb7b892299c91fdecb7b9c",
+      "pushed": true,
+      "deliveryBranch": "dev-hotfix"
     },
     "latestRegression": "evidence/verified-issues-fix-validation.json",
     "previousIncrement": {
@@ -1526,6 +1529,18 @@
         "scope": "Screenshot feedback: independent field PATCH and localized model budget errors",
         "developmentComplete": true,
         "productionAcceptanceComplete": false
+      },
+      {
+        "source": "changes/verified-issues-fix.md",
+        "evidence": "evidence/verified-issues-fix-validation.json",
+        "baseCommit": "ec3c1d285eaf643fa0c151b99be4db0493c5d7f5",
+        "workingTreeUncommitted": false,
+        "scope": "18 verified findings and six scoped related corrections",
+        "developmentComplete": true,
+        "productionAcceptanceComplete": false,
+        "deliveredCommit": "c288c30686239997c9c39f52b0c60e4d610da479",
+        "pushed": true,
+        "deliveryBranch": "dev-hotfix"
       }
     ]
   },
@@ -2472,7 +2487,31 @@
     "developmentApiUpdated": true,
     "migrationRequired": false,
     "productionAcceptanceComplete": false,
-    "committed": false,
-    "pushed": false
+    "committed": true,
+    "pushed": true,
+    "deliveredCommit": "c288c30686239997c9c39f52b0c60e4d610da479",
+    "deliveryBranch": "dev-hotfix",
+    "remoteHeadVerifiedAt": "2026-10-31T12:54:20.114471+00:00",
+    "followup": {
+      "status": "implemented_with_local_verification",
+      "baseCommit": "c288c30686239997c9c39f52b0c60e4d610da479",
+      "committed": true,
+      "pushed": true,
+      "scope": [
+        "Notification opening feedback and nonblocking cache refresh",
+        "Server/web OpenAPI snapshot comparison",
+        "Validation-time and delivery Git status separation"
+      ],
+      "developmentComplete": true,
+      "checkedAt": "2026-10-31T12:56:40.439968+00:00",
+      "checks": {
+        "webNotificationsPassed": 12,
+        "browserMockPassed": 3,
+        "crossSnapshotDriftRejected": true
+      },
+      "deliveredCommit": "dfbe70a9a8d2dd5989fb7b892299c91fdecb7b9c",
+      "deliveryBranch": "dev-hotfix",
+      "pushConfirmedAt": "2026-10-31T13:07:01.231545+00:00"
+    }
   }
 }

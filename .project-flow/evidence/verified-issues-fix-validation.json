@@ -2,8 +2,6 @@
   "checkedAt": "2026-10-31T12:00:57.715560+00:00",
   "baseCommit": "ec3c1d285eaf643fa0c151b99be4db0493c5d7f5",
   "workingTreeIncludesPriorAiSettingsFix": true,
-  "committed": false,
-  "pushed": false,
   "implementedConfirmedFindings": [
     "1.1",
     "1.2",
@@ -208,6 +206,136 @@
   "limits": [
     "No full MySQL suite, production load, MySQL8.4 or multi-replica acceptance",
     "Browser APIs are mocked; real MySQL HTTP tests reported separately",
-    "No application dependency or migration changes; source fixes remain uncommitted"
-  ]
+    "No application dependency or migration changes; source fixes were uncommitted at checkedAt; later delivery is recorded separately"
+  ],
+  "gitStateAtValidation": {
+    "committed": false,
+    "pushed": false
+  },
+  "delivery": {
+    "commit": "c288c30686239997c9c39f52b0c60e4d610da479",
+    "branch": "dev-hotfix",
+    "committed": true,
+    "pushed": true,
+    "remoteRef": "origin/dev-hotfix",
+    "remoteHeadVerifiedAt": "2026-10-31T12:54:20.114471+00:00"
+  },
+  "followupValidation": {
+    "checkedAt": "2026-10-31T12:56:40.439968+00:00",
+    "baseCommit": "c288c30686239997c9c39f52b0c60e4d610da479",
+    "committed": false,
+    "pushed": false,
+    "scope": [
+      "Visible opening feedback while marking a notification read",
+      "Navigation does not wait for background cache refresh",
+      "Cross-side OpenAPI snapshot check",
+      "Accurate historical-validation and current-delivery records"
+    ],
+    "checks": {
+      "webNotifications": {
+        "command": "./node_modules/.bin/vitest run src/features/notifications --maxWorkers=2",
+        "files": 1,
+        "passed": 12,
+        "failed": 0,
+        "log": "/tmp/krflow-followup-notifications-final.log"
+      },
+      "browser": {
+        "command": "PLAYWRIGHT_CHANNEL=chrome ./node_modules/.bin/playwright test e2e/notification-opening.spec.ts --workers=1",
+        "passed": 3,
+        "viewports": [1440, 1280, 1024],
+        "businessApi": "Mock",
+        "cases": [
+          "Held read request shows feedback and blocks duplicate click",
+          "Failed read retains page and allows retry",
+          "Successful retry navigates while refresh is still held"
+        ],
+        "screenshotsVisuallyInspected": true,
+        "log": "/tmp/krflow-followup-browser.log"
+      },
+      "webLint": {
+        "passed": true,
+        "log": "/tmp/krflow-followup-lint-final.log"
+      },
+      "webTypecheck": {
+        "passed": true,
+        "command": "./node_modules/.bin/tsc -b --pretty false"
+      },
+      "webFormat": {
+        "passed": true,
+        "log": "/tmp/krflow-followup-format.log"
+      },
+      "webBuild": {
+        "passed": true,
+        "existingLargeChunkWarning": true,
+        "log": "/tmp/krflow-followup-web-build.log"
+      },
+      "serverBuild": {
+        "passed": true,
+        "log": "/tmp/krflow-followup-server-build.log"
+      },
+      "serverSourceOpenapiCheck": {
+        "passed": true,
+        "command": "node dist/openapi-export.js --check",
+        "log": "/tmp/krflow-followup-server-openapi.log"
+      },
+      "webApiCheck": {
+        "passed": true,
+        "command": "node scripts/generate-api.mjs --check",
+        "log": "/tmp/krflow-followup-api-check.log"
+      },
+      "isolatedContractDrift": {
+        "passed": true,
+        "command": "python3 /tmp/krflow-followup-openapi-drift-check.py",
+        "result": {
+          "alignedPasses": true,
+          "oldCheckAcceptsSelfConsistentStaleWeb": true,
+          "crossSnapshotDriftRejected": true,
+          "removedPathInFixture": "/api/health/ready",
+          "resynchronizedPasses": true,
+          "staleTypesStillRejected": true,
+          "repositorySnapshotsModified": false
+        },
+        "log": "/tmp/krflow-followup-openapi-drift.log"
+      },
+      "snapshotsAndGeneratedTypesUnchangedFromBase": true
+    },
+    "sourceSha256": {
+      "web/src/features/notifications/notification-list-page.tsx": "a1290893af6f4c5071612062182e37977645af37e4d1de21305b3865c599def8",
+      "web/src/features/notifications/notification-row.tsx": "663f491ecfaca3eea47b9b192f2ff1f3b68978426ad63082a2cd49e779c58a6d",
+      "web/src/features/notifications/notification-list-page.test.tsx": "df2552e3da4826fbff2df210b952ef5593281f9edecf6d1c6e5f6a39b0e53985",
+      "web/scripts/generate-api.mjs": "58f1f0b42e37050151c158ca9785ff849fb542324876f421183fd2fc0157fe63",
+      "web/e2e/notification-opening.spec.ts": "1c8dfae6ca45d52bbc6f97b21e6121a4f31bfc6401f00a0fac9ad991a89bba6d"
+    },
+    "openapiSha256": "8f326ed96d527b2dea2c0e01e3e102dad5a827e4e1d932a5b96d3c01dc006432",
+    "diagnosticRuns": [
+      {
+        "check": "Initial web lint",
+        "passed": false,
+        "reason": "New test async callback had no await; corrected by awaiting the controlled read promise",
+        "finalCheckPassed": true,
+        "log": "/tmp/krflow-followup-lint.log"
+      }
+    ],
+    "sharedDocuments": [
+      "changes/verified-issues-fix.md",
+      "changes/delivery-status-sync.md",
+      "progress.json",
+      "evidence/verified-issues-fix-validation.json"
+    ],
+    "limits": [
+      "No server business-code, API contract, dependency or migration changes",
+      "No full Web, backend unit/HTTP or MySQL suite rerun; this followup covers notification interaction and contract tooling only",
+      "Browser APIs are mocked; no real model/cloud or production acceptance",
+      "Project-member pagination unchanged; organization user count target is not a hard runtime cap"
+    ],
+    "gitStateScope": "Git flags at checkedAt before the code commit; actual subsequent delivery is in followupDelivery"
+  },
+  "followupDelivery": {
+    "commit": "dfbe70a9a8d2dd5989fb7b892299c91fdecb7b9c",
+    "branch": "dev-hotfix",
+    "committed": true,
+    "pushed": true,
+    "remoteRef": "origin/dev-hotfix",
+    "pushConfirmedAt": "2026-10-31T13:07:01.231545+00:00"
+  }
 }

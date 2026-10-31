@@ -48,6 +48,43 @@ export type ProjectContext = TenantContext & {
 };
 type TransactionOptions = { tx?: Prisma.TransactionClient; protect?: boolean };
 
+type ProjectOptions = TransactionOptions & {
+  write?: boolean;
+  manage?: boolean;
+  requireContent?: boolean;
+  exclusiveProject?: boolean;
+};
+const jsonValue = (value: unknown): unknown =>
+  typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
+const readScopeSchema = z.object({
+  account: z.preprocess(jsonValue, accountSchema),
+  sessionActive: z.union([z.boolean(), z.number(), z.bigint()]).transform(Boolean),
+  tenant: z.preprocess(jsonValue, tenantSchema.nullable()),
+  member: z.preprocess(jsonValue, memberSchema.nullable()),
+  project: z.preprocess(jsonValue, projectSchema.nullable()),
+  membership: z.preprocess(jsonValue, memberSchema.nullable()),
+});
+function projectContext(
+  actor: Actor,
+  scope: TenantContext,
+  project: z.infer<typeof projectSchema>,
+  membership: z.infer<typeof memberSchema> | null | undefined,
+  options: ProjectOptions,
+): ProjectContext {
+  const projectMember = membership?.status === 'active' ? membership : null;
+  if (options.requireContent !== false && !projectMember)
+    throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+  const canManage =
+    ['owner', 'admin'].includes(scope.member.role) ||
+    (projectMember?.role === 'leader' && project.leaderId === actor.userId);
+  if (options.manage && !canManage) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+  if (options.requireContent === false && !options.manage && !projectMember)
+    throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+  if (options.write && project.status !== 'active')
+    throw new BusinessError(409, 'PROJECT_ARCHIVED');
+  return { ...scope, project, projectMember };
+}
+
 @Injectable()
 export class AccessService {
   constructor(private readonly db: PrismaService) {}
@@ -138,16 +175,13 @@ export class AccessService {
     actor: Actor,
     tenantId: string,
     projectId: string,
-    options: TransactionOptions & {
-      write?: boolean;
-      manage?: boolean;
-      requireContent?: boolean;
-      exclusiveProject?: boolean;
-    } = {},
+    options: ProjectOptions = {},
   ): Promise<ProjectContext> {
     // A consistent read transaction is not a write authorization lock. Writes
     // always retain shared protection until commit, even if protect:false was supplied.
     const protect = Boolean(options.write || options.exclusiveProject || options.protect);
+    if (!protect && !actor.personalTokenId)
+      return this.readProject(actor, tenantId, projectId, options);
     const scope = await this.tenant(actor, tenantId, { tx: options.tx, protect });
     const sql = options.tx ?? this.db;
     const lock =
@@ -168,17 +202,54 @@ export class AccessService {
       .parse(
         await sql.$queryRaw`SELECT id,user_id AS userId,status,role FROM project_members WHERE project_id=${projectId} AND tenant_id=${tenantId} AND user_id=${actor.userId} ${memberLock}`,
       );
-    const projectMember = membership?.status === 'active' ? membership : null;
-    if (options.requireContent !== false && !projectMember)
-      throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    const canManage =
-      ['owner', 'admin'].includes(scope.member.role) ||
-      (projectMember?.role === 'leader' && project.leaderId === actor.userId);
-    if (options.manage && !canManage) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
-    if (options.requireContent === false && !options.manage && !projectMember)
-      throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    if (options.write && project.status !== 'active')
-      throw new BusinessError(409, 'PROJECT_ARCHIVED');
-    return { ...scope, project, projectMember };
+    return projectContext(actor, scope, project, membership, options);
+  }
+
+  /** One statement, current database state; never used for protected reads or writes.
+   * LEFT JOINs retain missing-scope information so rejection precedence stays unchanged.
+   * EXISTS tolerates multiple valid refresh rows without multiplying scope results.
+   */
+  private async readProject(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    options: ProjectOptions,
+  ): Promise<ProjectContext> {
+    const sql = options.tx ?? this.db;
+    const [row] = z.array(readScopeSchema).parse(
+      await sql.$queryRaw`
+      SELECT JSON_OBJECT('id',u.id,'status',u.status,'tokenVersion',u.token_version,'platformRole',u.platform_role) AS account,
+        EXISTS(SELECT 1 FROM refresh_tokens s WHERE s.user_id=u.id AND s.family_id=${actor.sessionId} AND s.user_token_version=${actor.tokenVersion} AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP(3)) AS sessionActive,
+        IF(t.id IS NULL,NULL,JSON_OBJECT('id',t.id,'name',t.name,'status',t.status,'ownerUserId',t.owner_user_id,'version',t.version)) AS tenant,
+        IF(m.id IS NULL,NULL,JSON_OBJECT('id',m.id,'userId',m.user_id,'status',m.status,'role',m.role)) AS member,
+        IF(p.id IS NULL,NULL,JSON_OBJECT('id',p.id,'tenantId',p.tenant_id,'status',p.status,'leaderId',p.leader_id,'version',p.version,'name',p.name)) AS project,
+        IF(pm.id IS NULL,NULL,JSON_OBJECT('id',pm.id,'userId',pm.user_id,'status',pm.status,'role',pm.role)) AS membership
+      FROM users u
+      LEFT JOIN tenants t ON t.id=${tenantId}
+      LEFT JOIN tenant_members m ON m.tenant_id=t.id AND m.user_id=u.id
+      LEFT JOIN projects p ON p.id=${projectId} AND p.tenant_id=t.id
+      LEFT JOIN project_members pm ON pm.project_id=p.id AND pm.tenant_id=t.id AND pm.user_id=u.id
+      WHERE u.id=${actor.userId}`,
+    );
+    if (
+      !row ||
+      row.account.status !== 'active' ||
+      row.account.tokenVersion !== actor.tokenVersion ||
+      !row.sessionActive
+    )
+      throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
+    if (actor.tenantId !== tenantId) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+    if (!row.tenant) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    if (row.tenant.status !== 'active') throw new BusinessError(403, 'TENANT_DISABLED');
+    if (!row.member || row.member.status !== 'active')
+      throw new BusinessError(403, 'MEMBERSHIP_INACTIVE');
+    if (!row.project) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    return projectContext(
+      actor,
+      { tenant: row.tenant, member: row.member },
+      row.project,
+      row.membership,
+      options,
+    );
   }
 }

@@ -72,18 +72,27 @@ export class InsightsService {
     tid: string,
     pid: string,
     s: Settings,
-    loadSource?: Prisma.Sql,
+    sources: { load?: Prisma.Sql; completion?: Prisma.Sql; hours?: Prisma.Sql } = {},
   ): Prisma.Sql {
     const today = calendarDate(todayIn(s.timezone)),
       end = new Date(today);
     end.setUTCDate(end.getUTCDate() + s.riskDueSoonDays);
     // These covering paths are pinned after comparing real MySQL execution plans.
     const scope = Prisma.sql`t.tenant_id=${tid} AND t.project_id=${pid}`;
-    const overtime = Prisma.sql`SELECT 'overtime',t.id,NULL,NULL,t.estimate_hours,h.actual,h.actual-t.estimate_hours FROM (${taskHourTotalsSql(tid, pid)}) h INNER JOIN tasks t FORCE INDEX (PRIMARY) ON t.id=h.task_id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN ('todo','in_progress','blocked') AND t.estimate_hours>0 AND h.actual>t.estimate_hours*${s.riskOvertimeMultiplier}`;
-    const overload = loadSource
-      ? Prisma.sql`SELECT 'overload',l.userId,l.taskCount,l.unestimatedTaskCount,l.estimateHours,NULL,NULL FROM (${loadSource}) l WHERE l.userId IS NOT NULL AND (l.taskCount>${s.riskOverloadTaskCount} OR l.estimateHours>${s.riskOverloadHours})`
-      : Prisma.sql`SELECT 'overload',t.assignee_id,COUNT(*),SUM(CASE WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 1 ELSE 0 END),SUM(COALESCE(t.estimate_hours,0)),NULL,NULL FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE ${scope} AND t.assignee_id IS NOT NULL AND t.status IN ('todo','in_progress','blocked') GROUP BY t.assignee_id HAVING COUNT(*)>${s.riskOverloadTaskCount} OR SUM(COALESCE(t.estimate_hours,0))>${s.riskOverloadHours}`;
-    const completion = Prisma.sql`SELECT SUM(t.status='done')/NULLIF(SUM(t.status<>'cancelled'),0) FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE ${scope}`;
+    const overtime = Prisma.sql`SELECT 'overtime',t.id,NULL,NULL,t.estimate_hours,h.actual,h.actual-t.estimate_hours FROM (${sources.hours ?? taskHourTotalsSql(tid, pid)}) h INNER JOIN tasks t FORCE INDEX (PRIMARY) ON t.id=h.task_id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN ('todo','in_progress','blocked') AND t.estimate_hours>0 AND h.actual>t.estimate_hours*${s.riskOvertimeMultiplier}`;
+    const load =
+      sources.load ??
+      Prisma.sql`
+      SELECT userId,SUM(taskCount) AS taskCount,SUM(unestimatedTaskCount) AS unestimatedTaskCount,SUM(estimateHours) AS estimateHours FROM (
+        SELECT t.status,t.assignee_id AS userId,COUNT(*) AS taskCount,
+          SUM(t.estimate_hours IS NULL OR t.estimate_hours<=0) AS unestimatedTaskCount,SUM(COALESCE(t.estimate_hours,0)) AS estimateHours
+        FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE ${scope} AND t.assignee_id IS NOT NULL AND t.status IN ('todo','in_progress','blocked')
+        GROUP BY t.status,t.assignee_id
+      ) grouped_load GROUP BY userId`;
+    const overload = Prisma.sql`SELECT 'overload',l.userId,l.taskCount,l.unestimatedTaskCount,l.estimateHours,NULL,NULL FROM (${load}) l WHERE l.userId IS NOT NULL AND (l.taskCount>${s.riskOverloadTaskCount} OR l.estimateHours>${s.riskOverloadHours})`;
+    const completion =
+      sources.completion ??
+      Prisma.sql`SELECT SUM(t.status='done')/NULLIF(SUM(t.status<>'cancelled'),0) FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE ${scope}`;
     // Scalar LIMIT 1 keeps the requirement lookup correlated; MySQL otherwise
     // materialized all effective tasks for NOT EXISTS in the measured plan.
     return Prisma.sql`
@@ -290,7 +299,11 @@ export class InsightsService {
     // Aggregate narrow covering indexes; fetch titles and names only for the visible page.
     const candidates = archived
       ? Prisma.sql`SELECT 'blocked' AS type,'' AS subjectId,NULL AS taskCount,NULL AS unestimatedTaskCount,NULL AS estimateHours,NULL AS actualHours,NULL AS deviationHours WHERE FALSE`
-      : this.riskCandidatesSql(tid, pid, settings, Prisma.sql`SELECT * FROM load_facts`);
+      : this.riskCandidatesSql(tid, pid, settings, {
+          load: Prisma.sql`SELECT * FROM load_facts`,
+          completion: Prisma.sql`SELECT SUM(CASE WHEN status='done' THEN taskCount ELSE 0 END)/NULLIF(SUM(CASE WHEN status<>'cancelled' THEN taskCount ELSE 0 END),0) FROM task_summary`,
+          hours: Prisma.sql`SELECT task_id,actual FROM project_hours WHERE task_id IS NOT NULL`,
+        });
     const rows = z
       .array(
         z.object({
@@ -301,13 +314,29 @@ export class InsightsService {
       .parse(
         await tx.$queryRaw`
       WITH project_hours AS (${projectHoursSql(tid, pid, range)}),
-      time_facts AS (${projectTimeFactsRowsSql(tid, pid, range)}),load_facts AS (
-        SELECT t.assignee_id AS userId,COUNT(*) AS taskCount,SUM(t.estimate_hours IS NULL OR t.estimate_hours<=0) AS unestimatedTaskCount,COALESCE(SUM(t.estimate_hours),0) AS estimateHours
-        FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN ('todo','in_progress','blocked') GROUP BY t.assignee_id
+      task_summary AS (
+        SELECT t.status,t.assignee_id AS userId,
+          COUNT(*) AS taskCount,SUM(CASE WHEN t.estimate_hours>0 THEN 1 ELSE 0 END) AS estimatedTaskCount,COALESCE(SUM(CASE WHEN t.estimate_hours>0 THEN t.estimate_hours ELSE 0 END),0) AS estimateHours
+        FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE t.tenant_id=${tid} AND t.project_id=${pid}
+        GROUP BY t.status,t.assignee_id
+      ),time_facts AS (${projectTimeFactsRowsSql(
+        tid,
+        pid,
+        range,
+        false,
+        Prisma.sql`
+        SELECT 'active' AS bucket,SUM(estimatedTaskCount) AS taskCount,SUM(estimateHours) AS estimate,0 AS actual,
+          -SUM(estimateHours) AS deviation,0 AS intervalHours,0 AS intervalGroups FROM task_summary WHERE status<>'cancelled' HAVING SUM(estimatedTaskCount)>0
+        UNION ALL SELECT 'unestimated',SUM(taskCount-estimatedTaskCount),0,0,0,0,0 FROM task_summary WHERE status<>'cancelled' HAVING SUM(taskCount-estimatedTaskCount)>0
+        UNION ALL SELECT 'cancelled',SUM(taskCount),SUM(estimateHours),0,-SUM(estimateHours),0,0 FROM task_summary WHERE status='cancelled' HAVING SUM(taskCount)>0
+      `,
+      )}),load_facts AS (
+        SELECT userId,SUM(taskCount) AS taskCount,SUM(taskCount-estimatedTaskCount) AS unestimatedTaskCount,SUM(estimateHours) AS estimateHours
+        FROM task_summary WHERE status IN ('todo','in_progress','blocked') GROUP BY userId
       ),selected_load AS (SELECT * FROM load_facts ORDER BY userId LIMIT ${query.loadLimit} OFFSET ${query.loadOffset}),
       risk_candidates AS (${candidates}),selected AS (SELECT * FROM risk_candidates ORDER BY type,subjectId LIMIT 5)
       SELECT /*+ MAX_EXECUTION_TIME(2000) */ 'time' AS kind,JSON_OBJECT('bucket',bucket,'taskCount',taskCount,'estimate',CAST(estimate AS CHAR),'actual',CAST(actual AS CHAR),'deviation',CAST(deviation AS CHAR),'intervalHours',CAST(intervalHours AS CHAR),'intervalGroups',intervalGroups) AS payload FROM time_facts
-      UNION ALL SELECT 'status',JSON_OBJECT('status',t.status,'count',COUNT(*)) FROM tasks t FORCE INDEX (idx_tasks_project_status) WHERE t.tenant_id=${tid} AND t.project_id=${pid} GROUP BY t.status
+      UNION ALL SELECT 'status',JSON_OBJECT('status',status,'count',SUM(taskCount)) FROM task_summary GROUP BY status
       UNION ALL SELECT 'load-count',JSON_OBJECT('n',COUNT(*)) FROM load_facts
       UNION ALL SELECT 'load',JSON_OBJECT('userId',l.userId,'displayName',u.display_name,'taskCount',l.taskCount,'unestimatedTaskCount',l.unestimatedTaskCount,'estimateHours',CAST(l.estimateHours AS CHAR)) FROM selected_load l LEFT JOIN users u ON u.id=l.userId
       UNION ALL SELECT 'risk-count',JSON_OBJECT('type',type,'n',COUNT(*)) FROM risk_candidates GROUP BY type

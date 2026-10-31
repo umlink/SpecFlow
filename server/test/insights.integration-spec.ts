@@ -1,3 +1,4 @@
+import { projectTimeFacts } from '../src/modules/timesheets/project-time-facts.js';
 import { taskListCount } from '../src/modules/tasks/task-list-count.js';
 import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
@@ -264,6 +265,80 @@ describe('insights real Fastify/MySQL', () => {
       counts: risks.counts,
       preview: risks.items,
     });
+  });
+  it('matches the independent time query for mixed estimates, cancelled/unassigned tasks and non-task hours', async () => {
+    const ids = Array.from({ length: 5 }, () => newId());
+    const entries = Array.from({ length: 6 }, () => newId());
+    try {
+      for (const [i, id] of ids.entries())
+        await db.tasks.create({
+          data: {
+            id,
+            code: fixtureCode('T'),
+            tenantId,
+            projectId: p1,
+            createdBy: owner,
+            title: 'Mixed aggregate',
+            priority: 'P2',
+            status: i >= 3 ? 'cancelled' : 'todo',
+            assigneeId: i === 2 ? null : member,
+            estimateHours: i % 2 === 0 ? '2.00' : null,
+          },
+        });
+      for (const [i, id] of entries.entries())
+        await db.timeEntries.create({
+          data: {
+            id,
+            tenantId,
+            projectId: p1,
+            taskId: ids[i] ?? null,
+            userId: member,
+            workDate: calendarDate(today),
+            hours: '0.50',
+            createdBy: member,
+            updatedBy: member,
+          },
+        });
+      const monday = calendarDate(today);
+      monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+      const sunday = new Date(monday);
+      sunday.setUTCDate(sunday.getUTCDate() + 6);
+      const reference = await projectTimeFacts(db, tenantId, p1, {
+        startDate: monday.toISOString().slice(0, 10),
+        endDate: sunday.toISOString().slice(0, 10),
+      });
+      const response = await get('/dashboard');
+      expect(response.statusCode, response.body).toBe(200);
+      const actual = dashboardResponseSchema.parse(response.json<unknown>());
+      expect(actual.time.cumulative).toEqual(reference.cumulative);
+      expect(actual.time.totalHours).toBe(reference.interval.totalHours);
+      expect(actual.time.taskHours).toBe(reference.interval.taskHours);
+      expect(actual.time.cancelledTaskHours).toBe(reference.interval.cancelledTaskHours);
+      expect(actual.time.nonTaskHours).toBe('0.50');
+      const load = await db.tasks.groupBy({
+        by: ['assigneeId'],
+        where: { tenantId, projectId: p1, status: { in: ['todo', 'in_progress', 'blocked'] } },
+        _count: true,
+        _sum: { estimateHours: true },
+      });
+      expect(actual.load.total).toBe(load.length);
+      for (const row of load) {
+        const item = actual.load.items.find((item) => item.userId === row.assigneeId);
+        expect(item?.taskCount).toBe(row._count);
+        expect(item?.estimateHours).toBe(
+          (row._sum.estimateHours ?? new Prisma.Decimal(0)).toFixed(2),
+        );
+      }
+      const risks = riskResponseSchema.parse((await get('/risks?limit=5')).json<unknown>());
+      expect(actual.risks).toEqual({
+        total: risks.total,
+        counts: risks.counts,
+        preview: risks.items,
+      });
+    } finally {
+      await db.timeEntries.deleteMany({ where: { id: { in: entries } } });
+      await db.tasks.deleteMany({ where: { id: { in: ids } } });
+    }
   });
   it('calculates effective completion, weekly investment, whole-task deviation and project task load', async () => {
     const response = await get('/dashboard');

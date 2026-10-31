@@ -27,21 +27,27 @@ export interface ProjectTimeRange {
 /** Caller holds current project authorization. Aggregate each entry once, before joining tasks.
  * The project FK remained slower after ANALYZE on the measured 200k-entry fixture;
  * select the migrated covering index only when no user column needs row access.
+ * taskEstimates is an optional, already-scoped aggregate SQL supplied by the dashboard
+ * so task counts/estimates can share its transaction-local summary. Never client input.
  */
 export function projectTimeFactsRowsSql(
   tenantId: string,
   projectId: string,
   range: ProjectTimeRange,
   member = false,
+  taskEstimates?: Prisma.Sql,
 ): Prisma.Sql {
   if (!member)
     return Prisma.sql`
     SELECT /*+ MAX_EXECUTION_TIME(2000) */ bucket,SUM(taskCount) AS taskCount,SUM(estimate) AS estimate,SUM(actual) AS actual,SUM(deviation) AS deviation,SUM(intervalHours) AS intervalHours,SUM(intervalGroups) AS intervalGroups FROM (
-      SELECT CASE WHEN t.status='cancelled' THEN 'cancelled' WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 'unestimated' ELSE 'active' END AS bucket,
+      ${
+        taskEstimates ??
+        Prisma.sql`SELECT CASE WHEN t.status='cancelled' THEN 'cancelled' WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 'unestimated' ELSE 'active' END AS bucket,
         COUNT(*) AS taskCount,COALESCE(SUM(CASE WHEN t.estimate_hours>0 THEN t.estimate_hours ELSE 0 END),0) AS estimate,0 AS actual,
         -COALESCE(SUM(CASE WHEN t.estimate_hours>0 THEN t.estimate_hours ELSE 0 END),0) AS deviation,0 AS intervalHours,0 AS intervalGroups
       FROM tasks t ${range.taskId ? Prisma.sql`FORCE INDEX (PRIMARY)` : Prisma.sql`FORCE INDEX (idx_tasks_project_status)`}
-      WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} ${range.taskId ? Prisma.sql`AND t.id=${range.taskId}` : Prisma.empty} GROUP BY bucket
+      WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} ${range.taskId ? Prisma.sql`AND t.id=${range.taskId}` : Prisma.empty} GROUP BY bucket`
+      }
       UNION ALL
       SELECT CASE WHEN h.task_id IS NULL THEN 'nonTask' WHEN t.status='cancelled' THEN 'cancelled' WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 'unestimated' ELSE 'active' END,
         0,0,COALESCE(SUM(CASE WHEN h.task_id IS NULL THEN 0 ELSE h.actual END),0),COALESCE(SUM(CASE WHEN t.estimate_hours>0 THEN h.actual ELSE 0 END),0),

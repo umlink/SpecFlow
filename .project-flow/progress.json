@@ -2273,5 +2273,37 @@
       "krflow_test"
     ],
     "commitPushAuthorized": true
+  },
+  "queryAggregationAndReadAccess": {
+    "status": "implemented_with_development_verification",
+    "source": "changes/query-aggregation-and-read-access.md",
+    "evidence": "evidence/query-aggregation-validation.json",
+    "baseCommit": "f799524",
+    "tasks": 110000,
+    "pairedSamplesPerEndpoint": 30,
+    "allPairedHttp200": true,
+    "bodyComparisonCases": 26,
+    "bodyComparisonEqual": true,
+    "smallConcurrentHttp200": {
+      "dashboard": 9,
+      "risks": 9,
+      "tasks": 15
+    },
+    "serverUnitPassed": 68,
+    "mysqlRelatedPassed": 43,
+    "mysqlRelatedFiles": 7,
+    "ordinaryReadScopeQueries": 1,
+    "protectedScopeQueries": 6,
+    "migrationRequired": false,
+    "apiContractChanged": false,
+    "productionCapacityVerified": false,
+    "sampleP95Ms": {
+      "priority": 351.8,
+      "dashboard": 775,
+      "risks": 995.3
+    },
+    "developmentPort3000Updated": true,
+    "commitAuthorized": true,
+    "pushAuthorized": false
   }
 }

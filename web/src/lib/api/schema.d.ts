@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 740e4336f454f79700c17bc77de8b8f17755f72ab6e573b6db3807be11ab9209
+// Generated from web/openapi.json; SHA-256: 2655f33604bda2e104227ec7ea929451c41ac524f8ee98491f6ee9a6c79d7bc4
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -8244,7 +8244,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -8685,7 +8684,6 @@ export interface operations {
             };
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -9042,7 +9040,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -9261,7 +9258,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -9480,7 +9476,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -10600,7 +10595,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -10971,7 +10965,6 @@ export interface operations {
             };
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -11626,7 +11619,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -12130,7 +12122,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -14004,7 +13995,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -14187,7 +14177,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -14369,7 +14358,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -14551,7 +14539,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -15466,7 +15453,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -15660,7 +15646,6 @@ export interface operations {
             };
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -16577,7 +16562,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -16745,7 +16729,6 @@ export interface operations {
             };
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -17043,7 +17026,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -18167,7 +18149,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -18528,7 +18509,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -18699,7 +18679,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -19322,7 +19301,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -19582,7 +19560,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -20113,7 +20090,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -20329,7 +20305,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -21265,7 +21240,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -22424,7 +22398,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -22829,7 +22802,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -23002,7 +22974,6 @@ export interface operations {
             };
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -23137,7 +23108,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -24766,7 +24736,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -25408,7 +25377,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -25572,7 +25540,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -25894,7 +25861,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -26211,7 +26177,6 @@ export interface operations {
             query?: never;
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;
@@ -26379,7 +26344,6 @@ export interface operations {
             };
             header: {
                 "idempotency-key": string;
-                "Idempotency-Key": string;
             };
             path: {
                 tenantId: string;

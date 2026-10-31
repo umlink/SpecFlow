@@ -1,17 +1,6 @@
 import { deleteQuery } from './work-item.dto.js';
-import {
-  Body,
-  Delete,
-  Query,
-  Controller,
-  Headers,
-  HttpCode,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  SerializeOptions,
-} from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Delete, Query, Controller, Headers, Param, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
@@ -32,19 +21,12 @@ import * as dto from './dto/work-item-commands.dto.js';
 export class RequirementCommandsController {
   constructor(private readonly commands: WorkItemCommandsService) {}
   @Delete()
-  @HttpCode(204)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'deleteRequirement' })
-  @ApiResponse({ status: 204 })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'deleteRequirement', status: 204 })
   async remove(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Query({ schema: deleteQuery }) query: z.infer<typeof deleteQuery>,
     @Headers('idempotency-key') key: string,
   ) {
@@ -52,80 +34,52 @@ export class RequirementCommandsController {
   }
 
   @Post('transition')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'transitionRequirement' })
-  @ApiResponse({ status: 200, standardSchema: requirementResponse })
-  @SerializeOptions({ schema: requirementResponse })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'transitionRequirement', status: 200, response: requirementResponse })
   transitionRequirement(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Body({ schema: dto.requirementTransition }) body: z.infer<typeof dto.requirementTransition>,
     @Headers('idempotency-key') key: string,
   ) {
     return this.commands.requirementState(actor, tenantId, projectId, id, 'transition', body, key);
   }
   @Post('cancel')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'cancelRequirement' })
-  @ApiResponse({ status: 200, standardSchema: requirementResponse })
-  @SerializeOptions({ schema: requirementResponse })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'cancelRequirement', status: 200, response: requirementResponse })
   cancelRequirement(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Body({ schema: dto.cancelBody }) body: z.infer<typeof dto.cancelBody>,
     @Headers('idempotency-key') key: string,
   ) {
     return this.commands.requirementState(actor, tenantId, projectId, id, 'cancel', body, key);
   }
   @Post('reopen')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'reopenRequirement' })
-  @ApiResponse({ status: 200, standardSchema: requirementResponse })
-  @SerializeOptions({ schema: requirementResponse })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'reopenRequirement', status: 200, response: requirementResponse })
   reopenRequirement(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Body({ schema: dto.requirementReopen }) body: z.infer<typeof dto.requirementReopen>,
     @Headers('idempotency-key') key: string,
   ) {
     return this.commands.requirementState(actor, tenantId, projectId, id, 'reopen', body, key);
   }
   @Post('move-iteration')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({
+    operationId: 'move_iterationRequirement',
+    status: 200,
+    response: requirementResponse,
   })
-  @ApiOperation({ operationId: 'move_iterationRequirement' })
-  @ApiResponse({ status: 200, standardSchema: requirementResponse })
-  @SerializeOptions({ schema: requirementResponse })
   move_iterationRequirement(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Body({ schema: dto.requirementMove }) body: z.infer<typeof dto.requirementMove>,
     @Headers('idempotency-key') key: string,
   ) {

@@ -713,6 +713,7 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
     await enabled(f);
     const held = gate();
     const pending = generate(f);
+    const settled = Promise.allSettled([pending]);
     await held.started;
     try {
       expect(
@@ -723,7 +724,8 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
           })
         ).statusCode,
       ).toBe(200);
-      expect(fake.calls[0]?.input).toContain('综合评估需求覆盖');
+      expect(fake.calls[0]?.input).toContain('根据需求说明与独立验收标准综合评估覆盖');
+      expect(fake.calls[0]?.input).not.toContain('New Only this requirement');
       expect(
         (
           await request(f, 'PATCH', 'settings', {
@@ -738,6 +740,7 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
       ).toBe(200);
     } finally {
       held.release();
+      await settled;
     }
     await expect(pending).rejects.toThrow();
     const row = await db.aiRequests.findFirstOrThrow({ where: { tenantId: f.tid } });

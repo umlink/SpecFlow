@@ -1,16 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Headers,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-  SerializeOptions,
-} from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { projectScopeParams, projectItemParams } from '../../common/dto/project-params.dto.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
@@ -25,69 +17,52 @@ import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 export class RequirementsController {
   constructor(private readonly requirements: RequirementsService) {}
   @Get('')
-  @ApiOperation({ operationId: 'listRequirements' })
-  @ApiResponse({ status: 200, standardSchema: dto.requirementList })
-  @SerializeOptions({ schema: dto.requirementList })
+  @ApiEndpoint({ operationId: 'listRequirements', status: 200, response: dto.requirementList })
   listRequirements(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
     @Query({ schema: dto.requirementQuery }) query: z.infer<typeof dto.requirementQuery>,
   ) {
     return this.requirements.list(actor, tenantId, projectId, query);
   }
   @Get(':id')
-  @ApiOperation({ operationId: 'getRequirement' })
-  @ApiResponse({ status: 200, standardSchema: dto.requirementResponse })
-  @SerializeOptions({ schema: dto.requirementResponse })
+  @ApiEndpoint({ operationId: 'getRequirement', status: 200, response: dto.requirementResponse })
   getRequirement(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
   ) {
     return this.requirements.get(actor, tenantId, projectId, id);
   }
   @Post('')
-  @ApiOperation({ operationId: 'createRequirement' })
-  @ApiResponse({ status: 201, standardSchema: dto.requirementResponse })
-  @SerializeOptions({ schema: dto.requirementResponse })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
+  @ApiEndpoint({ operationId: 'createRequirement', status: 201, response: dto.requirementResponse })
+  @ApiIdempotencyHeader()
   createRequirement(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
     @Body({ schema: dto.requirementCreate }) body: z.infer<typeof dto.requirementCreate>,
     @Headers('idempotency-key') key: string,
   ) {
     return this.requirements.create(actor, tenantId, projectId, body, key);
   }
   @Patch(':id')
-  @ApiOperation({ operationId: 'updateRequirement' })
-  @ApiResponse({ status: 200, standardSchema: dto.requirementResponse })
-  @SerializeOptions({ schema: dto.requirementResponse })
+  @ApiEndpoint({ operationId: 'updateRequirement', status: 200, response: dto.requirementResponse })
   updateRequirement(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Body({ schema: dto.requirementPatch }) body: z.infer<typeof dto.requirementPatch>,
   ) {
     return this.requirements.patch(actor, tenantId, projectId, id, body);
   }
   @Get(':id/history')
-  @ApiOperation({ operationId: 'getRequirementHistory' })
-  @ApiResponse({ status: 200, standardSchema: historyResponse })
-  @SerializeOptions({ schema: historyResponse })
+  @ApiEndpoint({ operationId: 'getRequirementHistory', status: 200, response: historyResponse })
   getRequirementHistory(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Query({ schema: historyQuery }) query: z.infer<typeof historyQuery>,
   ) {
     return this.requirements.history(actor, tenantId, projectId, id, query);

@@ -1,3 +1,9 @@
+import { ApiEndpoint, ApiRawEndpoint } from '../../common/decorators/api-endpoint.js';
+import {
+  requirementScopeParams,
+  requirementItemParams,
+} from '../../common/dto/project-params.dto.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
 import {
   Body,
   Controller,
@@ -5,25 +11,14 @@ import {
   Get,
   Header,
   Headers,
-  HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   Req,
-  SerializeOptions,
   StreamableFile,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiBody,
-  ApiConsumes,
-  ApiHeader,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
@@ -47,14 +42,11 @@ export class RequirementResourcesController {
   @Get('resources')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'listRequirementResources' })
-  @ApiResponse({ status: 200, standardSchema: dto.resourceTree })
-  @SerializeOptions({ schema: dto.resourceTree })
+  @ApiEndpoint({ operationId: 'listRequirementResources', status: 200, response: dto.resourceTree })
   async listRequirementResources(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
+    @Param({ schema: requirementScopeParams })
+    { tenantId, projectId, requirementId }: z.infer<typeof requirementScopeParams>,
     @Query({ schema: dto.resourceQuery }) query: z.infer<typeof dto.resourceQuery>,
   ) {
     return this.resources.list(actor, { tenantId, projectId, requirementId }, query.category);
@@ -62,15 +54,16 @@ export class RequirementResourcesController {
   @Post('resources')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'createRequirementResource' })
-  @ApiResponse({ status: 201, standardSchema: dto.resourceMutation })
-  @SerializeOptions({ schema: dto.resourceMutation })
-  @ApiHeader({ name: 'Idempotency-Key', required: true, schema: { type: 'string' } })
+  @ApiEndpoint({
+    operationId: 'createRequirementResource',
+    status: 201,
+    response: dto.resourceMutation,
+  })
+  @ApiIdempotencyHeader()
   async createRequirementResource(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
+    @Param({ schema: requirementScopeParams })
+    { tenantId, projectId, requirementId }: z.infer<typeof requirementScopeParams>,
     @Body({ schema: dto.resourceCreate }) body: z.infer<typeof dto.resourceCreate>,
     @Headers('idempotency-key') key: string,
   ) {
@@ -79,15 +72,15 @@ export class RequirementResourcesController {
   @Patch('resources/:id')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'updateRequirementResource' })
-  @ApiResponse({ status: 200, standardSchema: dto.resourceMutation })
-  @SerializeOptions({ schema: dto.resourceMutation })
+  @ApiEndpoint({
+    operationId: 'updateRequirementResource',
+    status: 200,
+    response: dto.resourceMutation,
+  })
   async updateRequirementResource(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requirementItemParams })
+    { tenantId, projectId, requirementId, id }: z.infer<typeof requirementItemParams>,
     @Body({ schema: dto.resourcePatch }) body: z.infer<typeof dto.resourcePatch>,
   ) {
     return this.resources.patch(actor, { tenantId, projectId, requirementId }, id, body);
@@ -95,16 +88,16 @@ export class RequirementResourcesController {
   @Post('resources/:id/replace')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'replaceRequirementResource' })
-  @ApiResponse({ status: 201, standardSchema: dto.resourceMutation })
-  @SerializeOptions({ schema: dto.resourceMutation })
-  @ApiHeader({ name: 'Idempotency-Key', required: true, schema: { type: 'string' } })
+  @ApiEndpoint({
+    operationId: 'replaceRequirementResource',
+    status: 201,
+    response: dto.resourceMutation,
+  })
+  @ApiIdempotencyHeader()
   async replaceRequirementResource(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requirementItemParams })
+    { tenantId, projectId, requirementId, id }: z.infer<typeof requirementItemParams>,
     @Body({ schema: dto.resourceReplace }) body: z.infer<typeof dto.resourceReplace>,
     @Headers('idempotency-key') key: string,
   ) {
@@ -113,15 +106,11 @@ export class RequirementResourcesController {
   @Delete('resources/:id')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'deleteRequirementResource' })
-  @HttpCode(204)
-  @ApiResponse({ status: 204 })
+  @ApiEndpoint({ operationId: 'deleteRequirementResource', status: 204 })
   async deleteRequirementResource(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requirementItemParams })
+    { tenantId, projectId, requirementId, id }: z.infer<typeof requirementItemParams>,
     @Query({ schema: dto.resourceDelete }) body: z.infer<typeof dto.resourceDelete>,
   ) {
     await this.resources.delete(actor, { tenantId, projectId, requirementId }, id, body);
@@ -129,15 +118,15 @@ export class RequirementResourcesController {
   @Get('resources/:id/markdown')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'getRequirementResourceMarkdown' })
-  @ApiResponse({ status: 200, standardSchema: dto.resourceMarkdown })
-  @SerializeOptions({ schema: dto.resourceMarkdown })
+  @ApiEndpoint({
+    operationId: 'getRequirementResourceMarkdown',
+    status: 200,
+    response: dto.resourceMarkdown,
+  })
   async getRequirementResourceMarkdown(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requirementItemParams })
+    { tenantId, projectId, requirementId, id }: z.infer<typeof requirementItemParams>,
   ) {
     return this.resources.text(
       actor,
@@ -150,15 +139,15 @@ export class RequirementResourcesController {
   @Post('resources/:id/preview-tickets')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'createRequirementPreviewTicket' })
-  @ApiResponse({ status: 201, standardSchema: dto.previewTicket })
-  @SerializeOptions({ schema: dto.previewTicket })
+  @ApiEndpoint({
+    operationId: 'createRequirementPreviewTicket',
+    status: 201,
+    response: dto.previewTicket,
+  })
   async createRequirementPreviewTicket(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requirementItemParams })
+    { tenantId, projectId, requirementId, id }: z.infer<typeof requirementItemParams>,
     @Body({ schema: dto.previewInput }) body: z.infer<typeof dto.previewInput>,
   ) {
     return this.resources.ticket(
@@ -171,7 +160,11 @@ export class RequirementResourcesController {
   @Post('resource-uploads')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'uploadRequirementResource' })
+  @ApiEndpoint({
+    operationId: 'uploadRequirementResource',
+    status: 201,
+    response: attachmentSchema,
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -180,13 +173,10 @@ export class RequirementResourcesController {
       properties: { file: { type: 'string', format: 'binary' } },
     },
   })
-  @ApiResponse({ status: 201, standardSchema: attachmentSchema })
-  @SerializeOptions({ schema: attachmentSchema })
   async upload(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
+    @Param({ schema: requirementScopeParams })
+    { tenantId, projectId, requirementId }: z.infer<typeof requirementScopeParams>,
     @Query({ schema: dto.resourceQuery }) query: z.infer<typeof dto.resourceQuery>,
     @Req() request: FastifyRequest,
   ) {
@@ -211,17 +201,17 @@ export class RequirementResourcesController {
   @Get('resources/:id/download')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  @ApiOperation({ operationId: 'downloadRequirementResource' })
-  @ApiResponse({
+  @ApiRawEndpoint({
+    operationId: 'downloadRequirementResource',
     status: 200,
-    content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    response: {
+      content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    },
   })
   async download(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) requirementId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requirementItemParams })
+    { tenantId, projectId, requirementId, id }: z.infer<typeof requirementItemParams>,
   ) {
     const file = await this.resources.file(
       actor,

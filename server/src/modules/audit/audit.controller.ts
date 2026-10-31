@@ -1,5 +1,7 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query, SerializeOptions } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { uuidV7PathSchema } from '../../common/dto/project-params.dto.js';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
@@ -13,9 +15,7 @@ import { auditQuerySchema, auditResponseSchema } from './dto/audit.dto.js';
 export class AuditController {
   constructor(private readonly audit: AuditService) {}
   @Get('platform/audit-logs')
-  @ApiOperation({ operationId: 'listPlatformAuditLogs' })
-  @ApiResponse({ status: 200, standardSchema: auditResponseSchema })
-  @SerializeOptions({ schema: auditResponseSchema })
+  @ApiEndpoint({ operationId: 'listPlatformAuditLogs', status: 200, response: auditResponseSchema })
   platform(
     @CurrentActor() actor: Actor,
     @Query({ schema: auditQuerySchema }) q: z.infer<typeof auditQuerySchema>,
@@ -23,12 +23,10 @@ export class AuditController {
     return this.audit.list(actor, null, q);
   }
   @Get('tenants/:tenantId/audit-logs')
-  @ApiOperation({ operationId: 'listTenantAuditLogs' })
-  @ApiResponse({ status: 200, standardSchema: auditResponseSchema })
-  @SerializeOptions({ schema: auditResponseSchema })
+  @ApiEndpoint({ operationId: 'listTenantAuditLogs', status: 200, response: auditResponseSchema })
   tenant(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
     @Query({ schema: auditQuerySchema }) q: z.infer<typeof auditQuerySchema>,
   ) {
     return this.audit.list(actor, tid, q);

@@ -274,7 +274,9 @@ describe('audit and exports real Fastify/MySQL', () => {
     expect((await get('/tenants/' + tenantId + '/audit-logs', member)).statusCode).toBe(403);
     expect((await get('/platform/audit-logs', owner)).statusCode).toBe(403);
     const platformData = auditResponseSchema.parse(
-      (await get('/platform/audit-logs?action=platform.export.fixture', platform)).json<unknown>(),
+      (
+        await get('/platform/audit-logs?action=platform.export.fixture&actorId=' + owner, platform)
+      ).json<unknown>(),
     );
     expect(platformData.total).toBe(1);
     expect(platformData.items[0]?.action).toBe('platform.export.fixture');
@@ -442,6 +444,7 @@ describe('audit and exports real Fastify/MySQL', () => {
     expect(bytes).toBe(0);
   });
   it('applies 180-day retention in batches and rolls back all shared changes in the test', async () => {
+    const cutoff = new Date(Date.now() - 180 * 86400000);
     const oldIds = Array.from({ length: 1001 }, () => newId());
     await db.auditLogs.createMany({
       data: oldIds.map((id) => ({
@@ -459,14 +462,19 @@ describe('audit and exports real Fastify/MySQL', () => {
       .get(AuditRetentionService)
       .handler()
       .run(
-        { before: new Date().toISOString(), round: tenantId, page: 0 },
+        { before: cutoff.toISOString(), round: tenantId, page: 0 },
         { id: newId(), runToken: newId(), signal: new AbortController().signal },
       );
     if (typeof commit !== 'function') throw new Error('Expected job commit');
     await expect(
       db.$transaction(async (tx) => {
+        const expiredBefore = await tx.auditLogs.count({ where: { createdAt: { lt: cutoff } } });
+        expect(expiredBefore).toBeGreaterThanOrEqual(1001);
         await commit(tx);
-        expect(await tx.auditLogs.count({ where: { id: { in: oldIds } } })).toBe(1);
+        // Cleanup is global: older rows from other fixtures may fill this batch first.
+        expect(await tx.auditLogs.count({ where: { createdAt: { lt: cutoff } } })).toBe(
+          expiredBefore - 1000,
+        );
         expect(await tx.auditLogs.count({ where: { tenantId, action: 'export.fixture' } })).toBe(1);
         expect(
           await tx.jobs.count({

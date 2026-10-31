@@ -1,19 +1,19 @@
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { uuidV7PathSchema, tenantScopeParams } from '../../common/dto/project-params.dto.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
 import {
   Body,
   Controller,
   Delete,
   Get,
   Headers,
-  HttpCode,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   Res,
-  SerializeOptions,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
@@ -42,6 +42,8 @@ import {
   usageQuerySchema,
   usageResponseSchema,
 } from './dto/ai.dto.js';
+const providerParams = tenantScopeParams.extend({ providerId: uuidV7PathSchema });
+const featureParams = tenantScopeParams.extend({ feature: featureSchema });
 
 @ApiTags('ai-settings')
 @ApiBearerAuth()
@@ -54,63 +56,53 @@ export class AiController {
   ) {}
 
   @Get('availability')
-  @ApiOperation({ operationId: 'getAiAvailability' })
-  @ApiResponse({ status: 200, standardSchema: availabilityResponseSchema })
-  @SerializeOptions({ schema: availabilityResponseSchema })
+  @ApiEndpoint({
+    operationId: 'getAiAvailability',
+    status: 200,
+    response: availabilityResponseSchema,
+  })
   availability(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
   ) {
     return this.settings.availability(actor, tid);
   }
 
   @Get('settings')
-  @ApiOperation({ operationId: 'getAiSettings' })
-  @ApiResponse({ status: 200, standardSchema: settingsResponseSchema })
-  @SerializeOptions({ schema: settingsResponseSchema })
+  @ApiEndpoint({ operationId: 'getAiSettings', status: 200, response: settingsResponseSchema })
   getSettings(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
   ) {
     return this.settings.getSettings(actor, tid);
   }
 
   @Patch('settings')
-  @ApiOperation({ operationId: 'updateAiSettings' })
-  @ApiResponse({ status: 200, standardSchema: settingsResponseSchema })
-  @SerializeOptions({ schema: settingsResponseSchema })
+  @ApiEndpoint({ operationId: 'updateAiSettings', status: 200, response: settingsResponseSchema })
   patchSettings(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
     @Body({ schema: settingsPatchSchema }) body: z.infer<typeof settingsPatchSchema>,
   ) {
     return this.settings.patchSettings(actor, tid, body);
   }
 
   @Get('providers')
-  @ApiOperation({ operationId: 'listAiProviders' })
-  @ApiResponse({ status: 200, standardSchema: providerListSchema })
-  @SerializeOptions({ schema: providerListSchema })
+  @ApiEndpoint({ operationId: 'listAiProviders', status: 200, response: providerListSchema })
   providers(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
     @Query({ schema: providerListQuerySchema }) query: z.infer<typeof providerListQuerySchema>,
   ) {
     return this.settings.providers(actor, tid, query);
   }
 
   @Post('providers')
-  @ApiOperation({ operationId: 'createAiProvider' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiResponse({ status: 201, standardSchema: providerResponseSchema })
-  @SerializeOptions({ schema: providerResponseSchema })
+  @ApiEndpoint({ operationId: 'createAiProvider', status: 201, response: providerResponseSchema })
+  @ApiIdempotencyHeader()
   createProvider(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
     @Body({ schema: providerCreateSchema }) body: z.infer<typeof providerCreateSchema>,
     @Headers('idempotency-key') key: string,
   ) {
@@ -118,31 +110,27 @@ export class AiController {
   }
 
   @Patch('providers/:providerId')
-  @ApiOperation({ operationId: 'updateAiProvider' })
-  @ApiResponse({ status: 200, standardSchema: providerResponseSchema })
-  @SerializeOptions({ schema: providerResponseSchema })
+  @ApiEndpoint({ operationId: 'updateAiProvider', status: 200, response: providerResponseSchema })
   patchProvider(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('providerId', new ParseUUIDPipe({ version: '7' })) providerId: string,
+    @Param({ schema: providerParams })
+    { tenantId: tid, providerId }: z.infer<typeof providerParams>,
     @Body({ schema: providerPatchSchema }) body: z.infer<typeof providerPatchSchema>,
   ) {
     return this.settings.patchProvider(actor, tid, providerId, body);
   }
 
   @Delete('providers/:providerId')
-  @HttpCode(204)
-  @ApiOperation({ operationId: 'deleteAiProvider' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
+  @ApiEndpoint({
+    operationId: 'deleteAiProvider',
+    status: 204,
+    responseDescription: 'Provider deleted.',
   })
-  @ApiResponse({ status: 204, description: 'Provider deleted.' })
+  @ApiIdempotencyHeader()
   deleteProvider(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('providerId', new ParseUUIDPipe({ version: '7' })) providerId: string,
+    @Param({ schema: providerParams })
+    { tenantId: tid, providerId }: z.infer<typeof providerParams>,
     @Query({ schema: deleteQuerySchema }) query: z.infer<typeof deleteQuerySchema>,
     @Headers('idempotency-key') key: string,
   ) {
@@ -150,19 +138,16 @@ export class AiController {
   }
 
   @Post('connection-tests')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'testAiConnection' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
+  @ApiEndpoint({
+    operationId: 'testAiConnection',
+    status: 200,
+    response: connectionTestResponseSchema,
   })
-  @ApiResponse({ status: 200, standardSchema: connectionTestResponseSchema })
+  @ApiIdempotencyHeader()
   @ApiResponse({ status: 202, standardSchema: connectionTestResponseSchema })
-  @SerializeOptions({ schema: connectionTestResponseSchema })
   async connectionTest(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
     @Body({ schema: connectionTestSchema }) body: z.infer<typeof connectionTestSchema>,
     @Headers('idempotency-key') key: string,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -173,63 +158,48 @@ export class AiController {
   }
 
   @Get('features/:feature')
-  @ApiOperation({ operationId: 'getAiFeature' })
-  @ApiResponse({ status: 200, standardSchema: featureResponseSchema })
-  @SerializeOptions({ schema: featureResponseSchema })
+  @ApiEndpoint({ operationId: 'getAiFeature', status: 200, response: featureResponseSchema })
   getFeature(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('feature', { schema: featureSchema }) feature: z.infer<typeof featureSchema>,
+    @Param({ schema: featureParams }) { tenantId: tid, feature }: z.infer<typeof featureParams>,
   ) {
     return this.settings.getFeature(actor, tid, feature);
   }
 
   @Patch('features/:feature')
-  @ApiOperation({ operationId: 'updateAiFeature' })
-  @ApiResponse({ status: 200, standardSchema: featureResponseSchema })
-  @SerializeOptions({ schema: featureResponseSchema })
+  @ApiEndpoint({ operationId: 'updateAiFeature', status: 200, response: featureResponseSchema })
   patchFeature(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('feature', { schema: featureSchema }) feature: z.infer<typeof featureSchema>,
+    @Param({ schema: featureParams }) { tenantId: tid, feature }: z.infer<typeof featureParams>,
     @Body({ schema: featurePatchSchema }) body: z.infer<typeof featurePatchSchema>,
   ) {
     return this.settings.patchFeature(actor, tid, feature, body);
   }
 
   @Get('features/:feature/template')
-  @ApiOperation({ operationId: 'getAiTemplate' })
-  @ApiResponse({ status: 200, standardSchema: templateResponseSchema })
-  @SerializeOptions({ schema: templateResponseSchema })
+  @ApiEndpoint({ operationId: 'getAiTemplate', status: 200, response: templateResponseSchema })
   template(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('feature', { schema: featureSchema }) feature: z.infer<typeof featureSchema>,
+    @Param({ schema: featureParams }) { tenantId: tid, feature }: z.infer<typeof featureParams>,
   ) {
     return this.settings.template(actor, tid, feature);
   }
 
   @Post('features/:feature/preview')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'previewAiTemplate' })
-  @ApiResponse({ status: 200, standardSchema: previewResponseSchema })
-  @SerializeOptions({ schema: previewResponseSchema })
+  @ApiEndpoint({ operationId: 'previewAiTemplate', status: 200, response: previewResponseSchema })
   preview(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('feature', { schema: featureSchema }) feature: z.infer<typeof featureSchema>,
+    @Param({ schema: featureParams }) { tenantId: tid, feature }: z.infer<typeof featureParams>,
     @Body({ schema: previewSchema }) body: z.infer<typeof previewSchema>,
   ) {
     return this.settings.preview(actor, tid, feature, body.promptTemplate);
   }
 
   @Get('usage')
-  @ApiOperation({ operationId: 'getAiUsage' })
-  @ApiResponse({ status: 200, standardSchema: usageResponseSchema })
-  @SerializeOptions({ schema: usageResponseSchema })
+  @ApiEndpoint({ operationId: 'getAiUsage', status: 200, response: usageResponseSchema })
   usage(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
     @Query({ schema: usageQuerySchema }) query: z.infer<typeof usageQuerySchema>,
   ) {
     return this.settings.usage(actor, tid, query);

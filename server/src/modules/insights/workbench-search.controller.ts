@@ -1,5 +1,7 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query, SerializeOptions } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { uuidV7PathSchema } from '../../common/dto/project-params.dto.js';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
@@ -13,7 +15,7 @@ import {
   searchQuerySchema,
   searchResponseSchema,
 } from './dto/workbench-search.dto.js';
-const uuid = new ParseUUIDPipe({ version: '7' });
+
 @ApiTags('workbench-search')
 @ApiBearerAuth()
 @ApiErrors()
@@ -21,34 +23,28 @@ const uuid = new ParseUUIDPipe({ version: '7' });
 export class WorkbenchSearchController {
   constructor(private readonly service: WorkbenchSearchService) {}
   @Get('workbench')
-  @ApiOperation({ operationId: 'getWorkbench' })
-  @ApiResponse({ status: 200, standardSchema: workbenchResponseSchema })
-  @SerializeOptions({ schema: workbenchResponseSchema })
+  @ApiEndpoint({ operationId: 'getWorkbench', status: 200, response: workbenchResponseSchema })
   workbench(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', uuid) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
     @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
   ) {
     return this.service.workbench(actor, tid);
   }
   @Get('my-tasks')
-  @ApiOperation({ operationId: 'listMyTasks' })
-  @ApiResponse({ status: 200, standardSchema: myTasksResponseSchema })
-  @SerializeOptions({ schema: myTasksResponseSchema })
+  @ApiEndpoint({ operationId: 'listMyTasks', status: 200, response: myTasksResponseSchema })
   myTasks(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', uuid) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
     @Query({ schema: myTasksQuerySchema }) query: z.infer<typeof myTasksQuerySchema>,
   ) {
     return this.service.myTasks(actor, tid, query);
   }
   @Get('search')
-  @ApiOperation({ operationId: 'searchWorkspace' })
-  @ApiResponse({ status: 200, standardSchema: searchResponseSchema })
-  @SerializeOptions({ schema: searchResponseSchema })
+  @ApiEndpoint({ operationId: 'searchWorkspace', status: 200, response: searchResponseSchema })
   search(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', uuid) tid: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
     @Query({ schema: searchQuerySchema }) query: z.infer<typeof searchQuerySchema>,
   ) {
     return this.service.search(actor, tid, query);

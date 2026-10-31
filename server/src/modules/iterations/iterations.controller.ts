@@ -1,18 +1,8 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Headers,
-  HttpCode,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-  SerializeOptions,
-} from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { projectScopeParams, projectItemParams } from '../../common/dto/project-params.dto.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
@@ -26,78 +16,61 @@ import * as dto from './dto/iterations.dto.js';
 export class IterationsController {
   constructor(private readonly iterations: IterationsService) {}
   @Get('')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'listIterations' })
-  @ApiResponse({ status: 200, standardSchema: dto.iterationListResponse })
-  @SerializeOptions({ schema: dto.iterationListResponse })
+  @ApiEndpoint({ operationId: 'listIterations', status: 200, response: dto.iterationListResponse })
   listIterations(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
     @Query({ schema: dto.iterationListQuery }) query: z.infer<typeof dto.iterationListQuery>,
   ) {
     return this.iterations.list(actor, tenantId, projectId, query);
   }
   @Get(':id')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'getIteration' })
-  @ApiResponse({ status: 200, standardSchema: dto.iterationResponseSchema })
-  @SerializeOptions({ schema: dto.iterationResponseSchema })
+  @ApiEndpoint({ operationId: 'getIteration', status: 200, response: dto.iterationResponseSchema })
   getIteration(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
   ) {
     return this.iterations.get(actor, tenantId, projectId, id);
   }
   @Post('')
-  @HttpCode(201)
-  @ApiOperation({ operationId: 'createIteration' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
+  @ApiEndpoint({
+    operationId: 'createIteration',
+    status: 201,
+    response: dto.iterationResponseSchema,
   })
-  @ApiResponse({ status: 201, standardSchema: dto.iterationResponseSchema })
-  @SerializeOptions({ schema: dto.iterationResponseSchema })
+  @ApiIdempotencyHeader()
   createIteration(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
     @Body({ schema: dto.iterationCreateSchema }) body: z.infer<typeof dto.iterationCreateSchema>,
     @Headers('idempotency-key') key: string,
   ) {
     return this.iterations.create(actor, tenantId, projectId, body, key);
   }
   @Patch(':id')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'updateIteration' })
-  @ApiResponse({ status: 200, standardSchema: dto.iterationResponseSchema })
-  @SerializeOptions({ schema: dto.iterationResponseSchema })
+  @ApiEndpoint({
+    operationId: 'updateIteration',
+    status: 200,
+    response: dto.iterationResponseSchema,
+  })
   updateIteration(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Body({ schema: dto.iterationPatchSchema }) body: z.infer<typeof dto.iterationPatchSchema>,
   ) {
     return this.iterations.patch(actor, tenantId, projectId, id, body);
   }
   @Delete(':id')
-  @HttpCode(204)
-  @ApiOperation({ operationId: 'deleteIteration' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiResponse({ status: 204 })
+  @ApiEndpoint({ operationId: 'deleteIteration', status: 204 })
+  @ApiIdempotencyHeader()
   deleteIteration(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Query({ schema: dto.iterationDeleteQuery }) query: z.infer<typeof dto.iterationDeleteQuery>,
     @Headers('idempotency-key') key: string,
   ) {

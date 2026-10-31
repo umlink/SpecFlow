@@ -1016,7 +1016,7 @@
     }
   ],
   "nextAction": "任务9接口声明精简和共享Problem契约已验证；其他Controller可逐模块按同方案迁移。V11-15周报/风险流式、编码助手真实对话、HTTPS/目标环境及容量验收继续单列。",
-  "updatedAt": "2026-10-30T14:21:09.295371Z",
+  "updatedAt": "2026-10-31T00:07:10.239527Z",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1445,11 +1445,11 @@
     "reviewedAt": "2026-10-30T09:54:21.172Z",
     "reviewScope": "Source and document alignment only; no new runtime acceptance",
     "latestIncrement": {
-      "source": "changes/task-controller-simplification.md",
-      "baseCommit": "5159cf9",
+      "source": "changes/controller-declarations-rollout.md",
+      "baseCommit": "b8f8274",
       "workingTreeUncommitted": true,
-      "reviewedAt": "2026-10-30T15:58:46.037687Z",
-      "scope": "Task Controller pilot and shared OpenAPI Problem; real test DB + HTTP service stubs separated; no deployment"
+      "reviewedAt": "2026-10-31T00:07:10.239527Z",
+      "scope": "All Controller rollout with five prior failures repaired in four tests; 56 related MySQL tests passed; full earlier run kept as history, no deployment"
     },
     "latestRegression": "evidence/web-regression-validation.json"
   },
@@ -1870,5 +1870,140 @@
     "serviceAndRuntimeGlobalAuthUnchanged": true,
     "migrationRequired": false,
     "productionPerformanceVerified": false
+  },
+  "controllerDeclarationsRollout": {
+    "status": "implemented_related_regression_verified",
+    "source": "changes/controller-declarations-rollout.md",
+    "evidence": "evidence/controller-declarations-rollout-validation.json",
+    "recheck": "evidence/controller-declarations-rollout-recheck.json",
+    "baseCommit": "b8f8274",
+    "checkedAt": "2026-10-30T23:52:51.362040Z",
+    "scope": {
+      "migratedOperations": 144,
+      "totalRestOperations": 153,
+      "changedControllerFiles": 29,
+      "mcpUnchanged": true
+    },
+    "checks": {
+      "serverUnit": {
+        "files": 17,
+        "passed": 68
+      },
+      "serverHttpE2e": {
+        "files": 5,
+        "passed": 51,
+        "newProtocolTests": 7,
+        "anonymousBearerOperations": 142,
+        "identityAndBusinessStubsInDeclarationSuites": true
+      },
+      "mysqlFull": {
+        "files": 39,
+        "filesPassed": 32,
+        "filesFailed": 4,
+        "filesSkipped": 3,
+        "passed": 313,
+        "failed": 5,
+        "skipped": 4,
+        "total": 322,
+        "durationSeconds": 1332.29,
+        "database": "dedicated krflow_test",
+        "realAuthServicesAndTransactions": true,
+        "externalProviders": "test stubs",
+        "allPassed": false
+      },
+      "mysqlBaselineReproduction": {
+        "commit": "b8f8274",
+        "files": 4,
+        "failed": 5,
+        "skipped": 51,
+        "durationSeconds": 33.08,
+        "sameFiveAssertionSignatures": true,
+        "unhandledErrors": 1,
+        "additionalError": "Targeted baseline run also reported a Prisma Engine is not yet connected rejection after an early failed AI assertion; not claimed as a passing run."
+      },
+      "webUnit": {
+        "files": 39,
+        "passed": 193
+      },
+      "serverLint": true,
+      "serverTypecheck": true,
+      "serverFormat": true,
+      "serverBuild": true,
+      "openapiExport": true,
+      "webLint": true,
+      "webTypecheck": true,
+      "webFormat": true,
+      "webBuild": true,
+      "webApiGenerate": true,
+      "webApiCheck": true,
+      "snapshotsEqual": true,
+      "independentRunsNotSummed": true
+    },
+    "structure": {
+      "before": {
+        "routes": 154,
+        "methodDecorators": 769,
+        "parameterDecorators": 621,
+        "pathDecorators": 297
+      },
+      "after": {
+        "routes": 154,
+        "methodDecorators": 441,
+        "parameterDecorators": 461,
+        "pathDecorators": 137
+      }
+    },
+    "invalidMigratedUuidPath": {
+      "httpStatus": 400,
+      "beforeBusinessCode": 1018,
+      "afterBusinessCode": 1005,
+      "acceptedRangePreserved": true
+    },
+    "migrationRequired": false,
+    "productionPerformanceVerified": false,
+    "oldTestFailuresRemain": false,
+    "baselineFailuresRepair": {
+      "source": "changes/controller-declarations-rollout.md",
+      "evidence": "evidence/controller-regression-repair-validation.json",
+      "checkedAt": "2026-10-31T00:07:10.239527Z",
+      "checks": {
+        "originalFiveTargeted": {
+          "files": 4,
+          "passed": 5,
+          "filteredSkipped": 51,
+          "failed": 0,
+          "unhandledErrors": 0,
+          "durationSeconds": 38.61
+        },
+        "mysqlRelatedCompleteFiles": {
+          "files": 4,
+          "passed": 56,
+          "failed": 0,
+          "skipped": 0,
+          "unhandledErrors": 0,
+          "durationSeconds": 247.7,
+          "database": "dedicated krflow_test",
+          "realAuthServicesTransactions": true,
+          "externalModelProvider": "stub"
+        },
+        "serverUnit": {
+          "files": 17,
+          "passed": 68
+        },
+        "serverHttpE2e": {
+          "files": 5,
+          "passed": 51
+        },
+        "serverLint": true,
+        "serverTypecheck": true,
+        "serverFormat": true,
+        "serverBuild": true,
+        "diffCheck": true,
+        "independentRunsNotSummed": true
+      },
+      "businessSourceChanged": false,
+      "fullIntegrationSuiteRerun": false,
+      "historicalFullRunPreserved": true
+    }
   }
 }

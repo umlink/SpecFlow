@@ -1,15 +1,8 @@
-import {
-  Body,
-  Controller,
-  Headers,
-  HttpCode,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Res,
-  SerializeOptions,
-} from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
+import { projectScopeParams } from '../../common/dto/project-params.dto.js';
+import { Body, Controller, Headers, Param, Post, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
@@ -24,20 +17,13 @@ import { riskAdviceBody, riskAdviceResponse } from './dto/risk-advice.dto.js';
 export class AiRiskAdviceController {
   constructor(private readonly advice: AiRiskAdviceService) {}
   @Post()
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'generateRiskAdvice' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiResponse({ status: 200, standardSchema: riskAdviceResponse })
+  @ApiEndpoint({ operationId: 'generateRiskAdvice', status: 200, response: riskAdviceResponse })
+  @ApiIdempotencyHeader()
   @ApiResponse({ status: 202, standardSchema: riskAdviceResponse })
-  @SerializeOptions({ schema: riskAdviceResponse })
   async generate(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) pid: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId: tid, projectId: pid }: z.infer<typeof projectScopeParams>,
     @Body({ schema: riskAdviceBody }) body: z.infer<typeof riskAdviceBody>,
     @Headers('idempotency-key') key: string,
     @Res({ passthrough: true }) reply: FastifyReply,

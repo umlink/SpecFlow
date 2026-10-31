@@ -1,5 +1,7 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query, SerializeOptions } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { projectScopeParams } from '../../common/dto/project-params.dto.js';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
@@ -11,7 +13,7 @@ import {
   riskQuerySchema,
   riskResponseSchema,
 } from './dto/insights.dto.js';
-const uuid = new ParseUUIDPipe({ version: '7' });
+
 @ApiTags('insights')
 @ApiBearerAuth()
 @ApiErrors()
@@ -19,25 +21,25 @@ const uuid = new ParseUUIDPipe({ version: '7' });
 export class InsightsController {
   constructor(private readonly insights: InsightsService) {}
   @Get('dashboard')
-  @ApiOperation({ operationId: 'getProjectDashboard' })
-  @ApiResponse({ status: 200, standardSchema: dashboardResponseSchema })
-  @SerializeOptions({ schema: dashboardResponseSchema })
+  @ApiEndpoint({
+    operationId: 'getProjectDashboard',
+    status: 200,
+    response: dashboardResponseSchema,
+  })
   dashboard(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', uuid) tid: string,
-    @Param('projectId', uuid) pid: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId: tid, projectId: pid }: z.infer<typeof projectScopeParams>,
     @Query({ schema: dashboardQuerySchema }) query: z.infer<typeof dashboardQuerySchema>,
   ) {
     return this.insights.dashboard(actor, tid, pid, query);
   }
   @Get('risks')
-  @ApiOperation({ operationId: 'listProjectRisks' })
-  @ApiResponse({ status: 200, standardSchema: riskResponseSchema })
-  @SerializeOptions({ schema: riskResponseSchema })
+  @ApiEndpoint({ operationId: 'listProjectRisks', status: 200, response: riskResponseSchema })
   risks(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', uuid) tid: string,
-    @Param('projectId', uuid) pid: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId: tid, projectId: pid }: z.infer<typeof projectScopeParams>,
     @Query({ schema: riskQuerySchema }) query: z.infer<typeof riskQuerySchema>,
   ) {
     return this.insights.risks(actor, tid, pid, query);

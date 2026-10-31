@@ -1,0 +1,218 @@
+{
+  "checkedAt": "2026-10-30T23:52:51.362040Z",
+  "baseCommit": "b8f8274",
+  "scope": "All remaining 144 REST operations; MCP stays native",
+  "checks": {
+    "serverUnit": {
+      "files": 17,
+      "passed": 68
+    },
+    "serverHttpE2e": {
+      "files": 5,
+      "passed": 51,
+      "newProtocolTests": 7,
+      "anonymousBearerOperations": 142,
+      "identityAndBusinessStubsInDeclarationSuites": true
+    },
+    "mysqlFull": {
+      "files": 39,
+      "filesPassed": 32,
+      "filesFailed": 4,
+      "filesSkipped": 3,
+      "passed": 313,
+      "failed": 5,
+      "skipped": 4,
+      "total": 322,
+      "durationSeconds": 1332.29,
+      "database": "dedicated krflow_test",
+      "realAuthServicesAndTransactions": true,
+      "externalProviders": "test stubs",
+      "allPassed": false
+    },
+    "mysqlBaselineReproduction": {
+      "commit": "b8f8274",
+      "files": 4,
+      "failed": 5,
+      "skipped": 51,
+      "durationSeconds": 33.08,
+      "sameFiveAssertionSignatures": true,
+      "unhandledErrors": 1,
+      "additionalError": "Targeted baseline run also reported a Prisma Engine is not yet connected rejection after an early failed AI assertion; not claimed as a passing run."
+    },
+    "webUnit": {
+      "files": 39,
+      "passed": 193
+    },
+    "serverLint": true,
+    "serverTypecheck": true,
+    "serverFormat": true,
+    "serverBuild": true,
+    "openapiExport": true,
+    "webLint": true,
+    "webTypecheck": true,
+    "webFormat": true,
+    "webBuild": true,
+    "webApiGenerate": true,
+    "webApiCheck": true,
+    "snapshotsEqual": true,
+    "independentRunsNotSummed": true
+  },
+  "recheck": {
+    "baseline": "b8f8274",
+    "controllers": 31,
+    "changedControllerFiles": 29,
+    "migratedOperations": 144,
+    "unchangedMethodBodies": 155,
+    "uuidParametersChecked": 260,
+    "uuidValueComparisons": 9360,
+    "before": {
+      "routes": 154,
+      "methodDecorators": 769,
+      "parameterDecorators": 621,
+      "pathDecorators": 297
+    },
+    "after": {
+      "routes": 154,
+      "methodDecorators": 441,
+      "parameterDecorators": 461,
+      "pathDecorators": 137
+    },
+    "contract": {
+      "paths": 122,
+      "operations": 153,
+      "changedParameterOperations": 110,
+      "canonicalIdempotencyHeaders": 41,
+      "equalOutsideDocumentedPathAndHeaderChanges": true,
+      "successErrorSecurityBodiesQueriesDescriptionsPreserved": true,
+      "snapshotsEqual": true
+    },
+    "classAndProtectionDecoratorsPreserved": true,
+    "nonPathParametersPreserved": true,
+    "servicesGuardsTransactionsAndGlobalPipelineUnchanged": true,
+    "mcpUnchanged": true
+  },
+  "baselineComparison": {
+    "assertionSignaturesMatch": true,
+    "cases": [
+      {
+        "name": "test/ai-foundation.integration-spec.ts > AI foundation with real HTTP/MySQL and external-provider stub > keeps frozen prompt/model during edits and rejects late results after explicit disable/restore",
+        "failure": "AssertionError: expected '请先根据需求说明与独立验收标准综合评估覆盖，再提出增量任务建议。\\n需求：…' to contain '综合评估需求覆盖'"
+      },
+      {
+        "name": "test/ai-revocation-regression.integration-spec.ts > cross-module in-flight AI revocation with real HTTP and MySQL > deletes the actual source requirement while breakdown is running and refuses old create/generate/confirm replays",
+        "failure": "AssertionError: expected [ 404, 409 ] to include 502"
+      },
+      {
+        "name": "test/audit-exports.integration-spec.ts > audit and exports real Fastify/MySQL > separates tenant/platform logs, masks legacy metadata and binds stable audit cursors",
+        "failure": "AssertionError: expected 3 to be 1 // Object.is equality"
+      },
+      {
+        "name": "test/audit-exports.integration-spec.ts > audit and exports real Fastify/MySQL > applies 180-day retention in batches and rolls back all shared changes in the test",
+        "failure": "AssertionError: expected [Function] to throw error including 'rollback retention test' but got 'expected 1001 to be 1 // Object.is eq…'"
+      },
+      {
+        "name": "test/insights.integration-spec.ts > insights real Fastify/MySQL > shares heavy-query admission and releases slots after failures",
+        "failure": "AssertionError: expected 200 to be 429 // Object.is equality"
+      }
+    ]
+  },
+  "sharedTestDataReadOnlyCheck": {
+    "remainingPlatformFixtureLogs": 2,
+    "remainingPre1971AuditRows": 2002,
+    "oldDataDeleted": false
+  },
+  "compatibilityChange": {
+    "target": "UUID paths migrated from ParseUUIDPipe",
+    "httpStatus": 400,
+    "beforeBusinessCode": 1018,
+    "afterBusinessCode": 1005,
+    "acceptedUuidRangeUnchanged": true,
+    "existingSchemaAndIntegerPathValidationUnchanged": true
+  },
+  "commands": {
+    "runner": "node /Users/krlin/Library/pnpm/.tools/pnpm/10.33.4/node_modules/pnpm/bin/pnpm.cjs",
+    "server": [
+      "lint",
+      "typecheck",
+      "format:check",
+      "build",
+      "node dist/openapi-export.js",
+      "test",
+      "test:e2e",
+      "test:integration"
+    ],
+    "web": [
+      "api:generate",
+      "api:check",
+      "lint",
+      "typecheck",
+      "format:check",
+      "build",
+      "test"
+    ],
+    "recheck": "node .project-flow/evidence/controller-declarations-rollout-recheck.mjs",
+    "baselineTargeted": "exec vitest run --config vitest.config.integration.ts test/audit-exports.integration-spec.ts test/ai-foundation.integration-spec.ts test/ai-revocation-regression.integration-spec.ts test/insights.integration-spec.ts -t 'separates tenant/platform logs|applies 180-day retention|keeps frozen prompt/model|deletes the actual source requirement|shares heavy-query admission'"
+  },
+  "boundaries": [
+    "Full MySQL run did not pass; five assertion failures match the original committed baseline",
+    "Existing failing tests and shared stale audit data were preserved",
+    "Declaration HTTP tests use the real pipeline with stub identity/business results; MySQL suites use real auth/services/transactions with external-provider stubs",
+    "No browser visual run: no UI changes",
+    "Native host, search performance and capacity tests remain opt-in and were skipped",
+    "No new dependency, migration, cloud call, commit, push or deployment",
+    "No claim of production latency, capacity or external-cloud acceptance"
+  ],
+  "hashes": {
+    ".project-flow/api-contracts.md": "173035b9562266b29beb6853fbca73c9305ad9858bc1f20860e76df75b9a3bf4",
+    ".project-flow/changes/controller-declarations-rollout.md": "0de0a582ddfb42f94fdfdfd337204196a3d0f57a231dc094adea1ad496f6bd2f",
+    ".project-flow/changes/delivery-status-sync.md": "49b9105f8979a983c5c92e8938ccb96a1723459f231fbe1c5f911811ab6452e9",
+    ".project-flow/evidence/controller-declarations-rollout-recheck.json": "b6b8e101f0bfd180c93452b305cbab773a75d91c31ff25ddcb25be892257a776",
+    ".project-flow/evidence/controller-declarations-rollout-recheck.mjs": "f31511eaa5f4237987e3e24e7091864d4af966f55742889fd7bc50945e17d04f",
+    ".project-flow/progress.json": "76c37dba518618e159d8dc0d15b4c0d068ff2d9d587173bf51ef33e034c233d6",
+    "server/docs/development.md": "5ddae71a9fd64df52bc1a767c9667a4a00fdfb77b84cf1a6e816a077a9527a6c",
+    "server/openapi.json": "2655f33604bda2e104227ec7ea929451c41ac524f8ee98491f6ee9a6c79d7bc4",
+    "server/src/common/decorators/api-endpoint.ts": "f41ee2b9281e25e1643dc52c457e267d3693940099c24b94ee477b184c05b08c",
+    "server/src/common/dto/project-params.dto.ts": "3535abb958fb3c607588ef1084c8febaf0198c06db263df83f912d7f54e332af",
+    "server/src/common/dto/project-params.spec.ts": "d2fc0c6a3c735474752f52cacf2acebf6ebf39635bc789363edf0e244e71c602",
+    "server/src/modules/ai/ai-breakdown.controller.ts": "d498e1ffefeee2dd8e55287e59e79a91a0f10e9f20c5eae144921eadd85905ed",
+    "server/src/modules/ai/ai-risk-advice.controller.ts": "583cf94ba1fca342afa8df1aa9ba6371aba7218e8818e12cc6c414deb03d7ae6",
+    "server/src/modules/ai/ai-weekly-reports.controller.ts": "d3dbacae34563b12927d151aca73b77b44fa56663754d20eee94d0e785d62ff9",
+    "server/src/modules/ai/ai.controller.ts": "d363a088a1dcd8ab9a35a854bb521716aca35482759dfe789f44e4c0e319616a",
+    "server/src/modules/ai/requirement-analysis.controller.ts": "32286d450095aca58677ffa2c3507c1c6ef50dcf931dab10db834e0447af3e7f",
+    "server/src/modules/attachments/attachments.controller.ts": "cca6b28686dc1265803578d0ab321fdb7fb9cb74c9804683be07d5cfda2e5967",
+    "server/src/modules/audit/audit.controller.ts": "d271e2966ebc81d7ecd3fd53003d9387a54a11b149db24f93793c77fca0597aa",
+    "server/src/modules/comments/comments.controller.ts": "18e557abe5075006fda88eeb21e830c87e5296043944707aef39188f986731c7",
+    "server/src/modules/developer-access/developer-tokens.controller.ts": "6210e4866303a12cfe82ec4b5d11c67ddfcf41d71d98cc33d9e771d2778170aa",
+    "server/src/modules/exports/exports.controller.ts": "6264e7b3a2fcc73b62a655976942ebf7f74042cb631a474007456a2ef6f4bc74",
+    "server/src/modules/health/health.controller.ts": "2eb38b07b33ecc8c5edba524e2f0cd6e2e04834f436920267b780c9223271c7a",
+    "server/src/modules/identity/auth.controller.ts": "4a89d878dee36623981b1f4aaacd1db9c5821deadb111b35d86d682e73100fa7",
+    "server/src/modules/identity/me.controller.ts": "f4ed2bf26a22dea25065db066efd255507b1c84dd11fe379d872fcfaa7c579d4",
+    "server/src/modules/insights/insights.controller.ts": "d27c56351542d235e1c9e003651fd155af8868460961cd31b4e4ffe140ba0c21",
+    "server/src/modules/insights/workbench-search.controller.ts": "07727804044753d4bd9412c34eb4c22cb75441b2ec590c525cfdbae5f855dd95",
+    "server/src/modules/iterations/iteration-execution.controller.ts": "63e6683da97441128af365878cd4b3c20ca775e5537c0ca8402a227a82570d4a",
+    "server/src/modules/iterations/iterations.controller.ts": "65fffb48374be7163213f77e232a304548997f5c13b81b73dc92a9500e786000",
+    "server/src/modules/notifications/notifications.controller.ts": "1d7611e64a8a9796d2bd42d59d745f415c378665b5b0bd5c642d3c6d7f00d2a8",
+    "server/src/modules/projects/projects.controller.ts": "6615296c824f0934f40f24641e37b459bd0b79a38b3f0de2abff95c29471518c",
+    "server/src/modules/recovery/recovery.controller.ts": "1d91de553989b77ca0cde5158e8ab449f88ece69234cdd72aa2e35949903e0a8",
+    "server/src/modules/reports/reports.controller.ts": "ff170e9c99dfdc299ac025c65be6e71f1eb832f49172ddd496e04df4650ee942",
+    "server/src/modules/requirements/requirement-preview.controller.ts": "540008a496527e397a82a3bf7d8ec7252ff6ce4a9161a3d36b18e9c4aacfe4f1",
+    "server/src/modules/requirements/requirement-resources.controller.ts": "a4c6ab023ed9093f9a3db806436ee9cbe3297f81a36d04c12c8bd2fb570f8ff5",
+    "server/src/modules/requirements/requirements.controller.ts": "2274190c192b9f33d8ece9a88791eb1296ad28105ed4335ef03259b3317a707b",
+    "server/src/modules/timesheets/timesheets.controller.ts": "5f74788c4c3718aadd1d5c3ae219dee31069e7a6651c81875e066e417a6afe6e",
+    "server/src/modules/work-items/work-item-commands.controller.ts": "9b00f5d7ae4436194eec0b8168677ad8fa79ad9f36de1ecd9213cca98246746e",
+    "server/src/modules/workspace/platform-tenants.controller.ts": "cb24fc63d24d07d936ca3b9b6e3074a4c2a34375065326e7fbb1f7645baf1932",
+    "server/src/modules/workspace/workspace-global.controller.ts": "fcf715360edbeff779362064d861476f1a29cdc278c97f0021a8244f395d78f0",
+    "server/src/modules/workspace/workspace.controller.ts": "dba24e93445aae2d8493433080c2c301ef2480f64a92e936881659f838b74701",
+    "server/test/controller-declarations.e2e-spec.ts": "01ba44c323cf4300e13c53c73cbfcf8eda78d7fc0ba4e455e410d8303fd126ee",
+    "web/openapi.json": "2655f33604bda2e104227ec7ea929451c41ac524f8ee98491f6ee9a6c79d7bc4",
+    "web/src/lib/api/schema.d.ts": "a0a9e99cc5aab49290dd5930ffa79701e73490abadc44421e6ce940f126900e2"
+  },
+  "runLogSha256": {
+    "mysqlFull": "7ca2711d5f1d8986001df3cc980171bc3f412e144dfaee233c2823d1d3e4a0fb",
+    "mysqlBaselineTargeted": "2265b90a7b617368a2b2d4bffb1c71b1156ba15744b9fa94e1dd9663a1a8e599",
+    "serverUnit": "0b545599939831640d8c4557dc142f08cceeb025e02d32c868ae421f3d93b5f4",
+    "serverHttpE2e": "92b1cb009c8f3e39e782bb300a55f7d4c3309909917b981c2aa28c75123b9efa",
+    "webUnit": "436da1ba3f7f382e4d29bd50d9e8f71d4b0b928df929ad349df8db4d518d91f8",
+    "webBuild": "d11e24e7f172157fa5c937739d5e3fe055d3d4994de8c9c08371ac3c1ab2c964"
+  }
+}

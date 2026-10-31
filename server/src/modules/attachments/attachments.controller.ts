@@ -1,26 +1,18 @@
+import { ApiEndpoint, ApiRawEndpoint } from '../../common/decorators/api-endpoint.js';
+import { projectScopeParams, projectItemParams } from '../../common/dto/project-params.dto.js';
 import {
   Controller,
   Delete,
   Get,
   Header,
-  HttpCode,
   Param,
-  ParseUUIDPipe,
   Post,
   Query,
   Req,
   Res,
-  SerializeOptions,
   StreamableFile,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiBody,
-  ApiConsumes,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
@@ -52,7 +44,7 @@ export class AttachmentsController {
 
   @Post('attachments')
   @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({ operationId: 'uploadAttachment' })
+  @ApiEndpoint({ operationId: 'uploadAttachment', status: 201, response: attachmentSchema })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -62,12 +54,10 @@ export class AttachmentsController {
       properties: { file: { type: 'string', format: 'binary' } },
     },
   })
-  @ApiResponse({ status: 201, standardSchema: attachmentSchema })
-  @SerializeOptions({ schema: attachmentSchema })
   async upload(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
     @Req() request: FastifyRequest,
   ) {
     if (!request.isMultipart()) throw new BusinessError(400, 'INVALID_MULTIPART');
@@ -87,13 +77,11 @@ export class AttachmentsController {
 
   @Get('attachments')
   @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({ operationId: 'listAttachments' })
-  @ApiResponse({ status: 200, standardSchema: attachmentListSchema })
-  @SerializeOptions({ schema: attachmentListSchema })
+  @ApiEndpoint({ operationId: 'listAttachments', status: 200, response: attachmentListSchema })
   list(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
     @Query({ schema: attachmentListQuerySchema }) query: z.infer<typeof attachmentListQuerySchema>,
   ) {
     return this.attachments.list(actor, tenantId, projectId, query);
@@ -101,17 +89,18 @@ export class AttachmentsController {
 
   @Get('attachments/:id/content')
   @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({ operationId: 'getAttachmentContent' })
-  @ApiResponse({
+  @ApiRawEndpoint({
+    operationId: 'getAttachmentContent',
     status: 200,
-    description: 'Authorized content stream; never redirects to storage.',
-    content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    response: {
+      description: 'Authorized content stream; never redirects to storage.',
+      content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    },
   })
   async content(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
@@ -133,28 +122,22 @@ export class AttachmentsController {
 
   @Delete('attachments/:id')
   @Header('Cache-Control', 'private, no-store')
-  @HttpCode(204)
-  @ApiOperation({ operationId: 'deleteAttachment' })
-  @ApiResponse({ status: 204 })
+  @ApiEndpoint({ operationId: 'deleteAttachment', status: 204 })
   delete(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
   ) {
     return this.attachments.delete(actor, tenantId, projectId, id);
   }
 
   @Delete('attachment-references/:id')
   @Header('Cache-Control', 'private, no-store')
-  @HttpCode(204)
-  @ApiOperation({ operationId: 'unlinkAttachmentReference' })
-  @ApiResponse({ status: 204 })
+  @ApiEndpoint({ operationId: 'unlinkAttachmentReference', status: 204 })
   unlink(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Query({ schema: attachmentVersionSchema }) query: z.infer<typeof attachmentVersionSchema>,
   ) {
     return this.attachments.unlink(actor, tenantId, projectId, id, query.version);

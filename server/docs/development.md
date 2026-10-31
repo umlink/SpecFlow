@@ -57,7 +57,9 @@ prisma/
 - 外部 AI/七牛返回 401/403 是上游调用失败或配置问题，不直接转为用户会话失效；转成明确业务/上游错误。未知错误对外不暴露堆栈、SQL、密钥或文件路径。
 - 原生 Fastify request/reply 只在适配边界使用；普通 Controller 返回对象，流式下载按已锁版本能力使用 StreamableFile/正确流响应，不让通用 JSON 包装破坏流。
 
-任务模块9个接口已试点薄组合声明：`ApiEndpoint`统一operationId、实际HTTP状态、ApiResponse与SerializeOptions，200/201必须提供schema，204不配置输出schema；不用于SSE、文件或原生reply，不负责权限/事务/幂等。`ApiIdempotencyHeader`仅复用小写头的契约声明，真实幂等继续在Service事务中执行。路径使用原生`Param({ schema })`和projectScopeParams/projectItemParams；任务路径非法UUID统一FIELD_VALIDATION(1005)，其他未迁移入口保持原校验器。详见[改造记录](../../.project-flow/changes/task-controller-simplification.md)。
+全部REST入口已推广薄组合声明：普通JSON/204用`ApiEndpoint`统一operationId、实际HTTP状态、ApiResponse与SerializeOptions，200/201必须提供schema，204不配置输出schema。顶层数组响应如`/me/tenants`须用`serialize`显式保留逐项schema；动态202仍由handler设置并额外声明ApiResponse。SSE、Excel、附件、HTML用`ApiRawEndpoint`只组合操作/状态/文档，不配置JSON序列化；保持原Header、Public、CookieWrite、RawResponse及Req/Res适配。MCP的原生PAT入口不套用JSON声明。这些帮助函数不负责权限、事务或幂等。
+
+`ApiIdempotencyHeader`仅复用小写头的契约声明，真实幂等继续在Service事务中执行。多个路径参数优先原生`Param({ schema })`和共享作用域schema，保留不同入口原UUID版本、大小写与Nil/Max范围；不能把旧通用UUID入口统一收紧为v7。原feature/key/schema约束复用，迭代关闭序号保留ParseIntPipe。新迁移的非法UUID统一FIELD_VALIDATION(1005)，HTTP仍400。详见[全量改造](../../.project-flow/changes/controller-declarations-rollout.md)及[试点历史](../../.project-flow/changes/task-controller-simplification.md)。
 
 公共错误定义仍只有problemSchema；OpenAPI通过Standard Schema转换钩子将其导出为Problem组件及$ref，保留各接口原有错误状态、media type和响应头。不要手写另一份错误schema，也不从Swagger元数据反向驱动运行时授权/序列化。类级认证/标签/错误声明暂不全站替换。
 

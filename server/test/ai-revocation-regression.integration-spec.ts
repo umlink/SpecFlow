@@ -14,6 +14,7 @@ import { AiProvider } from '../src/infrastructure/ai/ai-provider.js';
 import type { ProviderResult } from '../src/infrastructure/ai/ai-provider.js';
 import { AiRuntime } from '../src/infrastructure/ai/ai-runtime.js';
 import { requirementResponse } from '../src/modules/requirements/dto/requirements.dto.js';
+import { breakdownOutput } from '../src/modules/ai/dto/breakdown.dto.js';
 import { reportListResponse, reportRequestSchema } from '../src/modules/reports/dto/reports.dto.js';
 import { tenantSchema } from '../src/modules/workspace/dto/workspace.dto.js';
 import { newId } from '../src/common/utils/id.js';
@@ -337,7 +338,20 @@ describe('cross-module in-flight AI revocation with real HTTP and MySQL', () => 
         estimateHours: '1.00',
       },
     ];
-    const pause = provider.pause(JSON.stringify({ drafts }));
+    const output = breakdownOutput.parse({
+      assessment: [
+        {
+          requirement: 'Implement the source requirement',
+          coverage: 'uncovered',
+          taskIds: [],
+          sourceIds: ['brief'],
+          explanation: 'No existing tasks cover this requirement.',
+        },
+      ],
+      questions: [],
+      drafts: drafts.map((draft) => ({ ...draft, sourceIds: ['brief'] })),
+    });
+    const pause = provider.pause(JSON.stringify(output));
     const pending = api(
       f.member,
       'POST',

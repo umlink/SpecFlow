@@ -1,6 +1,7 @@
+import { ApiRawEndpoint } from '../../common/decorators/api-endpoint.js';
 import { Body, Controller, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiBody, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -21,7 +22,11 @@ export class RequirementPreviewController {
   ) {}
   @Public()
   @Post('render')
-  @ApiOperation({ operationId: 'renderRequirementPrototype' })
+  @ApiRawEndpoint({
+    operationId: 'renderRequirementPrototype',
+    status: 200,
+    response: { content: { 'text/html': { schema: { type: 'string' } } } },
+  })
   @ApiConsumes('application/x-www-form-urlencoded')
   @ApiBody({
     schema: {
@@ -31,7 +36,6 @@ export class RequirementPreviewController {
       properties: { ticket: { type: 'string', minLength: 43, maxLength: 43 } },
     },
   })
-  @ApiResponse({ status: 200, content: { 'text/html': { schema: { type: 'string' } } } })
   async render(
     @Body({ schema: ticketBody }) body: z.infer<typeof ticketBody>,
     @Req() request: FastifyRequest,

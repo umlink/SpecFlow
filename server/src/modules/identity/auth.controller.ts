@@ -1,3 +1,4 @@
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
 import {
   REFRESH_COOKIE_NAME,
   REFRESH_TOKEN_TTL_SECONDS,
@@ -6,18 +7,8 @@ import {
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { CookieWrite } from './cookie-write.decorator.js';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
-import {
-  Body,
-  Controller,
-  Get,
-  Post,
-  Req,
-  Res,
-  HttpCode,
-  SerializeOptions,
-  Header,
-} from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags, ApiBearerAuth, ApiCookieAuth } from '@nestjs/swagger';
+import { Body, Controller, Get, Post, Req, Res, Header } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiCookieAuth } from '@nestjs/swagger';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service.js';
@@ -59,9 +50,7 @@ export class AuthController {
   @Public()
   @Get('csrf')
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ operationId: 'getCsrfToken' })
-  @ApiResponse({ status: 200, standardSchema: csrfResponseSchema })
-  @SerializeOptions({ schema: csrfResponseSchema })
+  @ApiEndpoint({ operationId: 'getCsrfToken', status: 200, response: csrfResponseSchema })
   csrf(@Res({ passthrough: true }) reply: FastifyReply) {
     if (!this.config.get('CSRF_SECRET', { infer: true }))
       throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
@@ -70,20 +59,15 @@ export class AuthController {
   @Public()
   @CookieWrite({ rateLimit: { max: 10, timeWindow: 60000 } })
   @Post('register')
-  @ApiOperation({ operationId: 'registerAccount' })
-  @ApiResponse({ status: 201, standardSchema: userSummarySchema })
-  @SerializeOptions({ schema: userSummarySchema })
+  @ApiEndpoint({ operationId: 'registerAccount', status: 201, response: userSummarySchema })
   register(@Body({ schema: registrationSchema }) body: Registration) {
     return this.auth.register(body);
   }
   @Public()
   @CookieWrite({ rateLimit: { max: 60, timeWindow: 60000 } })
   @Post('login')
-  @HttpCode(200)
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ operationId: 'loginAccount' })
-  @ApiResponse({ status: 200, standardSchema: authResponseSchema })
-  @SerializeOptions({ schema: authResponseSchema })
+  @ApiEndpoint({ operationId: 'loginAccount', status: 200, response: authResponseSchema })
   async login(
     @Body({ schema: loginSchema }) body: Login,
     @Req() request: FastifyRequest,
@@ -96,12 +80,9 @@ export class AuthController {
   @Public()
   @CookieWrite()
   @Post('refresh')
-  @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @ApiCookieAuth('refreshCookie')
-  @ApiOperation({ operationId: 'refreshSession' })
-  @ApiResponse({ status: 200, standardSchema: authResponseSchema })
-  @SerializeOptions({ schema: authResponseSchema })
+  @ApiEndpoint({ operationId: 'refreshSession', status: 200, response: authResponseSchema })
   async refresh(
     @Body({ schema: refreshSchema }) body: z.infer<typeof refreshSchema>,
     @Req() request: FastifyRequest,
@@ -117,14 +98,14 @@ export class AuthController {
   @Public()
   @CookieWrite()
   @Post('logout')
-  @HttpCode(204)
-  @ApiOperation({
+  @ApiEndpoint({
     operationId: 'logoutSession',
     security: [{}, { refreshCookie: [] }],
     description:
       'Revokes and clears the HttpOnly refresh cookie when present; an absent refresh cookie is safe. Origin/CSRF remain required.',
+    status: 204,
+    responseDescription: 'Current session family revoked.',
   })
-  @ApiResponse({ status: 204, description: 'Current session family revoked.' })
   async logout(
     @Body({ schema: emptyBodySchema }) _body: z.infer<typeof emptyBodySchema>,
     @Req() request: FastifyRequest,
@@ -135,12 +116,9 @@ export class AuthController {
   }
   @CookieWrite({ rateLimit: { max: 10, timeWindow: 60000 } })
   @Post('change-password')
-  @HttpCode(200)
   @ApiBearerAuth()
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ operationId: 'changePassword' })
-  @ApiResponse({ status: 200, standardSchema: authResponseSchema })
-  @SerializeOptions({ schema: authResponseSchema })
+  @ApiEndpoint({ operationId: 'changePassword', status: 200, response: authResponseSchema })
   async changePassword(
     @CurrentActor() actor: Actor,
     @Body({ schema: changePasswordSchema }) body: z.infer<typeof changePasswordSchema>,

@@ -1,17 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Headers,
-  HttpCode,
-  Param,
-  ParseUUIDPipe,
-  ParseIntPipe,
-  Post,
-  Query,
-  SerializeOptions,
-} from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
+import { projectItemParams, uuidV7PathSchema } from '../../common/dto/project-params.dto.js';
+import { Body, Controller, Get, Headers, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
@@ -26,112 +17,77 @@ import * as dto from './dto/iteration-execution.dto.js';
 export class IterationExecutionController {
   constructor(private readonly executions: IterationExecutionService) {}
   @Post('start')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'startIteration' })
-  @ApiResponse({ status: 200, standardSchema: iterationResponseSchema })
-  @SerializeOptions({ schema: iterationResponseSchema })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'startIteration', status: 200, response: iterationResponseSchema })
   start(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Body({ schema: dto.executionCommand }) body: z.infer<typeof dto.executionCommand>,
     @Headers('idempotency-key') key: string,
   ) {
     return this.executions.start(actor, tenantId, projectId, id, 'start', body, key);
   }
   @Post('reopen')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'reopenIteration' })
-  @ApiResponse({ status: 200, standardSchema: iterationResponseSchema })
-  @SerializeOptions({ schema: iterationResponseSchema })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'reopenIteration', status: 200, response: iterationResponseSchema })
   reopen(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Body({ schema: dto.executionCommand }) body: z.infer<typeof dto.executionCommand>,
     @Headers('idempotency-key') key: string,
   ) {
     return this.executions.start(actor, tenantId, projectId, id, 'reopen', body, key);
   }
   @Post('close')
-  @HttpCode(200)
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiOperation({ operationId: 'closeIteration' })
-  @ApiResponse({ status: 200, standardSchema: dto.closeResponse })
-  @SerializeOptions({ schema: dto.closeResponse })
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({ operationId: 'closeIteration', status: 200, response: dto.closeResponse })
   close(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Body({ schema: dto.closeCommand }) body: z.infer<typeof dto.closeCommand>,
     @Headers('idempotency-key') key: string,
   ) {
     return this.executions.close(actor, tenantId, projectId, id, body, key);
   }
   @Get('close-preview')
-  @ApiOperation({ operationId: 'previewIteration' })
-  @ApiResponse({ status: 200, standardSchema: dto.closePreview })
-  @SerializeOptions({ schema: dto.closePreview })
+  @ApiEndpoint({ operationId: 'previewIteration', status: 200, response: dto.closePreview })
   preview(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
   ) {
     return this.executions.preview(actor, tenantId, projectId, id);
   }
   @Get('closes')
-  @ApiOperation({ operationId: 'closesIteration' })
-  @ApiResponse({ status: 200, standardSchema: dto.closeListResponse })
-  @SerializeOptions({ schema: dto.closeListResponse })
+  @ApiEndpoint({ operationId: 'closesIteration', status: 200, response: dto.closeListResponse })
   closes(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Query({ schema: dto.closeListQuery }) query: z.infer<typeof dto.closeListQuery>,
   ) {
     return this.executions.closes(actor, tenantId, projectId, id, query);
   }
   @Get('closes/:seq')
-  @ApiOperation({ operationId: 'closeDetailIteration' })
-  @ApiResponse({ status: 200, standardSchema: dto.closeDetail })
-  @SerializeOptions({ schema: dto.closeDetail })
+  @ApiEndpoint({ operationId: 'closeDetailIteration', status: 200, response: dto.closeDetail })
   closeDetail(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tenantId: string,
+    @Param('projectId', { schema: uuidV7PathSchema }) projectId: string,
+    @Param('id', { schema: uuidV7PathSchema }) id: string,
     @Param('seq', new ParseIntPipe()) seq: number,
   ) {
     return this.executions.closeDetail(actor, tenantId, projectId, id, seq);
   }
   @Get('burndown')
-  @ApiOperation({ operationId: 'burndownIteration' })
-  @ApiResponse({ status: 200, standardSchema: dto.burndownResponse })
-  @SerializeOptions({ schema: dto.burndownResponse })
+  @ApiEndpoint({ operationId: 'burndownIteration', status: 200, response: dto.burndownResponse })
   burndown(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tenantId: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) projectId: string,
-    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
     @Query({ schema: dto.burndownQuery }) query: z.infer<typeof dto.burndownQuery>,
   ) {
     return this.executions.burndown(actor, tenantId, projectId, id, query);

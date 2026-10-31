@@ -6,7 +6,7 @@
 
 ## 1. 通用数据与失败语义
 
-任务Controller的9个接口已统一响应声明；operationId、路径、HTTP成功状态、成功对象和业务规则不变。任务路径参数的文档明确UUID v7，非法UUID仍HTTP400、业务码统一FIELD_VALIDATION(1005)，替代原ParseUUIDPipe的HTTP_ERROR(1018)。5个任务幂等操作只保留一个小写idempotency-key文档参数（HTTP头仍大小写不敏感），范围与现有1～64位可见非空白ASCII一致。公共错误输出通过同一problemSchema导出components.schemas.Problem及$ref，实际错误外壳/状态/Retry-After不变。当前仍122 paths/153 operations，具体边界及验证见[改造记录](changes/task-controller-simplification.md)。
+全部153个REST接口已沿任务试点统一响应声明（本轮推广144个）；operationId、路径、成功状态/对象、额外202、Cookie/CSRF与业务规则不变。普通JSON/204采用ApiEndpoint；SSE、Excel、附件、HTML用不启用JSON序列化的ApiRawEndpoint；MCP保留原生入口。路径使用原生Param schema，保留各入口原UUID版本及大小写/Nil/Max范围、已有feature/key约束和ParseIntPipe序号语义，不一律收紧为v7。由ParseUUIDPipe迁移的非法UUID仍HTTP400、业务码统一FIELD_VALIDATION(1005)，替代HTTP_ERROR(1018)并提供字段错误；原schema入口错误码不变。41个幂等操作只保留一个小写idempotency-key文档参数（HTTP头仍大小写不敏感），范围与现有1～64位可见非空白ASCII一致。公共错误仍通过同一problemSchema导出Problem组件，实际错误外壳/状态/Retry-After不变。当前122 paths/153 operations，特殊协议、兼容边界及逐操作比较见[全量改造](changes/controller-declarations-rollout.md)，原[试点记录](changes/task-controller-simplification.md)保留。
 
 同轮按用户要求增加 `POST P/requirements/{requirementId}/breakdown-requests/stream`、`GET .../breakdown-requests/by-key/{key}` 和 `POST .../breakdown-requests/{requestId}/cancel`。流式事件与分析相同，preview载荷为结构化只读progress（覆盖说明、问题、草稿标题/描述）；最终completed复用原Breakdown响应。原普通生成/确认接口不变。按键读取与取消绑定本人、组织、项目及源需求；成功临时结果只回查状态，不持久化或重建草稿。未完成/失效/取消的预览不能提交创建任务。
 

@@ -1,16 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Headers,
-  HttpCode,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Res,
-  SerializeOptions,
-} from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
+import { projectScopeParams, uuidV7PathSchema } from '../../common/dto/project-params.dto.js';
+import { Body, Controller, Get, Headers, Param, Post, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
@@ -22,6 +14,10 @@ import {
   reportRequestSchema,
 } from '../reports/dto/reports.dto.js';
 import { AiWeeklyReportsService } from './ai-weekly-reports.service.js';
+const requestKeyParams = projectScopeParams.extend({
+  key: z.string().regex(/^[\x21-\x7e]{1,64}$/),
+});
+const requestParams = projectScopeParams.extend({ requestId: uuidV7PathSchema });
 @ApiTags('ai-weekly-reports')
 @ApiBearerAuth()
 @ApiErrors()
@@ -29,20 +25,17 @@ import { AiWeeklyReportsService } from './ai-weekly-reports.service.js';
 export class AiWeeklyReportsController {
   constructor(private readonly reports: AiWeeklyReportsService) {}
   @Post()
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'generateWeeklyReport' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
+  @ApiEndpoint({
+    operationId: 'generateWeeklyReport',
+    status: 200,
+    response: reportGenerateResponse,
   })
-  @ApiResponse({ status: 200, standardSchema: reportGenerateResponse })
+  @ApiIdempotencyHeader()
   @ApiResponse({ status: 202, standardSchema: reportRequestSchema })
-  @SerializeOptions({ schema: reportGenerateResponse })
   async generate(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) pid: string,
+    @Param({ schema: projectScopeParams })
+    { tenantId: tid, projectId: pid }: z.infer<typeof projectScopeParams>,
     @Body({ schema: reportGenerateBody }) body: z.infer<typeof reportGenerateBody>,
     @Headers('idempotency-key') key: string,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -52,26 +45,28 @@ export class AiWeeklyReportsController {
     return result;
   }
   @Get('by-key/:key')
-  @ApiOperation({ operationId: 'getWeeklyReportRequestByKey' })
-  @ApiResponse({ status: 200, standardSchema: reportRequestSchema })
-  @SerializeOptions({ schema: reportRequestSchema })
+  @ApiEndpoint({
+    operationId: 'getWeeklyReportRequestByKey',
+    status: 200,
+    response: reportRequestSchema,
+  })
   byKey(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) pid: string,
-    @Param('key', { schema: z.string().regex(/^[\x21-\x7e]{1,64}$/) }) key: string,
+    @Param({ schema: requestKeyParams })
+    { tenantId: tid, projectId: pid, key }: z.infer<typeof requestKeyParams>,
   ) {
     return this.reports.request(actor, tid, pid, { key });
   }
   @Get(':requestId')
-  @ApiOperation({ operationId: 'getWeeklyReportRequest' })
-  @ApiResponse({ status: 200, standardSchema: reportRequestSchema })
-  @SerializeOptions({ schema: reportRequestSchema })
+  @ApiEndpoint({
+    operationId: 'getWeeklyReportRequest',
+    status: 200,
+    response: reportRequestSchema,
+  })
   byId(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) pid: string,
-    @Param('requestId', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requestParams })
+    { tenantId: tid, projectId: pid, requestId: id }: z.infer<typeof requestParams>,
   ) {
     return this.reports.request(actor, tid, pid, { id });
   }

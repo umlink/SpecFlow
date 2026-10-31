@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Post, SerializeOptions, HttpCode } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { Body, Controller, Get, Post } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
@@ -15,19 +16,18 @@ import * as dto from './dto/workspace.dto.js';
 export class WorkspaceGlobalController {
   constructor(private readonly service: WorkspaceService) {}
   @Get('me/tenants')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'listMyTenants' })
-  @ApiResponse({ status: 200, standardSchema: z.array(tenantSummarySchema) })
   // Nest serializes top-level arrays item by item; OpenAPI still describes the array.
-  @SerializeOptions({ schema: tenantSummarySchema })
+  @ApiEndpoint({
+    operationId: 'listMyTenants',
+    status: 200,
+    response: z.array(tenantSummarySchema),
+    serialize: tenantSummarySchema,
+  })
   listMyTenants(@CurrentActor() actor: Actor) {
     return this.service.myTenants(actor);
   }
   @Post('auth/switch-tenant')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'switchTenant' })
-  @ApiResponse({ status: 200, standardSchema: dto.accessTokenSchema })
-  @SerializeOptions({ schema: dto.accessTokenSchema })
+  @ApiEndpoint({ operationId: 'switchTenant', status: 200, response: dto.accessTokenSchema })
   switchTenant(
     @CurrentActor() actor: Actor,
     @Body({ schema: dto.switchTenantSchema }) body: z.infer<typeof dto.switchTenantSchema>,
@@ -36,20 +36,19 @@ export class WorkspaceGlobalController {
   }
   @Public()
   @Post('invitations/inspect')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'inspectInvitation', security: [] })
-  @ApiResponse({ status: 200, standardSchema: dto.invitationInspectSchema })
-  @SerializeOptions({ schema: dto.invitationInspectSchema })
+  @ApiEndpoint({
+    operationId: 'inspectInvitation',
+    security: [],
+    status: 200,
+    response: dto.invitationInspectSchema,
+  })
   inspectInvitation(
     @Body({ schema: dto.tokenBodySchema }) body: z.infer<typeof dto.tokenBodySchema>,
   ) {
     return this.service.inspect(body.token);
   }
   @Post('invitations/accept')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'acceptInvitation' })
-  @ApiResponse({ status: 200, standardSchema: dto.memberSchema })
-  @SerializeOptions({ schema: dto.memberSchema })
+  @ApiEndpoint({ operationId: 'acceptInvitation', status: 200, response: dto.memberSchema })
   acceptInvitation(
     @CurrentActor() actor: Actor,
     @Body({ schema: dto.tokenBodySchema }) body: z.infer<typeof dto.tokenBodySchema>,

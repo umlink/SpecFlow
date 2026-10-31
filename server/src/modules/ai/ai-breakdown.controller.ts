@@ -1,17 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Header,
-  Headers,
-  HttpCode,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Res,
-  SerializeOptions,
-} from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiEndpoint, ApiRawEndpoint } from '../../common/decorators/api-endpoint.js';
+import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
+import { requirementScopeParams, uuidV7PathSchema } from '../../common/dto/project-params.dto.js';
+import { Body, Controller, Get, Header, Headers, Param, Post, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
 import type { SchemaObject } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -27,6 +18,10 @@ import {
   breakdownRequestStatus,
   breakdownStreamEvent,
 } from './dto/breakdown.dto.js';
+const requestKeyParams = requirementScopeParams.extend({
+  key: z.string().regex(/^[\x21-\x7e]{1,64}$/),
+});
+const requestParams = requirementScopeParams.extend({ requestId: uuidV7PathSchema });
 @ApiTags('ai-breakdown')
 @ApiBearerAuth()
 @ApiErrors()
@@ -34,21 +29,17 @@ import {
 export class AiBreakdownController {
   constructor(private readonly breakdown: AiBreakdownService) {}
   @Post('breakdown-requests')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'generateRequirementBreakdown' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
+  @ApiEndpoint({
+    operationId: 'generateRequirementBreakdown',
+    status: 200,
+    response: breakdownResponse,
   })
-  @ApiResponse({ status: 200, standardSchema: breakdownResponse })
+  @ApiIdempotencyHeader()
   @ApiResponse({ status: 202, standardSchema: breakdownResponse })
-  @SerializeOptions({ schema: breakdownResponse })
   async generate(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) pid: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requirementScopeParams })
+    { tenantId: tid, projectId: pid, requirementId: id }: z.infer<typeof requirementScopeParams>,
     @Body({ schema: breakdownBody }) body: z.infer<typeof breakdownBody>,
     @Headers('idempotency-key') key: string,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -58,30 +49,26 @@ export class AiBreakdownController {
     return result;
   }
   @Post('breakdown-requests/stream')
-  @HttpCode(200)
   @Header('Cache-Control', 'private, no-store, no-transform')
   @Header('X-Accel-Buffering', 'no')
-  @ApiOperation({ operationId: 'streamRequirementBreakdown' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
-  })
-  @ApiResponse({
+  @ApiRawEndpoint({
+    operationId: 'streamRequirementBreakdown',
     status: 200,
-    description: 'Schema describes each SSE data frame. Preview is provisional.',
-    content: {
-      'text/event-stream': {
-        // Zod OpenAPI output contains objects here; Swagger cannot express JSON Schema boolean types.
-        schema: z.toJSONSchema(breakdownStreamEvent, { target: 'openapi-3.0' }) as SchemaObject,
+    response: {
+      description: 'Schema describes each SSE data frame. Preview is provisional.',
+      content: {
+        'text/event-stream': {
+          // Zod OpenAPI output contains objects here; Swagger cannot express JSON Schema boolean types.
+          schema: z.toJSONSchema(breakdownStreamEvent, { target: 'openapi-3.0' }) as SchemaObject,
+        },
       },
     },
   })
+  @ApiIdempotencyHeader()
   stream(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) pid: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requirementScopeParams })
+    { tenantId: tid, projectId: pid, requirementId: id }: z.infer<typeof requirementScopeParams>,
     @Body({ schema: breakdownBody }) body: z.infer<typeof breakdownBody>,
     @Headers('idempotency-key') key: string,
   ) {
@@ -89,48 +76,43 @@ export class AiBreakdownController {
   }
   @Get('breakdown-requests/by-key/:key')
   @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({ operationId: 'getRequirementBreakdownRequest' })
-  @ApiResponse({ status: 200, standardSchema: breakdownRequestStatus })
-  @SerializeOptions({ schema: breakdownRequestStatus })
+  @ApiEndpoint({
+    operationId: 'getRequirementBreakdownRequest',
+    status: 200,
+    response: breakdownRequestStatus,
+  })
   request(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) pid: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) id: string,
-    @Param('key', { schema: z.string().regex(/^[\x21-\x7e]{1,64}$/) }) key: string,
+    @Param({ schema: requestKeyParams })
+    { tenantId: tid, projectId: pid, requirementId: id, key }: z.infer<typeof requestKeyParams>,
   ) {
     return this.breakdown.request(actor, tid, pid, id, key);
   }
   @Post('breakdown-requests/:requestId/cancel')
-  @HttpCode(200)
   @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({ operationId: 'cancelRequirementBreakdownRequest' })
-  @ApiResponse({ status: 200, standardSchema: breakdownRequestStatus })
-  @SerializeOptions({ schema: breakdownRequestStatus })
+  @ApiEndpoint({
+    operationId: 'cancelRequirementBreakdownRequest',
+    status: 200,
+    response: breakdownRequestStatus,
+  })
   cancel(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) pid: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) id: string,
-    @Param('requestId', new ParseUUIDPipe({ version: '7' })) requestId: string,
+    @Param({ schema: requestParams })
+    { tenantId: tid, projectId: pid, requirementId: id, requestId }: z.infer<typeof requestParams>,
   ) {
     return this.breakdown.cancel(actor, tid, pid, id, requestId);
   }
   @Post('confirm-breakdown')
-  @HttpCode(200)
-  @ApiOperation({ operationId: 'confirmRequirementBreakdown' })
-  @ApiHeader({
-    name: 'Idempotency-Key',
-    required: true,
-    schema: { type: 'string', minLength: 1, maxLength: 64 },
+  @ApiEndpoint({
+    operationId: 'confirmRequirementBreakdown',
+    status: 200,
+    response: confirmBreakdownResponse,
   })
-  @ApiResponse({ status: 200, standardSchema: confirmBreakdownResponse })
-  @SerializeOptions({ schema: confirmBreakdownResponse })
+  @ApiIdempotencyHeader()
   confirm(
     @CurrentActor() actor: Actor,
-    @Param('tenantId', new ParseUUIDPipe({ version: '7' })) tid: string,
-    @Param('projectId', new ParseUUIDPipe({ version: '7' })) pid: string,
-    @Param('requirementId', new ParseUUIDPipe({ version: '7' })) id: string,
+    @Param({ schema: requirementScopeParams })
+    { tenantId: tid, projectId: pid, requirementId: id }: z.infer<typeof requirementScopeParams>,
     @Body({ schema: confirmBreakdownBody }) body: z.infer<typeof confirmBreakdownBody>,
     @Headers('idempotency-key') key: string,
   ) {

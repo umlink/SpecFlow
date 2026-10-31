@@ -326,26 +326,35 @@ describe('insights real Fastify/MySQL', () => {
   });
   it('shares heavy-query admission and releases slots after failures', async () => {
     let release = () => {};
-    let started = () => {};
-    const entered = new Promise<void>((resolve) => {
-        started = resolve;
-      }),
-      blocked = new Promise<void>((resolve) => {
-        release = resolve;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const held: Promise<PromiseSettledResult<void>[]>[] = [];
+    let outcomes: PromiseSettledResult<void>[][];
+    try {
+      // Current policy allows three per tenant and six for this process.
+      held.push(
+        Promise.allSettled(Array.from({ length: 3 }, () => runHeavyQuery(tenantId, () => blocked))),
+      );
+      expect((await get('/risks')).statusCode).toBe(429);
+      await expect(runHeavyQuery(tenantId, () => Promise.resolve())).rejects.toMatchObject({
+        status: 429,
       });
-    const active = runHeavyQuery(tenantId, async () => {
-      started();
-      await blocked;
-    });
-    await entered;
-    expect((await get('/risks')).statusCode).toBe(429);
-    const another = runHeavyQuery(otherTenant, () => blocked);
-    await expect(runHeavyQuery(newId(), () => Promise.resolve())).rejects.toMatchObject({
-      status: 429,
-    });
-    release();
-    await another;
-    await active;
+      held.push(
+        Promise.allSettled(
+          Array.from({ length: 3 }, () => runHeavyQuery(otherTenant, () => blocked)),
+        ),
+      );
+      await expect(runHeavyQuery(newId(), () => Promise.resolve())).rejects.toMatchObject({
+        status: 429,
+      });
+    } finally {
+      release();
+      outcomes = await Promise.all(held);
+    }
+    expect(outcomes.flat()).toEqual(
+      Array.from({ length: 6 }, () => ({ status: 'fulfilled', value: undefined })),
+    );
     await expect(
       runHeavyQuery(tenantId, () => Promise.reject(new Error('deliberate failure'))),
     ).rejects.toThrow('deliberate failure');

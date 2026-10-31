@@ -1160,14 +1160,14 @@
     "evidenceHistorical": true
   },
   "backendImplementation": {
-    "operations": 165,
+    "operations": 166,
     "scope": "Current generated contracts include requirement resources, personal analysis and comprehensive breakdown; source counts do not prove migrations applied or production readiness.",
     "status": "interfaces_implemented_with_acceptance_limits",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
     "productionMysql84Verified": false,
-    "paths": 132,
+    "paths": 133,
     "allPerformanceTargetsMet": false,
     "delivery": "changes/backend-delivery.md",
     "historicalBaseline": {
@@ -1451,16 +1451,16 @@
     "reviewedAt": "2026-10-30T09:54:21.172Z",
     "reviewScope": "Source and document alignment only; no new runtime acceptance",
     "latestIncrement": {
-      "source": "changes/task-board.md",
-      "evidence": "evidence/task-board-validation.json",
-      "baseCommit": "3bde9380579e991310dfd22c2c606b5ff10a6472",
+      "source": "changes/product-experience-technical-design.md",
+      "evidence": "evidence/product-experience-validation.json",
+      "baseCommit": "3158a2b60a81bb264fe17c18d5fcd73cc73c07ba",
       "workingTreeUncommitted": true,
-      "reviewedAt": "2026-10-31T01:40:14.810993+00:00",
-      "scope": "Formal task board, scoped independent pagination and bounded cache/DOM, existing state actions and editable detail safeguards",
+      "reviewedAt": "2026-10-31T09:49:22.118818+00:00",
+      "scope": "Requirement execution navigation, workbench full detail, AI recovery, ownership/actions and edit-conflict safeguards",
       "developmentComplete": true,
       "productionAcceptanceComplete": false
     },
-    "latestRegression": "evidence/task-board-validation.json",
+    "latestRegression": "evidence/product-experience-validation.json",
     "previousIncrement": {
       "source": "changes/controller-declarations-rollout.md",
       "baseCommit": "b8f8274",
@@ -1482,6 +1482,16 @@
           "V11-13 iteration velocity",
           "V11-06 one-level independent subtasks"
         ],
+        "developmentComplete": true,
+        "productionAcceptanceComplete": false
+      },
+      {
+        "source": "changes/task-board.md",
+        "evidence": "evidence/task-board-validation.json",
+        "baseCommit": "3bde9380579e991310dfd22c2c606b5ff10a6472",
+        "workingTreeUncommitted": true,
+        "reviewedAt": "2026-10-31T01:40:14.810993+00:00",
+        "scope": "Formal task board, scoped independent pagination and bounded cache/DOM, existing state actions and editable detail safeguards",
         "developmentComplete": true,
         "productionAcceptanceComplete": false
       }
@@ -2328,5 +2338,24 @@
     "migrationRequired": false,
     "productionFullExportCapacityVerified": false,
     "commitPushAuthorized": true
+  },
+  "productExperience": {
+    "status": "implemented_with_local_verification",
+    "source": "changes/product-experience-technical-design.md",
+    "review": "changes/product-experience-review-todo.md",
+    "evidence": "evidence/product-experience-validation.json",
+    "developmentComplete": true,
+    "productionAcceptanceComplete": false,
+    "migrationRequired": false,
+    "commitPushPerformed": false,
+    "checks": {
+      "webUnitPassed": 240,
+      "serverUnitPassed": 68,
+      "serverHttpPassed": 51,
+      "mysqlRelatedPassed": 20,
+      "browserFinalPassed": 12,
+      "browserWorkbenchPassed": 2,
+      "independentRunsNotSummed": true
+    }
   }
 }

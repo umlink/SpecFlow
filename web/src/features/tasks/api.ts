@@ -91,12 +91,17 @@ export function createTask(
   values: TaskFormValues,
   idempotencyKey: string,
   parentTaskId?: string,
+  confirmCompletedRequirement = false,
 ): Promise<TaskDetail> {
   return idempotentWriteApi(
     () =>
       apiClient.POST(taskPath, {
         params: { path: { tenantId, projectId }, header: idempotencyHeaders(idempotencyKey) },
-        body: { ...createBody(values), ...(parentTaskId ? { parentTaskId } : {}) },
+        body: {
+          ...createBody(values),
+          ...(parentTaskId ? { parentTaskId } : {}),
+          ...(confirmCompletedRequirement ? { confirmCompletedRequirement: true } : {}),
+        },
       }),
     taskDetailSchema,
   );

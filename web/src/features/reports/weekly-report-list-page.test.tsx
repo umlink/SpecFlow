@@ -117,14 +117,14 @@ describe('weekly report list page', () => {
   it('disables generation and explains a disabled AI capability', async () => {
     availabilityWith(false, 'AI_DISABLED');
     harness(`/organizations/${tenantId}/projects/${projectId}/reports`);
-    await screen.findByText('AI 周报当前不可用');
-    expect(await screen.findByText(/组织尚未启用 AI 能力/)).toBeInTheDocument();
+    await screen.findByText('AI 当前不可用');
+    expect(await screen.findByText(/组织尚未启用 AI/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /生成周报/ })).toBeDisabled();
   });
   it('keeps history visible when AI is unavailable', async () => {
     availabilityWith(false, 'AI_FEATURE_DISABLED');
     harness(`/organizations/${tenantId}/projects/${projectId}/reports`);
-    await screen.findByText('AI 周报当前不可用');
+    await screen.findByText('AI 当前不可用');
     expect(await screen.findByText('演示负责人')).toBeInTheDocument();
   });
   it('opens the generate dialog when the capability is available', async () => {

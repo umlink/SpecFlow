@@ -22,6 +22,7 @@ vi.mock('./resource-api');
 vi.mock('@/lib/auth/session', () => ({
   useSession: () => ({
     status: 'authenticated',
+    tenants: [],
     scopeVersion: 1,
     user: { id: '00000000-0000-4000-8000-000000000004' },
   }),

@@ -1,3 +1,6 @@
+import { useSearchParams } from 'react-router';
+import { detailReturnPath } from '@/lib/detail-navigation';
+import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { SubtaskPanel } from './subtask-panel';
 import { ItemLabels } from '@/features/labels';
 import { TaskTimeCard } from '@/features/timesheets';
@@ -109,7 +112,7 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
     </div>
   );
 }
-/** 估算工时与截止日期在每次版本更新后以服务端值为准重建表单。 */
+/** Keep dirty scheduling input and its original version across background refreshes. */
 function ScheduleFields({
   task,
   archived,
@@ -119,17 +122,28 @@ function ScheduleFields({
 }: {
   task: TaskDetail;
   archived: boolean;
-  onSubmit: (values: { estimateHours: string; dueDate: string }) => Promise<void>;
+  onSubmit: (
+    values: { estimateHours: string; dueDate: string },
+    version: number,
+  ) => Promise<TaskDetail | null>;
   submitting: boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const [baseline, setBaseline] = useState(task);
   const [estimateHours, setEstimateHours] = useState(task.estimateHours ?? '');
   const [dueDate, setDueDate] = useState(task.dueDate ?? '');
+  const dirty =
+    estimateHours !== (baseline.estimateHours ?? '') || dueDate !== (baseline.dueDate ?? '');
   useEffect(() => {
-    onDirtyChange?.(
-      estimateHours !== (task.estimateHours ?? '') || dueDate !== (task.dueDate ?? ''),
-    );
-  }, [estimateHours, dueDate, task.estimateHours, task.dueDate, onDirtyChange]);
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  // Adopt a new server snapshot only for a pristine form; dirty inputs keep
+  // their original version. The guarded render update avoids an effect reset.
+  if (!dirty && baseline.version !== task.version) {
+    setBaseline(task);
+    setEstimateHours(task.estimateHours ?? '');
+    setDueDate(task.dueDate ?? '');
+  }
   const [error, setError] = useState<string | null>(null);
   async function save(): Promise<void> {
     const parsed = taskPropertiesSchema.safeParse({ estimateHours, dueDate });
@@ -138,7 +152,12 @@ function ScheduleFields({
       return;
     }
     setError(null);
-    await onSubmit(parsed.data);
+    const updated = await onSubmit(parsed.data, baseline.version);
+    if (updated) {
+      setBaseline(updated);
+      setEstimateHours(updated.estimateHours ?? '');
+      setDueDate(updated.dueDate ?? '');
+    }
   }
   return (
     <div className="flex flex-col gap-3">
@@ -165,6 +184,25 @@ function ScheduleFields({
           onChange={(event) => setDueDate(event.target.value)}
         />
       </Field>
+      {dirty && task.version !== baseline.version && (
+        <>
+          <p className="text-xs text-muted-foreground">
+            服务端内容已更新，本次排期输入和原版本已保留。
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={submitting}
+            onClick={() => {
+              setBaseline(task);
+              setEstimateHours(task.estimateHours ?? '');
+              setDueDate(task.dueDate ?? '');
+            }}
+          >
+            放弃排期输入并使用服务端值
+          </Button>
+        </>
+      )}
       <Button
         type="button"
         variant="outline"
@@ -187,6 +225,8 @@ function TaskDetailPageBody({
 }) {
   const { tenantId = '', projectId = '', taskId: routeTaskId = '' } = useParams();
   const taskId = taskIdOverride ?? routeTaskId;
+  const [params] = useSearchParams();
+  const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
   const queryClient = useQueryClient();
   const query = useQuery(taskDetailQuery(tenantId, projectId, taskId));
   const history = useQuery(taskHistoryQuery(tenantId, projectId, taskId));
@@ -207,6 +247,7 @@ function TaskDetailPageBody({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [form, setForm] = useState({ title: '', descriptionMd: '' });
+  const [original, setOriginal] = useState({ title: '', descriptionMd: '', version: 0 });
   const [commentDirty, setCommentDirty] = useState(false);
   const [scheduleDirty, setScheduleDirty] = useState(false);
   useEffect(() => {
@@ -214,18 +255,9 @@ function TaskDetailPageBody({
       commentDirty ||
         scheduleDirty ||
         (editing &&
-          (form.title !== query.data?.title ||
-            form.descriptionMd !== (query.data?.descriptionMd ?? ''))),
+          (form.title !== original.title || form.descriptionMd !== original.descriptionMd)),
     );
-  }, [
-    editing,
-    form,
-    query.data?.title,
-    query.data?.descriptionMd,
-    commentDirty,
-    scheduleDirty,
-    onDirtyChange,
-  ]);
+  }, [editing, form, original, commentDirty, scheduleDirty, onDirtyChange]);
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
@@ -292,7 +324,7 @@ function TaskDetailPageBody({
       return;
     }
     const updated = await run(
-      () => updateTask(tenantId, projectId, taskId, form, task.version),
+      () => updateTask(tenantId, projectId, taskId, form, original.version),
       '保存任务未完成，请重试。',
     );
     if (updated) {
@@ -303,8 +335,19 @@ function TaskDetailPageBody({
   return (
     <div className="flex min-w-0 w-full flex-col gap-6">
       <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Link to={paths.project(tenantId, projectId) + '/tasks'} className="hover:text-foreground">
-          任务
+        <Link
+          to={
+            !taskIdOverride && returnPath
+              ? returnPath
+              : paths.project(tenantId, projectId) + '/tasks'
+          }
+          className="hover:text-foreground"
+        >
+          {!taskIdOverride && returnPath
+            ? returnPath.startsWith(paths.workbench(tenantId))
+              ? '返回工作台'
+              : '返回来源'
+            : '任务'}
         </Link>
         <span aria-hidden="true">/</span>
         <span className="font-mono">{task.code}</span>
@@ -351,6 +394,11 @@ function TaskDetailPageBody({
               variant="outline"
               size="sm"
               onClick={() => {
+                setOriginal({
+                  title: task.title,
+                  descriptionMd: task.descriptionMd ?? '',
+                  version: task.version,
+                });
                 setForm({ title: task.title, descriptionMd: task.descriptionMd ?? '' });
                 setEditing(true);
               }}
@@ -673,14 +721,14 @@ function TaskDetailPageBody({
                   </p>
                 </Field>
                 <ScheduleFields
-                  key={`${task.id}:${task.version}`}
+                  key={task.id}
                   task={task}
                   archived={archived}
                   submitting={savingSchedule}
                   onDirtyChange={setScheduleDirty}
-                  onSubmit={async (values) => {
+                  onSubmit={async (values, version) => {
                     setSavingSchedule(true);
-                    await run(
+                    const updated = await run(
                       () =>
                         updateTaskFields(
                           tenantId,
@@ -690,11 +738,12 @@ function TaskDetailPageBody({
                             estimateHours: values.estimateHours || null,
                             dueDate: values.dueDate || null,
                           },
-                          task.version,
+                          version,
                         ),
                       '保存工时与截止未完成，请重试。',
                     );
                     setSavingSchedule(false);
+                    return updated;
                   }}
                 />
               </FieldGroup>
@@ -913,10 +962,12 @@ function MemberOptions({ tenantId, projectId }: { tenantId: string; projectId: s
 }
 
 export function TaskDetailPage() {
-  const { tenantId = '', projectId = '' } = useParams();
+  const { tenantId = '', projectId = '', taskId = '' } = useParams();
+  const [dirty, setDirty] = useState(false);
   return (
     <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-      <TaskDetailPageBody />
+      <UnsavedNavigation dirty={dirty} />
+      <TaskDetailPageBody key={`${tenantId}:${projectId}:${taskId}`} onDirtyChange={setDirty} />
     </WorkItemAttachmentMedia>
   );
 }

@@ -35,6 +35,19 @@ export class RequirementsController {
   ) {
     return this.requirements.get(actor, tenantId, projectId, id);
   }
+  @Get(':id/task-summary')
+  @ApiEndpoint({
+    operationId: 'getRequirementTaskSummary',
+    status: 200,
+    response: dto.requirementTaskSummary,
+  })
+  taskSummary(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectItemParams })
+    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
+  ) {
+    return this.requirements.taskSummary(actor, tenantId, projectId, id);
+  }
   @Post('')
   @ApiEndpoint({ operationId: 'createRequirement', status: 201, response: dto.requirementResponse })
   @ApiIdempotencyHeader()

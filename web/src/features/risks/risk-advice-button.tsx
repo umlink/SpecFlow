@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { aiUnavailableMessage, aiFailureMessage } from '@/features/ai/availability-notice';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Sparkles } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -22,12 +23,6 @@ import {
 import type { RiskAdvice, RiskAdviceProgress } from '@/features/ai/schemas';
 import type { RiskType } from './schemas';
 
-const reasonText: Record<string, string> = {
-  AI_DISABLED: '组织尚未启用 AI 能力，请联系管理员在设置中开启。',
-  AI_FEATURE_DISABLED: '「风险建议」能力已关闭，请联系管理员开启。',
-  AI_NOT_CONFIGURED: '尚未配置 AI 提供商或模型，请联系管理员完成配置。',
-  AI_QUOTA_EXCEEDED: '本月 AI 用量已达上限，请联系管理员调整配额。',
-};
 export function RiskAdviceButton({
   tenantId,
   projectId,
@@ -41,6 +36,8 @@ export function RiskAdviceButton({
   subjectId: string;
   dataAsOf: string;
 }) {
+  const client = useQueryClient();
+  const reasonId = useId();
   const [open, setOpen] = useState(false);
   const [advice, setAdvice] = useState<RiskAdvice | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -73,7 +70,7 @@ export function RiskAdviceButton({
     availability.data?.features.find((item) => item.feature === 'risk_advice')
       ?.timeBasedAdviceAvailable === false;
   const disabledReason = !feature.available
-    ? (reasonText[feature.reason ?? ''] ?? 'AI 风险建议当前不可用')
+    ? aiUnavailableMessage(feature.reason)
     : timeBlocked
       ? '组织未允许工时聚合外发，工时类建议不可用；规则风险仍然有效。'
       : null;
@@ -117,6 +114,7 @@ export function RiskAdviceButton({
       }
     },
     onError: (error: unknown) => {
+      void client.invalidateQueries({ queryKey: ['tenant', tenantId, 'ai', 'availability'] });
       setProgress(null);
       const unresolved =
         isAbortError(error) ||
@@ -129,7 +127,7 @@ export function RiskAdviceButton({
         originalInput.current = null;
       }
       if (error instanceof ApiError && typeof error.code === 'number')
-        setMessage(reasonText[String(error.code)] ?? error.message);
+        setMessage(aiFailureMessage(error));
       else setMessage('建议请求未完成，请稍后重试。');
     },
   });
@@ -176,6 +174,7 @@ export function RiskAdviceButton({
         variant="ghost"
         size="sm"
         disabled={Boolean(disabledReason)}
+        aria-describedby={disabledReason ? reasonId : undefined}
         title={disabledReason ?? '向 AI 请求处置与排期建议'}
         onClick={() => {
           setOpen(true);
@@ -187,6 +186,15 @@ export function RiskAdviceButton({
         <Sparkles data-icon="inline-start" />
         AI 建议
       </Button>
+      {disabledReason && (
+        <p id={reasonId} className="max-w-64 text-xs text-muted-foreground">
+          {availability.isPending
+            ? '正在检查 AI 能力…'
+            : availability.isError
+              ? 'AI 能力检查失败，请重新检查。'
+              : disabledReason}
+        </p>
+      )}
       <Dialog
         open={open}
         onOpenChange={(next) => {

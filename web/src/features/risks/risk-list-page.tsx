@@ -1,3 +1,4 @@
+import { AiAvailabilityNotice } from '@/features/ai/availability-notice';
 import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -140,13 +141,13 @@ function ThresholdSummary({ thresholds }: { thresholds: RiskThresholds }) {
   const items = [
     {
       label: '成员过载',
-      value: `未完成 ≥ ${thresholds.overloadTaskCount} 项或预估 ≥ ${formatHours(thresholds.overloadHours)}h`,
+      value: `未完成 > ${thresholds.overloadTaskCount} 项或预估 > ${formatHours(thresholds.overloadHours)}h`,
     },
     {
       label: '临近截止',
       value: `剩余 ≤ ${thresholds.dueSoonDays} 天且完成率 < ${formatPercent(thresholds.completionThreshold)}`,
     },
-    { label: '工时超支', value: `实际 ≥ 预估 × ${formatHours(thresholds.overtimeMultiplier)}` },
+    { label: '工时超支', value: `实际 > 预估 × ${formatHours(thresholds.overtimeMultiplier)}` },
   ];
   return (
     <dl className="grid gap-3 rounded-xl p-4 text-xs ring-1 ring-border sm:grid-cols-3">
@@ -176,6 +177,7 @@ export function RiskListPage() {
     .filter((group) => group.items.length > 0);
   return (
     <div className="flex min-w-0 w-full flex-col gap-6">
+      <AiAvailabilityNotice tenantId={tenantId} feature="risk_advice" />
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">风险</h1>
         <p className="text-sm text-muted-foreground">

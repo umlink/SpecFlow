@@ -123,7 +123,7 @@ describe('risk list page', () => {
     expect(screen.getByText('等待产品确认阻塞原因的最大长度')).toBeInTheDocument();
     expect(screen.getByText('未完成任务 12 项 · 预估 58h · 未估 2 项')).toBeInTheDocument();
     expect(screen.getByText(/剩余 ≤ 7 天且完成率 < 80%/)).toBeInTheDocument();
-    expect(screen.getByText(/实际 ≥ 预估 × 1.2/)).toBeInTheDocument();
+    expect(screen.getByText(/实际 > 预估 × 1.2/)).toBeInTheDocument();
     expect(screen.getByText(/共 4 项 · 已加载 4 项/)).toBeInTheDocument();
   });
   it('passes the URL type filter to the request', async () => {

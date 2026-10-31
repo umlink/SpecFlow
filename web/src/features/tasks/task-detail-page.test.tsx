@@ -1,7 +1,10 @@
+import { taskKeys } from './queries';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import * as api from './api';
 import * as workItems from '@/features/work-items/api';
@@ -123,22 +126,83 @@ beforeEach(() => {
 });
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter
-        initialEntries={[`/organizations/${tenantA}/projects/${projectA}/tasks/${taskA}`]}
-      >
-        <Routes>
-          <Route
-            path="/organizations/:tenantId/projects/:projectId/tasks/:taskId"
-            element={<TaskDetailPage />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter(
+          [
+            {
+              path: '/organizations/:tenantId/projects/:projectId/tasks/:taskId',
+              element: <TaskDetailPage />,
+            },
+          ],
+          { initialEntries: [`/organizations/${tenantA}/projects/${projectA}/tasks/${taskA}`] },
+        )}
+      />
     </QueryClientProvider>,
   );
+  return { ...view, client };
 }
 describe('task detail page', () => {
+  it('preserves the original content version and local input when background data changes', async () => {
+    vi.mocked(api.updateTask).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'Conflict'),
+    );
+    const { client } = harness();
+    await screen.findByText('实现登录表单校验');
+    fireEvent.click(screen.getByRole('button', { name: '编辑标题与描述' }));
+    fireEvent.change(screen.getByLabelText('任务标题'), {
+      target: { value: '本人尚未保存的标题' },
+    });
+    await act(async () => {
+      client.setQueryData(
+        taskKeys.detail(tenantA, projectA, taskA),
+        taskDetailFixture({ title: '别人修改后的标题', version: 1 }),
+      );
+      await Promise.resolve();
+    });
+    expect(screen.getByLabelText('任务标题')).toHaveValue('本人尚未保存的标题');
+    fireEvent.click(screen.getByRole('button', { name: /^保存$/ }));
+    await waitFor(() =>
+      expect(api.updateTask).toHaveBeenCalledWith(
+        tenantA,
+        projectA,
+        taskA,
+        expect.objectContaining({ title: '本人尚未保存的标题' }),
+        0,
+      ),
+    );
+    await screen.findByText('任务已被他人更新，请刷新页面后重试。');
+    expect(screen.getByLabelText('任务标题')).toHaveValue('本人尚未保存的标题');
+  });
+  it('retains dirty scheduling input and its original version instead of remounting on refresh', async () => {
+    vi.mocked(api.updateTaskFields).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'Conflict'),
+    );
+    const { client } = harness();
+    await screen.findByText('实现登录表单校验');
+    fireEvent.change(screen.getByLabelText('估算工时（小时）'), { target: { value: '8' } });
+    await act(async () => {
+      client.setQueryData(
+        taskKeys.detail(tenantA, projectA, taskA),
+        taskDetailFixture({ estimateHours: '6', version: 1 }),
+      );
+      await Promise.resolve();
+    });
+    expect(screen.getByLabelText('估算工时（小时）')).toHaveValue('8');
+    fireEvent.click(screen.getByRole('button', { name: '保存工时与截止' }));
+    await waitFor(() =>
+      expect(api.updateTaskFields).toHaveBeenCalledWith(
+        tenantA,
+        projectA,
+        taskA,
+        expect.objectContaining({ estimateHours: '8' }),
+        0,
+      ),
+    );
+    await screen.findByText('任务已被他人更新，请刷新页面后重试。');
+    expect(screen.getByLabelText('估算工时（小时）')).toHaveValue('8');
+  });
   it('requires a reason before moving a task to blocked', async () => {
     const user = userEvent.setup();
     vi.mocked(api.transitionTask).mockResolvedValue(

@@ -1,3 +1,18 @@
+import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
+import { useEffect } from 'react';
+import { useLocation, useSearchParams } from 'react-router';
+import { detailReturnPath, requirementTasksPath } from '@/lib/detail-navigation';
+import { AiAvailabilityNotice } from '@/features/ai/availability-notice';
+import { RequirementTasksCard } from './requirement-tasks-card';
+import { RequirementAssigneeField } from './requirement-assignee-field';
+import { requirementTaskSummaryQuery } from './queries';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+} from '@/components/ui/dropdown-menu';
 import { ItemLabels } from '@/features/labels';
 import { RequirementWorkspace } from './requirement-workspace';
 import { useState } from 'react';
@@ -117,6 +132,20 @@ function RequirementDetailPageBody() {
   const queryClient = useQueryClient();
   const query = useQuery(requirementDetailQuery(tenantId, projectId, requirementId));
   const history = useQuery(requirementHistoryQuery(tenantId, projectId, requirementId));
+  const [params] = useSearchParams();
+  const location = useLocation();
+  const ai = useQuery(aiAvailabilityQuery(tenantId));
+  const canBreakdown = !ai.isError && featureAvailability(ai.data, 'breakdown').available;
+  const overview = !params.get('tab') || params.get('tab') === 'overview';
+  const summary = useQuery({
+    ...requirementTaskSummaryQuery(tenantId, projectId, requirementId),
+    enabled: overview && Boolean(query.data) && !query.isError,
+  });
+  const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
+  useEffect(() => {
+    if (overview && location.hash === '#related-tasks')
+      document.getElementById('related-tasks')?.scrollIntoView({ block: 'start' });
+  }, [overview, location.hash, query.data?.id]);
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +163,8 @@ function RequirementDetailPageBody() {
   });
   const [original, setOriginal] = useState(form);
   const [saving, setSaving] = useState(false);
+  const [acting, setActing] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const dirty =
     editing &&
     (form.title !== original.title ||
@@ -161,14 +192,21 @@ function RequirementDetailPageBody() {
     action: () => Promise<RequirementDetail>,
     fallback: string,
   ): Promise<RequirementDetail | null> {
+    if (acting) return null;
+    setActing(true);
+    setSavedMessage('正在保存…');
     setError(null);
     try {
       const updated = await action();
       await invalidateRequirementScope(queryClient, tenantId, projectId, requirementId);
+      setSavedMessage('已保存。');
       return updated;
     } catch (cause) {
-      setError(message(cause, fallback));
+      setSavedMessage(null);
+      setError(`${fallback} ${message(cause, fallback)}`);
       return null;
+    } finally {
+      setActing(false);
     }
   }
   async function complete(): Promise<void> {
@@ -180,6 +218,7 @@ function RequirementDetailPageBody() {
       await invalidateRequirementScope(queryClient, tenantId, projectId, requirementId);
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === serverErrorCodes.CONFIRMATION_REQUIRED) {
+        await summary.refetch();
         setCompletionOpen(true);
         return;
       }
@@ -239,10 +278,10 @@ function RequirementDetailPageBody() {
     <div className="flex min-w-0 w-full flex-col gap-6">
       <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link
-          to={paths.project(tenantId, projectId) + '/requirements'}
+          to={returnPath ?? paths.project(tenantId, projectId) + '/requirements'}
           className="hover:text-foreground"
         >
-          需求
+          {returnPath ? '返回来源' : '需求'}
         </Link>
         <span aria-hidden="true">/</span>
         <span className="font-mono">{requirement.code}</span>
@@ -301,14 +340,129 @@ function RequirementDetailPageBody() {
               <Pencil data-icon="inline-start" />
               编辑需求
             </Button>
-            <BreakdownButton
-              tenantId={tenantId}
-              projectId={projectId}
-              requirementId={requirement.id}
-              requirementVersion={requirement.version}
-            />
+            {requirement.status !== 'cancelled' && (
+              <BreakdownButton
+                tenantId={tenantId}
+                projectId={projectId}
+                requirementId={requirement.id}
+                requirementVersion={requirement.version}
+                primary={
+                  requirement.status === 'confirmed' &&
+                  summary.data !== undefined &&
+                  summary.data.counts.todo +
+                    summary.data.counts.in_progress +
+                    summary.data.counts.blocked +
+                    summary.data.counts.done ===
+                    0 &&
+                  canBreakdown
+                }
+              />
+            )}
+            {requirement.status === 'draft' && (
+              <Button
+                size="sm"
+                disabled={acting}
+                onClick={() =>
+                  void run(
+                    () =>
+                      transitionRequirement(
+                        tenantId,
+                        projectId,
+                        requirementId,
+                        'confirmed',
+                        requirement.version,
+                        { idempotencyKey: crypto.randomUUID() },
+                      ),
+                    '确认需求未完成。',
+                  )
+                }
+              >
+                确认需求
+              </Button>
+            )}
+            {requirement.status === 'confirmed' &&
+              summary.data &&
+              summary.data.counts.todo +
+                summary.data.counts.in_progress +
+                summary.data.counts.blocked +
+                summary.data.counts.done >
+                0 &&
+              (requirement.iterationId ? (
+                <Button
+                  size="sm"
+                  disabled={acting}
+                  onClick={() =>
+                    void run(
+                      () =>
+                        transitionRequirement(
+                          tenantId,
+                          projectId,
+                          requirementId,
+                          'in_progress',
+                          requirement.version,
+                          { idempotencyKey: crypto.randomUUID() },
+                        ),
+                      '开始实现未完成。',
+                    )
+                  }
+                >
+                  开始实现
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => document.getElementById('detail-iteration')?.focus()}
+                >
+                  排入迭代
+                </Button>
+              ))}
+            {requirement.status === 'confirmed' &&
+              summary.data &&
+              summary.data.counts.todo +
+                summary.data.counts.in_progress +
+                summary.data.counts.blocked +
+                summary.data.counts.done ===
+                0 &&
+              !canBreakdown && (
+                <Button
+                  size="sm"
+                  render={
+                    <Link
+                      to={`${requirementTasksPath(tenantId, projectId, requirementId)}&newTask=1`}
+                    />
+                  }
+                >
+                  手工创建任务
+                </Button>
+              )}
+            {requirement.status === 'in_progress' && (
+              <Button
+                size="sm"
+                variant="outline"
+                render={<Link to={requirementTasksPath(tenantId, projectId, requirementId)} />}
+              >
+                查看关联任务
+              </Button>
+            )}
             {actions.canComplete && !archived && (
-              <Button type="button" size="sm" onClick={() => void complete()}>
+              <Button
+                type="button"
+                variant={
+                  requirement.status === 'in_progress' &&
+                  summary.data &&
+                  summary.data.counts.done > 0 &&
+                  summary.data.counts.todo +
+                    summary.data.counts.in_progress +
+                    summary.data.counts.blocked ===
+                    0
+                    ? 'default'
+                    : 'outline'
+                }
+                size="sm"
+                disabled={acting}
+                onClick={() => void complete()}
+              >
                 标记完成
               </Button>
             )}
@@ -317,35 +471,36 @@ function RequirementDetailPageBody() {
                 重开需求
               </Button>
             )}
-            {actions.canCancel && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                onClick={() => setCancelOpen(true)}
-              >
-                取消需求
-              </Button>
-            )}
-            {!actions.canCancel && requirement.status === 'cancelled' && (
-              <span className="text-xs text-muted-foreground">已取消的需求可重开为草案。</span>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              disabled={archived || requirement.hasCloseSnapshot}
-              title={
-                requirement.hasCloseSnapshot
-                  ? '已进入关闭快照的需求不能删除，请改用取消。'
-                  : undefined
-              }
-              onClick={() => setDeleteOpen(true)}
-            >
-              删除需求
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button variant="ghost" size="sm" disabled={acting}>
+                    更多操作
+                  </Button>
+                }
+              />
+              <DropdownMenuContent>
+                <DropdownMenuGroup>
+                  {actions.canCancel && (
+                    <DropdownMenuItem variant="destructive" onClick={() => setCancelOpen(true)}>
+                      取消需求
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={requirement.hasCloseSnapshot}
+                    onClick={() => setDeleteOpen(true)}
+                  >
+                    删除需求
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                {requirement.hasCloseSnapshot && (
+                  <p className="max-w-56 p-2 text-xs text-muted-foreground">
+                    已进入关闭快照，不能删除，可改用取消。
+                  </p>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
         {editing && (
@@ -373,6 +528,14 @@ function RequirementDetailPageBody() {
               取消编辑
             </Button>
           </div>
+        )}
+        {!archived && !editing && requirement.status !== 'cancelled' && (
+          <AiAvailabilityNotice tenantId={tenantId} feature="breakdown" />
+        )}
+        {savedMessage && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {savedMessage}
+          </p>
         )}
         {error && (
           <Alert variant="destructive">
@@ -422,7 +585,7 @@ function RequirementDetailPageBody() {
           tenantId={tenantId}
           projectId={projectId}
           labels={requirement.labels ?? []}
-          disabled={archived}
+          disabled={archived || editing || acting || saving}
           onSave={async (labelIds) => {
             await updateRequirementFields(
               tenantId,
@@ -506,6 +669,13 @@ function RequirementDetailPageBody() {
                 )}
               </CardContent>
             </Card>
+            <RequirementTasksCard
+              tenantId={tenantId}
+              projectId={projectId}
+              requirementId={requirementId}
+              enabled={overview}
+              canCreate={!archived && requirement.status !== 'cancelled'}
+            />
             <DocumentCommentsCard
               tenantId={tenantId}
               projectId={projectId}
@@ -537,11 +707,17 @@ function RequirementDetailPageBody() {
               </CardHeader>
               <CardContent>
                 <FieldGroup>
+                  <RequirementAssigneeField
+                    tenantId={tenantId}
+                    projectId={projectId}
+                    requirement={requirement}
+                    disabled={archived || editing || acting || saving}
+                  />
                   <Field>
                     <FieldLabel htmlFor="detail-priority">优先级</FieldLabel>
                     <Select
                       value={requirement.priority}
-                      disabled={archived}
+                      disabled={archived || editing || acting || saving}
                       onValueChange={(value) => {
                         if (value)
                           void run(
@@ -553,7 +729,7 @@ function RequirementDetailPageBody() {
                                 { priority: value },
                                 requirement.version,
                               ),
-                            '更新优先级未完成，请重试。',
+                            `拟将优先级设为 ${value}，尚未保存。`,
                           );
                       }}
                     >
@@ -575,7 +751,9 @@ function RequirementDetailPageBody() {
                     <FieldLabel htmlFor="detail-status">状态（推进或回退）</FieldLabel>
                     <Select
                       value={requirement.status}
-                      disabled={archived || actions.transitions.length === 0}
+                      disabled={
+                        archived || editing || acting || saving || actions.transitions.length === 0
+                      }
                       onValueChange={(value) => {
                         if (
                           !value ||
@@ -594,7 +772,7 @@ function RequirementDetailPageBody() {
                               requirement.version,
                               { idempotencyKey: crypto.randomUUID() },
                             ),
-                          '状态变更未完成，请重试。',
+                          `拟将状态设为 ${requirementStatusLabels[value]}，尚未保存。`,
                         );
                       }}
                     >
@@ -632,6 +810,9 @@ function RequirementDetailPageBody() {
                       value={requirement.iterationId ?? 'unplanned'}
                       disabled={
                         archived ||
+                        editing ||
+                        acting ||
+                        saving ||
                         requirement.status === 'done' ||
                         requirement.status === 'cancelled'
                       }
@@ -647,7 +828,7 @@ function RequirementDetailPageBody() {
                               requirement.version,
                               crypto.randomUUID(),
                             ),
-                          '迭代调整未完成，请重试。',
+                          `拟将迭代设为 ${value === 'unplanned' ? '未规划' : (openIterations.find((item) => item.id === value)?.name ?? '所选迭代')}，尚未保存。`,
                         );
                       }}
                     >
@@ -729,9 +910,21 @@ function RequirementDetailPageBody() {
       <Dialog open={completionOpen} onOpenChange={setCompletionOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>仍有未完成的关联任务</DialogTitle>
+            <DialogTitle>
+              {summary.data &&
+              summary.data.counts.todo +
+                summary.data.counts.in_progress +
+                summary.data.counts.blocked +
+                summary.data.counts.done ===
+                0
+                ? '暂无有效关联任务'
+                : '请核对关联任务与验收标准'}
+            </DialogTitle>
             <DialogDescription>
-              该需求下还有未完成任务。确认完成只改变需求状态，任务不会被自动完成或取消。
+              {summary.data
+                ? `当前未完成 ${summary.data.counts.todo + summary.data.counts.in_progress + summary.data.counts.blocked} 项、已完成 ${summary.data.counts.done} 项、已取消 ${summary.data.counts.cancelled} 项。`
+                : '任务统计暂不可用，请先查看关联任务核对。'}
+              确认完成只改变需求状态，任务不会被自动完成或取消。
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

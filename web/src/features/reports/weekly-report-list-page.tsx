@@ -1,3 +1,4 @@
+import { AiAvailabilityNotice, aiUnavailableMessage } from '@/features/ai/availability-notice';
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
@@ -24,13 +25,6 @@ import { reportsQuery } from './queries';
 import { WeeklyReportGenerateDialog } from './weekly-report-generate-dialog';
 
 const columns = 'grid grid-cols-[minmax(0,1fr)_168px_120px_minmax(0,180px)] items-center gap-3';
-function reasonText(reason: string | null): string {
-  if (reason === 'AI_DISABLED')
-    return '组织尚未启用 AI 能力，请在「设置 → AI」中开启并绑定模型后再生成周报。';
-  if (reason === 'AI_FEATURE_DISABLED') return '组织已关闭「项目周报」能力，请联系组织管理员开启。';
-  if (reason === 'AI_NOT_CONFIGURED') return '尚未配置 AI 提供商与模型，请联系组织管理员完成配置。';
-  return `暂时无法生成周报${reason ? `（原因代码 ${reason}）` : ''}。`;
-}
 function ListSkeleton() {
   return (
     <div role="status" aria-label="正在加载周报" className="flex flex-col gap-2">
@@ -50,7 +44,7 @@ export function WeeklyReportListPage() {
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const feature = featureAvailability(availability.data, 'weekly_report');
   const disabledReason = !feature.available
-    ? reasonText(feature.reason)
+    ? aiUnavailableMessage(feature.reason)
     : policy.data?.projectArchived
       ? '项目已归档，不能生成新周报；历史报告仍可查看。'
       : null;
@@ -84,11 +78,11 @@ export function WeeklyReportListPage() {
           </Button>
         </div>
       </header>
-      {disabledReason && (
+      <AiAvailabilityNotice tenantId={tenantId} feature="weekly_report" />
+      {policy.data?.projectArchived && (
         <Alert>
-          <Sparkles />
-          <AlertTitle>AI 周报当前不可用</AlertTitle>
-          <AlertDescription>{disabledReason}历史报告仍可查看与复制。</AlertDescription>
+          <AlertTitle>项目已归档</AlertTitle>
+          <AlertDescription>不能生成新周报，历史报告仍可查看。</AlertDescription>
         </Alert>
       )}
       {query.isPending ? (

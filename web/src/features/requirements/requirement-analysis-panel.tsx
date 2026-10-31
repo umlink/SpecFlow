@@ -1,3 +1,4 @@
+import { AiAvailabilityNotice } from '@/features/ai/availability-notice';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
@@ -231,6 +232,7 @@ function AnalysisPanelBody({
         setLiveRequest(null);
       }
     } catch (cause) {
+      void client.invalidateQueries({ queryKey: ['tenant', scope.tenantId, 'ai', 'availability'] });
       if (!controller.signal.aborted && !isAbortError(cause)) {
         const knownFailure =
           cause instanceof ApiError && cause.status !== null && cause.status < 500;
@@ -523,12 +525,10 @@ function AnalysisPanelBody({
         </Alert>
       )}
       <div className="space-y-2 border-t p-4">
-        {(!gate.available || archived) && (
-          <p className="text-xs text-muted-foreground">
-            {archived
-              ? '归档项目只可阅读已有会话。'
-              : `需求分析尚不可用${gate.reason ? `（${gate.reason}）` : ''}，请在组织 AI 设置中配置。`}
-          </p>
+        {archived ? (
+          <p className="text-xs text-muted-foreground">归档项目只可阅读已有会话。</p>
+        ) : (
+          <AiAvailabilityNotice tenantId={scope.tenantId} feature="requirement_analysis" />
         )}
         <label className="sr-only" htmlFor="requirement-analysis-question">
           需求分析问题

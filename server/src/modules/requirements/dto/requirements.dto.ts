@@ -66,3 +66,13 @@ export const requirementList = z.strictObject({
   total: z.number().int().nonnegative(),
   pageInfo: z.strictObject({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
 });
+export const requirementTaskSummary = z.strictObject({
+  counts: z.strictObject({
+    todo: z.number().int().nonnegative(),
+    in_progress: z.number().int().nonnegative(),
+    blocked: z.number().int().nonnegative(),
+    done: z.number().int().nonnegative(),
+    cancelled: z.number().int().nonnegative(),
+  }),
+  dataAsOf: z.iso.datetime(),
+});

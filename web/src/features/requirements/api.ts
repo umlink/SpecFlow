@@ -1,10 +1,26 @@
 import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
 import {
+  requirementTaskSummarySchema,
   requirementDetailSchema,
   requirementHistorySchema,
   requirementListSchema,
 } from './schemas';
+export function getRequirementTaskSummary(
+  tenantId: string,
+  projectId: string,
+  id: string,
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/task-summary', {
+        params: { path: { tenantId, projectId, id } },
+        signal,
+      }),
+    requirementTaskSummarySchema,
+  );
+}
 import type { RequirementDetail, RequirementFormValues, RequirementStatus } from './schemas';
 
 const idempotencyHeaders = (key: string) => ({

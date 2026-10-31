@@ -9,6 +9,7 @@ async function login(page: import('@playwright/test').Page) {
   await expect(page.getByRole('heading', { name: '选择你的工作空间' })).toBeVisible();
   await page.getByRole('button', { name: /星河研发团队/ }).click();
   await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
+  await page.getByRole('tab', { name: /今天/ }).click();
 }
 test('login validates fields, preserves invalid credentials, reveals password and explains recovery', async ({
   page,
@@ -54,7 +55,8 @@ test('workbench uses real-shaped counts, paginates, reads details, reloads and c
   await page.getByRole('button', { name: '账号与组织' }).click();
   await page.getByRole('menuitem', { name: '星河研发团队' }).click();
   await page.getByRole('menuitem', { name: '青屿工作室', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(tenantB + '/workbench$'));
+  await expect(page).toHaveURL(new RegExp(tenantB + '/workbench'));
+  await page.getByRole('tab', { name: /今天/ }).click();
   await expect(page.getByText('青屿独有 · 今日待办', { exact: true })).toBeVisible();
   await expect(page.getByText('星河 · 下一页任务', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '账号与组织' }).click();

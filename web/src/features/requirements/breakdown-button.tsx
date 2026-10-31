@@ -1,3 +1,7 @@
+import { Link } from 'react-router';
+import { paths } from '@/lib/paths';
+import { requirementTasksPath, withDetailReturn } from '@/lib/detail-navigation';
+import { aiFailureMessage, aiUnavailableMessage } from '@/features/ai/availability-notice';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Sparkles } from 'lucide-react';
@@ -36,12 +40,6 @@ import {
 import { invalidateRequirementScope } from './queries';
 import type { BreakdownDraft, BreakdownResult, BreakdownProgress } from '@/features/ai/schemas';
 
-const reasonText: Record<string, string> = {
-  AI_DISABLED: '组织尚未启用 AI 能力，请联系管理员在设置中开启。',
-  AI_FEATURE_DISABLED: '「需求拆解」能力已关闭，请联系管理员开启。',
-  AI_NOT_CONFIGURED: '尚未配置 AI 提供商或模型，请联系管理员完成配置。',
-  AI_QUOTA_EXCEEDED: '本月 AI 用量已达上限，请联系管理员调整配额。',
-};
 const priorities = ['P0', 'P1', 'P2', 'P3'] as const;
 
 /** Hours arrive as a decimal string; an empty field means "not estimated". */
@@ -81,7 +79,7 @@ export function BreakdownDialog({
   const [requestId, setRequestId] = useState<string | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
-  const [created, setCreated] = useState(0);
+  const [created, setCreated] = useState<{ id: string }[]>([]);
   const [evaluation, setEvaluation] = useState<Extract<
     BreakdownResult,
     { status: 'success' }
@@ -173,7 +171,7 @@ export function BreakdownDialog({
     },
     onSuccess: (result) => {
       setMessage(null);
-      setCreated(0);
+      setCreated([]);
       setProgress(null);
       if (result.status === 'success') {
         setGenerationLocked(false);
@@ -197,6 +195,7 @@ export function BreakdownDialog({
     },
     onError: (error: unknown) => {
       if (isAbortError(error)) return;
+      void queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'ai', 'availability'] });
       setProgress(null);
       if (!outcomeUnknown(error)) {
         generationAttempt.current = null;
@@ -210,7 +209,7 @@ export function BreakdownDialog({
       else if (error instanceof ApiError && error.code === serverErrorCodes.AI_INPUT_TOO_LARGE)
         setMessage('所选资料或任务内容超出模型预算，请减少参考 PRD 或缩小需求范围后重试。');
       else if (error instanceof ApiError && typeof error.code === 'number')
-        setMessage(reasonText[String(error.code)] ?? error.message);
+        setMessage(aiFailureMessage(error));
       else setMessage('拆解未完成，请稍后重试。');
     },
   });
@@ -286,7 +285,7 @@ export function BreakdownDialog({
     setDrafts([]);
     setRequestId(null);
     setMessage(null);
-    setCreated(0);
+    setCreated([]);
     onOpenChange(false);
   }
   const confirm = useMutation({
@@ -319,7 +318,7 @@ export function BreakdownDialog({
       setConfirmationLocked(false);
       confirmationAttempt.current = null;
       setEvaluation(null);
-      setCreated(result.createdTasks.length);
+      setCreated(result.createdTasks);
       setDrafts([]);
       setSelected([]);
       setRequestId(null);
@@ -504,10 +503,44 @@ export function BreakdownDialog({
             )}
           </section>
         )}
-        {created > 0 && (
+        {created.length > 0 && (
           <Alert>
-            <AlertTitle>已创建 {created} 个任务</AlertTitle>
-            <AlertDescription>可在任务列表找到这些任务；草稿不会再保留。</AlertDescription>
+            <AlertTitle>已创建 {created.length} 个任务</AlertTitle>
+            <AlertDescription>
+              <p>任务已创建，可以继续推进执行；未确认草稿已清理。</p>
+              <div className="flex flex-wrap gap-2">
+                {created.map((task, index) => (
+                  <Button
+                    key={task.id}
+                    size="sm"
+                    variant="outline"
+                    render={
+                      <Link
+                        onClick={close}
+                        to={withDetailReturn(
+                          paths.task(tenantId, projectId, task.id),
+                          `${paths.requirement(tenantId, projectId, requirementId)}?tab=overview#related-tasks`,
+                        )}
+                      />
+                    }
+                  >
+                    查看本次任务 {index + 1}
+                  </Button>
+                ))}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={
+                    <Link
+                      onClick={close}
+                      to={requirementTasksPath(tenantId, projectId, requirementId)}
+                    />
+                  }
+                >
+                  查看全部关联任务
+                </Button>
+              </div>
+            </AlertDescription>
           </Alert>
         )}
         {generate.isPending && (
@@ -693,11 +726,13 @@ export function BreakdownButton({
   projectId,
   requirementId,
   requirementVersion,
+  primary = false,
 }: {
   tenantId: string;
   projectId: string;
   requirementId: string;
   requirementVersion: number;
+  primary?: boolean;
 }) {
   const session = useSession();
   const [open, setOpen] = useState(false);
@@ -705,12 +740,12 @@ export function BreakdownButton({
   const feature = featureAvailability(availability.data, 'breakdown');
   const title = feature.available
     ? '用 AI 生成任务草稿，人工确认后创建'
-    : (reasonText[feature.reason ?? ''] ?? 'AI 需求拆解当前不可用');
+    : aiUnavailableMessage(feature.reason);
   return (
     <>
       <Button
         type="button"
-        variant="outline"
+        variant={primary ? 'default' : 'outline'}
         size="sm"
         disabled={!feature.available}
         title={title}

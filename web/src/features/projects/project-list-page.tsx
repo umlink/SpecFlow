@@ -171,7 +171,7 @@ export function ProjectListPage() {
           description={
             status === 'archived'
               ? '归档后的项目会保留在这里，仍可查看历史统计。'
-              : '创建第一个项目，开始管理需求、任务与迭代。'
+              : '创建第一个项目，或联系负责人加入已有项目；然后从需求开始规划任务。'
           }
           action={
             status === 'active' ? (

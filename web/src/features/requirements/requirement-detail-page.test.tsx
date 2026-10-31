@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { requirementKeys } from './queries';
@@ -48,6 +49,10 @@ vi.mock('@/features/projects', async (importOriginal) => {
   };
 });
 beforeEach(() => {
+  vi.mocked(api.getRequirementTaskSummary).mockResolvedValue({
+    counts: { todo: 0, in_progress: 0, blocked: 0, done: 0, cancelled: 0 },
+    dataAsOf: '2026-10-31T00:00:00Z',
+  });
   vi.mocked(api.getRequirement).mockReset().mockResolvedValue(requirementDetailFixture());
   vi.mocked(api.listRequirementHistory).mockResolvedValue({
     items: [],
@@ -93,6 +98,41 @@ function harness() {
   return { ...view, client, router };
 }
 describe('requirement detail page', () => {
+  it('reassigns through the existing versioned endpoint and shows the confirmed value', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateRequirementFields).mockImplementation(() => {
+      const updated = requirementDetailFixture({ assignee: null, version: 1 });
+      vi.mocked(api.getRequirement).mockResolvedValue(updated);
+      return Promise.resolve(updated);
+    });
+    harness();
+    await screen.findByText('统一登录体验');
+    await user.click(screen.getByRole('combobox', { name: '负责人' }));
+    await user.click(await screen.findByRole('option', { name: '未分配' }));
+    await screen.findByText('负责人已保存。');
+    expect(api.updateRequirementFields).toHaveBeenCalledWith(
+      tenantA,
+      projectA,
+      requirementA,
+      { assigneeId: null },
+      0,
+    );
+    expect(screen.getByRole('combobox', { name: '负责人' })).toHaveTextContent('未分配');
+  });
+  it('preserves the proposed assignee after a conflict without claiming it is saved', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.updateRequirementFields).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.VERSION_CONFLICT, '内容已更新'),
+    );
+    harness();
+    await screen.findByText('统一登录体验');
+    await user.click(screen.getByRole('combobox', { name: '负责人' }));
+    await user.click(await screen.findByRole('option', { name: '未分配' }));
+    await screen.findByText(/本次选择尚未生效/);
+    expect(screen.getByRole('combobox', { name: '负责人' })).toHaveTextContent('未分配');
+    expect(screen.queryByText('负责人已保存。')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '加载最新值' })).toBeEnabled();
+  });
   it('requires confirmation before completing a requirement with unfinished tasks', async () => {
     vi.mocked(api.transitionRequirement)
       .mockRejectedValueOnce(new ApiError(409, serverErrorCodes.CONFIRMATION_REQUIRED, 'Confirm'))
@@ -100,7 +140,7 @@ describe('requirement detail page', () => {
     harness();
     await screen.findByText('统一登录体验');
     fireEvent.click(screen.getByRole('button', { name: '标记完成' }));
-    await screen.findByText('仍有未完成的关联任务');
+    await screen.findByText('暂无有效关联任务');
     fireEvent.click(screen.getByRole('button', { name: '确认完成需求' }));
     await waitFor(() => {
       expect(api.transitionRequirement).toHaveBeenCalledTimes(2);
@@ -156,7 +196,7 @@ describe('requirement detail page', () => {
       await Promise.resolve();
     });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await screen.findByText('需求已被他人更新，请刷新页面后重试。');
+    await screen.findByText(/需求已被他人更新，请刷新页面后重试。/);
     expect(api.updateRequirement).toHaveBeenCalledWith(
       tenantA,
       projectA,

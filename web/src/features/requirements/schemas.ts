@@ -82,6 +82,18 @@ export const requirementFormSchema = z.object({
   assigneeId: optionalReference,
   iterationId: optionalReference,
 });
+export const requirementTaskSummarySchema = z.object({
+  counts: z.object({
+    todo: count,
+    in_progress: count,
+    blocked: count,
+    done: count,
+    cancelled: count,
+  }),
+  dataAsOf: instant,
+}) satisfies z.ZodType<
+  operations['getRequirementTaskSummary']['responses'][200]['content']['application/json']['data']
+>;
 export type RequirementStatus = z.infer<typeof requirementStatusSchema>;
 export type RequirementPriority = z.infer<typeof prioritySchema>;
 export type RequirementSummary = z.infer<typeof requirementSummarySchema>;

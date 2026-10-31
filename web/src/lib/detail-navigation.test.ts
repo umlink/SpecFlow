@@ -1,0 +1,32 @@
+import { describe, it, expect } from 'vitest';
+import { detailReturnPath, withDetailReturn } from './detail-navigation';
+import { paths } from './paths';
+const tenant = '00000000-0000-4000-8000-000000000001';
+const project = '00000000-0000-4000-8000-000000000002';
+describe('scoped detail return paths', () => {
+  it('preserves a workbench selection and a requirement region, removing recursive return destinations', () => {
+    const source = `${paths.workbench(tenant)}?wbGroup=overdue&returnTo=https://example.com`;
+    expect(detailReturnPath(source, tenant, project)).toBe(
+      `${paths.workbench(tenant)}?wbGroup=overdue`,
+    );
+    const requirement = `${paths.requirement(tenant, project, tenant)}?tab=overview#related-tasks`;
+    expect(detailReturnPath(requirement, tenant, project)).toBe(requirement);
+    const url = new URL(
+      withDetailReturn(paths.task(tenant, project, tenant), requirement),
+      'https://internal.invalid',
+    );
+    expect(url.searchParams.get('returnTo')).toBe(requirement);
+  });
+  it.each([
+    'https://example.com',
+    '//example.com',
+    '/\\example.com',
+    '/organizations/other/workbench',
+    '/organizations/other/projects/x/tasks',
+    '/%2fexample.com',
+    '/organizations/x/../y/workbench',
+    '/' + 'a'.repeat(2048),
+  ])('rejects external, ambiguous or out-of-scope destinations: %s', (value) => {
+    expect(detailReturnPath(value, tenant, project)).toBeNull();
+  });
+});

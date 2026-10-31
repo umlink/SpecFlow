@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useEffect, useRef, useState } from 'react';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,8 +38,9 @@ import {
 } from '@/features/projects';
 import { projectIterationsQuery } from '@/features/iterations';
 import { requirementOptionsQuery } from '@/features/requirements';
+import type { RequirementDetail } from '@/features/requirements';
 import { createTask } from './api';
-import { taskScope } from './queries';
+import { invalidateTaskScope } from './queries';
 import { taskFormSchema } from './schemas';
 import type { TaskDetail, TaskFormValues } from './schemas';
 
@@ -47,13 +49,27 @@ export function CreateTaskDialog({
   projectId,
   onCreated,
   parent,
+  requirement,
+  autoOpen = false,
+  onClosed,
 }: {
   tenantId: string;
   projectId: string;
   onCreated: (task: TaskDetail) => void;
   parent?: TaskDetail;
+  requirement?: RequirementDetail;
+  autoOpen?: boolean;
+  onClosed?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const [confirmCompleted, setConfirmCompleted] = useState(false);
   const queryClient = useQueryClient();
   const idempotency = useRef<string | null>(null);
   const form = useForm<TaskFormValues>({
@@ -63,8 +79,8 @@ export function CreateTaskDialog({
       descriptionMd: '',
       priority: 'P2',
       assigneeId: '',
-      requirementId: parent?.requirementId ?? '',
-      iterationId: parent?.iterationId ?? '',
+      requirementId: requirement?.id ?? parent?.requirementId ?? '',
+      iterationId: requirement?.iterationId ?? parent?.iterationId ?? '',
       estimateHours: '',
       dueDate: '',
     },
@@ -81,9 +97,7 @@ export function CreateTaskDialog({
   const mutation = useMutation({
     mutationFn: (values: TaskFormValues) => {
       const key = (idempotency.current ??= crypto.randomUUID());
-      return parent
-        ? createTask(tenantId, projectId, values, key, parent.id)
-        : createTask(tenantId, projectId, values, key);
+      return createTask(tenantId, projectId, values, key, parent?.id, confirmCompleted);
     },
   });
   function changeOpen(next: boolean): void {
@@ -91,7 +105,9 @@ export function CreateTaskDialog({
     setOpen(next);
     if (!next) {
       form.reset();
+      setConfirmCompleted(false);
       idempotency.current = null;
+      onClosed?.();
     }
   }
   async function submit(values: TaskFormValues): Promise<void> {
@@ -100,15 +116,12 @@ export function CreateTaskDialog({
     try {
       const task = await mutation.mutateAsync(values);
       idempotency.current = null;
+      await invalidateTaskScope(queryClient, tenantId, projectId, task.id);
+      if (!live.current) return;
       setOpen(false);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: taskScope(tenantId, projectId) }),
-        queryClient.invalidateQueries({
-          queryKey: ['tenant', tenantId, 'project', projectId, 'task-children'],
-        }),
-      ]);
       onCreated(task);
     } catch (error) {
+      if (!live.current) return;
       if (error instanceof ApiError && error.code !== clientErrorCodes.NETWORK_ERROR)
         idempotency.current = null;
       form.setError('root', {
@@ -116,7 +129,11 @@ export function CreateTaskDialog({
       });
     }
   }
-  const linkedRequirement = requirements.data?.items.find((item) => item.id === requirementId);
+  const linkedRequirement =
+    requirement ?? requirements.data?.items.find((item) => item.id === requirementId);
+  const requirementItems = requirement
+    ? [requirement]
+    : (requirements.data?.items ?? []).filter((item) => item.status !== 'cancelled');
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger
@@ -208,9 +225,11 @@ export function CreateTaskDialog({
                 <FieldLabel htmlFor="task-requirement">关联需求</FieldLabel>
                 <Select
                   value={requirementId || 'none'}
-                  onValueChange={(value) =>
-                    form.setValue('requirementId', value === 'none' ? '' : (value ?? ''))
-                  }
+                  disabled={Boolean(requirement)}
+                  onValueChange={(value) => {
+                    setConfirmCompleted(false);
+                    form.setValue('requirementId', value === 'none' ? '' : (value ?? ''));
+                  }}
                 >
                   <SelectTrigger id="task-requirement" className="w-full">
                     <SelectValue>
@@ -223,7 +242,7 @@ export function CreateTaskDialog({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">不关联需求</SelectItem>
-                    {(requirements.data?.items ?? []).map((item) => (
+                    {requirementItems.map((item) => (
                       <SelectItem key={item.id} value={item.id}>
                         <span className="font-mono text-xs">{item.code}</span>
                         <span className="ml-2">{item.title}</span>
@@ -311,6 +330,18 @@ export function CreateTaskDialog({
               <AlertDescription>{errors.root.message}</AlertDescription>
             </Alert>
           )}
+          {linkedRequirement?.status === 'done' && (
+            <Field orientation="horizontal">
+              <Checkbox
+                id="confirm-completed-requirement"
+                checked={confirmCompleted}
+                onCheckedChange={(value) => setConfirmCompleted(value === true)}
+              />
+              <FieldLabel htmlFor="confirm-completed-requirement">
+                明确保留需求已完成状态，继续创建关联任务（不会自动重开需求）
+              </FieldLabel>
+            </Field>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -320,7 +351,15 @@ export function CreateTaskDialog({
             >
               取消
             </Button>
-            <Button type="submit" disabled={mutation.isPending || isSubmitting}>
+            <Button
+              type="submit"
+              disabled={
+                mutation.isPending ||
+                isSubmitting ||
+                linkedRequirement?.status === 'cancelled' ||
+                (linkedRequirement?.status === 'done' && !confirmCompleted)
+              }
+            >
               {mutation.isPending && <Spinner data-icon="inline-start" />}
               创建任务
             </Button>

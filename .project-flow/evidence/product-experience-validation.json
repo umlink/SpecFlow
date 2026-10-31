@@ -1,0 +1,150 @@
+{
+  "checkedAt": "2026-10-31T09:49:22.118818+00:00",
+  "baseCommit": "3158a2b60a81bb264fe17c18d5fcd73cc73c07ba",
+  "scope": "Four product experience slices; local implementation and bounded verification",
+  "developmentComplete": true,
+  "productionAcceptanceComplete": false,
+  "migrationRequired": false,
+  "dependenciesAdded": false,
+  "checks": {
+    "webUnit": {
+      "files": 48,
+      "passed": 240,
+      "failed": 0,
+      "sourceLog": "/tmp/krflow-product-web-tests-final.log"
+    },
+    "webFinalTaskRegression": {
+      "files": 1,
+      "passed": 6,
+      "failed": 0,
+      "overlapsWebUnit": true,
+      "scope": "After replacing pristine scheduling effect reset with guarded render synchronization"
+    },
+    "serverUnit": {
+      "files": 17,
+      "passed": 68,
+      "failed": 0
+    },
+    "serverHttp": {
+      "files": 5,
+      "passed": 51,
+      "failed": 0,
+      "businessStubsInDeclarationSuites": true
+    },
+    "mysqlRelated": {
+      "status": "passed",
+      "files": 3,
+      "passed": 20,
+      "failed": 0,
+      "database": "dedicated krflow_test",
+      "realAuthorizationAndPersistence": true,
+      "externalAi": "not called",
+      "durationSeconds": 39.43,
+      "sourceLog": "/tmp/krflow-product-mysql-delivery.log"
+    },
+    "browserFinal": {
+      "passed": 12,
+      "failed": 0,
+      "viewports": [1440, 1280, 1024],
+      "businessApi": "Mock",
+      "scope": "Core experience paths plus existing 1000/10000-task board pagination, bounded DOM, scroll and archived/denied access",
+      "output": "/tmp/krflow-product-browser-delivery",
+      "log": "/tmp/krflow-product-browser-delivery.log"
+    },
+    "browserWorkbench": {
+      "passed": 2,
+      "failed": 0,
+      "scope": "Workbench pagination, reload, tenant switching, and permission-loss cache handling",
+      "log": "/tmp/krflow-product-browser-final-clean.log",
+      "separateRunContainsThreeProductScreenshotHarnessFailures": true
+    },
+    "serverLint": true,
+    "serverTypecheck": true,
+    "serverFormat": true,
+    "serverBuild": true,
+    "webLint": true,
+    "webTypecheck": true,
+    "webFormat": true,
+    "webBuild": true,
+    "webApiCheck": true,
+    "openapiSnapshotsEqual": true,
+    "independentRunsNotSummed": true,
+    "documentation": {
+      "files": 5,
+      "localLinks": 111,
+      "sourceFingerprints": 38,
+      "passed": true
+    },
+    "developmentRouteSmoke": {
+      "serviceRestarted": true,
+      "port": 3000,
+      "route": "GET requirements/:id/task-summary",
+      "anonymousHttpStatus": 401,
+      "businessCode": 1001,
+      "scope": "Route loaded and global authentication retained; business behavior verified in dedicated MySQL integration, not this anonymous probe"
+    },
+    "diffCheck": true
+  },
+  "contract": {
+    "paths": 133,
+    "operations": 166,
+    "newOperation": "getRequirementTaskSummary"
+  },
+  "sourceFingerprints": {
+    "server/src/modules/requirements/dto/requirements.dto.ts": "c3ce594abb6d1447f0871ba41590f5b68e2a0310e2fb375c3cf7abc5a5f34f6b",
+    "server/src/modules/requirements/requirements.controller.ts": "ebd404c04862a305b4df728b7651c433d9bed1d9182706dcab08f94876d0c924",
+    "server/src/modules/requirements/requirements.service.ts": "2f33cf22ba491a8a8f4a65354f9575450ff0fa53f626393a41e5e74a05a43d6d",
+    "web/src/features/ai/availability-notice.test.tsx": "7c9c00b55853ab5f08da13af1e97fe619a59ea619845a98d1a04c17f8c4e9c4b",
+    "web/src/features/ai/availability-notice.tsx": "0b886a2bfdfd8792ce8c3d9af085bf09ed50e5f4e6c47987b05948d1c07b4848",
+    "web/src/features/projects/project-list-page.tsx": "6f1c39ff7b21742b93812902df2db69acba851d5d0e751b6d7ff0ee6135c797b",
+    "web/src/features/reports/weekly-report-generate-dialog.tsx": "224223b85ede7a128d58a1df64b8629e9fc18e32567d3d33ff833838ad23f5f6",
+    "web/src/features/reports/weekly-report-list-page.test.tsx": "664c93add325f7186b6de00ce5ed6c66281e15baefae05d28d961fce7ef4146b",
+    "web/src/features/reports/weekly-report-list-page.tsx": "5c8ef79733b56d6f2a78a91ad943777b67244d63db2ab4b214a95ea1100984f3",
+    "web/src/features/requirements/api.ts": "06d5c6c3dff5d56dbd2af2ed0dcded7957c08d5703b1f55e926ad0e5c3be3cd5",
+    "web/src/features/requirements/breakdown-button.tsx": "3e76bf778e16c3741a24ca1bce73cb969c25a0ec9877f0324a63e24555c30ea1",
+    "web/src/features/requirements/breakdown-dialog.test.tsx": "0cb2a81434ef47426eef6511d677acddb3b8b65be49fa5bbb8b1938959c81d8c",
+    "web/src/features/requirements/queries.ts": "006bc39d4f078b2fe61c0e2fe835980c5e7dcdb519fe6c91ed919bec1f6a1801",
+    "web/src/features/requirements/requirement-analysis-panel.tsx": "a1fa030a777fd97ba08c67de5c74487250878bf0152145e015444fda97061ad1",
+    "web/src/features/requirements/requirement-assignee-field.tsx": "a4cd953467a86df746f273635cf5abc944b1646986482fe36e30d365b7aca209",
+    "web/src/features/requirements/requirement-detail-page.test.tsx": "32dc04922c242007549db6b63d6417a7ba6d43d9419340f1b6b26675c35b92a6",
+    "web/src/features/requirements/requirement-detail-page.tsx": "d43ff6ba790e7424eaba2aa243450abddb8663c1a9d4c0eefb21bf433f97a07b",
+    "web/src/features/requirements/requirement-list-page.tsx": "3322d460708932cb6dc922beebdff4eb60fb3f10f6c4da49b6ba9075269d92cf",
+    "web/src/features/requirements/requirement-resources-panel.test.tsx": "25acefa397ed1dcd8abae2a5390ffad0c3b0ff9357809df1fb01dc2975a987e5",
+    "web/src/features/requirements/requirement-tasks-card.test.tsx": "eb5f930c76b588f242a7a6bc6ea167ffc0c2505f79471b03987ff2af200be56e",
+    "web/src/features/requirements/requirement-tasks-card.tsx": "6ed7e395beb7cbeefec67414b2a9c4ee999bd273cf4d493015bc1a4cc7739d04",
+    "web/src/features/requirements/schemas.ts": "b819ef82c028274dcaccb05ab0e08321c4ca67b8e8d098ad27f56223eb885cbb",
+    "web/src/features/risks/risk-advice-button.tsx": "c06fb44997f805b2c73213d31bbb8da3d45b813e4b4b5d83f813008dc3a26ace",
+    "web/src/features/risks/risk-list-page.test.tsx": "b70a9c19a79c1470080f062b40fd70c05258e518615f1c767f1fbb6c69214604",
+    "web/src/features/risks/risk-list-page.tsx": "9b7b97dda5355e705972382cccc851a3fe900bd7f570f8cb86324a26f5f9c8bc",
+    "web/src/features/tasks/api.ts": "3fccd3707cdca5aaab98e90f5b5f1c4464035b09ac0d09ea58c393ea20c5d16e",
+    "web/src/features/tasks/queries.ts": "70d5c4ab54bd8f46c4361c1576a3bbe066e1912ef41acadf94f2c53c9feff589",
+    "web/src/features/tasks/task-create-dialog.tsx": "736ca11b4836376a446a39a2dac2d5c9ca93fbd8b796a37a44674c0180adced2",
+    "web/src/features/tasks/task-detail-page.test.tsx": "64320ac1773dc29172be35e1d703c5be53556773d751f4b065b0ef69b713d0c4",
+    "web/src/features/tasks/task-detail-page.tsx": "b0d202dcc2771f2db563f149ee76dbcc29812583dae143b406bfbf734b5bdf50",
+    "web/src/features/tasks/task-list-page.tsx": "2b73e796a31315f9adc51ca1dd6bbbca8a9a47ca2dd6de4a2a8ee7f860509664",
+    "web/src/features/workbench/work-item-sheet.tsx": "fa5990bf91a092853f8509857231e39dd3bd420e62705628112298b2a6e3f95c",
+    "web/src/features/workbench/workbench-page.test.tsx": "8bfc4d955a32b845cbd46ee10eca6b91cbd91a5359017d2f95905e4067a966f6",
+    "web/src/features/workbench/workbench-page.tsx": "ece31cea04bed44331b8a7baee0ae53f7b8e78f6c12df3f8f2a2b391a2f5f1df",
+    "web/src/hooks/use-unsaved-navigation.tsx": "5cbbe622e9d7c97a2a93625e288136f8b9d409a5bc3109247649ba70ca42a628",
+    "web/src/lib/api/schema.d.ts": "e67fd1c83495167f90ea56a78d37f855c6a16f16d69f3c51dcb01e80c4328f53",
+    "web/src/lib/detail-navigation.test.ts": "a090b1e098e74dfaee2c3d66e7b5adcb2a03868897b264968f4cf9869762ef26",
+    "web/src/lib/detail-navigation.ts": "1e85c3f544ac792d43c6066a14b80397441e61fc6f48e85b3c5c65768f66fef5"
+  },
+  "intermediateFailuresRepaired": [
+    "Initial action guard blocked explicit requirement save; fixed and covered by regression.",
+    "Updated old fixture router contexts, default-group expectations and AI copy assertions.",
+    "New MySQL task fixtures needed required priority; EXPLAIN column names differed from initial assumption.",
+    "Concurrent Playwright commands shared artifacts and collided; final runs use isolated output directories.",
+    "Screenshot callback missed testInfo; fixed before final product browser pass.",
+    "Task background-refresh protection exposed lint effect-reset rule; changed to guarded pristine-state synchronization.",
+    "New RTL assertion used unsupported exact option; replaced with an anchored accessible-name matcher.",
+    "pnpm script dependency precheck requested a non-TTY modules purge; used existing installed script binaries without dependency changes."
+  ],
+  "limits": [
+    "No real model or new-user usability study",
+    "No new large-requirement aggregate p95 or production capacity claim",
+    "Existing Vite large chunk warnings remain",
+    "Cloud, MySQL 8.4, multiple replicas and restore acceptance remain separate",
+    "No commit, push or deployment"
+  ]
+}

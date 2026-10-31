@@ -1,10 +1,22 @@
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
-import { getRequirement, listRequirementHistory, listRequirements } from './api';
+import {
+  getRequirement,
+  getRequirementTaskSummary,
+  listRequirementHistory,
+  listRequirements,
+} from './api';
 import type { RequirementFilters } from './api';
 
 export const requirementScope = (tenantId: string, projectId: string) =>
   ['tenant', tenantId, 'project', projectId, 'requirements'] as const;
+export const requirementTaskSummaryQuery = (tenantId: string, projectId: string, id: string) =>
+  queryOptions({
+    queryKey: ['tenant', tenantId, 'project', projectId, 'requirement-task-summary', id],
+    queryFn: ({ signal }) => getRequirementTaskSummary(tenantId, projectId, id, signal),
+    staleTime: 15000,
+    retry: retryReadFailure,
+  });
 export const requirementKeys = {
   list: (tenantId: string, projectId: string, filters: RequirementFilters) =>
     [...requirementScope(tenantId, projectId), 'list', filters] as const,
@@ -67,6 +79,17 @@ export function invalidateRequirementScope(
   requirementId: string,
 ): Promise<void> {
   return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'requirement-task-summary'],
+    }),
+    queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'workbench'] }),
+    queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'my-tasks'] }),
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'tasks'],
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'dashboard'],
+    }),
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'requirement', requirementId],
     }),

@@ -184,6 +184,27 @@ export class RequirementsService {
       return detail(row);
     });
   }
+  async taskSummary(actor: Actor, tenantId: string, projectId: string, id: string) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      if (
+        !(await tx.requirements.findFirst({
+          where: { tenantId, projectId, id },
+          select: { id: true },
+        }))
+      )
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      const rows = await tx.tasks.groupBy({
+        by: ['status'],
+        where: { tenantId, projectId, requirementId: id },
+        _count: true,
+      });
+      const counts = { todo: 0, in_progress: 0, blocked: 0, done: 0, cancelled: 0 };
+      for (const status of ['todo', 'in_progress', 'blocked', 'done', 'cancelled'] as const)
+        counts[status] = rows.find((row) => row.status === status)?._count ?? 0;
+      return { counts, dataAsOf: new Date().toISOString() };
+    });
+  }
   async create(
     actor: Actor,
     tenantId: string,

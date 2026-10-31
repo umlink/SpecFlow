@@ -1,3 +1,7 @@
+import { z } from 'zod';
+import { requirementDetailQuery } from '@/features/requirements';
+import { withDetailReturn } from '@/lib/detail-navigation';
+import { useLocation } from 'react-router';
 import { taskFilterQuery } from './api';
 import { LabelFilter, LabelBadges } from '@/features/labels';
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
@@ -94,6 +98,15 @@ export function TaskListPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const requirementId = params.get('requirementId') ?? '';
+  const validRequirement = !requirementId || z.uuid().safeParse(requirementId).success;
+  const requirement = useQuery({
+    ...requirementDetailQuery(tenantId, projectId, requirementId),
+    enabled: Boolean(requirementId) && validRequirement,
+  });
+  const contextReady =
+    !requirementId || (validRequirement && Boolean(requirement.data) && !requirement.isError);
   const view = params.get('view') === 'board' ? 'board' : 'list';
   const [codeDraft, setCodeDraft] = useState(parseParam(params.get('code')));
   const status = parseEnum(params.get('status'), taskStatuses);
@@ -104,6 +117,7 @@ export function TaskListPage() {
   const labelId = parseParam(params.get('labelId'));
   const filters: TaskFilters = useMemo(() => {
     const parsed: TaskFilters = {};
+    if (requirementId) parsed.requirementId = requirementId;
     if (status) parsed.status = status;
     if (priority) parsed.priority = priority;
     if (iteration === 'unplanned') parsed.unplanned = true;
@@ -113,10 +127,10 @@ export function TaskListPage() {
     if (code) parsed.code = code;
     if (labelId) parsed.labelId = labelId;
     return parsed;
-  }, [status, priority, iteration, assignee, code, labelId]);
+  }, [status, priority, iteration, assignee, code, labelId, requirementId]);
   const query = useInfiniteQuery({
     ...taskListQuery(tenantId, projectId, filters),
-    enabled: view === 'list',
+    enabled: view === 'list' && contextReady,
   });
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', true));
@@ -155,6 +169,17 @@ export function TaskListPage() {
   }
   const loading = query.isPending || iterations.isPending;
   const loadError = query.error;
+  if (!validRequirement)
+    return <ProjectEmpty title="需求筛选参数无效" description="请返回需求详情重新打开关联任务。" />;
+  if (requirementId && requirement.isError)
+    return (
+      <ProjectError
+        error={requirement.error}
+        title="关联需求不可用"
+        onRetry={() => void requirement.refetch()}
+      />
+    );
+  if (!contextReady) return <ListSkeleton />;
   return (
     <Tabs
       value={view}
@@ -186,15 +211,36 @@ export function TaskListPage() {
             filters={taskFilterQuery(filters)}
             label="导出任务 Excel"
           />
-          <CreateTaskDialog
-            tenantId={tenantId}
-            projectId={projectId}
-            onCreated={(task) =>
-              void navigate(`${paths.project(tenantId, projectId)}/tasks/${task.id}`)
-            }
-          />
+          {requirement.data?.status !== 'cancelled' && (
+            <CreateTaskDialog
+              key={`${requirementId || 'all'}:${params.get('newTask') ?? ''}`}
+              autoOpen={params.get('newTask') === '1'}
+              onClosed={() => update({ newTask: null })}
+              tenantId={tenantId}
+              projectId={projectId}
+              requirement={requirement.data}
+              onCreated={(task) =>
+                void navigate(
+                  withDetailReturn(
+                    paths.task(tenantId, projectId, task.id),
+                    location.pathname + location.search,
+                  ),
+                )
+              }
+            />
+          )}
         </div>
       </header>
+      {requirementId && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span>
+            关联需求：{requirement.data?.code} · {requirement.data?.title}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => update({ requirementId: null })}>
+            清除需求筛选
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <LabelFilter
           tenantId={tenantId}
@@ -368,7 +414,12 @@ export function TaskListPage() {
                         task={task}
                         iterationNames={iterationNames}
                         onSelect={() =>
-                          void navigate(`${paths.project(tenantId, projectId)}/tasks/${task.id}`)
+                          void navigate(
+                            withDetailReturn(
+                              paths.task(tenantId, projectId, task.id),
+                              location.pathname + location.search,
+                            ),
+                          )
                         }
                       />
                     </div>

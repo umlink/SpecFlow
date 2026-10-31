@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { ArrowRight, CalendarDays, RefreshCw } from 'lucide-react';
@@ -156,7 +156,22 @@ function WorkbenchSummary({
   onOpen: (target: DetailTarget) => void;
 }) {
   const [params, setParams] = useSearchParams();
-  const active = params.get('view') === 'all' ? 'all' : selectedGroup(params.get('wbGroup'));
+  const explicit = params.get('wbGroup');
+  const fallback = groups.find((group) => data.groups[group.key].count > 0)?.key ?? 'today';
+  const hasGroup = groups.some((group) => group.key === explicit);
+  const active =
+    params.get('view') === 'all' ? 'all' : hasGroup ? selectedGroup(explicit) : fallback;
+  useEffect(() => {
+    if (params.get('view') === 'all' || hasGroup) return;
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set('wbGroup', fallback);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [fallback, hasGroup, params, setParams]);
   function choose(value: unknown): void {
     if (typeof value !== 'string') return;
     setParams((previous) => {

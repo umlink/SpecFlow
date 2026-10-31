@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -45,14 +46,16 @@ function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <BreakdownDialog
-        tenantId={tenantId}
-        projectId={projectId}
-        requirementId={requirementId}
-        requirementVersion={7}
-        open
-        onOpenChange={() => {}}
-      />
+      <MemoryRouter>
+        <BreakdownDialog
+          tenantId={tenantId}
+          projectId={projectId}
+          requirementId={requirementId}
+          requirementVersion={7}
+          open
+          onOpenChange={() => {}}
+        />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

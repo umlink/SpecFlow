@@ -1,3 +1,6 @@
+import { Link, useLocation } from 'react-router';
+import { paths } from '@/lib/paths';
+import { withDetailReturn } from '@/lib/detail-navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +33,7 @@ export function WorkItemSheet({
   timezone: string;
   onClose: () => void;
 }) {
+  const location = useLocation();
   const query = useQuery(workItemDetailQuery(tenantId, target));
   const data = query.isError ? undefined : query.data;
   return (
@@ -131,6 +135,22 @@ export function WorkItemSheet({
           )
         )}
         <SheetFooter>
+          {data && (
+            <Button
+              render={
+                <Link
+                  to={withDetailReturn(
+                    target.type === 'task'
+                      ? paths.task(tenantId, target.project.id, target.id)
+                      : paths.requirement(tenantId, target.project.id, target.id),
+                    location.pathname + location.search,
+                  )}
+                />
+              }
+            >
+              打开完整{target.type === 'task' ? '任务' : '需求'}
+            </Button>
+          )}
           <SheetClose render={<Button type="button" variant="outline" />}>关闭详情</SheetClose>
         </SheetFooter>
       </SheetContent>

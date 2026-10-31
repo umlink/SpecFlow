@@ -20,7 +20,7 @@ beforeEach(() => {
     });
   vi.mocked(api.getWorkItemDetail).mockReset();
 });
-function harness(tenantId = tenantA, entry = '/') {
+function harness(tenantId = tenantA, entry = '/?wbGroup=today') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const page = (id: string) => (
     <QueryClientProvider client={client}>
@@ -33,6 +33,14 @@ function harness(tenantId = tenantA, entry = '/') {
   return { client, ...view, switchTenant: (id: string) => view.rerender(page(id)) };
 }
 describe('workbench presentation and scope isolation', () => {
+  it('defaults to overdue once and keeps the chosen group after refresh', async () => {
+    const { client } = harness(tenantA, '/');
+    await screen.findByText('逾期修复');
+    fireEvent.click(screen.getByRole('tab', { name: /今天/ }));
+    await screen.findByText('今日待办');
+    await act(() => client.invalidateQueries({ queryKey: ['tenant', tenantA, 'workbench'] }));
+    expect(screen.getByRole('tab', { name: /今天/ })).toHaveAttribute('aria-selected', 'true');
+  });
   it('uses precise server totals, switches real groups and loads the full far-future list only on its entry', async () => {
     harness();
     await screen.findByText('今日待办');

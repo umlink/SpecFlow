@@ -158,6 +158,7 @@ export function WeeklyReportGenerateDialog({
       else setMessage(`生成失败：${request.errorCode ?? '未知原因'}。`);
     },
     onError: (error: unknown) => {
+      void queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'ai', 'availability'] });
       setProgress(null);
       const unresolved =
         isAbortError(error) ||

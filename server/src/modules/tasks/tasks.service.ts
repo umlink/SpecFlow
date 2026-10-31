@@ -1,3 +1,4 @@
+import { taskListCount } from './task-list-count.js';
 import { replaceLabels } from '../labels/label-links.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
@@ -147,7 +148,7 @@ export class TasksService {
           orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
           take: query.limit + 1,
         }),
-        tx.tasks.count({ where }),
+        taskListCount(tx, where),
       ]);
       const items = rows.slice(0, query.limit),
         last = items.at(-1),

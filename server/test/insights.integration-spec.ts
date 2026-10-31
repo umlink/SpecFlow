@@ -1,3 +1,4 @@
+import { taskListCount } from '../src/modules/tasks/task-list-count.js';
 import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -215,6 +216,55 @@ afterAll(async () => {
   await db.$disconnect();
 });
 describe('insights real Fastify/MySQL', () => {
+  it('keeps indexed priority totals identical to Prisma for every list filter', async () => {
+    const missingId = newId();
+    const cases: [Record<string, unknown>, Prisma.TasksWhereInput][] = [
+      [{}, {}],
+      [{ status: 'todo' }, { status: 'todo' }],
+      [{ assigneeId: member }, { assigneeId: member }],
+      [{ unassigned: true }, { assigneeId: null }],
+      [{ unplanned: true }, { iterationId: null }],
+      [{ iterationId: missingId }, { iterationId: missingId }],
+      [{ requirementId: requirement }, { requirementId: requirement }],
+      [{ parentTaskId: overdue }, { parentTaskId: overdue }],
+      [{ code: 'MISSING-T-1' }, { code: 'MISSING-T-1' }],
+      [
+        { dueFrom: shift(-1), dueTo: today },
+        { dueDate: { gte: calendarDate(shift(-1)), lte: calendarDate(today) } },
+      ],
+      [{ dueFrom: today }, { dueDate: { gte: calendarDate(today) } }],
+      [{ dueTo: shift(-2) }, { dueDate: { lte: calendarDate(shift(-2)) } }],
+      [{ labelId: missingId }, { labelLinks: { some: { labelId: missingId } } }],
+      [
+        { status: 'cancelled', assigneeId: member, requirementId: requirement },
+        { status: 'cancelled', assigneeId: member, requirementId: requirement },
+      ],
+    ];
+    for (const [input, filter] of cases) {
+      const actual = await taskListCount(db, {
+        tenantId,
+        projectId: p1,
+        priority: 'P1',
+        ...filter,
+      });
+      const expected = await db.tasks.count({
+        where: { tenantId, projectId: p1, priority: 'P1', ...filter },
+      });
+      expect(actual, JSON.stringify(input)).toBe(expected);
+    }
+    expect(await taskListCount(db, { tenantId: otherTenant, projectId: p1, priority: 'P1' })).toBe(
+      0,
+    );
+  });
+  it('keeps dashboard risk totals and preview consistent with the risk list', async () => {
+    const dashboard = dashboardResponseSchema.parse((await get('/dashboard')).json<unknown>());
+    const risks = riskResponseSchema.parse((await get('/risks?limit=5')).json<unknown>());
+    expect(dashboard.risks).toEqual({
+      total: risks.total,
+      counts: risks.counts,
+      preview: risks.items,
+    });
+  });
   it('calculates effective completion, weekly investment, whole-task deviation and project task load', async () => {
     const response = await get('/dashboard');
     expect(response.statusCode, response.body).toBe(200);

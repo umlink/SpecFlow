@@ -416,7 +416,11 @@ FULLTEXT：`ft_req_text(title,description_md)` with ngram；查询必须带 tena
 `idx_tasks_assignee_status(tenant_id,assignee_id,status)`、
 `idx_tasks_project_due(tenant_id,project_id,due_date)`、
 `idx_tasks_project_updated(tenant_id,project_id,updated_at)`、
-`idx_tasks_requirement(tenant_id,requirement_id)`。
+`idx_tasks_requirement(tenant_id,requirement_id,project_id,status)`、
+`idx_tasks_project_priority_updated(tenant_id,project_id,priority,updated_at,id)`、
+`idx_tasks_project_risk(tenant_id,project_id,status,assignee_id,due_date,estimate_hours)`。
+
+后两条与需求关联覆盖扩展用于已复现的 11 万任务开发库查询慢问题，实测范围见 [查询优化](changes/development-query-optimization.md)；不代表生产容量验收。
 FULLTEXT：`ft_task_text(title,description_md)` with ngram。
 说明：有需求的任务执行态 iteration_id 必须等于 requirements.iteration_id，由需求移动/重开事务同步；需求未排期时二者均为空。已完成/已取消需求下因关闭迭代移出的任务可 iteration_id 为空，作为保留需求关联的历史例外，执行态互转/完成须先重开需求；取消及内容/评论/附件/真实工时维护仍按各自规则，不新增冻结字段。该例外通过需求 done/cancelled 且需求迭代非空、执行态任务迭代为空判定，状态动作锁定重验后返回409且不修改任务。任务重开有需求时取需求当前 iteration_id（可空），需求仍属 completed 迭代则409 STATE_CONFLICT且不改任务；无需求时原迭代关闭才清空，否则保留。重开共用 project→iteration→requirement→task 锁顺序并重验，归属变化写范围事件/审计，状态与归属合并一次 version+1，旧快照不变。锁项目/任务后检查 has_close_snapshot=0 且无 time_entries 才可物理删除；有工时由 FK RESTRICT 再兜底。关闭事务对快照集合单向置标志，实际变化时与归属变更合并使 version+1；重开/移出不清标志，不允许 DTO 批量赋值。
 

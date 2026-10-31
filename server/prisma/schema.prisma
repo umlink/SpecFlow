@@ -447,7 +447,9 @@ model Tasks {
   @@index([tenantId, assigneeId, status], map: "idx_tasks_assignee_status")
   @@index([tenantId, projectId, dueDate], map: "idx_tasks_project_due")
   @@index([tenantId, projectId, updatedAt], map: "idx_tasks_project_updated")
-  @@index([tenantId, requirementId], map: "idx_tasks_requirement")
+  @@index([tenantId, projectId, priority, updatedAt, id], map: "idx_tasks_project_priority_updated")
+  @@index([tenantId, projectId, status, assigneeId, dueDate, estimateHours], map: "idx_tasks_project_risk")
+  @@index([tenantId, requirementId, projectId, status], map: "idx_tasks_requirement")
   @@fulltext([title, descriptionMd], map: "ft_task_text")
   @@map("tasks")
 }

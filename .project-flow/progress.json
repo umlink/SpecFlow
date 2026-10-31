@@ -2253,5 +2253,25 @@
     },
     "productionCapacityVerified": false,
     "commitPushAuthorized": false
+  },
+  "developmentQueryOptimization": {
+    "status": "implemented_with_development_verification",
+    "source": "changes/development-query-optimization.md",
+    "evidence": "evidence/development-query-optimization-validation.json",
+    "tasks": 110000,
+    "focusedSamplesPerRoute": 30,
+    "focusedAllHttp200": true,
+    "dashboardSampleP95Ms": 1504,
+    "allPerformanceTargetsMet": false,
+    "serverUnitPassed": 68,
+    "mysqlInsightsPassed": 9,
+    "mysqlBoardAndCarriedTimePassed": 5,
+    "independentRuns": true,
+    "productionCapacityVerified": false,
+    "migrationsApplied": [
+      "krflow-dev",
+      "krflow_test"
+    ],
+    "commitPushAuthorized": true
   }
 }

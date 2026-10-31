@@ -1,0 +1,792 @@
+{
+  "at": "2026-10-31T02:43:57.688Z",
+  "baseCommit": "1491a0e707fd27b2aaa6c87c61188ff35e8077c3",
+  "scope": "Real authenticated HTTP on one local development server and the existing remote krflow-dev database, synthetic LOAD110K project. Read benchmarks only; temporary auth sessions removed in finally.",
+  "tasks": 110000,
+  "baseline": {
+    "at": "2026-10-31T02:14:36.883Z",
+    "database": "krflow-dev",
+    "tasks": 110000,
+    "coldFirstRequestMs": 973.2,
+    "results": [
+      {
+        "name": "task list",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 518.5,
+        "p95": 801.3,
+        "max": 801.3
+      },
+      {
+        "name": "board todo",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 420.9,
+        "p95": 535.8,
+        "max": 535.8
+      },
+      {
+        "name": "board in_progress",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 437.8,
+        "p95": 587.3,
+        "max": 587.3
+      },
+      {
+        "name": "board blocked",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 443.3,
+        "p95": 686.1,
+        "max": 686.1
+      },
+      {
+        "name": "board done",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 443.1,
+        "p95": 461.3,
+        "max": 461.3
+      },
+      {
+        "name": "next page",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 602.8,
+        "p95": 1012.1,
+        "max": 1012.1
+      },
+      {
+        "name": "priority",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 1156.2,
+        "p95": 1667.4,
+        "max": 1667.4
+      },
+      {
+        "name": "assignee",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 416.3,
+        "p95": 623.4,
+        "max": 623.4
+      },
+      {
+        "name": "iteration",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 410.6,
+        "p95": 482.8,
+        "max": 482.8
+      },
+      {
+        "name": "detail",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 352.8,
+        "p95": 418.1,
+        "max": 418.1
+      },
+      {
+        "name": "requirements",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 408.9,
+        "p95": 424.6,
+        "max": 424.6
+      },
+      {
+        "name": "iterations",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 681.6,
+        "p95": 853.2,
+        "max": 853.2
+      },
+      {
+        "name": "dashboard",
+        "samples": 10,
+        "statuses": {
+          "504": 10
+        },
+        "p50": 2354.1,
+        "p95": 2606.9,
+        "max": 2606.9
+      },
+      {
+        "name": "risks",
+        "samples": 10,
+        "statuses": {
+          "504": 10
+        },
+        "p50": 2481.2,
+        "p95": 2587.4,
+        "max": 2587.4
+      }
+    ],
+    "concurrent": {
+      "concurrency": 5,
+      "samples": 20,
+      "statuses": {
+        "200": 20
+      },
+      "p50": 443.4,
+      "p95": 956.5,
+      "max": 997
+    },
+    "dbCountMs": {
+      "p50": 47.281208999993396,
+      "p95": 95.58670800000255
+    },
+    "limits": "Single existing local development server; 10 warm samples per endpoint, not production load acceptance.",
+    "measurementNotes": [
+      "Each endpoint has 10 measured samples after one warm-up; p95 equals max at this sample count.",
+      "Initial assignee probe used an invalid null ID; excluded and replaced with 10 successful requests using a valid assignee.",
+      "Dashboard error confirmed: HTTP 504, application code 1015, The database query exceeded its time budget."
+    ]
+  },
+  "optimizedGeneral": {
+    "at": "2026-10-31T02:41:18.562Z",
+    "database": "krflow-dev",
+    "tasks": 110000,
+    "coldFirstRequestMs": 830.3,
+    "results": [
+      {
+        "name": "task list",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 485.8,
+        "p95": 581.3,
+        "max": 581.3
+      },
+      {
+        "name": "board todo",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 395.3,
+        "p95": 1156.5,
+        "max": 1156.5
+      },
+      {
+        "name": "board in_progress",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 382.2,
+        "p95": 500,
+        "max": 500
+      },
+      {
+        "name": "board blocked",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 385.5,
+        "p95": 405.7,
+        "max": 405.7
+      },
+      {
+        "name": "board done",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 397.1,
+        "p95": 430.6,
+        "max": 430.6
+      },
+      {
+        "name": "next page",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 475.4,
+        "p95": 523.6,
+        "max": 523.6
+      },
+      {
+        "name": "priority",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 402.6,
+        "p95": 417.9,
+        "max": 417.9
+      },
+      {
+        "name": "assignee",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 406.2,
+        "p95": 419.7,
+        "max": 419.7
+      },
+      {
+        "name": "iteration",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 385.4,
+        "p95": 631.3,
+        "max": 631.3
+      },
+      {
+        "name": "detail",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 299.9,
+        "p95": 323.8,
+        "max": 323.8
+      },
+      {
+        "name": "requirements",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 324,
+        "p95": 398.6,
+        "max": 398.6
+      },
+      {
+        "name": "iterations",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 597.5,
+        "p95": 616.9,
+        "max": 616.9
+      },
+      {
+        "name": "dashboard",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 1418.6,
+        "p95": 1501.1,
+        "max": 1501.1
+      },
+      {
+        "name": "risks",
+        "samples": 10,
+        "statuses": {
+          "200": 10
+        },
+        "p50": 1159.2,
+        "p95": 1205,
+        "max": 1205
+      }
+    ],
+    "concurrent": {
+      "concurrency": 5,
+      "samples": 20,
+      "statuses": {
+        "200": 20
+      },
+      "p50": 389.6,
+      "p95": 653.3,
+      "max": 659.4
+    },
+    "dbCountMs": {
+      "p50": 43.61149999999907,
+      "p95": 84.61920800000371
+    },
+    "limits": "Single existing local development server; 10 warm samples per endpoint, not production load acceptance."
+  },
+  "optimizedFocused": {
+    "at": "2026-10-31T02:43:57.688Z",
+    "results": [
+      {
+        "name": "priority",
+        "samples": 30,
+        "measurements": [
+          {
+            "ms": 402.3,
+            "status": 200
+          },
+          {
+            "ms": 381.6,
+            "status": 200
+          },
+          {
+            "ms": 387.2,
+            "status": 200
+          },
+          {
+            "ms": 383.1,
+            "status": 200
+          },
+          {
+            "ms": 379.7,
+            "status": 200
+          },
+          {
+            "ms": 393.6,
+            "status": 200
+          },
+          {
+            "ms": 373.9,
+            "status": 200
+          },
+          {
+            "ms": 376.6,
+            "status": 200
+          },
+          {
+            "ms": 389,
+            "status": 200
+          },
+          {
+            "ms": 367.7,
+            "status": 200
+          },
+          {
+            "ms": 381.5,
+            "status": 200
+          },
+          {
+            "ms": 376.8,
+            "status": 200
+          },
+          {
+            "ms": 376,
+            "status": 200
+          },
+          {
+            "ms": 381.1,
+            "status": 200
+          },
+          {
+            "ms": 372.9,
+            "status": 200
+          },
+          {
+            "ms": 389.8,
+            "status": 200
+          },
+          {
+            "ms": 382,
+            "status": 200
+          },
+          {
+            "ms": 376.4,
+            "status": 200
+          },
+          {
+            "ms": 392.1,
+            "status": 200
+          },
+          {
+            "ms": 379,
+            "status": 200
+          },
+          {
+            "ms": 377.5,
+            "status": 200
+          },
+          {
+            "ms": 386.4,
+            "status": 200
+          },
+          {
+            "ms": 376.5,
+            "status": 200
+          },
+          {
+            "ms": 382.5,
+            "status": 200
+          },
+          {
+            "ms": 379.7,
+            "status": 200
+          },
+          {
+            "ms": 377.8,
+            "status": 200
+          },
+          {
+            "ms": 384.3,
+            "status": 200
+          },
+          {
+            "ms": 366.4,
+            "status": 200
+          },
+          {
+            "ms": 377.2,
+            "status": 200
+          },
+          {
+            "ms": 380.2,
+            "status": 200
+          }
+        ],
+        "statuses": {
+          "200": 30
+        },
+        "p50": 379.7,
+        "p95": 393.6,
+        "max": 402.3
+      },
+      {
+        "name": "dashboard",
+        "samples": 30,
+        "measurements": [
+          {
+            "ms": 1411.2,
+            "status": 200
+          },
+          {
+            "ms": 1400.7,
+            "status": 200
+          },
+          {
+            "ms": 1391,
+            "status": 200
+          },
+          {
+            "ms": 1375.3,
+            "status": 200
+          },
+          {
+            "ms": 1392.7,
+            "status": 200
+          },
+          {
+            "ms": 1403.3,
+            "status": 200
+          },
+          {
+            "ms": 1399.5,
+            "status": 200
+          },
+          {
+            "ms": 1433.9,
+            "status": 200
+          },
+          {
+            "ms": 1455.4,
+            "status": 200
+          },
+          {
+            "ms": 1504,
+            "status": 200
+          },
+          {
+            "ms": 1440.4,
+            "status": 200
+          },
+          {
+            "ms": 1386.7,
+            "status": 200
+          },
+          {
+            "ms": 1480.2,
+            "status": 200
+          },
+          {
+            "ms": 1393.2,
+            "status": 200
+          },
+          {
+            "ms": 1385.8,
+            "status": 200
+          },
+          {
+            "ms": 1506.2,
+            "status": 200
+          },
+          {
+            "ms": 1450.7,
+            "status": 200
+          },
+          {
+            "ms": 1472.1,
+            "status": 200
+          },
+          {
+            "ms": 1443.9,
+            "status": 200
+          },
+          {
+            "ms": 1401.3,
+            "status": 200
+          },
+          {
+            "ms": 1464.4,
+            "status": 200
+          },
+          {
+            "ms": 1440.7,
+            "status": 200
+          },
+          {
+            "ms": 1370.3,
+            "status": 200
+          },
+          {
+            "ms": 1378.4,
+            "status": 200
+          },
+          {
+            "ms": 1363.7,
+            "status": 200
+          },
+          {
+            "ms": 1357.6,
+            "status": 200
+          },
+          {
+            "ms": 1392.3,
+            "status": 200
+          },
+          {
+            "ms": 1458.8,
+            "status": 200
+          },
+          {
+            "ms": 1427.6,
+            "status": 200
+          },
+          {
+            "ms": 1356.7,
+            "status": 200
+          }
+        ],
+        "statuses": {
+          "200": 30
+        },
+        "p50": 1401.3,
+        "p95": 1504,
+        "max": 1506.2
+      },
+      {
+        "name": "risks",
+        "samples": 30,
+        "measurements": [
+          {
+            "ms": 1184.4,
+            "status": 200
+          },
+          {
+            "ms": 1177.4,
+            "status": 200
+          },
+          {
+            "ms": 1151.5,
+            "status": 200
+          },
+          {
+            "ms": 1204.9,
+            "status": 200
+          },
+          {
+            "ms": 1185.6,
+            "status": 200
+          },
+          {
+            "ms": 1170,
+            "status": 200
+          },
+          {
+            "ms": 1165.6,
+            "status": 200
+          },
+          {
+            "ms": 1157.8,
+            "status": 200
+          },
+          {
+            "ms": 1147.6,
+            "status": 200
+          },
+          {
+            "ms": 1183.6,
+            "status": 200
+          },
+          {
+            "ms": 1226.2,
+            "status": 200
+          },
+          {
+            "ms": 1177.2,
+            "status": 200
+          },
+          {
+            "ms": 1164,
+            "status": 200
+          },
+          {
+            "ms": 1157.7,
+            "status": 200
+          },
+          {
+            "ms": 1162,
+            "status": 200
+          },
+          {
+            "ms": 1140.3,
+            "status": 200
+          },
+          {
+            "ms": 1206.4,
+            "status": 200
+          },
+          {
+            "ms": 1224.7,
+            "status": 200
+          },
+          {
+            "ms": 1160.6,
+            "status": 200
+          },
+          {
+            "ms": 1219,
+            "status": 200
+          },
+          {
+            "ms": 1155,
+            "status": 200
+          },
+          {
+            "ms": 1158.7,
+            "status": 200
+          },
+          {
+            "ms": 1162.9,
+            "status": 200
+          },
+          {
+            "ms": 1169,
+            "status": 200
+          },
+          {
+            "ms": 1167.9,
+            "status": 200
+          },
+          {
+            "ms": 1157.8,
+            "status": 200
+          },
+          {
+            "ms": 1146.5,
+            "status": 200
+          },
+          {
+            "ms": 1133.8,
+            "status": 200
+          },
+          {
+            "ms": 1142.4,
+            "status": 200
+          },
+          {
+            "ms": 1153.2,
+            "status": 200
+          }
+        ],
+        "statuses": {
+          "200": 30
+        },
+        "p50": 1162.9,
+        "p95": 1224.7,
+        "max": 1226.2
+      }
+    ]
+  },
+  "method": {
+    "clock": "performance.now until complete JSON body read/parse",
+    "warmupPerRoute": 1,
+    "focusedSamplesPerRoute": 30,
+    "baselineSamplesPerRoute": 10,
+    "percentile": "nearest rank; baseline p95 equals maximum at n=10",
+    "focusedRunAfterIntegrationCompleted": true,
+    "comparisonLimit": "Separate before/after runs, same dataset and endpoint paths; not a controlled production capacity experiment."
+  },
+  "checks": {
+    "serverUnit": {
+      "files": 17,
+      "passed": 68
+    },
+    "mysqlInsights": {
+      "files": 1,
+      "passed": 9,
+      "database": "dedicated krflow_test"
+    },
+    "mysqlBoardAndCarriedTime": {
+      "files": 2,
+      "passed": 5,
+      "database": "dedicated krflow_test"
+    },
+    "independentRunsNotSummedAsOneRun": true,
+    "typecheck": true,
+    "lint": true,
+    "format": true,
+    "build": true,
+    "prismaValidate": true,
+    "diffCheck": true,
+    "benchmarkSyntaxCheck": true,
+    "migrationsApplied": [
+      "krflow-dev",
+      "krflow_test"
+    ],
+    "webChecksRun": false,
+    "webChecksReason": "No frontend or API contract changes"
+  },
+  "limitations": [
+    "Single development API instance on CynosDB MySQL 8.0.30; production MySQL 8.4 and multi-replica capacity not accepted.",
+    "Focused dashboard sample p95 is 1504 ms, just above the 1500 ms design target; timeout repair is verified but universal SLA compliance is not.",
+    "No dense time-entry load, sustained load or write-throughput capacity acceptance.",
+    "Index hints need the new migrations applied before code deployment."
+  ],
+  "sourceSha256": {
+    "server/prisma/schema.prisma": "04455a80cfbfff66568e6b6574963fb9b47a58d62609d392d87df51a4b94ec43",
+    "server/src/modules/insights/insights.service.ts": "b1ac0fc8ec2ff507970100693cc38b7c06ae1e1e073618be2db60585f27fbb8a",
+    "server/src/modules/tasks/tasks.service.ts": "476ce5abe811564781eebaf5bbcf35efb58599e8199586142f7f5de023d32888",
+    "server/src/modules/tasks/task-list-count.ts": "70b0f35aa623aa2be3cd4b266310f499b7505e11cf264c0d1bbac518d904cee6",
+    "server/test/insights.integration-spec.ts": "53492af552e9daf7b882385bd73a8b706c211a10e2dcf809bf70edd2a37fdab8",
+    "server/prisma/migrations/20261031000100_task_query_indexes/migration.sql": "7d7ed80fd743d204dfaa4174483364c5d90db31c186433ea6366e4dfec9a32fd",
+    "server/prisma/migrations/20261031000200_task_requirement_scope_cover/migration.sql": "6b27209faa0847846b12601932fda8fcd828109f12a8a62624309932cded9cc5"
+  }
+}

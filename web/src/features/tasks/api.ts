@@ -21,11 +21,9 @@ export type TaskFilters = {
   unplanned?: boolean;
   code?: string;
 };
-function listQuery(filters: TaskFilters, cursor: string | null, limit: number): ListQuery {
+export function taskFilterQuery(filters: TaskFilters): Omit<ListQuery, 'cursor' | 'limit'> {
   return {
-    limit,
     ...(filters.labelId ? { labelId: filters.labelId } : {}),
-    ...(cursor ? { cursor } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.assigneeId ? { assigneeId: filters.assigneeId } : {}),
@@ -49,7 +47,7 @@ export function listTasks(
       apiClient.GET(taskPath, {
         params: {
           path: { tenantId, projectId },
-          query: listQuery(filters, cursor, limit),
+          query: { ...taskFilterQuery(filters), limit, ...(cursor ? { cursor } : {}) },
         },
         signal,
       }),

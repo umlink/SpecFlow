@@ -1,6 +1,6 @@
 # FE-12 审计日志与 CSV 导出（历史初版）
 
-当前导出格式已由 [Excel 导出变更](excel-exports.md) 替换；下方保留原 CSV 实现及验证记录。列表筛选透传仍待办。
+当前导出格式已由 [Excel 导出变更](excel-exports.md) 替换；下方保留原 CSV 实现及验证记录。列表筛选透传已由 [筛选闭环](excel-filter-parity.md) 补齐；下方“已知遗留”为当时记录。
 
 ## 目标与边界
 

@@ -22,11 +22,11 @@ export type RequirementFilters = {
   unplanned?: boolean;
   code?: string;
 };
-function listQuery(filters: RequirementFilters, cursor: string | null, limit: number): ListQuery {
+export function requirementFilterQuery(
+  filters: RequirementFilters,
+): Omit<ListQuery, 'cursor' | 'limit'> {
   return {
-    limit,
     ...(filters.labelId ? { labelId: filters.labelId } : {}),
-    ...(cursor ? { cursor } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.assigneeId ? { assigneeId: filters.assigneeId } : {}),
@@ -48,7 +48,7 @@ export function listRequirements(
       apiClient.GET(requirementPath, {
         params: {
           path: { tenantId, projectId },
-          query: listQuery(filters, cursor, limit),
+          query: { ...requirementFilterQuery(filters), limit, ...(cursor ? { cursor } : {}) },
         },
         signal,
       }),

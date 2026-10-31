@@ -1,4 +1,5 @@
-import { apiClient, apiError } from '@/lib/api/client';
+import type { operations } from '@/lib/api/schema';
+import { apiClient, apiError, assertResponseScope } from '@/lib/api/client';
 
 export type ExportKind = 'tasks' | 'requirements' | 'time-entries';
 const fileNames: Record<ExportKind, string> = {
@@ -14,27 +15,37 @@ async function errorBody(response: Response): Promise<unknown> {
   }
 }
 export type ExportRange = { startDate: string; endDate: string };
+type ExportQuery<Operation extends 'exportTasksExcel' | 'exportRequirementsExcel'> = Omit<
+  NonNullable<operations[Operation]['parameters']['query']>,
+  'cursor' | 'limit'
+>;
+export type ExportSelection =
+  | { kind: 'tasks'; filters?: ExportQuery<'exportTasksExcel'> }
+  | { kind: 'requirements'; filters?: ExportQuery<'exportRequirementsExcel'> }
+  | { kind: 'time-entries'; range: ExportRange };
 function request(
   tenantId: string,
   projectId: string,
-  kind: ExportKind,
-  range: ExportRange | undefined,
+  selection: ExportSelection,
+  signal?: AbortSignal,
 ) {
   const params = { path: { tenantId, projectId } };
-  if (kind === 'tasks')
+  if (selection.kind === 'tasks')
     return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/tasks.xlsx', {
-      params,
+      params: { ...params, query: selection.filters },
       parseAs: 'blob',
+      signal,
     });
-  if (kind === 'requirements')
+  if (selection.kind === 'requirements')
     return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/requirements.xlsx', {
-      params,
+      params: { ...params, query: selection.filters },
       parseAs: 'blob',
+      signal,
     });
-  if (!range) throw new Error('Time entry exports need a date range');
   return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/time-entries.xlsx', {
-    params: { ...params, query: range },
+    params: { ...params, query: selection.range },
     parseAs: 'blob',
+    signal,
   });
 }
 /**
@@ -44,17 +55,19 @@ function request(
 export async function downloadExport(
   tenantId: string,
   projectId: string,
-  kind: ExportKind,
-  range?: ExportRange,
+  selection: ExportSelection,
+  signal?: AbortSignal,
 ): Promise<void> {
-  const result = await request(tenantId, projectId, kind, range);
+  const result = await request(tenantId, projectId, selection, signal);
+  assertResponseScope(result.response);
   if (!result.response.ok) throw apiError(result.response.status, await errorBody(result.response));
+  signal?.throwIfAborted();
   const blob = result.data;
   if (!(blob instanceof Blob)) throw apiError(result.response.status, undefined);
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = fileNames[kind];
+  anchor.download = fileNames[selection.kind];
   anchor.rel = 'noopener';
   document.body.append(anchor);
   anchor.click();

@@ -1016,7 +1016,7 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "正式看板已完成。后续分别补编码助手真实宿主对话、真实模型/资料云链路与 HTTPS、生产 MySQL8.4、多副本/恢复/容量验收；Excel 列表筛选透传和 AI 模板虚拟预览继续暂缓。提交/推送按当轮授权。",
+  "nextAction": "Excel 列表筛选透传已完成。后续补编码助手真实宿主对话、真实模型/资料云链路与 HTTPS、生产 MySQL8.4、多副本/恢复/容量验收；AI 模板虚拟预览继续按先前决定暂缓。提交/推送按当轮授权。",
   "updatedAt": "2026-10-31T01:40:14.810993+00:00",
   "engineeringStandards": {
     "revision": 1,
@@ -2305,5 +2305,28 @@
     "developmentPort3000Updated": true,
     "commitAuthorized": true,
     "pushAuthorized": false
+  },
+  "excelFilterParity": {
+    "status": "implemented_with_local_verification",
+    "source": "changes/excel-filter-parity.md",
+    "evidence": "evidence/excel-filter-parity-validation.json",
+    "mysqlFilterParityPassed": 3,
+    "mysqlExportSafetyPassed": 7,
+    "mysqlAuditSkipped": 2,
+    "independentRuns": true,
+    "webUnitPassed": 219,
+    "webFinalExportFocusedPassed": 8,
+    "serverUnitPassed": 68,
+    "browserMockPassed": 3,
+    "viewports": [
+      1440,
+      1280,
+      1024
+    ],
+    "developmentRealHttpCodeExportsVerified": true,
+    "apiContractChanged": false,
+    "migrationRequired": false,
+    "productionFullExportCapacityVerified": false,
+    "commitPushAuthorized": true
   }
 }

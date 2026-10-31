@@ -1,3 +1,4 @@
+import { requirementFilterQuery } from './api';
 import { LabelFilter, LabelBadges } from '@/features/labels';
 import { useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -169,6 +170,7 @@ export function RequirementListPage() {
             tenantId={tenantId}
             projectId={projectId}
             kind="requirements"
+            filters={requirementFilterQuery(filters)}
             label="导出需求 Excel"
           />
           <CreateRequirementDialog

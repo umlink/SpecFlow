@@ -1,27 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { ApiError } from '@/lib/api/client';
 import { downloadExport } from './api';
-import type { ExportKind, ExportRange } from './api';
+import type { ExportSelection } from './api';
 
-/** Exports the whole project as Excel; the server enforces who may export what. */
-export function ExportExcelButton({
-  tenantId,
-  projectId,
-  kind,
-  label,
-  range,
-}: {
-  tenantId: string;
-  projectId: string;
-  kind: ExportKind;
-  label: string;
-  range?: ExportRange;
-}) {
+function exportFailure(error: unknown): string {
+  if (!(error instanceof ApiError)) return '导出未完成，请稍后重试。';
+  if (error.status === 403) return '当前角色无权导出该内容。';
+  if (error.code === serverErrorCodes.EXPORT_TOO_LARGE)
+    return '导出数据超过大小限制，请缩小筛选范围后重试。';
+  return error.message;
+}
+
+/** Exports all matches using the filters captured when clicked, across list pages. */
+export function ExportExcelButton(
+  props: { tenantId: string; projectId: string; label: string } & ExportSelection,
+) {
+  const { tenantId, projectId, kind, label } = props;
+  const scope = `${tenantId}/${projectId}/${kind}`;
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ scope: string; text: string } | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), [scope]);
   return (
     <div className="flex items-center gap-2">
       <Button
@@ -32,15 +35,15 @@ export function ExportExcelButton({
         onClick={() => {
           setPending(true);
           setMessage(null);
-          void downloadExport(tenantId, projectId, kind, range)
+          const request = new AbortController();
+          controller.current = request;
+          void downloadExport(tenantId, projectId, props, request.signal)
             .catch((error: unknown) => {
-              setMessage(
-                error instanceof ApiError
-                  ? error.status === 403
-                    ? '当前角色无权导出该内容。'
-                    : error.message
-                  : '导出未完成，请稍后重试。',
-              );
+              if (request.signal.aborted) return;
+              setMessage({
+                scope,
+                text: exportFailure(error),
+              });
             })
             .finally(() => setPending(false));
         }}
@@ -48,9 +51,9 @@ export function ExportExcelButton({
         {pending ? <Spinner /> : <Download data-icon="inline-start" />}
         {label}
       </Button>
-      {message && (
+      {message?.scope === scope && (
         <span role="status" className="text-xs text-destructive">
-          {message}
+          {message.text}
         </span>
       )}
     </div>

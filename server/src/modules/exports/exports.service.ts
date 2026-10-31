@@ -55,7 +55,7 @@ export class ExportsService {
     private readonly access: AccessService,
   ) {}
   private fields(q: TaskQuery | RequirementQuery): Prisma.Sql {
-    return Prisma.sql`${q.status ? Prisma.sql`AND x.status=${q.status}` : Prisma.empty} ${q.priority ? Prisma.sql`AND x.priority=${q.priority}` : Prisma.empty} ${q.unassigned ? Prisma.sql`AND x.assignee_id IS NULL` : q.assigneeId ? Prisma.sql`AND x.assignee_id=${q.assigneeId}` : Prisma.empty} ${q.unplanned ? Prisma.sql`AND x.iteration_id IS NULL` : q.iterationId ? Prisma.sql`AND x.iteration_id=${q.iterationId}` : Prisma.empty}`;
+    return Prisma.sql`${q.code ? Prisma.sql`AND x.code=${q.code}` : Prisma.empty} ${q.status ? Prisma.sql`AND x.status=${q.status}` : Prisma.empty} ${q.priority ? Prisma.sql`AND x.priority=${q.priority}` : Prisma.empty} ${q.unassigned ? Prisma.sql`AND x.assignee_id IS NULL` : q.assigneeId ? Prisma.sql`AND x.assignee_id=${q.assigneeId}` : Prisma.empty} ${q.unplanned ? Prisma.sql`AND x.iteration_id IS NULL` : q.iterationId ? Prisma.sql`AND x.iteration_id=${q.iterationId}` : Prisma.empty}`;
   }
   private async batch(
     actor: Actor,
@@ -96,14 +96,16 @@ export class ExportsService {
         }));
       }
       const query = q;
-      const filters = this.fields(query),
+      const labelTable =
+        kind === 'tasks' ? Prisma.sql`task_labels` : Prisma.sql`requirement_labels`;
+      const filters = Prisma.sql`${this.fields(query)} ${query.labelId ? Prisma.sql`AND EXISTS (SELECT 1 FROM ${labelTable} l WHERE l.tenant_id=${tid} AND l.project_id=${pid} AND l.item_id=x.id AND l.label_id=${query.labelId})` : Prisma.empty}`,
         select = Prisma.sql`x.id,x.title,x.status,x.priority,x.assignee_id AS assigneeId,u.display_name AS displayName,x.iteration_id AS iterationId,x.created_at AS createdAt,x.updated_at AS updatedAt`;
       if (kind === 'tasks') {
         const t = q;
         const rows = z
           .array(taskRow)
           .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select},x.requirement_id AS requirementId,x.estimate_hours AS estimate,x.due_date AS dueDate FROM tasks x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ${t.requirementId ? Prisma.sql`AND x.requirement_id=${t.requirementId}` : Prisma.empty} ${t.dueFrom ? Prisma.sql`AND x.due_date>=${calendarDate(t.dueFrom)}` : Prisma.empty} ${t.dueTo ? Prisma.sql`AND x.due_date<=${calendarDate(t.dueTo)}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
+            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select},x.requirement_id AS requirementId,x.estimate_hours AS estimate,x.due_date AS dueDate FROM tasks x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ${t.parentTaskId ? Prisma.sql`AND x.parent_task_id=${t.parentTaskId}` : Prisma.empty} ${t.requirementId ? Prisma.sql`AND x.requirement_id=${t.requirementId}` : Prisma.empty} ${t.dueFrom ? Prisma.sql`AND x.due_date>=${calendarDate(t.dueFrom)}` : Prisma.empty} ${t.dueTo ? Prisma.sql`AND x.due_date<=${calendarDate(t.dueTo)}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
           );
         return rows.map((row) => ({
           id: row.id,

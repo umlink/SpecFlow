@@ -1,3 +1,4 @@
+import { taskFilterQuery } from './api';
 import { LabelFilter, LabelBadges } from '@/features/labels';
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -182,6 +183,7 @@ export function TaskListPage() {
             tenantId={tenantId}
             projectId={projectId}
             kind="tasks"
+            filters={taskFilterQuery(filters)}
             label="导出任务 Excel"
           />
           <CreateTaskDialog

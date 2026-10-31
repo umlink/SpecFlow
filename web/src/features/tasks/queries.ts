@@ -18,9 +18,10 @@ export const taskListQuery = (
   projectId: string,
   filters: TaskFilters,
   limit = 30,
+  view: 'list' | 'board' = 'list',
 ) =>
   infiniteQueryOptions({
-    queryKey: taskKeys.list(tenantId, projectId, filters),
+    queryKey: [...taskScope(tenantId, projectId), view, filters] as const,
     queryFn: ({ signal, pageParam }) =>
       listTasks(tenantId, projectId, filters, pageParam, limit, signal),
     initialPageParam: null as string | null,

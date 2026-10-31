@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "mode": "autonomous",
-  "modeReason": "2026-10-31 user authorized the remaining v1.1 plan and confirmed one-level independent subtasks; implementation and scoped verification completed.",
+  "modeReason": "2026-10-31 用户授权正式任务看板开发；四列、独立分页/虚拟化、拖拽/键盘、状态恢复与详情保护已完成局部验收。",
   "phase": "verify",
   "status": "in_progress",
   "revisions": {
@@ -780,12 +780,13 @@
     },
     {
       "id": "FE-05",
-      "title": "任务列表与详情",
+      "title": "任务列表、看板与详情",
       "status": "completed",
       "evidence": [
-        "changes/frontend-tasks.md"
+        "changes/frontend-tasks.md",
+        "changes/task-board.md"
       ],
-      "completionScope": "Implemented frontend slice; verification limits remain in the associated change record."
+      "completionScope": "列表/正式四列看板/详情已实现；独立分页、十页缓存、变高虚拟化、状态保护与三档 Mock 浏览器及真实 HTTP/MySQL 分别验证，生产性能仍未验收。"
     },
     {
       "id": "FE-06",
@@ -1015,8 +1016,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "V11-02/06/13/15 development complete. Continue separately with real host/model/private-storage/HTTPS and target migration, production MySQL8.4, multi-replica, recovery and capacity acceptance. Task board, Excel filter propagation and AI template preview remain explicitly deferred. Commit/push only when requested.",
-  "updatedAt": "2026-10-31T00:48:59.312933+00:00",
+  "nextAction": "正式看板已完成。后续分别补编码助手真实宿主对话、真实模型/资料云链路与 HTTPS、生产 MySQL8.4、多副本/恢复/容量验收；Excel 列表筛选透传和 AI 模板虚拟预览继续暂缓。提交/推送按当轮授权。",
+  "updatedAt": "2026-10-31T01:40:14.810993+00:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1251,12 +1252,12 @@
       "one-level-independent-subtasks",
       "iteration-velocity",
       "weekly-report-streaming",
-      "risk-advice-streaming"
+      "risk-advice-streaming",
+      "task-board-independent-pagination-virtualization-drag-and-detail"
     ],
     "routeEntry": "../web/src/app/router.tsx",
     "validation": "changes/delivery-status-sync.md",
     "remaining": [
-      "formal task board with paginated virtualized status columns",
       "Excel task/requirement current-list filter propagation",
       "AI template virtual preview UI",
       "top notification recent-items popover deferred under current sidebar-only layout",
@@ -1450,29 +1451,41 @@
     "reviewedAt": "2026-10-30T09:54:21.172Z",
     "reviewScope": "Source and document alignment only; no new runtime acceptance",
     "latestIncrement": {
-      "source": "changes/v11-remaining-development.md",
-      "evidence": "evidence/v11-remaining-validation.json",
-      "baseCommit": "b8fe793a6c562f9ecf3053f4a58c039986840db3",
+      "source": "changes/task-board.md",
+      "evidence": "evidence/task-board-validation.json",
+      "baseCommit": "3bde9380579e991310dfd22c2c606b5ff10a6472",
       "workingTreeUncommitted": true,
-      "reviewedAt": "2026-10-31T00:48:59.312933+00:00",
-      "scope": [
-        "V11-15 weekly report streaming",
-        "V11-15 risk advice streaming",
-        "V11-02 project labels",
-        "V11-13 iteration velocity",
-        "V11-06 one-level independent subtasks"
-      ],
+      "reviewedAt": "2026-10-31T01:40:14.810993+00:00",
+      "scope": "Formal task board, scoped independent pagination and bounded cache/DOM, existing state actions and editable detail safeguards",
       "developmentComplete": true,
       "productionAcceptanceComplete": false
     },
-    "latestRegression": "evidence/v11-remaining-validation.json",
+    "latestRegression": "evidence/task-board-validation.json",
     "previousIncrement": {
       "source": "changes/controller-declarations-rollout.md",
       "baseCommit": "b8f8274",
       "workingTreeUncommitted": true,
       "reviewedAt": "2026-10-31T00:07:10.239527Z",
       "scope": "All Controller rollout with five prior failures repaired in four tests; 56 related MySQL tests passed; full earlier run kept as history, no deployment"
-    }
+    },
+    "priorIncrements": [
+      {
+        "source": "changes/v11-remaining-development.md",
+        "evidence": "evidence/v11-remaining-validation.json",
+        "baseCommit": "b8fe793a6c562f9ecf3053f4a58c039986840db3",
+        "workingTreeUncommitted": true,
+        "reviewedAt": "2026-10-31T00:48:59.312933+00:00",
+        "scope": [
+          "V11-15 weekly report streaming",
+          "V11-15 risk advice streaming",
+          "V11-02 project labels",
+          "V11-13 iteration velocity",
+          "V11-06 one-level independent subtasks"
+        ],
+        "developmentComplete": true,
+        "productionAcceptanceComplete": false
+      }
+    ]
   },
   "roadmapProgress": {
     "V11-14": {
@@ -2218,6 +2231,27 @@
       "diffCheck": true
     },
     "productionAcceptanceComplete": false,
+    "commitPushAuthorized": false
+  },
+  "taskBoard": {
+    "status": "implemented_with_local_verification",
+    "developmentComplete": true,
+    "source": "changes/task-board.md",
+    "evidence": "evidence/task-board-validation.json",
+    "pageSize": 30,
+    "maxPagesPerColumn": 10,
+    "checks": {
+      "webUnitPassed": 214,
+      "newBoardTests": 10,
+      "mysqlRelatedPassed": 21,
+      "browserPassed": 9,
+      "webTypecheck": true,
+      "webLint": true,
+      "webBuild": true,
+      "webFormat": true,
+      "apiCheck": true
+    },
+    "productionCapacityVerified": false,
     "commitPushAuthorized": false
   }
 }

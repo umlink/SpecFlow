@@ -1,0 +1,137 @@
+{
+  "stats": {
+    "startTime": "2026-10-31T01:37:39.725Z",
+    "duration": 60946.07,
+    "expected": 9,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "metrics": [
+    {
+      "totalMockTasks": 10000,
+      "mountedCards": 42,
+      "requests": [
+        {
+          "status": "todo",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "in_progress",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "blocked",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "done",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "todo",
+          "cursor": "30",
+          "limit": 30,
+          "priority": null
+        }
+      ],
+      "viewport": 1440
+    },
+    {
+      "totalMockTasks": 10000,
+      "mountedCards": 42,
+      "requests": [
+        {
+          "status": "todo",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "in_progress",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "blocked",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "done",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "todo",
+          "cursor": "30",
+          "limit": 30,
+          "priority": null
+        }
+      ],
+      "viewport": 1280
+    },
+    {
+      "totalMockTasks": 10000,
+      "mountedCards": 42,
+      "requests": [
+        {
+          "status": "todo",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "in_progress",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "blocked",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "done",
+          "cursor": null,
+          "limit": 30,
+          "priority": null
+        },
+        {
+          "status": "todo",
+          "cursor": "30",
+          "limit": 30,
+          "priority": null
+        }
+      ],
+      "viewport": 1024
+    },
+    {
+      "preloadedSyntheticTasks": 1000,
+      "mountedCards": 35,
+      "requests": 4,
+      "apiPageSize": 30,
+      "oversizedFixtureOnly": true
+    },
+    {
+      "preloadedSyntheticTasks": 10000,
+      "mountedCards": 35,
+      "requests": 4,
+      "apiPageSize": 30,
+      "oversizedFixtureOnly": true
+    }
+  ]
+}

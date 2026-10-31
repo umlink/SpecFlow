@@ -1,7 +1,7 @@
 import { SubtaskPanel } from './subtask-panel';
 import { ItemLabels } from '@/features/labels';
 import { TaskTimeCard } from '@/features/timesheets';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
@@ -115,14 +115,21 @@ function ScheduleFields({
   archived,
   onSubmit,
   submitting,
+  onDirtyChange,
 }: {
   task: TaskDetail;
   archived: boolean;
   onSubmit: (values: { estimateHours: string; dueDate: string }) => Promise<void>;
   submitting: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [estimateHours, setEstimateHours] = useState(task.estimateHours ?? '');
   const [dueDate, setDueDate] = useState(task.dueDate ?? '');
+  useEffect(() => {
+    onDirtyChange?.(
+      estimateHours !== (task.estimateHours ?? '') || dueDate !== (task.dueDate ?? ''),
+    );
+  }, [estimateHours, dueDate, task.estimateHours, task.dueDate, onDirtyChange]);
   const [error, setError] = useState<string | null>(null);
   async function save(): Promise<void> {
     const parsed = taskPropertiesSchema.safeParse({ estimateHours, dueDate });
@@ -171,8 +178,15 @@ function ScheduleFields({
     </div>
   );
 }
-function TaskDetailPageBody() {
-  const { tenantId = '', projectId = '', taskId = '' } = useParams();
+function TaskDetailPageBody({
+  taskIdOverride,
+  onDirtyChange,
+}: {
+  taskIdOverride?: string;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
+  const { tenantId = '', projectId = '', taskId: routeTaskId = '' } = useParams();
+  const taskId = taskIdOverride ?? routeTaskId;
   const queryClient = useQueryClient();
   const query = useQuery(taskDetailQuery(tenantId, projectId, taskId));
   const history = useQuery(taskHistoryQuery(tenantId, projectId, taskId));
@@ -193,6 +207,25 @@ function TaskDetailPageBody() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [form, setForm] = useState({ title: '', descriptionMd: '' });
+  const [commentDirty, setCommentDirty] = useState(false);
+  const [scheduleDirty, setScheduleDirty] = useState(false);
+  useEffect(() => {
+    onDirtyChange?.(
+      commentDirty ||
+        scheduleDirty ||
+        (editing &&
+          (form.title !== query.data?.title ||
+            form.descriptionMd !== (query.data?.descriptionMd ?? ''))),
+    );
+  }, [
+    editing,
+    form,
+    query.data?.title,
+    query.data?.descriptionMd,
+    commentDirty,
+    scheduleDirty,
+    onDirtyChange,
+  ]);
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
@@ -458,6 +491,8 @@ function TaskDetailPageBody() {
             projectId={projectId}
             documentType="task"
             documentId={taskId}
+            onDirtyChange={setCommentDirty}
+            readOnly={archived}
           />
           <SubtaskPanel
             key={`${tenantId}:${projectId}:${task.id}`}
@@ -642,6 +677,7 @@ function TaskDetailPageBody() {
                   task={task}
                   archived={archived}
                   submitting={savingSchedule}
+                  onDirtyChange={setScheduleDirty}
                   onSubmit={async (values) => {
                     setSavingSchedule(true);
                     await run(
@@ -881,6 +917,22 @@ export function TaskDetailPage() {
   return (
     <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
       <TaskDetailPageBody />
+    </WorkItemAttachmentMedia>
+  );
+}
+
+/** Shared editable detail used by the board dialog; authorization remains in the existing requests. */
+export function TaskDetailContent({
+  taskId,
+  onDirtyChange,
+}: {
+  taskId: string;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  const { tenantId = '', projectId = '' } = useParams();
+  return (
+    <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+      <TaskDetailPageBody taskIdOverride={taskId} onDirtyChange={onDirtyChange} />
     </WorkItemAttachmentMedia>
   );
 }

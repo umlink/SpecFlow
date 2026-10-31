@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -28,15 +28,22 @@ export function DocumentCommentsCard({
   projectId,
   documentType,
   documentId,
+  onDirtyChange,
+  readOnly = false,
 }: {
   tenantId: string;
   projectId: string;
   documentType: DocumentType;
   documentId: string;
+  onDirtyChange?: (dirty: boolean) => void;
+  readOnly?: boolean;
 }) {
   const session = useSession();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
+  useEffect(() => {
+    onDirtyChange?.(Boolean(draft));
+  }, [draft, onDirtyChange]);
   const [error, setError] = useState<string | null>(null);
   const idempotency = useRef<string | null>(null);
   const query = useInfiniteQuery(
@@ -54,7 +61,7 @@ export function DocumentCommentsCard({
   });
   async function submit(): Promise<void> {
     const bodyMd = draft.trim();
-    if (!bodyMd || create.isPending) return;
+    if (readOnly || !bodyMd || create.isPending) return;
     setError(null);
     try {
       await create.mutateAsync(bodyMd);
@@ -90,6 +97,7 @@ export function DocumentCommentsCard({
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <Textarea
+            disabled={readOnly}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             rows={3}
@@ -103,7 +111,7 @@ export function DocumentCommentsCard({
             <Button
               type="button"
               size="sm"
-              disabled={!draft.trim() || create.isPending}
+              disabled={readOnly || !draft.trim() || create.isPending}
               onClick={() => void submit()}
             >
               {create.isPending && <Spinner data-icon="inline-start" />}
@@ -143,7 +151,7 @@ export function DocumentCommentsCard({
                         variant="ghost"
                         size="sm"
                         aria-label={`删除 ${comment.author.displayName} 的评论`}
-                        disabled={remove.isPending}
+                        disabled={readOnly || remove.isPending}
                         onClick={() => void onDelete({ id: comment.id, version: comment.version })}
                       >
                         <Trash2 />

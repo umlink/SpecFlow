@@ -13,4 +13,4 @@
 - 前端只读取受保护的内部附件引用，不持有七牛或模型密钥；Markdown 用统一安全渲染；生成 API 类型通过命令更新。
 - 变更按 [简单 SDD](../.project-flow/development.md) 对应已有 REQ/AC，验证实际 lint/typecheck/build 及受影响交互；缺 scripts/依赖时先落实工程或说明限制，不冒充通过。
 
-当前前端已实现范围、页面入口、验证边界和剩余项见[Web README](README.md)、[交付状态](../.project-flow/changes/delivery-status-sync.md)与[进度](../.project-flow/progress.json)。继续页面开发或判断缺口前核对这些入口及对应 changes；正式任务看板仍未实现，当前业务任务列表已虚拟化，开发专用原型不能当作正式功能。最终 UI 微调按用户要求未追加验证，不能把初版截图或单元通过称为最终视觉验收。
+当前前端已实现范围、页面入口、验证边界和剩余项见[Web README](README.md)、[交付状态](../.project-flow/changes/delivery-status-sync.md)与[进度](../.project-flow/progress.json)。继续页面开发或判断缺口前核对这些入口及对应 changes；任务列表与正式四列看板均已接入虚拟滚动，看板各列独立分页及有限页缓存，见[看板交付](../.project-flow/changes/task-board.md)。开发专用原型不作正式验收；历史概览微调未追加验证的边界仍保留，本轮看板按自身证据核对。

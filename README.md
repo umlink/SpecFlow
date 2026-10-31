@@ -255,3 +255,5 @@ pnpm --dir web test:e2e
 编码助手完整开发交付、原生客户端检查与尚未执行的验收见[收尾记录](.project-flow/changes/developer-assistant-completion.md)。
 
 需求验收标准及AI/MCP上下文已交付，目标环境需应用新增迁移，见[交付记录](.project-flow/changes/requirement-acceptance-criteria.md)。
+
+正式任务看板已接入任务页：列表/看板共享筛选，四列独立分页与虚拟滚动，状态操作与详情沿现有服务端规则。具体范围与局部验收见 [看板交付](.project-flow/changes/task-board.md)；Excel 筛选透传和 AI 模板预览仍为独立待办。

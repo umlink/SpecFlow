@@ -1,12 +1,13 @@
 import { LabelFilter, LabelBadges } from '@/features/labels';
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Search, TriangleAlert } from 'lucide-react';
+import { Columns3, List, Search, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -28,6 +29,7 @@ import { CreateTaskDialog } from './task-create-dialog';
 import type { TaskFilters } from './api';
 import type { TaskSummary } from './schemas';
 
+const TaskBoard = lazy(() => import('./task-board').then((mod) => ({ default: mod.TaskBoard })));
 const ROW_HEIGHT = 52;
 const columns =
   'grid grid-cols-[92px_minmax(0,1fr)_84px_64px_108px_150px_112px] items-center gap-3';
@@ -91,6 +93,7 @@ export function TaskListPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const view = params.get('view') === 'board' ? 'board' : 'list';
   const [codeDraft, setCodeDraft] = useState(parseParam(params.get('code')));
   const status = parseEnum(params.get('status'), taskStatuses);
   const priority = parseEnum(params.get('priority'), priorities);
@@ -104,12 +107,16 @@ export function TaskListPage() {
     if (priority) parsed.priority = priority;
     if (iteration === 'unplanned') parsed.unplanned = true;
     else if (iteration) parsed.iterationId = iteration;
-    if (assignee) parsed.assigneeId = assignee;
+    if (assignee === 'unassigned') parsed.unassigned = true;
+    else if (assignee) parsed.assigneeId = assignee;
     if (code) parsed.code = code;
     if (labelId) parsed.labelId = labelId;
     return parsed;
   }, [status, priority, iteration, assignee, code, labelId]);
-  const query = useInfiniteQuery(taskListQuery(tenantId, projectId, filters));
+  const query = useInfiniteQuery({
+    ...taskListQuery(tenantId, projectId, filters),
+    enabled: view === 'list',
+  });
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', true));
   const iterationNames = useMemo(
@@ -131,6 +138,7 @@ export function TaskListPage() {
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
       const values = new URLSearchParams(previous);
+      values.delete('taskId');
       for (const [key, value] of Object.entries(next)) {
         if (value) values.set(key, value);
         else values.delete(key);
@@ -147,7 +155,11 @@ export function TaskListPage() {
   const loading = query.isPending || iterations.isPending;
   const loadError = query.error;
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
+    <Tabs
+      value={view}
+      onValueChange={(value) => update({ view: value === 'board' ? 'board' : null })}
+      className="flex min-w-0 w-full flex-col gap-6"
+    >
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">任务</h1>
@@ -155,7 +167,17 @@ export function TaskListPage() {
             任务可在待办直接开始；进入阻塞需填写原因，重开终态任务前先确认需求状态。
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <TabsList aria-label="任务视图">
+            <TabsTrigger value="list">
+              <List data-icon="inline-start" />
+              列表
+            </TabsTrigger>
+            <TabsTrigger value="board">
+              <Columns3 data-icon="inline-start" />
+              看板
+            </TabsTrigger>
+          </TabsList>
           <ExportExcelButton
             tenantId={tenantId}
             projectId={projectId}
@@ -241,14 +263,17 @@ export function TaskListPage() {
         >
           <SelectTrigger className="w-36" aria-label="按负责人筛选">
             <SelectValue>
-              {assignee
-                ? (members.data?.items.find((item) => item.userId === assignee)?.displayName ??
-                  '所选成员')
-                : '全部负责人'}
+              {assignee === 'unassigned'
+                ? '未分配'
+                : assignee
+                  ? (members.data?.items.find((item) => item.userId === assignee)?.displayName ??
+                    '所选成员')
+                  : '全部负责人'}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">全部负责人</SelectItem>
+            <SelectItem value="unassigned">未分配</SelectItem>
             {(members.data?.items ?? []).map((item) => (
               <SelectItem key={item.userId} value={item.userId}>
                 {item.displayName}
@@ -276,80 +301,106 @@ export function TaskListPage() {
           </Button>
         </form>
       </div>
-      {loading ? (
-        <ListSkeleton />
-      ) : loadError ? (
-        <ProjectError error={loadError} onRetry={() => void query.refetch()} />
-      ) : rows.length ? (
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className={cn(columns, 'rounded-lg px-3 pb-2 text-xs text-muted-foreground')}>
-            <span>编码</span>
-            <span>标题</span>
-            <span>状态</span>
-            <span>优先级</span>
-            <span>负责人</span>
-            <span>所属迭代</span>
-            <span className="text-right">截止日期</span>
-          </div>
-          <div
-            ref={scrollRef}
-            onScroll={onScroll}
-            className="max-h-[560px] min-w-0 overflow-y-auto rounded-xl ring-1 ring-border"
-          >
-            <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-              {virtualizer.getVirtualItems().map((virtualRow) => {
-                const task = rows[virtualRow.index];
-                if (!task) return null;
-                return (
-                  <div
-                    key={task.id}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      height: virtualRow.size,
-                      transform: `translateY(${virtualRow.start}px)`,
-                    }}
-                  >
-                    <TaskRow
-                      task={task}
-                      iterationNames={iterationNames}
-                      onSelect={() =>
-                        void navigate(`${paths.project(tenantId, projectId)}/tasks/${task.id}`)
-                      }
-                    />
-                  </div>
-                );
-              })}
+      <TabsContent value="board">
+        <Suspense fallback={<ListSkeleton />}>
+          <TaskBoard
+            key={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
+            tenantId={tenantId}
+            projectId={projectId}
+            filters={filters}
+            iterationNames={iterationNames}
+            iterationStates={
+              new Map((iterations.data?.items ?? []).map((item) => [item.id, item.status]))
+            }
+            selectedTaskId={params.get('taskId')}
+            onSelectTask={(id) =>
+              setParams((previous) => {
+                const next = new URLSearchParams(previous);
+                if (id) next.set('taskId', id);
+                else next.delete('taskId');
+                return next;
+              })
+            }
+            onShowList={() => update({ view: null })}
+          />
+        </Suspense>
+      </TabsContent>
+      <TabsContent value="list">
+        {loading ? (
+          <ListSkeleton />
+        ) : loadError ? (
+          <ProjectError error={loadError} onRetry={() => void query.refetch()} />
+        ) : rows.length ? (
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className={cn(columns, 'rounded-lg px-3 pb-2 text-xs text-muted-foreground')}>
+              <span>编码</span>
+              <span>标题</span>
+              <span>状态</span>
+              <span>优先级</span>
+              <span>负责人</span>
+              <span>所属迭代</span>
+              <span className="text-right">截止日期</span>
             </div>
-            {query.isFetchingNextPage && (
-              <p className="border-t py-3 text-center text-xs text-muted-foreground">
-                正在加载更多任务…
-              </p>
-            )}
+            <div
+              ref={scrollRef}
+              onScroll={onScroll}
+              className="max-h-[560px] min-w-0 overflow-y-auto rounded-xl ring-1 ring-border"
+            >
+              <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+                {virtualizer.getVirtualItems().map((virtualRow) => {
+                  const task = rows[virtualRow.index];
+                  if (!task) return null;
+                  return (
+                    <div
+                      key={task.id}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: virtualRow.size,
+                        transform: `translateY(${virtualRow.start}px)`,
+                      }}
+                    >
+                      <TaskRow
+                        task={task}
+                        iterationNames={iterationNames}
+                        onSelect={() =>
+                          void navigate(`${paths.project(tenantId, projectId)}/tasks/${task.id}`)
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              {query.isFetchingNextPage && (
+                <p className="border-t py-3 text-center text-xs text-muted-foreground">
+                  正在加载更多任务…
+                </p>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              共 {query.data?.pages[0]?.total ?? rows.length} 条任务 · 已加载 {rows.length} 条
+              {hasMore && '，向下滚动继续加载'}
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            共 {query.data?.pages[0]?.total ?? rows.length} 条任务 · 已加载 {rows.length} 条
-            {hasMore && '，向下滚动继续加载'}
+        ) : (
+          <ProjectEmpty
+            title="还没有任务"
+            description={
+              code
+                ? '没有匹配该编码的任务；请确认编码输入是否完整。'
+                : '创建第一条任务；可关联需求，由需求拆解交付。'
+            }
+          />
+        )}
+        {query.isSuccess && rows.length === 0 && (query.data.pages[0]?.total ?? 0) > 0 && (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <TriangleAlert className="size-3.5" aria-hidden="true" />
+            列表数据与统计不一致，请刷新重试。
           </p>
-        </div>
-      ) : (
-        <ProjectEmpty
-          title="还没有任务"
-          description={
-            code
-              ? '没有匹配该编码的任务；请确认编码输入是否完整。'
-              : '创建第一条任务；可关联需求，由需求拆解交付。'
-          }
-        />
-      )}
-      {query.isSuccess && rows.length === 0 && (query.data.pages[0]?.total ?? 0) > 0 && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <TriangleAlert className="size-3.5" aria-hidden="true" />
-          列表数据与统计不一致，请刷新重试。
-        </p>
-      )}
-    </div>
+        )}
+      </TabsContent>
+    </Tabs>
   );
 }

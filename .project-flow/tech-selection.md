@@ -36,7 +36,7 @@
 | 表单 | React Hook Form 7 + Zod 4 | Formik + Yup | 与 shadcn Form 集成好 |
 | 表格 | TanStack Table 8 | AG Grid | shadcn Data Table 基于 TanStack Table |
 | 虚拟列表 | TanStack Virtual 3 / @tanstack/react-virtual | — | SRC-026明确要求；任务表格/看板列必须实现，配合服务端游标；首个业务列表用例安装并锁定兼容版本 |
-| 拖拽 | dnd-kit 6 | react-beautiful-dnd | 看板拖拽，维护活跃 |
+| 拖拽 | dnd-kit 6（@dnd-kit/core 6.3.1） | react-beautiful-dnd | 正式看板已安装并锁定所选主版本；不依官网新主版本升级 |
 | 图表 | Recharts 3 | ECharts | shadcn charts 默认 Recharts |
 | 图标 | lucide-react | — | shadcn 默认图标库 |
 | 提示 | sonner | — | shadcn 推荐 toast |

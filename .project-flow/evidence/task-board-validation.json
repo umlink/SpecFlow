@@ -1,0 +1,267 @@
+{
+  "checkedAt": "2026-10-31T01:40:14.810993+00:00",
+  "source": "changes/task-board.md",
+  "baseCommit": "3bde9380579e991310dfd22c2c606b5ff10a6472",
+  "developmentComplete": true,
+  "workingTreeUncommitted": true,
+  "requirements": [
+    "REQ-004",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-080",
+    "AC-092",
+    "AC-104",
+    "SRC-026"
+  ],
+  "implementation": {
+    "columns": [
+      "todo",
+      "in_progress",
+      "blocked",
+      "done"
+    ],
+    "cancelledInList": true,
+    "dndKitCore": "6.3.1",
+    "pageSize": 30,
+    "maxPagesPerColumn": 10,
+    "overscan": 5,
+    "queryCachesSeparateFromList": true,
+    "existingTaskCommandsReused": true,
+    "migrationRequired": false,
+    "serverBusinessSourceChanged": false,
+    "detailsUnsavedInputsAndBrowserBackProtected": true
+  },
+  "checks": {
+    "webTypecheck": true,
+    "webLint": true,
+    "webFormat": true,
+    "webBuild": true,
+    "webApiCheck": true,
+    "webUnit": {
+      "files": 44,
+      "passed": 214,
+      "failed": 0,
+      "newBoardTests": 10
+    },
+    "serverTypecheck": true,
+    "serverLint": true,
+    "serverFormat": true,
+    "mysqlRelated": {
+      "files": [
+        "test/task-board.integration-spec.ts",
+        "test/work-item-commands.integration-spec.ts",
+        "test/tasks.integration-spec.ts"
+      ],
+      "passed": 21,
+      "failed": 0,
+      "durationSeconds": 105.89,
+      "database": "dedicated krflow_test",
+      "realIdentityHttpAndTransactions": true
+    },
+    "browser": {
+      "passed": 9,
+      "failed": 0,
+      "flaky": 0,
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ],
+      "data": "Mock",
+      "stats": {
+        "startTime": "2026-10-31T01:37:39.725Z",
+        "duration": 60946.07,
+        "expected": 9,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "metrics": [
+        {
+          "totalMockTasks": 10000,
+          "mountedCards": 42,
+          "requests": [
+            {
+              "status": "todo",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "in_progress",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "blocked",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "done",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "todo",
+              "cursor": "30",
+              "limit": 30,
+              "priority": null
+            }
+          ],
+          "viewport": 1440
+        },
+        {
+          "totalMockTasks": 10000,
+          "mountedCards": 42,
+          "requests": [
+            {
+              "status": "todo",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "in_progress",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "blocked",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "done",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "todo",
+              "cursor": "30",
+              "limit": 30,
+              "priority": null
+            }
+          ],
+          "viewport": 1280
+        },
+        {
+          "totalMockTasks": 10000,
+          "mountedCards": 42,
+          "requests": [
+            {
+              "status": "todo",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "in_progress",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "blocked",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "done",
+              "cursor": null,
+              "limit": 30,
+              "priority": null
+            },
+            {
+              "status": "todo",
+              "cursor": "30",
+              "limit": 30,
+              "priority": null
+            }
+          ],
+          "viewport": 1024
+        },
+        {
+          "preloadedSyntheticTasks": 1000,
+          "mountedCards": 35,
+          "requests": 4,
+          "apiPageSize": 30,
+          "oversizedFixtureOnly": true
+        },
+        {
+          "preloadedSyntheticTasks": 10000,
+          "mountedCards": 35,
+          "requests": 4,
+          "apiPageSize": 30,
+          "oversizedFixtureOnly": true
+        }
+      ],
+      "screenshotVisualInspection": [
+        1440,
+        1280,
+        1024
+      ]
+    },
+    "independentRunsNotSummed": true,
+    "diffCheck": true,
+    "documentation": {
+      "markdownFiles": 11,
+      "localLinks": 194,
+      "taskIdsUnique": 48,
+      "sourceFingerprints": 15,
+      "problems": 0
+    }
+  },
+  "contracts": {
+    "paths": 132,
+    "operations": 165,
+    "changed": false
+  },
+  "limits": {
+    "realBrowserToBackendWriteVerified": false,
+    "fullMysqlSuiteRerun": false,
+    "productionCapacityVerified": false,
+    "multipleReplicasVerified": false,
+    "deployed": false,
+    "committed": false,
+    "pushed": false,
+    "syntheticOversizedPreloadOnlyTestsDomNotApiCapacity": true,
+    "existingLargeBuildChunksWarning": true
+  },
+  "testEnvironment": {
+    "finalBrowserOrigin": "http://127.0.0.1:5174",
+    "isolatedViteCache": true,
+    "temporaryOverrides": "Port/cache only; same application and Vite configuration",
+    "initialSharedDevServerAndOutdatedDependencyFailuresNotCountedAsPassing": true
+  },
+  "preservedOtherChange": {
+    "path": "web/vite.config.ts",
+    "modifiedByThisTask": false,
+    "sha256": "63a754bc120e0cfce4300b1f5e6469953022b1340cc6c9066a75f3d5ffeb4dca"
+  },
+  "sourceSha256": {
+    "server/test/task-board.integration-spec.ts": "a9845ee877b36a9aba6a74ae2d8190bdf895c4f37d5e5cf5df01c4e288f6ea5e",
+    "web/e2e/task-board.spec.ts": "140ae4c15e2deeca02dd8806e2dde096c517d01e3b7196a64bc8b8c0b9ad11ea",
+    "web/package.json": "c514a7df4f63651d2116c60fbda815ae0ca0fa24ee6b2e67690c3acbd4eff92b",
+    "web/pnpm-lock.yaml": "783dfde48341ff45b819b05bfa96cb7d44b189b4c4fec912d8a89ac6cb7ef911",
+    "web/src/features/tasks/board-policy.ts": "7eed2c2a42f025fa0a47b61caef3c7cd97203c3e097b5da5465866344b41bc52",
+    "web/src/features/tasks/queries.ts": "89c7dff80b54eadcf1a4b19a2fe63a95ca2927a706b820b46f77fb2baeb9051b",
+    "web/src/features/tasks/task-board-action-dialog.tsx": "f5b9bb247db776d5762fd13fd1c25ca5b6cfc2ffc5685225a95773f3dc6780f0",
+    "web/src/features/tasks/task-board-card.tsx": "8bfa0570a8704e2d90142f01dc3865ab299af02e0d16644461f752973624284a",
+    "web/src/features/tasks/task-board-column.tsx": "6b202db73006b1dddfbe7228018208f8a91e12fd661604ac907ee73e54d74d63",
+    "web/src/features/tasks/task-board-detail.tsx": "702a6d5b6c7d621912de3c12fd09b76d3f0c13218c2c0b49fcad6e5a5a7fc312",
+    "web/src/features/tasks/task-board.test.tsx": "df8ddf47d319b6d1f439840f598a70a9ce4cfdf806302d81142a9a7fcca8dbb2",
+    "web/src/features/tasks/task-board.tsx": "eff543360ce5601848a54f7da195a3e5dbf4f89c145dec440e7ac460f61799db",
+    "web/src/features/tasks/task-detail-page.tsx": "3b229ea764243efa9df552e610dd2ef500f3f2b0805a77da7bc7fe7b945606d1",
+    "web/src/features/tasks/task-list-page.tsx": "b3cf59c39f3f0b9837175016f11f54bb0280484b39b2e2f09b86abe1471ad61d",
+    "web/src/features/work-items/comments-card.tsx": "7ed10156cc42b6af43b6afbb3174a394ef6c65eeba7e65e3f644944b463b5738"
+  }
+}

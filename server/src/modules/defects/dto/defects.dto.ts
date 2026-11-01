@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { businessCodeSchema } from '../../work-items/business-code.js';
 import {
   markdownSchema,
+  attachmentsSchema,
   pageQuery,
   prioritySchema,
   userSummary,
@@ -70,6 +71,7 @@ export const defectCreate = z.strictObject({
   actualMd: markdownSchema.nullable().optional(),
   reproStepsMd: markdownSchema.nullable().optional(),
   environmentMd: markdownSchema.nullable().optional(),
+  attachments: attachmentsSchema.default({ mountIds: [] }),
   severity: defectSeverity.default('medium'),
   priority: prioritySchema.default('P2'),
   requirementId: z.uuid().nullable().optional(),
@@ -87,6 +89,7 @@ export const defectPatch = z.strictObject({
   actualMd: markdownSchema.nullable().optional(),
   reproStepsMd: markdownSchema.nullable().optional(),
   environmentMd: markdownSchema.nullable().optional(),
+  attachments: attachmentsSchema.optional(),
   severity: defectSeverity.optional(),
   priority: prioritySchema.optional(),
   requirementId: z.uuid().nullable().optional(),

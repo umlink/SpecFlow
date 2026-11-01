@@ -17,6 +17,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/business/status-badge';
+import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { ApiError } from '@/lib/api/client';
 import { paths } from '@/lib/paths';
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
@@ -55,6 +56,17 @@ function DetailSkeleton() {
       <Skeleton className="h-48 rounded-xl" />
       <Skeleton className="h-64 rounded-xl" />
     </div>
+  );
+}
+
+function MarkdownSection({ title, source }: { title: string; source: string | null }) {
+  return (
+    <section>
+      <h2 className="text-sm font-medium">{title}</h2>
+      <div className="mt-2 text-muted-foreground">
+        {source?.trim() ? <MarkdownPreview source={source} /> : <p>未填写</p>}
+      </div>
+    </section>
   );
 }
 export function DefectDetailPage() {
@@ -157,38 +169,13 @@ export function DefectDetailPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <section>
-                <h2 className="text-sm font-medium">描述</h2>
-                <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
-                  {defect.descriptionMd || '未填写'}
-                </p>
-              </section>
+              <MarkdownSection title="描述" source={defect.descriptionMd} />
               <div className="grid gap-4 md:grid-cols-2">
-                <section>
-                  <h2 className="text-sm font-medium">期望结果</h2>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
-                    {defect.expectedMd || '未填写'}
-                  </p>
-                </section>
-                <section>
-                  <h2 className="text-sm font-medium">实际结果</h2>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
-                    {defect.actualMd || '未填写'}
-                  </p>
-                </section>
+                <MarkdownSection title="期望结果" source={defect.expectedMd} />
+                <MarkdownSection title="实际结果" source={defect.actualMd} />
               </div>
-              <section>
-                <h2 className="text-sm font-medium">复现步骤</h2>
-                <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
-                  {defect.reproStepsMd || '未填写'}
-                </p>
-              </section>
-              <section>
-                <h2 className="text-sm font-medium">环境信息</h2>
-                <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
-                  {defect.environmentMd || '未填写'}
-                </p>
-              </section>
+              <MarkdownSection title="复现步骤" source={defect.reproStepsMd} />
+              <MarkdownSection title="环境信息" source={defect.environmentMd} />
             </CardContent>
           </Card>
           <Card>
@@ -218,7 +205,9 @@ export function DefectDetailPage() {
               {defect.sourceObservedMd && (
                 <div className="md:col-span-2">
                   <span className="text-muted-foreground">测试观察</span>
-                  <p className="mt-1 whitespace-pre-wrap">{defect.sourceObservedMd}</p>
+                  <div className="mt-1">
+                    <MarkdownPreview source={defect.sourceObservedMd} />
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -251,9 +240,11 @@ export function DefectDetailPage() {
                     打开 CI 运行 <ExternalLink className="size-3" />
                   </a>
                 )}
-                <p className="whitespace-pre-wrap text-muted-foreground">
-                  {defect.latestFix.summaryMd ?? '暂无说明'}
-                </p>
+                {defect.latestFix.summaryMd?.trim() ? (
+                  <MarkdownPreview source={defect.latestFix.summaryMd} />
+                ) : (
+                  <p className="text-muted-foreground">暂无说明</p>
+                )}
               </CardContent>
             </Card>
           )}
@@ -278,9 +269,7 @@ export function DefectDetailPage() {
                       结论：{resolutionLabels[item.resolution]}
                     </div>
                   )}
-                  {item.reasonMd && (
-                    <div className="whitespace-pre-wrap text-muted-foreground">{item.reasonMd}</div>
-                  )}
+                  {item.reasonMd && <MarkdownPreview source={item.reasonMd} />}
                 </div>
               ))}
             </CardContent>
@@ -374,7 +363,9 @@ export function DefectDetailPage() {
             <CardContent className="text-sm text-muted-foreground">
               {defect.resolution ? resolutionLabels[defect.resolution] : '尚未填写'}
               {defect.resolutionReasonMd && (
-                <p className="mt-2 whitespace-pre-wrap">{defect.resolutionReasonMd}</p>
+                <div className="mt-2">
+                  <MarkdownPreview source={defect.resolutionReasonMd} />
+                </div>
               )}
             </CardContent>
           </Card>

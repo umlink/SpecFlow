@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: d214f168102b7d622bdee137ea442ff6f5c86e64abfe353e52fa9a83c545442b
+// Generated from web/openapi.json; SHA-256: 57d1ef9cb538b1a4cc7a486cb8c05b23d595b889aba4b7e654700a78a6a6a4ad
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -35977,6 +35977,14 @@ export interface operations {
                     reproStepsMd?: string | null;
                     environmentMd?: string | null;
                     /**
+                     * @default {
+                     *       "mountIds": []
+                     *     }
+                     */
+                    attachments?: {
+                        mountIds: string[];
+                    };
+                    /**
                      * @default medium
                      * @enum {string}
                      */
@@ -36482,6 +36490,9 @@ export interface operations {
                     actualMd?: string | null;
                     reproStepsMd?: string | null;
                     environmentMd?: string | null;
+                    attachments?: {
+                        mountIds: string[];
+                    };
                     /** @enum {string} */
                     severity?: "critical" | "high" | "medium" | "low";
                     /** @enum {string} */

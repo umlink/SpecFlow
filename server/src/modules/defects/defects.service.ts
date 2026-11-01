@@ -11,6 +11,8 @@ import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { AttachmentsService } from '../attachments/attachments.service.js';
+import { inlineAttachmentIds } from '../attachments/markdown-references.js';
 import type { Actor } from '../identity/actor.js';
 import { nextBusinessCode } from '../work-items/business-code.js';
 import { qualifiedAssignee } from '../work-items/work-item-policy.js';
@@ -75,6 +77,21 @@ const detailSelect = {
 
 type SummaryRow = Prisma.DefectsGetPayload<{ select: typeof summarySelect }>;
 type DetailRow = Prisma.DefectsGetPayload<{ select: typeof detailSelect }>;
+
+export function defectReferenceMarkdown(row: {
+  descriptionMd: string | null;
+  expectedMd: string | null;
+  actualMd: string | null;
+  reproStepsMd: string | null;
+  environmentMd: string | null;
+}) {
+  const ids = new Set(
+    [row.descriptionMd, row.expectedMd, row.actualMd, row.reproStepsMd, row.environmentMd].flatMap(
+      (text) => inlineAttachmentIds(text ?? ''),
+    ),
+  );
+  return [...ids].map((id) => `![](aiflow-attachment:${id})`).join('\n');
+}
 
 const evidenceSchema = z.strictObject({
   refs: z.array(z.string()).max(10),
@@ -181,6 +198,7 @@ export class DefectsService {
   constructor(
     private readonly db: PrismaService,
     private readonly access: AccessService,
+    private readonly attachments: AttachmentsService,
     private readonly notifications: NotificationsService,
   ) {}
 
@@ -482,6 +500,14 @@ export class DefectsService {
               createdAt: now,
             },
           });
+          const markdown = defectReferenceMarkdown(defect);
+          if (body.attachments.mountIds.length || markdown)
+            await this.attachments.syncReferences(
+              tx,
+              actor,
+              { tenantId, projectId, documentType: 'defect', documentId: id },
+              { mountIds: body.attachments.mountIds, markdown },
+            );
           await writeAudit(tx, {
             tenantId,
             actorUserId: actor.userId,
@@ -521,7 +547,16 @@ export class DefectsService {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
       const current = await tx.defects.findFirst({
         where: { tenantId, projectId, id },
-        select: { ...summarySelect, reporterId: true, assigneeId: true },
+        select: {
+          ...summarySelect,
+          reporterId: true,
+          assigneeId: true,
+          descriptionMd: true,
+          expectedMd: true,
+          actualMd: true,
+          reproStepsMd: true,
+          environmentMd: true,
+        },
       });
       if (!current) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       const manage = this.canManage(scope, actor);
@@ -569,8 +604,44 @@ export class DefectsService {
             : {}),
           version: { increment: 1 },
         },
-        select: { id: true },
+        select: {
+          id: true,
+          descriptionMd: true,
+          expectedMd: true,
+          actualMd: true,
+          reproStepsMd: true,
+          environmentMd: true,
+        },
       });
+      if (
+        body.attachments ||
+        body.descriptionMd !== undefined ||
+        body.expectedMd !== undefined ||
+        body.actualMd !== undefined ||
+        body.reproStepsMd !== undefined ||
+        body.environmentMd !== undefined
+      ) {
+        const mountIds =
+          body.attachments?.mountIds ??
+          (
+            await tx.attachmentReferences.findMany({
+              where: {
+                tenantId,
+                projectId,
+                documentType: 'defect',
+                documentId: id,
+                referenceType: 'mount',
+              },
+              select: { attachmentId: true },
+            })
+          ).map((ref) => ref.attachmentId);
+        await this.attachments.syncReferences(
+          tx,
+          actor,
+          { tenantId, projectId, documentType: 'defect', documentId: id },
+          { mountIds, markdown: defectReferenceMarkdown(updated) },
+        );
+      }
       await writeAudit(tx, {
         tenantId,
         actorUserId: actor.userId,

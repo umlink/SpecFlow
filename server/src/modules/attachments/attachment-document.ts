@@ -115,6 +115,7 @@ export async function hasLiveReferences(
       (r.document_type='requirement_resource' AND EXISTS(SELECT 1 FROM requirement_resources d JOIN requirements p ON p.id=d.requirement_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id AND d.attachment_id=a.id)) OR
       (r.document_type='requirement' AND EXISTS(SELECT 1 FROM requirements d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
       (r.document_type='task' AND EXISTS(SELECT 1 FROM tasks d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
+      (r.document_type='defect' AND EXISTS(SELECT 1 FROM defects d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
       (r.document_type='iteration' AND EXISTS(SELECT 1 FROM iterations d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
       (r.document_type='comment' AND EXISTS(SELECT 1 FROM comments d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id AND d.deleted_at IS NULL AND (
         (d.document_type='requirement' AND EXISTS(SELECT 1 FROM requirements p WHERE p.id=d.document_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id)) OR

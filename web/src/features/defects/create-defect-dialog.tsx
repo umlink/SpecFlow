@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { useRef, useState, type ReactElement } from 'react';
 import { Plus } from 'lucide-react';
+import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -22,10 +23,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { projectCandidatesQuery } from '@/features/projects';
+import { uploadAttachment } from '@/features/work-items/api';
 import { projectIterationsQuery } from '@/features/iterations';
 import { requirementOptionsQuery } from '@/features/requirements';
 import { createDefect } from './api';
@@ -94,6 +95,7 @@ export function CreateDefectDialog({
         projectId,
         {
           title: values.title,
+          attachments: { mountIds: [] },
           descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
           expectedMd: values.expectedMd.trim() ? values.expectedMd : null,
           actualMd: values.actualMd.trim() ? values.actualMd : null,
@@ -112,6 +114,11 @@ export function CreateDefectDialog({
   });
   const severity = useWatch({ control: form.control, name: 'severity' });
   const priority = useWatch({ control: form.control, name: 'priority' });
+  const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
+  const expectedMd = useWatch({ control: form.control, name: 'expectedMd' });
+  const actualMd = useWatch({ control: form.control, name: 'actualMd' });
+  const reproStepsMd = useWatch({ control: form.control, name: 'reproStepsMd' });
+  const environmentMd = useWatch({ control: form.control, name: 'environmentMd' });
   const requirementId = useWatch({ control: form.control, name: 'requirementId' });
   const iterationId = useWatch({ control: form.control, name: 'iterationId' });
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
@@ -272,29 +279,70 @@ export function CreateDefectDialog({
                 </Select>
               </Field>
             </div>
-            {(
-              ['descriptionMd', 'expectedMd', 'actualMd', 'reproStepsMd', 'environmentMd'] as const
-            ).map((name) => (
-              <Field key={name}>
-                <FieldLabel htmlFor={`defect-${name}`}>
-                  {
-                    {
-                      descriptionMd: '问题描述',
-                      expectedMd: '期望结果',
-                      actualMd: '实际结果',
-                      reproStepsMd: '复现步骤',
-                      environmentMd: '环境信息',
-                    }[name]
-                  }
-                </FieldLabel>
-                <Textarea
-                  id={`defect-${name}`}
-                  rows={name === 'descriptionMd' ? 4 : 3}
-                  placeholder={name === 'reproStepsMd' ? '按执行顺序填写步骤' : undefined}
-                  {...form.register(name)}
-                />
-              </Field>
-            ))}
+            <Field data-invalid={Boolean(form.formState.errors.descriptionMd)}>
+              <FieldLabel>问题描述（Markdown）</FieldLabel>
+              <MarkdownEditor
+                value={descriptionMd}
+                disabled={mutation.isPending}
+                onChange={(next) => form.setValue('descriptionMd', next, { shouldValidate: true })}
+                ariaLabel="缺陷问题描述"
+                placeholder="支持 Markdown，可粘贴或上传图片、表格和代码"
+                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+              />
+              <FieldError errors={[form.formState.errors.descriptionMd]} />
+            </Field>
+            <Field data-invalid={Boolean(form.formState.errors.expectedMd)}>
+              <FieldLabel>期望结果（Markdown）</FieldLabel>
+              <MarkdownEditor
+                value={expectedMd}
+                disabled={mutation.isPending}
+                onChange={(next) => form.setValue('expectedMd', next, { shouldValidate: true })}
+                ariaLabel="缺陷期望结果"
+                placeholder="描述正确的结果，可插入图片或代码片段"
+                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                height={220}
+              />
+              <FieldError errors={[form.formState.errors.expectedMd]} />
+            </Field>
+            <Field data-invalid={Boolean(form.formState.errors.actualMd)}>
+              <FieldLabel>实际结果（Markdown）</FieldLabel>
+              <MarkdownEditor
+                value={actualMd}
+                disabled={mutation.isPending}
+                onChange={(next) => form.setValue('actualMd', next, { shouldValidate: true })}
+                ariaLabel="缺陷实际结果"
+                placeholder="描述实际表现，可粘贴截图或日志"
+                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                height={220}
+              />
+              <FieldError errors={[form.formState.errors.actualMd]} />
+            </Field>
+            <Field data-invalid={Boolean(form.formState.errors.reproStepsMd)}>
+              <FieldLabel>复现步骤（Markdown）</FieldLabel>
+              <MarkdownEditor
+                value={reproStepsMd}
+                disabled={mutation.isPending}
+                onChange={(next) => form.setValue('reproStepsMd', next, { shouldValidate: true })}
+                ariaLabel="缺陷复现步骤"
+                placeholder="按执行顺序填写步骤，可使用有序列表并插入图片"
+                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                height={220}
+              />
+              <FieldError errors={[form.formState.errors.reproStepsMd]} />
+            </Field>
+            <Field data-invalid={Boolean(form.formState.errors.environmentMd)}>
+              <FieldLabel>环境信息（Markdown）</FieldLabel>
+              <MarkdownEditor
+                value={environmentMd}
+                disabled={mutation.isPending}
+                onChange={(next) => form.setValue('environmentMd', next, { shouldValidate: true })}
+                ariaLabel="缺陷环境信息"
+                placeholder="填写设备、浏览器、版本等信息，可附环境截图"
+                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                height={220}
+              />
+              <FieldError errors={[form.formState.errors.environmentMd]} />
+            </Field>
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {error}

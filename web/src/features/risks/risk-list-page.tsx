@@ -176,17 +176,14 @@ export function RiskListPage() {
     }))
     .filter((group) => group.items.length > 0);
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
       <AiAvailabilityNotice tenantId={tenantId} feature="risk_advice" />
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">风险</h1>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
           规则风险由服务端按组织阈值实时计算，排除已取消任务与归档项目，不依赖 AI
           开关；修改源数据后刷新即重算。
         </p>
-      </header>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Select
             value={type ?? 'all'}
             onValueChange={(value) =>
@@ -224,6 +221,8 @@ export function RiskListPage() {
             刷新风险
           </Button>
         </div>
+      </header>
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
         {first && (
           <p className="text-xs text-muted-foreground" aria-live="polite">
             数据截至 {updateLabel(first.dataAsOf, first.timezone)} · 时区 {first.timezone} · 共{' '}

@@ -149,50 +149,59 @@ export function ProjectWorkspaceLayout() {
     );
   const project = query.data;
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
-      <header className="flex flex-col gap-4">
-        <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Link to={paths.projects(tenantId)} className="hover:text-foreground">
-            项目
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="truncate">{project.name}</span>
-        </nav>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
-                {project.name}
-              </h1>
-              <Badge variant="outline" className="font-mono">
-                {project.key}
-              </Badge>
-              <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              负责人 {project.leader.displayName} ·{' '}
-              {projectDates(project.startDate, project.endDate)}
-            </p>
-            {project.description && (
-              <p className="line-clamp-3 max-w-3xl text-sm text-muted-foreground">
-                {project.description}
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
+      <header className="flex shrink-0 flex-col bg-background">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 pt-4 md:px-6 md:pt-6">
+          <nav
+            aria-label="面包屑"
+            className="flex items-center gap-2 text-xs text-muted-foreground"
+          >
+            <Link to={paths.projects(tenantId)} className="hover:text-foreground">
+              项目
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="truncate">{project.name}</span>
+          </nav>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+                  {project.name}
+                </h1>
+                <Badge variant="outline" className="font-mono">
+                  {project.key}
+                </Badge>
+                <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                负责人 {project.leader.displayName} ·{' '}
+                {projectDates(project.startDate, project.endDate)}
               </p>
-            )}
+              {project.description && (
+                <p className="line-clamp-3 max-w-3xl text-sm text-muted-foreground">
+                  {project.description}
+                </p>
+              )}
+            </div>
+            <ProjectSwitcher tenantId={tenantId} projectId={projectId} />
           </div>
-          <ProjectSwitcher tenantId={tenantId} projectId={projectId} />
+          {project.status === 'archived' && (
+            <Alert>
+              <FolderKanban />
+              <AlertTitle>项目已归档</AlertTitle>
+              <AlertDescription>
+                业务内容只读，成员与访问管理仍可由负责人或组织管理员处理；统计保留归档前结果。
+              </AlertDescription>
+            </Alert>
+          )}
+          <ProjectTabNav tenantId={tenantId} projectId={projectId} />
         </div>
-        {project.status === 'archived' && (
-          <Alert>
-            <FolderKanban />
-            <AlertTitle>项目已归档</AlertTitle>
-            <AlertDescription>
-              业务内容只读，成员与访问管理仍可由负责人或组织管理员处理；统计保留归档前结果。
-            </AlertDescription>
-          </Alert>
-        )}
-        <ProjectTabNav tenantId={tenantId} projectId={projectId} />
       </header>
-      <Outlet />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-col px-4 pb-10 pt-6 md:px-6">
+          <Outlet />
+        </div>
+      </div>
     </div>
   );
 }

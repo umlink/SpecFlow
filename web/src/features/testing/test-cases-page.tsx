@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { paths } from '@/lib/paths';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
@@ -164,37 +165,30 @@ export function TestCasesPage() {
     setEditorOpen(true);
   };
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <TestTube2 className="text-primary" />
-            <h1 className="text-2xl font-semibold tracking-tight">测试用例</h1>
-          </div>
-          <p className="mt-2 text-sm text-muted-foreground">
-            按需求维护可执行用例，独立查看人工与 AI 的测试结果。
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={!requirementId || !basisQuery.data?.id} onClick={openCreate}>
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
+        <p className="mr-auto text-sm text-muted-foreground">
+          按需求维护可执行用例，独立查看人工与 AI 的测试结果。
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Tabs
+            value={view}
+            onValueChange={(value) => setView(value === 'mindmap' ? 'mindmap' : 'table')}
+          >
+            <TabsList aria-label="测试用例视图">
+              <TabsTrigger value="table">
+                <List data-icon="inline-start" />
+                表格
+              </TabsTrigger>
+              <TabsTrigger value="mindmap">
+                <LayoutGrid data-icon="inline-start" />
+                思维导图
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Button size="sm" onClick={openCreate}>
             <Plus data-icon="inline-start" />
             新建用例
-          </Button>
-          <Button
-            variant={view === 'table' ? 'secondary' : 'outline'}
-            size="sm"
-            onClick={() => setView('table')}
-          >
-            <List data-icon="inline-start" />
-            表格
-          </Button>
-          <Button
-            variant={view === 'mindmap' ? 'secondary' : 'outline'}
-            size="sm"
-            onClick={() => setView('mindmap')}
-          >
-            <LayoutGrid data-icon="inline-start" />
-            思维导图
           </Button>
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
             <RefreshCw data-icon="inline-start" />
@@ -439,7 +433,7 @@ export function TestCasesPage() {
       <TestCaseEditorDialog
         tenantId={tenantId}
         projectId={projectId}
-        requirementId={requirementId ?? ''}
+        requirementId={requirementId}
         basisId={basisQuery.data?.id ?? null}
         testingRevision={basisQuery.data?.sourceRevisions.testingSourceRevision ?? 0}
         testCase={editingCase}

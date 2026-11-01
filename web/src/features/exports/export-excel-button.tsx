@@ -17,9 +17,14 @@ function exportFailure(error: unknown): string {
 
 /** Exports all matches using the filters captured when clicked, across list pages. */
 export function ExportExcelButton(
-  props: { tenantId: string; projectId: string; label: string } & ExportSelection,
+  props: {
+    tenantId: string;
+    projectId: string;
+    label: string;
+    disabled?: boolean;
+  } & ExportSelection,
 ) {
-  const { tenantId, projectId, kind, label } = props;
+  const { tenantId, projectId, kind, label, disabled = false } = props;
   const scope = `${tenantId}/${projectId}/${kind}`;
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ scope: string; text: string } | null>(null);
@@ -31,7 +36,7 @@ export function ExportExcelButton(
         type="button"
         variant="outline"
         size="sm"
-        disabled={pending}
+        disabled={pending || disabled}
         onClick={() => {
           setPending(true);
           setMessage(null);

@@ -2515,7 +2515,7 @@
     }
   },
   "requirementTesting": {
-    "status": "designed_not_implemented",
+    "status": "backend_implemented_frontend_pending",
     "source": "changes/requirement-testing.md",
     "evidence": "evidence/requirement-testing-design-validation.json",
     "licenseEvidence": "evidence/requirement-testing-license-inventory.json",
@@ -2565,7 +2565,7 @@
       "TC-S3",
       "TC-S4"
     ],
-    "developmentComplete": false,
+    "developmentComplete": true,
     "runtimeVerified": false,
     "plannedNewTables": 5,
     "newRuntimeDependenciesPlanned": 0,
@@ -2607,6 +2607,106 @@
       "human",
       "ai"
     ],
-    "clarificationWorkflow": "open -> human resolved -> separate channel retest"
+    "clarificationWorkflow": "open -> human resolved -> separate channel retest",
+    "delivery": "changes/requirement-testing.md#r2-前后端实现交付2026-11-01",
+    "backendImplementation": {
+      "date": "2026-10-31",
+      "migration": "20261031000300_requirement_testing",
+      "migrationAppliedTo": [
+        "krflow_test"
+      ],
+      "migrateDiffClean": true,
+      "newTables": 5,
+      "restOperationsAdded": 24,
+      "openapiSnapshot": {
+        "paths": 154,
+        "operations": 190
+      },
+      "mcpTools": 10,
+      "errorCodesAdded": [
+        "TEST_CASE_LIMIT_EXCEEDED",
+        "TEST_CASE_TOO_LARGE",
+        "TEST_BASIS_POINTS_EXCEEDED",
+        "REQUIREMENT_HAS_TESTING",
+        "TEST_BASIS_MISMATCH",
+        "TEST_RUN_CONTEXT_CHANGED"
+      ],
+      "indexAdjustment": "idx_test_cases_scope_state -> idx_test_cases_requirement(tenant_id,project_id,requirement_id,updated_at,id), filesort removed",
+      "validation": {
+        "serverUnitTests": {
+          "files": 18,
+          "tests": 76,
+          "passed": true
+        },
+        "mysqlIntegrationTests": {
+          "tests": 6,
+          "passed": true
+        },
+        "lintTypecheckBuildFormat": true,
+        "openapiCheck": true,
+        "apiCheck": true,
+        "webTypecheck": true,
+        "explainVerified": true
+      },
+      "notDone": [
+        "TC-AC per-item acceptance",
+        "real model quality",
+        "real local host execution",
+        "capacity/p95",
+        "browser mock with authenticated project data",
+        "krflow-dev/prod migration"
+      ]
+    },
+    "runtimeVerifiedScope": "server unit + MySQL integration on krflow_test + web unit/build; no real model/local host/capacity/browser authenticated acceptance",
+    "frontendImplementation": {
+      "date": "2026-11-01",
+      "scope": [
+        "project test-case route and requirement deep-link",
+        "manual case create/edit/retire/restore",
+        "basis confirmation and first-analysis entry",
+        "AI incremental proposal review and confirmation",
+        "readonly table/mindmap/detail views",
+        "human/AI execution history and human result writeback",
+        "clarification marking",
+        "organization PAT AI-test grant display"
+      ],
+      "validation": {
+        "webUnitTests": {
+          "files": 53,
+          "tests": 279,
+          "passed": true
+        },
+        "typecheck": true,
+        "lint": true,
+        "format": true,
+        "build": true,
+        "apiCheck": true,
+        "browserSmoke": {
+          "ran": true,
+          "result": "login fallback rendered; authenticated project route not run because local API was unavailable"
+        }
+      },
+      "notDone": [
+        "TC-AC per-item acceptance",
+        "real model quality",
+        "real local host execution",
+        "capacity/p95",
+        "browser mock with authenticated project data",
+        "krflow-dev/prod migration"
+      ]
+    },
+    "developmentDatabaseSync": {
+      "database": "krflow-dev",
+      "migrationsApplied": 16,
+      "pendingMigrations": 0,
+      "seedScript": "server/scripts/seed-testing-demo.mjs",
+      "seedIdempotent": true,
+      "seedCounts": {
+        "testCases": 200,
+        "testRuns": 4,
+        "testRunItems": 216,
+        "openClarifications": 1
+      }
+    }
   }
 }

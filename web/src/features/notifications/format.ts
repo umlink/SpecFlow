@@ -1,11 +1,22 @@
-import { AtSign, Bell, Clock, FileText, MessageSquare, RefreshCw, UserPlus } from 'lucide-react';
+import {
+  AtSign,
+  Bell,
+  Bug,
+  Clock,
+  FileText,
+  MessageSquare,
+  RefreshCw,
+  UserPlus,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { paths } from '@/lib/paths';
 import type { NotificationItem, NotificationType } from './schemas';
 
 export const notificationTypeLabels: Record<NotificationType, string> = {
   task_assigned: '任务指派',
+  defect_assigned: '缺陷指派',
   status_changed: '状态变更',
+  defect_status_changed: '缺陷状态变更',
   comment: '新评论',
   mention: '有人 @ 你',
   due_reminder: '到期提醒',
@@ -13,7 +24,9 @@ export const notificationTypeLabels: Record<NotificationType, string> = {
 };
 export const notificationTypeIcons: Record<NotificationType, LucideIcon> = {
   task_assigned: UserPlus,
+  defect_assigned: Bug,
   status_changed: RefreshCw,
+  defect_status_changed: Bug,
   comment: MessageSquare,
   mention: AtSign,
   due_reminder: Clock,
@@ -27,6 +40,7 @@ export function notificationTargetPath(tenantId: string, item: NotificationItem)
   const { projectId, documentType, documentId } = item.target;
   if (documentType === 'task') return paths.task(tenantId, projectId, documentId);
   if (documentType === 'requirement') return paths.requirement(tenantId, projectId, documentId);
+  if (documentType === 'defect') return paths.defect(tenantId, projectId, documentId);
   return paths.project(tenantId, projectId);
 }
 const minute = 60_000;

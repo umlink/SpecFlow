@@ -691,7 +691,7 @@ export class AttachmentsService implements OnModuleInit {
     actor: Actor,
     tenantId: string,
     projectId: string,
-    parentType: 'requirement' | 'task',
+    parentType: 'requirement' | 'task' | 'defect',
     parentId: string,
   ): Promise<void> {
     await this.access.project(actor, tenantId, projectId, { tx, write: true });

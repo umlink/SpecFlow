@@ -92,10 +92,7 @@ export class AiSettingsService {
       where: {
         tenantId,
         ...filters,
-        OR: [
-          { status: 'processing' },
-          { status: 'success', feature: 'breakdown', confirmedAt: null },
-        ],
+        OR: [{ status: 'processing' }, { status: 'success', confirmedAt: null }],
       },
       data: { status: 'invalid', errorCode: 'AI_REQUEST_INVALIDATED', finishedAt: new Date() },
     });
@@ -268,6 +265,11 @@ export class AiSettingsService {
       if (row.version !== body.version)
         throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const disabling = row.enabled && body.enabled === false;
+      const providerConfigurationChanged =
+        body.baseUrl !== undefined ||
+        body.enabled !== undefined ||
+        body.timeoutSeconds !== undefined ||
+        body.apiKey !== undefined;
       if (
         disabling &&
         !body.confirmAffected &&
@@ -285,7 +287,8 @@ export class AiSettingsService {
           version: { increment: 1 },
         },
       });
-      if (disabling) await this.invalidate(tx, tenantId, { providerId });
+      if (disabling || providerConfigurationChanged)
+        await this.invalidate(tx, tenantId, { providerId });
       await writeAudit(tx, {
         tenantId,
         actorUserId: actor.userId,
@@ -391,6 +394,13 @@ export class AiSettingsService {
           throw new BusinessError(400, 'MODEL_OUTPUT_BUDGET_EXCEEDED');
       }
       const disabling = row?.enabled === true && body.enabled === false;
+      const featureConfigurationChanged =
+        body.enabled !== undefined ||
+        body.providerId !== undefined ||
+        body.model !== undefined ||
+        body.temperature !== undefined ||
+        body.maxOutputTokens !== undefined ||
+        body.promptTemplate !== undefined;
       if (disabling && !body.confirmAffected)
         throw new BusinessError(409, 'CONFIRM_AFFECTED_REQUIRED');
       const data = {
@@ -410,7 +420,8 @@ export class AiSettingsService {
         : await tx.aiFeatureConfigs.create({
             data: { id: newId(), tenantId, feature, ...data, version: 1 },
           });
-      if (disabling) await this.invalidate(tx, tenantId, { feature });
+      if (disabling || featureConfigurationChanged)
+        await this.invalidate(tx, tenantId, { feature });
       await writeAudit(tx, {
         tenantId,
         actorUserId: actor.userId,

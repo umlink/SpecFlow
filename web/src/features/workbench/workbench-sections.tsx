@@ -1,4 +1,5 @@
-import { ArrowUpRight, ListTodo, ScrollText } from 'lucide-react';
+import { ArrowUpRight, Bug, ListTodo, ScrollText } from 'lucide-react';
+import { Link } from 'react-router';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -6,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { WorkbenchEmpty } from './workbench-feedback';
 import { updateLabel } from './workbench-items';
 import type { DetailTarget, Workbench } from './schemas';
+import { paths } from '@/lib/paths';
 
 export function WorkbenchOverview({ data }: { data: Workbench }) {
   const metrics = [
@@ -167,6 +169,88 @@ export function WorkbenchRecent({ data, onOpen }: ItemsProps) {
       ) : (
         <WorkbenchEmpty title="还没有最近动态" description="可访问项目的更新会显示在这里。" />
       )}
+    </section>
+  );
+}
+
+const defectStatusLabels: Record<
+  Workbench['defects']['assigned']['items'][number]['status'],
+  string
+> = {
+  reported: '待处理',
+  in_progress: '处理中',
+  waiting_design: '待需求设计',
+  ready_for_retest: '待回归',
+  closed: '已关闭',
+  reopened: '已重开',
+};
+
+export function WorkbenchDefects({ data, tenantId }: { data: Workbench; tenantId: string }) {
+  const groups = [
+    ['assigned', '我负责的'] as const,
+    ['reported', '我提交的'] as const,
+    ['readyForRetest', '待我回归'] as const,
+    ['reopened', '已重开'] as const,
+  ];
+  const total = groups.reduce((sum, [key]) => sum + data.defects[key].count, 0);
+  const projectId = groups.flatMap(([key]) => data.defects[key].items).at(0)?.project.id;
+  return (
+    <section aria-label="我的缺陷" className="min-w-0 space-y-4 border-t pt-7">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-base font-semibold">我的缺陷</h2>
+            <span className="text-xs text-muted-foreground">{total} 项</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">需要处理、关注或回归的缺陷</p>
+        </div>
+        {projectId && (
+          <Link
+            to={paths.defects(tenantId, projectId)}
+            className="text-sm text-primary hover:underline"
+          >
+            打开缺陷列表 <ArrowUpRight className="inline size-4" />
+          </Link>
+        )}
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {groups.map(([key, label]) => {
+          const group = data.defects[key];
+          return (
+            <div key={key} className="overflow-hidden rounded-xl border">
+              <div className="flex items-center justify-between border-b px-4 py-3">
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  <Bug className="size-4 text-muted-foreground" />
+                  {label}
+                </span>
+                <Badge variant="secondary">{group.count}</Badge>
+              </div>
+              {group.items.length ? (
+                <ul className="divide-y">
+                  {group.items.map((item) => (
+                    <li key={item.id}>
+                      <Link
+                        to={paths.defect(tenantId, item.project.id, item.id)}
+                        className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-accent/60"
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="line-clamp-2 text-sm font-medium">{item.title}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {item.code} · {item.project.name} · {defectStatusLabels[item.status]}
+                          </span>
+                        </span>
+                        <Badge variant="outline">{item.severity}</Badge>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-4 py-5 text-sm text-muted-foreground">暂无</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

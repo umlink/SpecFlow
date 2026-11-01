@@ -1,0 +1,373 @@
+import { useEffect, useRef } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus, Trash2 } from 'lucide-react';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
+import { ApiError } from '@/lib/api/client';
+import { clientErrorCodes } from '@/lib/api/error-codes';
+import {
+  createTestCase,
+  updateTestCase,
+  type TestCaseCreateBody,
+  type TestCasePatchBody,
+} from './api';
+import { testingScope } from './queries';
+import type { TestCase } from './schemas';
+
+const formSchema = z.object({
+  title: z.string().trim().min(1, '请输入标题').max(200, '标题不能超过 200 个字符'),
+  objectiveMd: z.string().max(10000).optional(),
+  priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+  method: z.enum(['api', 'browser', 'script', 'manual']),
+  preconditionMd: z.string().max(10000).optional(),
+  testDataMd: z.string().max(10000).optional(),
+  steps: z
+    .array(
+      z.object({
+        stepId: z.string().optional(),
+        action: z.string().trim().min(1, '请输入操作'),
+        expected: z.string().trim().min(4, '预期至少 4 个字符'),
+      }),
+    )
+    .min(1)
+    .max(30),
+  sourceRefs: z.string().optional(),
+  applicabilityMd: z.string().max(10000).optional(),
+});
+type FormValues = z.infer<typeof formSchema>;
+
+function defaultValues(testCase?: TestCase): FormValues {
+  return {
+    title: testCase?.title ?? '',
+    objectiveMd: testCase?.objectiveMd ?? '',
+    priority: testCase?.priority ?? 'P2',
+    method: testCase?.method ?? 'manual',
+    preconditionMd: testCase?.preconditionMd ?? '',
+    testDataMd: testCase?.testDataMd ?? '',
+    steps: testCase?.steps.length ? testCase.steps : [{ action: '', expected: '' }],
+    sourceRefs: testCase?.sourceRefs.map((ref) => ref.id).join(', ') ?? '',
+    applicabilityMd: testCase?.applicabilityMd ?? '',
+  };
+}
+
+function sourceRefs(value: string): TestCaseCreateBody['sourceRefs'] {
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((id) => ({ kind: 'basis_point' as const, id }));
+}
+
+export function TestCaseEditorDialog({
+  tenantId,
+  projectId,
+  requirementId,
+  basisId,
+  testingRevision,
+  testCase,
+  open,
+  onOpenChange,
+}: {
+  tenantId: string;
+  projectId: string;
+  requirementId: string;
+  basisId: string | null;
+  testingRevision: number;
+  testCase?: TestCase;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const keyRef = useRef<string | null>(null);
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: defaultValues(testCase),
+  });
+  const steps = useFieldArray({ control: form.control, name: 'steps' });
+  const priority = useWatch({ control: form.control, name: 'priority' });
+  const method = useWatch({ control: form.control, name: 'method' });
+  useEffect(() => {
+    if (open && !form.formState.isDirty) form.reset(defaultValues(testCase));
+  }, [form, open, testCase]);
+  const mutation = useMutation({
+    mutationFn: (values: FormValues) => {
+      if (testCase) {
+        const body: TestCasePatchBody = {
+          version: testCase.version,
+          testingRevision,
+          title: values.title,
+          objectiveMd: values.objectiveMd || null,
+          priority: values.priority,
+          method: values.method,
+          preconditionMd: values.preconditionMd || null,
+          testDataMd: values.testDataMd || null,
+          steps: values.steps,
+          sourceRefs: sourceRefs(values.sourceRefs ?? ''),
+          applicabilityMd: values.applicabilityMd || null,
+        };
+        return updateTestCase(
+          tenantId,
+          projectId,
+          testCase.id,
+          body,
+          keyRef.current ?? (keyRef.current = crypto.randomUUID()),
+        );
+      }
+      if (!basisId) throw new Error('请先确认测试依据。');
+      const body: TestCaseCreateBody = {
+        title: values.title,
+        objectiveMd: values.objectiveMd || null,
+        priority: values.priority,
+        method: values.method,
+        preconditionMd: values.preconditionMd || null,
+        testDataMd: values.testDataMd || null,
+        steps: values.steps,
+        sourceRefs: sourceRefs(values.sourceRefs ?? ''),
+        applicabilityMd: values.applicabilityMd || null,
+        reviewedBasisId: basisId,
+      };
+      return createTestCase(
+        tenantId,
+        projectId,
+        requirementId,
+        body,
+        keyRef.current ?? (keyRef.current = crypto.randomUUID()),
+      );
+    },
+    onSuccess: async () => {
+      keyRef.current = null;
+      await queryClient.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
+      onOpenChange(false);
+    },
+  });
+  async function submit(values: FormValues): Promise<void> {
+    form.clearErrors('root');
+    try {
+      await mutation.mutateAsync(values);
+    } catch (error) {
+      if (error instanceof ApiError && error.code !== clientErrorCodes.NETWORK_ERROR)
+        keyRef.current = null;
+      form.setError('root', {
+        message:
+          error instanceof ApiError
+            ? error.message
+            : error instanceof Error
+              ? error.message
+              : '保存未完成，请重试。',
+      });
+    }
+  }
+  return (
+    <>
+      <UnsavedNavigation
+        dirty={open && form.formState.isDirty}
+        description="测试用例还有未保存内容，离开会丢失本次编辑。"
+      />
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (mutation.isPending) return;
+          if (!next && form.formState.isDirty && !window.confirm('放弃尚未保存的测试用例修改？'))
+            return;
+          onOpenChange(next);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{testCase ? '编辑测试用例' : '新建测试用例'}</DialogTitle>
+            <DialogDescription>
+              保存前请确保每一步都有可判定的预期结果。旧执行结果不会因编辑而复活。
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={(event) => {
+              void form.handleSubmit(submit)(event);
+            }}
+            noValidate
+          >
+            <FieldGroup>
+              <Field data-invalid={Boolean(form.formState.errors.title)}>
+                <FieldLabel htmlFor="test-case-title">标题</FieldLabel>
+                <Input
+                  id="test-case-title"
+                  disabled={mutation.isPending}
+                  {...form.register('title')}
+                />
+                <FieldError errors={[form.formState.errors.title]} />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel>优先级</FieldLabel>
+                  <Select
+                    value={priority}
+                    onValueChange={(value) => {
+                      if (value) form.setValue('priority', value);
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {['P0', 'P1', 'P2', 'P3'].map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel>测试方式</FieldLabel>
+                  <Select
+                    value={method}
+                    onValueChange={(value) => {
+                      if (value) form.setValue('method', value);
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[
+                        ['manual', '人工'],
+                        ['api', '接口'],
+                        ['browser', '浏览器'],
+                        ['script', '脚本'],
+                      ].map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              <Field>
+                <FieldLabel htmlFor="test-case-objective">测试目的</FieldLabel>
+                <Textarea id="test-case-objective" rows={2} {...form.register('objectiveMd')} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="test-case-precondition">前置条件</FieldLabel>
+                <Textarea
+                  id="test-case-precondition"
+                  rows={2}
+                  {...form.register('preconditionMd')}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="test-case-data">测试数据</FieldLabel>
+                <Textarea id="test-case-data" rows={2} {...form.register('testDataMd')} />
+              </Field>
+              <Field>
+                <FieldLabel>操作步骤与预期</FieldLabel>
+                <div className="flex flex-col gap-3">
+                  {steps.fields.map((field, index) => (
+                    <div
+                      className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto]"
+                      key={field.id}
+                    >
+                      <Textarea
+                        aria-label={`步骤 ${index + 1} 操作`}
+                        placeholder={`步骤 ${index + 1} 操作`}
+                        rows={3}
+                        {...form.register(`steps.${index}.action`)}
+                      />
+                      <Textarea
+                        aria-label={`步骤 ${index + 1} 预期`}
+                        placeholder="可判定的预期结果"
+                        rows={3}
+                        {...form.register(`steps.${index}.expected`)}
+                      />
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`删除步骤 ${index + 1}`}
+                        disabled={steps.fields.length <= 1}
+                        onClick={() => steps.remove(index)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-fit"
+                  onClick={() => steps.append({ action: '', expected: '' })}
+                >
+                  <Plus data-icon="inline-start" />
+                  添加步骤
+                </Button>
+                <FieldError
+                  errors={steps.fields
+                    .map((_, index) => form.formState.errors.steps?.[index]?.expected)
+                    .filter(Boolean)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="test-case-sources">依据点 ID（逗号分隔，可选）</FieldLabel>
+                <Input
+                  id="test-case-sources"
+                  placeholder="例如 P-001, P-002"
+                  {...form.register('sourceRefs')}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="test-case-applicability">适用说明</FieldLabel>
+                <Textarea
+                  id="test-case-applicability"
+                  rows={2}
+                  {...form.register('applicabilityMd')}
+                />
+              </Field>
+              {form.formState.errors.root?.message && (
+                <p role="alert" className="text-sm text-destructive">
+                  {form.formState.errors.root.message}
+                </p>
+              )}
+            </FieldGroup>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={mutation.isPending}
+                onClick={() => onOpenChange(false)}
+              >
+                取消
+              </Button>
+              <Button type="submit" disabled={mutation.isPending}>
+                {mutation.isPending && <Spinner />}保存用例
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

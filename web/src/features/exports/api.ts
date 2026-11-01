@@ -1,11 +1,12 @@
 import type { operations } from '@/lib/api/schema';
 import { apiClient, apiError, assertResponseScope } from '@/lib/api/client';
 
-export type ExportKind = 'tasks' | 'requirements' | 'time-entries';
+export type ExportKind = 'tasks' | 'requirements' | 'time-entries' | 'defects';
 const fileNames: Record<ExportKind, string> = {
   tasks: 'tasks.xlsx',
   requirements: 'requirements.xlsx',
   'time-entries': 'time-entries.xlsx',
+  defects: 'defects.xlsx',
 };
 async function errorBody(response: Response): Promise<unknown> {
   try {
@@ -15,13 +16,13 @@ async function errorBody(response: Response): Promise<unknown> {
   }
 }
 export type ExportRange = { startDate: string; endDate: string };
-type ExportQuery<Operation extends 'exportTasksExcel' | 'exportRequirementsExcel'> = Omit<
-  NonNullable<operations[Operation]['parameters']['query']>,
-  'cursor' | 'limit'
->;
+type ExportQuery<
+  Operation extends 'exportTasksExcel' | 'exportRequirementsExcel' | 'exportDefectsExcel',
+> = Omit<NonNullable<operations[Operation]['parameters']['query']>, 'cursor' | 'limit'>;
 export type ExportSelection =
   | { kind: 'tasks'; filters?: ExportQuery<'exportTasksExcel'> }
   | { kind: 'requirements'; filters?: ExportQuery<'exportRequirementsExcel'> }
+  | { kind: 'defects'; filters?: ExportQuery<'exportDefectsExcel'> }
   | { kind: 'time-entries'; range: ExportRange };
 function request(
   tenantId: string,
@@ -38,6 +39,12 @@ function request(
     });
   if (selection.kind === 'requirements')
     return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/requirements.xlsx', {
+      params: { ...params, query: selection.filters },
+      parseAs: 'blob',
+      signal,
+    });
+  if (selection.kind === 'defects')
+    return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/defects.xlsx', {
       params: { ...params, query: selection.filters },
       parseAs: 'blob',
       signal,

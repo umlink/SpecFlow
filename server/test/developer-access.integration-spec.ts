@@ -80,7 +80,7 @@ afterAll(async () => {
   }
 });
 describe('organization personal tokens and MCP', () => {
-  it('initializes through the real Fastify transport and advertises five read tools and two guarded write tools', async () => {
+  it('initializes through the real Fastify transport and advertises project, testing and defect tools', async () => {
     const init = await rpc('initialize', {
       protocolVersion: '2025-11-25',
       capabilities: {},
@@ -98,12 +98,26 @@ describe('organization personal tokens and MCP', () => {
     expect(names.sort()).toEqual(
       [
         'get_project_context',
+        'get_defect_context',
         'get_requirement_context',
         'get_task_context',
         'list_my_tasks',
+        'list_defects',
         'list_requirements',
         'update_my_task_state',
         'complete_my_task',
+        'update_my_defect_work',
+        'report_my_defect_fix',
+        'list_test_cases',
+        'get_test_case',
+        'get_test_run',
+        'create_my_test_run',
+        'claim_my_test_run',
+        'heartbeat_my_test_run',
+        'report_my_test_result',
+        'finish_my_test_run',
+        'cancel_my_test_run',
+        'mark_my_test_case_unclear',
       ].sort(),
     );
   });

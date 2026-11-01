@@ -15,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, FieldGroup, FieldLabel, FieldError } from '@/components/ui/field';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
@@ -44,7 +45,7 @@ export function DeveloperAccessDialog({
     [message, setMessage] = useState<string | null>(null);
   const form = useForm<z.infer<typeof tokenNameSchema>>({
     resolver: zodResolver(tokenNameSchema),
-    defaultValues: { name: '' },
+    defaultValues: { name: '', allowTestExecution: false },
   });
   const query = useQuery({
     queryKey: [...developerTokensKey(tenantId), offset],
@@ -56,7 +57,11 @@ export function DeveloperAccessDialog({
   const create = useMutation({
     mutationFn: async (name: string) => {
       // Keep the one-time secret out of query and mutation caches.
-      const result = await createDeveloperToken(tenantId, name);
+      const result = await createDeveloperToken(
+        tenantId,
+        name,
+        form.getValues('allowTestExecution'),
+      );
       setSecret(result.token);
     },
     onSuccess: () => {
@@ -150,6 +155,10 @@ export function DeveloperAccessDialog({
                   />
                   <FieldError>{form.formState.errors.name?.message}</FieldError>
                 </Field>
+                <Field orientation="horizontal">
+                  <Checkbox id="allow-test-execution" {...form.register('allowTestExecution')} />
+                  <FieldLabel htmlFor="allow-test-execution">允许 AI 测试批次回写</FieldLabel>
+                </Field>
                 <Button type="submit" disabled={busy || !query.data.enabled}>
                   {create.isPending ? <Spinner /> : <KeyRound data-icon="inline-start" />}
                   创建组织令牌
@@ -198,6 +207,7 @@ export function DeveloperAccessDialog({
                         最近使用：
                         {item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString() : '尚未使用'}
                       </span>
+                      {item.allowTestExecution && <Badge variant="outline">含 AI 测试权限</Badge>}
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant="secondary">

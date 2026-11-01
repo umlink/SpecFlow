@@ -56,6 +56,14 @@ export class NotificationsService {
         }))
       )
         return 0;
+    } else if (event.documentType === 'defect') {
+      if (
+        !(await tx.defects.findFirst({
+          where: { id: event.documentId, tenantId: event.tenantId, projectId: event.projectId },
+          select: { id: true },
+        }))
+      )
+        return 0;
     } else {
       const report = await tx.weeklyReports.findFirst({
         where: { id: event.documentId, tenantId: event.tenantId, projectId: event.projectId },

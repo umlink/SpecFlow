@@ -12,6 +12,7 @@ import { idempotent } from '../../common/utils/idempotency.js';
 import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
 import { todayIn, calendarDate } from '../../common/utils/calendar.js';
 import { writeAudit } from '../../common/utils/audit.js';
+import { bumpTestingSourceRevision } from '../testing/testing-source-revision.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
@@ -353,6 +354,7 @@ export class RequirementsService {
         },
         select: detailSelect,
       });
+      await bumpTestingSourceRevision(tx, id, old, row);
       if (
         body.attachments ||
         body.descriptionMd !== undefined ||

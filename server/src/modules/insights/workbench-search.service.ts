@@ -31,6 +31,24 @@ const taskRow = z.object({
   dueDate: z.date().nullable(),
   updatedAt: z.date(),
 });
+const defectStatus = z.enum([
+  'reported',
+  'in_progress',
+  'waiting_design',
+  'ready_for_retest',
+  'closed',
+  'reopened',
+]);
+const defectRow = z.object({
+  id: z.string(),
+  code: businessCodeSchema,
+  projectId: z.string(),
+  projectName: z.string(),
+  title: z.string(),
+  status: defectStatus,
+  severity: z.string(),
+  updatedAt: z.date(),
+});
 const searchRow = z.object({
   id: z.string(),
   code: businessCodeSchema,
@@ -53,6 +71,15 @@ const taskDto = (row: z.infer<typeof taskRow>) => ({
   status: row.status,
   priority: row.priority,
   dueDate: row.dueDate ? day(row.dueDate) : null,
+  updatedAt: row.updatedAt.toISOString(),
+});
+const defectDto = (row: z.infer<typeof defectRow>) => ({
+  id: row.id,
+  code: row.code,
+  project: { id: row.projectId, name: row.projectName },
+  title: row.title,
+  status: row.status,
+  severity: row.severity,
   updatedAt: row.updatedAt.toISOString(),
 });
 const taskSelect = Prisma.sql`t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.priority,t.due_date AS dueDate,t.updated_at AS updatedAt`;
@@ -168,6 +195,26 @@ export class WorkbenchSearchService {
         .parse(
           await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (SELECT 'task' AS type,t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} UNION ALL SELECT 'requirement',r.id,r.code,r.project_id,p.name,r.title,r.status,r.updated_at FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)}) source ORDER BY updatedAt DESC,id DESC LIMIT 10`,
         );
+      const defects = {
+        assigned: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
+        reported: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
+        readyForRetest: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
+        reopened: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
+      };
+      const defectRows = z
+        .array(
+          defectRow.extend({
+            groupName: z.enum(['assigned', 'reported', 'readyForRetest', 'reopened']),
+            count: n,
+          }),
+        )
+        .parse(
+          await tx.$queryRaw`SELECT id,code,projectId,projectName,title,status,severity,updatedAt,groupName,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT d.id,d.code,d.project_id AS projectId,p.name AS projectName,d.title,d.status,d.severity,d.updated_at AS updatedAt,CASE WHEN d.status='ready_for_retest' THEN 'readyForRetest' WHEN d.status='reopened' THEN 'reopened' WHEN d.assignee_id=${actor.userId} THEN 'assigned' ELSE 'reported' END AS groupName FROM defects d INNER JOIN projects p ON p.id=d.project_id WHERE d.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND (d.assignee_id=${actor.userId} OR d.reporter_id=${actor.userId}) AND d.status NOT IN ('closed')) x) ranked WHERE rowNumber<=5 ORDER BY groupName,rowNumber`,
+        );
+      for (const row of defectRows) {
+        defects[row.groupName].count = row.count;
+        defects[row.groupName].items.push(defectDto(row));
+      }
       return {
         today,
         timezone: settings.timezone,
@@ -194,6 +241,7 @@ export class WorkbenchSearchService {
           status: row.status,
           updatedAt: row.updatedAt.toISOString(),
         })),
+        defects,
       };
     });
   }

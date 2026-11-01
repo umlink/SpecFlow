@@ -19,7 +19,7 @@ import { RequirementWorkspace } from './requirement-workspace';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useBeforeUnload, useBlocker, useParams } from 'react-router';
-import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
+import { ArrowLeft, Eye, Pencil, Save, TestTube2 } from 'lucide-react';
 import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -639,6 +639,21 @@ function RequirementDetailPageBody() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            void navigate(
+              `${paths.testCases(tenantId, projectId)}?requirementId=${encodeURIComponent(requirementId)}`,
+            )
+          }
+        >
+          <TestTube2 data-icon="inline-start" />
+          当前需求测试用例
+        </Button>
+      </div>
       <RequirementWorkspace
         key={requirementId}
         scope={{ tenantId, projectId, requirementId }}

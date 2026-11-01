@@ -24,6 +24,7 @@ const documentTables = {
   requirement: Prisma.sql`requirements`,
   requirement_resource: Prisma.sql`requirement_resources`,
   task: Prisma.sql`tasks`,
+  defect: Prisma.sql`defects`,
   iteration: Prisma.sql`iterations`,
   comment: Prisma.sql`comments`,
 };
@@ -68,7 +69,7 @@ export async function attachmentDocument(
       },
       select: { documentType: true, documentId: true },
     });
-    const parentType = z.enum(['requirement', 'task']).safeParse(comment?.documentType);
+    const parentType = z.enum(['requirement', 'task', 'defect']).safeParse(comment?.documentType);
     if (!comment || !parentType.success) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     await attachmentDocument(tx, {
       ...doc,
@@ -116,7 +117,8 @@ export async function hasLiveReferences(
       (r.document_type='iteration' AND EXISTS(SELECT 1 FROM iterations d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
       (r.document_type='comment' AND EXISTS(SELECT 1 FROM comments d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id AND d.deleted_at IS NULL AND (
         (d.document_type='requirement' AND EXISTS(SELECT 1 FROM requirements p WHERE p.id=d.document_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id)) OR
-        (d.document_type='task' AND EXISTS(SELECT 1 FROM tasks p WHERE p.id=d.document_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id))
+        (d.document_type='task' AND EXISTS(SELECT 1 FROM tasks p WHERE p.id=d.document_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id)) OR
+        (d.document_type='defect' AND EXISTS(SELECT 1 FROM defects p WHERE p.id=d.document_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id))
       )))
     )) FOR SHARE`,
   );

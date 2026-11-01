@@ -35,7 +35,9 @@ export const notificationListSchema = z.object({
 export const unreadCountSchema = z.object({ count: z.number().int().nonnegative() });
 export const notificationPreferencesSchema = z.strictObject({
   task_assigned: z.boolean(),
+  defect_assigned: z.boolean(),
   status_changed: z.boolean(),
+  defect_status_changed: z.boolean(),
   comment: z.boolean(),
   mention: z.boolean(),
   due_reminder: z.boolean(),

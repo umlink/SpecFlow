@@ -10,15 +10,22 @@ import { runHeavyQuery } from '../../common/utils/query-budget.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
-import { taskExportQuery, requirementExportQuery, timeExportQuery } from './dto/exports.dto.js';
+import {
+  taskExportQuery,
+  requirementExportQuery,
+  timeExportQuery,
+  defectExportQuery,
+} from './dto/exports.dto.js';
 import { xlsxChunks } from './xlsx.js';
 type TaskQuery = z.infer<typeof taskExportQuery>;
 type RequirementQuery = z.infer<typeof requirementExportQuery>;
 type TimeQuery = z.infer<typeof timeExportQuery>;
+type DefectQuery = z.infer<typeof defectExportQuery>;
 export type ExportInput =
   | { kind: 'tasks'; query: TaskQuery }
   | { kind: 'requirements'; query: RequirementQuery }
-  | { kind: 'time-entries'; query: TimeQuery };
+  | { kind: 'time-entries'; query: TimeQuery }
+  | { kind: 'defects'; query: DefectQuery };
 type Row = { id: string; cells: (string | number | null)[] };
 const workRow = z.object({
   id: z.string(),
@@ -72,6 +79,104 @@ export class ExportsService {
         ...(kind === 'time-entries' ? { manage: true } : {}),
       });
       const common = Prisma.sql`x.tenant_id=${tid} AND x.project_id=${pid} AND x.created_at<=${createdBefore} ${after ? Prisma.sql`AND x.id>${after}` : Prisma.empty}`;
+      if (kind === 'defects') {
+        const query = q;
+        const person =
+          query.personScope === 'assigned_to_me'
+            ? { assigneeId: actor.userId }
+            : query.personScope === 'reported_by_me'
+              ? { reporterId: actor.userId }
+              : query.personScope === 'selected' && query.personIds?.length
+                ? query.personField === 'reporter'
+                  ? { reporterId: { in: query.personIds } }
+                  : { assigneeId: { in: query.personIds } }
+                : {};
+        const rows = await tx.defects.findMany({
+          where: {
+            tenantId: tid,
+            projectId: pid,
+            createdAt: { lte: createdBefore },
+            ...(after ? { id: { gt: after } } : {}),
+            ...person,
+            ...(query.requirementIds?.length
+              ? { requirementId: { in: query.requirementIds } }
+              : {}),
+            ...(query.iterationIds?.length ? { iterationId: { in: query.iterationIds } } : {}),
+            ...(query.status?.length ? { status: { in: query.status } } : {}),
+            ...(query.resolution?.length ? { resolution: { in: query.resolution } } : {}),
+            ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
+            ...(query.priority?.length ? { priority: { in: query.priority } } : {}),
+            ...(query.keyword
+              ? {
+                  OR: [
+                    { code: { contains: query.keyword } },
+                    { title: { contains: query.keyword } },
+                  ],
+                }
+              : {}),
+          },
+          orderBy: { id: 'asc' },
+          take: query.limit,
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            status: true,
+            resolution: true,
+            severity: true,
+            priority: true,
+            reporterIdRelation: { select: { id: true, displayName: true } },
+            assigneeIdRelation: { select: { id: true, displayName: true } },
+            requirementIdRelation: { select: { code: true, title: true } },
+            iterationIdRelation: { select: { code: true, name: true } },
+            requirementCodeSnapshot: true,
+            requirementTitleSnapshot: true,
+            iterationCodeSnapshot: true,
+            iterationNameSnapshot: true,
+            sourceCaseCodeSnapshot: true,
+            sourceCaseTitleSnapshot: true,
+            relatedTaskId: true,
+            createdAt: true,
+            updatedAt: true,
+            fixedAt: true,
+            closedAt: true,
+            latestCommitSha: true,
+            latestPullRequestUrl: true,
+            latestCiRunUrl: true,
+            descriptionMd: true,
+          },
+        });
+        return rows.map((row) => ({
+          id: row.id,
+          cells: [
+            row.code,
+            row.title,
+            row.status,
+            row.resolution,
+            row.severity,
+            row.priority,
+            row.reporterIdRelation.id,
+            row.reporterIdRelation.displayName,
+            row.assigneeIdRelation?.id ?? null,
+            row.assigneeIdRelation?.displayName ?? null,
+            row.requirementIdRelation?.code ?? row.requirementCodeSnapshot,
+            row.requirementIdRelation?.title ?? row.requirementTitleSnapshot,
+            row.iterationIdRelation?.code ?? row.iterationCodeSnapshot,
+            row.iterationIdRelation?.name ?? row.iterationNameSnapshot,
+            row.sourceCaseCodeSnapshot,
+            row.sourceCaseTitleSnapshot,
+            row.relatedTaskId,
+            row.createdAt.toISOString(),
+            row.updatedAt.toISOString(),
+            row.fixedAt?.toISOString() ?? null,
+            row.closedAt?.toISOString() ?? null,
+            row.latestCommitSha,
+            row.latestPullRequestUrl,
+            row.latestCiRunUrl,
+            row.descriptionMd,
+          ],
+        }));
+      }
       if (kind === 'time-entries') {
         const query = q;
         if (query.startDate > query.endDate)
@@ -195,7 +300,35 @@ export class ExportsService {
                 'createdAt',
                 'updatedAt',
               ]
-            : ['id', 'projectId', 'taskId', 'userId', 'displayName', 'workDate', 'hours', 'note'];
+            : kind === 'time-entries'
+              ? ['id', 'projectId', 'taskId', 'userId', 'displayName', 'workDate', 'hours', 'note']
+              : [
+                  'code',
+                  'title',
+                  'status',
+                  'resolution',
+                  'severity',
+                  'priority',
+                  'reporterId',
+                  'reporterName',
+                  'assigneeId',
+                  'assigneeName',
+                  'requirementCode',
+                  'requirementTitle',
+                  'iterationCode',
+                  'iterationName',
+                  'testCaseCode',
+                  'testCaseTitle',
+                  'relatedTaskId',
+                  'createdAt',
+                  'updatedAt',
+                  'fixedAt',
+                  'closedAt',
+                  'commitSha',
+                  'pullRequestUrl',
+                  'ciRunUrl',
+                  'descriptionMd',
+                ];
       const batch = (after: string) => {
         inFlight = this.batch(actor, tid, pid, input, after, createdBefore);
         return inFlight;

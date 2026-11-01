@@ -136,3 +136,7 @@ V11-15 仅改变传输与展示方式，不增加模型私有推理输出。仍�
 计划新增默认关闭的test_case_generation，复用提供商/模型预算/额度/审计/SSE和模板预览。只读系统层限定来源、合法ID、增量建议协议、不得执行工具或自动修改用例；业务变量为requirement/baseline/changes/documents/existing_cases/coverage_gaps/clarifications。完整旧/新依据及已有用例一起评估，缺依据先澄清，partial/未采纳保留覆盖缺口，不把任务2～8条限制挪给测试。具体协议与确认生命周期见[TC方案§3](changes/requirement-testing.md#3-需求变更与增量生成规则)。执行由另行授权的本地助手负责，与模型生成分离；原四能力规则不放宽，当前尚未增加第五能力。
 
 r2：生成输入纳入未澄清标注（带case/step/版本和来源），作为待核对业务数据，不能覆盖系统规则；建议可解释/修改用例草稿，但不自动解决标注、改变正式预期或证明测试通过。MCP仅写AI结果，人工通过/标注解决仅JWT人工入口，导图直接读取已确认数据，不再调用模型生成另一份结构。
+
+## TC test_case_generation 交付（已实现，2026-10-31）
+
+第五能力`test_case_generation`已按规划实装：模板变量requirement/baseline/documents/existing_cases/coverage_gaps/clarifications与只读系统约束、preview虚拟值均已注册，permittedParams按能力分支；SSE流式与普通生成共用既有请求生命周期。新增：生成输入整体≤1MiB预算、≤30条proposals、"无需更新"短路（basisHash相同且无开放标注/覆盖缺口）、服务端`ai_requests.response_json`保存完整校验建议、确认事务内逐条add/update/retire/reuse并推进不可变快照。默认关闭开关、额度/预算/审计/回查与取消沿用原四能力机制。真实模型质量未测（本轮无真实模型调用），受控桩与集成验证见[TC交付记录](changes/requirement-testing.md#r2-后端实现交付2026-10-31)。

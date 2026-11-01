@@ -36,5 +36,11 @@ export function fixtureWorkbench(title = '今日待办'): Workbench {
     },
     requirements: { total: 0, selectionBasis: 'current_assignee', items: [] },
     recent: [],
+    defects: {
+      assigned: { count: 0, items: [] },
+      reported: { count: 0, items: [] },
+      readyForRetest: { count: 0, items: [] },
+      reopened: { count: 0, items: [] },
+    },
   };
 }

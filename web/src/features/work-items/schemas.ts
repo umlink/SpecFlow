@@ -4,7 +4,7 @@ import type { operations } from '@/lib/api/schema';
 const instant = z.iso.datetime({ offset: true });
 const count = z.number().int().nonnegative();
 const userSummary = z.object({ id: z.uuid(), displayName: z.string() });
-export const documentTypeSchema = z.enum(['requirement', 'task']);
+export const documentTypeSchema = z.enum(['requirement', 'task', 'defect']);
 /** Attachments also mount on iterations; comments do not (server contract). */
 export const attachmentDocumentTypeSchema = z.enum(['requirement', 'task', 'iteration']);
 export const pageInfoSchema = z.object({

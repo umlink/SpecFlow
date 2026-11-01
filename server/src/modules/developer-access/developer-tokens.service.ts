@@ -20,6 +20,7 @@ const view = (row: PersonalAccessTokens) => ({
   expiresAt: row.expiresAt.toISOString(),
   revokedAt: row.revokedAt?.toISOString() ?? null,
   lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+  allowTestExecution: row.allowTestExecution,
 });
 @Injectable()
 export class DeveloperTokensService {
@@ -62,6 +63,7 @@ export class DeveloperTokensService {
           tokenHash: createHash('sha256').update(token).digest('hex'),
           tokenPrefix: token.slice(0, 12),
           userTokenVersion: actor.tokenVersion,
+          allowTestExecution: input.allowTestExecution ?? false,
           expiresAt: new Date(Date.now() + 30 * 86400000),
         },
       });

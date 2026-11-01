@@ -165,6 +165,26 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: 'test-cases',
+                    lazy: async () => ({
+                      Component: (await import('@/features/testing/test-cases-page')).TestCasesPage,
+                    }),
+                  },
+                  {
+                    path: 'defects',
+                    lazy: async () => ({
+                      Component: (await import('@/features/defects/defect-list-page'))
+                        .DefectListPage,
+                    }),
+                  },
+                  {
+                    path: 'defects/:defectId',
+                    lazy: async () => ({
+                      Component: (await import('@/features/defects/defect-detail-page'))
+                        .DefectDetailPage,
+                    }),
+                  },
+                  {
                     path: 'iterations',
                     lazy: async () => ({
                       Component: (await import('@/features/iterations/iteration-list-page'))

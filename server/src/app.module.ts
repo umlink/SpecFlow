@@ -1,4 +1,6 @@
 import { LabelsModule } from './modules/labels/labels.module.js';
+import { TestingModule } from './modules/testing/testing.module.js';
+import { DefectsModule } from './modules/defects/defects.module.js';
 import { DeveloperAccessModule } from './modules/developer-access/developer-access.module.js';
 import { commonErrorCodes } from './common/errors/error-codes.js';
 import { AiWeeklyReportsModule } from './modules/ai/ai-weekly-reports.module.js';
@@ -85,6 +87,8 @@ import { HealthModule } from './modules/health/health.module.js';
     RecoveryModule,
     DeveloperAccessModule,
     LabelsModule,
+    TestingModule,
+    DefectsModule,
   ],
   providers: [
     {

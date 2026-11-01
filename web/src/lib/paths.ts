@@ -29,6 +29,14 @@ export const paths = {
     encodeURIComponent(projectId) +
     '/tasks/' +
     encodeURIComponent(taskId),
+  defects: (tenantId: string, projectId: string) =>
+    organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/defects',
+  defect: (tenantId: string, projectId: string, defectId: string) =>
+    organization(tenantId) +
+    '/projects/' +
+    encodeURIComponent(projectId) +
+    '/defects/' +
+    encodeURIComponent(defectId),
   report: (tenantId: string, projectId: string, reportId: string) =>
     organization(tenantId) +
     '/projects/' +
@@ -41,6 +49,8 @@ export const paths = {
     encodeURIComponent(projectId) +
     '/iterations/' +
     encodeURIComponent(iterationId),
+  testCases: (tenantId: string, projectId: string) =>
+    organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/test-cases',
 };
 
 /** Only same-origin absolute paths are honoured so redirect parameters cannot escape. */

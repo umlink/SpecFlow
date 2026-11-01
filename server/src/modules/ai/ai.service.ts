@@ -154,6 +154,8 @@ export class AiService {
     }
     if (status === 'success' && ['breakdown', 'risk_advice'].includes(row.feature))
       output.resultUnavailable = true;
+    if (status === 'success' && row.feature === 'test_case_generation')
+      output.resultUnavailable = row.responseJson === null;
     return output;
   }
   async request(
@@ -339,9 +341,19 @@ export class AiService {
               'confirmCompletedRequirement',
               'sourceSnapshot',
             ]
-          : options.feature === 'weekly_report'
-            ? ['projectId', 'periodStart', 'periodEnd']
-            : ['projectId', 'riskType', 'subjectId', 'dataAsOf'];
+          : options.feature === 'test_case_generation'
+            ? [
+                'projectId',
+                'sourceRequirementId',
+                'sourceVersion',
+                'baselineId',
+                'testingRevision',
+                'basisHash',
+                'sourceSnapshot',
+              ]
+            : options.feature === 'weekly_report'
+              ? ['projectId', 'periodStart', 'periodEnd']
+              : ['projectId', 'riskType', 'subjectId', 'dataAsOf'];
     if (Object.keys(params).some((key) => !permittedParams.includes(key)))
       throw new BusinessError(400, 'AI_INPUT_NOT_ALLOWED');
     const normalizedParams = {

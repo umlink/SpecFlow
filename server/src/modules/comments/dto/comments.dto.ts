@@ -6,7 +6,7 @@ import {
   userSummary,
 } from '../../work-items/work-item.dto.js';
 
-export const commentSourceSchema = z.enum(['requirement', 'task']);
+export const commentSourceSchema = z.enum(['requirement', 'task', 'defect']);
 export const commentsQuery = z.strictObject({
   documentType: commentSourceSchema,
   documentId: z.uuid(),

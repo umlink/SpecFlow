@@ -8,7 +8,12 @@ import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
 import { XLSX_MIME } from './xlsx.js';
 import { ExportsService } from './exports.service.js';
-import { taskExportQuery, requirementExportQuery, timeExportQuery } from './dto/exports.dto.js';
+import {
+  taskExportQuery,
+  requirementExportQuery,
+  timeExportQuery,
+  defectExportQuery,
+} from './dto/exports.dto.js';
 
 const excel = {
   description:
@@ -70,6 +75,26 @@ export class ExportsController {
     return new StreamableFile(
       await this.exports.open(actor, tid, pid, { kind: 'time-entries', query }),
       { type: XLSX_MIME, disposition: 'attachment; filename="time-entries.xlsx"' },
+    );
+  }
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('X-Export-Max-Bytes', '5242880')
+  @Header('X-Export-Consistency', 'live-batched')
+  @Get('defects.xlsx')
+  @ApiRawEndpoint({ operationId: 'exportDefectsExcel', status: 200, response: excel })
+  async defects(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams })
+    { tenantId: tid, projectId: pid }: z.infer<typeof projectScopeParams>,
+    @Query({ schema: defectExportQuery }) query: z.infer<typeof defectExportQuery>,
+  ) {
+    return new StreamableFile(
+      await this.exports.open(actor, tid, pid, { kind: 'defects', query }),
+      {
+        type: XLSX_MIME,
+        disposition: 'attachment; filename="defects.xlsx"',
+      },
     );
   }
 }

@@ -3,16 +3,19 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 import { dateRangeSchema } from './schemas';
 import type { DateRange } from './schemas';
 export function TimeRangeFilter({
   range,
   today,
   onApply,
+  className,
 }: {
   range: DateRange;
   today: string;
   onApply: (range: DateRange) => void;
+  className?: string;
 }) {
   const schema = dateRangeSchema.refine(
     (value) => value.startDate <= value.endDate && value.endDate <= today,
@@ -21,16 +24,17 @@ export function TimeRangeFilter({
   const form = useForm<DateRange>({ resolver: zodResolver(schema), defaultValues: range });
   return (
     <form
+      className={cn('min-w-0 max-w-full', className)}
       onSubmit={(event) => {
         void form.handleSubmit(onApply)(event);
       }}
     >
-      <FieldGroup className="flex-row flex-wrap items-end gap-3">
-        <Field className="w-auto">
+      <FieldGroup className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(140px,1fr)_minmax(140px,1fr)_auto]">
+        <Field>
           <FieldLabel htmlFor="time-start">开始日期</FieldLabel>
           <Input id="time-start" type="date" max={today} {...form.register('startDate')} />
         </Field>
-        <Field data-invalid={Boolean(form.formState.errors.endDate)} className="w-auto">
+        <Field data-invalid={Boolean(form.formState.errors.endDate)}>
           <FieldLabel htmlFor="time-end">结束日期</FieldLabel>
           <Input
             id="time-end"

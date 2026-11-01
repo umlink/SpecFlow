@@ -1,8 +1,8 @@
 # TC 增量：需求测试用例与人工 / AI 测试闭环
 
 - 来源：SRC-029，2026-10-31 用户要求细化产品方案、复核后给出技术选型和实施方案，依赖必须允许商用；随后明确补充思维导图、人工/AI并行测试结果及不明确标注。
-- 修订：r2，替代0bb2e4c中的r1范围，r1及其26条验收/静态证据保留在Git历史；本轮仍只修改设计。
-- 状态：产品与技术设计完成，进入实施准备；未开发、未迁移、未部署。许可证核对是设计证据，不等于全项目发布合规认证。
+- 修订：r2，替代0bb2e4c中的r1范围，r1及其26条验收/静态证据保留在Git历史；后端与前端实现已完成，进入分层验收。
+- 状态：产品、技术方案、后端和前端实现已完成；迁移仅应用专用测试库，未部署。TC-AC逐条验收、真实模型/本地宿主、容量与生产迁移仍单独验收。许可证核对是设计证据，不等于全项目发布合规认证。
 - 单一方案来源：本文。关联 REQ-003/009/014/015/016、V11-07/16 与 B-01/B-05/B-09/B-10；增量验收独立编号 TC-AC，不改历史 v1 计数。
 - 原规格“测试用例管理”排除仍是 v1 历史边界；本次只新增本文限定能力，不恢复完整测试管理平台或其他已移除候选。
 
@@ -300,9 +300,9 @@ AIFlow只托管业务上下文和结果，不接收shell命令执行请求。首
 | POST /test-cases/:caseId/retire 或 /restore                     | 显式动作、版本校验、幂等                                               |
 | GET /requirements/:id/test-basis                                | 当前基线、差异、来源读取范围与覆盖问题                                 |
 | POST /requirements/:id/test-case-generations                    | 固定来源与基线/集合版本，创建请求或原键回查                            |
-| POST /requirements/:id/test-case-generations/:requestId/stream  | 认证SSE，临时预览；具体创建/恢复复用已有stream协议                     |
+| POST /requirements/:id/test-case-generations/stream  | 认证SSE，临时预览；具体创建/恢复复用已有stream协议                     |
 | GET /requirements/:id/test-case-generations/:requestId          | 本人请求回查，不暴露他人未确认草稿                                     |
-| POST /requirements/:id/test-case-generations/:requestId/confirm | selections+编辑值+expectedBasisId+testingRevision，原子一次确认        |
+| POST /requirements/:id/test-case-generations/:requestId/confirm | 路径requestId必须与body一致；selections+编辑值+expectedBasisId+testingRevision原子一次确认        |
 | POST /requirements/:id/test-basis-confirmations                 | 无AI时人工确认基线/覆盖映射，不能隐式认定全部已覆盖                    |
 | POST /requirements/:id/test-runs                                | 选caseIds、basis、各case版本和目标上下文，创建pending批次              |
 | GET /test-runs 与 GET /test-runs/:runId                         | 有权项目分页/详情与不可变历史                                          |
@@ -364,3 +364,23 @@ r1提交前静态验证（历史，非r2）：12份共享Markdown、241个本地
 本轮按用户明确指令将思维导图纳入首版，将单一AI结果扩为human/ai双通道，并增加独立不明确标注及人工澄清。计划表数由4变5，新增clarityRevision支持澄清后重测。TC-AC-01～26保留并补充TC-AC-27～38。原生只读导图不新增第三方运行时依赖，既存商用发布未决项不因此关闭。本轮仍未实现页面/API/迁移或运行应用测试，提交状态见本分支Git记录。
 
 r2静态核对：12份文档、243个本地链接目标、8处新增锚点、38条独立验收编号通过；双通道/标注/导图设计及进度字段一致，包与锁文件未改，商用发布未决项保持原状态。以上仅文档核对，尚未开发或执行应用测试；Git状态属于提交前验证快照，后续提交/推送以dev-hotfix分支记录为准。
+
+## r2 后端实现交付（2026-10-31）
+
+按用户指令先交付后端能力（TC-S1～S3 的服务端部分与 TC-S4 的迁移/契约/审计），前端页面未动。新增迁移 `20261031000300_requirement_testing`：五张表（test_basis_snapshots/test_cases/test_runs/test_run_items/test_case_clarifications）+ requirements 三列（testingRevision/testingSourceRevision/currentTestBasisId）+ PAT `allow_test_execution` + AiRequests `response_json`（服务端保存生成建议完整输出）。迁移仅应用于专用测试库 krflow_test，`migrate diff` 零差异；开发库/生产未动。
+
+已交付服务端能力：用例 CRUD（幂等、CAS version+testingRevision、clarityRevision、每需求200 active上限、业务码 `KEY-C-N`）、人工基线确认（行锁序列化、不可变快照、basisHash 稳定性判定）、AI 增量生成（1MiB 输入预算、≤30 proposals、无需更新短路、SSE 流式、一次确认事务、responseJson 落库）、双通道执行批次（channel 不可变、冻结快照/contextHash、人工 CAS 上报、AI 租约 30s心跳/120s + DB时间 CAS、`@Interval(30000)` 租约巡检、终态不可覆盖）、澄清标注（AI 限本人已领取批次、解决仅 JWT 人类且 issueVersion/caseVersion/clarityRevision 三重 CAS）、需求删除保护（存在用例/基线/批次时 409 `REQUIREMENT_HAS_TESTING`）、MCP 十工具（PAT 需显式 allowTestExecution，旧令牌默认 false）、新错误码 1309～1314。REST 22 条测试路径 + MCP/模板/DTO 已随 Controller/Zod 导出：两端 OpenAPI 快照 154 paths / 190 operations（新增 24 条操作），web schema.d.ts 同步再生成。
+
+验证：server lint/typecheck/build/format、openapi:check、web api:check/typecheck 通过；后端单元 18 文件 76 项通过（含 testing-core 8 项）；真实 MySQL 集成测试 6 项通过（用例全生命周期、基线确认与来源版本、人工批次 start→report→finish CAS、未决项拦截与来源变更失效、澄清阻断与 clarityRevision 推进、删除保护 1312）。EXPLAIN 已验证六大核心查询：caseMap 窗口聚合走 `idx_test_runs_requirement` + `uk_test_run_items`、批次列表 Backward index scan 无 filesort、租约巡检走 `idx_test_runs_lease` range、批次 items 走唯一键前缀；`idx_test_cases_scope_state` 调整为 `idx_test_cases_requirement(tenant_id,project_id,requirement_id,updated_at,id)` 消除需求维列表 filesort（迁移文件与测试库同步改，schema/迁移 diff 零差异）。项目维列表沿用 `idx_test_cases_project_updated`。
+
+边界：TC-AC 验收未逐条关闭（前端三档视图/执行记录页、真实模型质量、真实本地宿主执行、容量与 p95、浏览器 Mock 均未做）；测试 2/4 中"内容变更使批次失效"经 REST PATCH 路径触发并断言 1012，模型调用未发生（受控桩之外的真实模型质量另测）；迁移未应用到 krflow-dev/生产，部署时需单独授权执行；商用发布未决项（MySQL 分发授权、buffers 许可等）保持原状态。
+
+## r2 前后端实现交付（2026-11-01）
+
+在后端接口层先完成复核后补齐前端纵向闭环。项目“测试”页新增表格/思维导图切换、需求筛选、详情侧栏、用例新建/编辑/停用/恢复、测试依据确认、AI 增量建议逐项采纳、人工执行批次、逐条结果回写、执行历史和不明确标注；需求详情提供当前需求的测试入口。人工与AI结果继续按批次和上下文分开显示，不在浏览器端合并为可写总状态。组织令牌对话显示 `allowTestExecution` 授权，避免AI测试写入权限无感扩张。
+
+前端请求统一复用 OpenAPI 生成类型、TanStack Query 作用域缓存和现有幂等/错误处理：创建、确认、结果回写及澄清新增带幂等键；用例编辑和停用/恢复携带幂等键、版本与集合版本；执行结果携带条目版本；409 保留当前输入并交由服务端判定。导图使用原生 DOM/SVG 节点，无新增运行时依赖。
+
+验证结果：后端 `tsc`、限定模块 ESLint、Prettier、Nest build、OpenAPI check 均通过；`testing-lifecycle.integration-spec.ts` 与 `developer-access.integration-spec.ts` 合计 2 个文件、17 项真实 MySQL 集成测试通过。Web 53 个测试文件、279 项单元/组件测试通过，`tsc -b`、全量 ESLint、Prettier、`api:check` 和 Vite build 通过。浏览器烟测确认未认证入口渲染登录恢复态；本地 API 未运行，未冒充已完成认证项目页交互验收。
+
+边界：TC-AC 尚未逐条关闭；没有真实模型质量、本地宿主实际执行、容量/p95、带认证数据的浏览器 Mock 和生产/开发库迁移证据。`krflow_test` 的新表与完整性约束已按专用测试库边界准备；`krflow-dev`/生产迁移需部署阶段单独授权。

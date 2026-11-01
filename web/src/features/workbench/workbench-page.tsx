@@ -19,7 +19,12 @@ import type { DetailTarget, Workbench } from './schemas';
 import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from './workbench-feedback';
 import { calendarLabel, TaskItems } from './workbench-items';
 import { WorkItemSheet } from './work-item-sheet';
-import { WorkbenchOverview, WorkbenchRequirements, WorkbenchRecent } from './workbench-sections';
+import {
+  WorkbenchDefects,
+  WorkbenchOverview,
+  WorkbenchRequirements,
+  WorkbenchRecent,
+} from './workbench-sections';
 
 export interface WorkbenchPageProps {
   tenantId: string;
@@ -311,6 +316,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
             <WorkbenchOverview data={data} />
             <WorkbenchSummary data={data} tenantId={tenantId} onOpen={setTarget} />
             <WorkbenchRequirements data={data} onOpen={setTarget} />
+            <WorkbenchDefects data={data} tenantId={tenantId} />
             <WorkbenchRecent data={data} onOpen={setTarget} />
             {target && (
               <WorkItemSheet

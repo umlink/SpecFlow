@@ -19,7 +19,13 @@ import type { NotificationPreferences } from './schemas';
 
 const fields: { key: keyof NotificationPreferences; title: string; description: string }[] = [
   { key: 'task_assigned', title: '任务指派', description: '任务分配给你时通知。' },
+  { key: 'defect_assigned', title: '缺陷指派', description: '缺陷分配给你时通知。' },
   { key: 'status_changed', title: '状态变更', description: '你负责的任务状态发生变化时通知。' },
+  {
+    key: 'defect_status_changed',
+    title: '缺陷状态变更',
+    description: '你提交或负责的缺陷状态发生变化时通知。',
+  },
   { key: 'comment', title: '新评论', description: '你参与的需求或任务有新评论时通知。' },
   { key: 'mention', title: '提及', description: '有人在评论中 @ 你时通知。' },
   {

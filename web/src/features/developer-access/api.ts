@@ -10,6 +10,7 @@ export const tokenSchema = z.object({
   expiresAt: z.iso.datetime(),
   revokedAt: z.iso.datetime().nullable(),
   lastUsedAt: z.iso.datetime().nullable(),
+  allowTestExecution: z.boolean(),
 });
 export const tokenListSchema = z.object({
   enabled: z.boolean(),
@@ -23,6 +24,7 @@ export const tokenListSchema = z.object({
 const createdSchema = z.object({ token: z.string(), item: tokenSchema });
 export const tokenNameSchema = z.object({
   name: z.string().trim().min(1, '请输入令牌名称').max(100, '最多100个字符'),
+  allowTestExecution: z.boolean(),
 });
 export const developerTokensKey = (tenantId: string) =>
   ['tenant', tenantId, 'developer-tokens'] as const;
@@ -36,11 +38,15 @@ export function listDeveloperTokens(tenantId: string, offset: number, signal: Ab
     tokenListSchema,
   );
 }
-export async function createDeveloperToken(tenantId: string, name: string) {
+export async function createDeveloperToken(
+  tenantId: string,
+  name: string,
+  allowTestExecution: boolean,
+) {
   return expectApi(
     await apiClient.POST('/api/tenants/{tenantId}/developer-tokens', {
       params: { path: { tenantId } },
-      body: { name },
+      body: { name, allowTestExecution },
     }),
     createdSchema,
   );

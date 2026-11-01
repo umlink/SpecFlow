@@ -5,7 +5,9 @@ const count = z.number().int().nonnegative();
 const instant = z.iso.datetime({ offset: true });
 export const notificationTypeSchema = z.enum([
   'task_assigned',
+  'defect_assigned',
   'status_changed',
+  'defect_status_changed',
   'comment',
   'mention',
   'due_reminder',
@@ -14,6 +16,7 @@ export const notificationTypeSchema = z.enum([
 export const notificationDocumentTypeSchema = z.enum([
   'requirement',
   'task',
+  'defect',
   'comment',
   'weekly_report',
 ]);
@@ -49,7 +52,9 @@ export const unreadCountSchema = z.object({
 >;
 export const notificationPreferencesSchema = z.object({
   task_assigned: z.boolean(),
+  defect_assigned: z.boolean(),
   status_changed: z.boolean(),
+  defect_status_changed: z.boolean(),
   comment: z.boolean(),
   mention: z.boolean(),
   due_reminder: z.boolean(),

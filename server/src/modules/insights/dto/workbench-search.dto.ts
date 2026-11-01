@@ -31,6 +31,27 @@ export const myTasksResponseSchema = z.strictObject({
   pageInfo,
 });
 const group = z.strictObject({ count: z.number().int(), items: z.array(myTaskSchema) });
+const defectGroup = z.strictObject({
+  count: z.number().int(),
+  items: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      code: businessCodeSchema,
+      project,
+      title: z.string(),
+      status: z.enum([
+        'reported',
+        'in_progress',
+        'waiting_design',
+        'ready_for_retest',
+        'closed',
+        'reopened',
+      ]),
+      severity: z.string(),
+      updatedAt: z.string(),
+    }),
+  ),
+});
 export const workbenchResponseSchema = z.strictObject({
   today: z.string(),
   timezone: z.string(),
@@ -61,6 +82,12 @@ export const workbenchResponseSchema = z.strictObject({
       updatedAt: z.string(),
     }),
   ),
+  defects: z.strictObject({
+    assigned: defectGroup,
+    reported: defectGroup,
+    readyForRetest: defectGroup,
+    reopened: defectGroup,
+  }),
 });
 export const searchHitSchema = z.strictObject({
   id: z.uuid(),

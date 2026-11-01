@@ -27,6 +27,29 @@ export const myTaskSchema = z.object({
   updatedAt: instant,
 });
 const group = z.object({ count, items: z.array(myTaskSchema).max(5) });
+const defectGroup = z.object({
+  count,
+  items: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        code: z.string().min(1).max(32),
+        project: projectSchema,
+        title: z.string(),
+        status: z.enum([
+          'reported',
+          'in_progress',
+          'waiting_design',
+          'ready_for_retest',
+          'closed',
+          'reopened',
+        ]),
+        severity: z.string(),
+        updatedAt: instant,
+      }),
+    )
+    .max(5),
+});
 export const workbenchSchema = z.object({
   today: date,
   timezone,
@@ -61,6 +84,12 @@ export const workbenchSchema = z.object({
       }),
     )
     .max(10),
+  defects: z.object({
+    assigned: defectGroup,
+    reported: defectGroup,
+    readyForRetest: defectGroup,
+    reopened: defectGroup,
+  }),
 }) satisfies z.ZodType<
   operations['getWorkbench']['responses'][200]['content']['application/json']['data']
 >;

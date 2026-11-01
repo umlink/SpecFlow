@@ -936,3 +936,7 @@ Tasks 增加可空 parent_task_id 与同组织/项目自关联 FK，删除/更�
 r2计划新增test_basis_snapshots/test_cases/test_runs/test_run_items/test_case_clarifications五表；requirements增加testingRevision/testingSourceRevision及currentTestBasisId，PAT增加默认false的allow_test_execution。test_runs.channel固定human/ai；结果各自保存，不在case上覆盖两个汇总状态。test_cases增加clarityRevision，条目快照记录该值；不明确标注保留原文/版本/来源及人工解决结论，重提新增记录。
 
 基线/批次/条目历史不可变，列表只读摘要，测试维护不额外递增需求业务version；存在测试记录的需求删除RESTRICT，旧PAT不自动扩权。字段/索引/保留规则见[TC数据设计](changes/requirement-testing.md#72-最小数据增量规划未写迁移)。当前Prisma模型/迁移数量未改。
+
+## TC 数据模型交付（已迁移，2026-10-31）
+
+上节规划已按r2方案实现为迁移`20261031000300_requirement_testing`，仅应用krflow_test；`migrate diff`零差异。与规划的差异：PAT新增列实现为`allow_test_execution BOOLEAN NOT NULL DEFAULT false`；AiRequests追加`response_json JSON NULL`保存生成建议完整输出（r2要求服务端留存）；test_cases的`idx_test_cases_scope_state`调整为`idx_test_cases_requirement(tenant_id,project_id,requirement_id,updated_at,id)`，配合需求维`updatedAt DESC,id DESC`游标消除filesort，state过滤靠where（每需求active≤200）。关键索引：批次`idx_test_runs_requirement(status,id)`/`idx_test_runs_lease(status,lease_expires_at)`，条目`uk_test_run_items(run_id,case_id)`+`idx_test_run_items_case(case_id,created_at,id)`，澄清双索引（case/requirement维）。当前49个Prisma模型、15个迁移目录；旧模型盘点为历史基线。其他目标环境部署需单独授权迁移。

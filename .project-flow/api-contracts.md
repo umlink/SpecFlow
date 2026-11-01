@@ -268,3 +268,9 @@ POST/PATCH P/requirements及完整Requirement响应增加acceptanceCriteriaMd；
 r2计划包括用例、依据/AI建议、导图摘要、human/ai批次及不明确标注/人工澄清。人工作业结果只由JWT本人human批次入口写；MCP强制ai，只能回写本人AI批次或对已选用例新增标注，不能写人工通过或解决标注；普通REST仍拒绝PAT，AI回写经MCP直接调用业务服务。channel/来源由服务端限制，澄清携带标注/用例版本及clarityRevision，原子幂等，不能顺带标通过。双通道结果、未澄清和不一致筛选在服务端分页前应用，导图不另存数据。
 
 路径与协议统一见[TC接口草案](changes/requirement-testing.md#73-rest契约草案)。实施后由Controller/Zod导出两端快照再生成前端类型；本文规划不计入当前OpenAPI盘点，未改schema.d.ts。
+
+## TC 契约交付（已导出，2026-10-31）
+
+上节规划已实现并导出：当前快照 **154 paths / 190 operations**（较交付前166新增24条测试操作），两端 openapi.json 与 web/src/lib/api/schema.d.ts 同步再生成，openapi:check 与 api:check 通过。新增REST按草案落地：用例 CRUD/停用恢复（幂等+CAS）、依据读取/确认、生成启动/流式/回查/确认、导图摘要、批次创建/列表/详情/开始/结束/取消、人工结果上报、标注新增/解决。错误码登记1309～1314（TEST_CASE_LIMIT_EXCEEDED/TEST_CASE_TOO_LARGE/TEST_BASIS_POINTS_EXCEEDED/REQUIREMENT_HAS_TESTING/TEST_BASIS_MISMATCH/TEST_RUN_CONTEXT_CHANGED）。需求删除保护复用既有`DELETE /requirements/{id}`（409+1312）。
+
+MCP侧十工具（list/get_test_case、get_test_run、create/claim/heartbeat/report/finish/cancel_my_test_run、mark_my_test_case_unclear）经同一业务服务与授权；测试写工具要求PAT显式`allowTestExecution`，旧令牌默认false不支持原地升级。AI回写仅MCP、人工结果仅JWT本人的通道约束未放宽。真实HTTP行为以集成测试为据（用例生命周期/基线/批次CAS/失效/澄清/删除保护6项通过）；页面未交付。

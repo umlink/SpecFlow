@@ -33,7 +33,11 @@ const commentRowSchema = z.object({
   version: count,
   deletedAt: z.date().nullable(),
 });
-const sourceTable = { requirement: Prisma.sql`requirements`, task: Prisma.sql`tasks` };
+const sourceTable = {
+  requirement: Prisma.sql`requirements`,
+  task: Prisma.sql`tasks`,
+  defect: Prisma.sql`defects`,
+};
 const commentSelect = {
   id: true,
   projectId: true,

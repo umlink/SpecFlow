@@ -21,6 +21,26 @@ import {
   requirementInput,
   taskInput,
 } from './developer-context.service.js';
+import { DeveloperTestingService } from './developer-testing.service.js';
+import { DeveloperDefectsService } from './developer-defects.service.js';
+import {
+  listDefectsInput,
+  getDefectContextInput,
+  updateMyDefectWorkInput,
+  reportMyDefectFixInput,
+} from './developer-defects.dto.js';
+import {
+  listTestCasesInput,
+  getTestCaseInput,
+  getTestRunInput,
+  createMyTestRunInput,
+  claimMyTestRunInput,
+  heartbeatMyTestRunInput,
+  reportMyTestResultInput,
+  finishMyTestRunInput,
+  cancelMyTestRunInput,
+  markMyTestCaseUnclearInput,
+} from './developer-testing.dto.js';
 
 @ApiExcludeController()
 @Controller('mcp')
@@ -30,6 +50,8 @@ export class McpController {
     private readonly context: DeveloperContextService,
     private readonly config: ConfigService,
     private readonly tasks: DeveloperTasksService,
+    private readonly testing: DeveloperTestingService,
+    private readonly defects: DeveloperDefectsService,
   ) {}
   @All()
   @Public() // Separate organization PAT authentication below; never an anonymous business endpoint.
@@ -195,6 +217,152 @@ export class McpController {
         annotations,
       },
       (input) => result(input.projectId, () => this.context.task(actor, input, controller.signal)),
+    );
+
+    // --- defects: reads and explicit developer/CI writes ---
+    server.registerTool(
+      'list_defects',
+      {
+        description:
+          'List project defects. The default scope is defects assigned to the token owner; use reported_by_me, all, or selected people only when needed. Results include current state, resolution, source test snapshots and project links.',
+        inputSchema: listDefectsInput,
+        annotations,
+      },
+      (input) => result(input.projectId, () => this.defects.list(actor, input)),
+    );
+    server.registerTool(
+      'get_defect_context',
+      {
+        description:
+          'Read one defect with requirement/iteration and failed-test source snapshots, status history fields and latest CI fix evidence before deciding what to change.',
+        inputSchema: getDefectContextInput,
+        annotations,
+      },
+      (input) => result(input.projectId, () => this.defects.get(actor, input)),
+    );
+    server.registerTool(
+      'update_my_defect_work',
+      {
+        description:
+          'Explicitly update a defect you reported or are assigned. Read the current version first. Use waiting_design for a confirmed requirement/design change, ready_for_retest only with fixed resolution, and close only with a concrete conclusion. Reuse the same idempotencyKey only for the identical request.',
+        inputSchema: updateMyDefectWorkInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.defects.update(actor, input)),
+    );
+    server.registerTool(
+      'report_my_defect_fix',
+      {
+        description:
+          'Report a client-reported CI result for a defect you reported or are assigned. fix_available moves an active defect to ready_for_retest and stores bounded commit/PR/CI evidence; not_fixed stores the latest result without claiming a fix. The platform never infers checks or closes the defect.',
+        inputSchema: reportMyDefectFixInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.defects.reportFix(actor, input)),
+    );
+
+    // --- testing: reads (ordinary authorized read scope) ---
+    server.registerTool(
+      'list_test_cases',
+      {
+        description:
+          'List test cases of one project, optionally scoped to a requirement. Retired cases are included only when state=retired.',
+        inputSchema: listTestCasesInput,
+        annotations,
+      },
+      (input) => result(input.projectId, () => this.testing.listTestCases(actor, input)),
+    );
+    server.registerTool(
+      'get_test_case',
+      {
+        description:
+          'Read one test case: steps, expectations, sourceRefs, reviewedBasisId, version and clarityRevision. Always read before claiming a run or reporting.',
+        inputSchema: getTestCaseInput,
+        annotations,
+      },
+      (input) => result(input.projectId, () => this.testing.getTestCase(actor, input)),
+    );
+    server.registerTool(
+      'get_test_run',
+      {
+        description:
+          'Read a test run: frozen case list, statuses, validity (current/outdated/unknown) and result counts. Outdated runs must not be executed.',
+        inputSchema: getTestRunInput,
+        annotations,
+      },
+      (input) => result(input.projectId, () => this.testing.getTestRun(actor, input)),
+    );
+
+    // --- testing: writes (PAT allowTestExecution enforced in the services) ---
+    server.registerTool(
+      'create_my_test_run',
+      {
+        description:
+          'Create a pending AI test run owned by the token user; channel is always ai and cannot be changed later. Requires an explicit execution grant on the token. Pin the current basisId, case versions and execution context; creation never starts commands.',
+        inputSchema: createMyTestRunInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.testing.createMyTestRun(actor, input)),
+    );
+    server.registerTool(
+      'claim_my_test_run',
+      {
+        description:
+          'Claim a pending AI run owned by the token user, starting a 120s lease renewed by heartbeat_my_test_run every 30s. Expired leases never auto-recover: create a new run instead.',
+        inputSchema: claimMyTestRunInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.testing.claimMyTestRun(actor, input)),
+    );
+    server.registerTool(
+      'heartbeat_my_test_run',
+      {
+        description:
+          'Renew the 120s lease of your claimed running AI batch. Non-blocking execution sessions must keep polling; an expired lease rejects all further writes.',
+        inputSchema: heartbeatMyTestRunInput,
+        annotations,
+      },
+      (input) => result(input.projectId, () => this.testing.heartbeatMyTestRun(actor, input)),
+    );
+    server.registerTool(
+      'report_my_test_result',
+      {
+        description:
+          'Write one AI item result (passed/failed/blocked/skipped) for your claimed, leased run. Client self-reported: include actual observations and bounded evidence. Terminal results are never overwritable; late writes after source changes return 409.',
+        inputSchema: reportMyTestResultInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.testing.reportMyTestResult(actor, input)),
+    );
+    server.registerTool(
+      'finish_my_test_run',
+      {
+        description:
+          'Finish your claimed AI batch. Every remaining item must be reported blocked/skipped in the same call with a reason; never backfill passed.',
+        inputSchema: finishMyTestRunInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.testing.finishMyTestRun(actor, input)),
+    );
+    server.registerTool(
+      'cancel_my_test_run',
+      {
+        description:
+          'Cancel your own pending/running test run; submitted results are kept and non-terminal items become interrupted.',
+        inputSchema: cancelMyTestRunInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.testing.cancelMyTestRun(actor, input)),
+    );
+    server.registerTool(
+      'mark_my_test_case_unclear',
+      {
+        description:
+          'Raise an unclear/clarification mark on a case inside your claimed, leased, running AI batch. Only humans can resolve marks; resolving advances clarityRevision and old passes do not auto-revive.',
+        inputSchema: markMyTestCaseUnclearInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.testing.markMyTestCaseUnclear(actor, input)),
     );
     const transport = new NodeStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

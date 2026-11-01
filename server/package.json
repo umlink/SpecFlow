@@ -30,7 +30,8 @@
     "test:integration": "vitest run --config vitest.config.integration.ts",
     "platform:init": "pnpm build && node --env-file-if-exists=.env scripts/platform-admin.mjs init",
     "platform:recover": "pnpm build && node --env-file-if-exists=.env scripts/platform-admin.mjs recover",
-    "seed:demo": "pnpm build && node --env-file-if-exists=.env scripts/seed-demo.mjs"
+    "seed:demo": "pnpm build && node --env-file-if-exists=.env scripts/seed-demo.mjs",
+    "seed:testing-demo": "pnpm build && node --env-file-if-exists=.env scripts/seed-testing-demo.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.5",

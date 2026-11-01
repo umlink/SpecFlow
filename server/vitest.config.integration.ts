@@ -4,8 +4,10 @@ import { loadEnvFile } from 'node:process';
 import { defineConfig } from 'vitest/config';
 
 if (existsSync('.env.test')) loadEnvFile('.env.test');
-if (!process.env.TEST_DATABASE_URL) throw new Error('TEST_DATABASE_URL is required.');
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
+if (!testDatabaseUrl) throw new Error('TEST_DATABASE_URL or DATABASE_URL is required.');
+process.env.TEST_DATABASE_URL = testDatabaseUrl;
+process.env.DATABASE_URL = testDatabaseUrl;
 process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET ??= randomBytes(48).toString('base64url');
 process.env.CSRF_SECRET ??= randomBytes(48).toString('base64url');

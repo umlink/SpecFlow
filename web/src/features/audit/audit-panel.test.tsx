@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import * as api from './api';
 import { AuditPanel } from './audit-panel';
 import type { AuditList } from './schemas';
@@ -42,12 +43,37 @@ beforeEach(() => {
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
-    <QueryClientProvider client={client}>
-      <AuditPanel tenantId={tenantId} />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <AuditPanel tenantId={tenantId} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 describe('audit panel', () => {
+  it('shows the scoped actor name and links a known object to its guarded route', async () => {
+    const list = auditList();
+    list.items[0] = {
+      ...list.items[0],
+      id: '01900000-0000-7000-8000-000000000071',
+      actorId: '01900000-0000-7000-8000-000000000099',
+      actorName: '已离职的成员',
+      action: 'task.update',
+      objectType: 'task',
+      objectId: '01900000-0000-7000-8000-000000000041',
+      objectProjectId: '01900000-0000-7000-8000-000000000010',
+      result: 'success',
+      metadata: {},
+      createdAt: '2026-10-29T14:56:39.000Z',
+    };
+    vi.mocked(api.listTenantAuditLogs).mockResolvedValue(list);
+    harness();
+    expect(await screen.findByText('已离职的成员')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /task/ })).toHaveAttribute(
+      'href',
+      `/organizations/${tenantId}/projects/01900000-0000-7000-8000-000000000010/tasks/01900000-0000-7000-8000-000000000041`,
+    );
+  });
   it('lists audit rows with action, object and result', async () => {
     harness();
     expect(await screen.findByText('member.role')).toBeInTheDocument();

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
+import userEvent from '@testing-library/user-event';
 import * as api from './api';
 import { MembersPanel } from './settings-members-panel';
 import { InvitationsPanel } from './settings-invitations-panel';
@@ -48,7 +50,10 @@ beforeEach(() => {
   vi.mocked(api.listTenantMembers)
     .mockReset()
     .mockResolvedValue(
-      memberList([member({ userId: ownerId, role: 'owner', displayName: '演示负责人' }), member()]),
+      memberList([
+        member({ id: ownerId, userId: ownerId, role: 'owner', displayName: '演示负责人' }),
+        member(),
+      ]),
     );
   vi.mocked(api.disableMember)
     .mockReset()
@@ -68,13 +73,43 @@ beforeEach(() => {
   vi.mocked(api.regenerateTenantInvitation).mockReset();
   vi.mocked(api.transferTenantOwner).mockReset().mockResolvedValue(undefined);
   viewerRole = 'owner';
-  Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: vi.fn().mockResolvedValue(undefined) },
+  });
 });
 function harness(ui: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+    </MemoryRouter>,
+  );
 }
 describe('members panel', () => {
+  it('passes role and status filters to the server and isolates their cache', async () => {
+    const user = userEvent.setup();
+    harness(<MembersPanel tenantId={tenantId} />);
+    await screen.findByText('林沐');
+    await user.click(screen.getByRole('combobox', { name: '成员角色筛选' }));
+    await user.click(await screen.findByRole('option', { name: '管理员' }));
+    await waitFor(() =>
+      expect(api.listTenantMembers).toHaveBeenLastCalledWith(
+        tenantId,
+        { offset: 0, limit: 20, role: 'admin' },
+        expect.any(AbortSignal),
+      ),
+    );
+    await user.click(screen.getByRole('combobox', { name: '成员状态筛选' }));
+    await user.click(await screen.findByRole('option', { name: '已停用' }));
+    await waitFor(() =>
+      expect(api.listTenantMembers).toHaveBeenLastCalledWith(
+        tenantId,
+        { offset: 0, limit: 20, role: 'admin', status: 'disabled' },
+        expect.any(AbortSignal),
+      ),
+    );
+  });
   it('lists members and keeps the owner row without actions', async () => {
     harness(<MembersPanel tenantId={tenantId} />);
     expect(await screen.findByText('林沐')).toBeInTheDocument();

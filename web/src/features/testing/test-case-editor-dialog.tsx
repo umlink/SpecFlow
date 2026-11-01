@@ -88,19 +88,19 @@ export function TestCaseEditorDialog({
   projectId,
   requirementId: initialRequirementId,
   basisId,
-  testingRevision,
   testCase,
   open,
   onOpenChange,
+  additionalDirty = false,
 }: {
   tenantId: string;
   projectId: string;
   requirementId?: string;
   basisId: string | null;
-  testingRevision: number;
   testCase?: TestCase;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  additionalDirty?: boolean;
 }) {
   const queryClient = useQueryClient();
   const keyRef = useRef<string | null>(null);
@@ -132,7 +132,7 @@ export function TestCaseEditorDialog({
       if (testCase) {
         const body: TestCasePatchBody = {
           version: testCase.version,
-          testingRevision,
+          testingRevision: testCase.testingRevision,
           title: values.title,
           objectiveMd: values.objectiveMd || null,
           priority: values.priority,
@@ -201,7 +201,7 @@ export function TestCaseEditorDialog({
   return (
     <>
       <UnsavedNavigation
-        dirty={open && form.formState.isDirty}
+        dirty={(open && form.formState.isDirty) || additionalDirty}
         description="测试用例还有未保存内容，离开会丢失本次编辑。"
       />
       <Dialog

@@ -273,6 +273,7 @@ export class TestingGenerationService {
       !body.force &&
       snapshot &&
       snapshotTestingRevision === body.testingRevision &&
+      activeCases.every((item) => item.reviewedBasisId === snapshot.id) &&
       hash === snapshot.basisHash &&
       openClarifications.length === 0 &&
       coverageIssues.length === 0
@@ -416,13 +417,14 @@ export class TestingGenerationService {
         if (current.requirement.version !== body.sourceVersion) {
           throw new BusinessError(409, 'SOURCE_CHANGED');
         }
+        if (current.requirement.testingRevision !== body.testingRevision)
+          throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
         if ((current.requirement.currentTestBasisId ?? null) !== body.expectedBasisId) {
           throw new BusinessError(409, 'SOURCE_CHANGED');
         }
         if (currentHash !== hash) throw new BusinessError(409, 'SOURCE_CHANGED');
       },
-      // Persist the validated proposals so confirmation replays server state,
-      // never client-submitted content.
+      // Persist proposals so confirmation can validate selected IDs and edited drafts.
       commit: async (tx, output, context) => {
         await tx.aiRequests.update({
           where: { id: context.requestId },
@@ -595,6 +597,8 @@ export class TestingGenerationService {
             select: requirementSelect,
           });
           if (!requirement) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+          if (requirement.status === 'cancelled')
+            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           if (requirement.testingRevision !== body.testingRevision) {
             throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           }
@@ -616,6 +620,18 @@ export class TestingGenerationService {
           if (request.status !== 'success') {
             throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
           }
+          const requestSource = z
+            .object({
+              baselineId: z.uuid().nullable(),
+              testingRevision: z.number().int().nonnegative(),
+              basisHash: z.string().length(64),
+            })
+            .safeParse(request.requestParamsJson);
+          if (!requestSource.success) throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+          if (requestSource.data.testingRevision !== requirement.testingRevision)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+          if (requestSource.data.baselineId !== requirement.currentTestBasisId)
+            throw new BusinessError(409, 'SOURCE_CHANGED');
           const output = gen.generationOutput.safeParse(request.responseJson ?? undefined);
           if (!output.success) throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
           const selected = new Set(body.selections.map((s) => s.proposalId));
@@ -644,13 +660,24 @@ export class TestingGenerationService {
             select: { id: true, contentRevision: true },
           });
           this.assertDocumentSources(snapshotSources, resources);
+          const { hash } = TestingGenerationService.currentHash(
+            requirement,
+            snapshotRow,
+            resources,
+          );
+          if (requestSource.data.basisHash !== hash) throw new BusinessError(409, 'SOURCE_CHANGED');
           this.assertOutputReferences(output.data, cases, points, snapshotSources);
           const sourceIds = new Set(
             snapshotSources
               .filter((source) => source.kind === 'document' && source.documentId)
               .map((source) => source.documentId!),
           );
-          const pointIds = new Set(points.map((point) => point.pointId));
+          const selectedPoints = body.points.length
+            ? body.points
+            : output.data.basisPoints.length
+              ? output.data.basisPoints
+              : points;
+          const pointIds = new Set(selectedPoints.map((point) => point.pointId));
 
           const added: string[] = [];
           const updated: string[] = [];
@@ -659,159 +686,179 @@ export class TestingGenerationService {
           const basisSeq = await nextBasisSeq(tx, requirementId);
           const basisId = newId();
           const now = new Date();
-          for (const selection of body.selections) {
-            const proposal = proposals.find((p) => p.proposalId === selection.proposalId);
-            if (!proposal) continue;
-            const draft = selection.caseDraft ?? proposal.caseDraft;
-            if (selection.caseDraft)
-              this.assertSourceRefs(selection.caseDraft.sourceRefs, pointIds, sourceIds);
-            if (proposal.operation !== 'retire' && !draft) {
-              throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Missing case draft.');
-            }
-            if (proposal.operation === 'add') {
-              if (!draft) {
+          const applySelections = async () => {
+            for (const selection of body.selections) {
+              const proposal = proposals.find((p) => p.proposalId === selection.proposalId);
+              if (!proposal) continue;
+              const draft = selection.caseDraft ?? proposal.caseDraft;
+              if (draft)
+                this.assertSourceRefs(
+                  !selection.caseDraft && proposal.sourceRefs.length
+                    ? proposal.sourceRefs
+                    : draft.sourceRefs,
+                  pointIds,
+                  sourceIds,
+                );
+              if ((proposal.operation === 'add' || proposal.operation === 'update') && !draft) {
                 throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Missing case draft.');
               }
-              const activeCount = await tx.testCases.count({
-                where: { tenantId, projectId, requirementId, state: 'active' },
-              });
-              if (activeCount >= ACTIVE_CASES_PER_REQUIREMENT) {
-                throw new BusinessError(409, 'TEST_CASE_LIMIT_EXCEEDED');
+              if (proposal.operation === 'add') {
+                if (!draft) {
+                  throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Missing case draft.');
+                }
+                const activeCount = await tx.testCases.count({
+                  where: { tenantId, projectId, requirementId, state: 'active' },
+                });
+                if (activeCount >= ACTIVE_CASES_PER_REQUIREMENT) {
+                  throw new BusinessError(409, 'TEST_CASE_LIMIT_EXCEEDED');
+                }
+                const code = await nextTestCaseCode(tx, tenantId, projectId);
+                const row = await tx.testCases.create({
+                  data: {
+                    id: newId(),
+                    tenantId,
+                    projectId,
+                    requirementId,
+                    code,
+                    title: draft.title,
+                    objectiveMd: draft.objectiveMd,
+                    priority: draft.priority,
+                    method: draft.method,
+                    preconditionMd: draft.preconditionMd,
+                    testDataMd: draft.testDataMd,
+                    stepsJson: dto.normalizeTestCaseSteps(draft.steps),
+                    sourceRefsJson:
+                      !selection.caseDraft && proposal.sourceRefs.length
+                        ? proposal.sourceRefs
+                        : draft.sourceRefs,
+                    applicabilityMd: draft.applicabilityMd,
+                    state: 'active',
+                    originBasisId: requirement.currentTestBasisId,
+                    reviewedBasisId: basisId,
+                    createdBy: actor.userId,
+                    updatedBy: actor.userId,
+                  },
+                  select: { id: true },
+                });
+                added.push(row.id);
+              } else if (proposal.operation === 'update') {
+                if (
+                  !draft ||
+                  !proposal.targetCaseId ||
+                  proposal.expectedCaseVersion === null ||
+                  proposal.expectedCaseVersion === undefined
+                ) {
+                  throw new BusinessError(400, 'AI_OUTPUT_INVALID');
+                }
+                const changed = await tx.testCases.updateMany({
+                  where: {
+                    id: proposal.targetCaseId,
+                    tenantId,
+                    projectId,
+                    requirementId,
+                    version: proposal.expectedCaseVersion,
+                  },
+                  data: {
+                    title: draft.title,
+                    objectiveMd: draft.objectiveMd,
+                    priority: draft.priority,
+                    method: draft.method,
+                    preconditionMd: draft.preconditionMd,
+                    testDataMd: draft.testDataMd,
+                    stepsJson: dto.normalizeTestCaseSteps(draft.steps),
+                    sourceRefsJson:
+                      !selection.caseDraft && proposal.sourceRefs.length
+                        ? proposal.sourceRefs
+                        : draft.sourceRefs,
+                    applicabilityMd: draft.applicabilityMd,
+                    reviewedBasisId: basisId,
+                    state: 'active',
+                    version: { increment: 1 },
+                    clarityRevision: { increment: 1 },
+                    updatedBy: actor.userId,
+                  },
+                });
+                if (changed.count !== 1) {
+                  throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+                }
+                updated.push(proposal.targetCaseId);
+              } else if (proposal.operation === 'retire') {
+                if (
+                  !proposal.targetCaseId ||
+                  proposal.expectedCaseVersion === null ||
+                  proposal.expectedCaseVersion === undefined
+                ) {
+                  throw new BusinessError(400, 'AI_OUTPUT_INVALID');
+                }
+                const changed = await tx.testCases.updateMany({
+                  where: {
+                    id: proposal.targetCaseId,
+                    tenantId,
+                    projectId,
+                    requirementId,
+                    version: proposal.expectedCaseVersion,
+                  },
+                  data: { state: 'retired', version: { increment: 1 }, updatedBy: actor.userId },
+                });
+                if (changed.count !== 1) {
+                  throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+                }
+                retired.push(proposal.targetCaseId);
+              } else {
+                if (
+                  !proposal.targetCaseId ||
+                  proposal.expectedCaseVersion === null ||
+                  proposal.expectedCaseVersion === undefined
+                ) {
+                  throw new BusinessError(400, 'AI_OUTPUT_INVALID');
+                }
+                const changed = await tx.testCases.updateMany({
+                  where: {
+                    id: proposal.targetCaseId,
+                    tenantId,
+                    projectId,
+                    requirementId,
+                    version: proposal.expectedCaseVersion,
+                  },
+                  data: { reviewedBasisId: basisId, updatedBy: actor.userId },
+                });
+                if (changed.count !== 1) {
+                  throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+                }
+                reused.push(proposal.targetCaseId);
               }
-              const code = await nextTestCaseCode(tx, tenantId, projectId);
-              const row = await tx.testCases.create({
-                data: {
-                  id: newId(),
-                  tenantId,
-                  projectId,
-                  requirementId,
-                  code,
-                  title: draft.title,
-                  objectiveMd: draft.objectiveMd,
-                  priority: draft.priority,
-                  method: draft.method,
-                  preconditionMd: draft.preconditionMd,
-                  testDataMd: draft.testDataMd,
-                  stepsJson: dto.normalizeTestCaseSteps(draft.steps),
-                  sourceRefsJson: proposal.sourceRefs.length
-                    ? proposal.sourceRefs
-                    : draft.sourceRefs,
-                  applicabilityMd: draft.applicabilityMd,
-                  state: 'active',
-                  originBasisId: requirement.currentTestBasisId,
-                  reviewedBasisId: basisId,
-                  createdBy: actor.userId,
-                  updatedBy: actor.userId,
-                },
-                select: { id: true },
-              });
-              added.push(row.id);
-            } else if (proposal.operation === 'update') {
-              if (
-                !draft ||
-                !proposal.targetCaseId ||
-                proposal.expectedCaseVersion === null ||
-                proposal.expectedCaseVersion === undefined
-              ) {
-                throw new BusinessError(400, 'AI_OUTPUT_INVALID');
-              }
-              const changed = await tx.testCases.updateMany({
-                where: {
-                  id: proposal.targetCaseId,
-                  tenantId,
-                  projectId,
-                  requirementId,
-                  version: proposal.expectedCaseVersion,
-                },
-                data: {
-                  title: draft.title,
-                  objectiveMd: draft.objectiveMd,
-                  priority: draft.priority,
-                  method: draft.method,
-                  preconditionMd: draft.preconditionMd,
-                  testDataMd: draft.testDataMd,
-                  stepsJson: dto.normalizeTestCaseSteps(draft.steps),
-                  sourceRefsJson: proposal.sourceRefs.length
-                    ? proposal.sourceRefs
-                    : draft.sourceRefs,
-                  applicabilityMd: draft.applicabilityMd,
-                  state: 'active',
-                  version: { increment: 1 },
-                  clarityRevision: { increment: 1 },
-                  updatedBy: actor.userId,
-                },
-              });
-              if (changed.count !== 1) {
-                throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-              }
-              updated.push(proposal.targetCaseId);
-            } else if (proposal.operation === 'retire') {
-              if (
-                !proposal.targetCaseId ||
-                proposal.expectedCaseVersion === null ||
-                proposal.expectedCaseVersion === undefined
-              ) {
-                throw new BusinessError(400, 'AI_OUTPUT_INVALID');
-              }
-              const changed = await tx.testCases.updateMany({
-                where: {
-                  id: proposal.targetCaseId,
-                  tenantId,
-                  projectId,
-                  requirementId,
-                  version: proposal.expectedCaseVersion,
-                },
-                data: { state: 'retired', version: { increment: 1 }, updatedBy: actor.userId },
-              });
-              if (changed.count !== 1) {
-                throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-              }
-              retired.push(proposal.targetCaseId);
-            } else {
-              if (
-                !proposal.targetCaseId ||
-                proposal.expectedCaseVersion === null ||
-                proposal.expectedCaseVersion === undefined
-              ) {
-                throw new BusinessError(400, 'AI_OUTPUT_INVALID');
-              }
-              const changed = await tx.testCases.updateMany({
-                where: {
-                  id: proposal.targetCaseId,
-                  tenantId,
-                  projectId,
-                  requirementId,
-                  version: proposal.expectedCaseVersion,
-                },
-                data: { reviewedBasisId: basisId, updatedBy: actor.userId },
-              });
-              if (changed.count !== 1) {
-                throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-              }
-              reused.push(proposal.targetCaseId);
             }
-          }
+          };
 
-          const coverageIssues: CoverageIssue[] = output.data.coverage
-            .filter((c) => c.status !== 'covered')
-            .map((c) => ({
-              pointId: c.pointId,
-              kind:
-                c.status === 'uncertain'
-                  ? ('unconfirmed_point' as const)
-                  : ('uncovered_point' as const),
-              reason: c.reason,
-            }));
-          const { hash } = TestingGenerationService.currentHash(
-            requirement,
-            snapshotRow,
-            resources,
-          );
-          const selectedPoints = body.points.length
-            ? body.points
-            : output.data.basisPoints.length
-              ? output.data.basisPoints
-              : points;
+          const coverageIssues: CoverageIssue[] = [
+            ...z.array(dto.coverageIssue).parse(snapshotRow?.coverageIssuesJson ?? []),
+            ...(!output.data.analysisComplete
+              ? [
+                  {
+                    pointId: null,
+                    kind: 'unassessed_source' as const,
+                    reason: '本次AI未完成全部来源评估，请继续分析或人工复核。',
+                  },
+                ]
+              : []),
+            ...output.data.coverage
+              .filter((c) => c.status !== 'covered')
+              .map((c) => ({
+                pointId: c.pointId,
+                kind:
+                  c.status === 'uncertain'
+                    ? ('unconfirmed_point' as const)
+                    : ('uncovered_point' as const),
+                reason: c.reason,
+              })),
+            ...output.data.proposals
+              .filter((proposal) => !selected.has(proposal.proposalId))
+              .map((proposal) => ({
+                pointId: proposal.sourceRefs.find((ref) => ref.kind === 'basis_point')?.id ?? null,
+                kind: 'unconfirmed_point' as const,
+                reason: `未采纳建议 ${proposal.proposalId}：${proposal.reason}`.slice(0, 2000),
+              })),
+          ];
           for (const point of selectedPoints) {
             if (
               point.source === 'document' &&
@@ -836,7 +883,7 @@ export class TestingGenerationService {
                 strategyVersion: testingStrategyVersion,
                 points: selectedPoints,
                 sources: snapshotSources,
-                testingRevision: requirement.testingRevision,
+                testingRevision: requirement.testingRevision + 1,
                 requirementVersion: requirement.version,
                 testingSourceRevision: requirement.testingSourceRevision,
                 title: requirement.title,
@@ -850,6 +897,7 @@ export class TestingGenerationService {
                     ? ((snapshotRow.snapshotJson as { documentSnapshots?: unknown })
                         .documentSnapshots ?? [])
                     : [],
+                resolvedCoverageIssues: body.resolvedCoverageIssues,
               },
               coverageIssuesJson: coverageIssues.filter(
                 (issue) =>
@@ -863,6 +911,9 @@ export class TestingGenerationService {
               requestId: request.id,
             },
           });
+          // MySQL checks reviewedBasisId immediately; create its snapshot before
+          // applying case changes. The whole confirmation remains one transaction.
+          await applySelections();
           await tx.requirements.update({
             where: { id: requirementId },
             data: { currentTestBasisId: basisId, testingRevision: { increment: 1 } },

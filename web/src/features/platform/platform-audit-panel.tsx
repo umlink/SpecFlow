@@ -168,7 +168,7 @@ export function PlatformAuditPanel() {
                   {item.result === 'success' ? '成功' : '失败'}
                 </Badge>
                 <span className="truncate text-xs text-muted-foreground">
-                  {item.actorId ? `${item.actorId.slice(0, 8)}…` : '系统'}
+                  {item.actorId ? (item.actorName ?? `${item.actorId.slice(0, 8)}…`) : '系统'}
                 </span>
               </div>
             ))}

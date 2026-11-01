@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Crown, RefreshCw, UserMinus, UserX, UserCheck } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -16,6 +17,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectGroup,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -170,11 +172,27 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
   const session = useSession();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const role = params.get('memberRole');
+  const status = params.get('memberStatus');
+  const filters: Parameters<typeof membersQuery>[3] = {
+    ...(role === 'owner' || role === 'admin' || role === 'member' ? { role } : {}),
+    ...(status === 'active' || status === 'disabled' || status === 'removed' ? { status } : {}),
+  };
+  const filter = (key: string, value: string) => {
+    setPage(0);
+    setParams((old) => {
+      const next = new URLSearchParams(old);
+      if (value === 'all') next.delete(key);
+      else next.set(key, value);
+      return next;
+    });
+  };
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [handoverNeeded, setHandoverNeeded] = useState(false);
   const [transferring, setTransferring] = useState<TenantMember | null>(null);
-  const query = useQuery(membersQuery(tenantId, page * PAGE_SIZE, PAGE_SIZE));
+  const query = useQuery(membersQuery(tenantId, page * PAGE_SIZE, PAGE_SIZE, filters));
   const myTenant = session.tenants.find((tenant) => tenant.id === tenantId);
   const myRole = myTenant?.role;
   const canManage = myRole === 'owner' || myRole === 'admin';
@@ -261,6 +279,56 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
         停用只收回该组织的访问权，不影响其账号与其他组织；恢复成员资格不会自动恢复之前的项目权限。
         组织负责人需先通过 Owner 转让变更，不能直接改角色或停用。
       </p>
+      <div className="flex flex-wrap gap-3">
+        <Select
+          value={role ?? 'all'}
+          onValueChange={(value) => {
+            if (value) filter('memberRole', value);
+          }}
+          items={[
+            { value: 'all', label: '全部角色' },
+            ...Object.entries(roleLabels).map(([value, label]) => ({ value, label })),
+          ]}
+        >
+          <SelectTrigger aria-label="成员角色筛选" className="w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="all">全部角色</SelectItem>
+              {Object.entries(roleLabels).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <Select
+          value={status ?? 'all'}
+          onValueChange={(value) => {
+            if (value) filter('memberStatus', value);
+          }}
+          items={[
+            { value: 'all', label: '全部状态' },
+            ...Object.entries(statusLabels).map(([value, label]) => ({ value, label })),
+          ]}
+        >
+          <SelectTrigger aria-label="成员状态筛选" className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="all">全部状态</SelectItem>
+              {Object.entries(statusLabels).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
       {message && (
         <Alert variant="destructive">
           <AlertCircle />

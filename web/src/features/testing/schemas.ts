@@ -5,6 +5,12 @@ const instant = z.iso.datetime({ offset: true });
 const count = z.number().int().nonnegative();
 const priority = z.enum(['P0', 'P1', 'P2', 'P3']);
 const user = z.object({ id: z.uuid(), displayName: z.string() });
+export const executionResultSchema = z.object({
+  runId: z.uuid(),
+  status: z.enum(['not_run', 'running', 'passed', 'failed', 'blocked', 'skipped', 'interrupted']),
+  contextHash: z.string(),
+  current: z.boolean(),
+});
 
 export const testCaseSummarySchema = z.object({
   id: z.uuid(),
@@ -18,6 +24,11 @@ export const testCaseSummarySchema = z.object({
   reviewedBasisId: z.uuid().nullable(),
   version: count,
   clarityRevision: count,
+  testingRevision: count,
+  humanResult: executionResultSchema.nullable().default(null),
+  aiResult: executionResultSchema.nullable().default(null),
+  openClarifications: count.default(0),
+  resultDisagreement: z.boolean().default(false),
   createdBy: user,
   createdAt: instant,
   updatedAt: instant,
@@ -43,6 +54,7 @@ export const testCaseListSchema = z.object({
   pageInfo: z.object({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
 });
 export const basisSchema = z.object({
+  testingRevision: count,
   id: z.uuid().nullable(),
   seq: count.nullable(),
   basisHash: z.string().nullable(),
@@ -73,7 +85,11 @@ export const basisSchema = z.object({
     )
     .nullable(),
   coverageIssues: z.array(
-    z.object({ pointId: z.string().nullable(), kind: z.string(), reason: z.string() }),
+    z.object({
+      pointId: z.string().nullable(),
+      kind: z.enum(['unmapped_point', 'uncovered_point', 'unconfirmed_point', 'unassessed_source']),
+      reason: z.string(),
+    }),
   ),
 });
 export const mapSchema = z.object({
@@ -158,16 +174,23 @@ export const runDetailSchema = runSummarySchema.extend({
     }),
   ),
 });
-const caseDraftSchema = z.object({
-  title: z.string(),
+export const caseDraftSchema = z.object({
+  title: z.string().trim().min(1).max(200),
   objectiveMd: z.string().nullable().optional(),
   priority,
   method: z.enum(['api', 'browser', 'script', 'manual']),
   preconditionMd: z.string().nullable().optional(),
   testDataMd: z.string().nullable().optional(),
-  steps: z.array(
-    z.object({ stepId: z.string().optional(), action: z.string(), expected: z.string() }),
-  ),
+  steps: z
+    .array(
+      z.object({
+        stepId: z.string().optional(),
+        action: z.string().trim().min(1).max(8000),
+        expected: z.string().trim().min(4).max(8000),
+      }),
+    )
+    .min(1)
+    .max(30),
   sourceRefs: z
     .array(
       z.object({

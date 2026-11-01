@@ -5,6 +5,8 @@ import type { ScopedFixture } from './support/scoped-fixture.js';
 import { fixtureCode } from './support/business-code.js';
 import { newId } from '../src/common/utils/id.js';
 import type { Prisma } from '@prisma/client';
+import { generationOutput } from '../src/modules/testing/dto/testing-generation.dto.js';
+import { basisHash } from '../src/modules/testing/testing-source-revision.js';
 
 let f: ScopedFixture;
 
@@ -48,11 +50,47 @@ async function requirement(extra: Partial<Prisma.RequirementsUncheckedCreateInpu
 const steps = [{ action: '打开页面', expected: '页面加载且显示列表' }];
 const caseBody = {
   title: '列表加载',
-  method: 'manual',
-  priority: 'P1',
+  method: 'manual' as const,
+  priority: 'P1' as const,
   steps,
   sourceRefs: [],
 };
+
+async function storedGeneration(
+  source: Awaited<ReturnType<typeof requirement>>,
+  output: z.input<typeof generationOutput>,
+) {
+  await f.db.tenantSettings.update({
+    where: { tenantId: f.tenantId },
+    data: { aiEnabled: true },
+  });
+  return f.db.aiRequests.create({
+    data: {
+      id: newId(),
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      userId: f.leader.userId,
+      sourceRequirementId: source.id,
+      sourceVersion: source.version,
+      feature: 'test_case_generation',
+      requestKey: newId(),
+      requestParamsJson: {
+        sourceRequirementId: source.id,
+        sourceVersion: source.version,
+        baselineId: source.currentTestBasisId,
+        testingRevision: source.testingRevision,
+        basisHash: basisHash(source, [
+          { kind: 'requirement', contentRevision: source.testingSourceRevision },
+        ]),
+      },
+      responseJson: generationOutput.parse(output),
+      requestMonth: new Date().toISOString().slice(0, 7),
+      status: 'success',
+      inputHash: 'a'.repeat(64),
+      deadlineAt: new Date(Date.now() + 60_000),
+    },
+  });
+}
 
 let requirementId: string;
 
@@ -66,6 +104,400 @@ afterAll(async () => {
 });
 
 describe('test cases lifecycle', () => {
+  it('rejects stored proposals when source or collection changed, even with a refreshed client revision', async () => {
+    for (const change of ['source', 'collection'] as const) {
+      const source = await requirement();
+      const request = await storedGeneration(source, {
+        analysisComplete: true,
+        coverage: [],
+        questions: [],
+        proposals: [],
+      });
+      await f.db.requirements.update({
+        where: { id: source.id },
+        data:
+          change === 'source'
+            ? {
+                title: '已经改写的需求',
+                version: { increment: 1 },
+                testingSourceRevision: { increment: 1 },
+              }
+            : { testingRevision: { increment: 1 } },
+      });
+      const response = await req(
+        f.leader,
+        'POST',
+        `/requirements/${source.id}/test-case-generations/${request.id}/confirm`,
+        {
+          requestId: request.id,
+          selections: [],
+          expectedBasisId: null,
+          testingRevision: change === 'collection' ? 1 : 0,
+        },
+      );
+      expect(response.statusCode, response.body).toBe(409);
+      expect(await f.db.testBasisSnapshots.count({ where: { requirementId: source.id } })).toBe(0);
+    }
+  });
+
+  it('applies full edited proposals to the new basis and preserves unresolved coverage with review reasons', async () => {
+    const source = await requirement();
+    const point = {
+      pointId: 'P-1',
+      kind: 'acceptance',
+      source: 'requirement',
+      quote: '验证登录成功',
+    } as const;
+    const extraPoint = { ...point, pointId: 'P-2', quote: '验证错误密码' };
+    const confirmation = await req(
+      f.leader,
+      'POST',
+      `/requirements/${source.id}/test-basis-confirmations`,
+      {
+        points: [point],
+        sources: [{ kind: 'requirement' }],
+        testingRevision: 0,
+        expectedBasisId: null,
+        coverageIssues: [{ pointId: 'P-1', kind: 'uncovered_point', reason: '尚未复核' }],
+      },
+    );
+    const oldBasis = envelope(z.object({ basisId: z.string() })).parse(ok(confirmation)).data
+      .basisId;
+    const created = envelope(z.object({ id: z.string(), version: z.number() })).parse(
+      ok(
+        await req(f.leader, 'POST', `/requirements/${source.id}/test-cases`, {
+          ...caseBody,
+          reviewedBasisId: oldBasis,
+        }),
+      ),
+    ).data;
+    const current = await f.db.requirements.findUniqueOrThrow({ where: { id: source.id } });
+    const draft = {
+      ...caseBody,
+      title: '登录异常',
+      sourceRefs: [{ kind: 'basis_point' as const, id: 'P-1' }],
+    };
+    const request = await storedGeneration(current, {
+      analysisComplete: false,
+      basisPoints: [point, extraPoint],
+      questions: [],
+      coverage: [{ pointId: 'P-2', caseIds: [], status: 'uncovered', reason: '需补充边界用例' }],
+      proposals: [
+        {
+          proposalId: 'update',
+          operation: 'update',
+          targetCaseId: created.id,
+          expectedCaseVersion: created.version,
+          sourceRefs: draft.sourceRefs,
+          reason: '补全异常路径',
+          caseDraft: draft,
+        },
+        {
+          proposalId: 'add',
+          operation: 'add',
+          sourceRefs: [{ kind: 'basis_point', id: 'P-2' }],
+          reason: '新增异常回归',
+          caseDraft: { ...draft, title: '新增异常回归' },
+        },
+        {
+          proposalId: 'unselected',
+          operation: 'add',
+          sourceRefs: [{ kind: 'basis_point', id: 'P-2' }],
+          reason: '尚未采纳',
+          caseDraft: draft,
+        },
+      ],
+    });
+    const response = await req(
+      f.leader,
+      'POST',
+      `/requirements/${source.id}/test-case-generations/${request.id}/confirm`,
+      {
+        requestId: request.id,
+        expectedBasisId: oldBasis,
+        testingRevision: current.testingRevision,
+        selections: [
+          { proposalId: 'add' },
+          {
+            proposalId: 'update',
+            caseDraft: {
+              ...draft,
+              steps: [{ action: '提交错误密码', expected: '提示认证失败并保留用户名' }],
+              sourceRefs: [{ kind: 'basis_point', id: 'P-2' }],
+            },
+          },
+        ],
+        points: [point, extraPoint],
+        resolvedCoverageIssues: [
+          { pointId: 'P-1', kind: 'uncovered_point', reason: '已由人工登录回归覆盖' },
+        ],
+      },
+    );
+    expect(response.statusCode, response.body).toBe(200);
+    const result = envelope(z.object({ basisId: z.string(), testingRevision: z.number() })).parse(
+      ok(response),
+    ).data;
+    const row = await f.db.testCases.findUniqueOrThrow({ where: { id: created.id } });
+    expect(row.stepsJson).toMatchObject([
+      { action: '提交错误密码', expected: '提示认证失败并保留用户名' },
+    ]);
+    expect(row.sourceRefsJson).toEqual([{ kind: 'basis_point', id: 'P-2' }]);
+    expect(row.reviewedBasisId).toBe(result.basisId);
+    const generatedCase = await f.db.testCases.findFirstOrThrow({
+      where: { requirementId: source.id, title: '新增异常回归' },
+    });
+    expect(generatedCase.reviewedBasisId).toBe(result.basisId);
+    const snapshot = await f.db.testBasisSnapshots.findUniqueOrThrow({
+      where: { id: result.basisId },
+    });
+    expect(snapshot.snapshotJson).toMatchObject({
+      testingRevision: result.testingRevision,
+      resolvedCoverageIssues: [{ pointId: 'P-1', reason: '已由人工登录回归覆盖' }],
+    });
+    expect(snapshot.coverageIssuesJson).toMatchObject([
+      { pointId: null, kind: 'unassessed_source' },
+      { pointId: 'P-2', kind: 'uncovered_point' },
+      { pointId: 'P-2', kind: 'unconfirmed_point' },
+    ]);
+    const run = await req(f.leader, 'POST', `/requirements/${source.id}/test-runs`, {
+      requirementId: source.id,
+      basisId: result.basisId,
+      channel: 'human',
+      caseIds: [row.id],
+      caseVersions: { [row.id]: row.version },
+      context: { environmentId: 'staging' },
+    });
+    expect(run.statusCode, run.body).toBe(200);
+  });
+
+  it('reuses an unchanged case without a replacement draft and skips a redundant model call', async () => {
+    const source = await requirement();
+    const point = {
+      pointId: 'P-1',
+      kind: 'acceptance',
+      source: 'requirement',
+      quote: '列表正确显示',
+    } as const;
+    const basis = envelope(z.object({ basisId: z.string() })).parse(
+      ok(
+        await req(f.leader, 'POST', `/requirements/${source.id}/test-basis-confirmations`, {
+          points: [point],
+          sources: [{ kind: 'requirement' }],
+        }),
+      ),
+    ).data;
+    const testCase = envelope(z.object({ id: z.string(), version: z.number() })).parse(
+      ok(
+        await req(f.leader, 'POST', `/requirements/${source.id}/test-cases`, {
+          ...caseBody,
+          reviewedBasisId: basis.basisId,
+        }),
+      ),
+    ).data;
+    const current = await f.db.requirements.findUniqueOrThrow({ where: { id: source.id } });
+    const request = await storedGeneration(current, {
+      analysisComplete: true,
+      basisPoints: [point],
+      questions: [],
+      coverage: [{ pointId: 'P-1', caseIds: [testCase.id], status: 'covered', reason: '已覆盖' }],
+      proposals: [
+        {
+          proposalId: 'reuse',
+          operation: 'reuse',
+          targetCaseId: testCase.id,
+          expectedCaseVersion: testCase.version,
+          reason: '无需修改',
+          caseDraft: null,
+        },
+      ],
+    });
+    const confirmation = await req(
+      f.leader,
+      'POST',
+      `/requirements/${source.id}/test-case-generations/${request.id}/confirm`,
+      {
+        requestId: request.id,
+        selections: [{ proposalId: 'reuse' }],
+        expectedBasisId: basis.basisId,
+        testingRevision: current.testingRevision,
+      },
+    );
+    expect(confirmation.statusCode, confirmation.body).toBe(200);
+    const result = envelope(z.object({ basisId: z.string(), testingRevision: z.number() })).parse(
+      ok(confirmation),
+    ).data;
+    const next = await req(f.leader, 'POST', `/requirements/${source.id}/test-case-generations`, {
+      sourceVersion: source.version,
+      testingRevision: result.testingRevision,
+      expectedBasisId: result.basisId,
+    });
+    expect(next.statusCode, next.body).toBe(200);
+    expect(
+      envelope(z.object({ status: z.literal('up_to_date') })).parse(ok(next)).data.status,
+    ).toBe('up_to_date');
+    expect(await f.db.aiRequests.count({ where: { sourceRequirementId: source.id } })).toBe(1);
+  });
+
+  it('exposes the collection revision and filters dual-channel results before pagination', async () => {
+    const item = await requirement({ title: '结果筛选需求' });
+    const confirmation = await req(
+      f.leader,
+      'POST',
+      `/requirements/${item.id}/test-basis-confirmations`,
+      {
+        points: [
+          {
+            pointId: 'result-point',
+            kind: 'acceptance',
+            source: 'requirement',
+            quote: '页面应当显示筛选后的真实结果',
+          },
+        ],
+        sources: [{ kind: 'requirement' }],
+        testingRevision: 0,
+        expectedBasisId: null,
+      },
+    );
+    expect(confirmation.statusCode, confirmation.body).toBe(200);
+    const basisId = envelope(z.object({ basisId: z.string() })).parse(ok(confirmation)).data
+      .basisId;
+    const cases = [];
+    for (let index = 0; index < 3; index++) {
+      const response = await req(f.leader, 'POST', `/requirements/${item.id}/test-cases`, {
+        ...caseBody,
+        title: `结果用例${index}`,
+        reviewedBasisId: basisId,
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      cases.push(
+        envelope(
+          z.object({
+            id: z.string(),
+            version: z.number(),
+            clarityRevision: z.number(),
+            testingRevision: z.number(),
+          }),
+        ).parse(ok(response)).data,
+      );
+    }
+    const [first, second] = cases;
+    if (!first || !second) throw new Error('Missing cases');
+    expect(cases.at(-1)?.testingRevision).toBe(4);
+    const basis = envelope(
+      z.object({
+        testingRevision: z.number(),
+        sourceRevisions: z.object({ testingSourceRevision: z.number() }),
+      }),
+    ).parse(ok(await req(f.leader, 'GET', `/requirements/${item.id}/test-basis`))).data;
+    expect(basis.testingRevision).toBe(4);
+    expect(basis.sourceRevisions.testingSourceRevision).toBe(0);
+    for (const channel of ['human', 'ai'] as const) {
+      const runId = newId();
+      await f.db.testRuns.create({
+        data: {
+          id: runId,
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          requirementId: item.id,
+          basisId,
+          channel,
+          origin: channel === 'human' ? 'web' : 'mcp',
+          ownerId: f.leader.userId,
+          createdBy: f.leader.userId,
+          contextJson: { environmentId: '预发布' },
+          contextHash: 'a'.repeat(64),
+          status: 'finished',
+        },
+      });
+      await f.db.testRunItems.createMany({
+        data: (channel === 'human' ? [first, second] : [first]).map((testCase) => ({
+          id: newId(),
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          runId,
+          caseId: testCase.id,
+          caseVersion: 0,
+          clarityRevision: 0,
+          caseSnapshotJson: {},
+          status: channel === 'human' ? 'passed' : 'failed',
+        })),
+      });
+    }
+    const listSchema = envelope(
+      z.object({
+        items: z.array(
+          z.object({
+            id: z.string(),
+            humanResult: z.object({ status: z.string(), current: z.boolean() }).nullable(),
+            aiResult: z.object({ status: z.string(), current: z.boolean() }).nullable(),
+            resultDisagreement: z.boolean(),
+          }),
+        ),
+        total: z.number(),
+        pageInfo: z.object({ hasMore: z.boolean(), nextCursor: z.string().nullable() }),
+      }),
+    );
+    const filtered = await req(
+      f.leader,
+      'GET',
+      `/test-cases?requirementId=${item.id}&humanStatus=passed&aiStatus=failed&resultDisagreement=true&limit=1`,
+    );
+    expect(filtered.statusCode, filtered.body).toBe(200);
+    const data = listSchema.parse(ok(filtered)).data;
+    expect(data.total).toBe(1);
+    expect(data.items[0]?.id).toBe(first.id);
+    expect(data.items[0]?.resultDisagreement).toBe(true);
+    const paginated = await req(
+      f.leader,
+      'GET',
+      `/test-cases?requirementId=${item.id}&humanStatus=passed&limit=1`,
+    );
+    const page = listSchema.parse(ok(paginated)).data;
+    expect(page.total).toBe(2);
+    expect(page.pageInfo.hasMore).toBe(true);
+    const next = listSchema.parse(
+      ok(
+        await req(
+          f.leader,
+          'GET',
+          `/test-cases?requirementId=${item.id}&humanStatus=passed&limit=1&cursor=${encodeURIComponent(page.pageInfo.nextCursor ?? '')}`,
+        ),
+      ),
+    ).data;
+    expect(next.total).toBe(2);
+    expect(next.items[0]?.id).not.toBe(page.items[0]?.id);
+    const edited = await req(f.leader, 'PATCH', `/test-cases/${first.id}`, {
+      version: 0,
+      testingRevision: basis.testingRevision,
+      title: '修改后应使整批旧结果过期',
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    const after = listSchema.parse(
+      ok(await req(f.leader, 'GET', `/test-cases?requirementId=${item.id}&humanStatus=passed`)),
+    ).data;
+    expect(after.total).toBe(0);
+    const historical = listSchema.parse(
+      ok(await req(f.leader, 'GET', `/test-cases?requirementId=${item.id}`)),
+    ).data;
+    expect(historical.items.find((row) => row.id === second.id)?.humanResult).toMatchObject({
+      status: 'passed',
+      current: false,
+    });
+    const stale = await req(f.leader, 'POST', `/requirements/${item.id}/test-basis-confirmations`, {
+      points: [],
+      sources: [{ kind: 'requirement' }],
+      testingRevision: 4,
+      expectedBasisId: basisId,
+    });
+    expect(stale.statusCode).toBe(409);
+    const outsider = await req(
+      f.outsider,
+      'GET',
+      `/test-cases?requirementId=${item.id}&humanStatus=passed`,
+    );
+    expect([403, 404]).toContain(outsider.statusCode);
+  });
+
   it('creates, edits, retires and restores a case with version discipline', async () => {
     const created = envelope(
       z.object({

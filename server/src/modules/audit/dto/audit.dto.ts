@@ -15,9 +15,11 @@ export const auditQuerySchema = z
 export const auditItemSchema = z.strictObject({
   id: z.uuid(),
   actorId: z.uuid().nullable(),
+  actorName: z.string().nullable().optional(),
   action: z.string(),
   objectType: z.string(),
   objectId: z.string().nullable(),
+  objectProjectId: z.uuid().nullable().optional(),
   result: z.enum(['success', 'failure']),
   metadata: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
   createdAt: z.string(),

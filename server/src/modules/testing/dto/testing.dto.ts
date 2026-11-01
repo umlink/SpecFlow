@@ -3,7 +3,7 @@ import { commonErrorCodes } from '../../../common/errors/error-codes.js';
 import { BusinessError } from '../../../common/errors/business-error.js';
 import { prioritySchema, markdownSchema, pageQuery } from '../../work-items/work-item.dto.js';
 import { newId } from '../../../common/utils/id.js';
-import { runChannel } from './testing-runs.dto.js';
+import { itemStatus, runChannel } from './testing-runs.dto.js';
 
 // Stable per-step identifier: server-issued on create, client-preserved on edit.
 export const stepIdSchema = z
@@ -92,6 +92,13 @@ export const testCaseAction = z.strictObject({
   testingRevision: z.number().int().nonnegative(),
 });
 
+export const caseExecutionResult = z.strictObject({
+  runId: z.uuid(),
+  status: itemStatus,
+  contextHash: z.string(),
+  current: z.boolean(),
+});
+
 export const testCaseQuery = z
   .strictObject({
     ...pageQuery,
@@ -100,6 +107,12 @@ export const testCaseQuery = z
     method: testMethod.optional(),
     priority: prioritySchema.optional(),
     code: z.string().max(32).optional(),
+    humanStatus: itemStatus.optional(),
+    aiStatus: itemStatus.optional(),
+    resultDisagreement: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional(),
     hasOpenClarification: z
       .enum(['true', 'false'])
       .transform((value) => value === 'true')
@@ -119,6 +132,11 @@ export const testCaseSummary = z.strictObject({
   reviewedBasisId: z.uuid().nullable(),
   version: z.number().int().nonnegative(),
   clarityRevision: z.number().int().nonnegative(),
+  testingRevision: z.number().int().nonnegative(),
+  humanResult: caseExecutionResult.nullable().default(null),
+  aiResult: caseExecutionResult.nullable().default(null),
+  openClarifications: z.number().int().nonnegative().default(0),
+  resultDisagreement: z.boolean().default(false),
   createdBy: z.strictObject({ id: z.uuid(), displayName: z.string() }),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -170,6 +188,7 @@ export const basisSources = z
   .max(10);
 
 export const testBasisResponse = z.strictObject({
+  testingRevision: z.number().int().nonnegative(),
   id: z.uuid().nullable(),
   seq: z.number().int().nonnegative().nullable(),
   basisHash: z.string().length(64).nullable(),
@@ -193,9 +212,15 @@ export const testBasisResponse = z.strictObject({
 });
 
 export const testBasisConfirmation = z.strictObject({
+  testingRevision: z.number().int().nonnegative().optional(),
+  expectedBasisId: z.uuid().nullable().optional(),
   points: z.array(basisPoint).max(200),
   sources: basisSources,
   coverageIssues: z.array(coverageIssue).default([]),
+  resolvedCoverageIssues: z
+    .array(coverageIssue.extend({ reason: z.string().trim().min(1).max(2000) }))
+    .max(200)
+    .default([]),
   requestId: z.uuid().nullish(),
 });
 

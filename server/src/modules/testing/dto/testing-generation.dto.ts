@@ -115,7 +115,10 @@ export const generationConfirm = z.strictObject({
   expectedBasisId: z.uuid().nullable(),
   testingRevision: z.number().int().nonnegative(),
   /** Explicit per-point mapping when human review decides coverage. */
-  resolvedCoverageIssues: z.array(coverageIssue).max(200).default([]),
+  resolvedCoverageIssues: z
+    .array(coverageIssue.extend({ reason: z.string().trim().min(1).max(2000) }))
+    .max(200)
+    .default([]),
   points: z.array(basisPoint).max(200).default([]),
 });
 

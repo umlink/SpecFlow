@@ -144,6 +144,7 @@ export class TestingBasisService {
       );
       const currentHash = basisHash(requirement, sources);
       return dto.testBasisResponse.parse({
+        testingRevision: requirement.testingRevision,
         id: latest?.id ?? null,
         seq: latest?.seq ?? null,
         basisHash: latest?.basisHash ?? null,
@@ -216,6 +217,16 @@ export class TestingBasisService {
               select: requirementContentSelect,
             });
             if (!requirement) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+            if (
+              body.testingRevision !== undefined &&
+              body.testingRevision !== requirement.testingRevision
+            )
+              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+            if (
+              body.expectedBasisId !== undefined &&
+              body.expectedBasisId !== requirement.currentTestBasisId
+            )
+              throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
             if (requirement.status === 'cancelled') {
               throw new BusinessError(
                 409,
@@ -290,7 +301,7 @@ export class TestingBasisService {
               acceptanceCriteriaMd: requirement.acceptanceCriteriaMd,
               points: body.points,
               sources: body.sources,
-              testingRevision: requirement.testingRevision,
+              testingRevision: requirement.testingRevision + 1,
               requirementVersion: requirement.version,
               testingSourceRevision: requirement.testingSourceRevision,
               documentSnapshots,
@@ -306,7 +317,7 @@ export class TestingBasisService {
                 seq,
                 parentBasisId: requirement.currentTestBasisId,
                 basisHash: hash,
-                snapshotJson: snapshot,
+                snapshotJson: { ...snapshot, resolvedCoverageIssues: body.resolvedCoverageIssues },
                 coverageIssuesJson: body.coverageIssues,
                 origin: 'human',
                 actorId: actor.userId,

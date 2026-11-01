@@ -263,6 +263,8 @@ describe('audit and exports real Fastify/MySQL', () => {
     const data = auditResponseSchema.parse(response.json<unknown>());
     expect(data.total).toBe(2);
     expect(data.items[0]?.metadata).toEqual({ version: 1 });
+    expect(data.items[0]?.actorName).toBe(owner);
+    expect(data.items[0]?.objectProjectId).toBe(pid);
     expect(response.body).not.toContain('SECRET');
     const next = auditResponseSchema.parse(
       (

@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 892ee798e42371609953f43de6c36bbeb94f71ecb51b33605533f112f6944a13
+// Generated from web/openapi.json; SHA-256: 2827350db46870a85f7c1db7f7bbae53378b4f778714146ecfbe5ff8957e7048
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -27697,9 +27697,12 @@ export interface operations {
                                 id: string;
                                 /** Format: uuid */
                                 actorId: string | null;
+                                actorName?: string | null;
                                 action: string;
                                 objectType: string;
                                 objectId: string | null;
+                                /** Format: uuid */
+                                objectProjectId?: string | null;
                                 /** @enum {string} */
                                 result: "success" | "failure";
                                 metadata: {
@@ -27864,9 +27867,12 @@ export interface operations {
                                 id: string;
                                 /** Format: uuid */
                                 actorId: string | null;
+                                actorName?: string | null;
                                 action: string;
                                 objectType: string;
                                 objectId: string | null;
+                                /** Format: uuid */
+                                objectProjectId?: string | null;
                                 /** @enum {string} */
                                 result: "success" | "failure";
                                 metadata: {
@@ -31241,6 +31247,9 @@ export interface operations {
                 method?: "api" | "browser" | "script" | "manual";
                 priority?: "P0" | "P1" | "P2" | "P3";
                 code?: string;
+                humanStatus?: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                aiStatus?: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                resultDisagreement?: "true" | "false";
                 hasOpenClarification?: "true" | "false";
             };
             header?: never;
@@ -31281,6 +31290,29 @@ export interface operations {
                                 reviewedBasisId: string | null;
                                 version: number;
                                 clarityRevision: number;
+                                testingRevision: number;
+                                /** @default null */
+                                humanResult: {
+                                    /** Format: uuid */
+                                    runId: string;
+                                    /** @enum {string} */
+                                    status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                    contextHash: string;
+                                    current: boolean;
+                                } | null;
+                                /** @default null */
+                                aiResult: {
+                                    /** Format: uuid */
+                                    runId: string;
+                                    /** @enum {string} */
+                                    status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                    contextHash: string;
+                                    current: boolean;
+                                } | null;
+                                /** @default 0 */
+                                openClarifications: number;
+                                /** @default false */
+                                resultDisagreement: boolean;
                                 createdBy: {
                                     /** Format: uuid */
                                     id: string;
@@ -31492,6 +31524,29 @@ export interface operations {
                             reviewedBasisId: string | null;
                             version: number;
                             clarityRevision: number;
+                            testingRevision: number;
+                            /** @default null */
+                            humanResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default null */
+                            aiResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default 0 */
+                            openClarifications: number;
+                            /** @default false */
+                            resultDisagreement: boolean;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -31663,6 +31718,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            testingRevision: number;
                             /** Format: uuid */
                             id: string | null;
                             seq: number | null;
@@ -31834,6 +31890,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    testingRevision?: number;
+                    /** Format: uuid */
+                    expectedBasisId?: string | null;
                     points: {
                         pointId: string;
                         /** @enum {string} */
@@ -31852,6 +31911,13 @@ export interface operations {
                     }[];
                     /** @default [] */
                     coverageIssues?: {
+                        pointId: string | null;
+                        /** @enum {string} */
+                        kind: "unmapped_point" | "uncovered_point" | "unconfirmed_point" | "unassessed_source";
+                        reason: string;
+                    }[];
+                    /** @default [] */
+                    resolvedCoverageIssues?: {
                         pointId: string | null;
                         /** @enum {string} */
                         kind: "unmapped_point" | "uncovered_point" | "unconfirmed_point" | "unassessed_source";
@@ -32985,6 +33051,9 @@ export interface operations {
                 method?: "api" | "browser" | "script" | "manual";
                 priority?: "P0" | "P1" | "P2" | "P3";
                 code?: string;
+                humanStatus?: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                aiStatus?: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                resultDisagreement?: "true" | "false";
                 hasOpenClarification?: "true" | "false";
             };
             header?: never;
@@ -33024,6 +33093,29 @@ export interface operations {
                                 reviewedBasisId: string | null;
                                 version: number;
                                 clarityRevision: number;
+                                testingRevision: number;
+                                /** @default null */
+                                humanResult: {
+                                    /** Format: uuid */
+                                    runId: string;
+                                    /** @enum {string} */
+                                    status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                    contextHash: string;
+                                    current: boolean;
+                                } | null;
+                                /** @default null */
+                                aiResult: {
+                                    /** Format: uuid */
+                                    runId: string;
+                                    /** @enum {string} */
+                                    status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                    contextHash: string;
+                                    current: boolean;
+                                } | null;
+                                /** @default 0 */
+                                openClarifications: number;
+                                /** @default false */
+                                resultDisagreement: boolean;
                                 createdBy: {
                                     /** Format: uuid */
                                     id: string;
@@ -33199,6 +33291,29 @@ export interface operations {
                             reviewedBasisId: string | null;
                             version: number;
                             clarityRevision: number;
+                            testingRevision: number;
+                            /** @default null */
+                            humanResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default null */
+                            aiResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default 0 */
+                            openClarifications: number;
+                            /** @default false */
+                            resultDisagreement: boolean;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -33417,6 +33532,29 @@ export interface operations {
                             reviewedBasisId: string | null;
                             version: number;
                             clarityRevision: number;
+                            testingRevision: number;
+                            /** @default null */
+                            humanResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default null */
+                            aiResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default 0 */
+                            openClarifications: number;
+                            /** @default false */
+                            resultDisagreement: boolean;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -33615,6 +33753,29 @@ export interface operations {
                             reviewedBasisId: string | null;
                             version: number;
                             clarityRevision: number;
+                            testingRevision: number;
+                            /** @default null */
+                            humanResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default null */
+                            aiResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default 0 */
+                            openClarifications: number;
+                            /** @default false */
+                            resultDisagreement: boolean;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -33813,6 +33974,29 @@ export interface operations {
                             reviewedBasisId: string | null;
                             version: number;
                             clarityRevision: number;
+                            testingRevision: number;
+                            /** @default null */
+                            humanResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default null */
+                            aiResult: {
+                                /** Format: uuid */
+                                runId: string;
+                                /** @enum {string} */
+                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
+                                contextHash: string;
+                                current: boolean;
+                            } | null;
+                            /** @default 0 */
+                            openClarifications: number;
+                            /** @default false */
+                            resultDisagreement: boolean;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;

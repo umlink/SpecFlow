@@ -51598,6 +51598,12 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "actorName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "action": {
                                 "type": "string"
                               },
@@ -51609,6 +51615,14 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "objectProjectId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
                               "result": {
                                 "type": "string",
@@ -51965,6 +51979,12 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
+                              "actorName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "action": {
                                 "type": "string"
                               },
@@ -51976,6 +51996,14 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "objectProjectId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
                               "result": {
                                 "type": "string",
@@ -58268,6 +58296,52 @@
             }
           },
           {
+            "name": "humanStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_run",
+                "running",
+                "passed",
+                "failed",
+                "blocked",
+                "skipped",
+                "interrupted"
+              ]
+            }
+          },
+          {
+            "name": "aiStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_run",
+                "running",
+                "passed",
+                "failed",
+                "blocked",
+                "skipped",
+                "interrupted"
+              ]
+            }
+          },
+          {
+            "name": "resultDisagreement",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "hasOpenClarification",
             "required": false,
             "in": "query",
@@ -58373,6 +58447,99 @@
                                 "minimum": 0,
                                 "maximum": 9007199254740991
                               },
+                              "testingRevision": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "humanResult": {
+                                "default": null,
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "runId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "not_run",
+                                      "running",
+                                      "passed",
+                                      "failed",
+                                      "blocked",
+                                      "skipped",
+                                      "interrupted"
+                                    ]
+                                  },
+                                  "contextHash": {
+                                    "type": "string"
+                                  },
+                                  "current": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "runId",
+                                  "status",
+                                  "contextHash",
+                                  "current"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "aiResult": {
+                                "default": null,
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "runId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "not_run",
+                                      "running",
+                                      "passed",
+                                      "failed",
+                                      "blocked",
+                                      "skipped",
+                                      "interrupted"
+                                    ]
+                                  },
+                                  "contextHash": {
+                                    "type": "string"
+                                  },
+                                  "current": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "runId",
+                                  "status",
+                                  "contextHash",
+                                  "current"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "openClarifications": {
+                                "default": 0,
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "resultDisagreement": {
+                                "default": false,
+                                "type": "boolean"
+                              },
                               "createdBy": {
                                 "type": "object",
                                 "properties": {
@@ -58414,6 +58581,11 @@
                               "reviewedBasisId",
                               "version",
                               "clarityRevision",
+                              "testingRevision",
+                              "humanResult",
+                              "aiResult",
+                              "openClarifications",
+                              "resultDisagreement",
                               "createdBy",
                               "createdAt",
                               "updatedAt"
@@ -58879,6 +59051,99 @@
                           "minimum": 0,
                           "maximum": 9007199254740991
                         },
+                        "testingRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "humanResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "aiResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "openClarifications": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "resultDisagreement": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "createdBy": {
                           "type": "object",
                           "properties": {
@@ -59015,6 +59280,11 @@
                         "reviewedBasisId",
                         "version",
                         "clarityRevision",
+                        "testingRevision",
+                        "humanResult",
+                        "aiResult",
+                        "openClarifications",
+                        "resultDisagreement",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
@@ -59245,6 +59515,11 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "testingRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
                         "id": {
                           "type": [
                             "string",
@@ -59438,6 +59713,7 @@
                         }
                       },
                       "required": [
+                        "testingRevision",
                         "id",
                         "seq",
                         "basisHash",
@@ -59662,6 +59938,19 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "testingRevision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "expectedBasisId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "points": {
                     "maxItems": 200,
                     "type": "array",
@@ -59776,6 +60065,43 @@
                         },
                         "reason": {
                           "type": "string",
+                          "maxLength": 2000
+                        }
+                      },
+                      "required": [
+                        "pointId",
+                        "kind",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "resolvedCoverageIssues": {
+                    "default": [],
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "pointId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 64
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "unmapped_point",
+                            "uncovered_point",
+                            "unconfirmed_point",
+                            "unassessed_source"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "minLength": 1,
                           "maxLength": 2000
                         }
                       },
@@ -61802,6 +62128,7 @@
                         },
                         "reason": {
                           "type": "string",
+                          "minLength": 1,
                           "maxLength": 2000
                         }
                       },
@@ -62579,6 +62906,52 @@
             }
           },
           {
+            "name": "humanStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_run",
+                "running",
+                "passed",
+                "failed",
+                "blocked",
+                "skipped",
+                "interrupted"
+              ]
+            }
+          },
+          {
+            "name": "aiStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_run",
+                "running",
+                "passed",
+                "failed",
+                "blocked",
+                "skipped",
+                "interrupted"
+              ]
+            }
+          },
+          {
+            "name": "resultDisagreement",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "hasOpenClarification",
             "required": false,
             "in": "query",
@@ -62684,6 +63057,99 @@
                                 "minimum": 0,
                                 "maximum": 9007199254740991
                               },
+                              "testingRevision": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "humanResult": {
+                                "default": null,
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "runId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "not_run",
+                                      "running",
+                                      "passed",
+                                      "failed",
+                                      "blocked",
+                                      "skipped",
+                                      "interrupted"
+                                    ]
+                                  },
+                                  "contextHash": {
+                                    "type": "string"
+                                  },
+                                  "current": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "runId",
+                                  "status",
+                                  "contextHash",
+                                  "current"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "aiResult": {
+                                "default": null,
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "runId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "not_run",
+                                      "running",
+                                      "passed",
+                                      "failed",
+                                      "blocked",
+                                      "skipped",
+                                      "interrupted"
+                                    ]
+                                  },
+                                  "contextHash": {
+                                    "type": "string"
+                                  },
+                                  "current": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "runId",
+                                  "status",
+                                  "contextHash",
+                                  "current"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "openClarifications": {
+                                "default": 0,
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "resultDisagreement": {
+                                "default": false,
+                                "type": "boolean"
+                              },
                               "createdBy": {
                                 "type": "object",
                                 "properties": {
@@ -62725,6 +63191,11 @@
                               "reviewedBasisId",
                               "version",
                               "clarityRevision",
+                              "testingRevision",
+                              "humanResult",
+                              "aiResult",
+                              "openClarifications",
+                              "resultDisagreement",
                               "createdBy",
                               "createdAt",
                               "updatedAt"
@@ -63045,6 +63516,99 @@
                           "minimum": 0,
                           "maximum": 9007199254740991
                         },
+                        "testingRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "humanResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "aiResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "openClarifications": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "resultDisagreement": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "createdBy": {
                           "type": "object",
                           "properties": {
@@ -63181,6 +63745,11 @@
                         "reviewedBasisId",
                         "version",
                         "clarityRevision",
+                        "testingRevision",
+                        "humanResult",
+                        "aiResult",
+                        "openClarifications",
+                        "resultDisagreement",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
@@ -63618,6 +64187,99 @@
                           "minimum": 0,
                           "maximum": 9007199254740991
                         },
+                        "testingRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "humanResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "aiResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "openClarifications": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "resultDisagreement": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "createdBy": {
                           "type": "object",
                           "properties": {
@@ -63754,6 +64416,11 @@
                         "reviewedBasisId",
                         "version",
                         "clarityRevision",
+                        "testingRevision",
+                        "humanResult",
+                        "aiResult",
+                        "openClarifications",
+                        "resultDisagreement",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
@@ -64086,6 +64753,99 @@
                           "minimum": 0,
                           "maximum": 9007199254740991
                         },
+                        "testingRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "humanResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "aiResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "openClarifications": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "resultDisagreement": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "createdBy": {
                           "type": "object",
                           "properties": {
@@ -64222,6 +64982,11 @@
                         "reviewedBasisId",
                         "version",
                         "clarityRevision",
+                        "testingRevision",
+                        "humanResult",
+                        "aiResult",
+                        "openClarifications",
+                        "resultDisagreement",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
@@ -64554,6 +65319,99 @@
                           "minimum": 0,
                           "maximum": 9007199254740991
                         },
+                        "testingRevision": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "humanResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "aiResult": {
+                          "default": null,
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "runId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "not_run",
+                                "running",
+                                "passed",
+                                "failed",
+                                "blocked",
+                                "skipped",
+                                "interrupted"
+                              ]
+                            },
+                            "contextHash": {
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "status",
+                            "contextHash",
+                            "current"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "openClarifications": {
+                          "default": 0,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "resultDisagreement": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "createdBy": {
                           "type": "object",
                           "properties": {
@@ -64690,6 +65548,11 @@
                         "reviewedBasisId",
                         "version",
                         "clarityRevision",
+                        "testingRevision",
+                        "humanResult",
+                        "aiResult",
+                        "openClarifications",
+                        "resultDisagreement",
                         "createdBy",
                         "createdAt",
                         "updatedAt",

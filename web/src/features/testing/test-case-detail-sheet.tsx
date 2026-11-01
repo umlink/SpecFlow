@@ -19,6 +19,7 @@ import { clientErrorCodes } from '@/lib/api/error-codes';
 import { createClarification, resolveClarification, retireTestCase } from './api';
 import { testCaseClarificationsQuery, testCaseQuery, testingScope } from './queries';
 import type { TestCase } from './schemas';
+import { TestResultBadges } from './test-result-badges';
 
 export function TestCaseDetailSheet({
   tenantId,
@@ -26,14 +27,12 @@ export function TestCaseDetailSheet({
   caseId,
   onClose,
   onEdit,
-  testingRevision = 0,
 }: {
   tenantId: string;
   projectId: string;
   caseId: string | null;
   onClose: () => void;
   onEdit?: (testCase: TestCase) => void;
-  testingRevision?: number;
 }) {
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState('');
@@ -79,7 +78,7 @@ export function TestCaseDetailSheet({
         tenantId,
         projectId,
         caseId,
-        { version: query.data.version, testingRevision },
+        { version: query.data.version, testingRevision: query.data.testingRevision },
         action,
         (lifecycleKey.current ??= crypto.randomUUID()),
       );
@@ -184,6 +183,7 @@ export function TestCaseDetailSheet({
                 <p className="text-sm text-muted-foreground">{query.data.objectiveMd}</p>
               )}
               <Separator />
+              <TestResultBadges testCase={query.data} />
               <section>
                 <h3 className="mb-3 font-medium">步骤与预期</h3>
                 <ol className="flex flex-col gap-3">

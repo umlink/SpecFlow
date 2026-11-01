@@ -159,6 +159,7 @@ export async function scopedFixture(storage?: StorageProvider) {
         await tx.testRunItems.deleteMany({ where });
         await tx.testRuns.deleteMany({ where });
         await tx.testCases.deleteMany({ where });
+        await tx.testBasisSnapshots.updateMany({ where, data: { parentBasisId: null } });
         await tx.testBasisSnapshots.deleteMany({ where });
         await tx.requirements.deleteMany({ where });
         await tx.iterationCloseSnapshots.deleteMany({ where });

@@ -16,10 +16,15 @@ export function invalidateSettings(queryClient: QueryClient, tenantId: string): 
 
 export const membersScope = (tenantId: string) => ['tenant', tenantId, 'members'] as const;
 export const invitationsScope = (tenantId: string) => ['tenant', tenantId, 'invitations'] as const;
-export const membersQuery = (tenantId: string, offset: number, limit: number) =>
+export const membersQuery = (
+  tenantId: string,
+  offset: number,
+  limit: number,
+  filters: Pick<Parameters<typeof listTenantMembers>[1], 'role' | 'status'> = {},
+) =>
   queryOptions({
-    queryKey: [...membersScope(tenantId), { offset, limit }] as const,
-    queryFn: ({ signal }) => listTenantMembers(tenantId, { offset, limit }, signal),
+    queryKey: [...membersScope(tenantId), { offset, limit, ...filters }] as const,
+    queryFn: ({ signal }) => listTenantMembers(tenantId, { offset, limit, ...filters }, signal),
     staleTime: 10000,
     retry: retryReadFailure,
   });

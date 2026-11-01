@@ -104,9 +104,46 @@ export class AuditService {
       const visible = rows.slice(0, q.limit),
         last = visible.at(-1),
         hasMore = rows.length > q.limit;
+      const actorIds = [...new Set(visible.flatMap((row) => (row.actorId ? [row.actorId] : [])))];
+      const names = actorIds.length
+        ? await tx.users.findMany({
+            where: { id: { in: actorIds } },
+            select: { id: true, displayName: true },
+          })
+        : [];
+      const namesById = new Map(names.map((user) => [user.id, user.displayName]));
+      const tables = [
+        ['task', Prisma.sql`tasks`],
+        ['requirement', Prisma.sql`requirements`],
+        ['defect', Prisma.sql`defects`],
+        ['iteration', Prisma.sql`iterations`],
+        ['test_case', Prisma.sql`test_cases`],
+      ] as const;
+      const scopeQueries = tenantId
+        ? tables.flatMap(([kind, table]) => {
+            const ids = visible.flatMap((row) =>
+              row.objectType === kind && row.objectId ? [row.objectId] : [],
+            );
+            return ids.length
+              ? [
+                  Prisma.sql`SELECT id,project_id AS projectId,${kind} AS kind FROM ${table} WHERE tenant_id=${tenantId} AND id IN (${Prisma.join(ids)})`,
+                ]
+              : [];
+          })
+        : [];
+      const scopes = scopeQueries.length
+        ? z
+            .array(z.object({ id: z.string(), projectId: z.string(), kind: z.string() }))
+            .parse(await tx.$queryRaw`${Prisma.join(scopeQueries, ' UNION ALL ')}`)
+        : [];
+      const projectsByObject = new Map(
+        scopes.map((scope) => [`${scope.kind}:${scope.id}`, scope.projectId]),
+      );
       return {
         items: visible.map((row) => ({
           ...row,
+          actorName: row.actorId ? (namesById.get(row.actorId) ?? null) : null,
+          objectProjectId: projectsByObject.get(`${row.objectType}:${row.objectId}`) ?? null,
           metadata: safeMetadata(row.metadata),
           createdAt: row.createdAt.toISOString(),
         })),

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { AlertCircle, RefreshCw, Search } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -12,6 +13,7 @@ import { useSession } from '@/lib/auth/session';
 import { auditLogsQuery } from './queries';
 import { auditFiltersSchema } from './schemas';
 import type { AuditFilters } from './schemas';
+import { auditObjectPath } from './audit-object-path';
 
 const emptyFilters: AuditFilters = { action: '', startAt: '', endAt: '' };
 function toIso(value: string): string {
@@ -153,8 +155,19 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
                   </span>
                   <span className="truncate font-mono text-xs">{item.action}</span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {item.objectType}
-                    {item.objectId ? ` · ${item.objectId.slice(0, 8)}…` : ''}
+                    {auditObjectPath(tenantId, item) ? (
+                      <Link
+                        to={auditObjectPath(tenantId, item) ?? ''}
+                        className="underline underline-offset-2"
+                      >
+                        {item.objectType} · {item.objectId?.slice(0, 8)}…
+                      </Link>
+                    ) : (
+                      <>
+                        {item.objectType}
+                        {item.objectId ? ` · ${item.objectId.slice(0, 8)}…` : ''}
+                      </>
+                    )}
                   </span>
                   <Badge variant="secondary">{item.result === 'success' ? '成功' : '失败'}</Badge>
                   <span className="truncate text-xs text-muted-foreground">
@@ -162,7 +175,7 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
                       ? '系统'
                       : item.actorId === session.user?.id
                         ? `${session.user.displayName}（你）`
-                        : `${item.actorId.slice(0, 8)}…`}
+                        : (item.actorName ?? `${item.actorId.slice(0, 8)}…`)}
                   </span>
                 </div>
               ))}

@@ -188,7 +188,7 @@
         "changes/requirement-breakdown-context.md",
         "changes/project-overview-redesign.md"
       ],
-      "completionScope": "主体业务前后端及需求资料/综合拆解/UI 增量已实现；正式任务看板、Excel 筛选透传等仍未闭环，生产与容量验收独立待办。"
+      "completionScope": "主体业务、正式任务看板、Excel 筛选、提示词预览及本轮确认的测试/成员/审计交互缺口已实现；验证范围见当前交付入口，生产与容量验收独立待办。"
     },
     "verify": {
       "status": "in_progress",
@@ -1160,14 +1160,14 @@
     "evidenceHistorical": true
   },
   "backendImplementation": {
-    "operations": 166,
+    "operations": 206,
     "scope": "Current generated contracts include requirement resources, personal analysis and comprehensive breakdown; source counts do not prove migrations applied or production readiness.",
     "status": "interfaces_implemented_with_acceptance_limits",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
     "productionMysql84Verified": false,
-    "paths": 133,
+    "paths": 168,
     "allPerformanceTargetsMet": false,
     "delivery": "changes/backend-delivery.md",
     "historicalBaseline": {
@@ -1190,8 +1190,8 @@
       "validation": "evidence/backend-final-validation.json",
       "scope": "Original backend delivery evidence; not a current full-suite run."
     },
-    "prismaModels": 44,
-    "schemaMigrationDirectories": 12,
+    "prismaModels": 51,
+    "schemaMigrationDirectories": 17,
     "currentValidationSources": [
       "changes/delivery-status-sync.md",
       "changes/requirement-resources-ai-analysis.md",
@@ -1258,8 +1258,6 @@
     "routeEntry": "../web/src/app/router.tsx",
     "validation": "changes/delivery-status-sync.md",
     "remaining": [
-      "Excel task/requirement current-list filter propagation",
-      "AI template virtual preview UI",
       "top notification recent-items popover deferred under current sidebar-only layout",
       "scope-specific real model/private storage/HTTPS preview evidence",
       "cross-browser, production load and deployment acceptance",
@@ -1447,21 +1445,19 @@
   },
   "currentDelivery": {
     "source": "changes/delivery-status-sync.md",
-    "codeBaseline": "bea2915",
-    "reviewedAt": "2026-11-01T03:58:22+00:00",
-    "reviewScope": "Requirement testing and defect management vertical slices; local verification recorded, production acceptance remains pending",
+    "codeBaseline": "1c08f3c",
+    "reviewedAt": "2026-11-02",
+    "reviewScope": "Verified testing workflow, member filters and audit readability gaps; local regression and production acceptance kept separate",
     "latestIncrement": {
-      "source": "changes/requirement-testing.md",
-      "baseCommit": "dbdd4d2",
-      "workingTreeUncommitted": false,
-      "scope": "Requirement testing and defect management vertical slices, database migrations, generated contracts and delivery documentation",
+      "source": "changes/testing-workflow-completion.md",
+      "baseCommit": "1c08f3c",
+      "scope": "Testing revision and AI confirmation fixes, full proposal review, PRD sources and coverage, dual results and filters, explicit human runs, member filters and audit links",
       "developmentComplete": true,
       "productionAcceptanceComplete": false,
-      "deliveredCommit": "bea2915784ca192b79d791058f2bd23c4f336328",
-      "pushed": true,
+      "deliveryStatusSource": "Git log and origin/dev-hotfix",
       "deliveryBranch": "dev-hotfix"
     },
-    "latestRegression": "evidence/verified-issues-fix-validation.json",
+    "latestRegression": "changes/testing-workflow-completion.md",
     "previousIncrement": {
       "source": "changes/controller-declarations-rollout.md",
       "baseCommit": "b8f8274",

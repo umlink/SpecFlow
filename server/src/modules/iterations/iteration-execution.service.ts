@@ -18,6 +18,10 @@ import { IterationsService } from './iterations.service.js';
 import { iterationContext, iterationBurndown } from './iteration-queries.js';
 import { iterationResponseSchema } from './dto/iterations.dto.js';
 import * as dto from './dto/iteration-execution.dto.js';
+import {
+  requirementUnfinishedStatusValues,
+  taskExecutionStatusValues,
+} from '../work-items/work-item-status.js';
 type Tx = Prisma.TransactionClient;
 const closeSelect = {
   id: true,
@@ -249,10 +253,10 @@ export class IterationExecutionService {
               const effectiveDate = calendarDate(todayIn(s.timezone, now));
               // Scope events are captured AFTER the immutable curve/snapshot. Carry-over must
               // not falsify its last remaining point as zero or change task/requirement state.
-              await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`t.id`)},${tenantId},${id},'task',t.id,NULL,'carried_over',${effectiveDate},${actor.userId},JSON_OBJECT('closeSnapshotId',${snapshotId}),UTC_TIMESTAMP(3) FROM tasks t WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${id} AND t.status IN ('todo','in_progress','blocked')`;
-              await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`r.id`)},${tenantId},${id},'requirement',NULL,r.id,'carried_over',${effectiveDate},${actor.userId},JSON_OBJECT('closeSnapshotId',${snapshotId}),UTC_TIMESTAMP(3) FROM requirements r WHERE r.tenant_id=${tenantId} AND r.project_id=${projectId} AND r.iteration_id=${id} AND r.status IN ('draft','confirmed','in_progress')`;
-              await tx.$executeRaw`UPDATE requirements SET has_close_snapshot=TRUE,iteration_id=IF(status IN ('draft','confirmed','in_progress'),NULL,iteration_id),version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${id} AND (has_close_snapshot=FALSE OR status IN ('draft','confirmed','in_progress')) ORDER BY id`;
-              await tx.$executeRaw`UPDATE tasks SET has_close_snapshot=TRUE,iteration_id=IF(status IN ('todo','in_progress','blocked'),NULL,iteration_id),version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${id} AND (has_close_snapshot=FALSE OR status IN ('todo','in_progress','blocked')) ORDER BY id`;
+              await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`t.id`)},${tenantId},${id},'task',t.id,NULL,'carried_over',${effectiveDate},${actor.userId},JSON_OBJECT('closeSnapshotId',${snapshotId}),UTC_TIMESTAMP(3) FROM tasks t WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${id} AND t.status IN (${Prisma.join(taskExecutionStatusValues)})`;
+              await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`r.id`)},${tenantId},${id},'requirement',NULL,r.id,'carried_over',${effectiveDate},${actor.userId},JSON_OBJECT('closeSnapshotId',${snapshotId}),UTC_TIMESTAMP(3) FROM requirements r WHERE r.tenant_id=${tenantId} AND r.project_id=${projectId} AND r.iteration_id=${id} AND r.status IN (${Prisma.join(requirementUnfinishedStatusValues)})`;
+              await tx.$executeRaw`UPDATE requirements SET has_close_snapshot=TRUE,iteration_id=IF(status IN (${Prisma.join(requirementUnfinishedStatusValues)}),NULL,iteration_id),version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${id} AND (has_close_snapshot=FALSE OR status IN (${Prisma.join(requirementUnfinishedStatusValues)})) ORDER BY id`;
+              await tx.$executeRaw`UPDATE tasks SET has_close_snapshot=TRUE,iteration_id=IF(status IN (${Prisma.join(taskExecutionStatusValues)}),NULL,iteration_id),version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${id} AND (has_close_snapshot=FALSE OR status IN (${Prisma.join(taskExecutionStatusValues)})) ORDER BY id`;
               await tx.iterations.update({
                 where: { id, version: row.version },
                 data: { status: 'completed', actualEndedAt: now, version: { increment: 1 } },

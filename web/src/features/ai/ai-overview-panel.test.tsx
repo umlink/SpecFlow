@@ -12,6 +12,7 @@ const availability = [
   { feature: 'weekly_report', available: false, reason: 'AI_DISABLED' },
   { feature: 'risk_advice', available: false, reason: 'AI_DISABLED' },
   { feature: 'requirement_analysis', available: false, reason: 'AI_DISABLED' },
+  { feature: 'test_case_generation', available: false, reason: 'AI_DISABLED' },
 ];
 beforeEach(() => {
   vi.mocked(api.getAiSettings).mockReset().mockResolvedValue({
@@ -40,8 +41,8 @@ describe('ai overview panel', () => {
     harness();
     expect(await screen.findByLabelText('启用 AI 能力')).not.toBeChecked();
     expect(screen.getByLabelText('允许工时聚合外发')).not.toBeChecked();
-    expect(screen.getAllByText('不可用')).toHaveLength(4);
-    expect(screen.getAllByText('AI_DISABLED')).toHaveLength(4);
+    expect(screen.getAllByText('不可用')).toHaveLength(5);
+    expect(screen.getAllByText('AI_DISABLED')).toHaveLength(5);
     expect(screen.getByLabelText('月度 token 上限')).toHaveValue(1000000);
   });
   it('saves the master switch', async () => {

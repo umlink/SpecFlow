@@ -14,6 +14,11 @@ import { todayIn } from '../../common/utils/calendar.js';
 import { AccessService } from '../access/access.service.js';
 import { AuthService, tokenHash } from '../identity/auth.service.js';
 import type { Actor } from '../identity/actor.js';
+import {
+  requirementUnfinishedStatusValues,
+  taskExecutionStatusValues,
+} from '../work-items/work-item-status.js';
+import { aiRequestStatusValues } from '../ai/ai-request-status.js';
 import type {
   CreateTenant,
   SettingsPatch,
@@ -456,11 +461,11 @@ export class WorkspaceService {
       where: {
         ...where,
         OR: [
-          { status: 'processing' },
-          { status: 'success', feature: 'breakdown', confirmedAt: null },
+          { status: aiRequestStatusValues.processing },
+          { status: aiRequestStatusValues.success, feature: 'breakdown', confirmedAt: null },
         ],
       },
-      data: { status: 'invalid', errorCode: 'ACCESS_REVOKED' },
+      data: { status: aiRequestStatusValues.invalid, errorCode: 'ACCESS_REVOKED' },
     });
   }
   async memberAction(
@@ -498,12 +503,12 @@ export class WorkspaceService {
           const taskWhere = {
             tenantId,
             assigneeId: userId,
-            status: { in: ['todo', 'in_progress', 'blocked'] },
+            status: { in: [...taskExecutionStatusValues] },
           };
           const reqWhere = {
             tenantId,
             assigneeId: userId,
-            status: { in: ['draft', 'confirmed', 'in_progress'] },
+            status: { in: [...requirementUnfinishedStatusValues] },
           };
           if (
             !confirmUnassign &&

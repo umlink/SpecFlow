@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTimeEntry, getMyTime, getTimePolicy, listTimeEntries, updateTimeEntry } from './api';
+import {
+  createTimeEntry,
+  getMyTime,
+  getMyTimeRows,
+  getMyTimeSummary,
+  getTimePolicy,
+  listTimeEntries,
+  updateTimeEntry,
+} from './api';
 import { tenantA, projectA, memberA } from '@/features/tasks/task-fixtures.test-support';
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -24,6 +32,11 @@ const entry = {
 };
 function sent(): Request {
   const value = fetchMock.mock.calls.at(-1)?.[0];
+  if (!(value instanceof Request)) throw new Error('Expected Request');
+  return value;
+}
+function sentAt(index: number): Request {
+  const value = fetchMock.mock.calls[index]?.[0];
   if (!(value instanceof Request)) throw new Error('Expected Request');
   return value;
 }
@@ -90,5 +103,39 @@ describe('timesheets generated HTTP boundary', () => {
     );
     expect(sent().method).toBe('PATCH');
     expect(await sent().json()).toMatchObject({ hours: '1.00', version: 0 });
+  });
+  it('uses separate weekly summary and row paths', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json({
+          dateRange: { startDate: '2026-10-26', endDate: '2026-11-01' },
+          timezone: 'Asia/Shanghai',
+          dailyTotals: {},
+          totalHours: '0.00',
+        }),
+      )
+      .mockResolvedValueOnce(
+        json({
+          dateRange: { startDate: '2026-10-26', endDate: '2026-11-01' },
+          rows: [],
+          totalRows: 0,
+          offset: 0,
+          limit: 20,
+        }),
+      );
+    await Promise.all([
+      getMyTimeSummary(
+        tenantA,
+        { startDate: '2026-10-26', endDate: '2026-11-01' },
+        new AbortController().signal,
+      ),
+      getMyTimeRows(
+        tenantA,
+        { startDate: '2026-10-26', endDate: '2026-11-01', offset: 0, limit: 20 },
+        new AbortController().signal,
+      ),
+    ]);
+    expect(new URL(sentAt(0).url).pathname).toBe(`/api/tenants/${tenantA}/my-time/summary`);
+    expect(new URL(sentAt(1).url).pathname).toBe(`/api/tenants/${tenantA}/my-time/rows`);
   });
 });

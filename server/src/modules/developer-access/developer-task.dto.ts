@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { taskResponse } from '../tasks/dto/tasks.dto.js';
+import { taskExecutionStatus } from '../work-items/work-item-status.js';
 const uuid = z.uuid().transform((value) => value.toLowerCase());
 const sources = z
   .array(z.strictObject({ resourceId: uuid, contentRevision: z.number().int().positive() }))
@@ -20,7 +21,7 @@ const base = z.strictObject({
 });
 export const updateMyTaskInput = base
   .extend({
-    to: z.enum(['todo', 'in_progress', 'blocked']),
+    to: taskExecutionStatus,
     blockedReason: z.string().trim().min(1).max(10000).nullable().default(null),
   })
   .refine(

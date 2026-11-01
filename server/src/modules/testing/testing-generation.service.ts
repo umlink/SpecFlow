@@ -12,6 +12,7 @@ import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { AiService } from '../ai/ai.service.js';
 import type { AiGenerationStream } from '../ai/ai.service.js';
+import { aiRequestStatus, aiRequestStatusValues } from '../ai/ai-request-status.js';
 import { AiSettingsService } from '../ai/ai-settings.service.js';
 import { RequirementResourcesService } from '../requirements/requirement-resources.service.js';
 import { aiStreamResponse } from '../ai/ai-stream-response.js';
@@ -180,11 +181,11 @@ export class TestingGenerationService {
       return { requestId: null, status: 'up_to_date' as const };
     }
     if (result.kind === 'replay') {
-      if (result.status === 'processing') {
-        return { requestId: result.requestId, status: 'processing' as const };
+      if (result.status === aiRequestStatusValues.processing) {
+        return { requestId: result.requestId, status: aiRequestStatusValues.processing };
       }
       const code =
-        result.status === 'success'
+        result.status === aiRequestStatusValues.success
           ? 'TEMPORARY_RESULT_UNAVAILABLE'
           : (result.errorCode ?? 'AI_REQUEST_INVALIDATED');
       throw new HttpException(
@@ -192,7 +193,7 @@ export class TestingGenerationService {
         409,
       );
     }
-    return { requestId: result.requestId, status: 'success' as const, ...result.output };
+    return { requestId: result.requestId, status: aiRequestStatusValues.success, ...result.output };
   }
 
   /** SSE entry: same lifecycle as breakdown streaming. */
@@ -211,16 +212,20 @@ export class TestingGenerationService {
           if (result.kind === 'up_to_date')
             return { requestId: null, status: 'up_to_date' as const };
           if (result.kind === 'replay') {
-            if (result.status === 'processing') {
-              return { requestId: result.requestId, status: 'processing' as const };
+            if (result.status === aiRequestStatusValues.processing) {
+              return { requestId: result.requestId, status: aiRequestStatusValues.processing };
             }
             const code =
-              result.status === 'success'
+              result.status === aiRequestStatusValues.success
                 ? 'TEMPORARY_RESULT_UNAVAILABLE'
                 : (result.errorCode ?? 'AI_REQUEST_INVALIDATED');
             throw new HttpException({ code, aiRequestId: result.requestId }, 409);
           }
-          return { requestId: result.requestId, status: 'success' as const, ...result.output };
+          return {
+            requestId: result.requestId,
+            status: aiRequestStatusValues.success,
+            ...result.output,
+          };
         }),
       () => null,
     );
@@ -811,7 +816,11 @@ export class TestingGenerationService {
             data: { currentTestBasisId: basisId, testingRevision: { increment: 1 } },
           });
           const changed = await tx.aiRequests.updateMany({
-            where: { id: request.id, status: 'success', confirmedAt: null },
+            where: {
+              id: request.id,
+              status: aiRequestStatusValues.success,
+              confirmedAt: null,
+            },
             data: { confirmedAt: now },
           });
           if (changed.count !== 1) throw new BusinessError(409, 'ALREADY_CONFIRMED');
@@ -865,12 +874,12 @@ export class TestingGenerationService {
       });
       if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       const output =
-        row.status === 'success'
+        row.status === aiRequestStatusValues.success
           ? gen.generationOutput.safeParse(row.responseJson ?? undefined)
           : null;
       return {
         requestId: row.id,
-        status: row.status as 'processing' | 'success' | 'failed' | 'invalid',
+        status: aiRequestStatus.parse(row.status),
         errorCode: row.errorCode ?? null,
         confirmedAt: row.confirmedAt?.toISOString() ?? null,
         ...(output?.success ? { output: output.data } : {}),

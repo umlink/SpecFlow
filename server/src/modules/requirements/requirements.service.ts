@@ -19,6 +19,7 @@ import { AttachmentsService } from '../attachments/attachments.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { Actor } from '../identity/actor.js';
 import { qualifiedAssignee, openIteration, scopeEvent } from '../work-items/work-item-policy.js';
+import { taskStatusValues } from '../work-items/work-item-status.js';
 import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 import * as dto from './dto/requirements.dto.js';
 const summarySelect = {
@@ -201,7 +202,7 @@ export class RequirementsService {
         _count: true,
       });
       const counts = { todo: 0, in_progress: 0, blocked: 0, done: 0, cancelled: 0 };
-      for (const status of ['todo', 'in_progress', 'blocked', 'done', 'cancelled'] as const)
+      for (const status of taskStatusValues)
         counts[status] = rows.find((row) => row.status === status)?._count ?? 0;
       return { counts, dataAsOf: new Date().toISOString() };
     });

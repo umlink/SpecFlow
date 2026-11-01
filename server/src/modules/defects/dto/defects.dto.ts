@@ -6,15 +6,9 @@ import {
   prioritySchema,
   userSummary,
 } from '../../work-items/work-item.dto.js';
+import { defectStatus } from '../defect-status.js';
 
-export const defectStatus = z.enum([
-  'reported',
-  'in_progress',
-  'waiting_design',
-  'ready_for_retest',
-  'closed',
-  'reopened',
-]);
+export { defectStatus } from '../defect-status.js';
 export const defectResolution = z.enum([
   'fixed',
   'not_a_bug',

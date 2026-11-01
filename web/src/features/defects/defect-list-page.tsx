@@ -150,10 +150,9 @@ export function DefectListPage() {
   }
   const exportFilters = defectFilterQuery(filters);
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">缺陷</h1>
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
+        <div className="mr-auto min-w-0">
           <p className="text-sm text-muted-foreground">
             测试发现后直接进入处理队列；修复完成后进入待回归。
           </p>
@@ -174,7 +173,7 @@ export function DefectListPage() {
           />
         </div>
       </header>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
         <Select
           value={personScope}
           onValueChange={(value) =>
@@ -343,7 +342,7 @@ export function DefectListPage() {
           </Button>
         </form>
       </div>
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
+      <div className="flex shrink-0 items-center justify-between text-sm text-muted-foreground">
         <span>共 {query.data?.pages[0]?.total ?? 0} 条</span>
         <Badge variant="outline">默认：指派给我</Badge>
       </div>
@@ -363,7 +362,7 @@ export function DefectListPage() {
         <div
           ref={scrollRef}
           onScroll={onScroll}
-          className="max-h-[620px] overflow-y-auto rounded-xl ring-1 ring-border"
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-xl border bg-card shadow-sm shadow-black/[0.03]"
         >
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
             {virtualizer.getVirtualItems().map((virtualRow) => {

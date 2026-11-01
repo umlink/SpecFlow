@@ -1,4 +1,9 @@
-import { taskStatus } from '../../work-items/work-item-status.js';
+import {
+  requirementStatus,
+  taskExecutionStatus,
+  taskStatus,
+} from '../../work-items/work-item-status.js';
+import { defectStatus } from '../../defects/defect-status.js';
 import { z } from 'zod';
 import { businessCodeSchema } from '../../work-items/business-code.js';
 const page = {
@@ -19,7 +24,7 @@ export const myTaskSchema = z.strictObject({
   code: businessCodeSchema,
   project,
   title: z.string(),
-  status: taskStatus.extract(['todo', 'in_progress', 'blocked']),
+  status: taskExecutionStatus,
   priority: z.string(),
   dueDate: z.string().nullable(),
   updatedAt: z.string(),
@@ -31,6 +36,25 @@ export const myTasksResponseSchema = z.strictObject({
   pageInfo,
 });
 const group = z.strictObject({ count: z.number().int(), items: z.array(myTaskSchema) });
+export const workbenchOverviewResponseSchema = z.strictObject({
+  today: z.string(),
+  timezone: z.string(),
+  allTasksTotal: z.number().int(),
+  groups: z.strictObject({ overdue: group, today: group, next7Days: group, noDueDate: group }),
+});
+const requirementItem = z.strictObject({
+  id: z.uuid(),
+  code: businessCodeSchema,
+  project,
+  title: z.string(),
+  status: requirementStatus,
+  updatedAt: z.string(),
+});
+export const workbenchRequirementsResponseSchema = z.strictObject({
+  total: z.number().int(),
+  selectionBasis: z.literal('current_assignee'),
+  items: z.array(requirementItem),
+});
 const defectGroup = z.strictObject({
   count: z.number().int(),
   items: z.array(
@@ -39,55 +63,56 @@ const defectGroup = z.strictObject({
       code: businessCodeSchema,
       project,
       title: z.string(),
-      status: z.enum([
-        'reported',
-        'in_progress',
-        'waiting_design',
-        'ready_for_retest',
-        'closed',
-        'reopened',
-      ]),
+      status: defectStatus,
       severity: z.string(),
       updatedAt: z.string(),
     }),
   ),
+});
+export const workbenchDefectsResponseSchema = z.strictObject({
+  assigned: defectGroup,
+  reported: defectGroup,
+  readyForRetest: defectGroup,
+  reopened: defectGroup,
+});
+const recentItemBase = {
+  id: z.uuid(),
+  code: businessCodeSchema,
+  project,
+  title: z.string(),
+  updatedAt: z.string(),
+};
+const recentTaskItem = z.strictObject({
+  ...recentItemBase,
+  type: z.literal('task'),
+  status: taskStatus,
+});
+const recentRequirementItem = z.strictObject({
+  ...recentItemBase,
+  type: z.literal('requirement'),
+  status: requirementStatus,
+});
+const recentItem = z.discriminatedUnion('type', [recentTaskItem, recentRequirementItem]);
+export const workbenchRecentResponseSchema = z.strictObject({
+  timezone: z.string(),
+  recent: z.array(recentItem),
+});
+export const workbenchRecentTasksResponseSchema = z.strictObject({
+  timezone: z.string(),
+  recent: z.array(recentTaskItem),
+});
+export const workbenchRecentRequirementsResponseSchema = z.strictObject({
+  timezone: z.string(),
+  recent: z.array(recentRequirementItem),
 });
 export const workbenchResponseSchema = z.strictObject({
   today: z.string(),
   timezone: z.string(),
   allTasksTotal: z.number().int(),
   groups: z.strictObject({ overdue: group, today: group, next7Days: group, noDueDate: group }),
-  requirements: z.strictObject({
-    total: z.number().int(),
-    selectionBasis: z.literal('current_assignee'),
-    items: z.array(
-      z.strictObject({
-        id: z.uuid(),
-        code: businessCodeSchema,
-        project,
-        title: z.string(),
-        status: z.string(),
-        updatedAt: z.string(),
-      }),
-    ),
-  }),
-  recent: z.array(
-    z.strictObject({
-      type: z.enum(['task', 'requirement']),
-      id: z.uuid(),
-      code: businessCodeSchema,
-      project,
-      title: z.string(),
-      status: z.string(),
-      updatedAt: z.string(),
-    }),
-  ),
-  defects: z.strictObject({
-    assigned: defectGroup,
-    reported: defectGroup,
-    readyForRetest: defectGroup,
-    reopened: defectGroup,
-  }),
+  requirements: workbenchRequirementsResponseSchema,
+  recent: workbenchRecentResponseSchema.shape.recent,
+  defects: workbenchDefectsResponseSchema,
 });
 export const searchHitSchema = z.strictObject({
   id: z.uuid(),

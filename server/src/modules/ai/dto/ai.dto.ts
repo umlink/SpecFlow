@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { features } from '../templates.js';
 
 export const featureSchema = z.enum(features);
+export const aiUsageFeatureSchema = z.enum([...features, 'connection_test']);
 export const versionSchema = z.number().int().min(0).max(4294967295);
 export const settingsPatchSchema = z.strictObject({
   version: versionSchema,
@@ -113,10 +114,10 @@ export const previewResponseSchema = z.object({
 });
 export const usageQuerySchema = z.strictObject({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-  feature: z.enum([...features, 'connection_test']).optional(),
+  feature: aiUsageFeatureSchema.optional(),
 });
 export const usageRowSchema = z.object({
-  feature: z.enum([...features, 'connection_test']),
+  feature: aiUsageFeatureSchema,
   callCount: z.number().int(),
   attemptCount: z.number().int(),
   successCount: z.number().int(),

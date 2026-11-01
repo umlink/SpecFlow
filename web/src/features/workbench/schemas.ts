@@ -27,29 +27,90 @@ export const myTaskSchema = z.object({
   updatedAt: instant,
 });
 const group = z.object({ count, items: z.array(myTaskSchema).max(5) });
-const defectGroup = z.object({
-  count,
-  items: z
-    .array(
-      z.object({
-        id: z.uuid(),
-        code: z.string().min(1).max(32),
-        project: projectSchema,
-        title: z.string(),
-        status: z.enum([
-          'reported',
-          'in_progress',
-          'waiting_design',
-          'ready_for_retest',
-          'closed',
-          'reopened',
-        ]),
-        severity: z.string(),
-        updatedAt: instant,
-      }),
-    )
-    .max(5),
+export const workbenchOverviewSchema = z.object({
+  today: date,
+  timezone,
+  allTasksTotal: count,
+  groups: z.object({ overdue: group, today: group, next7Days: group, noDueDate: group }),
+}) satisfies z.ZodType<
+  operations['getWorkbenchOverview']['responses'][200]['content']['application/json']['data']
+>;
+const requirementItem = z.object({
+  id: z.uuid(),
+  code: z.string().min(1).max(32),
+  project: projectSchema,
+  title: z.string(),
+  status: requirementStatus,
+  updatedAt: instant,
 });
+export const workbenchRequirementsSchema = z.object({
+  total: count,
+  selectionBasis: z.literal('current_assignee'),
+  items: z.array(requirementItem).max(5),
+}) satisfies z.ZodType<
+  operations['getWorkbenchRequirements']['responses'][200]['content']['application/json']['data']
+>;
+const defectItem = z.object({
+  id: z.uuid(),
+  code: z.string().min(1).max(32),
+  project: projectSchema,
+  title: z.string(),
+  status: z.enum([
+    'reported',
+    'in_progress',
+    'waiting_design',
+    'ready_for_retest',
+    'closed',
+    'reopened',
+  ]),
+  severity: z.string(),
+  updatedAt: instant,
+});
+const defectGroup = z.object({ count, items: z.array(defectItem).max(5) });
+export const workbenchDefectsSchema = z.object({
+  assigned: defectGroup,
+  reported: defectGroup,
+  readyForRetest: defectGroup,
+  reopened: defectGroup,
+}) satisfies z.ZodType<
+  operations['getWorkbenchDefects']['responses'][200]['content']['application/json']['data']
+>;
+const recentItemBase = {
+  id: z.uuid(),
+  code: z.string().min(1).max(32),
+  project: projectSchema,
+  title: z.string(),
+  updatedAt: instant,
+};
+const recentTaskItem = z.object({
+  ...recentItemBase,
+  type: z.literal('task'),
+  status: taskStatus,
+});
+const recentRequirementItem = z.object({
+  ...recentItemBase,
+  type: z.literal('requirement'),
+  status: requirementStatus,
+});
+const recentItem = z.discriminatedUnion('type', [recentTaskItem, recentRequirementItem]);
+export const workbenchRecentSchema = z.object({
+  timezone,
+  recent: z.array(recentItem).max(10),
+}) satisfies z.ZodType<
+  operations['getWorkbenchRecent']['responses'][200]['content']['application/json']['data']
+>;
+export const workbenchRecentTasksSchema = z.object({
+  timezone,
+  recent: z.array(recentTaskItem).max(10),
+}) satisfies z.ZodType<
+  operations['getWorkbenchRecentTasks']['responses'][200]['content']['application/json']['data']
+>;
+export const workbenchRecentRequirementsSchema = z.object({
+  timezone,
+  recent: z.array(recentRequirementItem).max(10),
+}) satisfies z.ZodType<
+  operations['getWorkbenchRecentRequirements']['responses'][200]['content']['application/json']['data']
+>;
 export const workbenchSchema = z.object({
   today: date,
   timezone,
@@ -71,19 +132,7 @@ export const workbenchSchema = z.object({
       )
       .max(5),
   }),
-  recent: z
-    .array(
-      z.object({
-        type: z.enum(['task', 'requirement']),
-        id: z.uuid(),
-        code: z.string().min(1).max(32),
-        project: projectSchema,
-        title: z.string(),
-        status: z.union([taskStatus, requirementStatus]),
-        updatedAt: instant,
-      }),
-    )
-    .max(10),
+  recent: z.array(recentItem).max(10),
   defects: z.object({
     assigned: defectGroup,
     reported: defectGroup,
@@ -134,6 +183,12 @@ export const requirementDetailSchema = z.object({
   operations['getRequirement']['responses'][200]['content']['application/json']['data']
 >;
 export type Workbench = z.infer<typeof workbenchSchema>;
+export type WorkbenchOverview = z.infer<typeof workbenchOverviewSchema>;
+export type WorkbenchRequirements = z.infer<typeof workbenchRequirementsSchema>;
+export type WorkbenchDefects = z.infer<typeof workbenchDefectsSchema>;
+export type WorkbenchRecent = z.infer<typeof workbenchRecentSchema>;
+export type WorkbenchRecentTasks = z.infer<typeof workbenchRecentTasksSchema>;
+export type WorkbenchRecentRequirements = z.infer<typeof workbenchRecentRequirementsSchema>;
 export type MyTask = z.infer<typeof myTaskSchema>;
 export type MyTasks = z.infer<typeof myTasksSchema>;
 export type DetailTarget = {

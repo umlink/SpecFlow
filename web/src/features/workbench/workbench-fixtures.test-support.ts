@@ -1,4 +1,13 @@
-import type { MyTask, Workbench } from './schemas';
+import type {
+  MyTask,
+  Workbench,
+  WorkbenchDefects,
+  WorkbenchOverview,
+  WorkbenchRecent,
+  WorkbenchRecentRequirements,
+  WorkbenchRecentTasks,
+  WorkbenchRequirements,
+} from './schemas';
 export const tenantA = '01900000-0000-7000-8000-000000000001';
 export const tenantB = '01900000-0000-7000-8000-000000000002';
 export const project = { id: '01900000-0000-7000-8000-000000000003', name: '真实契约测试项目' };
@@ -42,5 +51,35 @@ export function fixtureWorkbench(title = '今日待办'): Workbench {
       readyForRetest: { count: 0, items: [] },
       reopened: { count: 0, items: [] },
     },
+  };
+}
+export function fixtureWorkbenchOverview(title = '今日待办'): WorkbenchOverview {
+  const data = fixtureWorkbench(title);
+  return {
+    today: data.today,
+    timezone: data.timezone,
+    allTasksTotal: data.allTasksTotal,
+    groups: data.groups,
+  };
+}
+export function fixtureWorkbenchRequirements(): WorkbenchRequirements {
+  return fixtureWorkbench().requirements;
+}
+export function fixtureWorkbenchDefects(): WorkbenchDefects {
+  return fixtureWorkbench().defects;
+}
+export function fixtureWorkbenchRecent(): WorkbenchRecent {
+  const data = fixtureWorkbench();
+  return { timezone: data.timezone, recent: data.recent };
+}
+export function fixtureWorkbenchRecentTasks(): WorkbenchRecentTasks {
+  const data = fixtureWorkbenchRecent();
+  return { timezone: data.timezone, recent: data.recent.filter((item) => item.type === 'task') };
+}
+export function fixtureWorkbenchRecentRequirements(): WorkbenchRecentRequirements {
+  const data = fixtureWorkbenchRecent();
+  return {
+    timezone: data.timezone,
+    recent: data.recent.filter((item) => item.type === 'requirement'),
   };
 }

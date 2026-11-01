@@ -8,6 +8,7 @@ const aiFeatureSchema = z.enum([
   'weekly_report',
   'risk_advice',
   'requirement_analysis',
+  'test_case_generation',
 ]);
 export const aiAvailabilitySchema = z.object({
   features: z.array(

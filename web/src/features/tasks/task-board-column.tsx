@@ -95,7 +95,7 @@ export function BoardColumn({
       aria-label={`${taskStatusLabels[status]}列`}
       data-board-column={status}
       className={cn(
-        'flex min-w-0 flex-col rounded-xl bg-muted/40 ring-1 ring-border transition-shadow',
+        'flex h-full min-h-0 min-w-0 flex-col rounded-xl bg-muted/40 ring-1 ring-border transition-shadow',
         isOver && 'ring-2 ring-ring',
       )}
     >
@@ -109,7 +109,7 @@ export function BoardColumn({
       </div>
       <div
         ref={viewport}
-        className="h-[clamp(320px,62vh,680px)] overflow-y-auto overscroll-contain px-3 pb-3"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
         data-board-scroll={status}
         onScroll={() => {
           const el = viewport.current;

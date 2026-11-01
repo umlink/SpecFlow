@@ -1,4 +1,4 @@
-import { taskStatus, requirementStatus } from '../work-item-status.js';
+import { requirementStatus, requirementUnfinishedStatus, taskStatus } from '../work-item-status.js';
 import { z } from 'zod';
 import { versionBody } from '../work-item.dto.js';
 export const requirementTransition = versionBody.extend({
@@ -6,7 +6,7 @@ export const requirementTransition = versionBody.extend({
   confirmCompletion: z.boolean().optional(),
 });
 export const requirementReopen = versionBody.extend({
-  target: requirementStatus.extract(['draft', 'confirmed', 'in_progress']),
+  target: requirementUnfinishedStatus,
 });
 export const cancelBody = versionBody.extend({ confirm: z.literal(true) });
 export const requirementMove = versionBody.extend({ iterationId: z.uuid().nullable() });

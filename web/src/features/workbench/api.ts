@@ -4,8 +4,25 @@ import {
   requirementDetailSchema,
   taskDetailSchema,
   workbenchSchema,
+  workbenchOverviewSchema,
+  workbenchRequirementsSchema,
+  workbenchDefectsSchema,
+  workbenchRecentSchema,
+  workbenchRecentTasksSchema,
+  workbenchRecentRequirementsSchema,
 } from './schemas';
-import type { DetailTarget, Workbench, MyTasks, WorkItemDetail } from './schemas';
+import type {
+  DetailTarget,
+  Workbench,
+  WorkbenchOverview,
+  WorkbenchRequirements,
+  WorkbenchDefects,
+  WorkbenchRecent,
+  WorkbenchRecentTasks,
+  WorkbenchRecentRequirements,
+  MyTasks,
+  WorkItemDetail,
+} from './schemas';
 export function getWorkbench(tenantId: string, signal: AbortSignal): Promise<Workbench> {
   return readApi(
     () =>
@@ -14,6 +31,84 @@ export function getWorkbench(tenantId: string, signal: AbortSignal): Promise<Wor
         signal,
       }),
     workbenchSchema,
+  );
+}
+export function getWorkbenchOverview(
+  tenantId: string,
+  signal: AbortSignal,
+): Promise<WorkbenchOverview> {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/workbench/overview', {
+        params: { path: { tenantId } },
+        signal,
+      }),
+    workbenchOverviewSchema,
+  );
+}
+export function getWorkbenchRequirements(
+  tenantId: string,
+  signal: AbortSignal,
+): Promise<WorkbenchRequirements> {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/workbench/requirements', {
+        params: { path: { tenantId } },
+        signal,
+      }),
+    workbenchRequirementsSchema,
+  );
+}
+export function getWorkbenchDefects(
+  tenantId: string,
+  signal: AbortSignal,
+): Promise<WorkbenchDefects> {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/workbench/defects', {
+        params: { path: { tenantId } },
+        signal,
+      }),
+    workbenchDefectsSchema,
+  );
+}
+export function getWorkbenchRecent(
+  tenantId: string,
+  signal: AbortSignal,
+): Promise<WorkbenchRecent> {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/workbench/recent', {
+        params: { path: { tenantId } },
+        signal,
+      }),
+    workbenchRecentSchema,
+  );
+}
+export function getWorkbenchRecentTasks(
+  tenantId: string,
+  signal: AbortSignal,
+): Promise<WorkbenchRecentTasks> {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/workbench/recent/tasks', {
+        params: { path: { tenantId } },
+        signal,
+      }),
+    workbenchRecentTasksSchema,
+  );
+}
+export function getWorkbenchRecentRequirements(
+  tenantId: string,
+  signal: AbortSignal,
+): Promise<WorkbenchRecentRequirements> {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/workbench/recent/requirements', {
+        params: { path: { tenantId } },
+        signal,
+      }),
+    workbenchRecentRequirementsSchema,
   );
 }
 export function getMyTasks(

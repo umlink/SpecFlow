@@ -10,6 +10,12 @@ import { setupApp } from '../src/bootstrap/setup-app.js';
 import { InsightsModule } from '../src/modules/insights/insights.module.js';
 import {
   workbenchResponseSchema,
+  workbenchOverviewResponseSchema,
+  workbenchRequirementsResponseSchema,
+  workbenchDefectsResponseSchema,
+  workbenchRecentResponseSchema,
+  workbenchRecentTasksResponseSchema,
+  workbenchRecentRequirementsResponseSchema,
   myTasksResponseSchema,
   searchResponseSchema,
 } from '../src/modules/insights/dto/workbench-search.dto.js';
@@ -238,6 +244,37 @@ describe('workbench and search real Fastify/MySQL', () => {
     expect(data.allTasksTotal).toBe(11);
     expect(data.requirements.total).toBe(1);
     expect(data.recent.every((row) => row.project.id === p1)).toBe(true);
+    const overview = workbenchOverviewResponseSchema.parse(
+      (await get('/workbench/overview')).json<unknown>(),
+    );
+    expect(overview.groups.overdue.count).toBe(data.groups.overdue.count);
+    expect(overview.allTasksTotal).toBe(data.allTasksTotal);
+    const requirements = workbenchRequirementsResponseSchema.parse(
+      (await get('/workbench/requirements')).json<unknown>(),
+    );
+    expect(requirements.total).toBe(data.requirements.total);
+    const defects = workbenchDefectsResponseSchema.parse(
+      (await get('/workbench/defects')).json<unknown>(),
+    );
+    expect(defects.assigned.count).toBe(data.defects.assigned.count);
+    const recent = workbenchRecentResponseSchema.parse(
+      (await get('/workbench/recent')).json<unknown>(),
+    );
+    expect(recent.recent).toEqual(data.recent);
+    const recentTasks = workbenchRecentTasksResponseSchema.parse(
+      (await get('/workbench/recent/tasks')).json<unknown>(),
+    );
+    const recentRequirements = workbenchRecentRequirementsResponseSchema.parse(
+      (await get('/workbench/recent/requirements')).json<unknown>(),
+    );
+    expect(
+      [...recentTasks.recent, ...recentRequirements.recent]
+        .sort(
+          (left, right) =>
+            right.updatedAt.localeCompare(left.updatedAt) || right.id.localeCompare(left.id),
+        )
+        .slice(0, 10),
+    ).toEqual(recent.recent);
     let url = '/my-tasks?limit=3',
       total = 0;
     const seen = new Set<string>();
@@ -351,6 +388,15 @@ describe('workbench and search real Fastify/MySQL', () => {
       ).total,
     ).toBe(0);
     expect((await get('/workbench', userId, otherTenant)).statusCode).toBe(403);
+    for (const path of [
+      '/workbench/overview',
+      '/workbench/requirements',
+      '/workbench/defects',
+      '/workbench/recent',
+      '/workbench/recent/tasks',
+      '/workbench/recent/requirements',
+    ])
+      expect((await get(path, userId, otherTenant)).statusCode, path).toBe(403);
     const first = searchResponseSchema.parse(
       (await get('/search?q=' + encodeURIComponent('敏捷') + '&limit=1')).json<unknown>(),
     );

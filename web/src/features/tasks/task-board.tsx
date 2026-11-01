@@ -188,7 +188,7 @@ export function TaskBoard({
     );
   const visible = boardStatuses.filter((s) => !filters.status || filters.status === s);
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
         <p>拖动手柄或用卡片菜单推进任务；已完成任务须明确重开。各列独立分页。</p>
         <Button
@@ -267,9 +267,13 @@ export function TaskBoard({
           },
         }}
       >
-        <div ref={boardElement} className="overflow-x-auto pb-2" aria-label="任务看板">
+        <div
+          ref={boardElement}
+          className="min-h-0 min-w-0 flex-1 overflow-x-auto pb-2"
+          aria-label="任务看板"
+        >
           <div
-            className="grid gap-4 p-1"
+            className="grid h-full min-h-0 gap-4 p-1"
             style={{ gridTemplateColumns: `repeat(${visible.length}, minmax(280px, 1fr))` }}
           >
             {visible.map((status) => (

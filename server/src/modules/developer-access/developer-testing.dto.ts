@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { markdownSchema } from '../work-items/work-item.dto.js';
-import { runContext, itemResultHuman } from '../testing/dto/testing-runs.dto.js';
+import { testCaseState } from '../testing/dto/testing.dto.js';
+import {
+  clarificationIssueType,
+  deferredItemStatus,
+  runContext,
+  itemResultHuman,
+} from '../testing/dto/testing-runs.dto.js';
 
 export type CreateMyTestRunInput = z.infer<typeof createMyTestRunInput>;
 export type ClaimMyTestRunInput = z.infer<typeof claimMyTestRunInput>;
@@ -12,7 +18,7 @@ export type MarkMyTestCaseUnclearInput = z.infer<typeof markMyTestCaseUnclearInp
 export const listTestCasesInput = z.strictObject({
   projectId: z.uuid(),
   requirementId: z.uuid().optional(),
-  state: z.enum(['active', 'retired']).optional(),
+  state: testCaseState.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().max(2048).optional(),
 });
@@ -70,7 +76,7 @@ export const finishMyTestRunInput = z.strictObject({
   remaining: z.array(
     z.strictObject({
       caseId: z.uuid(),
-      status: z.enum(['blocked', 'skipped']),
+      status: deferredItemStatus,
       observedMd: markdownSchema,
     }),
   ),
@@ -89,13 +95,7 @@ export const markMyTestCaseUnclearInput = z.strictObject({
   caseId: z.uuid(),
   caseVersion: z.number().int().nonnegative(),
   stepId: z.string().max(64).nullish(),
-  issueType: z.enum([
-    'ambiguous_step',
-    'missing_precondition',
-    'unclear_expectation',
-    'environment_unclear',
-    'other',
-  ]),
+  issueType: clarificationIssueType,
   questionMd: markdownSchema,
   observationMd: markdownSchema.nullish(),
   expectedMd: markdownSchema.nullish(),

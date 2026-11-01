@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { prioritySchema } from '../../work-items/work-item.dto.js';
 import { riskTypeSchema } from '../../insights/dto/insights.dto.js';
 import { modelMarkdown } from '../ai-input.js';
 export const riskAdviceBody = z
@@ -19,7 +20,7 @@ const narrative = z
   .refine((value) => modelMarkdown(value) === value, 'Raw HTML and images are not allowed.');
 export const riskAdviceOutput = z.strictObject({
   riskExplanation: narrative,
-  priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+  priority: prioritySchema,
   actions: z.array(narrative).min(1).max(8),
   schedulingBasis: narrative,
   questions: z.array(narrative).max(8),

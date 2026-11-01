@@ -132,26 +132,38 @@ export const summaryResponseSchema = z.strictObject({
   offset: z.number().int(),
   limit: z.number().int(),
 });
+const myTimeRowSchema = z.strictObject({
+  projectId: z.uuid(),
+  projectName: z.string(),
+  projectArchived: z.boolean(),
+  taskId: z.uuid().nullable(),
+  taskTitle: z.string().nullable(),
+  taskCode: z.string().nullable(),
+  hoursByDate: z.record(z.string(), z.string()),
+  totalHours: z.string(),
+});
 export const myTimeResponseSchema = z.strictObject({
   dateRange: z.strictObject(rangeFields),
   timezone: z.string(),
-  rows: z.array(
-    z.strictObject({
-      projectId: z.uuid(),
-      projectName: z.string(),
-      projectArchived: z.boolean(),
-      taskId: z.uuid().nullable(),
-      taskTitle: z.string().nullable(),
-      taskCode: z.string().nullable(),
-      hoursByDate: z.record(z.string(), z.string()),
-      totalHours: z.string(),
-    }),
-  ),
+  rows: z.array(myTimeRowSchema),
   totalRows: z.number().int(),
   offset: z.number().int(),
   limit: z.number().int(),
   dailyTotals: z.record(z.string(), z.string()),
   totalHours: z.string(),
+});
+export const myTimeSummaryResponseSchema = z.strictObject({
+  dateRange: z.strictObject(rangeFields),
+  timezone: z.string(),
+  dailyTotals: z.record(z.string(), z.string()),
+  totalHours: z.string(),
+});
+export const myTimeRowsResponseSchema = z.strictObject({
+  dateRange: z.strictObject(rangeFields),
+  rows: z.array(myTimeRowSchema),
+  totalRows: z.number().int(),
+  offset: z.number().int(),
+  limit: z.number().int(),
 });
 export type EntryCreate = z.infer<typeof entryCreateSchema>;
 export type EntryPatch = z.infer<typeof entryPatchSchema>;
@@ -159,3 +171,5 @@ export type EntryResponse = z.infer<typeof entryResponseSchema>;
 export type EntriesQuery = z.infer<typeof entriesQuerySchema>;
 export type SummaryQuery = z.infer<typeof summaryQuerySchema>;
 export type MyTimeQuery = z.infer<typeof myTimeQuerySchema>;
+export type MyTimeSummary = z.infer<typeof myTimeSummaryResponseSchema>;
+export type MyTimeRows = z.infer<typeof myTimeRowsResponseSchema>;

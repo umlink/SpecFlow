@@ -1,7 +1,14 @@
 import { listTasks } from '@/features/tasks';
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
-import { getMyTime, getTimePolicy, getTimeSummary, listTimeEntries } from './api';
+import {
+  getMyTime,
+  getMyTimeRows,
+  getMyTimeSummary,
+  getTimePolicy,
+  getTimeSummary,
+  listTimeEntries,
+} from './api';
 import type { EntriesFilter, SummaryFilter } from './api';
 import type { DateRange } from './schemas';
 export const timeScope = (tenantId: string) => ['tenant', tenantId, 'time'] as const;
@@ -16,6 +23,20 @@ export const myTimeQuery = (tenantId: string, range: DateRange, offset: number) 
   queryOptions({
     queryKey: [...timeScope(tenantId), 'week', range, offset],
     queryFn: ({ signal }) => getMyTime(tenantId, { ...range, offset, limit: 20 }, signal),
+    gcTime: 0,
+    retry: retryReadFailure,
+  });
+export const myTimeSummaryQuery = (tenantId: string, range: DateRange) =>
+  queryOptions({
+    queryKey: [...timeScope(tenantId), 'week-summary', range],
+    queryFn: ({ signal }) => getMyTimeSummary(tenantId, range, signal),
+    gcTime: 0,
+    retry: retryReadFailure,
+  });
+export const myTimeRowsQuery = (tenantId: string, range: DateRange, offset: number) =>
+  queryOptions({
+    queryKey: [...timeScope(tenantId), 'week-rows', range, offset],
+    queryFn: ({ signal }) => getMyTimeRows(tenantId, { ...range, offset, limit: 20 }, signal),
     gcTime: 0,
     retry: retryReadFailure,
   });

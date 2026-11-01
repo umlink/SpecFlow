@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { aiRequestStatus } from '../ai-request-status.js';
 
 const version = z.number().int().nonnegative().max(4294967295);
 export const analysisCreate = z.strictObject({
@@ -81,7 +82,7 @@ export const analysisMessageList = z.object({
 });
 export const analysisRequest = z.object({
   requestId: z.uuidv7(),
-  status: z.enum(['processing', 'success', 'failed', 'invalid']),
+  status: aiRequestStatus,
   messageId: z.uuidv7().nullable(),
   errorCode: z.string().nullable(),
 });

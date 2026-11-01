@@ -49,10 +49,9 @@ export function WeeklyReportListPage() {
       ? '项目已归档，不能生成新周报；历史报告仍可查看。'
       : null;
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">周报</h1>
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
+        <div className="mr-auto min-w-0">
           <p className="text-sm text-muted-foreground">
             按日期区间手动生成；统计数字由系统按生成时刻冻结，文字由 AI
             组织并标注需人工核对，不随后续修改重写。
@@ -94,14 +93,20 @@ export function WeeklyReportListPage() {
           onRetry={() => void query.refetch()}
         />
       ) : rows.length ? (
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className={cn(columns, 'px-3 text-xs text-muted-foreground')} aria-hidden="true">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+          <div
+            className={cn(
+              columns,
+              'shrink-0 px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground',
+            )}
+            aria-hidden="true"
+          >
             <span>报告区间</span>
             <span>生成时间</span>
             <span>生成人</span>
             <span>模型</span>
           </div>
-          <ul className="m-0 list-none divide-y rounded-xl p-0 ring-1 ring-border">
+          <ul className="m-0 min-h-0 flex-1 list-none divide-y overflow-y-auto rounded-xl border bg-card p-0 shadow-sm shadow-black/[0.03]">
             {rows.map((report) => (
               <li key={report.id}>
                 <Link

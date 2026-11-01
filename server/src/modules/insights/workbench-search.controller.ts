@@ -10,6 +10,12 @@ import { WorkbenchSearchService } from './workbench-search.service.js';
 import {
   workbenchQuerySchema,
   workbenchResponseSchema,
+  workbenchOverviewResponseSchema,
+  workbenchRequirementsResponseSchema,
+  workbenchDefectsResponseSchema,
+  workbenchRecentResponseSchema,
+  workbenchRecentTasksResponseSchema,
+  workbenchRecentRequirementsResponseSchema,
   myTasksQuerySchema,
   myTasksResponseSchema,
   searchQuerySchema,
@@ -30,6 +36,84 @@ export class WorkbenchSearchController {
     @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
   ) {
     return this.service.workbench(actor, tid);
+  }
+  @Get('workbench/overview')
+  @ApiEndpoint({
+    operationId: 'getWorkbenchOverview',
+    status: 200,
+    response: workbenchOverviewResponseSchema,
+  })
+  overview(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
+  ) {
+    return this.service.overview(actor, tid);
+  }
+  @Get('workbench/requirements')
+  @ApiEndpoint({
+    operationId: 'getWorkbenchRequirements',
+    status: 200,
+    response: workbenchRequirementsResponseSchema,
+  })
+  requirements(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
+  ) {
+    return this.service.requirements(actor, tid);
+  }
+  @Get('workbench/defects')
+  @ApiEndpoint({
+    operationId: 'getWorkbenchDefects',
+    status: 200,
+    response: workbenchDefectsResponseSchema,
+  })
+  defects(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
+  ) {
+    return this.service.defects(actor, tid);
+  }
+  @Get('workbench/recent')
+  @ApiEndpoint({
+    operationId: 'getWorkbenchRecent',
+    status: 200,
+    response: workbenchRecentResponseSchema,
+  })
+  recent(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
+  ) {
+    return this.service.recent(actor, tid);
+  }
+  @Get('workbench/recent/tasks')
+  @ApiEndpoint({
+    operationId: 'getWorkbenchRecentTasks',
+    status: 200,
+    response: workbenchRecentTasksResponseSchema,
+  })
+  recentTasks(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
+  ) {
+    return this.service.recentTasks(actor, tid);
+  }
+  @Get('workbench/recent/requirements')
+  @ApiEndpoint({
+    operationId: 'getWorkbenchRecentRequirements',
+    status: 200,
+    response: workbenchRecentRequirementsResponseSchema,
+  })
+  recentRequirements(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
+  ) {
+    return this.service.recentRequirements(actor, tid);
   }
   @Get('my-tasks')
   @ApiEndpoint({ operationId: 'listMyTasks', status: 200, response: myTasksResponseSchema })

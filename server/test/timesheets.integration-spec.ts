@@ -13,6 +13,8 @@ import {
   entriesListSchema,
   summaryResponseSchema,
   myTimeResponseSchema,
+  myTimeSummaryResponseSchema,
+  myTimeRowsResponseSchema,
   timePolicySchema,
 } from '../src/modules/timesheets/dto/timesheets.dto.js';
 import { taskHoursInRange } from '../src/modules/timesheets/timesheet-queries.js';
@@ -299,6 +301,25 @@ describe('timesheets real Fastify/MySQL', () => {
     expect(rows.every((row) => row.projectName.length > 0)).toBe(true);
     expect(rows.find((row) => row.taskId === task)?.taskCode).toBeTruthy();
     expect(rows.find((row) => row.taskId === null)?.taskTitle).toBeNull();
+    const summary = myTimeSummaryResponseSchema.parse(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/api/tenants/${tenantId}/my-time/summary?${range()}`,
+          headers: { authorization: 'Bearer ' + tokens.get(member) },
+        })
+      ).json<unknown>(),
+    );
+    const splitRowsResponse = await app.inject({
+      method: 'GET',
+      url: `/api/tenants/${tenantId}/my-time/rows?${range()}`,
+      headers: { authorization: 'Bearer ' + tokens.get(member) },
+    });
+    expect(splitRowsResponse.statusCode, splitRowsResponse.body).toBe(200);
+    const splitRows = myTimeRowsResponseSchema.parse(splitRowsResponse.json<unknown>());
+    expect(splitRows.rows).toEqual(rows);
+    expect(splitRows.totalRows).toBe(myTimeResponseSchema.parse(week.json<unknown>()).totalRows);
+    expect(summary.totalHours).toBe(myTimeResponseSchema.parse(week.json<unknown>()).totalHours);
   });
   it('creates exact entries, replays creates/deletes, validates version and maintains move totals', async () => {
     const key = newId(),

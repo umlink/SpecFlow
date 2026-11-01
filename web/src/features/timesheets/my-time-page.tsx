@@ -15,7 +15,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/u
 import { projectsQuery } from '@/features/projects';
 import { useSession } from '@/lib/auth/session';
 import { displayHours, hourUnits, shiftDate, weekStart } from './calendar';
-import { myTimeQuery, timePolicyQuery } from './queries';
+import { myTimeRowsQuery, myTimeSummaryQuery, timePolicyQuery } from './queries';
 import { TimeEntriesPanel } from './time-entries-panel';
 import { TimeEntryDialog } from './time-entry-dialog';
 import { TimeError, TimeLoading } from './time-feedback';
@@ -167,9 +167,13 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
   const rawOffset = Number(params.get('offset'));
   const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
   const range = { startDate: start, endDate: shiftDate(start, 6) };
-  const query = useQuery(myTimeQuery(tenantId, range, offset));
+  const rows = useQuery(myTimeRowsQuery(tenantId, range, offset));
+  const summary = useQuery(myTimeSummaryQuery(tenantId, range));
   const previous = useQuery(
-    myTimeQuery(tenantId, { startDate: shiftDate(start, -7), endDate: shiftDate(start, -1) }, 0),
+    myTimeSummaryQuery(tenantId, {
+      startDate: shiftDate(start, -7),
+      endDate: shiftDate(start, -1),
+    }),
   );
   const [detail, setDetail] = useState<TimeDetailTarget | null>(null);
   const [view, setView] = useState<'records' | 'grid'>('records');
@@ -178,7 +182,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
     setParams({ week: value });
   }
   const dates = Array.from({ length: 7 }, (_, index) => shiftDate(start, index));
-  const total = query.data?.totalHours;
+  const total = summary.data?.totalHours;
   const average = total === undefined ? null : Number(hourUnits(total)) / 100 / 7;
   const delta =
     total !== undefined && previous.data
@@ -253,7 +257,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
           <div className="pr-3 sm:pr-6">
             <p className="text-[13px] font-semibold text-foreground">周总工时</p>
             <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
-              {total === undefined ? (query.isError ? '—' : '…') : displayHours(total)}
+              {total === undefined ? (summary.isError ? '—' : '…') : displayHours(total)}
               <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
                 小时
               </span>
@@ -263,7 +267,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
           <div className="px-3 sm:px-6">
             <p className="text-[13px] font-semibold text-foreground">日均投入</p>
             <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
-              {average === null ? (query.isError ? '—' : '…') : average.toFixed(2)}
+              {average === null ? (summary.isError ? '—' : '…') : average.toFixed(2)}
               <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
                 小时
               </span>
@@ -274,7 +278,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
             <p className="text-[13px] font-semibold text-foreground">较前一周</p>
             <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
               {delta === null
-                ? query.isError || previous.isError
+                ? summary.isError || previous.isError
                   ? '—'
                   : '…'
                 : `${delta > 0 ? '+' : ''}${Number.isInteger(delta) ? delta : delta.toFixed(2)}`}
@@ -290,8 +294,8 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
         <DailyTimeOverview
           dates={dates}
           today={policy.today}
-          totals={query.data?.dailyTotals}
-          unavailable={query.isError}
+          totals={summary.data?.dailyTotals}
+          unavailable={summary.isError}
         />
       </section>
       <section className="min-w-0 space-y-4" aria-label="本周工作记录">
@@ -299,8 +303,8 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
           <div>
             <div className="flex items-baseline gap-2">
               <h2 className="text-base font-semibold">工作记录</h2>
-              {query.data && (
-                <span className="text-xs text-muted-foreground">{query.data.totalRows} 项工作</span>
+              {rows.data && (
+                <span className="text-xs text-muted-foreground">{rows.data.totalRows} 项工作</span>
               )}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -328,25 +332,38 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
             </Button>
           </div>
         </div>
-        {query.isPending ? (
+        {rows.isPending ? (
           <TimeLoading />
-        ) : query.isError ? (
-          <TimeError error={query.error} retry={() => void query.refetch()} />
+        ) : rows.isError ? (
+          <TimeError error={rows.error} retry={() => void rows.refetch()} />
         ) : (
           <>
-            {query.data.rows.length ? (
+            {rows.data.rows.length ? (
               <div className="min-w-0 overflow-hidden rounded-xl border">
                 {view === 'records' ? (
                   <TimeWorkList
-                    rows={query.data.rows}
+                    rows={rows.data.rows}
                     dates={dates}
                     today={policy.today}
                     onDay={openDetails}
                     onWeek={(row) => openDetails(row)}
                   />
+                ) : summary.isPending ? (
+                  <TimeLoading />
+                ) : summary.isError ? (
+                  <TimeError error={summary.error} retry={() => void summary.refetch()} />
                 ) : (
                   <TimeWeekTable
-                    data={query.data}
+                    data={{
+                      dateRange: rows.data.dateRange,
+                      timezone: policy.timezone,
+                      rows: rows.data.rows,
+                      totalRows: rows.data.totalRows,
+                      offset: rows.data.offset,
+                      limit: rows.data.limit,
+                      dailyTotals: summary.data.dailyTotals,
+                      totalHours: summary.data.totalHours,
+                    }}
                     dates={dates}
                     today={policy.today}
                     onDay={openDetails}
@@ -365,11 +382,11 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
             )}
             <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
               <span>
-                {query.data.rows.length
-                  ? `第 ${offset + 1}–${offset + query.data.rows.length} 项，共 ${query.data.totalRows} 项工作`
+                {rows.data.rows.length
+                  ? `第 ${offset + 1}–${offset + rows.data.rows.length} 项，共 ${rows.data.totalRows} 项工作`
                   : '暂无工作记录'}
               </span>
-              {query.data.totalRows > 20 && (
+              {rows.data.totalRows > 20 && (
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
@@ -384,7 +401,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={offset + 20 >= query.data.totalRows}
+                    disabled={offset + 20 >= rows.data.totalRows}
                     onClick={() => setParams({ week: start, offset: String(offset + 20) })}
                   >
                     下一页

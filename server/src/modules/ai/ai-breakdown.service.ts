@@ -14,6 +14,7 @@ import { TasksService } from '../tasks/tasks.service.js';
 import { openIteration } from '../work-items/work-item-policy.js';
 import { AiService } from './ai.service.js';
 import type { AiGenerationStream } from './ai.service.js';
+import { aiRequestStatusValues } from './ai-request-status.js';
 import { aiStreamResponse } from './ai-stream-response.js';
 import { breakdownPreview } from './breakdown-preview.js';
 import { AiSettingsService } from './ai-settings.service.js';
@@ -120,20 +121,20 @@ export class AiBreakdownService {
       return {
         requestId: result.requestId,
         sourceVersion: body.sourceVersion,
-        status: 'success' as const,
+        status: aiRequestStatusValues.success,
         ...result.result,
         sources: facts.sources,
         contextHash: facts.contextHash,
         staticPrototypeOnly: true as const,
       };
-    if (result.status === 'processing')
+    if (result.status === aiRequestStatusValues.processing)
       return {
         requestId: result.requestId,
         sourceVersion: body.sourceVersion,
-        status: 'processing' as const,
+        status: aiRequestStatusValues.processing,
       };
     const code =
-      result.status === 'success'
+      result.status === aiRequestStatusValues.success
         ? 'TEMPORARY_RESULT_UNAVAILABLE'
         : (result.errorCode ?? 'AI_REQUEST_INVALIDATED');
     throw new HttpException(
@@ -142,7 +143,7 @@ export class AiBreakdownService {
         aiRequestId: result.requestId,
         detail: 'Use a new operation after reviewing the current requirement.',
       },
-      result.status === 'failed' ? (code === 'AI_TIMEOUT' ? 504 : 502) : 409,
+      result.status === aiRequestStatusValues.failed ? (code === 'AI_TIMEOUT' ? 504 : 502) : 409,
     );
   }
   async stream(
@@ -208,8 +209,12 @@ export class AiBreakdownService {
       });
       if (!row) throw new BusinessError(404, 'NOT_FOUND');
       await tx.aiRequests.updateMany({
-        where: { id: row.id, status: 'processing' },
-        data: { status: 'invalid', errorCode: 'AI_CANCELLED', finishedAt: new Date() },
+        where: { id: row.id, status: aiRequestStatusValues.processing },
+        data: {
+          status: aiRequestStatusValues.invalid,
+          errorCode: 'AI_CANCELLED',
+          finishedAt: new Date(),
+        },
       });
       return row.requestKey;
     });
@@ -351,7 +356,7 @@ export class AiBreakdownService {
           const changed = await tx.aiRequests.updateMany({
             where: {
               id: request.id,
-              status: 'success',
+              status: aiRequestStatusValues.success,
               confirmedAt: null,
               sourceVersion: body.sourceVersion,
             },

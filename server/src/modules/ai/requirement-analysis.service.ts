@@ -12,6 +12,7 @@ import { RequirementResourcesService } from '../requirements/requirement-resourc
 import type { ResourceScope } from '../requirements/requirement-resources.service.js';
 import { AiService } from './ai.service.js';
 import type { AiGenerationStream } from './ai.service.js';
+import { aiRequestStatusValues } from './ai-request-status.js';
 import { analysisPreview } from './analysis-preview.js';
 import { aiStreamResponse } from './ai-stream-response.js';
 import { modelMarkdown } from './ai-input.js';
@@ -54,7 +55,8 @@ export class RequirementAnalysisService {
         await tx.$queryRaw`SELECT id,status,deadline_at AS deadlineAt,error_code AS errorCode FROM ai_requests WHERE id=${conversation.inFlightRequestId} FOR SHARE`,
       );
     const request = rows[0];
-    if (request?.status === 'processing' && request.deadlineAt > new Date()) return conversation;
+    if (request?.status === aiRequestStatusValues.processing && request.deadlineAt > new Date())
+      return conversation;
     const cancelled = request?.errorCode === 'AI_CANCELLED';
     const status = cancelled ? 'cancelled' : request?.status === 'invalid' ? 'invalid' : 'failed';
     await tx.requirementAiMessages.updateMany({
@@ -508,9 +510,13 @@ export class RequirementAnalysisService {
           tenantId: scope.tenantId,
           userId: actor.userId,
           feature: 'requirement_analysis',
-          status: 'processing',
+          status: aiRequestStatusValues.processing,
         },
-        data: { status: 'invalid', errorCode: 'AI_CANCELLED', finishedAt: new Date() },
+        data: {
+          status: aiRequestStatusValues.invalid,
+          errorCode: 'AI_CANCELLED',
+          finishedAt: new Date(),
+        },
       });
       await this.reconcile(tx, conversation);
     });
@@ -526,8 +532,12 @@ export class RequirementAnalysisService {
       rid = conversation.inFlightRequestId;
       if (rid)
         await tx.aiRequests.updateMany({
-          where: { id: rid, status: 'processing' },
-          data: { status: 'invalid', errorCode: 'SOURCE_DELETED', finishedAt: new Date() },
+          where: { id: rid, status: aiRequestStatusValues.processing },
+          data: {
+            status: aiRequestStatusValues.invalid,
+            errorCode: 'SOURCE_DELETED',
+            finishedAt: new Date(),
+          },
         });
       await tx.requirementAiMessages.deleteMany({
         where: { conversationId: cid, tenantId: scope.tenantId, projectId: scope.projectId },

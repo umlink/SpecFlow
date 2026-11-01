@@ -736,6 +736,51 @@ export class TimesheetsService {
       entryMemberCount: rows.filter((row) => row.hasEntries > 0).length,
     };
   }
+  private async myTimeScope(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    input: MyTimeQuery,
+  ) {
+    await this.access.tenant(actor, tenantId, { tx, protect: false });
+    const range = this.range(input.startDate, input.endDate),
+      length = (range.lte.getTime() - range.gte.getTime()) / 86400000 + 1;
+    if (length > 7)
+      throw new BusinessError(
+        400,
+        commonErrorCodes.FIELD_VALIDATION,
+        'my-time accepts at most 7 calendar days.',
+      );
+    if (input.projectId) await this.access.project(actor, tenantId, input.projectId, { tx });
+    const where = Prisma.sql`e.tenant_id=${tenantId} AND e.user_id=${actor.userId} AND e.work_date>=${range.gte} AND e.work_date<=${range.lte} AND pm.tenant_id=${tenantId} AND pm.user_id=${actor.userId} AND pm.status='active' ${input.projectId ? Prisma.sql`AND e.project_id=${input.projectId}` : Prisma.empty}`;
+    return { range, length, where };
+  }
+  async myTimeSummary(actor: Actor, tenantId: string, input: MyTimeQuery) {
+    return this.db.$transaction(async (tx) => {
+      const { range, length, where } = await this.myTimeScope(tx, actor, tenantId, input);
+      const settings = await this.settings(tx, tenantId, false);
+      const daily = z
+        .array(z.object({ date: z.date(), amount: decimal }))
+        .parse(
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ e.work_date AS date,SUM(e.hours) AS amount FROM time_entries e INNER JOIN project_members pm ON pm.project_id=e.project_id AND pm.user_id=e.user_id WHERE ${where} GROUP BY e.work_date`,
+        );
+      const dates = Array.from({ length }, (_, index) =>
+          day(new Date(range.gte.getTime() + index * 86400000)),
+        ),
+        dailyTotals = Object.fromEntries(dates.map((date) => [date, '0.00']));
+      let total = zero();
+      for (const row of daily) {
+        dailyTotals[day(row.date)] = row.amount.toFixed(2);
+        total = total.plus(row.amount);
+      }
+      return {
+        dateRange: { startDate: input.startDate, endDate: input.endDate },
+        timezone: settings.timezone,
+        dailyTotals,
+        totalHours: total.toFixed(2),
+      };
+    });
+  }
   async myTime(actor: Actor, tenantId: string, input: MyTimeQuery) {
     return this.db.$transaction(async (tx) => {
       await this.access.tenant(actor, tenantId, { tx, protect: false });
@@ -835,6 +880,83 @@ export class TimesheetsService {
         limit: input.limit,
         dailyTotals,
         totalHours: total.toFixed(2),
+      };
+    });
+  }
+  async myTimeRows(actor: Actor, tenantId: string, input: MyTimeQuery) {
+    return this.db.$transaction(async (tx) => {
+      const { range, where } = await this.myTimeScope(tx, actor, tenantId, input);
+      const groups = z
+        .array(z.object({ projectId: z.string(), taskId: z.string().nullable(), total: decimal }))
+        .parse(
+          await tx.$queryRaw`SELECT e.project_id AS projectId,e.task_id AS taskId,SUM(e.hours) AS total FROM time_entries e INNER JOIN project_members pm ON pm.project_id=e.project_id AND pm.user_id=e.user_id WHERE ${where} GROUP BY e.project_id,e.task_id ORDER BY e.project_id,e.task_id LIMIT ${input.limit} OFFSET ${input.offset}`,
+        );
+      const totalRows =
+        z
+          .array(z.object({ n: integer }))
+          .parse(
+            await tx.$queryRaw`SELECT COUNT(*) AS n FROM (SELECT e.project_id,e.task_id FROM time_entries e INNER JOIN project_members pm ON pm.project_id=e.project_id AND pm.user_id=e.user_id WHERE ${where} GROUP BY e.project_id,e.task_id) x`,
+          )[0]?.n ?? 0;
+      const cells = groups.length
+        ? z
+            .array(
+              z.object({
+                projectId: z.string(),
+                taskId: z.string().nullable(),
+                date: z.date(),
+                amount: decimal,
+              }),
+            )
+            .parse(
+              await tx.$queryRaw`SELECT e.project_id AS projectId,e.task_id AS taskId,e.work_date AS date,SUM(e.hours) AS amount FROM time_entries e INNER JOIN project_members pm ON pm.project_id=e.project_id AND pm.user_id=e.user_id WHERE ${where} AND (${Prisma.join(
+                groups.map(
+                  (group) =>
+                    Prisma.sql`(e.project_id=${group.projectId} AND e.task_id <=> ${group.taskId})`,
+                ),
+                ' OR ',
+              )}) GROUP BY e.project_id,e.task_id,e.work_date`,
+            )
+        : [];
+      const projectLabels = await tx.projects.findMany({
+        where: { tenantId, id: { in: groups.map((group) => group.projectId) } },
+        select: { id: true, name: true, status: true },
+      });
+      const taskLabels = await tx.tasks.findMany({
+        where: {
+          tenantId,
+          id: { in: groups.flatMap((group) => (group.taskId ? [group.taskId] : [])) },
+        },
+        select: { id: true, title: true, code: true },
+      });
+      const dates = Array.from(
+        { length: (range.lte.getTime() - range.gte.getTime()) / 86400000 + 1 },
+        (_, index) => day(new Date(range.gte.getTime() + index * 86400000)),
+      );
+      const blank = () => Object.fromEntries(dates.map((date) => [date, '0.00']));
+      return {
+        dateRange: { startDate: input.startDate, endDate: input.endDate },
+        rows: groups.map((group) => {
+          const hoursByDate = blank();
+          for (const cell of cells)
+            if (cell.projectId === group.projectId && cell.taskId === group.taskId)
+              hoursByDate[day(cell.date)] = cell.amount.toFixed(2);
+          return {
+            projectId: group.projectId,
+            projectName:
+              projectLabels.find((project) => project.id === group.projectId)?.name ?? '项目',
+            projectArchived:
+              projectLabels.find((project) => project.id === group.projectId)?.status ===
+              'archived',
+            taskId: group.taskId,
+            taskTitle: taskLabels.find((task) => task.id === group.taskId)?.title ?? null,
+            taskCode: taskLabels.find((task) => task.id === group.taskId)?.code ?? null,
+            hoursByDate,
+            totalHours: group.total.toFixed(2),
+          };
+        }),
+        totalRows,
+        offset: input.offset,
+        limit: input.limit,
       };
     });
   }

@@ -6,10 +6,22 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { WorkbenchEmpty } from './workbench-feedback';
 import { updateLabel } from './workbench-items';
-import type { DetailTarget, Workbench } from './schemas';
+import type {
+  DetailTarget,
+  WorkbenchDefects as WorkbenchDefectsData,
+  WorkbenchOverview as WorkbenchOverviewData,
+  WorkbenchRecent as WorkbenchRecentData,
+  WorkbenchRequirements as WorkbenchRequirementsData,
+} from './schemas';
 import { paths } from '@/lib/paths';
 
-export function WorkbenchOverview({ data }: { data: Workbench }) {
+export function WorkbenchOverview({
+  data,
+  requirementsTotal,
+}: {
+  data: WorkbenchOverviewData;
+  requirementsTotal: number | null;
+}) {
   const metrics = [
     { label: '我的未完成', value: data.allTasksTotal, caption: '覆盖所有截止日期' },
     {
@@ -19,7 +31,7 @@ export function WorkbenchOverview({ data }: { data: Workbench }) {
       warning: true,
     },
     { label: '今日到期', value: data.groups.today.count, caption: '按组织时区计算' },
-    { label: '我的需求', value: data.requirements.total, caption: '我当前负责的有效需求' },
+    { label: '我的需求', value: requirementsTotal ?? '—', caption: '我当前负责的有效需求' },
   ];
   return (
     <section
@@ -40,7 +52,10 @@ export function WorkbenchOverview({ data }: { data: Workbench }) {
           <p
             className={cn(
               'mt-2 text-3xl font-semibold tracking-tight tabular-nums',
-              metric.warning && metric.value > 0 && 'text-destructive',
+              metric.warning &&
+                typeof metric.value === 'number' &&
+                metric.value > 0 &&
+                'text-destructive',
             )}
           >
             {metric.value}
@@ -55,26 +70,31 @@ export function WorkbenchOverview({ data }: { data: Workbench }) {
   );
 }
 
-type ItemsProps = { data: Workbench; onOpen: (target: DetailTarget) => void };
-export function WorkbenchRequirements({ data, onOpen }: ItemsProps) {
+export function WorkbenchRequirements({
+  data,
+  onOpen,
+}: {
+  data: WorkbenchRequirementsData;
+  onOpen: (target: DetailTarget) => void;
+}) {
   return (
     <section aria-label="我的需求" className="min-w-0 space-y-4 border-t pt-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex items-baseline gap-2">
             <h2 className="text-base font-semibold">我的需求</h2>
-            <span className="text-xs text-muted-foreground">{data.requirements.total} 项</span>
+            <span className="text-xs text-muted-foreground">{data.total} 项</span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">当前由我负责的有效需求</p>
         </div>
         <span className="text-xs text-muted-foreground">
-          显示最近更新的前 {data.requirements.items.length} 项
+          显示最近更新的前 {data.items.length} 项
         </span>
       </div>
       <div className="overflow-hidden rounded-xl border">
-        {data.requirements.items.length ? (
+        {data.items.length ? (
           <ul className="divide-y">
-            {data.requirements.items.map((item) => (
+            {data.items.map((item) => (
               <li key={item.id}>
                 <Button
                   type="button"
@@ -116,7 +136,13 @@ export function WorkbenchRequirements({ data, onOpen }: ItemsProps) {
   );
 }
 
-export function WorkbenchRecent({ data, onOpen }: ItemsProps) {
+export function WorkbenchRecent({
+  data,
+  onOpen,
+}: {
+  data: WorkbenchRecentData;
+  onOpen: (target: DetailTarget) => void;
+}) {
   return (
     <section aria-label="最近动态" className="min-w-0 space-y-4 border-t pt-7">
       <div>
@@ -174,7 +200,7 @@ export function WorkbenchRecent({ data, onOpen }: ItemsProps) {
 }
 
 const defectStatusLabels: Record<
-  Workbench['defects']['assigned']['items'][number]['status'],
+  WorkbenchDefectsData['assigned']['items'][number]['status'],
   string
 > = {
   reported: '待处理',
@@ -185,15 +211,21 @@ const defectStatusLabels: Record<
   reopened: '已重开',
 };
 
-export function WorkbenchDefects({ data, tenantId }: { data: Workbench; tenantId: string }) {
+export function WorkbenchDefects({
+  data,
+  tenantId,
+}: {
+  data: WorkbenchDefectsData;
+  tenantId: string;
+}) {
   const groups = [
     ['assigned', '我负责的'] as const,
     ['reported', '我提交的'] as const,
     ['readyForRetest', '待我回归'] as const,
     ['reopened', '已重开'] as const,
   ];
-  const total = groups.reduce((sum, [key]) => sum + data.defects[key].count, 0);
-  const projectId = groups.flatMap(([key]) => data.defects[key].items).at(0)?.project.id;
+  const total = groups.reduce((sum, [key]) => sum + data[key].count, 0);
+  const projectId = groups.flatMap(([key]) => data[key].items).at(0)?.project.id;
   return (
     <section aria-label="我的缺陷" className="min-w-0 space-y-4 border-t pt-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -215,7 +247,7 @@ export function WorkbenchDefects({ data, tenantId }: { data: Workbench; tenantId
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {groups.map(([key, label]) => {
-          const group = data.defects[key];
+          const group = data[key];
           return (
             <div key={key} className="overflow-hidden rounded-xl border">
               <div className="flex items-center justify-between border-b px-4 py-3">

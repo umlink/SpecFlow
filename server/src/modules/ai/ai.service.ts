@@ -1,4 +1,5 @@
-import { aiRequestStatus } from './ai-request-status.js';
+import { aiRequestStatus, aiRequestStatusValues } from './ai-request-status.js';
+import type { AiRequestStatus } from './ai-request-status.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
@@ -23,7 +24,7 @@ import type { connectionTestSchema } from './dto/ai.dto.js';
 
 export type AiRequestView = {
   requestId: string;
-  status: 'processing' | 'success' | 'failed' | 'invalid';
+  status: AiRequestStatus;
   errorCode?: string;
   reportId?: string;
   resultUnavailable?: boolean;
@@ -56,7 +57,7 @@ export type AiGenerationStream = {
 };
 export type AiGeneration<T> =
   | ({ replayed: true } & AiRequestView)
-  | { replayed: false; requestId: string; status: 'success'; result: T };
+  | { replayed: false; requestId: string; status: Extract<AiRequestStatus, 'success'>; result: T };
 type FrozenCall = Omit<ProviderCall, 'signal'> & { providerName: string | null };
 type Prepared = { request: AiRequests; attempt: AiAttempts; call: FrozenCall };
 const uint = z.number().int().nonnegative().max(4294967295);
@@ -128,10 +129,21 @@ export class AiService {
     return this.view(tx, await this.expire(tx, found));
   }
   private async expire(tx: Prisma.TransactionClient, request: AiRequests): Promise<AiRequests> {
-    if (request.status === 'processing' && request.deadlineAt.getTime() <= Date.now()) {
+    if (
+      request.status === aiRequestStatusValues.processing &&
+      request.deadlineAt.getTime() <= Date.now()
+    ) {
       await tx.aiRequests.updateMany({
-        where: { id: request.id, status: 'processing', deadlineAt: { lte: new Date() } },
-        data: { status: 'failed', errorCode: 'AI_TIMEOUT', finishedAt: new Date() },
+        where: {
+          id: request.id,
+          status: aiRequestStatusValues.processing,
+          deadlineAt: { lte: new Date() },
+        },
+        data: {
+          status: aiRequestStatusValues.failed,
+          errorCode: 'AI_TIMEOUT',
+          finishedAt: new Date(),
+        },
       });
       return tx.aiRequests.findUniqueOrThrow({ where: { id: request.id } });
     }
@@ -144,7 +156,7 @@ export class AiService {
       status,
       ...(row.errorCode ? { errorCode: row.errorCode } : {}),
     };
-    if (status === 'success' && row.feature === 'weekly_report') {
+    if (status === aiRequestStatusValues.success && row.feature === 'weekly_report') {
       const report = await tx.weeklyReports.findUnique({
         where: { aiRequestId: row.id },
         select: { id: true },
@@ -152,9 +164,12 @@ export class AiService {
       if (report) output.reportId = report.id;
       else output.resultUnavailable = true;
     }
-    if (status === 'success' && ['breakdown', 'risk_advice'].includes(row.feature))
+    if (
+      status === aiRequestStatusValues.success &&
+      ['breakdown', 'risk_advice'].includes(row.feature)
+    )
       output.resultUnavailable = true;
-    if (status === 'success' && row.feature === 'test_case_generation')
+    if (status === aiRequestStatusValues.success && row.feature === 'test_case_generation')
       output.resultUnavailable = row.responseJson === null;
     return output;
   }
@@ -195,8 +210,12 @@ export class AiService {
       });
       if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       await tx.aiRequests.updateMany({
-        where: { id: row.id, status: 'processing' },
-        data: { status: 'invalid', errorCode: 'AI_CANCELLED', finishedAt: new Date() },
+        where: { id: row.id, status: aiRequestStatusValues.processing },
+        data: {
+          status: aiRequestStatusValues.invalid,
+          errorCode: 'AI_CANCELLED',
+          finishedAt: new Date(),
+        },
       });
     });
     this.abortRequest(requestId);
@@ -272,7 +291,7 @@ export class AiService {
         providerId: request.providerId,
         providerLabel: request.feature === 'connection_test' ? 'Connection test' : null,
         attemptNo: number,
-        status: 'processing',
+        status: aiRequestStatusValues.processing,
         startedAt: now,
       },
     });
@@ -435,7 +454,7 @@ export class AiService {
                 requestParamsJson: normalizedParams,
                 requestMonth,
                 usesTimeAggregation: options.usesTimeAggregation ?? false,
-                status: 'processing',
+                status: aiRequestStatusValues.processing,
                 inputHash: requestHash({ system, input }),
                 providerId: provider.id,
                 featureConfigId: feature.id,
@@ -485,7 +504,7 @@ export class AiService {
       );
       return {
         requestId: prepared.request.id,
-        status: 'success',
+        status: aiRequestStatusValues.success,
         replayed: false,
         result: generated,
       };
@@ -511,7 +530,7 @@ export class AiService {
             totalTokens: attempt.estimatedInputTokens + attempt.outputBudgetTokens,
           };
       const changed = await tx.aiAttempts.updateMany({
-        where: { id: attempt.id, status: 'processing', finishedAt: null },
+        where: { id: attempt.id, status: aiRequestStatusValues.processing, finishedAt: null },
         data: {
           status: errorCode ? 'failed' : 'success',
           finishedAt: new Date(),
@@ -542,7 +561,7 @@ export class AiService {
   }
   private async fail(request: AiRequests, code: string, invalid = false) {
     await this.db.aiRequests.updateMany({
-      where: { id: request.id, status: 'processing' },
+      where: { id: request.id, status: aiRequestStatusValues.processing },
       data: { status: invalid ? 'invalid' : 'failed', errorCode: code, finishedAt: new Date() },
     });
   }
@@ -589,7 +608,10 @@ export class AiService {
                   const row = await tx.aiRequests.findUniqueOrThrow({
                     where: { id: prepared.request.id },
                   });
-                  if (row.status !== 'processing' || row.deadlineAt.getTime() <= Date.now())
+                  if (
+                    row.status !== aiRequestStatusValues.processing ||
+                    row.deadlineAt.getTime() <= Date.now()
+                  )
                     throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
                 });
                 await stream.content(content);
@@ -631,7 +653,10 @@ export class AiService {
             attempt = await this.settings.transaction(async (tx) => {
               const timezone = await this.valid(tx, actor, prepared.request, validateSource);
               const row = await this.lockRequest(tx, prepared.request.id);
-              if (row.status !== 'processing' || row.deadlineAt.getTime() <= Date.now())
+              if (
+                row.status !== aiRequestStatusValues.processing ||
+                row.deadlineAt.getTime() <= Date.now()
+              )
                 throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
               return this.attempt(tx, row, prepared.call, timezone, 2);
             });
@@ -655,7 +680,8 @@ export class AiService {
         await this.settings.transaction(async (tx) => {
           await this.valid(tx, actor, prepared.request, validateSource);
           const row = await this.lockRequest(tx, prepared.request.id);
-          if (row.status !== 'processing') throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+          if (row.status !== aiRequestStatusValues.processing)
+            throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
           stream?.signal.throwIfAborted();
           if (row.deadlineAt.getTime() <= Date.now())
             throw this.operationError(504, 'AI_TIMEOUT', row.id);
@@ -670,8 +696,12 @@ export class AiService {
           const finishedAt = new Date();
           stream?.signal.throwIfAborted();
           const committed = await tx.aiRequests.updateMany({
-            where: { id: row.id, status: 'processing', deadlineAt: { gt: finishedAt } },
-            data: { status: 'success', errorCode: null, finishedAt },
+            where: {
+              id: row.id,
+              status: aiRequestStatusValues.processing,
+              deadlineAt: { gt: finishedAt },
+            },
+            data: { status: aiRequestStatusValues.success, errorCode: null, finishedAt },
           });
           if (committed.count !== 1) throw this.operationError(504, 'AI_TIMEOUT', row.id);
           await this.monthly(tx, row.tenantId, row.requestMonth, row.feature, {
@@ -774,7 +804,7 @@ export class AiService {
               requestKey: key,
               requestParamsJson: params,
               requestMonth: month,
-              status: 'processing',
+              status: aiRequestStatusValues.processing,
               inputHash: requestHash({ system: call.system, input: call.input }),
               providerId,
               model: call.model,
@@ -801,9 +831,16 @@ export class AiService {
         prepared = replay;
       }
       if (!('request' in prepared)) {
-        if (prepared.status === 'failed' || prepared.status === 'invalid')
+        if (
+          prepared.status === aiRequestStatusValues.failed ||
+          prepared.status === aiRequestStatusValues.invalid
+        )
           throw this.operationError(
-            prepared.status === 'invalid' ? 409 : prepared.errorCode === 'AI_TIMEOUT' ? 504 : 502,
+            prepared.status === aiRequestStatusValues.invalid
+              ? 409
+              : prepared.errorCode === 'AI_TIMEOUT'
+                ? 504
+                : 502,
             prepared.errorCode ?? 'AI_REQUEST_INVALIDATED',
             prepared.requestId,
           );
@@ -818,7 +855,7 @@ export class AiService {
       await this.run(prepared, actor, z.object({ ok: z.literal(true) }));
       return {
         requestId: prepared.request.id,
-        status: 'success' as const,
+        status: aiRequestStatusValues.success,
         latencyMs: Date.now() - started,
         errorCode: null,
       };
@@ -847,14 +884,18 @@ export class AiService {
     const now = new Date();
     // Separate active-state indexes avoid rescanning immutable success history.
     const requests = await this.db.aiRequests.findMany({
-      where: { status: 'processing', deadlineAt: { lte: now }, ...(tenantId ? { tenantId } : {}) },
+      where: {
+        status: aiRequestStatusValues.processing,
+        deadlineAt: { lte: now },
+        ...(tenantId ? { tenantId } : {}),
+      },
       orderBy: { deadlineAt: 'asc' },
       take: limit,
       select: { id: true },
     });
     const pending = await this.db.aiAttempts.findMany({
       where: {
-        status: 'processing',
+        status: aiRequestStatusValues.processing,
         finishedAt: null,
         aiRequestIdRelation: { deadlineAt: { lte: now } },
         ...(tenantId ? { tenantId } : {}),
@@ -872,7 +913,11 @@ export class AiService {
         await this.expire(tx, row);
       });
       const attempts = await this.db.aiAttempts.findMany({
-        where: { aiRequestId: id, status: 'processing', finishedAt: null },
+        where: {
+          aiRequestId: id,
+          status: aiRequestStatusValues.processing,
+          finishedAt: null,
+        },
       });
       for (const attempt of attempts)
         await this.settle(

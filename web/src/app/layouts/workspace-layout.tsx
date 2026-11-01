@@ -60,6 +60,7 @@ import { SearchNavItem } from '@/features/search/search-nav-item';
 import { ChangePasswordDialog } from '@/features/account/change-password-dialog';
 import { workspaceNavigation } from '../navigation';
 import { ConnectionNotice } from './session-gates';
+import { cn } from '@/lib/utils';
 
 function subscribeWide(listener: () => void) {
   const media = window.matchMedia('(min-width: 1280px)');
@@ -345,24 +346,33 @@ function WorkspaceUserMenu() {
 export function WorkspaceLayout() {
   const wide = useSyncExternalStore(subscribeWide, isWide, () => true);
   const [manual, setManual] = useState<boolean | null>(null);
+  const location = useLocation();
+  const isProjectWorkspace = /^\/organizations\/[^/]+\/projects\/[^/]+(?:\/|$)/.test(
+    location.pathname,
+  );
   return (
     <SidebarProvider
+      className="h-svh max-h-svh overflow-hidden"
       open={manual ?? wide}
       onOpenChange={setManual}
       style={{ '--sidebar-width': '15rem', '--sidebar-width-icon': '4rem' } as CSSProperties}
     >
       <WorkspaceSidebar />
-      <SidebarInset className="min-w-0">
+      <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
         {/* 桌面端收起/展开走左下角账号菜单；此触发器仅供移动端打开抽屉。 */}
         <header className="flex h-14 shrink-0 items-center px-4 md:hidden">
           <SidebarTrigger aria-label="打开侧边栏" />
         </header>
-        <div
-          id="main-content"
-          className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 p-4 pb-10 md:p-6"
-        >
-          <ConnectionNotice />
-          <Outlet />
+        <div id="main-content" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div
+            className={cn(
+              'mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto',
+              isProjectWorkspace ? 'max-w-none gap-0 p-0' : 'max-w-[1440px] gap-6 p-4 pb-10 md:p-6',
+            )}
+          >
+            <ConnectionNotice />
+            <Outlet />
+          </div>
         </div>
       </SidebarInset>
     </SidebarProvider>

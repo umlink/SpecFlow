@@ -19,6 +19,8 @@ import {
   entriesListSchema,
   summaryResponseSchema,
   myTimeResponseSchema,
+  myTimeSummaryResponseSchema,
+  myTimeRowsResponseSchema,
   timePolicyQuerySchema,
   timePolicySchema,
 } from './dto/timesheets.dto.js';
@@ -105,6 +107,34 @@ export class MyTimeController {
     @Query({ schema: timePolicyQuerySchema }) query: z.infer<typeof timePolicyQuerySchema>,
   ) {
     return this.timesheets.policy(actor, tenantId, query.projectId);
+  }
+  @Get('summary')
+  @ApiEndpoint({
+    operationId: 'getMyTimeSummary',
+    description: 'Weekly aggregate totals, at most 7 inclusive calendar days.',
+    status: 200,
+    response: myTimeSummaryResponseSchema,
+  })
+  summary(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: myTimeQuerySchema }) query: z.infer<typeof myTimeQuerySchema>,
+  ) {
+    return this.timesheets.myTimeSummary(actor, tid, query);
+  }
+  @Get('rows')
+  @ApiEndpoint({
+    operationId: 'getMyTimeRows',
+    description: 'Weekly work rows, at most 7 inclusive calendar days.',
+    status: 200,
+    response: myTimeRowsResponseSchema,
+  })
+  rows(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: myTimeQuerySchema }) query: z.infer<typeof myTimeQuerySchema>,
+  ) {
+    return this.timesheets.myTimeRows(actor, tid, query);
   }
   @Get()
   @ApiEndpoint({

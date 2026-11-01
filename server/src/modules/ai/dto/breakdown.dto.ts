@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { aiRequestStatus } from '../ai-request-status.js';
 import { taskCreate, taskResponse } from '../../tasks/dto/tasks.dto.js';
 import { versionSchema } from './ai.dto.js';
 export const selectedPrd = z.strictObject({
@@ -75,7 +76,7 @@ export const breakdownPreviewSchema = z.object({
 });
 export const breakdownRequestStatus = z.object({
   requestId: z.uuid(),
-  status: z.enum(['processing', 'success', 'failed', 'invalid']),
+  status: aiRequestStatus,
   errorCode: z.string().nullable(),
   resultUnavailable: z.boolean(),
 });

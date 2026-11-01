@@ -19,10 +19,16 @@ import { requirementResponse } from '../requirements/dto/requirements.dto.js';
 import { taskResponse } from '../tasks/dto/tasks.dto.js';
 import type { Actor } from '../identity/actor.js';
 import { openIteration, scopeEvent } from './work-item-policy.js';
+import {
+  requirementUnfinishedStatusValues,
+  requirementTerminalStatusValues,
+  taskExecutionStatusValues,
+  taskTerminalStatusValues,
+} from './work-item-status.js';
 import * as dto from './dto/work-item-commands.dto.js';
 type Tx = Prisma.TransactionClient;
-const executing = ['todo', 'in_progress', 'blocked'];
-const unfinishedRequirements = ['draft', 'confirmed', 'in_progress'];
+const executing: readonly string[] = taskExecutionStatusValues;
+const unfinishedRequirements: readonly string[] = requirementUnfinishedStatusValues;
 const counter = z
   .union([z.number(), z.bigint()])
   .transform(Number)
@@ -178,7 +184,7 @@ export class WorkItemCommandsService {
           } else if (action === 'reopen') {
             const input = dto.requirementReopen.parse(body);
             if (
-              !['done', 'cancelled'].includes(row.status) ||
+              !requirementTerminalStatusValues.some((status) => status === row.status) ||
               (row.status === 'cancelled' && input.target !== 'draft')
             )
               throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
@@ -297,8 +303,8 @@ export class WorkItemCommandsService {
     target: string | null,
     effectiveDate: Date,
   ) {
-    await tx.$queryRaw`SELECT COUNT(*) AS count FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND requirement_id=${requirementId} AND status IN ('todo','in_progress','blocked') FOR UPDATE`;
-    const filter = Prisma.sql`t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.requirement_id=${requirementId} AND t.status IN ('todo','in_progress','blocked') AND NOT(t.iteration_id <=> ${target})`;
+    await tx.$queryRaw`SELECT COUNT(*) AS count FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND requirement_id=${requirementId} AND status IN (${Prisma.join(executing)}) FOR UPDATE`;
+    const filter = Prisma.sql`t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.requirement_id=${requirementId} AND t.status IN (${Prisma.join(executing)}) AND NOT(t.iteration_id <=> ${target})`;
     await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`t.id`)},${tenantId},t.iteration_id,'task',t.id,NULL,'removed',${effectiveDate},${actor.userId},JSON_OBJECT('reason','requirement_alignment'),UTC_TIMESTAMP(3) FROM tasks t WHERE ${filter} AND t.iteration_id IS NOT NULL`;
     if (target)
       await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`t.id`)},${tenantId},${target},'task',t.id,NULL,'added',${effectiveDate},${actor.userId},JSON_OBJECT('reason','requirement_alignment'),UTC_TIMESTAMP(3) FROM tasks t WHERE ${filter}`;
@@ -429,7 +435,7 @@ export class WorkItemCommandsService {
       reason = row.blockedReason ?? null;
     if (action === 'reopen') {
       dto.taskReopen.parse(body);
-      if (!['done', 'cancelled'].includes(row.status))
+      if (!taskTerminalStatusValues.some((status) => status === row.status))
         throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
       target = 'todo';
       reason = null;
@@ -454,7 +460,7 @@ export class WorkItemCommandsService {
         target = input.to;
         if (
           requirement &&
-          ['done', 'cancelled'].includes(requirement.status) &&
+          requirementTerminalStatusValues.some((status) => status === requirement.status) &&
           requirement.iterationId &&
           !row.iterationId
         )

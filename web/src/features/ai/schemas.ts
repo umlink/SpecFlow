@@ -7,6 +7,7 @@ export const aiFeatureSchema = z.enum([
   'weekly_report',
   'risk_advice',
   'requirement_analysis',
+  'test_case_generation',
 ]);
 export const aiFeatures = aiFeatureSchema.options;
 export const aiFeatureLabels: Record<z.infer<typeof aiFeatureSchema>, string> = {
@@ -14,6 +15,7 @@ export const aiFeatureLabels: Record<z.infer<typeof aiFeatureSchema>, string> = 
   weekly_report: '项目周报',
   risk_advice: '风险建议',
   requirement_analysis: '需求分析',
+  test_case_generation: '测试用例生成',
 };
 export const aiSettingsSchema = z.object({
   aiEnabled: z.boolean(),
@@ -83,6 +85,7 @@ export const aiUsageSchema = z.object({
         'weekly_report',
         'risk_advice',
         'requirement_analysis',
+        'test_case_generation',
         'connection_test',
       ]),
       callCount: z.number().int(),

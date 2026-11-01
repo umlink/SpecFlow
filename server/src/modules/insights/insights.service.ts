@@ -18,11 +18,13 @@ import type { ProjectTimeRange } from '../timesheets/project-time-facts.js';
 import { taskHourTotalsSql } from '../timesheets/timesheet-queries.js';
 import { riskItemSchema, riskTypes, riskTypeSchema } from './dto/insights.dto.js';
 import type { RiskQuery, DashboardQuery } from './dto/insights.dto.js';
+import { taskExecutionStatusValues, taskStatusValues } from '../work-items/work-item-status.js';
 const n = z
   .union([z.number(), z.bigint(), z.instanceof(Prisma.Decimal)])
   .transform(Number)
   .pipe(z.number().int().nonnegative());
 const amount = z.unknown().transform((value) => new Prisma.Decimal(String(value)));
+const taskExecutionSql = Prisma.join(taskExecutionStatusValues);
 const settingsSchema = z.object({
   timezone: z.string(),
   riskOverloadTaskCount: z.number(),
@@ -79,14 +81,14 @@ export class InsightsService {
     end.setUTCDate(end.getUTCDate() + s.riskDueSoonDays);
     // These covering paths are pinned after comparing real MySQL execution plans.
     const scope = Prisma.sql`t.tenant_id=${tid} AND t.project_id=${pid}`;
-    const overtime = Prisma.sql`SELECT 'overtime',t.id,NULL,NULL,t.estimate_hours,h.actual,h.actual-t.estimate_hours FROM (${sources.hours ?? taskHourTotalsSql(tid, pid)}) h INNER JOIN tasks t FORCE INDEX (PRIMARY) ON t.id=h.task_id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN ('todo','in_progress','blocked') AND t.estimate_hours>0 AND h.actual>t.estimate_hours*${s.riskOvertimeMultiplier}`;
+    const overtime = Prisma.sql`SELECT 'overtime',t.id,NULL,NULL,t.estimate_hours,h.actual,h.actual-t.estimate_hours FROM (${sources.hours ?? taskHourTotalsSql(tid, pid)}) h INNER JOIN tasks t FORCE INDEX (PRIMARY) ON t.id=h.task_id WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.status IN (${taskExecutionSql}) AND t.estimate_hours>0 AND h.actual>t.estimate_hours*${s.riskOvertimeMultiplier}`;
     const load =
       sources.load ??
       Prisma.sql`
       SELECT userId,SUM(taskCount) AS taskCount,SUM(unestimatedTaskCount) AS unestimatedTaskCount,SUM(estimateHours) AS estimateHours FROM (
         SELECT t.status,t.assignee_id AS userId,COUNT(*) AS taskCount,
           SUM(t.estimate_hours IS NULL OR t.estimate_hours<=0) AS unestimatedTaskCount,SUM(COALESCE(t.estimate_hours,0)) AS estimateHours
-        FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE ${scope} AND t.assignee_id IS NOT NULL AND t.status IN ('todo','in_progress','blocked')
+        FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE ${scope} AND t.assignee_id IS NOT NULL AND t.status IN (${taskExecutionSql})
         GROUP BY t.status,t.assignee_id
       ) grouped_load GROUP BY userId`;
     const overload = Prisma.sql`SELECT 'overload',l.userId,l.taskCount,l.unestimatedTaskCount,l.estimateHours,NULL,NULL FROM (${load}) l WHERE l.userId IS NOT NULL AND (l.taskCount>${s.riskOverloadTaskCount} OR l.estimateHours>${s.riskOverloadHours})`;
@@ -96,7 +98,7 @@ export class InsightsService {
     // Scalar LIMIT 1 keeps the requirement lookup correlated; MySQL otherwise
     // materialized all effective tasks for NOT EXISTS in the measured plan.
     return Prisma.sql`
-      SELECT 'overdue' AS type,t.id AS subjectId,NULL AS taskCount,NULL AS unestimatedTaskCount,NULL AS estimateHours,NULL AS actualHours,NULL AS deviationHours FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE ${scope} AND t.status IN ('todo','in_progress','blocked') AND t.due_date<${today}
+      SELECT 'overdue' AS type,t.id AS subjectId,NULL AS taskCount,NULL AS unestimatedTaskCount,NULL AS estimateHours,NULL AS actualHours,NULL AS deviationHours FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE ${scope} AND t.status IN (${taskExecutionSql}) AND t.due_date<${today}
       UNION ALL SELECT 'blocked',t.id,NULL,NULL,NULL,NULL,NULL FROM tasks t FORCE INDEX (idx_tasks_project_risk) WHERE ${scope} AND t.status='blocked'
       UNION ALL ${overload}
       UNION ALL SELECT 'requirement_without_tasks',r.id,NULL,NULL,NULL,NULL,NULL FROM requirements r WHERE r.tenant_id=${tid} AND r.project_id=${pid} AND r.status='confirmed' AND (SELECT t.id FROM tasks t FORCE INDEX (idx_tasks_requirement) WHERE t.tenant_id=${tid} AND t.project_id=${pid} AND t.requirement_id=r.id AND t.status<>'cancelled' LIMIT 1) IS NULL
@@ -332,7 +334,7 @@ export class InsightsService {
       `,
       )}),load_facts AS (
         SELECT userId,SUM(taskCount) AS taskCount,SUM(taskCount-estimatedTaskCount) AS unestimatedTaskCount,SUM(estimateHours) AS estimateHours
-        FROM task_summary WHERE status IN ('todo','in_progress','blocked') GROUP BY userId
+        FROM task_summary WHERE status IN (${taskExecutionSql}) GROUP BY userId
       ),selected_load AS (SELECT * FROM load_facts ORDER BY userId LIMIT ${query.loadLimit} OFFSET ${query.loadOffset}),
       risk_candidates AS (${candidates}),selected AS (SELECT * FROM risk_candidates ORDER BY type,subjectId LIMIT 5)
       SELECT /*+ MAX_EXECUTION_TIME(2000) */ 'time' AS kind,JSON_OBJECT('bucket',bucket,'taskCount',taskCount,'estimate',CAST(estimate AS CHAR),'actual',CAST(actual AS CHAR),'deviation',CAST(deviation AS CHAR),'intervalHours',CAST(intervalHours AS CHAR),'intervalGroups',intervalGroups) AS payload FROM time_facts
@@ -427,7 +429,7 @@ export class InsightsService {
             query,
           );
         const statusDistribution = Object.fromEntries(
-          ['todo', 'in_progress', 'blocked', 'done', 'cancelled'].map((status) => [status, 0]),
+          taskStatusValues.map((status) => [status, 0]),
         );
         for (const row of statusRows) statusDistribution[row.status] = row.count;
         const done = statusDistribution.done ?? 0,

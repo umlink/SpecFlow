@@ -161,10 +161,9 @@ export function RequirementListPage() {
   const loading = query.isPending || iterations.isPending;
   const loadError = query.error;
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">需求</h1>
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
+        <div className="mr-auto min-w-0">
           <p className="text-sm text-muted-foreground">
             需求可先留在未规划；进入实现中前需排入计划中或进行中的迭代。
           </p>
@@ -186,7 +185,7 @@ export function RequirementListPage() {
           />
         </div>
       </header>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
         <LabelFilter
           tenantId={tenantId}
           projectId={projectId}
@@ -302,8 +301,13 @@ export function RequirementListPage() {
       ) : loadError ? (
         <ProjectError error={loadError} onRetry={() => void query.refetch()} />
       ) : rows.length ? (
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className={cn(columns, 'rounded-lg px-3 pb-2 text-xs text-muted-foreground')}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+          <div
+            className={cn(
+              columns,
+              'shrink-0 px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground',
+            )}
+          >
             <span>编码</span>
             <span>标题</span>
             <span>状态</span>
@@ -315,7 +319,7 @@ export function RequirementListPage() {
           <div
             ref={scrollRef}
             onScroll={onScroll}
-            className="max-h-[560px] min-w-0 overflow-y-auto rounded-xl ring-1 ring-border"
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-xl border bg-card shadow-sm shadow-black/[0.03]"
           >
             <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
               {virtualizer.getVirtualItems().map((virtualRow) => {

@@ -12,6 +12,7 @@ import { jobHandler } from '../jobs/job-handler.js';
 import type { JobCommit } from '../jobs/job-handler.js';
 import { NotificationsService } from './notifications.service.js';
 import { reminderDue } from './reminder-time.js';
+import { taskExecutionStatusValues } from '../work-items/work-item-status.js';
 
 const BATCH = 200;
 const cursorSchema = z
@@ -129,7 +130,7 @@ export class RemindersService implements OnModuleInit {
       STRAIGHT_JOIN tasks t FORCE INDEX(idx_tasks_project_due) ON t.tenant_id=ten.id AND t.project_id=p.id
         AND t.due_date>=${from.toISOString().slice(0, 10)} AND t.due_date<=${until.toISOString().slice(0, 10)}
       LEFT JOIN tenant_settings s ON s.tenant_id=ten.id
-      WHERE ten.status='active' AND t.status IN ('todo','in_progress','blocked') AND t.assignee_id IS NOT NULL
+      WHERE ten.status='active' AND t.status IN (${Prisma.join(taskExecutionStatusValues)}) AND t.assignee_id IS NOT NULL
       ${cursor ? Prisma.sql`AND (ten.id>${cursor.tenantId} OR (ten.id=${cursor.tenantId} AND p.id>${cursor.projectId}) OR (ten.id=${cursor.tenantId} AND p.id=${cursor.projectId} AND t.id>${cursor.taskId}))` : Prisma.empty}
       ORDER BY ten.id,p.id,t.id LIMIT ${BATCH}`,
     );
@@ -214,7 +215,7 @@ export class RemindersService implements OnModuleInit {
       !task ||
       task.assigneeId !== payload.assigneeId ||
       task.dueDate?.toISOString().slice(0, 10) !== payload.dueDate ||
-      !['todo', 'in_progress', 'blocked'].includes(task.status) ||
+      !taskExecutionStatusValues.some((status) => status === task.status) ||
       !reminderDue(payload.dueDate, settings?.timezone ?? 'Asia/Shanghai', now)
     )
       return;

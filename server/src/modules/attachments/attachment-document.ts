@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Actor } from '../identity/actor.js';
 import type { ProjectContext } from '../access/access.service.js';
 import { BusinessError } from '../../common/errors/business-error.js';
+import { projectDocumentTypeSchema } from '../../common/dto/document-types.js';
 import { documentTypeSchema } from './dto/attachments.dto.js';
 
 export type AttachmentDocument = {
@@ -69,7 +70,7 @@ export async function attachmentDocument(
       },
       select: { documentType: true, documentId: true },
     });
-    const parentType = z.enum(['requirement', 'task', 'defect']).safeParse(comment?.documentType);
+    const parentType = projectDocumentTypeSchema.safeParse(comment?.documentType);
     if (!comment || !parentType.success) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     await attachmentDocument(tx, {
       ...doc,

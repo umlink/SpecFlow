@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -27,16 +27,18 @@ import { Textarea } from '@/components/ui/textarea';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
+import { requirementOptionsQuery } from '@/features/requirements';
 import {
   createTestCase,
   updateTestCase,
   type TestCaseCreateBody,
   type TestCasePatchBody,
 } from './api';
-import { testingScope } from './queries';
+import { testBasisQuery, testingScope } from './queries';
 import type { TestCase } from './schemas';
 
 const formSchema = z.object({
+  requirementId: z.string().uuid('请选择关联需求'),
   title: z.string().trim().min(1, '请输入标题').max(200, '标题不能超过 200 个字符'),
   objectiveMd: z.string().max(10000).optional(),
   priority: z.enum(['P0', 'P1', 'P2', 'P3']),
@@ -60,6 +62,7 @@ type FormValues = z.infer<typeof formSchema>;
 
 function defaultValues(testCase?: TestCase): FormValues {
   return {
+    requirementId: testCase?.requirementId ?? '',
     title: testCase?.title ?? '',
     objectiveMd: testCase?.objectiveMd ?? '',
     priority: testCase?.priority ?? 'P2',
@@ -83,7 +86,7 @@ function sourceRefs(value: string): TestCaseCreateBody['sourceRefs'] {
 export function TestCaseEditorDialog({
   tenantId,
   projectId,
-  requirementId,
+  requirementId: initialRequirementId,
   basisId,
   testingRevision,
   testCase,
@@ -92,7 +95,7 @@ export function TestCaseEditorDialog({
 }: {
   tenantId: string;
   projectId: string;
-  requirementId: string;
+  requirementId?: string;
   basisId: string | null;
   testingRevision: number;
   testCase?: TestCase;
@@ -103,14 +106,27 @@ export function TestCaseEditorDialog({
   const keyRef = useRef<string | null>(null);
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: defaultValues(testCase),
+    defaultValues: {
+      ...defaultValues(testCase),
+      requirementId: testCase?.requirementId ?? initialRequirementId ?? '',
+    },
+  });
+  const selectedRequirementId = useWatch({ control: form.control, name: 'requirementId' });
+  const requirements = useQuery(requirementOptionsQuery(tenantId, projectId, open && !testCase));
+  const selectedBasisQuery = useQuery({
+    ...testBasisQuery(tenantId, projectId, selectedRequirementId),
+    enabled: open && Boolean(selectedRequirementId),
   });
   const steps = useFieldArray({ control: form.control, name: 'steps' });
   const priority = useWatch({ control: form.control, name: 'priority' });
   const method = useWatch({ control: form.control, name: 'method' });
   useEffect(() => {
-    if (open && !form.formState.isDirty) form.reset(defaultValues(testCase));
-  }, [form, open, testCase]);
+    if (open && !form.formState.isDirty)
+      form.reset({
+        ...defaultValues(testCase),
+        requirementId: testCase?.requirementId ?? initialRequirementId ?? '',
+      });
+  }, [form, open, testCase, initialRequirementId]);
   const mutation = useMutation({
     mutationFn: (values: FormValues) => {
       if (testCase) {
@@ -135,7 +151,10 @@ export function TestCaseEditorDialog({
           keyRef.current ?? (keyRef.current = crypto.randomUUID()),
         );
       }
-      if (!basisId) throw new Error('请先确认测试依据。');
+      const activeRequirementId = selectedRequirementId || initialRequirementId;
+      const activeBasisId = testCase ? basisId : (selectedBasisQuery.data?.id ?? null);
+      if (!activeRequirementId) throw new Error('请选择关联需求。');
+      if (!activeBasisId) throw new Error('关联需求还没有确认测试依据（含 PRD 快照）。');
       const body: TestCaseCreateBody = {
         title: values.title,
         objectiveMd: values.objectiveMd || null,
@@ -146,12 +165,12 @@ export function TestCaseEditorDialog({
         steps: values.steps,
         sourceRefs: sourceRefs(values.sourceRefs ?? ''),
         applicabilityMd: values.applicabilityMd || null,
-        reviewedBasisId: basisId,
+        reviewedBasisId: activeBasisId,
       };
       return createTestCase(
         tenantId,
         projectId,
-        requirementId,
+        activeRequirementId,
         body,
         keyRef.current ?? (keyRef.current = crypto.randomUUID()),
       );
@@ -209,6 +228,48 @@ export function TestCaseEditorDialog({
             noValidate
           >
             <FieldGroup>
+              {!testCase && (
+                <Field data-invalid={Boolean(form.formState.errors.requirementId)}>
+                  <FieldLabel>关联需求 / PRD</FieldLabel>
+                  <Select
+                    value={selectedRequirementId}
+                    onValueChange={(value) =>
+                      value && form.setValue('requirementId', value, { shouldValidate: true })
+                    }
+                    disabled={mutation.isPending || requirements.isPending}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="选择需求，使用该需求已确认的 PRD 依据" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(requirements.data?.items ?? [])
+                        .filter((item) => item.status !== 'cancelled')
+                        .map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.code} · {item.title}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError errors={[form.formState.errors.requirementId]} />
+                  {selectedRequirementId && !selectedBasisQuery.data?.id && (
+                    <p className="text-sm text-muted-foreground">
+                      该需求尚未确认测试依据，请先在需求测试页确认 PRD 依据。
+                    </p>
+                  )}
+                  {selectedBasisQuery.data?.id && (
+                    <p className="text-sm text-muted-foreground">
+                      已关联{' '}
+                      {
+                        selectedBasisQuery.data.sourceRevisions.sources.filter(
+                          (source) => source.kind === 'document',
+                        ).length
+                      }{' '}
+                      份 PRD 依据。
+                    </p>
+                  )}
+                </Field>
+              )}
               <Field data-invalid={Boolean(form.formState.errors.title)}>
                 <FieldLabel htmlFor="test-case-title">标题</FieldLabel>
                 <Input

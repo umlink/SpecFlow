@@ -66,6 +66,37 @@ beforeEach(() => {
       totalHours: '2.50',
     }),
   );
+  vi.mocked(api.getMyTimeSummary).mockImplementation((_tenant, query) =>
+    Promise.resolve({
+      dateRange: { startDate: query.startDate, endDate: query.endDate },
+      timezone: 'Asia/Shanghai',
+      dailyTotals: { '2026-10-29': '2.50' },
+      totalHours: '2.50',
+    }),
+  );
+  vi.mocked(api.getMyTimeRows).mockImplementation((_tenant, query) =>
+    Promise.resolve({
+      dateRange: { startDate: query.startDate, endDate: query.endDate },
+      rows:
+        query.startDate === '2026-10-26'
+          ? [
+              {
+                projectId: pid,
+                projectName: '协作平台',
+                projectArchived: false,
+                taskId: task,
+                taskTitle: '实现工时',
+                taskCode: 'FLOW-T-1',
+                hoursByDate: { '2026-10-29': '2.50' },
+                totalHours: '2.50',
+              },
+            ]
+          : [],
+      totalRows: 21,
+      offset: query.offset,
+      limit: query.limit,
+    }),
+  );
   vi.mocked(api.listTimeEntries).mockResolvedValue({
     items: [
       {
@@ -130,7 +161,7 @@ describe('time pages scope and weekly cells', () => {
     expect(screen.getByRole('button', { name: /实现工时 2026-10-30/ })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: /^下一页$/ }));
     await waitFor(() =>
-      expect(api.getMyTime).toHaveBeenCalledWith(
+      expect(api.getMyTimeRows).toHaveBeenCalledWith(
         tid,
         expect.objectContaining({ offset: 20, limit: 20 }),
         expect.any(AbortSignal),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { projectDocumentTypeSchema } from '../../../common/dto/document-types.js';
 import {
   markdownSchema,
   attachmentsSchema,
@@ -6,7 +7,7 @@ import {
   userSummary,
 } from '../../work-items/work-item.dto.js';
 
-export const commentSourceSchema = z.enum(['requirement', 'task', 'defect']);
+export const commentSourceSchema = projectDocumentTypeSchema;
 export const commentsQuery = z.strictObject({
   documentType: commentSourceSchema,
   documentId: z.uuid(),

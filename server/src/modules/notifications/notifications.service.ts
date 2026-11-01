@@ -5,6 +5,7 @@ import { newId } from '../../common/utils/id.js';
 import { requestHash } from '../../common/utils/idempotency.js';
 import { notificationEventSchema, notificationTypeSchema } from './notification-event.js';
 import type { NotificationEvent, NotificationType } from './notification-event.js';
+import { taskTerminalStatusValues } from '../work-items/work-item-status.js';
 
 @Injectable()
 export class NotificationsService {
@@ -40,7 +41,8 @@ export class NotificationsService {
       });
       if (!task) return 0;
       if (event.type === 'due_reminder') {
-        if (['done', 'cancelled'].includes(task.status) || !task.assigneeId) return 0;
+        if (taskTerminalStatusValues.some((status) => status === task.status) || !task.assigneeId)
+          return 0;
         for (const id of candidates) if (id !== task.assigneeId) candidates.delete(id);
       }
     } else if (event.documentType === 'comment') {

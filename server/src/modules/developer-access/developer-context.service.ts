@@ -12,7 +12,11 @@ import { RequirementResourcesService } from '../requirements/requirement-resourc
 import { requirementQuery } from '../requirements/dto/requirements.dto.js';
 import { TasksService } from '../tasks/tasks.service.js';
 import { taskQuery } from '../tasks/dto/tasks.dto.js';
-import { taskStatus } from '../work-items/work-item-status.js';
+import {
+  taskExecutionStatusValues,
+  taskStatus,
+  taskTerminalStatusValues,
+} from '../work-items/work-item-status.js';
 
 export const projectInput = z.strictObject({ projectId: z.uuid() });
 export const myTasksInput = projectInput.extend({
@@ -264,14 +268,14 @@ export class DeveloperContextService {
     const parent = requirement?.requirement;
     const carried = Boolean(
       parent &&
-      ['done', 'cancelled'].includes(parent.status) &&
+      taskTerminalStatusValues.some((status) => status === parent.status) &&
       parent.iterationId &&
       !task.iterationId,
     );
     const writable =
       scope.project.status === 'active' &&
       task.assignee?.id === actor.userId &&
-      ['todo', 'in_progress', 'blocked'].includes(task.status) &&
+      taskExecutionStatusValues.some((status) => status === task.status) &&
       !carried;
     return {
       task,

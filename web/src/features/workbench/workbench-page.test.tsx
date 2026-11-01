@@ -6,11 +6,35 @@ import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
 import { WorkbenchPage } from './workbench-page';
-import type { Workbench } from './schemas';
-import { fixtureTask, fixtureWorkbench, tenantA, tenantB } from './workbench-fixtures.test-support';
+import type { WorkbenchOverview } from './schemas';
+import {
+  fixtureTask,
+  fixtureWorkbench,
+  fixtureWorkbenchDefects,
+  fixtureWorkbenchOverview,
+  fixtureWorkbenchRecent,
+  fixtureWorkbenchRecentRequirements,
+  fixtureWorkbenchRecentTasks,
+  fixtureWorkbenchRequirements,
+  project,
+  tenantA,
+  tenantB,
+} from './workbench-fixtures.test-support';
 vi.mock('./api');
 beforeEach(() => {
   vi.mocked(api.getWorkbench).mockReset().mockResolvedValue(fixtureWorkbench());
+  vi.mocked(api.getWorkbenchOverview).mockReset().mockResolvedValue(fixtureWorkbenchOverview());
+  vi.mocked(api.getWorkbenchRequirements)
+    .mockReset()
+    .mockResolvedValue(fixtureWorkbenchRequirements());
+  vi.mocked(api.getWorkbenchDefects).mockReset().mockResolvedValue(fixtureWorkbenchDefects());
+  vi.mocked(api.getWorkbenchRecent).mockReset().mockResolvedValue(fixtureWorkbenchRecent());
+  vi.mocked(api.getWorkbenchRecentTasks)
+    .mockReset()
+    .mockResolvedValue(fixtureWorkbenchRecentTasks());
+  vi.mocked(api.getWorkbenchRecentRequirements)
+    .mockReset()
+    .mockResolvedValue(fixtureWorkbenchRecentRequirements());
   vi.mocked(api.getMyTasks)
     .mockReset()
     .mockResolvedValue({
@@ -33,12 +57,78 @@ function harness(tenantId = tenantA, entry = '/?wbGroup=today') {
   return { client, ...view, switchTenant: (id: string) => view.rerender(page(id)) };
 }
 describe('workbench presentation and scope isolation', () => {
+  it('renders a completed module while the overview request is still pending', async () => {
+    let resolveOverview: (value: WorkbenchOverview) => void = () => {
+      throw new Error('Uninitialized deferred');
+    };
+    vi.mocked(api.getWorkbenchOverview).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveOverview = resolve;
+        }),
+    );
+    harness();
+    await waitFor(() => expect(api.getWorkbenchRequirements).toHaveBeenCalledOnce());
+    expect(await screen.findByRole('heading', { name: '我的需求' })).toBeInTheDocument();
+    await act(async () => {
+      resolveOverview(fixtureWorkbenchOverview());
+      await Promise.resolve();
+    });
+    await screen.findByText('今日待办');
+  });
+  it('keeps available recent items visible when one recent branch fails', async () => {
+    const task = fixtureTask('最近更新的任务');
+    vi.mocked(api.getWorkbenchRecentTasks).mockResolvedValue({
+      timezone: 'Asia/Shanghai',
+      recent: [
+        {
+          type: 'task',
+          id: task.id,
+          code: task.code,
+          project: task.project,
+          title: task.title,
+          status: task.status,
+          updatedAt: task.updatedAt,
+        },
+      ],
+    });
+    vi.mocked(api.getWorkbenchRecentRequirements).mockRejectedValue(
+      new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
+    );
+    harness();
+    await screen.findByText('最近更新的任务');
+    await waitFor(() => expect(screen.getByText('暂时无法访问这些内容')).toBeInTheDocument());
+  });
+  it('opens an available item when the overview request fails', async () => {
+    vi.mocked(api.getWorkbenchOverview).mockRejectedValue(
+      new ApiError(503, serverErrorCodes.DEPENDENCY_UNAVAILABLE, 'Unavailable'),
+    );
+    vi.mocked(api.getWorkbenchRequirements).mockResolvedValue({
+      total: 1,
+      selectionBasis: 'current_assignee',
+      items: [
+        {
+          id: '01900000-0000-7000-8000-000000000010',
+          code: 'FLOW-R-1',
+          project,
+          title: '可打开的需求',
+          status: 'confirmed',
+          updatedAt: '2026-10-29T01:00:00.000Z',
+        },
+      ],
+    });
+    harness();
+    fireEvent.click(await screen.findByRole('button', { name: /可打开的需求/ }));
+    await waitFor(() => expect(api.getWorkItemDetail).toHaveBeenCalled());
+  });
   it('defaults to overdue once and keeps the chosen group after refresh', async () => {
     const { client } = harness(tenantA, '/');
     await screen.findByText('逾期修复');
     fireEvent.click(screen.getByRole('tab', { name: /今天/ }));
     await screen.findByText('今日待办');
-    await act(() => client.invalidateQueries({ queryKey: ['tenant', tenantA, 'workbench'] }));
+    await act(() =>
+      client.invalidateQueries({ queryKey: ['tenant', tenantA, 'workbench', 'overview'] }),
+    );
     expect(screen.getByRole('tab', { name: /今天/ })).toHaveAttribute('aria-selected', 'true');
   });
   it('uses precise server totals, switches real groups and loads the full far-future list only on its entry', async () => {
@@ -73,7 +163,7 @@ describe('workbench presentation and scope isolation', () => {
   it('replaces cached content with a permission failure on refetch', async () => {
     harness();
     await screen.findByText('今日待办');
-    vi.mocked(api.getWorkbench).mockRejectedValue(
+    vi.mocked(api.getWorkbenchOverview).mockRejectedValue(
       new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
     );
     fireEvent.click(screen.getByRole('button', { name: '刷新工作台' }));
@@ -84,7 +174,12 @@ describe('workbench presentation and scope isolation', () => {
   it('renders an actual empty group without manufacturing a successful task list', async () => {
     const data = fixtureWorkbench();
     data.groups.today = { count: 0, items: [] };
-    vi.mocked(api.getWorkbench).mockResolvedValue(data);
+    vi.mocked(api.getWorkbenchOverview).mockResolvedValue({
+      today: data.today,
+      timezone: data.timezone,
+      allTasksTotal: data.allTasksTotal,
+      groups: data.groups,
+    });
     harness();
     await screen.findByText('今天暂无任务');
     expect(screen.getByRole('tab', { name: /今天.*0/ })).toBeInTheDocument();
@@ -92,23 +187,23 @@ describe('workbench presentation and scope isolation', () => {
     expect(api.getMyTasks).not.toHaveBeenCalled();
   });
   it('keeps delayed responses from a previous tenant out of the new page', async () => {
-    let resolveOld: (value: Workbench) => void = () => {
+    let resolveOld: (value: WorkbenchOverview) => void = () => {
       throw new Error('Uninitialized deferred');
     };
-    vi.mocked(api.getWorkbench)
+    vi.mocked(api.getWorkbenchOverview)
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             resolveOld = resolve;
           }),
       )
-      .mockResolvedValueOnce(fixtureWorkbench('新组织任务'));
+      .mockResolvedValueOnce(fixtureWorkbenchOverview('新组织任务'));
     const view = harness();
-    await waitFor(() => expect(api.getWorkbench).toHaveBeenCalledOnce());
+    await waitFor(() => expect(api.getWorkbenchOverview).toHaveBeenCalledOnce());
     view.switchTenant(tenantB);
     await screen.findByText('新组织任务');
     await act(async () => {
-      resolveOld(fixtureWorkbench('旧组织秘密'));
+      resolveOld(fixtureWorkbenchOverview('旧组织秘密'));
       await Promise.resolve();
     });
     expect(screen.queryByText('旧组织秘密')).not.toBeInTheDocument();

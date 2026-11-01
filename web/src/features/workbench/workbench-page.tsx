@@ -14,8 +14,21 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { myTasksQuery, workbenchQuery } from './queries';
-import type { DetailTarget, Workbench } from './schemas';
+import {
+  myTasksQuery,
+  workbenchDefectsQuery,
+  workbenchOverviewQuery,
+  workbenchRecentRequirementsQuery,
+  workbenchRecentTasksQuery,
+  workbenchRequirementsQuery,
+} from './queries';
+import type {
+  DetailTarget,
+  WorkbenchRecent as WorkbenchRecentData,
+  WorkbenchRecentRequirements,
+  WorkbenchRecentTasks,
+  WorkbenchOverview as WorkbenchOverviewData,
+} from './schemas';
 import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from './workbench-feedback';
 import { calendarLabel, TaskItems } from './workbench-items';
 import { WorkItemSheet } from './work-item-sheet';
@@ -37,6 +50,21 @@ const groups = [
   { key: 'noDueDate', label: '无截止' },
 ] as const;
 type GroupKey = (typeof groups)[number]['key'] | 'all';
+function mergeRecent(
+  tasks: WorkbenchRecentTasks | undefined,
+  requirements: WorkbenchRecentRequirements | undefined,
+): WorkbenchRecentData | undefined {
+  if (!tasks && !requirements) return undefined;
+  return {
+    timezone: tasks?.timezone ?? requirements?.timezone ?? 'Asia/Shanghai',
+    recent: [...(tasks?.recent ?? []), ...(requirements?.recent ?? [])]
+      .sort((left, right) => {
+        const byUpdatedAt = right.updatedAt.localeCompare(left.updatedAt);
+        return byUpdatedAt || right.id.localeCompare(left.id);
+      })
+      .slice(0, 10),
+  };
+}
 function selectedGroup(value: string | null): GroupKey {
   return value === 'all' ||
     value === 'overdue' ||
@@ -156,7 +184,7 @@ function WorkbenchSummary({
   tenantId,
   onOpen,
 }: {
-  data: Workbench;
+  data: WorkbenchOverviewData;
   tenantId: string;
   onOpen: (target: DetailTarget) => void;
 }) {
@@ -261,7 +289,7 @@ function TaskGroup({
   today,
   onOpen,
 }: {
-  data: Workbench['groups']['today'];
+  data: WorkbenchOverviewData['groups']['today'];
   label: string;
   today: string;
   onOpen: (target: DetailTarget) => void;
@@ -276,9 +304,29 @@ function TaskGroup({
   );
 }
 function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
-  const summary = useQuery(workbenchQuery(tenantId));
+  const overview = useQuery(workbenchOverviewQuery(tenantId));
+  const requirements = useQuery(workbenchRequirementsQuery(tenantId));
+  const defects = useQuery(workbenchDefectsQuery(tenantId));
+  const recentTasks = useQuery(workbenchRecentTasksQuery(tenantId));
+  const recentRequirements = useQuery(workbenchRecentRequirementsQuery(tenantId));
   const [target, setTarget] = useState<DetailTarget | null>(null);
-  const data = summary.isError ? undefined : summary.data;
+  const data = overview.isError ? undefined : overview.data;
+  const recentData = mergeRecent(recentTasks.data, recentRequirements.data);
+  const refreshing =
+    overview.isFetching ||
+    requirements.isFetching ||
+    defects.isFetching ||
+    recentTasks.isFetching ||
+    recentRequirements.isFetching;
+  async function refreshAll(): Promise<void> {
+    await Promise.all([
+      overview.refetch(),
+      requirements.refetch(),
+      defects.refetch(),
+      recentTasks.refetch(),
+      recentRequirements.refetch(),
+    ]);
+  }
   return (
     <div className="flex min-w-0 w-full flex-col gap-7">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -292,42 +340,72 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
           type="button"
           variant="outline"
           size="sm"
-          disabled={summary.isFetching}
-          onClick={() => void summary.refetch()}
+          disabled={refreshing}
+          onClick={() => void refreshAll()}
         >
           <RefreshCw data-icon="inline-start" />
           刷新工作台
         </Button>
       </header>
-      {summary.isPending ? (
+      {overview.isPending ? (
         <WorkbenchLoading />
-      ) : summary.isError ? (
-        <WorkbenchError error={summary.error} onRetry={() => void summary.refetch()} />
+      ) : overview.isError ? (
+        <WorkbenchError error={overview.error} onRetry={() => void overview.refetch()} />
+      ) : data ? (
+        <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
+              <CalendarDays className="size-4 text-muted-foreground" />
+              <time dateTime={data.today}>{calendarLabel(data.today)}</time>
+            </span>
+            <span>{data.timezone}</span>
+          </div>
+          <WorkbenchOverview data={data} requirementsTotal={requirements.data?.total ?? null} />
+          <WorkbenchSummary data={data} tenantId={tenantId} onOpen={setTarget} />
+        </>
+      ) : null}
+      {requirements.isPending ? (
+        <WorkbenchLoading compact />
+      ) : requirements.isError ? (
+        <WorkbenchError error={requirements.error} onRetry={() => void requirements.refetch()} />
       ) : (
-        data && (
-          <>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-                <CalendarDays className="size-4 text-muted-foreground" />
-                <time dateTime={data.today}>{calendarLabel(data.today)}</time>
-              </span>
-              <span>{data.timezone}</span>
-            </div>
-            <WorkbenchOverview data={data} />
-            <WorkbenchSummary data={data} tenantId={tenantId} onOpen={setTarget} />
-            <WorkbenchRequirements data={data} onOpen={setTarget} />
-            <WorkbenchDefects data={data} tenantId={tenantId} />
-            <WorkbenchRecent data={data} onOpen={setTarget} />
-            {target && (
-              <WorkItemSheet
-                tenantId={tenantId}
-                target={target}
-                timezone={data.timezone}
-                onClose={() => setTarget(null)}
-              />
-            )}
-          </>
-        )
+        <WorkbenchRequirements data={requirements.data} onOpen={setTarget} />
+      )}
+      {defects.isPending ? (
+        <WorkbenchLoading compact />
+      ) : defects.isError ? (
+        <WorkbenchError error={defects.error} onRetry={() => void defects.refetch()} />
+      ) : (
+        <WorkbenchDefects data={defects.data} tenantId={tenantId} />
+      )}
+      {recentTasks.isPending && recentRequirements.isPending ? (
+        <WorkbenchLoading compact />
+      ) : recentTasks.isError && recentRequirements.isError ? (
+        <WorkbenchError
+          error={recentTasks.error}
+          onRetry={() => void Promise.all([recentTasks.refetch(), recentRequirements.refetch()])}
+        />
+      ) : recentData ? (
+        <>
+          <WorkbenchRecent data={recentData} onOpen={setTarget} />
+          {recentTasks.isError && (
+            <WorkbenchError error={recentTasks.error} onRetry={() => void recentTasks.refetch()} />
+          )}
+          {recentRequirements.isError && (
+            <WorkbenchError
+              error={recentRequirements.error}
+              onRetry={() => void recentRequirements.refetch()}
+            />
+          )}
+        </>
+      ) : null}
+      {target && (
+        <WorkItemSheet
+          tenantId={tenantId}
+          target={target}
+          timezone={data?.timezone ?? recentData?.timezone ?? 'Asia/Shanghai'}
+          onClose={() => setTarget(null)}
+        />
       )}
     </div>
   );

@@ -9,7 +9,7 @@ import { lazy, Suspense, useMemo, useRef } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Columns3, List, Search, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, Columns3, GitBranch, List, Search, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -36,9 +36,9 @@ import type { TaskFilters } from './api';
 import type { TaskSummary } from './schemas';
 
 const TaskBoard = lazy(() => import('./task-board').then((mod) => ({ default: mod.TaskBoard })));
-const ROW_HEIGHT = 52;
+const ROW_HEIGHT = 68;
 const columns =
-  'grid grid-cols-[92px_minmax(0,1fr)_84px_64px_108px_150px_112px] items-center gap-3';
+  'grid grid-cols-[112px_minmax(260px,1fr)_96px_72px_128px_160px_112px] items-center gap-4';
 const taskStatuses = ['todo', 'in_progress', 'blocked', 'done', 'cancelled'] as const;
 const priorities = ['P0', 'P1', 'P2', 'P3'] as const;
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
@@ -72,24 +72,44 @@ function TaskRow({
       onClick={onSelect}
       className={cn(
         columns,
-        'h-full w-full rounded-lg px-3 text-left text-sm transition-colors hover:bg-accent/60',
+        'group h-full w-full border-b border-border/70 bg-card px-4 text-left text-sm transition-colors hover:bg-muted/45 focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
       )}
       aria-label={`打开任务 ${task.title}`}
     >
-      <span className="font-mono text-xs text-muted-foreground">{task.code}</span>
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate font-medium">{task.title}</span>
-        <LabelBadges labels={(task.labels ?? []).slice(0, 1)} />
+      <span className="font-mono text-[11px] leading-4 text-muted-foreground">{task.code}</span>
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="truncate font-medium text-foreground">{task.title}</span>
+          <span className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
+            {task.parentTaskId && (
+              <span className="inline-flex items-center gap-1">
+                <GitBranch className="size-3" aria-hidden="true" />
+                子任务
+              </span>
+            )}
+            <LabelBadges labels={(task.labels ?? []).slice(0, 2)} />
+          </span>
+        </span>
+        <ArrowUpRight
+          className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+          aria-hidden="true"
+        />
       </span>
       <StatusBadge status={task.status} />
       <PriorityBadge priority={task.priority} compact />
-      <span className="truncate text-xs text-muted-foreground">
+      <span
+        className="truncate text-xs text-muted-foreground"
+        title={task.assignee?.displayName ?? '未分配'}
+      >
         {task.assignee?.displayName ?? '未分配'}
       </span>
-      <span className="truncate text-xs text-muted-foreground">
+      <span
+        className="truncate text-xs text-muted-foreground"
+        title={task.iterationId ? (iterationNames.get(task.iterationId) ?? '迭代') : '未排入迭代'}
+      >
         {task.iterationId ? (iterationNames.get(task.iterationId) ?? '迭代') : '未排入迭代'}
       </span>
-      <span className="text-right text-xs text-muted-foreground tabular-nums">
+      <span className="text-right text-xs tabular-nums text-muted-foreground">
         {task.dueDate ?? '—'}
       </span>
     </button>
@@ -185,15 +205,12 @@ export function TaskListPage() {
     <Tabs
       value={view}
       onValueChange={(value) => update({ view: value === 'board' ? 'board' : null })}
-      className="flex min-w-0 w-full flex-col gap-6"
+      className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6"
     >
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">任务</h1>
-          <p className="text-sm text-muted-foreground">
-            任务可在待办直接开始；进入阻塞需填写原因，重开终态任务前先确认需求状态。
-          </p>
-        </div>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
+        <p className="mr-auto text-sm text-muted-foreground">
+          任务可在待办直接开始；进入阻塞需填写原因，重开终态任务前先确认需求状态。
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           <TabsList aria-label="任务视图">
             <TabsTrigger value="list">
@@ -242,7 +259,7 @@ export function TaskListPage() {
           </Button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
         <LabelFilter
           tenantId={tenantId}
           projectId={projectId}
@@ -350,7 +367,7 @@ export function TaskListPage() {
           </Button>
         </form>
       </div>
-      <TabsContent value="board">
+      <TabsContent value="board" className="flex min-h-0 flex-1 flex-col">
         <Suspense fallback={<ListSkeleton />}>
           <TaskBoard
             key={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
@@ -374,64 +391,73 @@ export function TaskListPage() {
           />
         </Suspense>
       </TabsContent>
-      <TabsContent value="list">
+      <TabsContent value="list" className="flex min-h-0 flex-1 flex-col">
         {loading ? (
           <ListSkeleton />
         ) : loadError ? (
           <ProjectError error={loadError} onRetry={() => void query.refetch()} />
         ) : rows.length ? (
-          <div className="flex min-w-0 flex-col gap-3">
-            <div className={cn(columns, 'rounded-lg px-3 pb-2 text-xs text-muted-foreground')}>
-              <span>编码</span>
-              <span>标题</span>
-              <span>状态</span>
-              <span>优先级</span>
-              <span>负责人</span>
-              <span>所属迭代</span>
-              <span className="text-right">截止日期</span>
-            </div>
-            <div
-              ref={scrollRef}
-              onScroll={onScroll}
-              className="max-h-[560px] min-w-0 overflow-y-auto rounded-xl ring-1 ring-border"
-            >
-              <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-                {virtualizer.getVirtualItems().map((virtualRow) => {
-                  const task = rows[virtualRow.index];
-                  if (!task) return null;
-                  return (
-                    <div
-                      key={task.id}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        height: virtualRow.size,
-                        transform: `translateY(${virtualRow.start}px)`,
-                      }}
-                    >
-                      <TaskRow
-                        task={task}
-                        iterationNames={iterationNames}
-                        onSelect={() =>
-                          void navigate(
-                            withDetailReturn(
-                              paths.task(tenantId, projectId, task.id),
-                              location.pathname + location.search,
-                            ),
-                          )
-                        }
-                      />
-                    </div>
-                  );
-                })}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+            <div className="flex min-h-0 min-w-0 flex-1 overflow-x-auto rounded-xl border bg-card shadow-sm shadow-black/[0.03]">
+              <div className="flex min-w-[980px] flex-1 flex-col">
+                <div
+                  className={cn(
+                    columns,
+                    'sticky top-0 z-10 h-10 border-b bg-muted/55 px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground',
+                  )}
+                >
+                  <span>编码</span>
+                  <span>任务</span>
+                  <span>状态</span>
+                  <span>优先级</span>
+                  <span>负责人</span>
+                  <span>所属迭代</span>
+                  <span className="text-right">截止日期</span>
+                </div>
+                <div
+                  ref={scrollRef}
+                  onScroll={onScroll}
+                  className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+                >
+                  <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+                    {virtualizer.getVirtualItems().map((virtualRow) => {
+                      const task = rows[virtualRow.index];
+                      if (!task) return null;
+                      return (
+                        <div
+                          key={task.id}
+                          style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '100%',
+                            height: virtualRow.size,
+                            transform: `translateY(${virtualRow.start}px)`,
+                          }}
+                        >
+                          <TaskRow
+                            task={task}
+                            iterationNames={iterationNames}
+                            onSelect={() =>
+                              void navigate(
+                                withDetailReturn(
+                                  paths.task(tenantId, projectId, task.id),
+                                  location.pathname + location.search,
+                                ),
+                              )
+                            }
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {query.isFetchingNextPage && (
+                    <p className="border-t py-3 text-center text-xs text-muted-foreground">
+                      正在加载更多任务…
+                    </p>
+                  )}
+                </div>
               </div>
-              {query.isFetchingNextPage && (
-                <p className="border-t py-3 text-center text-xs text-muted-foreground">
-                  正在加载更多任务…
-                </p>
-              )}
             </div>
             <p className="text-xs text-muted-foreground" aria-live="polite">
               共 {query.data?.pages[0]?.total ?? rows.length} 条任务 · 已加载 {rows.length} 条

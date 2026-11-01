@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { markdownSchema } from '../../work-items/work-item.dto.js';
 
 export const runChannel = z.enum(['human', 'ai']);
+export const deferredItemStatus = z.enum(['blocked', 'skipped']);
 export const runStatus = z.enum([
   'pending',
   'running',
@@ -149,7 +150,7 @@ export const itemResultHuman = z.discriminatedUnion('status', [
     evidence: evidenceSchema.optional(),
   }),
   z.strictObject({
-    status: z.enum(['blocked', 'skipped']),
+    status: deferredItemStatus,
     version: z.number().int().nonnegative(),
     observedMd: markdownSchema,
     evidence: evidenceSchema.optional(),
@@ -171,7 +172,7 @@ export const itemResultAi = z.discriminatedUnion('status', [
     evidence: evidenceSchema.optional(),
   }),
   z.strictObject({
-    status: z.enum(['blocked', 'skipped']),
+    status: deferredItemStatus,
     version: z.number().int().nonnegative(),
     observedMd: markdownSchema,
     evidence: evidenceSchema.optional(),
@@ -184,7 +185,7 @@ export const runFinishAi = z.strictObject({
   remaining: z.array(
     z.strictObject({
       caseId: z.uuid(),
-      status: z.enum(['blocked', 'skipped']),
+      status: deferredItemStatus,
       observedMd: markdownSchema,
     }),
   ),
@@ -221,7 +222,7 @@ export const clarificationResponse = z.strictObject({
   questionMd: z.string(),
   observationMd: z.string().nullable(),
   expectedMd: z.string().nullable(),
-  sourceChannel: z.enum(['human', 'ai']),
+  sourceChannel: runChannel,
   actorId: z.uuid(),
   state: z.enum(['open', 'resolved']),
   version: z.number().int().nonnegative(),

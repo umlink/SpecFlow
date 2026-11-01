@@ -18,6 +18,11 @@ import {
   emptyResultSchema,
 } from './dto/projects.dto.js';
 import type { ProjectCreate, ProjectPatch } from './dto/projects.dto.js';
+import {
+  requirementTerminalStatusValues,
+  taskTerminalStatusValues,
+} from '../work-items/work-item-status.js';
+import { aiRequestStatusValues } from '../ai/ai-request-status.js';
 
 @Injectable()
 export class ProjectsService {
@@ -323,11 +328,15 @@ export class ProjectsService {
         projectId,
         ...(userId ? { userId } : {}),
         OR: [
-          { status: 'processing' },
-          { status: 'success', feature: 'breakdown', confirmedAt: null },
+          { status: aiRequestStatusValues.processing },
+          { status: aiRequestStatusValues.success, feature: 'breakdown', confirmedAt: null },
         ],
       },
-      data: { status: 'invalid', errorCode: 'SCOPE_INVALIDATED', finishedAt: new Date() },
+      data: {
+        status: aiRequestStatusValues.invalid,
+        errorCode: 'SCOPE_INVALIDATED',
+        finishedAt: new Date(),
+      },
     });
   }
 
@@ -583,13 +592,13 @@ export class ProjectsService {
               tenantId,
               projectId,
               assigneeId: userId,
-              status: { notIn: ['done', 'cancelled'] },
+              status: { notIn: [...requirementTerminalStatusValues] },
             };
             const taskWhere = {
               tenantId,
               projectId,
               assigneeId: userId,
-              status: { notIn: ['done', 'cancelled'] },
+              status: { notIn: [...taskTerminalStatusValues] },
             };
             if (
               !confirm &&
@@ -604,9 +613,9 @@ export class ProjectsService {
             // Updates take locks in the fixed requirement -> task -> attachment
             // order, with no per-object SQL or unbounded ID parameter arrays.
             const unassignedRequirements =
-              await tx.$executeRaw`UPDATE requirements SET assignee_id=NULL,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND assignee_id=${userId} AND status NOT IN ('done','cancelled') ORDER BY id`;
+              await tx.$executeRaw`UPDATE requirements SET assignee_id=NULL,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND assignee_id=${userId} AND status NOT IN (${Prisma.join(requirementTerminalStatusValues)}) ORDER BY id`;
             const unassignedTasks =
-              await tx.$executeRaw`UPDATE tasks SET assignee_id=NULL,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND assignee_id=${userId} AND status NOT IN ('done','cancelled') ORDER BY id`;
+              await tx.$executeRaw`UPDATE tasks SET assignee_id=NULL,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND assignee_id=${userId} AND status NOT IN (${Prisma.join(taskTerminalStatusValues)}) ORDER BY id`;
             await tx.projectMembers.update({
               where: { id: membership.id },
               data: { status: 'removed', removedAt: new Date() },

@@ -3,6 +3,7 @@ import { commonErrorCodes } from '../../../common/errors/error-codes.js';
 import { BusinessError } from '../../../common/errors/business-error.js';
 import { prioritySchema, markdownSchema, pageQuery } from '../../work-items/work-item.dto.js';
 import { newId } from '../../../common/utils/id.js';
+import { runChannel } from './testing-runs.dto.js';
 
 // Stable per-step identifier: server-issued on create, client-preserved on edit.
 export const stepIdSchema = z
@@ -43,6 +44,7 @@ export function normalizeTestCaseSteps(steps: TestCaseStepInput[]) {
 
 export const testMethod = z.enum(['api', 'browser', 'script', 'manual']);
 export const testCaseState = z.enum(['active', 'retired']);
+const basisSourceKind = z.enum(['requirement', 'document']);
 
 /** Source reference into the confirmed basis: basis-point ids or selected document ids. */
 export const caseSourceRefs = z
@@ -144,7 +146,7 @@ export const testCaseList = z.strictObject({
 export const basisPoint = z.strictObject({
   pointId: z.string().min(1).max(64),
   kind: z.enum(['acceptance', 'scenario', 'constraint']),
-  source: z.enum(['requirement', 'document']),
+  source: basisSourceKind,
   documentId: z.string().max(128).nullish(),
   quote: z.string().max(2000),
   location: z.string().max(200).nullish(),
@@ -159,7 +161,7 @@ export const coverageIssue = z.strictObject({
 export const basisSources = z
   .array(
     z.strictObject({
-      kind: z.enum(['requirement', 'document']),
+      kind: basisSourceKind,
       documentId: z.string().max(128).nullish(),
       contentRevision: z.number().int().nonnegative().nullish(),
     }),
@@ -171,13 +173,13 @@ export const testBasisResponse = z.strictObject({
   id: z.uuid().nullable(),
   seq: z.number().int().nonnegative().nullable(),
   basisHash: z.string().length(64).nullable(),
-  origin: z.enum(['human', 'ai']).nullable(),
+  origin: runChannel.nullable(),
   createdAt: z.iso.datetime().nullable(),
   sourceRevisions: z.strictObject({
     testingSourceRevision: z.number().int().nonnegative(),
     sources: z.array(
       z.strictObject({
-        kind: z.enum(['requirement', 'document']),
+        kind: basisSourceKind,
         documentId: z.string().max(128).nullish(),
         contentRevision: z.number().int().nonnegative().nullish(),
       }),

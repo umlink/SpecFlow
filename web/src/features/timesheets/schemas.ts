@@ -35,23 +35,20 @@ export const entriesSchema = z.object({
 }) satisfies z.ZodType<
   operations['listTimeEntries']['responses'][200]['content']['application/json']['data']
 >;
+const myTimeRowSchema = z.object({
+  projectId: z.uuid(),
+  projectName: z.string(),
+  projectArchived: z.boolean(),
+  taskId: z.uuid().nullable(),
+  taskTitle: z.string().nullable(),
+  taskCode: z.string().nullable(),
+  hoursByDate: z.record(z.string(), hoursSchema),
+  totalHours: hoursSchema,
+});
 export const myTimeSchema = z.object({
   dateRange: dateRangeSchema,
   timezone: z.string(),
-  rows: z
-    .array(
-      z.object({
-        projectId: z.uuid(),
-        projectName: z.string(),
-        projectArchived: z.boolean(),
-        taskId: z.uuid().nullable(),
-        taskTitle: z.string().nullable(),
-        taskCode: z.string().nullable(),
-        hoursByDate: z.record(z.string(), hoursSchema),
-        totalHours: hoursSchema,
-      }),
-    )
-    .max(100),
+  rows: z.array(myTimeRowSchema).max(100),
   totalRows: count,
   offset: count,
   limit: count,
@@ -59,6 +56,23 @@ export const myTimeSchema = z.object({
   totalHours: hoursSchema,
 }) satisfies z.ZodType<
   operations['getMyTime']['responses'][200]['content']['application/json']['data']
+>;
+export const myTimeSummarySchema = z.object({
+  dateRange: dateRangeSchema,
+  timezone: z.string(),
+  dailyTotals: z.record(z.string(), hoursSchema),
+  totalHours: hoursSchema,
+}) satisfies z.ZodType<
+  operations['getMyTimeSummary']['responses'][200]['content']['application/json']['data']
+>;
+export const myTimeRowsSchema = z.object({
+  dateRange: dateRangeSchema,
+  rows: z.array(myTimeRowSchema).max(100),
+  totalRows: count,
+  offset: count,
+  limit: count,
+}) satisfies z.ZodType<
+  operations['getMyTimeRows']['responses'][200]['content']['application/json']['data']
 >;
 const cumulative = z.object({
   taskCount: count,
@@ -105,3 +119,5 @@ export type TimeEntry = z.infer<typeof entrySchema>;
 export type DateRange = z.infer<typeof dateRangeSchema>;
 export type TimeSummary = z.infer<typeof timeSummarySchema>;
 export type MyTime = z.infer<typeof myTimeSchema>;
+export type MyTimeSummary = z.infer<typeof myTimeSummarySchema>;
+export type MyTimeRows = z.infer<typeof myTimeRowsSchema>;

@@ -16,6 +16,7 @@ import { AiService } from './ai.service.js';
 import { modelMarkdown } from './ai-input.js';
 import { riskAdviceOutput } from './dto/risk-advice.dto.js';
 import type { riskAdviceBody } from './dto/risk-advice.dto.js';
+import { taskExecutionStatusValues } from '../work-items/work-item-status.js';
 
 @Injectable()
 export class AiRiskAdviceService {
@@ -108,7 +109,7 @@ export class AiRiskAdviceService {
             where: {
               tenantId,
               projectId,
-              status: { in: ['todo', 'in_progress', 'blocked'] },
+              status: { in: [...taskExecutionStatusValues] },
               ...(risk.item.subject.type === 'user' ? { assigneeId: subjectId } : {}),
             },
             select: {

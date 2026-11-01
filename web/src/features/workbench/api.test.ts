@@ -2,7 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitFor } from '@testing-library/react';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
-import { getMyTasks, getWorkbench, getWorkItemDetail } from './api';
+import {
+  getMyTasks,
+  getWorkbench,
+  getWorkbenchDefects,
+  getWorkbenchOverview,
+  getWorkbenchRecent,
+  getWorkbenchRecentRequirements,
+  getWorkbenchRecentTasks,
+  getWorkbenchRequirements,
+  getWorkItemDetail,
+} from './api';
 import { fixtureTask, fixtureWorkbench, project, tenantA } from './workbench-fixtures.test-support';
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -40,6 +50,54 @@ describe('workbench HTTP boundary', () => {
     await expect(getWorkbench(tenantA, new AbortController().signal)).rejects.toMatchObject({
       code: 'INVALID_RESPONSE',
     });
+  });
+  it('uses independent paths for the workbench modules', async () => {
+    const fixture = fixtureWorkbench();
+    fetchMock
+      .mockResolvedValueOnce(
+        json({
+          today: fixture.today,
+          timezone: fixture.timezone,
+          allTasksTotal: fixture.allTasksTotal,
+          groups: fixture.groups,
+        }),
+      )
+      .mockResolvedValueOnce(json(fixture.requirements))
+      .mockResolvedValueOnce(json(fixture.defects))
+      .mockResolvedValueOnce(json({ timezone: fixture.timezone, recent: fixture.recent }));
+    await Promise.all([
+      getWorkbenchOverview(tenantA, new AbortController().signal),
+      getWorkbenchRequirements(tenantA, new AbortController().signal),
+      getWorkbenchDefects(tenantA, new AbortController().signal),
+      getWorkbenchRecent(tenantA, new AbortController().signal),
+    ]);
+    expect(
+      fetchMock.mock.calls
+        .map(([request]) => (request as Request).url)
+        .map((url) => new URL(url).pathname),
+    ).toEqual([
+      `/api/tenants/${tenantA}/workbench/overview`,
+      `/api/tenants/${tenantA}/workbench/requirements`,
+      `/api/tenants/${tenantA}/workbench/defects`,
+      `/api/tenants/${tenantA}/workbench/recent`,
+    ]);
+  });
+  it('uses independent recent task and requirement paths', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ timezone: 'Asia/Shanghai', recent: [] }))
+      .mockResolvedValueOnce(json({ timezone: 'Asia/Shanghai', recent: [] }));
+    await Promise.all([
+      getWorkbenchRecentTasks(tenantA, new AbortController().signal),
+      getWorkbenchRecentRequirements(tenantA, new AbortController().signal),
+    ]);
+    expect(
+      fetchMock.mock.calls
+        .map(([request]) => (request as Request).url)
+        .map((url) => new URL(url).pathname),
+    ).toEqual([
+      `/api/tenants/${tenantA}/workbench/recent/tasks`,
+      `/api/tenants/${tenantA}/workbench/recent/requirements`,
+    ]);
   });
   it('preserves HTTP and network failures without converting them to empty work', async () => {
     fetchMock.mockResolvedValueOnce(

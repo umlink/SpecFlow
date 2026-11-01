@@ -22,6 +22,7 @@ import {
 } from './templates.js';
 import type { AiFeature } from './templates.js';
 import { providerResponseSchema } from './dto/ai.dto.js';
+import { aiRequestStatusValues } from './ai-request-status.js';
 import type {
   settingsPatchSchema,
   providerCreateSchema,
@@ -92,9 +93,16 @@ export class AiSettingsService {
       where: {
         tenantId,
         ...filters,
-        OR: [{ status: 'processing' }, { status: 'success', confirmedAt: null }],
+        OR: [
+          { status: aiRequestStatusValues.processing },
+          { status: aiRequestStatusValues.success, confirmedAt: null },
+        ],
       },
-      data: { status: 'invalid', errorCode: 'AI_REQUEST_INVALIDATED', finishedAt: new Date() },
+      data: {
+        status: aiRequestStatusValues.invalid,
+        errorCode: 'AI_REQUEST_INVALIDATED',
+        finishedAt: new Date(),
+      },
     });
   }
   async getSettings(actor: Actor, tenantId: string) {

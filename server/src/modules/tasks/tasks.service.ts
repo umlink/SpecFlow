@@ -19,6 +19,7 @@ import { AttachmentsService } from '../attachments/attachments.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { Actor } from '../identity/actor.js';
 import { qualifiedAssignee, openIteration, scopeEvent } from '../work-items/work-item-policy.js';
+import { taskTerminalStatusValues } from '../work-items/work-item-status.js';
 import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 import * as dto from './dto/tasks.dto.js';
 const summarySelect = {
@@ -333,7 +334,7 @@ export class TasksService {
           commonErrorCodes.FIELD_VALIDATION,
           'Only one child level is supported.',
         );
-      if (['done', 'cancelled'].includes(parent.status))
+      if (taskTerminalStatusValues.some((status) => status === parent.status))
         throw new BusinessError(
           409,
           commonErrorCodes.STATE_CONFLICT,
@@ -501,7 +502,7 @@ export class TasksService {
       let iterationId = body.iterationId === undefined ? old.iterationId : body.iterationId;
       const changedRequirement = requirementId !== old.requirementId;
       if (
-        ['done', 'cancelled'].includes(old.status) &&
+        taskTerminalStatusValues.some((status) => status === old.status) &&
         (changedRequirement || iterationId !== old.iterationId)
       )
         throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);

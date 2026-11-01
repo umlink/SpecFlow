@@ -132,10 +132,9 @@ export function IterationListPage() {
       void query.fetchNextPage();
   }
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">迭代</h1>
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
+        <div className="mr-auto min-w-0">
           <p className="text-sm text-muted-foreground">
             同一项目同时最多一个进行中迭代；完成迭代会移出未完成需求与执行态任务并保留关闭快照。
           </p>
@@ -150,7 +149,7 @@ export function IterationListPage() {
           }
         />
       </header>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
         <Select
           value={status || 'all'}
           onValueChange={(value) => update({ status: value === 'all' ? null : value })}
@@ -198,8 +197,13 @@ export function IterationListPage() {
       ) : query.isError ? (
         <ProjectError error={query.error} onRetry={() => void query.refetch()} />
       ) : rows.length ? (
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className={cn(columns, 'rounded-lg px-3 pb-2 text-xs text-muted-foreground')}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+          <div
+            className={cn(
+              columns,
+              'shrink-0 px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground',
+            )}
+          >
             <span>编码</span>
             <span>名称</span>
             <span>状态</span>
@@ -211,7 +215,7 @@ export function IterationListPage() {
           <div
             ref={scrollRef}
             onScroll={onScroll}
-            className="max-h-[560px] min-w-0 overflow-y-auto rounded-xl ring-1 ring-border"
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-xl border bg-card shadow-sm shadow-black/[0.03]"
           >
             <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
               {virtualizer.getVirtualItems().map((virtualRow) => {
@@ -265,7 +269,7 @@ export function IterationListPage() {
           }
         />
       )}
-      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+      <Suspense fallback={<Skeleton className="h-64 w-full shrink-0" />}>
         <VelocityChart tenantId={tenantId} projectId={projectId} />
       </Suspense>
     </div>

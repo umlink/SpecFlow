@@ -5,11 +5,17 @@ import { z } from 'zod';
 import { calendarDate, todayIn } from '../../common/utils/calendar.js';
 import { requestHash } from '../../common/utils/idempotency.js';
 import { BusinessError } from '../../common/errors/business-error.js';
+import {
+  requirementStatus,
+  requirementUnfinishedStatusValues,
+  taskExecutionStatusValues,
+  taskStatus,
+} from '../work-items/work-item-status.js';
 type Tx = Prisma.TransactionClient;
 const taskRow = z.object({
   id: z.string(),
   title: z.string(),
-  status: z.string(),
+  status: taskStatus,
   version: z.union([z.number(), z.bigint()]).transform(Number),
   estimate: z
     .union([z.instanceof(Prisma.Decimal), z.string().regex(/^\d+(?:\.\d+)?$/)])
@@ -22,7 +28,7 @@ const taskRow = z.object({
 const reqRow = z.object({
   id: z.string(),
   title: z.string(),
-  status: z.string(),
+  status: requirementStatus,
   version: z.union([z.number(), z.bigint()]).transform(Number),
 });
 export async function iterationContext(
@@ -96,14 +102,15 @@ export async function iterationContext(
     taskCount: tasks.length,
     completedCount: tasks.filter((row) => row.status === 'done').length,
     cancelledCount: tasks.filter((row) => row.status === 'cancelled').length,
-    remainingCount: tasks.filter((row) => ['todo', 'in_progress', 'blocked'].includes(row.status))
-      .length,
+    remainingCount: tasks.filter((row) =>
+      taskExecutionStatusValues.some((status) => status === row.status),
+    ).length,
     unestimatedCount: tasks.filter((row) => row.status !== 'cancelled' && !row.estimate).length,
     requirementCount: requirements.length,
     completedRequirementCount: requirements.filter((row) => row.status === 'done').length,
     cancelledRequirementCount: requirements.filter((row) => row.status === 'cancelled').length,
     remainingRequirementCount: requirements.filter((row) =>
-      ['draft', 'confirmed', 'in_progress'].includes(row.status),
+      requirementUnfinishedStatusValues.some((status) => status === row.status),
     ).length,
   };
   const denominator = counts.requirementCount - counts.cancelledRequirementCount;
@@ -203,7 +210,7 @@ export async function iterationBurndown(
    SELECT UUID_TO_BIN(e.task_id,0) AS task_id,UUID_TO_BIN(e.id,0) AS id,e.created_at AS at,e.effective_date AS effective_date,(e.event_type IN ('added','reopened')) AS scope_value,CAST(NULL AS SIGNED) AS state_value
    FROM iteration_scope_events e WHERE e.tenant_id=${tenantId} AND e.iteration_id=${iteration.id} AND e.object_type='task' AND e.created_at<=${statsAsOf}
    UNION ALL
-   SELECT UUID_TO_BIN(h.task_id,0) AS task_id,UUID_TO_BIN(h.id,0) AS id,h.created_at AS at,JSON_UNQUOTE(JSON_EXTRACT(h.metadata,'$.effectiveDate')) AS effective_date,CAST(NULL AS SIGNED) AS scope_value,(h.to_status IN ('todo','in_progress','blocked')) AS state_value
+   SELECT UUID_TO_BIN(h.task_id,0) AS task_id,UUID_TO_BIN(h.id,0) AS id,h.created_at AS at,JSON_UNQUOTE(JSON_EXTRACT(h.metadata,'$.effectiveDate')) AS effective_date,CAST(NULL AS SIGNED) AS scope_value,(h.to_status IN (${Prisma.join(taskExecutionStatusValues)}) ) AS state_value
    FROM task_status_history h INNER JOIN (${members}) m ON m.task_id=h.task_id WHERE h.tenant_id=${tenantId} AND h.project_id=${projectId} AND h.created_at<=${statsAsOf}`;
   const rows = z
     .array(z.object({ day: z.string().nullable(), delta: numberValue, initial: numberValue }))

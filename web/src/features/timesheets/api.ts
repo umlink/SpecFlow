@@ -4,6 +4,8 @@ import {
   entriesSchema,
   entrySchema,
   myTimeSchema,
+  myTimeRowsSchema,
+  myTimeSummarySchema,
   timePolicySchema,
   timeSummarySchema,
 } from './schemas';
@@ -48,6 +50,30 @@ export function getMyTime(
         signal,
       }),
     myTimeSchema,
+  );
+}
+export function getMyTimeSummary(tenantId: string, query: DateRange, signal: AbortSignal) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/my-time/summary', {
+        params: { path: { tenantId }, query },
+        signal,
+      }),
+    myTimeSummarySchema,
+  );
+}
+export function getMyTimeRows(
+  tenantId: string,
+  query: DateRange & { offset: number; limit: number },
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/my-time/rows', {
+        params: { path: { tenantId }, query },
+        signal,
+      }),
+    myTimeRowsSchema,
   );
 }
 export function listTimeEntries(

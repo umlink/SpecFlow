@@ -28,7 +28,7 @@ export class DeveloperTokensController {
   }
   @Post()
   @Header('Cache-Control', 'private, no-store')
-  @ApiEndpoint({ operationId: 'createDeveloperToken', status: 201, response: dto.createdToken })
+  @ApiEndpoint({ operationId: 'createDeveloperToken', status: 200, response: dto.createdToken })
   create(
     @CurrentActor() actor: Actor,
     @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,

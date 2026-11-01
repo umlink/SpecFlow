@@ -308,6 +308,22 @@ export class AttachmentsService implements OnModuleInit {
       });
       intentId = id;
       await this.storage.upload(storageKey, path, mime, signal);
+      // A lifecycle change may invalidate the durable intent while the SDK call is in flight.
+      // Reject that confirmed state before opening the short finalization transaction; the
+      // locked check below remains the authority for changes racing this consistent read.
+      const intent = await this.db.attachments.findFirst({
+        where: { id, tenantId, projectId },
+        select: { status: true, uploadCompletedAt: true, expiresAt: true },
+      });
+      if (
+        !intent ||
+        intent.status !== 'temp' ||
+        intent.uploadCompletedAt ||
+        !intent.expiresAt ||
+        intent.expiresAt <= new Date()
+      ) {
+        throw new BusinessError(409, 'UPLOAD_INVALIDATED');
+      }
       try {
         return await this.db.$transaction(async (tx) => {
           await this.access.project(actor, tenantId, projectId, { tx, write: true });

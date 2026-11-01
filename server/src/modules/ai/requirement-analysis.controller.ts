@@ -42,7 +42,7 @@ export class RequirementAnalysisController {
   @Header('Cache-Control', 'private, no-store')
   @ApiEndpoint({
     operationId: 'createRequirementAnalysisConversation',
-    status: 201,
+    status: 200,
     response: dto.analysisConversation,
   })
   @ApiIdempotencyHeader()
@@ -74,7 +74,7 @@ export class RequirementAnalysisController {
   @Header('Cache-Control', 'private, no-store')
   @ApiEndpoint({
     operationId: 'sendRequirementAnalysisMessage',
-    status: 201,
+    status: 200,
     response: dto.analysisRequest,
   })
   @ApiIdempotencyHeader()
@@ -136,7 +136,7 @@ export class RequirementAnalysisController {
   @Header('Cache-Control', 'private, no-store')
   @ApiEndpoint({
     operationId: 'cancelRequirementAnalysisRequest',
-    status: 201,
+    status: 200,
     response: dto.analysisRequest,
   })
   async cancelRequirementAnalysisRequest(

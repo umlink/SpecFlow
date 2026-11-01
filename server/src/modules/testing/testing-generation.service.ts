@@ -262,7 +262,9 @@ export class TestingGenerationService {
     const { hash } = TestingGenerationService.currentHash(requirement, snapshot, facts.resources);
     const activeCases = facts.cases.filter((c) => c.state === 'active');
     const openClarifications = facts.clarifications;
-    const coverageIssues = (snapshot?.coverageIssuesJson as unknown as CoverageIssue[]) ?? [];
+    const coverageIssues = z
+      .array(dto.coverageIssue)
+      .parse(snapshot?.coverageIssuesJson ?? []) satisfies CoverageIssue[];
     const snapshotTestingRevision = snapshot
       ? storedPoints.parse(snapshot.snapshotJson).testingRevision
       : undefined;
@@ -667,6 +669,9 @@ export class TestingGenerationService {
               throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Missing case draft.');
             }
             if (proposal.operation === 'add') {
+              if (!draft) {
+                throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Missing case draft.');
+              }
               const activeCount = await tx.testCases.count({
                 where: { tenantId, projectId, requirementId, state: 'active' },
               });
@@ -681,17 +686,17 @@ export class TestingGenerationService {
                   projectId,
                   requirementId,
                   code,
-                  title: draft!.title,
-                  objectiveMd: draft!.objectiveMd,
-                  priority: draft!.priority,
-                  method: draft!.method,
-                  preconditionMd: draft!.preconditionMd,
-                  testDataMd: draft!.testDataMd,
-                  stepsJson: dto.normalizeTestCaseSteps(draft!.steps),
+                  title: draft.title,
+                  objectiveMd: draft.objectiveMd,
+                  priority: draft.priority,
+                  method: draft.method,
+                  preconditionMd: draft.preconditionMd,
+                  testDataMd: draft.testDataMd,
+                  stepsJson: dto.normalizeTestCaseSteps(draft.steps),
                   sourceRefsJson: proposal.sourceRefs.length
                     ? proposal.sourceRefs
-                    : draft!.sourceRefs,
-                  applicabilityMd: draft!.applicabilityMd,
+                    : draft.sourceRefs,
+                  applicabilityMd: draft.applicabilityMd,
                   state: 'active',
                   originBasisId: requirement.currentTestBasisId,
                   reviewedBasisId: basisId,
@@ -702,41 +707,88 @@ export class TestingGenerationService {
               });
               added.push(row.id);
             } else if (proposal.operation === 'update') {
-              const row = await tx.testCases.update({
-                where: { id: proposal.targetCaseId!, version: proposal.expectedCaseVersion! },
+              if (
+                !draft ||
+                !proposal.targetCaseId ||
+                proposal.expectedCaseVersion === null ||
+                proposal.expectedCaseVersion === undefined
+              ) {
+                throw new BusinessError(400, 'AI_OUTPUT_INVALID');
+              }
+              const changed = await tx.testCases.updateMany({
+                where: {
+                  id: proposal.targetCaseId,
+                  tenantId,
+                  projectId,
+                  requirementId,
+                  version: proposal.expectedCaseVersion,
+                },
                 data: {
-                  title: draft!.title,
-                  objectiveMd: draft!.objectiveMd,
-                  priority: draft!.priority,
-                  method: draft!.method,
-                  preconditionMd: draft!.preconditionMd,
-                  testDataMd: draft!.testDataMd,
-                  stepsJson: dto.normalizeTestCaseSteps(draft!.steps),
+                  title: draft.title,
+                  objectiveMd: draft.objectiveMd,
+                  priority: draft.priority,
+                  method: draft.method,
+                  preconditionMd: draft.preconditionMd,
+                  testDataMd: draft.testDataMd,
+                  stepsJson: dto.normalizeTestCaseSteps(draft.steps),
                   sourceRefsJson: proposal.sourceRefs.length
                     ? proposal.sourceRefs
-                    : draft!.sourceRefs,
-                  applicabilityMd: draft!.applicabilityMd,
+                    : draft.sourceRefs,
+                  applicabilityMd: draft.applicabilityMd,
                   state: 'active',
                   version: { increment: 1 },
                   clarityRevision: { increment: 1 },
                   updatedBy: actor.userId,
                 },
-                select: { id: true },
               });
-              updated.push(row.id);
+              if (changed.count !== 1) {
+                throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+              }
+              updated.push(proposal.targetCaseId);
             } else if (proposal.operation === 'retire') {
-              const row = await tx.testCases.update({
-                where: { id: proposal.targetCaseId!, version: proposal.expectedCaseVersion! },
+              if (
+                !proposal.targetCaseId ||
+                proposal.expectedCaseVersion === null ||
+                proposal.expectedCaseVersion === undefined
+              ) {
+                throw new BusinessError(400, 'AI_OUTPUT_INVALID');
+              }
+              const changed = await tx.testCases.updateMany({
+                where: {
+                  id: proposal.targetCaseId,
+                  tenantId,
+                  projectId,
+                  requirementId,
+                  version: proposal.expectedCaseVersion,
+                },
                 data: { state: 'retired', version: { increment: 1 }, updatedBy: actor.userId },
-                select: { id: true },
               });
-              retired.push(row.id);
+              if (changed.count !== 1) {
+                throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+              }
+              retired.push(proposal.targetCaseId);
             } else {
-              await tx.testCases.update({
-                where: { id: proposal.targetCaseId!, version: proposal.expectedCaseVersion! },
+              if (
+                !proposal.targetCaseId ||
+                proposal.expectedCaseVersion === null ||
+                proposal.expectedCaseVersion === undefined
+              ) {
+                throw new BusinessError(400, 'AI_OUTPUT_INVALID');
+              }
+              const changed = await tx.testCases.updateMany({
+                where: {
+                  id: proposal.targetCaseId,
+                  tenantId,
+                  projectId,
+                  requirementId,
+                  version: proposal.expectedCaseVersion,
+                },
                 data: { reviewedBasisId: basisId, updatedBy: actor.userId },
               });
-              reused.push(proposal.targetCaseId!);
+              if (changed.count !== 1) {
+                throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+              }
+              reused.push(proposal.targetCaseId);
             }
           }
 

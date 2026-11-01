@@ -98,7 +98,7 @@ export class AiController {
   }
 
   @Post('providers')
-  @ApiEndpoint({ operationId: 'createAiProvider', status: 201, response: providerResponseSchema })
+  @ApiEndpoint({ operationId: 'createAiProvider', status: 200, response: providerResponseSchema })
   @ApiIdempotencyHeader()
   createProvider(
     @CurrentActor() actor: Actor,

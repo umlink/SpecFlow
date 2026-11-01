@@ -2,8 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { validateEnvironment } from './environment.js';
 import { ConfigService } from '@nestjs/config';
 import { AiRuntime } from '../infrastructure/ai/ai-runtime.js';
+import { BusinessError } from '../common/errors/business-error.js';
 
 describe('environment configuration', () => {
+  const productionEnvironment = {
+    NODE_ENV: 'production',
+    DATABASE_URL: 'mysql://user:password@localhost:3306/app',
+    JWT_ACCESS_SECRET: 'j'.repeat(32),
+    CSRF_SECRET: 'c'.repeat(32),
+    APP_ORIGIN: 'https://app.example.test',
+  } as const;
+
   it.each([
     { contextTokens: 10000001, maxOutputTokens: 4096 },
     { contextTokens: 128000, maxOutputTokens: 1000001 },
@@ -30,6 +39,43 @@ describe('environment configuration', () => {
     });
     const runtime = new AiRuntime(new ConfigService(settings));
     expect(runtime.modelLimit(origin + '/v1', 'test')).toEqual(limit);
+  });
+
+  it('requires HTTPS AI origins in production at startup and runtime', () => {
+    const insecureOrigin = 'http://model.internal.test';
+    expect(() =>
+      validateEnvironment({
+        ...productionEnvironment,
+        AI_ALLOWED_ORIGINS: JSON.stringify([insecureOrigin]),
+      }),
+    ).toThrow('Invalid environment configuration: AI_ALLOWED_ORIGINS');
+
+    const runtime = new AiRuntime(
+      new ConfigService({
+        NODE_ENV: 'production',
+        AI_ALLOWED_ORIGINS: JSON.stringify([insecureOrigin]),
+      }),
+    );
+    let thrown: unknown;
+    try {
+      runtime.assertOrigin(insecureOrigin + '/v1');
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(BusinessError);
+    if (!(thrown instanceof BusinessError)) throw thrown;
+    expect(thrown.getResponse()).toMatchObject({ code: 'INVALID_PROVIDER_URL' });
+  });
+
+  it('keeps explicit HTTP model origins available outside production', () => {
+    const origin = 'http://model.internal.test';
+    const settings = validateEnvironment({
+      NODE_ENV: 'development',
+      AI_ALLOWED_ORIGINS: JSON.stringify([origin]),
+    });
+    expect(() =>
+      new AiRuntime(new ConfigService(settings)).assertOrigin(origin + '/v1'),
+    ).not.toThrow();
   });
 
   it('rejects invalid ports without disclosing configuration values', () => {

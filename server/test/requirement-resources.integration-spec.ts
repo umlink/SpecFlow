@@ -89,7 +89,7 @@ async function upload(
       `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${mime}\r\n\r\n${body}\r\n--${boundary}--\r\n`,
     ),
   });
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   return attachmentSchema.parse(response.json<unknown>());
 }
 async function tree(rid: string, category: 'prd' | 'prototype' = 'prd', user = owner) {
@@ -122,7 +122,7 @@ async function file(
       treeVersion: current.treeVersion,
     },
   });
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   return resourceMutation.parse(response.json<unknown>());
 }
 
@@ -622,7 +622,7 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
         }),
       ),
     );
-    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
     const other = await req();
     const temp = await upload(rid, 'prd');
     const wrong = await app.inject({
@@ -666,7 +666,7 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
       });
     const first = resourceMutation.parse((await send()).json<unknown>());
     const replay = await send();
-    expect(replay.statusCode, replay.body).toBe(201);
+    expect(replay.statusCode, replay.body).toBe(200);
     expect(resourceMutation.parse(replay.json<unknown>()).node.id).toBe(first.node.id);
     const replacement = await upload(rid, 'prd', '# New', member);
     const denied = await app.inject({
@@ -696,7 +696,7 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
       headers: headers(),
       payload: { contentRevision: 1 },
     });
-    expect(ticketResponse.statusCode, ticketResponse.body).toBe(201);
+    expect(ticketResponse.statusCode, ticketResponse.body).toBe(200);
     const ticket = previewTicket.parse(ticketResponse.json<unknown>());
     const render = () =>
       app.inject({
@@ -754,7 +754,7 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
       headers: headers(),
       payload: {},
     });
-    expect(convResponse.statusCode, convResponse.body).toBe(201);
+    expect(convResponse.statusCode, convResponse.body).toBe(200);
     const conv = analysisConversation.parse(convResponse.json<unknown>()),
       start = calls.length,
       key = newId();
@@ -776,13 +776,13 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
         payload,
       });
     const first = await send();
-    expect(first.statusCode, first.body).toBe(201);
+    expect(first.statusCode, first.body).toBe(200);
     const result = analysisRequest.parse(first.json<unknown>());
     expect(result.status).toBe('success');
     expect(calls.at(-1)?.input).not.toContain('UNSELECTED_SENTINEL');
     expect(calls.at(-1)?.input).toContain('AC_PROVIDER_SENTINEL');
     expect(calls.at(-1)?.input).not.toContain('acceptance-private.example.test');
-    expect((await send()).statusCode).toBe(201);
+    expect((await send()).statusCode).toBe(200);
     expect(calls.length - start).toBe(1);
     const messages = await app.inject({
       method: 'GET',
@@ -841,7 +841,7 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
         headers: headers(),
         payload: { version: 1, treeVersion: 1, attachmentId: replacement.id },
       });
-      expect(response.statusCode, response.body).toBe(201);
+      expect(response.statusCode, response.body).toBe(200);
       finish?.({
         content: '{"answerMd":"Late","citations":[]}',
         usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
@@ -875,7 +875,7 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
       headers: headers(),
       payload: { contentRevision: 1 },
     });
-    expect(ticket.statusCode, ticket.body).toBe(201);
+    expect(ticket.statusCode, ticket.body).toBe(200);
     const conv = analysisConversation.parse(
       (
         await app.inject({
@@ -896,7 +896,7 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
         context: { mode: 'all', requirementVersion: 0, prdVersion: 1 },
       },
     });
-    expect(answer.statusCode, answer.body).toBe(201);
+    expect(answer.statusCode, answer.body).toBe(200);
     const response = await app.inject({
       method: 'DELETE',
       url: `${prefix}/requirements/${rid}?version=0`,
@@ -1055,7 +1055,7 @@ describe('requirement resources, real HTTP/MySQL; storage and model boundaries r
             payload: { contentRevision: 1 },
           })
         ).statusCode,
-      ).toBe(201);
+      ).toBe(200);
       expect(
         (
           await app.inject({

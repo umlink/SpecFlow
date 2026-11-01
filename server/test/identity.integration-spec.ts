@@ -45,7 +45,7 @@ async function register(username: string) {
       displayName: 'Integration user',
     },
   });
-  expect(response.statusCode).toBe(201);
+  expect(response.statusCode).toBe(200);
   const user = userSummarySchema.parse(response.json<unknown>());
   userIds.push(user.id);
   return user;

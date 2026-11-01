@@ -56,7 +56,7 @@ export class RequirementResourcesController {
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiEndpoint({
     operationId: 'createRequirementResource',
-    status: 201,
+    status: 200,
     response: dto.resourceMutation,
   })
   @ApiIdempotencyHeader()
@@ -90,7 +90,7 @@ export class RequirementResourcesController {
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiEndpoint({
     operationId: 'replaceRequirementResource',
-    status: 201,
+    status: 200,
     response: dto.resourceMutation,
   })
   @ApiIdempotencyHeader()
@@ -141,7 +141,7 @@ export class RequirementResourcesController {
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiEndpoint({
     operationId: 'createRequirementPreviewTicket',
-    status: 201,
+    status: 200,
     response: dto.previewTicket,
   })
   async createRequirementPreviewTicket(
@@ -162,7 +162,7 @@ export class RequirementResourcesController {
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiEndpoint({
     operationId: 'uploadRequirementResource',
-    status: 201,
+    status: 200,
     response: attachmentSchema,
   })
   @ApiConsumes('multipart/form-data')

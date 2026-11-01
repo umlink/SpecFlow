@@ -104,7 +104,7 @@ describe('verified review fixes with real auth, HTTP and MySQL', () => {
     const key = newId();
     const body = { title: 'Stable requirement replay', iterationId, assigneeId: f.member.userId };
     const first = await f.request(f.leader, 'POST', '/requirements', body, key);
-    expect(first.statusCode, first.body).toBe(201);
+    expect(first.statusCode, first.body).toBe(200);
     const created = first.json<{ id: string }>();
     await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'completed' } });
     await f.db.projectMembers.updateMany({
@@ -112,7 +112,7 @@ describe('verified review fixes with real auth, HTTP and MySQL', () => {
       data: { status: 'removed' },
     });
     const replay = await f.request(f.leader, 'POST', '/requirements', body, key);
-    expect(replay.statusCode, replay.body).toBe(201);
+    expect(replay.statusCode, replay.body).toBe(200);
     expect(replay.json<{ id: string }>().id).toBe(created.id);
     expect(
       await f.db.requirements.count({ where: { tenantId: f.tenantId, title: body.title } }),
@@ -200,7 +200,7 @@ describe('verified review fixes with real auth, HTTP and MySQL', () => {
     const created = await f.request(f.leader, 'POST', '/requirements', {
       title: 'Replay moved requirement',
     });
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const id = created.json<{ id: string }>().id,
       key = newId();
     const body = { iterationId, version: 0 };

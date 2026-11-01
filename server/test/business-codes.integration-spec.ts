@@ -21,19 +21,19 @@ describe('business codes', () => {
     const requirement = await fixture.request(fixture.leader, 'POST', '/requirements', {
       title: 'Requirement',
     });
-    expect(requirement.statusCode, requirement.body).toBe(201);
+    expect(requirement.statusCode, requirement.body).toBe(200);
     expect(requirementResponse.parse(requirement.json<unknown>()).code).toBe('SCOPED-R-1');
     const iteration = await fixture.request(fixture.leader, 'POST', '/iterations', {
       name: 'Iteration',
       plannedStartDate: '2026-10-01',
       plannedEndDate: '2026-10-31',
     });
-    expect(iteration.statusCode, iteration.body).toBe(201);
+    expect(iteration.statusCode, iteration.body).toBe(200);
     expect(iterationResponseSchema.parse(iteration.json<unknown>()).code).toBe('SCOPED-I-1');
     const key = newId();
     const body = { title: 'Task', assigneeId: fixture.leader.userId };
     const firstResponse = await fixture.request(fixture.leader, 'POST', '/tasks', body, key);
-    expect(firstResponse.statusCode, firstResponse.body).toBe(201);
+    expect(firstResponse.statusCode, firstResponse.body).toBe(200);
     const first = taskResponse.parse(firstResponse.json<unknown>());
     expect(first.code).toBe('SCOPED-T-1');
     const concurrent = await Promise.all(
@@ -41,7 +41,7 @@ describe('business codes', () => {
         fixture.request(fixture.leader, 'POST', '/tasks', { title: `Concurrent ${number}` }),
       ),
     );
-    for (const response of concurrent) expect(response.statusCode, response.body).toBe(201);
+    for (const response of concurrent) expect(response.statusCode, response.body).toBe(200);
     expect(
       concurrent.map((response) => taskResponse.parse(response.json<unknown>()).code).sort(),
     ).toEqual(['SCOPED-T-2', 'SCOPED-T-3']);
@@ -50,7 +50,7 @@ describe('business codes', () => {
       data: { responseJson: taskResponse.omit({ code: true }).strip().parse(first) },
     });
     const replay = await fixture.request(fixture.leader, 'POST', '/tasks', body, key);
-    expect(replay.statusCode, replay.body).toBe(201);
+    expect(replay.statusCode, replay.body).toBe(200);
     expect(taskResponse.parse(replay.json<unknown>())).toEqual(first);
     const access = await fixture.app.get(AuthService).issueAccess(fixture.leader, fixture.tenantId);
     const search = await fixture.app.inject({

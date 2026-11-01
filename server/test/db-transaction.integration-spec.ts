@@ -28,6 +28,7 @@ class ProbeController {
       deadlock: { code: 'P2010', native: '1213' },
       lockWait: { code: 'P2010', native: 1205 },
       conflict: { code: 'P2034' },
+      conditionalWrite: { code: 'P2025' },
       timeout: { code: 'P2010', native: '3024' },
       unrelated: { code: 'P2010', native: '1064' },
     };
@@ -144,6 +145,7 @@ describe('bounded DB retries and stable HTTP conflicts', () => {
     ['deadlock', 409, errorCodeNumbers.STATE_CONFLICT],
     ['lockWait', 409, errorCodeNumbers.STATE_CONFLICT],
     ['conflict', 409, errorCodeNumbers.STATE_CONFLICT],
+    ['conditionalWrite', 409, errorCodeNumbers.STATE_CONFLICT],
     ['version', 409, errorCodeNumbers.VERSION_CONFLICT],
     ['forbidden', 403, errorCodeNumbers.FORBIDDEN],
     ['timeout', 504, errorCodeNumbers.QUERY_TIMEOUT],
@@ -164,6 +166,7 @@ describe('bounded DB retries and stable HTTP conflicts', () => {
     expect(body).toMatchObject({ code });
     expect(response.body).not.toContain('Private SQL');
     expect(response.body).not.toContain('P2010');
+    expect(response.body).not.toContain('P2025');
     expect(response.body).not.toContain('1213');
     expect(response.body).not.toContain('1205');
   });

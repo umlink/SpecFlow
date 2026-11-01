@@ -14,7 +14,7 @@ export type ResourceReplace =
 export type AnalysisInput =
   operations['sendRequirementAnalysisMessage']['requestBody']['content']['application/json'];
 export type AnalysisConversation =
-  operations['createRequirementAnalysisConversation']['responses'][201]['content']['application/json']['data'];
+  operations['createRequirementAnalysisConversation']['responses'][200]['content']['application/json']['data'];
 export type AnalysisMessage =
   operations['listRequirementAnalysisMessages']['responses'][200]['content']['application/json']['data']['items'][number];
 const version = z.number().int().nonnegative();

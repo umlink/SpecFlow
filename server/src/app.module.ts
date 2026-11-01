@@ -34,6 +34,7 @@ import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { ProblemFilter } from './common/filters/problem.filter.js';
 import { EnvelopeInterceptor } from './common/interceptors/envelope.interceptor.js';
+import { CreatedStatusInterceptor } from './common/interceptors/created-status.interceptor.js';
 import { validateEnvironment } from './config/environment.js';
 import type { Environment } from './config/environment.js';
 import { DatabaseModule } from './infrastructure/database/database.module.js';
@@ -109,7 +110,9 @@ import { HealthModule } from './modules/health/health.module.js';
             }),
         }),
     },
-    // Envelope stays outermost: the serializer validates the domain payload first.
+    // Normalize accidental Nest POST defaults before the response leaves the application.
+    { provide: APP_INTERCEPTOR, useClass: CreatedStatusInterceptor },
+    // Envelope stays outside serialization: the serializer validates the domain payload first.
     { provide: APP_INTERCEPTOR, useClass: EnvelopeInterceptor },
     { provide: APP_INTERCEPTOR, useClass: StandardSchemaSerializerInterceptor },
     { provide: APP_FILTER, useClass: ProblemFilter },

@@ -150,7 +150,7 @@ export const invitationCreatedSchema = z.object({
   invitationUrl: z.string(),
   expiresAt: z.string(),
 }) satisfies z.ZodType<
-  operations['createTenantInvitation']['responses'][201]['content']['application/json']['data']
+  operations['createTenantInvitation']['responses'][200]['content']['application/json']['data']
 >;
 export const invitationEmailSchema = z.object({
   email: z.email('请输入有效邮箱').max(255, '邮箱不能超过 255 个字符'),

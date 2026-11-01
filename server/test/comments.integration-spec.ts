@@ -104,7 +104,7 @@ async function create(
     writer,
     key,
   );
-  expect(result.statusCode, result.body).toBe(201);
+  expect(result.statusCode, result.body).toBe(200);
   return commentResponse.parse(result.json<unknown>());
 }
 async function file(pid: string) {
@@ -498,7 +498,7 @@ describe('comments/mentions real HTTP/MySQL', () => {
       bodyMd: `[@Leader][person]\n\n[person]: aiflow-user:${leader}`,
       mentions: [leader],
     });
-    expect(result.statusCode, result.body).toBe(201);
+    expect(result.statusCode, result.body).toBe(200);
     const comment = commentResponse.parse(result.json<unknown>());
     expect(
       await db.notifications.count({ where: { documentId: comment.id, userId: leader } }),

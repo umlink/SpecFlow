@@ -32,7 +32,7 @@ async function create(extra: object = {}, key = newId()) {
     { title: 'Acceptance fixture', ...extra },
     key,
   );
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   return requirementResponse.parse(response.json<unknown>());
 }
 describe('requirement acceptance criteria', () => {

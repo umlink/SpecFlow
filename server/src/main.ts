@@ -30,12 +30,14 @@ async function bootstrap(): Promise<void> {
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;
-    // Stop acquiring jobs before draining HTTP; keep Prisma alive for in-flight commits.
-    app.get(JobsScheduler).onModuleDestroy();
     const deadline = setTimeout(() => process.exit(1), 15000);
     deadline.unref();
     try {
-      await app.getHttpAdapter().getInstance().close();
+      // Stop accepting HTTP and claiming jobs, then keep Prisma alive until both drain.
+      const httpClosed = app.getHttpAdapter().getInstance().close();
+      const jobsDrained = await app.get(JobsScheduler).stopAndDrain(10000);
+      if (!jobsDrained) process.stderr.write('AIFlow job drain timed out.\n');
+      await httpClosed;
       await app.close();
     } catch {
       process.stderr.write('AIFlow graceful shutdown failed.\n');

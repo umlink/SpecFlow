@@ -15,7 +15,7 @@ beforeAll(async () => {
   const response = await f.request(f.member, 'POST', '/requirements', {
     title: 'Execution reference',
   });
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   requirementId = requirementResponse.parse(response.json<unknown>()).id;
 });
 afterAll(async () => {

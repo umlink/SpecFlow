@@ -19,7 +19,7 @@ async function create(extra: object = {}) {
     priority: 'P1',
     ...extra,
   });
-  expect(r.statusCode, r.body).toBe(201);
+  expect(r.statusCode, r.body).toBe(200);
   return dto.requirementResponse.parse(r.json<unknown>());
 }
 describe('requirements basic content APIs', () => {
@@ -73,7 +73,7 @@ describe('requirements basic content APIs', () => {
       f.request(f.member, 'POST', '/requirements', body, key),
       f.request(f.member, 'POST', '/requirements', body, key),
     ]);
-    expect(responses.map((r) => r.statusCode)).toEqual([201, 201]);
+    expect(responses.map((r) => r.statusCode)).toEqual([200, 200]);
     expect(responses[0]?.json()).toEqual(responses[1]?.json());
     expect(
       (await f.request(f.member, 'POST', '/requirements', { title: 'Other' }, key)).statusCode,

@@ -40,6 +40,9 @@ export class AiRuntime {
       url.hash
     )
       throw new BusinessError(400, 'INVALID_PROVIDER_URL');
+    if (this.config.get<string>('NODE_ENV') === 'production' && url.protocol !== 'https:') {
+      throw new BusinessError(400, 'INVALID_PROVIDER_URL');
+    }
     const allowed = z
       .array(z.string())
       .safeParse(this.parseJson(this.config.get<unknown>('AI_ALLOWED_ORIGINS') ?? '[]'));

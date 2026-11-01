@@ -19,7 +19,7 @@ async function create(extra: object = {}) {
     descriptionMd: 'Body',
     ...extra,
   });
-  expect(r.statusCode, r.body).toBe(201);
+  expect(r.statusCode, r.body).toBe(200);
   return dto.taskResponse.parse(r.json<unknown>());
 }
 async function iteration() {
@@ -212,7 +212,7 @@ describe('tasks basic APIs and relationship invariants', () => {
       f.request(f.member, 'POST', '/tasks', body, key),
       f.request(f.member, 'POST', '/tasks', body, key),
     ]);
-    expect(responses.map((r) => r.statusCode)).toEqual([201, 201]);
+    expect(responses.map((r) => r.statusCode)).toEqual([200, 200]);
     const row = dto.taskResponse.parse(responses[0]?.json<unknown>());
     expect(responses[0]?.json()).toEqual(responses[1]?.json());
     const updates = await Promise.all([

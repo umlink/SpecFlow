@@ -156,7 +156,9 @@ export class TestingBasisService {
         currentBasisHash: currentHash,
         contentChanged: latest ? currentHash !== latest.basisHash : true,
         points: stored?.points ?? null,
-        coverageIssues: (latest?.coverageIssuesJson as unknown as CoverageIssue[]) ?? [],
+        coverageIssues: z
+          .array(dto.coverageIssue)
+          .parse(latest?.coverageIssuesJson ?? []) satisfies CoverageIssue[],
       });
     });
   }

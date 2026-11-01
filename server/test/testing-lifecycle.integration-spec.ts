@@ -142,6 +142,81 @@ describe('test cases lifecycle', () => {
     ).data;
     expect(restored.state).toBe('active');
   });
+
+  it('allows only one mutation for the same case and requirement versions', async () => {
+    const isolatedRequirement = await requirement({ title: '并发修改用例需求' });
+    const createResponse = await req(
+      f.leader,
+      'POST',
+      `/requirements/${isolatedRequirement.id}/test-cases`,
+      caseBody,
+    );
+    expect(createResponse.statusCode, createResponse.body).toBe(200);
+    const created = envelope(z.object({ id: z.string() })).parse(ok(createResponse)).data;
+
+    const patches = await Promise.all([
+      req(
+        f.leader,
+        'PATCH',
+        `/test-cases/${created.id}`,
+        { version: 0, testingRevision: 1, title: '并发标题 A' },
+        newId(),
+      ),
+      req(
+        f.leader,
+        'PATCH',
+        `/test-cases/${created.id}`,
+        { version: 0, testingRevision: 1, title: '并发标题 B' },
+        newId(),
+      ),
+    ]);
+    expect(patches.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+    const afterPatch = await f.db.testCases.findUniqueOrThrow({
+      where: { id: created.id },
+      select: { title: true, version: true },
+    });
+    expect(['并发标题 A', '并发标题 B']).toContain(afterPatch.title);
+    expect(afterPatch.version).toBe(1);
+    expect(
+      (
+        await f.db.requirements.findUniqueOrThrow({
+          where: { id: isolatedRequirement.id },
+          select: { testingRevision: true },
+        })
+      ).testingRevision,
+    ).toBe(2);
+
+    const retires = await Promise.all([
+      req(
+        f.leader,
+        'POST',
+        `/test-cases/${created.id}/retire`,
+        { version: 1, testingRevision: 2 },
+        newId(),
+      ),
+      req(
+        f.leader,
+        'POST',
+        `/test-cases/${created.id}/retire`,
+        { version: 1, testingRevision: 2 },
+        newId(),
+      ),
+    ]);
+    expect(retires.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+    const afterRetire = await f.db.testCases.findUniqueOrThrow({
+      where: { id: created.id },
+      select: { state: true, version: true },
+    });
+    expect(afterRetire).toEqual({ state: 'retired', version: 2 });
+    expect(
+      (
+        await f.db.requirements.findUniqueOrThrow({
+          where: { id: isolatedRequirement.id },
+          select: { testingRevision: true },
+        })
+      ).testingRevision,
+    ).toBe(3);
+  });
 });
 
 describe('basis confirmation and source revision', () => {

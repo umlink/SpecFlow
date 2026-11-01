@@ -110,7 +110,7 @@ export class WorkspaceController {
   @Post('invitations')
   @ApiEndpoint({
     operationId: 'createTenantInvitation',
-    status: 201,
+    status: 200,
     response: dto.invitationResponseSchema,
   })
   createTenantInvitation(

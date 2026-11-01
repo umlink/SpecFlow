@@ -58,7 +58,7 @@ it.each(['done', 'cancelled'] as const)(
       plannedStartDate: workDate,
       plannedEndDate: workDate,
     });
-    expect(createdIteration.statusCode, createdIteration.body).toBe(201);
+    expect(createdIteration.statusCode, createdIteration.body).toBe(200);
     const iteration = iterationResponseSchema.parse(createdIteration.json<unknown>());
     const started = await f.request(f.leader, 'POST', `/iterations/${iteration.id}/start`, {
       version: 0,
@@ -68,7 +68,7 @@ it.each(['done', 'cancelled'] as const)(
       title: 'Terminal requirement',
       iterationId: iteration.id,
     });
-    expect(createdRequirement.statusCode, createdRequirement.body).toBe(201);
+    expect(createdRequirement.statusCode, createdRequirement.body).toBe(200);
     const requirement = requirementResponse.parse(createdRequirement.json<unknown>());
     const createdTask = await f.request(f.member, 'POST', '/tasks', {
       title: 'Same carried task',
@@ -76,7 +76,7 @@ it.each(['done', 'cancelled'] as const)(
       assigneeId: f.member.userId,
       estimateHours: '4.00',
     });
-    expect(createdTask.statusCode, createdTask.body).toBe(201);
+    expect(createdTask.statusCode, createdTask.body).toBe(200);
     const task = taskResponse.parse(createdTask.json<unknown>());
     expect(
       (
@@ -154,7 +154,7 @@ it.each(['done', 'cancelled'] as const)(
 
     // Every positive operation below targets exactly the same carried task.
     const uploaded = await upload();
-    expect(uploaded.statusCode, uploaded.body).toBe(201);
+    expect(uploaded.statusCode, uploaded.body).toBe(200);
     const file = attachmentSchema.parse(uploaded.json<unknown>());
     const beforeEdit = await state();
     const edited = await f.request(f.member, 'PATCH', `/tasks/${task.id}`, {
@@ -182,10 +182,10 @@ it.each(['done', 'cancelled'] as const)(
       documentId: task.id,
       bodyMd: 'Comment on the same carried task',
     };
-    expect((await f.request(f.member, 'POST', '/comments', comment)).statusCode).toBe(201);
+    expect((await f.request(f.member, 'POST', '/comments', comment)).statusCode).toBe(200);
     const time = { taskId: task.id, workDate, hours: '0.50' };
     const logged = await f.request(f.member, 'POST', '/time-entries', time);
-    expect(logged.statusCode, logged.body).toBe(201);
+    expect(logged.statusCode, logged.body).toBe(200);
     expect(await f.db.timeEntries.count({ where: { tenantId: f.tenantId, taskId: task.id } })).toBe(
       1,
     );
@@ -243,7 +243,7 @@ it.each(['done', 'cancelled'] as const)(
     );
     expect(
       (await f.request(f.leader, 'POST', '/members', { userId: f.member.userId })).statusCode,
-    ).toBe(201);
+    ).toBe(200);
     const current = await state();
     const cancelled = await f.request(f.member, 'POST', `/tasks/${task.id}/cancel`, {
       version: current.version,

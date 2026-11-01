@@ -27,7 +27,7 @@ async function iteration() {
     plannedStartDate: '2026-01-01',
     plannedEndDate: '2026-01-30',
   });
-  expect(r.statusCode, r.body).toBe(201);
+  expect(r.statusCode, r.body).toBe(200);
   return iterationResponseSchema.parse(r.json<unknown>());
 }
 async function start(id: string) {
@@ -172,7 +172,7 @@ describe('iteration execution, snapshots and burndown', () => {
       iterationId: row.id,
       estimateHours: '5',
     });
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const task = taskResponse.parse(created.json<unknown>());
     const settings = await f.db.tenantSettings.findUniqueOrThrow({
         where: { tenantId: f.tenantId },
@@ -183,7 +183,7 @@ describe('iteration execution, snapshots and burndown', () => {
       workDate,
       hours: '4',
     });
-    expect(time.statusCode, time.body).toBe(201);
+    expect(time.statusCode, time.body).toBe(200);
     await f.request(f.member, 'POST', `/tasks/${task.id}/transition`, { version: 0, to: 'done' });
     const first = await close(row.id);
     const old = await detail(row.id, 1);
@@ -211,7 +211,7 @@ describe('iteration execution, snapshots and burndown', () => {
           hours: '2',
         })
       ).statusCode,
-    ).toBe(201);
+    ).toBe(200);
     const taskNow = await f.db.tasks.findUniqueOrThrow({ where: { id: task.id } });
     await f.request(f.member, 'POST', `/tasks/${task.id}/transition`, {
       version: taskNow.version,

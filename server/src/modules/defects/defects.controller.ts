@@ -29,7 +29,7 @@ export class DefectsController {
 
   @Post()
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'createDefect', status: 201, response: dto.defectResponse })
+  @ApiEndpoint({ operationId: 'createDefect', status: 200, response: dto.defectResponse })
   create(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectScopeParams }) params: z.infer<typeof projectScopeParams>,

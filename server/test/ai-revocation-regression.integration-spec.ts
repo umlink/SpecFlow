@@ -322,7 +322,7 @@ describe('cross-module in-flight AI revocation with real HTTP and MySQL', () => 
       priority: 'P2',
     };
     const created = await api(f.member, 'POST', projectPath(f) + '/requirements', body, createKey);
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const source = requirementResponse.parse(created.json<unknown>());
     const drafts = [
       {

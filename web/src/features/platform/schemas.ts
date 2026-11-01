@@ -40,7 +40,7 @@ export const tenantCreatedSchema = z.object({
   tenant: platformTenantSchema,
   invitation: ownerInvitationSchema,
 }) satisfies z.ZodType<
-  operations['createPlatformTenant']['responses'][201]['content']['application/json']['data']
+  operations['createPlatformTenant']['responses'][200]['content']['application/json']['data']
 >;
 export const platformAuditListSchema = z.object({
   items: z.array(auditItemSchema),
@@ -53,7 +53,7 @@ export const resetLinkSchema = z.object({
   resetUrl: z.string(),
   expiresAt: z.string(),
 }) satisfies z.ZodType<
-  operations['issuePasswordReset']['responses'][201]['content']['application/json']['data']
+  operations['issuePasswordReset']['responses'][200]['content']['application/json']['data']
 >;
 
 /** Snug to the server rule: lowercase letters, digits and dashes, 1–64 chars. */

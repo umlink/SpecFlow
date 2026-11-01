@@ -44,7 +44,7 @@ export class AttachmentsController {
 
   @Post('attachments')
   @Header('Cache-Control', 'private, no-store')
-  @ApiEndpoint({ operationId: 'uploadAttachment', status: 201, response: attachmentSchema })
+  @ApiEndpoint({ operationId: 'uploadAttachment', status: 200, response: attachmentSchema })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {

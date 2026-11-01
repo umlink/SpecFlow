@@ -59,7 +59,7 @@ export class AuthController {
   @Public()
   @CookieWrite({ rateLimit: { max: 10, timeWindow: 60000 } })
   @Post('register')
-  @ApiEndpoint({ operationId: 'registerAccount', status: 201, response: userSummarySchema })
+  @ApiEndpoint({ operationId: 'registerAccount', status: 200, response: userSummarySchema })
   register(@Body({ schema: registrationSchema }) body: Registration) {
     return this.auth.register(body);
   }

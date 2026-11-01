@@ -37,7 +37,7 @@ async function task(f: ScopedFixture, title: string, key = newId()) {
     { title, descriptionMd: 'PRIVATE DESCRIPTION', priority: 'P2' },
     key,
   );
-  expect(result.statusCode, result.body).toBe(201);
+  expect(result.statusCode, result.body).toBe(200);
   return result.json<{ id: string; version: number }>();
 }
 beforeAll(async () => {
@@ -199,7 +199,7 @@ describe('cross-module security regression with real guards and MySQL', () => {
       key = newId(),
       input = { documentType: 'task', documentId: source.id, bodyMd: 'SENSITIVE COMMENT REPLAY' };
     const created = await a.request(a.member, 'POST', '/comments', input, key);
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const comment = created.json<{ id: string }>();
     expect(
       (
@@ -304,13 +304,13 @@ describe('cross-module security regression with real guards and MySQL', () => {
     const created = await a.request(a.member, 'POST', '/requirements', {
       title: 'No implicit task completion',
     });
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const req = created.json<{ id: string }>();
     const linked = await a.request(a.member, 'POST', '/tasks', {
       title: 'Keeps running',
       requirementId: req.id,
     });
-    expect(linked.statusCode, linked.body).toBe(201);
+    expect(linked.statusCode, linked.body).toBe(200);
     const child = linked.json<{ id: string }>();
     expect(
       (
@@ -361,13 +361,13 @@ describe('cross-module security regression with real guards and MySQL', () => {
     const created = await a.request(a.member, 'POST', '/requirements', {
       title: 'Cancelled parent',
     });
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const req = created.json<{ id: string }>();
     const linked = await a.request(a.member, 'POST', '/tasks', {
       title: 'Existing before cancel',
       requirementId: req.id,
     });
-    expect(linked.statusCode, linked.body).toBe(201);
+    expect(linked.statusCode, linked.body).toBe(200);
     const child = linked.json<{ id: string }>();
     expect(
       (

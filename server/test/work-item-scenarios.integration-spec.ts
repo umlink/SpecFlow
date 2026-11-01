@@ -31,7 +31,7 @@ async function iteration() {
     plannedStartDate: '2026-01-01',
     plannedEndDate: '2026-12-31',
   });
-  expect(r.statusCode, r.body).toBe(201);
+  expect(r.statusCode, r.body).toBe(200);
   return iterationResponseSchema.parse(r.json<unknown>());
 }
 async function start(id: string) {
@@ -59,7 +59,7 @@ async function snapshot(id: string) {
 }
 async function task(input: object) {
   const r = await f.request(f.member, 'POST', '/tasks', { title: 'Scenario task', ...input });
-  expect(r.statusCode, r.body).toBe(201);
+  expect(r.statusCode, r.body).toBe(200);
   return taskResponse.parse(r.json<unknown>());
 }
 async function requirement(iterationId: string) {
@@ -67,7 +67,7 @@ async function requirement(iterationId: string) {
     title: 'Scenario requirement',
     iterationId,
   });
-  expect(r.statusCode, r.body).toBe(201);
+  expect(r.statusCode, r.body).toBe(200);
   return requirementResponse.parse(r.json<unknown>());
 }
 async function taskState(id: string, action: 'transition' | 'cancel' | 'reopen', extra: object) {
@@ -130,7 +130,7 @@ describe('precise work-item state review scenarios', () => {
       }),
     ]);
     expect(deletion.statusCode, deletion.body).toBe(409);
-    expect(time.statusCode, time.body).toBe(201);
+    expect(time.statusCode, time.body).toBe(200);
     const saved = await f.db.tasks.findUniqueOrThrow({ where: { id: t.id } });
     expect(saved.hasCloseSnapshot).toBe(true);
     expect(saved.iterationId).toBe(b.id);
@@ -286,7 +286,7 @@ describe('precise work-item state review scenarios', () => {
       }),
     ]);
     expect([200, 409]).toContain(movement.statusCode);
-    expect(creation.statusCode, creation.body).toBe(201);
+    expect(creation.statusCode, creation.body).toBe(200);
     expect([200, 409]).toContain(closing.statusCode);
     expect([movement.statusCode, closing.statusCode]).toContain(409);
     for (const response of [movement, closing])

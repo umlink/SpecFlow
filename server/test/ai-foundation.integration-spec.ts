@@ -241,7 +241,7 @@ async function provider(f: Fixture, key = newId()) {
     },
     key,
   );
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   return providerResponseSchema.parse(response.json<unknown>());
 }
 async function enabled(f: Fixture, usesTime = false) {

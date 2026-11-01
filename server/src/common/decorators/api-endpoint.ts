@@ -7,7 +7,7 @@ type OperationOptions = Pick<ApiOperationOptions, 'summary' | 'description' | 's
   operationId: string;
 };
 type EndpointOptions = OperationOptions & { responseDescription?: string } & (
-    | { status: 200 | 201; response: z.ZodType; serialize?: z.ZodType }
+    | { status: 200; response: z.ZodType; serialize?: z.ZodType }
     | { status: 204; response?: never; serialize?: never }
   );
 

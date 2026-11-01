@@ -52,6 +52,20 @@ type SummaryRow = Prisma.TestCasesGetPayload<{ select: typeof summarySelect }>;
 type DetailRow = Prisma.TestCasesGetPayload<{ select: typeof detailSelect }>;
 type TestCaseDto = z.infer<typeof dto.testCaseSummary>;
 type CaseDetailDto = z.infer<typeof dto.testCaseResponse>;
+const lockedRequirementSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  testingRevision: z.coerce.number().int().nonnegative(),
+  currentTestBasisId: z.string().nullable(),
+});
+const lockedCaseSchema = z.object({
+  id: z.string(),
+  requirementId: z.string(),
+  version: z.coerce.number().int().nonnegative(),
+  state: dto.testCaseState,
+  stepsJson: z.unknown(),
+  reviewedBasisId: z.string().nullable(),
+});
 
 function summary(row: SummaryRow): TestCaseDto {
   return dto.testCaseSummary.parse({
@@ -78,8 +92,8 @@ function detail(row: DetailRow): CaseDetailDto {
     objectiveMd: row.objectiveMd,
     preconditionMd: row.preconditionMd,
     testDataMd: row.testDataMd,
-    steps: row.stepsJson as unknown as { stepId: string; action: string; expected: string }[],
-    sourceRefs: row.sourceRefsJson as unknown as z.infer<typeof dto.caseSourceRefs>,
+    steps: dto.testCaseResponse.shape.steps.parse(row.stepsJson),
+    sourceRefs: dto.caseSourceRefs.parse(row.sourceRefsJson),
     applicabilityMd: row.applicabilityMd,
     updatedBy: row.updatedByRelation,
   });
@@ -94,28 +108,44 @@ export class TestingCasesService {
     private readonly access: AccessService,
   ) {}
 
-  /** Requirement must exist in this project and not be cancelled; cancelled
-   * requirements keep read-only testing history. */
-  private static async guardRequirement(
+  /** Serialize all case mutations for a requirement before locking an individual case. */
+  private static async lockRequirement(
     tx: Prisma.TransactionClient,
     tenantId: string,
     projectId: string,
     requirementId: string,
   ) {
-    const row = await tx.requirements.findFirst({
-      where: { tenantId, projectId, id: requirementId },
-      select: {
-        id: true,
-        status: true,
-        version: true,
-        testingRevision: true,
-        currentTestBasisId: true,
-      },
-    });
+    const [row] = z.array(lockedRequirementSchema).parse(
+      await tx.$queryRaw`
+        SELECT id,status,testing_revision AS testingRevision,current_test_basis_id AS currentTestBasisId
+        FROM requirements
+        WHERE id=${requirementId} AND tenant_id=${tenantId} AND project_id=${projectId}
+        FOR UPDATE`,
+    );
     if (!row) throw CASE_NOT_FOUND();
     if (row.status === 'cancelled') {
       throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT, 'Requirement is cancelled.');
     }
+    return row;
+  }
+
+  private static async lockCase(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    projectId: string,
+    caseId: string,
+    requirementId: string,
+  ) {
+    const [row] = z.array(lockedCaseSchema).parse(
+      await tx.$queryRaw`
+        SELECT id,requirement_id AS requirementId,version,state,steps_json AS stepsJson,
+          reviewed_basis_id AS reviewedBasisId
+        FROM test_cases
+        WHERE id=${caseId} AND tenant_id=${tenantId} AND project_id=${projectId}
+          AND requirement_id=${requirementId}
+        FOR UPDATE`,
+    );
+    if (!row) throw CASE_NOT_FOUND();
     return row;
   }
 
@@ -126,13 +156,18 @@ export class TestingCasesService {
     requirementId: string,
     reviewedBasisId: string | null,
     refs: z.infer<typeof dto.caseSourceRefs>,
+    currentTestBasisId?: string | null,
   ) {
-    const requirement = await tx.requirements.findFirst({
-      where: { tenantId, projectId, id: requirementId },
-      select: { currentTestBasisId: true },
-    });
-    if (!requirement) throw CASE_NOT_FOUND();
-    if (reviewedBasisId && reviewedBasisId !== requirement.currentTestBasisId)
+    let expectedBasisId = currentTestBasisId;
+    if (expectedBasisId === undefined) {
+      const requirement = await tx.requirements.findFirst({
+        where: { tenantId, projectId, id: requirementId },
+        select: { currentTestBasisId: true },
+      });
+      if (!requirement) throw CASE_NOT_FOUND();
+      expectedBasisId = requirement.currentTestBasisId;
+    }
+    if (reviewedBasisId && reviewedBasisId !== expectedBasisId)
       throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
     if (!refs.length) return;
     if (!reviewedBasisId) throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
@@ -266,9 +301,12 @@ export class TestingCasesService {
           dto.testCaseResponse,
           async () => {
             await this.access.project(actor, tenantId, projectId, { tx, write: true });
-            await TestingCasesService.guardRequirement(tx, tenantId, projectId, requirementId);
-            await tx.$queryRaw`SELECT id FROM requirements
-              WHERE id=${requirementId} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`;
+            const requirement = await TestingCasesService.lockRequirement(
+              tx,
+              tenantId,
+              projectId,
+              requirementId,
+            );
             await this.validateSources(
               tx,
               tenantId,
@@ -276,6 +314,7 @@ export class TestingCasesService {
               requirementId,
               body.reviewedBasisId,
               body.sourceRefs,
+              requirement.currentTestBasisId,
             );
             const activeCount = await tx.testCases.count({
               where: { tenantId, projectId, requirementId, state: 'active' },
@@ -420,7 +459,7 @@ export class TestingCasesService {
         resultByCase.set(result.case_id, current);
       }
       const caseNodes = cases.map((c) => {
-        const refs = (c.sourceRefsJson as { kind: string; id: string }[]) ?? [];
+        const refs = dto.caseSourceRefs.parse(c.sourceRefsJson);
         const primary = refs.find((ref) => ref.kind === 'basis_point')?.id ?? null;
         const results = resultByCase.get(c.id);
         return {
@@ -487,27 +526,27 @@ export class TestingCasesService {
           dto.testCaseResponse,
           async () => {
             await this.access.project(actor, tenantId, projectId, { tx, write: true });
-            const current = await tx.testCases.findFirst({
+            const hint = await tx.testCases.findFirst({
               where: { tenantId, projectId, id: caseId },
-              select: {
-                id: true,
-                requirementId: true,
-                version: true,
-                state: true,
-                stepsJson: true,
-                reviewedBasisId: true,
-              },
+              select: { requirementId: true },
             });
-            if (!current) throw CASE_NOT_FOUND();
-            if (current.version !== body.version) {
-              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-            }
-            const requirement = await TestingCasesService.guardRequirement(
+            if (!hint) throw CASE_NOT_FOUND();
+            const requirement = await TestingCasesService.lockRequirement(
               tx,
               tenantId,
               projectId,
-              current.requirementId,
+              hint.requirementId,
             );
+            const current = await TestingCasesService.lockCase(
+              tx,
+              tenantId,
+              projectId,
+              caseId,
+              hint.requirementId,
+            );
+            if (current.version !== body.version) {
+              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+            }
             if (requirement.testingRevision !== body.testingRevision) {
               throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
             }
@@ -519,12 +558,13 @@ export class TestingCasesService {
                 current.requirementId,
                 current.reviewedBasisId,
                 body.sourceRefs,
+                requirement.currentTestBasisId,
               );
             const stepsChanged =
               body.steps !== undefined &&
               JSON.stringify(body.steps) !== JSON.stringify(current.stepsJson);
-            const row = await tx.testCases.update({
-              where: { id: caseId },
+            const changed = await tx.testCases.updateMany({
+              where: { id: caseId, tenantId, projectId, version: body.version },
               data: {
                 ...(body.title !== undefined ? { title: body.title } : {}),
                 ...(body.objectiveMd !== undefined ? { objectiveMd: body.objectiveMd } : {}),
@@ -546,12 +586,18 @@ export class TestingCasesService {
                 // Editing steps changes what "unclear" meant for older revisions.
                 ...(stepsChanged ? { clarityRevision: { increment: 1 } } : {}),
               },
-              select: detailSelect,
             });
+            if (changed.count !== 1)
+              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
             await tx.requirements.update({
               where: { id: current.requirementId },
               data: { testingRevision: { increment: 1 } },
             });
+            const row = await tx.testCases.findFirst({
+              where: { id: caseId, tenantId, projectId },
+              select: detailSelect,
+            });
+            if (!row) throw CASE_NOT_FOUND();
             await writeAudit(tx, {
               tenantId,
               actorUserId: actor.userId,
@@ -602,20 +648,27 @@ export class TestingCasesService {
           dto.testCaseResponse,
           async () => {
             await this.access.project(actor, tenantId, projectId, { tx, write: true });
-            const current = await tx.testCases.findFirst({
+            const hint = await tx.testCases.findFirst({
               where: { tenantId, projectId, id: caseId },
-              select: { id: true, requirementId: true, version: true, state: true },
+              select: { requirementId: true },
             });
-            if (!current) throw CASE_NOT_FOUND();
-            if (current.version !== body.version) {
-              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-            }
-            const requirement = await TestingCasesService.guardRequirement(
+            if (!hint) throw CASE_NOT_FOUND();
+            const requirement = await TestingCasesService.lockRequirement(
               tx,
               tenantId,
               projectId,
-              current.requirementId,
+              hint.requirementId,
             );
+            const current = await TestingCasesService.lockCase(
+              tx,
+              tenantId,
+              projectId,
+              caseId,
+              hint.requirementId,
+            );
+            if (current.version !== body.version) {
+              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+            }
             if (requirement.testingRevision !== body.testingRevision) {
               throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
             }
@@ -624,8 +677,6 @@ export class TestingCasesService {
               throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
             }
             if (action === 'restore') {
-              await tx.$queryRaw`SELECT id FROM requirements
-            WHERE id=${current.requirementId} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`;
               const activeCount = await tx.testCases.count({
                 where: {
                   tenantId,
@@ -638,15 +689,21 @@ export class TestingCasesService {
                 throw new BusinessError(409, 'TEST_CASE_LIMIT_EXCEEDED');
               }
             }
-            const row = await tx.testCases.update({
-              where: { id: caseId },
+            const changed = await tx.testCases.updateMany({
+              where: { id: caseId, tenantId, projectId, version: body.version },
               data: { state: nextState, version: { increment: 1 }, updatedBy: actor.userId },
-              select: detailSelect,
             });
+            if (changed.count !== 1)
+              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
             await tx.requirements.update({
               where: { id: current.requirementId },
               data: { testingRevision: { increment: 1 } },
             });
+            const row = await tx.testCases.findFirst({
+              where: { id: caseId, tenantId, projectId },
+              select: detailSelect,
+            });
+            if (!row) throw CASE_NOT_FOUND();
             await writeAudit(tx, {
               tenantId,
               actorUserId: actor.userId,

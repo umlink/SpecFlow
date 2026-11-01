@@ -44,7 +44,7 @@ export class TimesheetsController {
   }
   @Post('time-entries')
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'createTimeEntry', status: 201, response: entryResponseSchema })
+  @ApiEndpoint({ operationId: 'createTimeEntry', status: 200, response: entryResponseSchema })
   create(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectScopeParams })

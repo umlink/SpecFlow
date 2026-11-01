@@ -213,16 +213,16 @@ sequenceDiagram
 | AI 主密钥 | AI_ENCRYPTION_KEY、AI_ENCRYPTION_KEY_VERSION | AES-256-GCM，所有副本一致，随密钥版本留旧解密能力；不提交真实值；提供商 Key 存数据库密文 |
 | 七牛 | QINIU_ACCESS_KEY、QINIU_SECRET_KEY、QINIU_BUCKET、QINIU_REGION、QINIU_PRIVATE_DOMAIN | 服务端共享；缺配置文本可启动，启用时验证完整性，资源由部署方开通 |
 | 容量 | DB_POOL_SIZE、AI_MAX_CONCURRENT、UPLOAD_MAX_CONCURRENT、临时目录/空间配额 | 每副本受限，DB 总连接=副本数×池大小+迁移/运维余量；默认值随初始基准设定并记录，不承诺无界并发 |
-| 模型出网 | AI_ALLOWED_ORIGINS | 部署级允许的模型 origin，含需要的内网地址；租户只能在部署允许范围配置，不允许任意代理/脚本 |
+| 模型出网 | AI_ALLOWED_ORIGINS | 部署级允许的模型 origin；生产只接受 HTTPS，开发/测试可显式允许 HTTP 内网模型；租户只能在部署允许范围配置，不允许任意代理/脚本 |
 | 模型预算 | AI_MODEL_LIMITS_JSON | 部署维护的 provider/model 上下文上限及计量适配；严格校验，未知上限明确返回 MODEL_LIMIT_UNKNOWN 待补配置，不能猜测上限后外发全量数据 |
 
 Nginx 托管 SPA history fallback；`/api` 保留真实 404 不回 index.html；仅代理到 server 私网，MySQL 不暴露公网。统一 HTTPS，multipart 请求上限至少 21m 并验证总开销；AI 路由读取 135 秒、前端 140 秒配合服务端 125 秒上限，普通 API 不放宽。安全 CSP 配合 blob: 图片，不允许任意 HTML/JSX 执行；外链图片不自动加载。
 
-Compose 交付 MySQL、至少两个 server、Nginx；同一 server 镜像内置相同模板/迁移版本，配置一致。迁移是部署单次任务，不让每副本启动抢迁移；健康 live 只进程，ready 验 MySQL 可读写所需连通，七牛/模型连通另作诊断，不把可选外部故障判进程死亡。SIGTERM 停接新流量、停止领取新 job，给在途请求固定退出预算；已登记请求超期回收，不承诺重启续跑。
+Compose 交付 MySQL、至少两个 server、Nginx；同一 server 镜像内置相同模板/迁移版本，配置一致。迁移是部署单次任务，不让每副本启动抢迁移；健康 live 只进程，ready 验 MySQL 可读写所需连通，七牛/模型连通另作诊断，不把可选外部故障判进程死亡。SIGTERM 停接新流量、停止领取新 job，并在固定预算内等待当前 job 和在途请求收口；超时记录稳定告警后退出，租约到期再由其他副本回收，不承诺重启续跑。
 
 ### 外部地址的最小保护
 
-管理员配置模型地址也不等于可任意探测主机。仅允许 HTTP(S)、禁止 URL 内嵌用户名密码；匹配部署允许 origin，阻止云元数据/link-local，DNS 解析和重定向后都重验，默认不跨 origin 跳转。合法内网模型由部署明确加入允许集合，不一刀切禁止私网。测试只作最小模型请求，返回规范化错误，日志不记录 Key/完整 URL 查询参数/正文；这属于现有 Base URL 功能边界，不新增代理产品。
+管理员配置模型地址也不等于可任意探测主机。生产仅允许 HTTPS，开发/测试可显式允许 HTTP；禁止 URL 内嵌用户名密码，匹配部署允许 origin，阻止云元数据/link-local，DNS 解析和重定向后都重验，默认不跨 origin 跳转。合法内网模型仍需由部署明确加入允许集合，并在生产提供 TLS。测试只作最小模型请求，返回规范化错误，日志不记录 Key/完整 URL 查询参数/正文；这属于现有 Base URL 功能边界，不新增代理产品。
 
 ### 迁移与恢复
 

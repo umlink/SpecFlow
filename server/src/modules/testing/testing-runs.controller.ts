@@ -29,7 +29,7 @@ export class TestingRunsController {
   @Post('requirements/:id/test-runs')
   @ApiEndpoint({
     operationId: 'createTestRun',
-    status: 201,
+    status: 200,
     response: z.strictObject({
       runId: z.uuid(),
       status: runs.runStatus,
@@ -151,7 +151,7 @@ export class TestingRunsController {
   @Post('test-cases/:caseId/clarifications')
   @ApiEndpoint({
     operationId: 'createTestCaseClarification',
-    status: 201,
+    status: 200,
     response: runs.clarificationResponse,
   })
   @ApiIdempotencyHeader()

@@ -79,7 +79,7 @@ const input = {
 };
 async function create() {
   const r = await req(leader, 'POST', '', input);
-  expect(r.statusCode, r.body).toBe(201);
+  expect(r.statusCode, r.body).toBe(200);
   return iterationResponseSchema.parse(r.json<unknown>());
 }
 beforeAll(async () => {
@@ -173,7 +173,7 @@ describe('iteration planned maintenance', () => {
       req(leader, 'POST', '', input, key),
       req(leader, 'POST', '', input, key),
     ]);
-    expect(responses.map((row) => row.statusCode)).toEqual([201, 201]);
+    expect(responses.map((row) => row.statusCode)).toEqual([200, 200]);
     expect(responses[0]?.json()).toEqual(responses[1]?.json());
     const conflict = await req(leader, 'POST', '', { ...input, name: 'different' }, key);
     expect(conflict.statusCode).toBe(409);
@@ -260,7 +260,7 @@ describe('iteration planned maintenance', () => {
       },
     });
     const response = await req(leader, 'POST', '', { ...input, attachments: { mountIds: [aid] } });
-    expect(response.statusCode, response.body).toBe(201);
+    expect(response.statusCode, response.body).toBe(200);
     const row = iterationResponseSchema.parse(response.json<unknown>());
     expect((await db.attachments.findUniqueOrThrow({ where: { id: aid } })).status).toBe('active');
     expect(

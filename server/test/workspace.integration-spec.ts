@@ -68,7 +68,7 @@ async function organization() {
     slug: 'ws-' + newId(),
     ownerEmail: ownerUser.email,
   });
-  expect(response.statusCode).toBe(201);
+  expect(response.statusCode).toBe(200);
   const data = dto.tenantCreatedSchema.parse(response.json<unknown>());
   tenants.push(data.tenant.id);
   const token = new URL(data.invitation.invitationUrl).hash.slice('#token='.length);
@@ -353,7 +353,7 @@ describe('workspace permissions, invitations and lifecycle', () => {
     const first = await request(actor, 'POST', `/api/tenants/${id}/invitations`, {
       email: user.email,
     });
-    expect(first.statusCode).toBe(201);
+    expect(first.statusCode).toBe(200);
     const token = new URL(
       dto.invitationResponseSchema.parse(first.json<unknown>()).invitationUrl,
     ).hash.slice(7);

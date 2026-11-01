@@ -41,7 +41,7 @@ export class CommentsController {
   }
   @Post()
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'createComment', status: 201, response: dto.commentResponse })
+  @ApiEndpoint({ operationId: 'createComment', status: 200, response: dto.commentResponse })
   create(
     @CurrentActor() actor: Actor,
     @Param({ schema: scopeParams }) { tenantId: tid, projectId: pid }: z.infer<typeof scopeParams>,

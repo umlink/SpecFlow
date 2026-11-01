@@ -43,7 +43,7 @@ export class TasksController {
     return this.tasks.get(actor, params.tenantId, params.projectId, params.id);
   }
   @Post()
-  @ApiEndpoint({ operationId: 'createTask', status: 201, response: dto.taskResponse })
+  @ApiEndpoint({ operationId: 'createTask', status: 200, response: dto.taskResponse })
   @ApiIdempotencyHeader()
   createTask(
     @CurrentActor() actor: Actor,

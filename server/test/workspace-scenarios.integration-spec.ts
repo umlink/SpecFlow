@@ -247,7 +247,7 @@ describe('workspace exact state scenarios through real HTTP/MySQL', () => {
       slug: 'pending-' + newId(),
       ownerEmail: original.email,
     });
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const data = dto.tenantCreatedSchema.parse(created.json<unknown>()),
       tid = data.tenant.id,
       oldToken = inviteToken(data.invitation.invitationUrl);
@@ -424,7 +424,7 @@ describe('workspace exact state scenarios through real HTTP/MySQL', () => {
       const invited = await request(f.owner, 'POST', `/api/tenants/${f.tid}/invitations`, {
         email: f.member.email,
       });
-      expect(invited.statusCode, invited.body).toBe(201);
+      expect(invited.statusCode, invited.body).toBe(200);
       const fresh = dto.invitationResponseSchema.parse(invited.json<unknown>());
       const accepted = await request(f.member, 'POST', '/api/invitations/accept', {
         token: inviteToken(fresh.invitationUrl),

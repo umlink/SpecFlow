@@ -180,7 +180,7 @@ function upload(
 }
 async function attachment(projectId: string, name?: string, mime?: string, content?: Buffer) {
   const result = await upload(projectId, name, mime, content);
-  expect(result.statusCode, result.body).toBe(201);
+  expect(result.statusCode, result.body).toBe(200);
   return attachmentSchema.parse(result.json<unknown>());
 }
 async function project() {

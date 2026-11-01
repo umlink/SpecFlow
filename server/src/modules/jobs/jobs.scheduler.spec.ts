@@ -16,7 +16,12 @@ describe('bounded job scheduler draining', () => {
       active--;
       return ++calls < 4 ? 'succeeded' : 'idle';
     });
-    const jobs = { recoverExpired: vi.fn(() => Promise.resolve(0)), runOnce, stop: vi.fn() };
+    const jobs = {
+      recoverExpired: vi.fn(() => Promise.resolve(0)),
+      runOnce,
+      stop: vi.fn(),
+      drain: vi.fn(() => Promise.resolve(true)),
+    };
     const module = await Test.createTestingModule({
       providers: [
         JobsScheduler,
@@ -33,6 +38,8 @@ describe('bounded job scheduler draining', () => {
     await scheduler.tick();
     expect(runOnce).toHaveBeenCalledTimes(4);
     expect(jobs.stop).toHaveBeenCalled();
+    expect(await scheduler.stopAndDrain(1234)).toBe(true);
+    expect(jobs.drain).toHaveBeenCalledWith(1234);
     await module.close();
   });
   it('caps a permanently nonempty queue and never starts work in test mode', async () => {
@@ -40,6 +47,7 @@ describe('bounded job scheduler draining', () => {
       recoverExpired: vi.fn(() => Promise.resolve(0)),
       runOnce: vi.fn(() => Promise.resolve('succeeded')),
       stop: vi.fn(),
+      drain: vi.fn(() => Promise.resolve(true)),
     };
     const config = new ConfigService({ NODE_ENV: 'development' });
     const module = await Test.createTestingModule({

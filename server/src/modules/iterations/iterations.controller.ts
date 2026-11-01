@@ -46,7 +46,7 @@ export class IterationsController {
   @Post('')
   @ApiEndpoint({
     operationId: 'createIteration',
-    status: 201,
+    status: 200,
     response: dto.iterationResponseSchema,
   })
   @ApiIdempotencyHeader()

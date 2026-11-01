@@ -31,12 +31,12 @@ async function iteration(status = 'planned') {
 }
 async function requirement(extra: object = {}) {
   const r = await f.request(f.member, 'POST', '/requirements', { title: 'Requirement', ...extra });
-  expect(r.statusCode, r.body).toBe(201);
+  expect(r.statusCode, r.body).toBe(200);
   return requirementResponse.parse(r.json<unknown>());
 }
 async function task(extra: object = {}) {
   const r = await f.request(f.member, 'POST', '/tasks', { title: 'Task', ...extra });
-  expect(r.statusCode, r.body).toBe(201);
+  expect(r.statusCode, r.body).toBe(200);
   return taskResponse.parse(r.json<unknown>());
 }
 describe('explicit requirement/task state and atomic alignment', () => {
@@ -231,7 +231,7 @@ describe('explicit requirement/task state and atomic alignment', () => {
       }),
       f.request(f.member, 'POST', '/tasks', { title: 'Racing create', requirementId: row.id }),
     ]);
-    expect(rs.map((r) => r.statusCode).sort()).toEqual([200, 201]);
+    expect(rs.map((r) => r.statusCode).sort()).toEqual([200, 200]);
     const tasks = await f.db.tasks.findMany({ where: { requirementId: row.id } });
     expect(tasks.every((t) => t.iterationId === b)).toBe(true);
   });
@@ -243,7 +243,7 @@ describe('explicit requirement/task state and atomic alignment', () => {
       documentId: row.id,
       bodyMd: 'Parent deletion',
     });
-    expect(comment.statusCode, comment.body).toBe(201);
+    expect(comment.statusCode, comment.body).toBe(200);
     const deleted = await f.request(f.member, 'DELETE', `/requirements/${row.id}?version=0`);
     expect(deleted.statusCode, deleted.body).toBe(204);
     const saved = await f.db.tasks.findUniqueOrThrow({ where: { id: t.id } });
@@ -260,7 +260,7 @@ describe('explicit requirement/task state and atomic alignment', () => {
       workDate: date,
       hours: '0.5',
     });
-    expect(time.statusCode, time.body).toBe(201);
+    expect(time.statusCode, time.body).toBe(200);
     expect((await f.request(f.member, 'DELETE', `/tasks/${t.id}?version=1`)).statusCode).toBe(409);
     const other = await f.request(f.leader, 'POST', '/tasks', { title: 'Leader created' });
     const otherTask = taskResponse.parse(other.json<unknown>());
@@ -279,7 +279,7 @@ describe('explicit requirement/task state and atomic alignment', () => {
       f.request(f.member, 'POST', '/time-entries', { taskId: t.id, workDate: date, hours: '0.5' }),
     ]);
     const codes = results.map((result) => result.statusCode);
-    expect((codes[0] === 204 && codes[1] === 404) || (codes[0] === 409 && codes[1] === 201)).toBe(
+    expect((codes[0] === 204 && codes[1] === 404) || (codes[0] === 409 && codes[1] === 200)).toBe(
       true,
     );
     const exists = await f.db.tasks.count({ where: { id: t.id } }),

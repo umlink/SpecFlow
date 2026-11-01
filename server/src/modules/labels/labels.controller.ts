@@ -26,7 +26,7 @@ export class LabelsController {
   }
   @Post()
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'createProjectLabel', status: 201, response: dto.labelResponse })
+  @ApiEndpoint({ operationId: 'createProjectLabel', status: 200, response: dto.labelResponse })
   create(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectScopeParams })

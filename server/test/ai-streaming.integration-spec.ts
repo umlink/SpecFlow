@@ -252,7 +252,7 @@ async function scenario() {
   });
   const path = `/requirements/${rid}/analysis-conversations`;
   const response = await f.request(f.leader, 'POST', path, {});
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   const conv = analysisConversation.parse(response.json<unknown>());
   const messages = `${path}/${conv.id}/messages`;
   const body = {
@@ -362,7 +362,7 @@ describe('real HTTP SSE and dedicated MySQL lifecycle (model stub)', () => {
         'POST',
         `/requirements/${s.rid}/analysis-conversations/${s.conv.id}/requests/${active.inFlightRequestId}/cancel`,
       );
-      expect(cancelled.statusCode).toBe(201);
+      expect(cancelled.statusCode).toBe(200);
       return answer;
     };
     const frames = events(await (await s.stream()).text());

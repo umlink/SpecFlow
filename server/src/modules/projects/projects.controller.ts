@@ -33,7 +33,7 @@ export class ProjectsController {
 
   @Post()
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'createProject', status: 201, response: projectResponseSchema })
+  @ApiEndpoint({ operationId: 'createProject', status: 200, response: projectResponseSchema })
   create(
     @CurrentActor() actor: Actor,
     @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
@@ -133,7 +133,7 @@ export class ProjectsController {
   }
   @Post(':projectId/members')
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'addProjectMember', status: 201, response: memberResponseSchema })
+  @ApiEndpoint({ operationId: 'addProjectMember', status: 200, response: memberResponseSchema })
   add(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectScopeParams })

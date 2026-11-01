@@ -26,7 +26,7 @@ export const entrySchema = z.object({
   note: z.string().nullable(),
   version: count,
 }) satisfies z.ZodType<
-  operations['createTimeEntry']['responses'][201]['content']['application/json']['data']
+  operations['createTimeEntry']['responses'][200]['content']['application/json']['data']
 >;
 export const entriesSchema = z.object({
   items: z.array(entrySchema).max(100),

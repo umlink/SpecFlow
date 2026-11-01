@@ -19,7 +19,7 @@ afterAll(async () => {
 });
 async function label(name = newId().slice(-20)) {
   const response = await f.request(f.leader, 'POST', '/labels', { name, color: 'blue' });
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   return labelResponse.parse(response.json<unknown>());
 }
 describe('project labels and velocity, real HTTP and dedicated MySQL', () => {
@@ -61,14 +61,14 @@ describe('project labels and velocity, real HTTP and dedicated MySQL', () => {
       title: 'Tagged task',
       labelIds: [current.id],
     });
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const task = taskResponse.parse(created.json<unknown>());
     expect(task.labels).toEqual([{ id: current.id, name: current.name, color: current.color }]);
     const req = await f.request(f.member, 'POST', '/requirements', {
       title: 'Tagged requirement',
       labelIds: [current.id],
     });
-    expect(req.statusCode, req.body).toBe(201);
+    expect(req.statusCode, req.body).toBe(200);
     const requirement = requirementResponse.parse(req.json<unknown>());
     expect(
       taskList
@@ -227,7 +227,7 @@ describe('one-level child tasks, independent state and exact effort', () => {
     const key = newId();
     const body = { title: 'Inherited child', parentTaskId: parent.id };
     const inherited = await f.request(f.member, 'POST', '/tasks', body, key);
-    expect(inherited.statusCode, inherited.body).toBe(201);
+    expect(inherited.statusCode, inherited.body).toBe(200);
     expect(taskResponse.parse(inherited.json<unknown>()).requirementId).toBe(req.id);
     expect(
       (await f.request(f.member, 'POST', '/tasks', { ...body, requirementId: null }, key))
@@ -239,7 +239,7 @@ describe('one-level child tasks, independent state and exact effort', () => {
       requirementId: null,
       iterationId: null,
     });
-    expect(detached.statusCode, detached.body).toBe(201);
+    expect(detached.statusCode, detached.body).toBe(200);
     expect(taskResponse.parse(detached.json<unknown>()).requirementId).toBeNull();
   });
   it('serializes parent deletion against child creation without orphaned or nested records', async () => {
@@ -252,7 +252,7 @@ describe('one-level child tasks, independent state and exact effort', () => {
     ]);
     expect([creation.statusCode, removal.statusCode]).toSatisfy(
       (statuses: number[]) =>
-        (statuses[0] === 201 && statuses[1] === 409) ||
+        (statuses[0] === 200 && statuses[1] === 409) ||
         (statuses[0] === 404 && statuses[1] === 204),
     );
     const exists = await f.db.tasks.count({ where: { id: parent.id } });
@@ -268,7 +268,7 @@ describe('one-level child tasks, independent state and exact effort', () => {
     const key = newId(),
       body = { title: 'Child', parentTaskId: parent.id };
     const response = await f.request(f.member, 'POST', '/tasks', body, key);
-    expect(response.statusCode, response.body).toBe(201);
+    expect(response.statusCode, response.body).toBe(200);
     const child = taskResponse.parse(response.json<unknown>());
     expect(child.parentTaskId).toBe(parent.id);
     expect(

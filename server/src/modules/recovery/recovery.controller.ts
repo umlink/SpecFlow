@@ -19,7 +19,7 @@ export class RecoveryController {
   @Post('platform/password-resets')
   @ApiBearerAuth()
   @Header('Cache-Control', 'no-store')
-  @ApiEndpoint({ operationId: 'issuePasswordReset', status: 201, response: resetLinkSchema })
+  @ApiEndpoint({ operationId: 'issuePasswordReset', status: 200, response: resetLinkSchema })
   request(@CurrentActor() actor: Actor, @Body({ schema: resetRequestSchema }) body: ResetRequest) {
     return this.recovery.requestReset(actor, body);
   }

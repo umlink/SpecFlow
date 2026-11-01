@@ -20,7 +20,7 @@ async function create(extra: Record<string, unknown> = {}) {
     assigneeId: f.member.userId,
     ...extra,
   });
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   return dto.defectResponse.parse(response.json<unknown>());
 }
 
@@ -143,7 +143,7 @@ describe('defects lifecycle', () => {
       title: '测试发现的缺陷',
       sourceTestRunItemId: itemId,
     });
-    expect(response.statusCode, response.body).toBe(201);
+    expect(response.statusCode, response.body).toBe(200);
     const defect = dto.defectResponse.parse(response.json<unknown>());
     expect(defect.status).toBe('reported');
     expect(defect.source?.testRunItemId).toBe(itemId);
@@ -233,7 +233,13 @@ describe('defects lifecycle', () => {
     const result = dto.defectResponse.parse(fixed.json<unknown>());
     expect(result.status).toBe('ready_for_retest');
     expect(result.latestFix?.commitSha).toBe('abc123');
-    const replay = await f.request(f.member, 'POST', `/defects/${row.id}/ci-callback`, payload, key);
+    const replay = await f.request(
+      f.member,
+      'POST',
+      `/defects/${row.id}/ci-callback`,
+      payload,
+      key,
+    );
     expect(replay.statusCode, replay.body).toBe(200);
     expect(replay.json()).toEqual(fixed.json());
   });
@@ -247,7 +253,7 @@ describe('defects lifecycle', () => {
       mentions: [],
       attachments: { mountIds: [] },
     });
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const list = await f.request(
       f.member,
       'GET',

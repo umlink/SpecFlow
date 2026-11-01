@@ -25,7 +25,7 @@ it('paginates a board column with exact shared filters and binds the cursor to t
           labelIds: [label.id],
         })
       ).statusCode,
-    ).toBe(201);
+    ).toBe(200);
   await f.request(f.member, 'POST', '/tasks', {
     title: 'Outside priority',
     priority: 'P2',

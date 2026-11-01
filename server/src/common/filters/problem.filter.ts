@@ -70,7 +70,7 @@ export class ProblemFilter implements ExceptionFilter {
       ['P1001', 'P1002', 'P1008', 'P1017', 'P2024', 'P2028'].includes(databaseCode);
     const integrityFailure =
       isRetryableDbTransactionError(exception) ||
-      (typeof databaseCode === 'string' && ['P2002', 'P2003'].includes(databaseCode));
+      (typeof databaseCode === 'string' && ['P2002', 'P2003', 'P2025'].includes(databaseCode));
     const causes = { nativeCsrf, queryTimeout, dependencyFailure, integrityFailure };
     const status = getProblemStatus(exception, causes);
     const exceptionResponse =

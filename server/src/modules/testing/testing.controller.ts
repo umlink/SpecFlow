@@ -42,7 +42,7 @@ export class TestingController {
   }
 
   @Post('requirements/:id/test-cases')
-  @ApiEndpoint({ operationId: 'createTestCase', status: 201, response: dto.testCaseResponse })
+  @ApiEndpoint({ operationId: 'createTestCase', status: 200, response: dto.testCaseResponse })
   @ApiIdempotencyHeader()
   createTestCase(
     @CurrentActor() actor: Actor,

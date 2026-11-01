@@ -93,7 +93,7 @@ describe('task declaration HTTP and OpenAPI contract', () => {
       listTasks: 200,
       listChildTasks: 200,
       getTask: 200,
-      createTask: 201,
+      createTask: 200,
       updateTask: 200,
       getTaskHistory: 200,
       deleteTask: 204,
@@ -211,14 +211,14 @@ describe('task declaration HTTP and OpenAPI contract', () => {
       unassigned: true,
     });
   });
-  it('returns 201 on create and 200 on state actions while preserving body, scope and key', async () => {
+  it('returns 200 on create and 200 on state actions while preserving body, scope and key', async () => {
     const created = await app.inject({
       method: 'POST',
       url: base,
       headers,
       payload: { title: '  Task  ' },
     });
-    expect(created.statusCode).toBe(201);
+    expect(created.statusCode).toBe(200);
     expect(successEnvelopeSchema(taskResponse).parse(created.json<unknown>()).data).toEqual(task);
     expect(tasks.create).toHaveBeenCalledWith(
       actor,

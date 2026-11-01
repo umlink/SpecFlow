@@ -130,7 +130,9 @@ describe('runtime delivery real HTTP/MySQL', () => {
     expect(await db.projectMemberPeriods.count({ where: { projectId: ids.project } })).toBe(1);
   });
   it('starts the real main process and exits cleanly after SIGTERM', async () => {
-    await execute('pnpm', ['build'], { cwd: serverDir, env: process.env });
+    // Resolve the repository-pinned package manager version instead of a host shim
+    // that may enforce unrelated global install policy before running the script.
+    await execute('corepack', ['pnpm', 'build'], { cwd: serverDir, env: process.env });
     const { createServer } = await import('node:net');
     const reservation = createServer();
     await new Promise<void>((resolve) => reservation.listen(0, '127.0.0.1', resolve));

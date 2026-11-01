@@ -66,7 +66,7 @@ async function issue(identifier: string, accessToken = adminToken) {
     headers: { authorization: 'Bearer ' + accessToken },
     payload: { userIdentifier: identifier, verifiedReason: 'Verified by the test operator.' },
   });
-  expect(response.statusCode).toBe(201);
+  expect(response.statusCode).toBe(200);
   expect(response.headers['cache-control']).toBe('no-store');
   const result = resetLinkSchema.parse(response.json<unknown>());
   const token = new URLSearchParams(new URL(result.resetUrl).hash.slice(1)).get('token');

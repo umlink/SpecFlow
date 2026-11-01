@@ -28,7 +28,7 @@ export class PlatformTenantsController {
   @Post('')
   @ApiEndpoint({
     operationId: 'createPlatformTenant',
-    status: 201,
+    status: 200,
     response: dto.tenantCreatedSchema,
   })
   createPlatformTenant(

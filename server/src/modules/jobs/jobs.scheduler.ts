@@ -53,4 +53,9 @@ export class JobsScheduler implements OnModuleDestroy {
     this.stopped = true;
     this.jobs.stop();
   }
+
+  async stopAndDrain(timeoutMs = 10000): Promise<boolean> {
+    this.onModuleDestroy();
+    return this.jobs.drain(timeoutMs);
+  }
 }

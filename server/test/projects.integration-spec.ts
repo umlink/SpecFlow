@@ -84,7 +84,7 @@ async function project() {
     key: 'P' + projects.length,
     name: 'Test project',
   });
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   const row = projectResponseSchema.parse(response.json<unknown>());
   projects.push(row.id);
   return row;
@@ -211,7 +211,7 @@ describe('project access with real Fastify/MySQL', () => {
     ).toBe(409);
     expect(
       (await request('POST', owner, '/' + row.id + '/members', { userId: member })).statusCode,
-    ).toBe(201);
+    ).toBe(200);
     expect((await request('GET', member, '/' + row.id)).statusCode).toBe(200);
     expect((await request('GET', member, '/' + row.id + '/member-candidates')).statusCode).toBe(
       200,
@@ -314,7 +314,7 @@ describe('project access with real Fastify/MySQL', () => {
       request('POST', leader, '', body, key),
       request('POST', leader, '', body, key),
     ]);
-    expect(responses.map((row) => row.statusCode)).toEqual([201, 201]);
+    expect(responses.map((row) => row.statusCode)).toEqual([200, 200]);
     const first = projectResponseSchema.parse(responses[0]?.json<unknown>());
     const second = projectResponseSchema.parse(responses[1]?.json<unknown>());
     projects.push(first.id);
@@ -379,7 +379,7 @@ describe('project access with real Fastify/MySQL', () => {
     const row = await project();
     expect(
       (await request('POST', leader, '/' + row.id + '/members', { userId: member })).statusCode,
-    ).toBe(201);
+    ).toBe(200);
     await db.requirements.createMany({
       data: Array.from({ length: 1000 }, (_, i) => ({
         code: fixtureCode('R'),

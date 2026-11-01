@@ -25,7 +25,7 @@ async function create() {
     plannedStartDate: '2026-01-01',
     plannedEndDate: '2026-01-02',
   });
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   return iterationResponseSchema.parse(response.json<unknown>());
 }
 async function start(id: string, version = 0, action = 'start') {
@@ -58,7 +58,7 @@ describe('precise iteration state scenarios ST10 ST11 ST34', () => {
       title: 'Historical time',
       iterationId: iteration.id,
     });
-    expect(response.statusCode, response.body).toBe(201);
+    expect(response.statusCode, response.body).toBe(200);
     const task = taskResponse.parse(response.json<unknown>());
     expect(
       (
@@ -80,7 +80,7 @@ describe('precise iteration state scenarios ST10 ST11 ST34', () => {
       workDate,
       hours: '2',
     });
-    expect(logged.statusCode, logged.body).toBe(201);
+    expect(logged.statusCode, logged.body).toBe(200);
     expect(await snapshot(iteration.id, 1)).toEqual(frozen);
     await start(iteration.id, first.version, 'reopen');
     await close(iteration.id);
@@ -113,7 +113,7 @@ describe('precise iteration state scenarios ST10 ST11 ST34', () => {
       title: 'Overdue actual facts',
       iterationId: row.id,
     });
-    expect(created.statusCode, created.body).toBe(201);
+    expect(created.statusCode, created.body).toBe(200);
     const task = taskResponse.parse(created.json<unknown>());
     for (const [workDate, hours] of [
       [startDate, '1.5'],
@@ -124,7 +124,7 @@ describe('precise iteration state scenarios ST10 ST11 ST34', () => {
         workDate,
         hours,
       });
-      expect(response.statusCode, response.body).toBe(201);
+      expect(response.statusCode, response.body).toBe(200);
     }
     const preview = await f.request(f.leader, 'GET', `/iterations/${row.id}/close-preview`);
     expect(preview.statusCode, preview.body).toBe(200);

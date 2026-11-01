@@ -67,7 +67,7 @@ async function create(userId = member, pid = p1, body: object = {}, key = newId(
     { workDate: today, hours: '2.00', ...body },
     key,
   );
-  expect(response.statusCode, response.body).toBe(201);
+  expect(response.statusCode, response.body).toBe(200);
   return entryResponseSchema.parse(response.json<unknown>());
 }
 async function daily(userId = member, date = today) {
@@ -457,7 +457,7 @@ describe('timesheets real Fastify/MySQL', () => {
       request('POST', member, p2, '/time-entries', { workDate: today, hours: '13.00' }),
     ]);
     expect(results.map((r) => r.statusCode).sort(), results.map((r) => r.body).join()).toEqual([
-      201, 400,
+      200, 400,
     ]);
     expect(await daily()).toBe('13.00');
     expect(

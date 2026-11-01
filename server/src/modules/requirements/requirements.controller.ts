@@ -49,7 +49,7 @@ export class RequirementsController {
     return this.requirements.taskSummary(actor, tenantId, projectId, id);
   }
   @Post('')
-  @ApiEndpoint({ operationId: 'createRequirement', status: 201, response: dto.requirementResponse })
+  @ApiEndpoint({ operationId: 'createRequirement', status: 200, response: dto.requirementResponse })
   @ApiIdempotencyHeader()
   createRequirement(
     @CurrentActor() actor: Actor,

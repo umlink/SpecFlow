@@ -23,11 +23,40 @@ export class JobsService {
   private readonly logger = new Logger(JobsService.name);
   private busy = false;
   private stopping = false;
+  private readonly idleWaiters = new Set<() => void>();
 
   constructor(private readonly db: PrismaService) {}
 
   stop(): void {
     this.stopping = true;
+    this.notifyIdle();
+  }
+
+  async drain(timeoutMs = 10000): Promise<boolean> {
+    if (!Number.isInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > 60000) {
+      throw new Error('Invalid job drain timeout.');
+    }
+    this.stop();
+    if (!this.busy) return true;
+    return new Promise<boolean>((resolve) => {
+      const state: { timer?: ReturnType<typeof setTimeout> } = {};
+      const onIdle = () => {
+        if (state.timer) clearTimeout(state.timer);
+        resolve(true);
+      };
+      this.idleWaiters.add(onIdle);
+      state.timer = setTimeout(() => {
+        this.idleWaiters.delete(onIdle);
+        resolve(false);
+      }, timeoutMs);
+      state.timer.unref();
+    });
+  }
+
+  private notifyIdle(): void {
+    if (this.busy) return;
+    for (const resolve of this.idleWaiters) resolve();
+    this.idleWaiters.clear();
   }
 
   // One pending row per free slot; no claim-ahead queue. Lease uses DB time.
@@ -199,6 +228,7 @@ export class JobsService {
       // Await actual handler settlement, not Promise.race: an ignored AbortSignal
       // must not free the slot while the external request is still running.
       this.busy = false;
+      this.notifyIdle();
     }
   }
 }

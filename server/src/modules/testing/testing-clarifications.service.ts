@@ -11,6 +11,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import * as dto from './dto/testing-runs.dto.js';
+import * as testingDto from './dto/testing.dto.js';
 
 const OPEN_LIMIT_PER_CASE = 20;
 
@@ -158,13 +159,14 @@ export class TestingClarificationsService {
               throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT, 'Case is retired.');
             }
             if (body.stepId) {
-              const steps = (
-                await tx.testCases.findFirst({
-                  where: { id: caseId },
-                  select: { stepsJson: true },
-                })
-              )?.stepsJson as { stepId?: string }[] | undefined;
-              if (!steps?.some((s) => s.stepId === body.stepId)) {
+              const storedCase = await tx.testCases.findFirst({
+                where: { id: caseId },
+                select: { stepsJson: true },
+              });
+              const steps = storedCase
+                ? testingDto.testCaseResponse.shape.steps.parse(storedCase.stepsJson)
+                : [];
+              if (!steps.some((step) => step.stepId === body.stepId)) {
                 throw new BusinessError(400, 'INVALID_VALUE', 'Unknown stepId.');
               }
             }
@@ -313,8 +315,9 @@ export class TestingClarificationsService {
               where: { id: issueId },
               select: itemSelect,
             });
+            if (!fresh) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
             return {
-              clarification: view(fresh!),
+              clarification: view(fresh),
               caseClarityRevision: testCase.clarityRevision + 1,
             };
           },

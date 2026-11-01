@@ -1016,8 +1016,8 @@
       "nextAction": "实现时验证结转任务互转/完成拒绝及取消/事实维护允许、曾排入对象后已移空计划删除与事件保留、响应字段只读及原有重开/关闭并发；数据库/API/浏览器未运行"
     }
   ],
-  "nextAction": "TC r2只读导图、人工/AI并行结果及不明确标注/澄清方案已完成静态核对，尚未开发；按TC-S1～S4实施，商用发布未决项仍单列。文档交付状态以dev-hotfix分支Git记录为准。",
-  "updatedAt": "2026-10-31T14:06:33.588658+00:00",
+  "nextAction": "测试用例与缺陷管理纵向切片已实现并推送；下一步完成TC-AC逐条验收、认证浏览器流程、真实模型与本地宿主执行、容量/p95及生产迁移部署，商用许可证未决项继续单列。",
+  "updatedAt": "2026-11-01T03:58:22+00:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",
@@ -1447,18 +1447,17 @@
   },
   "currentDelivery": {
     "source": "changes/delivery-status-sync.md",
-    "codeBaseline": "dfbe70a",
-    "reviewedAt": "2026-10-31T12:56:40.439968+00:00",
-    "reviewScope": "Notification opening and cross-snapshot tooling followup; targeted unit and Mock browser validation only",
+    "codeBaseline": "bea2915",
+    "reviewedAt": "2026-11-01T03:58:22+00:00",
+    "reviewScope": "Requirement testing and defect management vertical slices; local verification recorded, production acceptance remains pending",
     "latestIncrement": {
-      "source": "changes/verified-issues-fix.md",
-      "evidence": "evidence/verified-issues-fix-validation.json",
-      "baseCommit": "c288c30686239997c9c39f52b0c60e4d610da479",
+      "source": "changes/requirement-testing.md",
+      "baseCommit": "dbdd4d2",
       "workingTreeUncommitted": false,
-      "scope": "Notification waiting feedback, cross-snapshot contract check and accurate delivery records",
+      "scope": "Requirement testing and defect management vertical slices, database migrations, generated contracts and delivery documentation",
       "developmentComplete": true,
       "productionAcceptanceComplete": false,
-      "deliveredCommit": "dfbe70a9a8d2dd5989fb7b892299c91fdecb7b9c",
+      "deliveredCommit": "bea2915784ca192b79d791058f2bd23c4f336328",
       "pushed": true,
       "deliveryBranch": "dev-hotfix"
     },
@@ -2515,7 +2514,7 @@
     }
   },
   "requirementTesting": {
-    "status": "backend_implemented_frontend_pending",
+    "status": "implemented_with_local_verification",
     "source": "changes/requirement-testing.md",
     "evidence": "evidence/requirement-testing-design-validation.json",
     "licenseEvidence": "evidence/requirement-testing-license-inventory.json",
@@ -2588,6 +2587,10 @@
       "pushed": false
     },
     "deliveryTracking": "Subsequent document commit/push is tracked by dev-hotfix Git history; validation flags are historical",
+    "deliveredCommit": "bea2915784ca192b79d791058f2bd23c4f336328",
+    "deliveryBranch": "dev-hotfix",
+    "committed": true,
+    "pushed": true,
     "previousDesignChecks": {
       "markdownDocuments": 12,
       "localLinks": 241,
@@ -2654,7 +2657,7 @@
         "real local host execution",
         "capacity/p95",
         "browser mock with authenticated project data",
-        "krflow-dev/prod migration"
+        "production migration/deployment"
       ]
     },
     "runtimeVerifiedScope": "server unit + MySQL integration on krflow_test + web unit/build; no real model/local host/capacity/browser authenticated acceptance",
@@ -2692,7 +2695,7 @@
         "real local host execution",
         "capacity/p95",
         "browser mock with authenticated project data",
-        "krflow-dev/prod migration"
+        "production migration/deployment"
       ]
     },
     "developmentDatabaseSync": {

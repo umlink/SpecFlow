@@ -3,7 +3,7 @@
 - 修订号：design r6
 - applicable：true
 - 输入规格：[spec r14](spec.md)（2026-10-28）；B-01～B-11、状态转换表与 AI 设置清单为准，SHA-256 见 progress.json
-- 历史基线：[design r5](history/design-r5.md)，更早见[design r4](history/design-r4.md)；本轮同步需求与迭代归属交互，沿用已选视觉方向。
+- 本文件是当前 [design](../design.md) 的上一版快照；更早重复快照已清理。
 - 技术基线：tech-selection.md（已确认）；Vite 8、React 19、shadcn/ui + Tailwind CSS（base 默认色系）、MDXEditor 3、Recharts 3
 - 参考资产：无用户提供的视觉稿；本文件是基于规格与 shadcn/ui 基线的设计规范；产品规则已按授权修订，尚无实现截图或视觉验收证据
 - 适用范围：v1 全部页面；v1.1 的标签、子任务、验收标准、速度图、附件预览、AI 流式输出不在本次实现范围

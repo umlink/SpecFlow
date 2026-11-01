@@ -49,7 +49,7 @@
 | [tech-selection](../tech-selection.md) | r5；基线引用同步到 data-model r6/architecture r6/API r5 |
 | [qiniu-integration](../qiniu-integration.md) | 基线引用同步到 spec r14/design r6 |
 
-历史版本保存为 `history/spec-r13.md`、`history/design-r5.md`、`history/architecture-r5.md`、`history/api-contracts-r4.md`、`history/data-model-r5.md`、`history/state-review-r11.md`、`history/backend-tooling-r4.md`。
+历史依据以当前文档和保留快照 `history/spec-r14.md`、`history/design-r6.md`、`history/architecture-r5.md`、`history/data-model-r5.md`、`history/state-review-r11.md`、`history/backend-tooling-r4.md` 为准；更早重复快照已清理。
 
 ## 契约与数据影响
 

@@ -1,6 +1,6 @@
 # AIFlow 技术方案
 
-- 修订：architecture r5，2026-10-28；输入为 spec r13 / design r5、data-model r5 及 backend-tooling r4；上版见 [r4](history/architecture-r4.md)。
+- 修订：architecture r5，2026-10-28；输入为当时的 spec、design、data-model 与 backend-tooling。更早重复快照已清理。
 - 范围：v1 技术设计与结构修正；SRC-023 同步已初始化的新版本。已存在最小应用与存活探针 OpenAPI；业务模块、数据库迁移、部署和云联调尚未完成。
 - 工作区状态：web/server 已出现 package.json 与工程初始化文件，进度/实际运行证据由 [工程初始化变更](changes/framework-bootstrap.md) 维护；本轮仅核对产品契约，不重跑或接管工程初始化。实际 Git 查询均回溯工作区根，与两独立仓库的目标布局有差异；保留现有文件/暂存区，不擅自拆仓或迁移历史。
 - 权威顺序：业务以 [spec](spec.md) 为准；本方案确定模块和关键机制，[API 契约](api-contracts.md) 确定 HTTP/字段，[数据模型](data-model.md) 确定逻辑持久化；生成 DTO/OpenAPI/Prisma 时必须一并核对，不能用某个技术文档改变产品规则。

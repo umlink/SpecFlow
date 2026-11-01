@@ -1,6 +1,6 @@
 # AIFlow API 实现契约
 
-- 修订：api-contracts r6；基线 spec r14 / design r6 / [architecture r6](architecture.md) / data-model r6；上版见 [r5](history/api-contracts-r5.md)。本文件说明v1行为与已落实的具体传输约定；实际接口以Controller/Zod生成的OpenAPI为准，全集静态核对见[接口清单](evidence/api-inventory.json)。接口存在不代表所有验收、浏览器或部署/真实云联调已通过。
+- 修订：api-contracts r6；基线 spec r14 / design r6 / [architecture r6](../architecture.md) / data-model r6。本文件是当前契约的上一版快照；实际接口以Controller/Zod生成的OpenAPI为准。
 - 前缀 `/api`；生产同源 HTTPS。表中 `T=/tenants/{tenantId}`，`P=T/projects/{projectId}`，`id` 均在所属资源路径下。T 必须与 access 当前作用域一致；不能凭路径切组织。
 - 业务状态与权限采用 B-01/B-05/B-09/B-10/B-11；下表缩写 PM=项目负责人或已加入项目的组织 Owner/Admin，OA=组织 Owner/Admin。组织管理权不自动给项目内容权。
 

@@ -1,7 +1,7 @@
 # 技术栈版本兼容性记录
 
 - 修订：r2，2026-10-28；来源 SRC-023，用户要求“那就同步改为新版本”。
-- 当前决策以 [技术基线](tech-selection.md)、应用 package.json/lockfile 和 .nvmrc 为准。[原兼容性评估 r1](history/version-compatibility-review-r1.md) 保留为历史候选分析，不再作为初始化指令。
+- 当前决策以 [技术基线](tech-selection.md)、应用 package.json/lockfile 和 .nvmrc 为准。早期兼容性候选分析已清理，不再作为初始化指令。
 - 本次核对本机实际依赖与检查结果，不声称这些版本是未来的最新发布。
 
 ## 已采纳版本

@@ -1,6 +1,6 @@
 # AIFlow 数据模型与表结构（v1）
 
-- 修订：data-model r5；对齐 [architecture r5](architecture.md) / [API r4](api-contracts.md)。保留 r11 闭环修正，补齐删除保护/幂等/登录标识，精简重复关联与可选表；共35张逻辑表，仍未生成/执行迁移。本轮扩大迭代关闭快照两列工时合计精度，上版见 [r4](history/data-model-r4.md)。
+- 修订：data-model r5；对齐当时的 architecture 与 API。保留 r11 闭环修正，补齐删除保护/幂等/登录标识，精简重复关联与可选表；共35张逻辑表，仍未生成/执行迁移。本轮扩大迭代关闭快照两列工时合计精度；更早重复快照已清理。
 - 基线：spec r13（REQ-001～REQ-017、B-01～B-11、AC-001～AC-103）、design r5、tech-selection.md
 - 数据库：MySQL 8.4 LTS / InnoDB / utf8mb4；ORM：Prisma 6
 - 目标：支撑固定权限、固定状态、迭代关闭快照、工时日上限、七牛稳定引用、AI 请求回查与幂等，不引入 Redis/队列

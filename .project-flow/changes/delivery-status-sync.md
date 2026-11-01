@@ -1,8 +1,8 @@
 # 当前交付状态与剩余工作
 
-核对日期：2026-10-30。代码基准：`bd0c90e`，已推送 `origin/main`。该基线轮次仅对齐文档，没有新增功能、执行部署或重新运行应用测试；后续 Excel 增量见本页末尾。
+核对日期：2026-11-01。当前代码基准：`15b3b51`（`dev-hotfix`）。本页保留此前各轮交付记录；历史数字、日期和验证范围按原轮次理解，当前入口以本段、下方最新增量和 `progress.json` 为准。
 
-最新代码交付：`c288c30` 及通知/契约小修 `dfbe70a` 均已提交至 `dev-hotfix` 并推送 `origin/dev-hotfix`；以上 `bd0c90e` 为历史文档基线。本轮补充与验证范围见末节。
+近期代码交付包括 `c288c30`、`dfbe70a` 以及后续缺陷、工作台和工时接口增量；当前分支和提交以 Git 为准。本轮文档组织收口见本页“文档阅读边界”说明。
 
 ## 记录口径
 
@@ -17,7 +17,7 @@
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 账号、组织与平台       | 登录/组织选择、注册与邀请接受、自助改密/恢复落地、成员/邀请、组织设置、平台管理及负责人转让。见 [成员邀请](frontend-members-invitations.md)、[账号](frontend-account.md)、[平台](frontend-platform.md)、[负责人转让](owner-transfer.md)。                          |
 | 工作台与导航           | 当前组织本人任务四类摘要、全部任务分页、需求/动态、按需只读详情；工作台满宽布局，侧栏“工时”，组织设置位于左下角账号菜单。见 [工作台](frontend-login-workbench.md)。                                                                                                |
-| 项目、需求、任务与迭代 | 项目列表/概览/设置、需求与任务列表/详情、状态动作、迭代排期/关闭及燃尽；任务列表已接虚拟滚动。见 [项目](frontend-projects.md)、[需求](frontend-requirements.md)、[任务](frontend-tasks.md)、[迭代](frontend-iterations.md)。正式任务看板仍未实现。                 |
+| 项目、需求、任务与迭代 | 项目列表/概览/设置、需求与任务列表/详情、正式四列任务看板、状态动作、迭代排期/关闭及燃尽；列表与看板已接虚拟滚动。见 [项目](frontend-projects.md)、[需求](frontend-requirements.md)、[任务](frontend-tasks.md)、[迭代](frontend-iterations.md)、[看板](task-board.md)。 |
 | 工时、风险与周报       | 逐条工时、个人七日概览/记录/周表、项目汇总及累计偏差、规则风险/AI 建议入口、周报生成入口/历史/详情。工时参数在组织设置中维护。见 [工时](frontend-timesheets.md)、[风险](frontend-risks.md)、[周报](frontend-reports.md)、[组织设置](frontend-tenant-settings.md)。 |
 | 通知、搜索、审计与导出 | 通知中心/个人偏好、命令面板/结果页、审计查询及需求/任务/项目工时 Excel 入口。见 [通知](frontend-notifications.md)、[搜索](frontend-search.md)、[审计导出](frontend-audit-exports.md)。                                                                             |
 | Markdown 与附件媒体    | 当前通用编辑器为 `@uiw/react-md-editor`，统一安全渲染链路；内嵌图片、图片缩略图/放大、PDF 预览与引用复制已实现。见 [编辑器](markdown-editor-upgrade.md)、[媒体预览](attachment-media-preview.md)、[引用](attachment-inline-reference.md)。                         |
@@ -51,7 +51,11 @@
 
 ## 2026-10-30 后续安排与 Excel 导出增量
 
-按用户要求，正式任务看板（含列分页/虚拟化）、列表筛选透传、AI 提示词虚拟预览继续保留待办，本轮仅将任务/需求/工时导出改为 Excel `.xlsx`。实现及实际验证见 [Excel 导出变更](excel-exports.md)，不复用历史 CSV 文件结果作为本轮证据。
+本轮将任务/需求/工时导出改为 Excel `.xlsx`；正式任务看板、列表筛选透传和 AI 提示词虚拟预览随后已补齐，分别见 [本轮看板](task-board.md)、[筛选闭环](excel-filter-parity.md) 和 [预览增量](ai-template-preview.md)。不复用历史 CSV 文件结果作为本轮证据。
+
+## 文档阅读边界
+
+默认读取 [项目文档入口](../README.md)、本页和 `progress.json`，再按任务打开单个 `changes/` 记录。`history/` 仅保留少量上一版快照，早期重复快照已清理；`evidence/` 只在需要核对具体验证时读取。此次整理未改业务代码、契约或进度字段。
 
 ## 2026-10-30 V11-16 旧规则对齐
 
@@ -163,7 +167,7 @@ Web 全量 44 文件 214 项、真实 HTTP/MySQL 相关 3 文件 21 项、Chrome
 
 ## TC r2 后端实现（2026-10-31）
 
-[TC后端](requirement-testing.md#r2-后端实现交付2026-10-31)按用户指令先行交付：迁移`20261031000300_requirement_testing`仅应用krflow_test（零差异校验），用例/基线/生成/双通道批次/澄清/删除保护/MCP十工具/新错误码1309～1314全部落地；两端OpenAPI 154 paths / 190 operations与web类型同步。验证：后端单元76项、真实MySQL集成6项、lint/typecheck/build/format与openapi:check/api:check通过；EXPLAIN验证六大核心查询并将`idx_test_cases_scope_state`调整为`idx_test_cases_requirement`消除需求维列表filesort。数据/契约/AI模板增量已同步[data-model](data-model.md)、[api-contracts](api-contracts.md)、[ai-prompts](ai-prompts.md)与progress记录。
+[TC后端](requirement-testing.md#r2-后端实现交付2026-10-31)按用户指令先行交付：迁移`20261031000300_requirement_testing`仅应用krflow_test（零差异校验），用例/基线/生成/双通道批次/澄清/删除保护/MCP十工具/新错误码1309～1314全部落地；两端OpenAPI 154 paths / 190 operations与web类型同步。验证：后端单元76项、真实MySQL集成6项、lint/typecheck/build/format与openapi:check/api:check通过；EXPLAIN验证六大核心查询并将`idx_test_cases_scope_state`调整为`idx_test_cases_requirement`消除需求维列表filesort。数据/契约/AI模板增量已同步[data-model](../data-model.md)、[api-contracts](../api-contracts.md)、[ai-prompts](../ai-prompts.md)与progress记录。
 
 边界：前端页面、TC-AC逐条验收、真实模型质量、真实本地宿主执行、容量与p95、浏览器Mock均未做；迁移未应用krflow-dev/生产；商用发布未决项保持原状态；代码未提交推送（按用户后续指令执行）。
 

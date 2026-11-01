@@ -4,7 +4,7 @@
 - 文档修订：spec r15
 - 更新日期：2026-10-31（含下方 v1.1 增量；v1 历史基线保留）
 - 决策依据：SRC-025将需求改为迭代内的交付单元：需求可先不排期，进入实现中前必须排入；需求移动时未完成任务跟随；迭代关闭移出未完成需求与全部执行态任务（含无需求任务）；有需求的任务迭代必须与需求一致，重开按 B-05 对齐；燃尽仍按任务数。SRC-024及此前规则保留，当前v1保持17项需求、101个有效AC、35张逻辑表，不新增状态。
-- 历史基线：[spec r14](history/spec-r14.md)、[spec r13](history/spec-r13.md)、[spec r12](history/spec-r12.md)、[spec r11](history/spec-r11.md)，更早见 [spec r9](history/spec-r9.md)；配套设计：[design r6](design.md)；落实清单：[评审处理结果](prd-review.md)；组合场景核对见 [状态审查](state-review.md)。
+- 上一版快照：[spec r14](history/spec-r14.md)；配套设计：[design r6](design.md)；落实清单：[评审处理结果](prd-review.md)；组合场景核对见 [状态审查](state-review.md)。
 
 ## 来源与范围
 

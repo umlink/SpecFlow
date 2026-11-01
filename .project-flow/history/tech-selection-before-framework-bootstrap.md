@@ -1,6 +1,6 @@
 # AIFlow 技术选型确认表
 
-- 修订：tech-selection r3；旧基线见 [历史技术选型](history/tech-selection-before-qiniu.md)
+- 修订：tech-selection r3；这是保留的初始化前快照。
 - 来源：SRC-004、SRC-006、SRC-010、SRC-013、SRC-014、SRC-017、SRC-018、SRC-019
 - 状态：已确认（2026-10-28）；将写入 architecture.md，并作为 Plan 与验证配置的依据
 - 原则：优先成熟、可维护、少运维；不引入 Redis、消息队列、微服务，除非明确需要

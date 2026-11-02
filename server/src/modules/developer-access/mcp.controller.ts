@@ -235,7 +235,7 @@ export class McpController {
       'get_requirement_context',
       {
         description:
-          'Read requirement and PRD metadata. Supply a PRD resourceId and contentRevision explicitly to read its full Markdown. Associated tasks use taskLimit and taskCursor for pagination; a first page is not the complete set.',
+          'Read requirement and PRD metadata. Supply a PRD resourceId and contentRevision explicitly to read its full Markdown. Set includeRelatedTasks=false to skip sibling tasks (tasks:null); otherwise paginate with taskLimit/taskCursor, and a first page is not the complete set.',
         inputSchema: requirementInput,
         annotations,
       },
@@ -246,7 +246,7 @@ export class McpController {
       'get_task_context',
       {
         description:
-          'Read a task, requirement/PRD versions and allowed own-task actions before any explicit write.',
+          'Read a task, requirement/PRD versions and allowed own-task actions before any explicit write. Set includeRelatedTasks=false for a smaller response that retains the full requirement/criteria and PRD directory but omits sibling tasks (tasks:null).',
         inputSchema: taskInput,
         annotations,
       },

@@ -45,6 +45,7 @@ description: 通过 AIFlow MCP 读取需求/PRD、执行本人任务、修复缺
 - 任务：`list_my_tasks({projectId})` 按 iterationId 分组，null 为未排期；默认不推荐草案/取消需求下的待办，进行中/阻塞仍展示并标明澄清点，其他状态可显式筛选。仅用已声明筛选字段，所有分页沿 nextCursor 继续；一页为空不代表无其他匹配。
 - 需求关联任务：`get_requirement_context` 的 taskLimit 为1～100、默认20，tasks.pageInfo.nextCursor 作同需求 taskCursor；游标不跨需求/项目，可读他人任务不代表可写。
 - 选中任务：读完整描述、task.version、requirement.version、独立 acceptanceCriteriaMd、双方迭代和 availableActions；负责人须等于 userId 才可写。他人任务只按权限读取；验收标准空时说明本次可验证边界，不自行认定已验收。
+- 精简读取：工具 schema 支持 `includeRelatedTasks` 且当前无需同需求任务时，任务/需求详情可传 false；`tasks:null`、`relatedTasksIncluded:false` 表示未读，不代表没有任务。需要关联任务时按前述分页读取；旧 schema 省略此参数。
 - PRD：默认只有目录。采用 MD 须逐份调 `get_requirement_context({projectId,requirementId,resourceId,contentRevision})` 读正文，保留实际 resourceId/contentRevision/SHA-256；超限说明未读范围，不换版本或静默截断，目录/摘要不算正文。
 - 项目缺陷：`list_defects({projectId})` 默认指派给本人；personScope=reported_by_me 查本人发现，all 查项目，selected 配 personField 和有界 personIds 查指定人员。处理前读 `get_defect_context` 的当前版本、需求/迭代、失败测试来源、历史与最新 CI 证据。
 

@@ -34,12 +34,21 @@ export const requirementInput = projectInput
     contentRevision: z.number().int().positive().optional(),
     taskLimit: z.number().int().min(1).max(100).optional(),
     taskCursor: z.string().max(2048).optional(),
+    includeRelatedTasks: z.boolean().optional(),
   })
   .refine(
     (v) => Boolean(v.resourceId) === (v.contentRevision !== undefined),
     'File ID and content revision must be supplied together',
+  )
+  .refine(
+    (v) =>
+      v.includeRelatedTasks !== false || (v.taskLimit === undefined && v.taskCursor === undefined),
+    'Task pagination requires includeRelatedTasks',
   );
-export const taskInput = projectInput.extend({ taskId: z.uuid() });
+export const taskInput = projectInput.extend({
+  taskId: z.uuid(),
+  includeRelatedTasks: z.boolean().optional(),
+});
 /** No arguments: the organization comes from the token, never from the caller. */
 export const tenantInput = z.strictObject({});
 export const projectListInput = z.strictObject({
@@ -360,16 +369,19 @@ export class DeveloperContextService {
         throw new BusinessError(409, 'SOURCE_CHANGED');
       document = read;
     }
-    const tasks = await this.tasks.list(
-      actor,
-      tenantId,
-      input.projectId,
-      taskQuery.parse({
-        requirementId: input.requirementId,
-        limit: input.taskLimit ?? 20,
-        ...(input.taskCursor ? { cursor: input.taskCursor } : {}),
-      }),
-    );
+    const tasks =
+      input.includeRelatedTasks === false
+        ? null
+        : await this.tasks.list(
+            actor,
+            tenantId,
+            input.projectId,
+            taskQuery.parse({
+              requirementId: input.requirementId,
+              limit: input.taskLimit ?? 20,
+              ...(input.taskCursor ? { cursor: input.taskCursor } : {}),
+            }),
+          );
     // Content reads may wait for cloud I/O: authorize once more before returning their result.
     await this.access.project(actor, tenantId, input.projectId);
     return {
@@ -381,6 +393,7 @@ export class DeveloperContextService {
         document,
       },
       tasks,
+      relatedTasksIncluded: input.includeRelatedTasks !== false,
       prototypes: { items: prototypes.items.map((node) => ({ ...node, contentRead: false })) },
       otherAttachmentsRead: false,
       readOnly: true,
@@ -391,7 +404,11 @@ export class DeveloperContextService {
     const requirement = task.requirementId
       ? await this.requirement(
           actor,
-          { projectId: input.projectId, requirementId: task.requirementId },
+          {
+            projectId: input.projectId,
+            requirementId: task.requirementId,
+            includeRelatedTasks: input.includeRelatedTasks,
+          },
           signal,
         )
       : null;
@@ -411,7 +428,10 @@ export class DeveloperContextService {
     return {
       task,
       requirement,
-      iteration: await this.iteration(actor, input.projectId, task.iterationId),
+      iteration:
+        requirement?.iteration?.id === task.iterationId
+          ? requirement.iteration
+          : await this.iteration(actor, input.projectId, task.iterationId),
       availableActions: writable ? ['update_my_task_state', 'complete_my_task'] : [],
       readOnly: !writable,
     };

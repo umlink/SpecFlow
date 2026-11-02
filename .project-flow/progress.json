@@ -1,4 +1,37 @@
 {
+  "mcpReadPerformance": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_verification",
+    "taskCode": "AIMCP-T-4",
+    "taskVersion": 3,
+    "requirementVersion": 1,
+    "validationTaskVersion": 2,
+    "validationRequirementVersion": 0,
+    "source": "changes/mcp-read-performance.md",
+    "evidence": "evidence/mcp-read-performance-validation.json",
+    "scope": "Single-statement unprotected PAT project reads; optional sibling-task omission with explicit unread marker; schema-aware shipped Skill guidance",
+    "developmentComplete": true,
+    "projectReadStatements": { "before": 8, "after": 1 },
+    "contextBytes": { "full": 15131, "withoutRelatedTasks": 1775 },
+    "checks": {
+      "serverUnitPassed": 79,
+      "initialMcpAndAccessPassed": 23,
+      "expandedMcpPerformancePassed": 25,
+      "writebackTestingDefectsPassed": 31,
+      "independentRunsNotSummed": true,
+      "typecheckBuildSourceLintChangedFormat": true,
+      "restContractsUnchanged": true,
+      "wholeDirectoryLint": "interrupted_while_scanning_generated_backups",
+      "wholeDirectoryFormat": "preexisting_2424_files_failed"
+    },
+    "migrations": [],
+    "taskCompletion": "done_confirmed_and_read_back_via_mcp",
+    "completionCommentId": "01a19b94-cded-74b3-b5e3-edde75e90a0a",
+    "deliveryBranch": "dev-hotfix",
+    "deliveryTracking": "User authorized scoped commit/push; delivery result is tracked by dev-hotfix and origin/dev-hotfix Git history",
+    "deployed": false,
+    "limitations": ["Production/gateway/cold native-client/multi-replica/capacity not verified", "Installed Skill unchanged; optional lean mode requires refreshed tool metadata"]
+  },
   "aiflowSkillCompaction": {
     "date": "2026-11-02",
     "status": "implemented_with_static_verification",

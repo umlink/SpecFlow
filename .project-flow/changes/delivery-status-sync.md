@@ -1,5 +1,9 @@
 # 当前交付状态与剩余工作
 
+## 2026-11-02 AIMCP-T-4 MCP 读取性能
+
+PAT 项目非保护性鉴权由 8 条 SQL 合并为 1 条，保留实时资格、写入锁及响应前重验；任务/需求上下文增加可选 `includeRelatedTasks:false`，以未读标识省略同需求任务页，随附 Skill 按 schema 支持情况使用。20 任务夹具的响应约 15KB→1.8KB；首轮完整请求中位数 3.28s→1.34s，后续负载下有波动，不作为生产 SLA。专项 25 项、初轮权限/MCP 23 项、写回/测试/缺陷 31 项分次通过，Server 79 单元、类型/构建/源码 Lint/改动文件格式与两端契约通过；全目录格式有既存 2424 文件问题，Lint 扫描既存构建备份后中断。详情及性能限制见[本轮变更](mcp-read-performance.md)与[证据](../evidence/mcp-read-performance-validation.json)。用户确认后已通过 MCP 标记完成并回读核实（任务 version 3、需求 version 1）；已授权仅提交推送本轮改动，交付结果以 `dev-hotfix` / `origin/dev-hotfix` Git 历史为准，未部署。
+
 2026-11-02 用户已授权本轮「复制给 AI」与 Skill 精简提交并推送；相关记录中的“未提交/未推送”及 validationTimeGitStatus 保留原验证时点含义，当前交付结果以 `dev-hotfix` 与 `origin/dev-hotfix` 的 Git 历史为准。
 
 ## 2026-11-02 AIFlow Skill 精简

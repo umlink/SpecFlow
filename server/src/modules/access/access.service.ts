@@ -63,6 +63,10 @@ const readScopeSchema = z.object({
   member: z.preprocess(jsonValue, memberSchema.nullable()),
   project: z.preprocess(jsonValue, projectSchema.nullable()),
   membership: z.preprocess(jsonValue, memberSchema.nullable()),
+  developerAccessEnabled: z
+    .union([z.boolean(), z.number(), z.bigint()])
+    .nullable()
+    .transform(Boolean),
 });
 function projectContext(
   actor: Actor,
@@ -180,8 +184,7 @@ export class AccessService {
     // A consistent read transaction is not a write authorization lock. Writes
     // always retain shared protection until commit, even if protect:false was supplied.
     const protect = Boolean(options.write || options.exclusiveProject || options.protect);
-    if (!protect && !actor.personalTokenId)
-      return this.readProject(actor, tenantId, projectId, options);
+    if (!protect) return this.readProject(actor, tenantId, projectId, options);
     const scope = await this.tenant(actor, tenantId, { tx: options.tx, protect });
     const sql = options.tx ?? this.db;
     const lock =
@@ -207,7 +210,7 @@ export class AccessService {
 
   /** One statement, current database state; never used for protected reads or writes.
    * LEFT JOINs retain missing-scope information so rejection precedence stays unchanged.
-   * EXISTS tolerates multiple valid refresh rows without multiplying scope results.
+   * EXISTS validates the current credential without multiplying scope results.
    */
   private async readProject(
     actor: Actor,
@@ -216,10 +219,17 @@ export class AccessService {
     options: ProjectOptions,
   ): Promise<ProjectContext> {
     const sql = options.tx ?? this.db;
+    const credential = actor.personalTokenId
+      ? Prisma.sql`EXISTS(SELECT 1 FROM personal_access_tokens s WHERE s.id=${actor.personalTokenId} AND s.user_id=u.id AND s.tenant_id=${actor.tenantId} AND s.user_token_version=${actor.tokenVersion} AND s.scope='developer' AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP(3))`
+      : Prisma.sql`EXISTS(SELECT 1 FROM refresh_tokens s WHERE s.user_id=u.id AND s.family_id=${actor.sessionId} AND s.user_token_version=${actor.tokenVersion} AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP(3))`;
+    const developerAccess = actor.personalTokenId
+      ? Prisma.sql`(SELECT developer_access_enabled FROM tenant_settings WHERE tenant_id=t.id)`
+      : Prisma.sql`NULL`;
     const [row] = z.array(readScopeSchema).parse(
       await sql.$queryRaw`
       SELECT JSON_OBJECT('id',u.id,'status',u.status,'tokenVersion',u.token_version,'platformRole',u.platform_role) AS account,
-        EXISTS(SELECT 1 FROM refresh_tokens s WHERE s.user_id=u.id AND s.family_id=${actor.sessionId} AND s.user_token_version=${actor.tokenVersion} AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP(3)) AS sessionActive,
+        ${credential} AS sessionActive,
+        ${developerAccess} AS developerAccessEnabled,
         IF(t.id IS NULL,NULL,JSON_OBJECT('id',t.id,'name',t.name,'status',t.status,'ownerUserId',t.owner_user_id,'version',t.version)) AS tenant,
         IF(m.id IS NULL,NULL,JSON_OBJECT('id',m.id,'userId',m.user_id,'status',m.status,'role',m.role)) AS member,
         IF(p.id IS NULL,NULL,JSON_OBJECT('id',p.id,'tenantId',p.tenant_id,'status',p.status,'leaderId',p.leader_id,'version',p.version,'name',p.name)) AS project,
@@ -243,6 +253,8 @@ export class AccessService {
     if (row.tenant.status !== 'active') throw new BusinessError(403, 'TENANT_DISABLED');
     if (!row.member || row.member.status !== 'active')
       throw new BusinessError(403, 'MEMBERSHIP_INACTIVE');
+    if (actor.personalTokenId && !row.developerAccessEnabled)
+      throw new BusinessError(403, commonErrorCodes.FORBIDDEN, 'Developer access is disabled.');
     if (!row.project) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return projectContext(
       actor,

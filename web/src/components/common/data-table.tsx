@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { ScrollArea } from '@base-ui/react/scroll-area';
 import { Columns3, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -208,149 +209,175 @@ export function DataTable<TData>({
         </DropdownMenu>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
-        {/* A named scroll region needs native keyboard scrolling. */}
-        {/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Named scroll regions need keyboard access. */}
-        <div
-          tabIndex={0}
-          ref={scrollRef}
-          role="region"
-          aria-label={`${label}滚动区域`}
-          onScroll={(event) => {
-            const element = event.currentTarget;
-            if (
-              !loadMoreError &&
-              element.scrollHeight - element.scrollTop - element.clientHeight < 240
-            )
-              loadMore();
-          }}
-          className="min-h-36 min-w-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          {/* eslint-enable jsx-a11y/no-noninteractive-tabindex */}
-          <table
-            aria-label={label}
-            aria-rowcount={totalCount === undefined ? -1 : totalCount + 1}
-            className="table-fixed border-separate border-spacing-0 text-[13px] leading-[1.35]"
-            style={{ width: baseWidth + (growColumnId ? extraWidth : 0) }}
+        <ScrollArea.Root className="relative flex min-h-36 min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Keep the native viewport for virtual rows, sticky cells and keyboard scrolling. */}
+          <ScrollArea.Viewport
+            tabIndex={0}
+            ref={scrollRef}
+            role="region"
+            aria-label={`${label}滚动区域`}
+            onScroll={(event) => {
+              const element = event.currentTarget;
+              if (
+                !loadMoreError &&
+                element.scrollHeight - element.scrollTop - element.clientHeight < 240
+              )
+                loadMore();
+            }}
+            className="min-h-0 min-w-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <colgroup>
-              {visibleColumns.map((column) => (
-                <col key={column.id} style={{ width: columnWidth(column.id, column.getSize()) }} />
-              ))}
-            </colgroup>
-            <thead className="sticky top-0 z-10 bg-muted">
-              {table.getHeaderGroups().map((group) => (
-                <tr key={group.id} style={{ height: HEADER_HEIGHT }}>
-                  {group.headers.map((header, index) => (
-                    <th
-                      key={header.id}
-                      scope="col"
-                      className={cn(
-                        'relative border-b bg-muted px-3 text-left text-xs font-medium whitespace-nowrap text-muted-foreground',
-                        hasRightBorder(index) && 'border-r border-border/60',
-                      )}
-                      style={cellStyle(index)}
-                    >
-                      <div className="truncate pr-1">
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(header.column.columnDef.header, header.getContext())}
-                      </div>
-                      {header.column.getCanResize() && (
-                        // ARIA's focusable separator is the keyboard-operated column-resize widget.
-                        // jsx-a11y does not recognize the focusable variant of this role.
-                        /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- ARIA focusable separator supports keyboard resizing. */
-                        <div
-                          role="separator"
-                          tabIndex={0}
-                          aria-label={`调整${typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : header.column.id}列宽`}
-                          aria-orientation="vertical"
-                          aria-valuenow={Math.round(header.column.getSize())}
-                          aria-valuemin={header.column.columnDef.minSize ?? 80}
-                          aria-valuemax={header.column.columnDef.maxSize ?? 800}
-                          onMouseDown={header.getResizeHandler()}
-                          onTouchStart={header.getResizeHandler()}
-                          onDoubleClick={() => header.column.resetSize()}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Home') {
-                              event.preventDefault();
-                              header.column.resetSize();
-                            } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                              event.preventDefault();
-                              const size = Math.min(
-                                header.column.columnDef.maxSize ?? 800,
-                                Math.max(
-                                  header.column.columnDef.minSize ?? 80,
-                                  header.column.getSize() + (event.key === 'ArrowRight' ? 16 : -16),
-                                ),
-                              );
-                              table.setColumnSizing((previous) => ({
-                                ...previous,
-                                [header.column.id]: size,
-                              }));
-                            }
-                          }}
-                          title="拖动调整列宽，双击恢复；键盘左右调整，Home 恢复"
-                          className={cn(
-                            'absolute top-0 right-0 z-20 h-full w-2 touch-none cursor-col-resize select-none after:absolute after:inset-y-2 after:left-1/2 after:w-px after:bg-border hover:after:w-0.5 hover:after:bg-primary focus-visible:outline-2 focus-visible:outline-ring',
-                            // The last handle stays inside the table so it cannot add horizontal overflow.
-                            index < group.headers.length - 1 && 'translate-x-1/2',
-                            header.column.getIsResizing() && 'after:w-0.5 after:bg-primary',
-                          )}
-                        />
-                        /* eslint-enable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */
-                      )}
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {paddingTop > 0 && (
-                <tr aria-hidden="true">
-                  <td colSpan={visibleColumns.length} style={{ height: paddingTop, padding: 0 }} />
-                </tr>
-              )}
-              {virtualRows.map((virtualRow) => {
-                const row = rows[virtualRow.index];
-                if (!row) return null;
-                return (
-                  <tr
-                    key={row.id}
-                    aria-rowindex={virtualRow.index + 2}
-                    className="group"
-                    style={{ height: rowHeight }}
-                  >
-                    {row.getVisibleCells().map((cell, index) => (
-                      <td
-                        key={cell.id}
-                        style={cellStyle(index)}
+            <ScrollArea.Content
+              render={<table />}
+              role="table"
+              aria-label={label}
+              aria-rowcount={totalCount === undefined ? -1 : totalCount + 1}
+              className="table-fixed border-separate border-spacing-0 text-[13px] leading-[1.35]"
+              style={{ width: baseWidth + (growColumnId ? extraWidth : 0) }}
+            >
+              <colgroup>
+                {visibleColumns.map((column) => (
+                  <col
+                    key={column.id}
+                    style={{ width: columnWidth(column.id, column.getSize()) }}
+                  />
+                ))}
+              </colgroup>
+              <thead className="sticky top-0 z-10 bg-muted">
+                {table.getHeaderGroups().map((group) => (
+                  <tr key={group.id} style={{ height: HEADER_HEIGHT }}>
+                    {group.headers.map((header, index) => (
+                      <th
+                        key={header.id}
+                        scope="col"
                         className={cn(
-                          'border-b border-border/60 bg-card px-3 py-0 group-hover:bg-muted group-focus-within:bg-muted',
-                          hasRightBorder(index) && 'border-r',
+                          'relative border-b bg-muted px-3 text-left text-xs font-medium whitespace-nowrap text-muted-foreground',
+                          hasRightBorder(index) && 'border-r border-border/60',
                         )}
+                        style={cellStyle(index)}
                       >
-                        <div
-                          className="flex min-w-0 items-center overflow-hidden"
-                          style={{ height: rowHeight - 1 }}
-                        >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        <div className="truncate pr-1">
+                          {header.isPlaceholder
+                            ? null
+                            : flexRender(header.column.columnDef.header, header.getContext())}
                         </div>
-                      </td>
+                        {header.column.getCanResize() && (
+                          // ARIA's focusable separator is the keyboard-operated column-resize widget.
+                          // jsx-a11y does not recognize the focusable variant of this role.
+                          /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- ARIA focusable separator supports keyboard resizing. */
+                          <div
+                            role="separator"
+                            tabIndex={0}
+                            aria-label={`调整${typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : header.column.id}列宽`}
+                            aria-orientation="vertical"
+                            aria-valuenow={Math.round(header.column.getSize())}
+                            aria-valuemin={header.column.columnDef.minSize ?? 80}
+                            aria-valuemax={header.column.columnDef.maxSize ?? 800}
+                            onMouseDown={header.getResizeHandler()}
+                            onTouchStart={header.getResizeHandler()}
+                            onDoubleClick={() => header.column.resetSize()}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Home') {
+                                event.preventDefault();
+                                header.column.resetSize();
+                              } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                                event.preventDefault();
+                                const size = Math.min(
+                                  header.column.columnDef.maxSize ?? 800,
+                                  Math.max(
+                                    header.column.columnDef.minSize ?? 80,
+                                    header.column.getSize() +
+                                      (event.key === 'ArrowRight' ? 16 : -16),
+                                  ),
+                                );
+                                table.setColumnSizing((previous) => ({
+                                  ...previous,
+                                  [header.column.id]: size,
+                                }));
+                              }
+                            }}
+                            title="拖动调整列宽，双击恢复；键盘左右调整，Home 恢复"
+                            className={cn(
+                              'absolute top-0 right-0 z-20 h-full w-2 touch-none cursor-col-resize select-none after:absolute after:inset-y-2 after:left-1/2 after:w-px after:bg-border hover:after:w-0.5 hover:after:bg-primary focus-visible:outline-2 focus-visible:outline-ring',
+                              // The last handle stays inside the table so it cannot add horizontal overflow.
+                              index < group.headers.length - 1 && 'translate-x-1/2',
+                              header.column.getIsResizing() && 'after:w-0.5 after:bg-primary',
+                            )}
+                          />
+                          /* eslint-enable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */
+                        )}
+                      </th>
                     ))}
                   </tr>
-                );
-              })}
-              {paddingBottom > 0 && (
-                <tr aria-hidden="true">
-                  <td
-                    colSpan={visibleColumns.length}
-                    style={{ height: paddingBottom, padding: 0 }}
-                  />
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </thead>
+              <tbody>
+                {paddingTop > 0 && (
+                  <tr aria-hidden="true">
+                    <td
+                      colSpan={visibleColumns.length}
+                      style={{ height: paddingTop, padding: 0 }}
+                    />
+                  </tr>
+                )}
+                {virtualRows.map((virtualRow) => {
+                  const row = rows[virtualRow.index];
+                  if (!row) return null;
+                  return (
+                    <tr
+                      key={row.id}
+                      aria-rowindex={virtualRow.index + 2}
+                      className="group"
+                      style={{ height: rowHeight }}
+                    >
+                      {row.getVisibleCells().map((cell, index) => (
+                        <td
+                          key={cell.id}
+                          style={cellStyle(index)}
+                          className={cn(
+                            'border-b border-border/60 bg-card px-3 py-0 group-hover:bg-muted group-focus-within:bg-muted',
+                            hasRightBorder(index) && 'border-r',
+                          )}
+                        >
+                          <div
+                            className="flex min-w-0 items-center overflow-hidden"
+                            style={{ height: rowHeight - 1 }}
+                          >
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+                {paddingBottom > 0 && (
+                  <tr aria-hidden="true">
+                    <td
+                      colSpan={visibleColumns.length}
+                      style={{ height: paddingBottom, padding: 0 }}
+                    />
+                  </tr>
+                )}
+              </tbody>
+            </ScrollArea.Content>
+          </ScrollArea.Viewport>
+          {/* Overlay tracks start below the sticky header and never reserve a native gutter. */}
+          <ScrollArea.Scrollbar
+            data-slot="data-table-scrollbar"
+            orientation="vertical"
+            style={{ top: HEADER_HEIGHT }}
+            className="pointer-events-none z-20 flex w-2.5 justify-center p-0.5 opacity-0 transition-opacity duration-150 data-scrolling:pointer-events-auto data-scrolling:opacity-100 data-scrolling:duration-0"
+          >
+            <ScrollArea.Thumb className="w-full rounded-full bg-muted-foreground/50" />
+          </ScrollArea.Scrollbar>
+          <ScrollArea.Scrollbar
+            data-slot="data-table-scrollbar"
+            orientation="horizontal"
+            className="pointer-events-none z-20 flex h-2.5 items-center p-0.5 opacity-0 transition-opacity duration-150 data-scrolling:pointer-events-auto data-scrolling:opacity-100 data-scrolling:duration-0"
+          >
+            <ScrollArea.Thumb className="h-full rounded-full bg-muted-foreground/50" />
+          </ScrollArea.Scrollbar>
+          <ScrollArea.Corner />
+        </ScrollArea.Root>
         <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-3 py-1.5 text-xs text-muted-foreground">
           <p aria-live="polite">
             共 {totalCount ?? data.length} 条{label.replace(/列表$/, '')} · 已加载 {data.length} 条

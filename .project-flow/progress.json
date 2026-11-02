@@ -3090,5 +3090,25 @@
     "committed": false,
     "pushed": false,
     "deployed": false
+  },
+  "tableScrollbars": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_verification",
+    "change": "changes/table-compact-borders.md",
+    "evidence": "evidence/table-scrollbars/validation.json",
+    "taskCode": "AIMCP-T-2",
+    "taskStatus": "done",
+    "taskVersion": 3,
+    "completionCommentId": "01a19ad5-0e10-717e-80bf-f73cdbdf865c",
+    "scope": "Shared DataTable scroll-only overlay tracks below the header; preserves virtualization, sticky cells and dynamic column sizing",
+    "webUnit": { "files": 3, "passed": 21 },
+    "browser": { "passed": 13, "data": "Mock API", "viewports": [1440, 1280, 1024] },
+    "checks": { "scopedLint": true, "affectedCodeFormat": true, "buildIncludingTypecheck": true, "diffCheck": true, "sharedDocumentFormat": "preexisting_failure_in_staged_baseline" },
+    "contractChanged": false,
+    "migrations": [],
+    "committed": true,
+    "pushed": false,
+    "deployed": false,
+    "limitations": ["Browser business data uses Mock API; real backend UI integration and touch devices not verified", "AIFlow task completion confirmed by user and verified via MCP on 2026-11-02; local commit authorized, no push or deployment"]
   }
 }

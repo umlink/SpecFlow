@@ -77,6 +77,74 @@ for (const viewport of [
   { width: 1280, height: 720 },
   { width: 1024, height: 768 },
 ]) {
+  test(`table scrollbars appear only while scrolling below the header ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await mockApi(page);
+    await manyRequirements(page);
+    await openList(page);
+    // Widen a real column so both axes overflow even at the widest desktop size.
+    const resize = page.getByRole('separator', { name: '调整标题列宽' });
+    await resize.focus();
+    for (let step = 0; step < 30; step++) await page.keyboard.press('ArrowRight');
+    const region = page.getByRole('region', { name: '需求列表滚动区域' });
+    // Native tracks must not reserve a permanent gutter, including beside the header.
+    await expect(region).toHaveCSS('scrollbar-width', 'none');
+    const vertical = page.locator(
+      '[data-slot="data-table-scrollbar"][data-orientation="vertical"]',
+    );
+    const horizontal = page.locator(
+      '[data-slot="data-table-scrollbar"][data-orientation="horizontal"]',
+    );
+    await region.hover();
+    await expect(vertical).toHaveCSS('opacity', '0');
+    await expect(horizontal).toHaveCSS('opacity', '0');
+    const header = page.getByRole('columnheader', { name: /^编码/ });
+    const before = await header.boundingBox();
+    if (!before) throw new Error('Table header is not visible');
+    const track = await vertical.boundingBox();
+    if (!track) throw new Error('Vertical scrollbar track is missing');
+    expect(track.y).toBeGreaterThanOrEqual(before.y + before.height);
+    await page.mouse.wheel(180, 180);
+    await expect(vertical).toHaveCSS('opacity', '1');
+    await expect(horizontal).toHaveCSS('opacity', '1');
+    await expect
+      .poll(() => region.evaluate((element: { scrollTop: number }) => element.scrollTop))
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => region.evaluate((element: { scrollLeft: number }) => element.scrollLeft))
+      .toBeGreaterThan(0);
+    expect((await header.boundingBox())?.y).toBeCloseTo(before.y, 0);
+    expect((await header.boundingBox())?.x).toBeCloseTo(before.x, 0);
+    const thumb = await vertical.locator('> div').boundingBox();
+    if (!thumb) throw new Error('Vertical scrollbar thumb is missing');
+    const beforeDrag = await region.evaluate((element: { scrollTop: number }) => element.scrollTop);
+    await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2 + 20, { steps: 3 });
+    await expect
+      .poll(() => region.evaluate((element: { scrollTop: number }) => element.scrollTop))
+      .toBeGreaterThan(beforeDrag);
+    await page.screenshot({
+      path: `../.project-flow/evidence/table-scrollbars/scrolling-${viewport.width}.png`,
+    });
+    await page.mouse.up();
+    // Staying hovered after scrolling stops must not keep either track visible.
+    await expect(vertical).toHaveCSS('opacity', '0');
+    await expect(horizontal).toHaveCSS('opacity', '0');
+    await region.focus();
+    const scrollTop = await region.evaluate((element: { scrollTop: number }) => element.scrollTop);
+    await page.keyboard.press('ArrowDown');
+    await expect
+      .poll(() => region.evaluate((element: { scrollTop: number }) => element.scrollTop))
+      .toBeGreaterThan(scrollTop);
+    await expect(vertical).toHaveCSS('opacity', '0');
+    await page.screenshot({
+      path: `../.project-flow/evidence/table-scrollbars/idle-${viewport.width}.png`,
+    });
+  });
+
   test(`requirement table layout and sticky columns ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await mockApi(page);
@@ -122,6 +190,15 @@ for (const viewport of [
     expect(errors).toEqual([]);
   });
 }
+
+test('table scrollbars are absent when neither axis overflows', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApi(page);
+  await manyRequirements(page, 1);
+  await openList(page);
+  await expect(page.getByText(/共 1 条需求/)).toBeVisible();
+  await expect(page.locator('[data-slot="data-table-scrollbar"]')).toHaveCount(0);
+});
 
 test('column resize, visibility, browser persistence, and reset', async ({ page }) => {
   await mockApi(page);

@@ -1,0 +1,36 @@
+{
+  "dataAsOf": "2026-11-02T05:56:54.645Z",
+  "data": {
+    "task": {
+      "id": "01a19ab2-546c-728f-8cf9-b173b4f82343",
+      "code": "AIMCP-T-2",
+      "projectId": "01a191ca-a521-74f4-b64c-fa81dc9702a6",
+      "title": "优化通用封装表格的滚动条",
+      "priority": "P0",
+      "assignee": {
+        "id": "01900000-0000-7000-8000-000000000001",
+        "displayName": "演示负责人"
+      },
+      "iterationId": "01a19aaf-98ce-7007-a13c-94611cb6d33d",
+      "hasCloseSnapshot": false,
+      "version": 3,
+      "createdBy": {
+        "id": "01900000-0000-7000-8000-000000000001",
+        "displayName": "演示负责人"
+      },
+      "createdAt": "2026-11-02T05:19:00.825Z",
+      "updatedAt": "2026-11-02T05:56:55.21Z",
+      "parentTaskId": null,
+      "labels": [],
+      "status": "done",
+      "requirementId": null,
+      "estimateHours": null,
+      "dueDate": "2026-11-02",
+      "descriptionMd": "1. 不要设置成默认可见\n2. 滚动条应该滚动时才出现，\n3. 滚动区域只在表格body区域，不能占用 header区域",
+      "blockedReason": null
+    },
+    "appliedVersion": 3,
+    "commentId": "01a19ad5-0e10-717e-80bf-f73cdbdf865c",
+    "replayed": false
+  }
+}

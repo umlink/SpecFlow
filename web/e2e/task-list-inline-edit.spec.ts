@@ -121,6 +121,43 @@ for (const viewport of [
   { width: 1280, height: 720 },
   { width: 1024, height: 768 },
 ]) {
+  test(`task scrollbars preserve pinned edge columns at ${viewport.width}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await fixture(page);
+    await openList(page);
+    await page.getByRole('separator', { name: '调整任务列宽' }).focus();
+    for (let step = 0; step < 30; step++) await page.keyboard.press('ArrowRight');
+    const region = page.getByRole('region', { name: '任务列表滚动区域' });
+    const horizontal = page.locator(
+      '[data-slot="data-table-scrollbar"][data-orientation="horizontal"]',
+    );
+    await expect(
+      page.locator('[data-slot="data-table-scrollbar"][data-orientation="vertical"]'),
+    ).toHaveCount(0);
+    await region.hover();
+    await expect(horizontal).toHaveCSS('opacity', '0');
+    const table = page.getByRole('table', { name: '任务列表' });
+    const edges = [
+      table.locator('thead th').first(),
+      table.locator('thead th').last(),
+      table.locator('tbody tr:not([aria-hidden]) td').first(),
+      table.locator('tbody tr:not([aria-hidden]) td').last(),
+    ];
+    const before = await Promise.all(edges.map((cell) => cell.boundingBox()));
+    await page.mouse.wheel(180, 0);
+    await expect(horizontal).toHaveCSS('opacity', '1');
+    await expect
+      .poll(() => region.evaluate((element: { scrollLeft: number }) => element.scrollLeft))
+      .toBeGreaterThan(0);
+    for (const [index, cell] of edges.entries()) {
+      expect((await cell.boundingBox())?.x).toBeCloseTo(before[index]?.x ?? 0, 0);
+    }
+    await page.screenshot({
+      path: `../.project-flow/evidence/table-scrollbars/tasks-${viewport.width}.png`,
+    });
+    await expect(horizontal).toHaveCSS('opacity', '0');
+  });
+
   test(`static menus and confirmed inline edits at ${viewport.width}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const f = await fixture(page);

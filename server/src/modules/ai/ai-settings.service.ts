@@ -58,6 +58,7 @@ export const featureView = (feature: AiFeature, row: AiFeatureConfigs | null) =>
   providerId: row?.providerId ?? null,
   model: row?.model ?? null,
   temperature: row?.temperature?.toNumber() ?? null,
+  contextTokens: row?.contextTokens ?? null,
   maxOutputTokens: row?.maxOutputTokens ?? 4096,
   promptTemplate: row?.promptTemplate ?? null,
   version: row?.version ?? 0,
@@ -127,7 +128,13 @@ export class AiSettingsService {
           where: { tenantId, enabled: true },
           include: { providerIdRelation: true },
         });
-        const valid = configs.some((config) => config.model && config.providerIdRelation?.enabled);
+        const valid = configs.some(
+          (config) =>
+            config.model &&
+            config.providerIdRelation?.enabled &&
+            config.contextTokens !== null &&
+            config.maxOutputTokens < config.contextTokens,
+        );
         if (!valid || !this.runtime.encryptionAvailable())
           throw new BusinessError(409, 'AI_NOT_CONFIGURED');
       }
@@ -387,7 +394,10 @@ export class AiSettingsService {
       // possible when its existing model configuration is unavailable.
       const validateBinding =
         body.providerId !== undefined || body.model !== undefined || body.enabled === true;
-      const validateBudget = validateBinding || body.maxOutputTokens !== undefined;
+      const validateBudget =
+        validateBinding || body.contextTokens !== undefined || body.maxOutputTokens !== undefined;
+      const contextTokens = body.contextTokens ?? row?.contextTokens ?? null;
+      const maxOutputTokens = body.maxOutputTokens ?? row?.maxOutputTokens ?? 4096;
       const provider =
         providerId && validateBudget
           ? await tx.aiProviders.findFirst({ where: { id: providerId, tenantId } })
@@ -396,9 +406,10 @@ export class AiSettingsService {
         throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (validateBinding && enabled && (!provider?.enabled || !model))
         throw new BusinessError(409, 'AI_NOT_CONFIGURED');
-      if (validateBudget && provider && model) {
-        const limit = this.runtime.modelLimit(provider.baseUrl, model);
-        if ((body.maxOutputTokens ?? row?.maxOutputTokens ?? 4096) > limit.maxOutputTokens)
+      if (validateBudget) {
+        if (provider) this.runtime.assertOrigin(provider.baseUrl);
+        if (enabled && contextTokens === null) throw new BusinessError(409, 'AI_NOT_CONFIGURED');
+        if (contextTokens !== null && maxOutputTokens >= contextTokens)
           throw new BusinessError(400, 'MODEL_OUTPUT_BUDGET_EXCEEDED');
       }
       const disabling = row?.enabled === true && body.enabled === false;
@@ -407,6 +418,7 @@ export class AiSettingsService {
         body.providerId !== undefined ||
         body.model !== undefined ||
         body.temperature !== undefined ||
+        body.contextTokens !== undefined ||
         body.maxOutputTokens !== undefined ||
         body.promptTemplate !== undefined;
       if (disabling && !body.confirmAffected)
@@ -416,6 +428,7 @@ export class AiSettingsService {
         providerId,
         model,
         ...(body.temperature === undefined ? {} : { temperature: body.temperature }),
+        ...(body.contextTokens === undefined ? {} : { contextTokens: body.contextTokens }),
         ...(body.maxOutputTokens === undefined ? {} : { maxOutputTokens: body.maxOutputTokens }),
         ...(body.promptTemplate === undefined ? {} : { promptTemplate: body.promptTemplate }),
         updatedBy: actor.userId,
@@ -439,6 +452,8 @@ export class AiSettingsService {
         metadata: {
           feature,
           enabled: next.enabled,
+          contextTokens: next.contextTokens,
+          maxOutputTokens: next.maxOutputTokens,
           usesDefaultTemplate: next.promptTemplate === null,
         },
       });
@@ -508,7 +523,9 @@ export class AiSettingsService {
     if (!this.runtime.encryptionAvailable()) return 'AI_ENCRYPTION_UNAVAILABLE';
     if (usedTokens >= BigInt(settings.aiMonthlyQuota)) return 'AI_QUOTA_EXCEEDED';
     try {
-      this.runtime.modelLimit(config.providerIdRelation.baseUrl, config.model);
+      this.runtime.assertOrigin(config.providerIdRelation.baseUrl);
+      if (config.contextTokens === null || config.maxOutputTokens >= config.contextTokens)
+        return 'AI_NOT_CONFIGURED';
     } catch {
       return 'AI_CONFIGURATION_UNAVAILABLE';
     }

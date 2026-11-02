@@ -1,3 +1,4 @@
+import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
@@ -19,7 +20,7 @@ import { ItemLabels } from '@/features/labels';
 import { RequirementWorkspace } from './requirement-workspace';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useBeforeUnload, useBlocker, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { ArrowLeft, Eye, Pencil, Save, TestTube2 } from 'lucide-react';
 import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
@@ -178,13 +179,6 @@ function RequirementDetailPageBody() {
     (form.title !== original.title ||
       form.descriptionMd !== original.descriptionMd ||
       form.acceptanceCriteriaMd !== original.acceptanceCriteriaMd);
-  const blocker = useBlocker(dirty || saving);
-  useBeforeUnload((event) => {
-    if (dirty || saving) {
-      event.preventDefault();
-      event.returnValue = '';
-    }
-  });
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
@@ -615,36 +609,13 @@ function RequirementDetailPageBody() {
           </Alert>
         )}
       </header>
-      <Dialog
-        open={blocker.state === 'blocked'}
-        onOpenChange={(open) => {
-          if (!open && blocker.state === 'blocked') blocker.reset();
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{saving ? '需求正在保存' : '放弃未保存的修改？'}</DialogTitle>
-            <DialogDescription>
-              {saving ? '请等待保存结果后再离开。' : '离开会丢失尚未保存的标题、描述和验收标准。'}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => blocker.state === 'blocked' && blocker.reset()}
-            >
-              继续编辑
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={saving}
-              onClick={() => blocker.state === 'blocked' && blocker.proceed()}
-            >
-              放弃并离开
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <UnsavedNavigation
+        dirty={dirty || saving}
+        saving={saving}
+        description={
+          saving ? '请等待保存结果后再离开。' : '离开会丢失尚未保存的标题、描述和验收标准。'
+        }
+      />
       <div className="flex justify-end">
         <Button
           type="button"

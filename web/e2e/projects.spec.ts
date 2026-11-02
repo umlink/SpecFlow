@@ -13,7 +13,7 @@ async function login(page: Page) {
   await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
 }
 async function openProjects(page: Page) {
-  await page.getByRole('link', { name: '项目', exact: true }).first().click();
+  await page.getByRole('link', { name: '项目列表', exact: true }).first().click();
   await expect(page).toHaveURL(new RegExp(tenantA + '/projects$'));
 }
 test('projects list, archived filter and overview use real-shaped aggregates', async ({ page }) => {
@@ -39,7 +39,7 @@ test('projects list, archived filter and overview use real-shaped aggregates', a
   await expect(page.getByRole('menuitem', { name: '全部项目' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: /协作平台/ })).toBeDisabled();
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: '项目', exact: true }).first().click();
+  await page.getByRole('link', { name: '项目列表', exact: true }).first().click();
   await page.getByRole('tab', { name: '已归档' }).click();
   await expect(page.getByText('历史项目', { exact: true })).toBeVisible();
   await expect(page.getByText('协作平台', { exact: true })).toHaveCount(0);

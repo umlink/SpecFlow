@@ -52,6 +52,7 @@ export const aiFeatureConfigSchema = z.object({
   providerId: z.uuid().nullable(),
   model: z.string().nullable(),
   temperature: z.number().nullable(),
+  contextTokens: z.number().int().nullable(),
   maxOutputTokens: z.number().int(),
   promptTemplate: z.string().nullable(),
   version,

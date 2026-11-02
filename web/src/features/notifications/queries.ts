@@ -22,7 +22,7 @@ export const notificationsQuery = (tenantId: string, filters: NotificationFilter
     staleTime: 15000,
     retry: retryReadFailure,
   });
-/** Drives the sidebar badge and the bell; polling keeps the count close to real time. */
+/** Drives the account avatar badge and notification menu; polling keeps the count current. */
 export const unreadCountQuery = (tenantId: string) =>
   queryOptions({
     queryKey: notificationKeys.unread(tenantId),

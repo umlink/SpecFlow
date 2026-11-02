@@ -60,7 +60,11 @@ beforeEach(() => {
 });
 function LocationProbe() {
   const location = useLocation();
-  return <p data-testid="location">{location.pathname}</p>;
+  return <p data-testid="location">{location.pathname + location.search}</p>;
+}
+function TaskLocationProbe() {
+  const location = useLocation();
+  return new URLSearchParams(location.search).has('taskId') ? <LocationProbe /> : null;
 }
 function harness(entry: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -68,7 +72,15 @@ function harness(entry: string) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route path="/organizations/:tenantId/notifications" element={<NotificationListPage />} />
+          <Route
+            path="/organizations/:tenantId/notifications"
+            element={
+              <>
+                <NotificationListPage />
+                <TaskLocationProbe />
+              </>
+            }
+          />
           <Route path="*" element={<LocationProbe />} />
         </Routes>
       </MemoryRouter>
@@ -89,7 +101,7 @@ describe('notification list page', () => {
     const link = await screen.findByRole('link', { name: /接入阻塞原因必填校验/ });
     expect(link).toHaveAttribute(
       'href',
-      `/organizations/${tenantId}/projects/${projectId}/tasks/${taskId}`,
+      `/organizations/${tenantId}/notifications?taskId=${taskId}&taskProjectId=${projectId}`,
     );
     fireEvent.click(link);
     await waitFor(() =>
@@ -99,7 +111,7 @@ describe('notification list page', () => {
       ),
     );
     expect(await screen.findByTestId('location')).toHaveTextContent(
-      `/organizations/${tenantId}/projects/${projectId}/tasks/${taskId}`,
+      `/organizations/${tenantId}/notifications?taskId=${taskId}&taskProjectId=${projectId}`,
     );
   });
   it('falls back to the project for a comment target and keeps read rows in place', async () => {
@@ -184,7 +196,7 @@ it('shows opening feedback during a slow read and ignores repeated clicks until 
     finishRead?.();
     await read;
   });
-  expect(await screen.findByTestId('location')).toHaveTextContent(`/tasks/${taskId}`);
+  expect(await screen.findByTestId('location')).toHaveTextContent(`taskId=${taskId}`);
 });
 
 it('opens the source after read success without waiting for stalled list and count refreshes', async () => {
@@ -193,7 +205,7 @@ it('opens the source after read success without waiting for stalled list and cou
   vi.mocked(api.listNotifications).mockReturnValue(new Promise<NotificationList>(() => undefined));
   vi.mocked(api.getUnreadCount).mockReturnValue(new Promise<{ count: number }>(() => undefined));
   fireEvent.click(link);
-  expect(await screen.findByTestId('location')).toHaveTextContent(`/tasks/${taskId}`);
+  expect(await screen.findByTestId('location')).toHaveTextContent(`taskId=${taskId}`);
   expect(api.listNotifications).toHaveBeenCalledTimes(2);
   expect(api.getUnreadCount).toHaveBeenCalledTimes(2);
 });

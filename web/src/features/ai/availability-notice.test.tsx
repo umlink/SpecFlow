@@ -45,7 +45,7 @@ function mount() {
 describe('AI availability recovery', () => {
   it('explains configuration to members without exposing a management link', async () => {
     mount();
-    await screen.findByText(/尚未配置 AI 提供商或模型/);
+    await screen.findByText(/尚未配置 AI 提供商、模型或上下文限制/);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByText(/请联系组织管理员处理/)).toBeInTheDocument();
   });

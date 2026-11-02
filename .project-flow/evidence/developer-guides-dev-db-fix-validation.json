@@ -1,0 +1,108 @@
+{
+  "checkedAt": "2026-11-02T13:30:29+08:00",
+  "database": "krflow-dev",
+  "migration": "20261102000100_developer_client_guides",
+  "before": {
+    "tableExists": false,
+    "pendingMigrations": ["20261102000100_developer_client_guides"],
+    "serviceAndFilterReproduction": {
+      "attempts": 2,
+      "databaseCode": "P2021",
+      "httpStatus": 500,
+      "businessCode": 1017
+    }
+  },
+  "repair": {
+    "command": "pnpm db:migrate:deploy",
+    "workingDirectory": "server",
+    "exitCode": 0,
+    "appliedMigrations": ["20261102000100_developer_client_guides"],
+    "seedSource": "Initial data INSERT in the existing migration",
+    "initializedGuides": [
+      {
+        "type": "codex-app",
+        "name": "Codex App",
+        "enabled": true,
+        "sortOrder": 0
+      },
+      {
+        "type": "codex-cli",
+        "name": "Codex CLI",
+        "enabled": true,
+        "sortOrder": 10
+      },
+      {
+        "type": "claude-code",
+        "name": "Claude Code CLI",
+        "enabled": true,
+        "sortOrder": 20
+      }
+    ]
+  },
+  "after": {
+    "serviceRegression": {
+      "attempts": 2,
+      "passed": 2,
+      "assertion": "Real DeveloperGuidesService.list with AccessService and development MySQL returns 3 enabled guides matching guideList schema"
+    },
+    "liveHttp": {
+      "authentication": "AuthService.issueAccess for an existing active session; access token kept in memory only",
+      "businessData": "Real development MySQL, no Mock",
+      "checks": [
+        {
+          "port": 3000,
+          "route": "organization guide list",
+          "httpStatus": 200,
+          "code": 0,
+          "total": 3
+        },
+        {
+          "port": 5173,
+          "route": "organization guide list via frontend proxy",
+          "httpStatus": 200,
+          "code": 0,
+          "total": 3
+        },
+        {
+          "port": 3000,
+          "route": "organization guide detail",
+          "type": "codex-app",
+          "httpStatus": 200,
+          "markdownLength": 3825
+        },
+        {
+          "port": 3000,
+          "route": "organization guide detail",
+          "type": "codex-cli",
+          "httpStatus": 200,
+          "markdownLength": 3533
+        },
+        {
+          "port": 3000,
+          "route": "organization guide detail",
+          "type": "claude-code",
+          "httpStatus": 200,
+          "markdownLength": 3481
+        }
+      ],
+      "detailAssertions": "guideDetail schema valid; Markdown equals persisted database content"
+    },
+    "migrationStatus": {
+      "command": "pnpm db:migrate:status",
+      "exitCode": 0,
+      "knownMigrations": 19,
+      "pendingMigrations": 0,
+      "result": "Database schema is up to date!"
+    }
+  },
+  "scope": {
+    "productCodeChanged": false,
+    "prismaClientRegenerated": false,
+    "serviceRestartedByThisFix": false,
+    "productionDatabaseChanged": false,
+    "browserUiVerified": false,
+    "realAssistantClientVerified": false,
+    "committed": false,
+    "pushed": false
+  }
+}

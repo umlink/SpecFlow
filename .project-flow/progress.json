@@ -1,4 +1,23 @@
 {
+  "workspaceBusinessDelivery20261102": {
+    "date": "2026-11-02",
+    "status": "validated_with_one_mysql_failure",
+    "evidence": "evidence/business-commit-20261102-validation.json",
+    "validatedSourceTree": "91dcd80f6edfab177c2d1f5d734ea236f958dd7e",
+    "webUnitPassed": 350,
+    "serverUnitPassed": 79,
+    "mysql": {
+      "files": 7,
+      "passed": 81,
+      "failed": 1,
+      "failure": "Eight-task confirmation returns HTTP 503 / code 1016; independently reproduced; root cause unconfirmed"
+    },
+    "lintBuildContractsPrismaPassed": true,
+    "sourceFormatFiles": 107,
+    "concurrentScrollbarWorkIncluded": false,
+    "temporaryArtifactsIncluded": false,
+    "deliveryTracking": "Actual commit/push is tracked by dev-hotfix Git history and remote HEAD; older per-feature flags describe their original validation time"
+  },
   "schemaVersion": 1,
   "mode": "autonomous",
   "modeReason": "2026-10-31 用户授权正式任务看板开发；四列、独立分页/虚拟化、拖拽/键盘、状态恢复与详情保护已完成局部验收。",
@@ -1160,14 +1179,14 @@
     "evidenceHistorical": true
   },
   "backendImplementation": {
-    "operations": 207,
+    "operations": 213,
     "scope": "Current generated contracts include requirement resources, personal analysis and comprehensive breakdown; source counts do not prove migrations applied or production readiness.",
     "status": "interfaces_implemented_with_acceptance_limits",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
     "productionMysql84Verified": false,
-    "paths": 169,
+    "paths": 173,
     "allPerformanceTargetsMet": false,
     "delivery": "changes/backend-delivery.md",
     "historicalBaseline": {
@@ -1190,8 +1209,8 @@
       "validation": "evidence/backend-final-validation.json",
       "scope": "Original backend delivery evidence; not a current full-suite run."
     },
-    "prismaModels": 51,
-    "schemaMigrationDirectories": 17,
+    "prismaModels": 52,
+    "schemaMigrationDirectories": 19,
     "currentValidationSources": [
       "changes/delivery-status-sync.md",
       "changes/requirement-resources-ai-analysis.md",
@@ -1204,7 +1223,8 @@
       "evidence/ai-streaming-validation.json",
       "changes/task-controller-simplification.md",
       "evidence/task-controller-simplification-validation.json",
-      "evidence/v11-remaining-validation.json"
+      "evidence/v11-remaining-validation.json",
+      "changes/developer-guide-configuration.md"
     ],
     "realQiniuVerifiedScope": "Full backend acceptance pending; generic attachment upload/display has real Qiniu evidence in markdown-editor-upgrade.md and attachment-media-preview.md, new requirement resources remain separate."
   },
@@ -1434,6 +1454,12 @@
   },
   "workbenchNavigation": {
     "status": "implemented",
+    "avatarNotifications": {
+      "date": "2026-11-02",
+      "source": "changes/frontend-login-workbench.md#2026-11-02-侧栏名称与头像通知",
+      "behavior": "侧栏改为个人工作台、工时看板、项目列表、全局搜索；通知移入账号菜单，头像显示组织未读数红色角标，0隐藏、超过99显示99+，折叠保留。",
+      "verification": "Web类型、构建、源码及受影响E2E文件ESLint、源码/E2E格式通过；共享JSON解析通过，整文件格式仍提示问题。构建产物preview独立5185端口+Chrome/Mock三档3/3通过并查看截图，覆盖折叠角标、菜单跳转、已读失败保留与成功清除。开发服务空白/超时和默认Chromium缺失的原始失败保留。"
+    },
     "source": "changes/frontend-login-workbench.md#2026-10-30-导航收敛",
     "behavior": "移除重复 my-tasks 菜单，workbench 所有视图共用入口；my-time 菜单简称工时，设置移入左下角账号菜单，原角色和路由规则保留。",
     "checks": [
@@ -1441,7 +1467,39 @@
       "targeted ESLint",
       "Prettier"
     ],
-    "commit": "bd0c90e"
+    "commit": "bd0c90e",
+    "accountMenuPolish": {
+      "date": "2026-11-02",
+      "status": "implemented_with_local_verification",
+      "source": "changes/frontend-login-workbench.md#2026-11-02-账号菜单与设置入口调整",
+      "evidence": "evidence/account-settings-menu/browser-layout.json",
+      "behavior": "账号菜单宽224px，与桌面侧栏内边界对齐；系统设置与AI设置为同级菜单，保留组织Owner/Admin显示条件及原路由。",
+      "checks": {
+        "webTypecheck": true,
+        "webLint": true,
+        "webBuild": true,
+        "settingsTestsPassed": 8,
+        "changedSourceFormat": true,
+        "fullFormatCheck": false,
+        "fullFormatIssueFiles": 648,
+        "browserDomWidths": [
+          1440,
+          1280,
+          1024
+        ],
+        "browserNavigation": true,
+        "screenshotVisualAcceptance": false
+      },
+      "limitations": [
+        "全量格式检查包含既有文件与旧测试产物问题",
+        "标准截图接口超时，未完成三档截图视觉验收",
+        "未运行全量浏览器、后端或生产验收"
+      ],
+      "contractChanged": false,
+      "committed": false,
+      "pushed": false,
+      "deployed": false
+    }
   },
   "currentDelivery": {
     "source": "changes/delivery-status-sync.md",
@@ -1709,6 +1767,40 @@
     },
     "developmentComplete": true,
     "clientSetupImplemented": true,
+    "standalonePage": {
+      "date": "2026-11-02",
+      "status": "implemented_with_local_verification",
+      "source": "changes/developer-access-page.md",
+      "route": "/organizations/:tenantId/developer-access",
+      "pageTestsPassed": 3,
+      "webLint": true,
+      "changedFilesFormat": true,
+      "webTypecheck": true,
+      "webBuild": true,
+      "browserVerification": true,
+      "previousValidationBlocker": "上轮其他工作区改动中的重复声明和导入阻断全量TS/构建，并产生Vite错误遮罩；当轮三档浏览器用例中止。教程增量轮已通过本地工程及三档Mock浏览器检查，历史失败见变更说明。",
+      "clientTutorial": {
+        "source": "changes/developer-access-page.md#2026-11-02-三端详细接入教程",
+        "evidence": "evidence/developer-client-guide-validation.json",
+        "clients": [
+          "Codex App",
+          "Codex CLI",
+          "Claude Code CLI"
+        ],
+        "stepsPerClient": 7,
+        "officialDocsCheckedAt": "2026-11-02",
+        "windowsAndBashInstructions": true,
+        "scopedLintAndFormat": true,
+        "pageTestsPassed": 3,
+        "browserMockPassed": 3,
+        "nativeOnboardingExecuted": false
+      },
+      "backendChanged": false,
+      "contractChanged": false,
+      "committed": false,
+      "pushed": false,
+      "deployed": false
+    },
     "writebackSource": "changes/developer-assistant-writeback.md",
     "nativeConnectionVerified": true,
     "nativeHostChecks": {
@@ -1765,6 +1857,84 @@
       "touchedWebFormat": true,
       "webGlobalFormat": "existing e2e/support/api-fixture.ts remains unformatted",
       "runsAreIndependent": true
+    },
+    "guideConfiguration": {
+      "date": "2026-11-02",
+      "status": "implemented_with_local_verification",
+      "source": "changes/developer-guide-configuration.md",
+      "evidence": "evidence/developer-guide-configuration-validation.json",
+      "storage": "database",
+      "maintenanceScope": "platform_admin",
+      "readerScope": "active_tenant_member_enabled_only",
+      "fixedClientEnum": false,
+      "versionHistory": false,
+      "updatedAt": true,
+      "commonMarkdownCodeCopy": true,
+      "initialClients": [
+        "Codex App",
+        "Codex CLI",
+        "Claude Code"
+      ],
+      "migration": "20261102000100_developer_client_guides",
+      "migrationAppliedTo": [
+        "krflow_test",
+        "krflow-dev"
+      ],
+      "developmentDatabaseMigrated": true,
+      "developmentDatabaseFix": {
+        "date": "2026-11-02",
+        "evidence": "evidence/developer-guides-dev-db-fix-validation.json",
+        "rootCause": "Missing developer_client_guides table; P2021 mapped to HTTP 500",
+        "initializedGuides": 3,
+        "serviceRegressionPassed": 2,
+        "liveHttpChecksPassed": 5,
+        "pendingMigrations": 0,
+        "productionDatabaseChanged": false
+      },
+      "deployed": false,
+      "committed": false,
+      "pushed": false,
+      "checks": {
+        "webUnit": {
+          "files": 3,
+          "passed": 7
+        },
+        "serverMysqlHttp": {
+          "files": 1,
+          "passed": 5,
+          "database": "krflow_test"
+        },
+        "browser": {
+          "passed": 6,
+          "browser": "local Chrome",
+          "server": "isolated production preview on port 5181",
+          "businessData": "Mock API",
+          "viewports": [
+            1440,
+            1280,
+            1024
+          ],
+          "scenarios": [
+            "organization token lifecycle and four configured client types",
+            "placeholder expansion without token injection",
+            "exact code copy and Skill bytes",
+            "create arbitrary platform guide without version",
+            "failure retains Markdown and retry succeeds",
+            "disable and re-open editor retains status"
+          ]
+        },
+        "webTypecheck": true,
+        "webBuild": true,
+        "serverTypecheck": true,
+        "serverBuild": true,
+        "scopedEslintBothApps": true,
+        "scopedPrettierBothApps": true,
+        "prismaValidate": true,
+        "serverOpenapiCheck": true,
+        "webApiCheck": true,
+        "gitDiffCheck": true
+      },
+      "productionAcceptanceComplete": false
     }
   },
   "requirementAcceptance": {
@@ -2856,5 +3026,69 @@
     "deployed": false,
     "deliveryTracking": "Subsequent commit/push is tracked by dev-hotfix Git history and origin/dev-hotfix; validation-time flags are historical",
     "deliveryBranch": "dev-hotfix"
+  },
+  "aiFeatureBudgets": {
+    "date": "2026-11-02",
+    "status": "implemented",
+    "change": "changes/ai-feature-budgets.md",
+    "scope": "Per-ability contextTokens and maxOutputTokens; deployment registry and origin allowlist removed",
+    "database": "AI context migration applied separately to development and dedicated test DB; existing 5 configurations unmatched and left null",
+    "verification": "Server unit 11; web unit 15; dedicated MySQL foundation 38, resources/streaming/revocation 33, ability patches 5, import 1; Chrome Mock 3 desktop viewports; typecheck/scoped lint/format/build/contract checks passed; native DLL generation restriction recorded",
+    "limitations": [
+      "Real model calls and production deployment not executed",
+      "Prisma native-engine file replacement was blocked by a running Windows process; generated client fields work in typecheck and MySQL tests"
+    ]
+  },
+  "requirementDataTable": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_verification",
+    "change": "changes/requirement-data-table.md",
+    "evidence": "evidence/requirement-table-validation.json",
+    "scope": "TanStack Table 8.21.3 shared presentation component; requirement list pilot only",
+    "unitTests": { "files": 2, "passed": 11 },
+    "browserTests": { "passed": 9, "businessData": "Mock API", "viewports": [1440, 1280, 1024] },
+    "checks": { "scopedLint": true, "affectedCodeFormat": true, "typecheck": true, "build": true, "diffCheck": true },
+    "contractChanged": false,
+    "migrations": [],
+    "committed": false,
+    "pushed": false,
+    "deployed": false,
+    "limitations": [
+      "Real API data and touch-device resize not verified; port 3000 was unavailable",
+      "No server-side sorting API or other list migration included",
+      "Large fixture verifies cursor loading and bounded DOM for loaded rows, not production capacity"
+    ]
+  },
+  "taskListInlineEdit": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_verification",
+    "change": "changes/task-list-inline-edit.md",
+    "evidence": "evidence/task-list-inline-edit-validation.json",
+    "scope": "Task list adopts shared DataTable; static status/priority menus and confirmed response/filter synchronization",
+    "webUnit": { "files": 5, "passed": 33 },
+    "browser": { "passed": 12, "data": "Mock API", "viewports": [1440, 1280, 1024] },
+    "mysqlRegression": { "files": 2, "passed": 13, "database": "dedicated krflow_test" },
+    "checks": { "scopedLint": true, "affectedCodeFormat": true, "typecheck": true, "build": true, "diffCheck": true },
+    "contractChanged": false,
+    "migrations": [],
+    "committed": false,
+    "pushed": false,
+    "deployed": false,
+    "limitations": ["Real browser/backend integration, touch-device and production capacity not executed"]
+  },
+  "tableCompactBorders": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_verification",
+    "change": "changes/table-compact-borders.md",
+    "evidence": "evidence/table-compact-validation.json",
+    "scope": "Both lists use 44px rows; optional bordered mode and independent first/last sticky columns; tasks enable borders and both edges",
+    "webUnit": { "files": 3, "passed": 21 },
+    "browser": { "passed": 12, "data": "Mock API", "viewports": [1440, 1280, 1024] },
+    "checks": { "scopedLint": true, "affectedCodeFormat": true, "typecheck": true, "build": true, "diffCheck": true },
+    "contractChanged": false,
+    "migrations": [],
+    "committed": false,
+    "pushed": false,
+    "deployed": false
   }
 }

@@ -15,9 +15,7 @@ async function local(handler: RequestListener) {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Missing local address');
   const origin = 'http://127.0.0.1:' + address.port;
-  const provider = new AiProvider(
-    new AiRuntime(new ConfigService({ AI_ALLOWED_ORIGINS: JSON.stringify([origin]) })),
-  );
+  const provider = new AiProvider(new AiRuntime(new ConfigService()));
   const call: ProviderCall = {
     baseUrl: origin + '/v1',
     apiKey: 'fixture-only-key',

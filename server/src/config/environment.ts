@@ -1,6 +1,5 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
-import { aiModelLimitSchema } from './ai-model-limits.js';
 
 const encryptionKey = z
   .string()
@@ -80,8 +79,6 @@ export const environmentSchema = z
     AI_PREVIOUS_ENCRYPTION_KEYS_JSON: jsonSetting(
       z.record(z.string().regex(/^[1-9]\d*$/), encryptionKey),
     ),
-    AI_ALLOWED_ORIGINS: jsonSetting(z.array(origin)),
-    AI_MODEL_LIMITS_JSON: jsonSetting(z.array(aiModelLimitSchema)),
     QINIU_ACCESS_KEY: z.string().min(1).optional(),
     QINIU_SECRET_KEY: z.string().min(1).optional(),
     QINIU_BUCKET: z.string().min(1).optional(),
@@ -111,16 +108,6 @@ export const environmentSchema = z
         message: 'Separate HTTPS preview origin required.',
       });
     if (value.NODE_ENV !== 'production') return;
-    if (value.AI_ALLOWED_ORIGINS) {
-      const allowedOrigins = z.array(origin).parse(JSON.parse(value.AI_ALLOWED_ORIGINS));
-      if (allowedOrigins.some((allowedOrigin) => new URL(allowedOrigin).protocol !== 'https:')) {
-        context.addIssue({
-          code: 'custom',
-          path: ['AI_ALLOWED_ORIGINS'],
-          message: 'HTTPS AI origins are required in production.',
-        });
-      }
-    }
     for (const key of ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'CSRF_SECRET'] as const) {
       if (!value[key])
         context.addIssue({ code: 'custom', path: [key], message: 'Required in production.' });

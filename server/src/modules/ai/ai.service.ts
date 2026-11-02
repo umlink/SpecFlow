@@ -413,7 +413,8 @@ export class AiService {
               where: { id: feature.providerId, tenantId, enabled: true },
             });
             if (!provider) throw new BusinessError(409, 'AI_PROVIDER_DISABLED');
-            const limit = this.runtime.modelLimit(provider.baseUrl, feature.model);
+            this.runtime.assertOrigin(provider.baseUrl);
+            if (feature.contextTokens === null) throw new BusinessError(409, 'AI_NOT_CONFIGURED');
             const system = constraintsFor(options.feature) + '\n' + options.outputInstructions;
             const input = modelInput(
               options.feature,
@@ -421,9 +422,8 @@ export class AiService {
               options.variables,
             );
             if (
-              feature.maxOutputTokens > limit.maxOutputTokens ||
               Buffer.byteLength(system + input, 'utf8') + 512 + feature.maxOutputTokens >
-                limit.contextTokens
+              feature.contextTokens
             )
               throw new BusinessError(400, 'AI_INPUT_TOO_LARGE');
             if (options.validateSource) await options.validateSource(tx);
@@ -775,24 +775,19 @@ export class AiService {
             providerId = provider.id;
             timeoutMs = Math.min(timeoutMs, provider.timeoutMs);
           }
-          const limit = this.runtime.modelLimit(baseUrl, body.model);
+          this.runtime.assertOrigin(baseUrl);
           const call: FrozenCall = {
             baseUrl,
             providerName: 'Connection test',
             apiKey,
             model: body.model,
             temperature: null,
-            maxOutputTokens: Math.min(32, limit.maxOutputTokens),
+            maxOutputTokens: 32,
             timeoutMs,
             system:
               'Return a JSON object with a single boolean field ok set to true. Do not use tools.',
             input: 'Connection test. Return {"ok":true}.',
           };
-          if (
-            Buffer.byteLength(call.system + call.input) + 512 + call.maxOutputTokens >
-            limit.contextTokens
-          )
-            throw new BusinessError(400, 'AI_INPUT_TOO_LARGE');
           const month = todayIn(settings.timezone).slice(0, 7);
           await this.quota(tx, tenantId, month, settings.aiMonthlyQuota);
           const request = await tx.aiRequests.create({

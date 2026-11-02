@@ -14,8 +14,6 @@ let providerId: string;
 beforeAll(async () => {
   f = await scopedFixture();
   const config = f.app.get(ConfigService);
-  config.set('AI_ALLOWED_ORIGINS', '["https://model.example.test"]');
-  config.set('AI_MODEL_LIMITS_JSON', '[]');
   config.set('AI_ENCRYPTION_KEY', randomBytes(32).toString('base64'));
   providerId = newId();
   await f.db.aiProviders.create({
@@ -54,8 +52,7 @@ async function patch(body: object, actor: Actor = f.leader) {
   });
 }
 describe('AI feature partial updates with an unavailable model budget', () => {
-  it('saves only prompt policy and temperature without querying model limits or invoking a provider', async () => {
-    const modelLimit = vi.spyOn(f.app.get(AiRuntime), 'modelLimit');
+  it('saves only prompt policy and temperature without requiring context limits or invoking a provider', async () => {
     const provider = vi.spyOn(f.app.get(AiProvider), 'complete');
     const prompt = await patch({ version: 0, promptTemplate: '策略 {{requirement}}' });
     expect(prompt.statusCode, prompt.body).toBe(200);
@@ -78,10 +75,9 @@ describe('AI feature partial updates with an unavailable model budget', () => {
       model: 'unregistered-model',
       maxOutputTokens: 4096,
     });
-    expect(modelLimit).not.toHaveBeenCalled();
     expect(provider).not.toHaveBeenCalled();
   });
-  it('still rejects budget, model-binding and enabling updates when their runtime limits are missing', async () => {
+  it('rejects budget, model-binding and enabling updates when the enabled ability has no context limit', async () => {
     for (const fields of [
       { maxOutputTokens: 8192 },
       { model: 'another-unregistered-model' },
@@ -89,7 +85,7 @@ describe('AI feature partial updates with an unavailable model budget', () => {
       { enabled: true },
     ]) {
       const response = await patch({ version: 2, ...fields });
-      expect(response.statusCode, response.body).toBe(503);
+      expect(response.statusCode, response.body).toBe(409);
     }
     const row = await f.db.aiFeatureConfigs.findUniqueOrThrow({
       where: { tenantId_feature: { tenantId: f.tenantId, feature: 'breakdown' } },
@@ -120,5 +116,51 @@ describe('AI feature partial updates with an unavailable model budget', () => {
       temperature: 1,
       maxOutputTokens: 4096,
     });
+  });
+  it('saves arbitrary model budgets together without a model registry and isolates abilities', async () => {
+    const response = await patch({
+      version: 4,
+      model: 'brand-new-model',
+      contextTokens: 64000,
+      maxOutputTokens: 8192,
+      enabled: true,
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(featureResponseSchema.parse(response.json<unknown>())).toMatchObject({
+      contextTokens: 64000,
+      maxOutputTokens: 8192,
+      model: 'brand-new-model',
+      version: 5,
+    });
+    const token = await f.app.get(AuthService).issueAccess(f.leader, f.tenantId);
+    const other = await f.app.inject({
+      method: 'PATCH',
+      url: `/api/tenants/${f.tenantId}/ai/features/risk_advice`,
+      headers: { authorization: `Bearer ${token.accessToken}` },
+      payload: {
+        version: 0,
+        providerId,
+        model: 'brand-new-model',
+        contextTokens: 32000,
+        maxOutputTokens: 4096,
+      },
+    });
+    expect(other.statusCode, other.body).toBe(200);
+    const row = await f.db.aiFeatureConfigs.findUniqueOrThrow({
+      where: { tenantId_feature: { tenantId: f.tenantId, feature: 'breakdown' } },
+    });
+    expect(row.contextTokens).toBe(64000);
+    expect(row.maxOutputTokens).toBe(8192);
+    for (const fields of [
+      { contextTokens: 8192 },
+      { maxOutputTokens: 64000 },
+      { contextTokens: 0 },
+      { contextTokens: 2.5 },
+      { maxOutputTokens: -1 },
+    ]) {
+      const bad = await patch({ version: 5, ...fields });
+      expect(bad.statusCode, bad.body).toBe(400);
+    }
+    expect((await patch({ version: 4, contextTokens: 128000 })).statusCode).toBe(409);
   });
 });

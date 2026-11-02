@@ -56,7 +56,7 @@ it('links a child back to its parent without querying grandchildren', () => {
   harness(taskDetailFixture({ parentTaskId: taskA }));
   expect(screen.getByRole('link', { name: '返回父任务' })).toHaveAttribute(
     'href',
-    `/organizations/${tenantA}/projects/${projectA}/tasks/${taskA}`,
+    `/organizations/${tenantA}/projects/${projectA}/tasks?taskId=${taskA}&taskProjectId=${projectA}`,
   );
   expect(api.listChildTasks).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: '新建子任务' })).not.toBeInTheDocument();

@@ -178,6 +178,7 @@ async function fixture(): Promise<Fixture> {
       enabled: true,
       providerId,
       model: 'revocation-model',
+      contextTokens: 200000,
       maxOutputTokens: 4096,
     })),
   });
@@ -256,15 +257,6 @@ beforeAll(async () => {
     ...process.env,
     AI_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     AI_ENCRYPTION_KEY_VERSION: 1,
-    AI_ALLOWED_ORIGINS: JSON.stringify(['https://ai-revocation.test']),
-    AI_MODEL_LIMITS_JSON: JSON.stringify([
-      {
-        origin: 'https://ai-revocation.test',
-        model: 'revocation-model',
-        contextTokens: 200000,
-        maxOutputTokens: 8192,
-      },
-    ]),
   });
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ConfigService)

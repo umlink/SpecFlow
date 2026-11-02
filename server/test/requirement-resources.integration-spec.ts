@@ -131,15 +131,6 @@ beforeAll(async () => {
     ...validateEnvironment(process.env),
     REQUIREMENT_PREVIEW_ORIGIN: 'http://127.0.0.1:5174',
     AI_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
-    AI_ALLOWED_ORIGINS: '["https://model.example.test"]',
-    AI_MODEL_LIMITS_JSON: JSON.stringify([
-      {
-        origin: 'https://model.example.test',
-        model: 'fixture',
-        contextTokens: 100000,
-        maxOutputTokens: 4096,
-      },
-    ]),
   };
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(StorageProvider)
@@ -259,6 +250,7 @@ beforeAll(async () => {
       enabled: true,
       providerId: pid,
       model: 'fixture',
+      contextTokens: 100000,
     },
   });
   await db.aiFeatureConfigs.create({
@@ -269,6 +261,7 @@ beforeAll(async () => {
       enabled: true,
       providerId: pid,
       model: 'fixture',
+      contextTokens: 100000,
     },
   });
 });

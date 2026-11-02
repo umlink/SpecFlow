@@ -1,4 +1,5 @@
-import { DeveloperAccessDialog } from '@/features/developer-access/developer-access-dialog';
+import { TaskDetailDialogHost } from '@/features/tasks';
+import { UnsavedNavigationProvider } from '@/hooks/use-unsaved-navigation';
 import { useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
@@ -54,11 +55,14 @@ import {
 import { useSession, logoutSession, switchTenantSession } from '@/lib/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { paths } from '@/lib/paths';
-import { NotificationNavItem } from '@/features/notifications/notification-nav-item';
+import {
+  NotificationAvatarBadge,
+  NotificationNavItem,
+} from '@/features/notifications/notification-nav-item';
 import { SettingsNavItem } from '@/features/settings/settings-nav-item';
 import { SearchNavItem } from '@/features/search/search-nav-item';
 import { ChangePasswordDialog } from '@/features/account/change-password-dialog';
-import { workspaceNavigation } from '../navigation';
+import { developerAccessRoute, workspaceNavigation } from '../navigation';
 import { ConnectionNotice } from './session-gates';
 import { cn } from '@/lib/utils';
 
@@ -99,7 +103,6 @@ function WorkspaceSidebar() {
                 </SidebarMenuItem>
               ))}
               <SearchNavItem />
-              <NotificationNavItem />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -113,6 +116,7 @@ function WorkspaceSidebar() {
 /** 侧栏左下角的账号小窗：组织切换、设置、外观、帮助与退出集中在此。 */
 function WorkspaceUserMenu() {
   const session = useSession();
+  const location = useLocation();
   const { tenantId = '' } = useParams();
   const navigate = useNavigate();
   const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
@@ -121,7 +125,6 @@ function WorkspaceUserMenu() {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [developerOpen, setDeveloperOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const tenant = session.tenants.find((item) => item.id === tenantId);
@@ -162,21 +165,22 @@ function WorkspaceUserMenu() {
                 tooltip="账号与组织"
                 size="lg"
                 aria-label="账号与组织"
-                className="min-w-0 flex-1"
+                className="min-w-0 flex-1 overflow-visible group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:p-1!"
               />
             }
           >
             <Avatar>
               <AvatarFallback>{session.user?.displayName.slice(0, 1) ?? '我'}</AvatarFallback>
+              <NotificationAvatarBadge />
             </Avatar>
             <span className="flex-1 truncate text-left text-sm font-medium group-data-[collapsible=icon]:hidden">
               {session.user?.displayName}
             </span>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-72"
+            className="w-56 max-w-[calc(100vw-1rem)]"
             side={collapsed ? 'right' : 'top'}
-            align={collapsed ? 'start' : 'start'}
+            align="start"
             sideOffset={8}
           >
             {/* 非分组标题，普通容器即可；Menu.Label 必须位于 Menu.Group 内。 */}
@@ -227,6 +231,12 @@ function WorkspaceUserMenu() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              <NotificationNavItem
+                onNavigate={() => {
+                  setOpen(false);
+                  setOpenMobile(false);
+                }}
+              />
               {/* 折叠态没有展开按钮，菜单里提供展开入口。 */}
               {collapsed && (
                 <DropdownMenuItem
@@ -240,13 +250,17 @@ function WorkspaceUserMenu() {
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
+                render={<Link to={developerAccessRoute.to(tenantId)} />}
+                aria-current={
+                  location.pathname === developerAccessRoute.to(tenantId) ? 'page' : undefined
+                }
                 onClick={() => {
                   setOpen(false);
-                  setDeveloperOpen(true);
+                  setOpenMobile(false);
                 }}
               >
-                <KeyRound />
-                编码助手接入
+                <developerAccessRoute.icon />
+                {developerAccessRoute.title}
               </DropdownMenuItem>
               <SettingsNavItem
                 disabled={busy}
@@ -318,14 +332,6 @@ function WorkspaceUserMenu() {
         )}
       </SidebarMenuItem>
       <AppearanceSettings open={appearanceOpen} onOpenChange={setAppearanceOpen} />
-      {developerOpen && tenantId && (
-        <DeveloperAccessDialog
-          key={tenantId}
-          tenantId={tenantId}
-          tenantName={tenant?.name ?? '当前组织'}
-          onClose={() => setDeveloperOpen(false)}
-        />
-      )}
       <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent>
@@ -351,30 +357,35 @@ export function WorkspaceLayout() {
     location.pathname,
   );
   return (
-    <SidebarProvider
-      className="h-svh max-h-svh overflow-hidden"
-      open={manual ?? wide}
-      onOpenChange={setManual}
-      style={{ '--sidebar-width': '15rem', '--sidebar-width-icon': '4rem' } as CSSProperties}
-    >
-      <WorkspaceSidebar />
-      <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
-        {/* 桌面端收起/展开走左下角账号菜单；此触发器仅供移动端打开抽屉。 */}
-        <header className="flex h-14 shrink-0 items-center px-4 md:hidden">
-          <SidebarTrigger aria-label="打开侧边栏" />
-        </header>
-        <div id="main-content" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div
-            className={cn(
-              'mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto',
-              isProjectWorkspace ? 'max-w-none gap-0 p-0' : 'max-w-[1440px] gap-6 p-4 pb-10 md:p-6',
-            )}
-          >
-            <ConnectionNotice />
-            <Outlet />
+    <UnsavedNavigationProvider>
+      <SidebarProvider
+        className="h-svh max-h-svh overflow-hidden"
+        open={manual ?? wide}
+        onOpenChange={setManual}
+        style={{ '--sidebar-width': '15rem', '--sidebar-width-icon': '4rem' } as CSSProperties}
+      >
+        <WorkspaceSidebar />
+        <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
+          {/* 桌面端收起/展开走左下角账号菜单；此触发器仅供移动端打开抽屉。 */}
+          <header className="flex h-14 shrink-0 items-center px-4 md:hidden">
+            <SidebarTrigger aria-label="打开侧边栏" />
+          </header>
+          <div id="main-content" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div
+              className={cn(
+                'mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto',
+                isProjectWorkspace
+                  ? 'max-w-none gap-0 p-0'
+                  : 'max-w-[1440px] gap-6 p-4 pb-10 md:p-6',
+              )}
+            >
+              <ConnectionNotice />
+              <Outlet />
+              <TaskDetailDialogHost />
+            </div>
           </div>
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+        </SidebarInset>
+      </SidebarProvider>
+    </UnsavedNavigationProvider>
   );
 }

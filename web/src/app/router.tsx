@@ -1,8 +1,9 @@
 import { createBrowserRouter } from 'react-router';
 import { AuthGate, RootLanding, TenantScopeGate } from './layouts/session-gates';
 import { WorkspaceLayout } from './layouts/workspace-layout';
-import { projectsRoute, workbenchRoute } from './navigation';
+import { developerAccessRoute, projectsRoute, workbenchRoute } from './navigation';
 import { NotFoundPage, RouteErrorPage } from './pages/status-pages';
+import { settingsNavigation } from '@/features/settings/settings-navigation';
 
 export const router = createBrowserRouter([
   {
@@ -69,6 +70,14 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: developerAccessRoute.path,
+                handle: developerAccessRoute,
+                lazy: async () => ({
+                  Component: (await import('@/features/developer-access/developer-access-page'))
+                    .DeveloperAccessPage,
+                }),
+              },
+              {
                 path: '/organizations/:tenantId/notifications',
                 lazy: async () => ({
                   Component: (await import('@/features/notifications/notification-list-page'))
@@ -76,7 +85,8 @@ export const router = createBrowserRouter([
                 }),
               },
               {
-                path: '/organizations/:tenantId/ai',
+                path: settingsNavigation[1].path,
+                handle: settingsNavigation[1],
                 lazy: async () => ({
                   Component: (await import('@/features/ai/ai-settings-page')).AiSettingsPage,
                 }),
@@ -88,7 +98,8 @@ export const router = createBrowserRouter([
                 }),
               },
               {
-                path: '/organizations/:tenantId/settings',
+                path: settingsNavigation[0].path,
+                handle: settingsNavigation[0],
                 lazy: async () => ({
                   Component: (await import('@/features/settings/tenant-settings-page'))
                     .TenantSettingsPage,
@@ -207,7 +218,8 @@ export const router = createBrowserRouter([
                   {
                     path: 'tasks/:taskId',
                     lazy: async () => ({
-                      Component: (await import('@/features/tasks/task-detail-page')).TaskDetailPage,
+                      Component: (await import('@/features/tasks/task-detail-redirect'))
+                        .TaskDetailRedirect,
                     }),
                   },
                 ],

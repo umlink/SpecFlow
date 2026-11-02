@@ -12,6 +12,7 @@ export const paths = {
   myTime: (tenantId: string) => organization(tenantId) + '/my-time',
   notifications: (tenantId: string) => organization(tenantId) + '/notifications',
   settings: (tenantId: string) => organization(tenantId) + '/settings',
+  developerAccess: (tenantId: string) => organization(tenantId) + '/developer-access',
   search: (tenantId: string) => organization(tenantId) + '/search',
   ai: (tenantId: string) => organization(tenantId) + '/ai',
   projects: (tenantId: string) => organization(tenantId) + '/projects',

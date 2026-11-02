@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { taskDialogPath } from '@/lib/task-navigation';
 import { ArrowRight, CalendarDays, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -310,6 +311,20 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
   const recentTasks = useQuery(workbenchRecentTasksQuery(tenantId));
   const recentRequirements = useQuery(workbenchRecentRequirementsQuery(tenantId));
   const [target, setTarget] = useState<DetailTarget | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  function openDetail(next: DetailTarget): void {
+    if (next.type === 'task') {
+      void navigate(
+        taskDialogPath(
+          tenantId,
+          next.project.id,
+          next.id,
+          location.pathname + location.search + location.hash,
+        ),
+      );
+    } else setTarget(next);
+  }
   const data = overview.isError ? undefined : overview.data;
   const recentData = mergeRecent(recentTasks.data, recentRequirements.data);
   const refreshing =
@@ -361,7 +376,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
             <span>{data.timezone}</span>
           </div>
           <WorkbenchOverview data={data} requirementsTotal={requirements.data?.total ?? null} />
-          <WorkbenchSummary data={data} tenantId={tenantId} onOpen={setTarget} />
+          <WorkbenchSummary data={data} tenantId={tenantId} onOpen={openDetail} />
         </>
       ) : null}
       {requirements.isPending ? (
@@ -369,7 +384,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
       ) : requirements.isError ? (
         <WorkbenchError error={requirements.error} onRetry={() => void requirements.refetch()} />
       ) : (
-        <WorkbenchRequirements data={requirements.data} onOpen={setTarget} />
+        <WorkbenchRequirements data={requirements.data} onOpen={openDetail} />
       )}
       {defects.isPending ? (
         <WorkbenchLoading compact />
@@ -387,7 +402,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
         />
       ) : recentData ? (
         <>
-          <WorkbenchRecent data={recentData} onOpen={setTarget} />
+          <WorkbenchRecent data={recentData} onOpen={openDetail} />
           {recentTasks.isError && (
             <WorkbenchError error={recentTasks.error} onRetry={() => void recentTasks.refetch()} />
           )}

@@ -1,4 +1,4 @@
-import { FolderKanban, LayoutDashboard, Clock3 } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Clock3, KeyRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { paths } from '@/lib/paths';
 
@@ -12,6 +12,12 @@ export const projectsRoute = {
   title: '项目',
   icon: FolderKanban,
 };
+export const developerAccessRoute = {
+  path: '/organizations/:tenantId/developer-access',
+  title: '编码助手接入',
+  icon: KeyRound,
+  to: paths.developerAccess,
+};
 export type WorkspaceNavItem = {
   id: string;
   label: string;
@@ -23,21 +29,21 @@ const onWorkbench = (pathname: string) => /\/workbench\/?$/.test(pathname);
 export const workspaceNavigation: WorkspaceNavItem[] = [
   {
     id: 'workbench',
-    label: workbenchRoute.title,
+    label: '个人工作台',
     icon: workbenchRoute.icon,
     to: paths.workbench,
     active: (pathname) => onWorkbench(pathname),
   },
   {
     id: 'my-time',
-    label: '工时',
+    label: '工时看板',
     icon: Clock3,
     to: paths.myTime,
     active: (pathname) => /\/my-time\/?$/.test(pathname),
   },
   {
     id: 'projects',
-    label: projectsRoute.title,
+    label: '项目列表',
     icon: projectsRoute.icon,
     to: paths.projects,
     active: (pathname) => /\/projects(?:\/|$)/.test(pathname),

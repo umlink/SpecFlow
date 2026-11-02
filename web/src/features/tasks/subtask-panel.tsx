@@ -1,3 +1,5 @@
+import { withDetailReturn } from '@/lib/detail-navigation';
+import { useLocation } from 'react-router';
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -23,6 +25,8 @@ export function SubtaskPanel({
   archived: boolean;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const source = location.pathname + location.search + location.hash;
   const query = useQuery({
     queryKey: ['tenant', tenantId, 'project', projectId, 'task-children', parent.id],
     queryFn: ({ signal }) => listChildTasks(tenantId, projectId, parent.id, signal),
@@ -47,7 +51,9 @@ export function SubtaskPanel({
           <CardDescription>父子任务状态与事实独立维护，不自动联动。</CardDescription>
         </CardHeader>
         <CardContent>
-          <Link to={paths.task(tenantId, projectId, parent.parentTaskId)}>返回父任务</Link>
+          <Link to={withDetailReturn(paths.task(tenantId, projectId, parent.parentTaskId), source)}>
+            返回父任务
+          </Link>
         </CardContent>
       </Card>
     );
@@ -61,7 +67,9 @@ export function SubtaskPanel({
               tenantId={tenantId}
               projectId={projectId}
               parent={parent}
-              onCreated={(task) => void navigate(paths.task(tenantId, projectId, task.id))}
+              onCreated={(task) =>
+                void navigate(withDetailReturn(paths.task(tenantId, projectId, task.id), source))
+              }
             />
           )}
         </div>
@@ -104,7 +112,7 @@ export function SubtaskPanel({
                     return task ? (
                       <Link
                         key={task.id}
-                        to={paths.task(tenantId, projectId, task.id)}
+                        to={withDetailReturn(paths.task(tenantId, projectId, task.id), source)}
                         className="absolute left-0 top-0 flex w-full items-center gap-3 px-3 text-sm hover:bg-accent"
                         style={{
                           height: virtual.size,

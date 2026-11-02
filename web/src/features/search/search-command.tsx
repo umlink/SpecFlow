@@ -1,3 +1,5 @@
+import { taskLinkInPlace } from '@/lib/task-navigation';
+import { useLocation } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
@@ -36,6 +38,7 @@ export function SearchCommand({
   onOpenChange: (open: boolean) => void;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [value, setValue] = useState('');
   const [debounced, setDebounced] = useState('');
   const [active, setActive] = useState(0);
@@ -59,7 +62,9 @@ export function SearchCommand({
   const hits = useMemo(() => query.data?.items ?? [], [query.data]);
   function go(hit: SearchHit): void {
     changeOpen(false);
-    void navigate(hitPath(tenantId, hit));
+    void navigate(
+      taskLinkInPlace(hitPath(tenantId, hit), location.pathname + location.search + location.hash),
+    );
   }
   return (
     <Dialog open={open} onOpenChange={changeOpen}>

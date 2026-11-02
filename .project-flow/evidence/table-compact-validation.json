@@ -1,0 +1,44 @@
+{
+  "date": "2026-11-02",
+  "change": "changes/table-compact-borders.md",
+  "scope": "44px compact task/requirement rows; optional bordered mode and independent first/last visible pinned columns; tasks enable borders and both edges",
+  "webUnit": {
+    "command": "pnpm test -- src/components/common/data-table.test.tsx src/features/requirements/requirement-list-page.test.tsx src/features/tasks/task-list-page.test.tsx",
+    "files": 3,
+    "passed": 21,
+    "failed": 0
+  },
+  "browser": {
+    "command": "PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e e2e/task-list-inline-edit.spec.ts e2e/requirement-table.spec.ts --workers=1 --output=../.project-flow/evidence/table-compact-browser/final-test-results",
+    "businessData": "Mock API",
+    "passed": 12,
+    "failed": 0,
+    "viewports": [[1440, 900], [1280, 720], [1024, 768]],
+    "checks": [
+      "Task and requirement rows have actual 44px height",
+      "Task headers and body have vertical cell borders; requirement defaults retained",
+      "First and last headers/body cells stay in place during horizontal scrolling",
+      "Hidden last column transfers right pinning to the last visible column",
+      "Column sizing and visibility browser persistence; static inline menus and confirmed filter synchronization",
+      "Subtask marker and two labels do not expand task row height"
+    ],
+    "screenshots": ["table-compact-browser/tasks-1440.png", "table-compact-browser/tasks-1280.png", "table-compact-browser/tasks-1024.png"],
+    "history": "Initial 10/12 exposed 4px overflow from the final resize handle; fixed by containing that handle within the table. Final independent run 12/12, not cumulative."
+  },
+  "quality": {
+    "scopedLint": true,
+    "affectedCodeFormat": true,
+    "webTypecheck": true,
+    "diffCheck": true,
+    "webBuild": true,
+    "buildLog": "table-compact-browser/final-build.log"
+  },
+  "contractChanged": false,
+  "backendChanged": false,
+  "dependencyChanged": false,
+  "migrations": [],
+  "committed": false,
+  "pushed": false,
+  "deployed": false,
+  "limitations": ["Browser business data mocked; real API integration, touch-device and production capacity acceptance not executed"]
+}

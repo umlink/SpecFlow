@@ -221,11 +221,23 @@ function ScheduleFields({
 function TaskDetailPageBody({
   taskIdOverride,
   onDirtyChange,
+  tenantIdOverride,
+  projectIdOverride,
+  onDeleted,
 }: {
   taskIdOverride?: string;
+  tenantIdOverride?: string;
+  projectIdOverride?: string;
+  onDeleted?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const { tenantId = '', projectId = '', taskId: routeTaskId = '' } = useParams();
+  const {
+    tenantId: routeTenantId = '',
+    projectId: routeProjectId = '',
+    taskId: routeTaskId = '',
+  } = useParams();
+  const tenantId = tenantIdOverride ?? routeTenantId;
+  const projectId = projectIdOverride ?? routeProjectId;
   const taskId = taskIdOverride ?? routeTaskId;
   const [params] = useSearchParams();
   const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
@@ -1073,16 +1085,10 @@ function TaskDetailPageBody({
                     ),
                   '删除任务未完成，请重试。',
                 ).then((deleted) => {
-                  if (deleted)
-                    void navigate(
-                      taskIdOverride
-                        ? (() => {
-                            const next = new URLSearchParams(params);
-                            next.delete('taskId');
-                            return paths.project(tenantId, projectId) + '/tasks?' + next.toString();
-                          })()
-                        : (returnPath ?? paths.project(tenantId, projectId) + '/tasks'),
-                    );
+                  if (deleted) {
+                    if (onDeleted) onDeleted();
+                    else void navigate(returnPath ?? paths.tasks(tenantId, projectId));
+                  }
                 });
               }}
             >
@@ -1119,18 +1125,29 @@ export function TaskDetailPage() {
   );
 }
 
-/** Shared editable detail used by the board dialog; authorization remains in the existing requests. */
+/** Shared editable detail; the host validates the target project before mounting. */
 export function TaskDetailContent({
+  tenantId,
+  projectId,
   taskId,
   onDirtyChange,
+  onDeleted,
 }: {
+  tenantId: string;
+  projectId: string;
   taskId: string;
   onDirtyChange: (dirty: boolean) => void;
+  onDeleted: () => void;
 }) {
-  const { tenantId = '', projectId = '' } = useParams();
   return (
     <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-      <TaskDetailPageBody taskIdOverride={taskId} onDirtyChange={onDirtyChange} />
+      <TaskDetailPageBody
+        tenantIdOverride={tenantId}
+        projectIdOverride={projectId}
+        taskIdOverride={taskId}
+        onDirtyChange={onDirtyChange}
+        onDeleted={onDeleted}
+      />
     </WorkItemAttachmentMedia>
   );
 }

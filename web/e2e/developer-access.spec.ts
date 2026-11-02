@@ -7,6 +7,50 @@ for (const width of [1440, 1280, 1024]) {
   test(`organization token lifecycle at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await mockApi(page);
+    const guides = await Promise.all(
+      ['codex-app', 'codex-cli', 'claude-code', 'deepseek-harness'].map(async (type, index) => ({
+        id: `019a4320-0000-7000-8000-00000000000${index + 1}`,
+        type,
+        name: ['Codex App', 'Codex CLI', 'Claude Code', 'DeepSeek Harness'][index],
+        enabled: true,
+        sortOrder: index,
+        updatedAt: '2026-11-02T00:00:00Z',
+        markdown:
+          index < 3
+            ? await readFile(
+                new URL(
+                  `../../server/prisma/migrations/20261102000100_developer_client_guides/guides/${type}.md`,
+                  import.meta.url,
+                ),
+                'utf8',
+              )
+            : '# 自定义客户端接入\n\n```sh\necho {{mcpUrl}}\n```\n\n组织：{{tenantId}}',
+      })),
+    );
+    await page.route('**/api/tenants/*/developer-client-guides**', async (route) => {
+      const guideId = new URL(route.request().url()).pathname.split('/')[5];
+      const data = guideId
+        ? guides.find((guide) => guide.id === guideId)
+        : {
+            items: guides.map((guide) => ({
+              id: guide.id,
+              type: guide.type,
+              name: guide.name,
+              enabled: guide.enabled,
+              sortOrder: guide.sortOrder,
+              updatedAt: guide.updatedAt,
+            })),
+            total: guides.length,
+            offset: 0,
+            limit: 20,
+          };
+      return route.fulfill({
+        json: { code: 0, data, message: 'OK', success: true, requestId: 'guides-e2e' },
+      });
+    });
+    await page.addInitScript(
+      `Object.defineProperty(navigator, 'clipboard', {value: {writeText: async (text) => {window.copiedCode = text;}}});`,
+    );
     let exists = false,
       revoked = false;
     const item = () => ({
@@ -18,6 +62,7 @@ for (const width of [1440, 1280, 1024]) {
       expiresAt: '2026-11-29T00:00:00Z',
       revokedAt: revoked ? '2026-10-30T01:00:00Z' : null,
       lastUsedAt: null,
+      allowTestExecution: false,
     });
     const envelope = (data: unknown) => ({
       code: 0,
@@ -29,9 +74,9 @@ for (const width of [1440, 1280, 1024]) {
     await page.route('**/api/tenants/*/developer-tokens**', async (route) => {
       const request = route.request();
       if (request.method() === 'POST') {
-        expect(request.postDataJSON()).toEqual({ name: '开发电脑' });
+        expect(request.postDataJSON()).toEqual({ name: '开发电脑', allowTestExecution: false });
         exists = true;
-        return route.fulfill({ status: 201, json: envelope({ token: secret, item: item() }) });
+        return route.fulfill({ status: 200, json: envelope({ token: secret, item: item() }) });
       }
       if (request.method() === 'DELETE') {
         revoked = true;
@@ -56,7 +101,9 @@ for (const width of [1440, 1280, 1024]) {
     const open = async () => {
       await page.getByRole('button', { name: '账号与组织', exact: true }).click();
       await page.getByRole('menuitem', { name: '编码助手接入', exact: true }).click();
-      await expect(page.getByRole('dialog', { name: '编码助手接入' })).toBeVisible();
+      await expect(page).toHaveURL(`/organizations/${tenantA}/developer-access`);
+      await expect(page.getByRole('heading', { name: '编码助手接入', exact: true })).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
     };
     await open();
     await page.getByLabel('令牌名称', { exact: true }).fill('开发电脑');
@@ -65,57 +112,47 @@ for (const width of [1440, 1280, 1024]) {
     await expect(page.getByLabel('仓库 .aiflow.json（不含密钥）', { exact: true })).not.toHaveValue(
       new RegExp(secret),
     );
-    for (const client of ['Codex App', 'Codex CLI', 'Claude Code']) {
-      await page.getByRole('tab', { name: client, exact: true }).click();
-      const panel = page.getByRole('tabpanel', { name: client, exact: true });
-      const isClaude = client === 'Claude Code';
-      const configuration = panel.getByLabel(
-        isClaude ? 'Claude Code 配置' : 'Codex App / CLI 配置',
-        { exact: true },
-      );
-      await expect(configuration).toHaveValue(/http:\/\/127\.0\.0\.1:5173\/api\/mcp/);
-      await expect(configuration).not.toHaveValue(new RegExp(secret));
-      if (isClaude) {
-        expect(JSON.parse(await configuration.inputValue())).toEqual({
-          mcpServers: {
-            aiflow: {
-              type: 'http',
-              url: 'http://127.0.0.1:5173/api/mcp',
-              headers: { Authorization: 'Bearer ${AIFLOW_TOKEN}' },
-            },
-          },
-        });
-      }
-      await expect(panel.getByLabel('在目标代码仓库安装统一 Skill（macOS / Linux）')).toHaveValue(
-        isClaude ? /\.claude\/skills\/aiflow-development/ : /\.agents\/skills\/aiflow-development/,
-      );
+    for (const guide of guides) {
+      await page.getByLabel('编码助手客户端', { exact: true }).selectOption(guide.id);
+      const article = page.getByRole('article', { name: guide.name + '接入教程', exact: true });
+      await expect(article).toContainText(new URL('/api/mcp', page.url()).href);
+      await expect(article).not.toContainText(secret);
+      await expect(
+        article.getByRole('button', { name: '复制代码', exact: true }).first(),
+      ).toBeVisible();
     }
-    const pendingDownload = page.waitForEvent('download');
-    await page
-      .getByRole('tabpanel', { name: 'Claude Code', exact: true })
-      .getByRole('link', { name: '下载统一 Skill' })
-      .click();
-    const download = await pendingDownload;
-    expect(download.suggestedFilename()).toBe('SKILL.md');
-    const downloaded = await download.path();
-    expect(downloaded).not.toBeNull();
-    if (!downloaded) throw new Error('Skill download did not finish');
-    const skill = await readFile(downloaded, 'utf8');
-    expect(skill).toBe(
+    const custom = page.getByRole('article', { name: 'DeepSeek Harness接入教程', exact: true });
+    await custom.getByRole('button', { name: '复制代码', exact: true }).click();
+    expect(await page.evaluate('window.copiedCode')).toBe(
+      'echo ' + new URL('/api/mcp', page.url()).href + '\n',
+    );
+    await expect(custom).toContainText(tenantA);
+    const skillResponse = await page.request.get('/skills/aiflow-development/SKILL.md');
+    expect(skillResponse.ok()).toBe(true);
+    expect(await skillResponse.text()).toBe(
       await readFile(
         new URL('../public/skills/aiflow-development/SKILL.md', import.meta.url),
         'utf8',
       ),
     );
-    expect(skill).not.toContain(secret);
-    await expect(page.getByRole('dialog')).toBeVisible();
+    const firstGuide = guides[0];
+    if (!firstGuide) throw new Error('Missing initial tutorial');
+    await page.getByLabel('编码助手客户端', { exact: true }).selectOption(firstGuide.id);
+    await expect(
+      page.getByRole('article', { name: 'Codex App接入教程', exact: true }),
+    ).toBeVisible();
     await page
-      .getByRole('dialog')
-      .screenshot({ path: test.info().outputPath(`setup-${width}.png`) });
+      .getByRole('article', { name: 'Codex App接入教程', exact: true })
+      .scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath(`setup-${width}.png`) });
+    await page.getByRole('heading', { name: '编码助手接入', exact: true }).scrollIntoViewIfNeeded();
+    expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
     await page.screenshot({ path: test.info().outputPath(`token-${width}.png`), fullPage: true });
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).not.toBeVisible();
-    await open();
+    await page.getByRole('link', { name: 'AIFlow 工作台', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: '编码助手接入', exact: true })).toBeVisible();
+    await page.reload();
     await expect(page.getByText('开发电脑', { exact: true })).toBeVisible();
     await expect(page.getByLabel('新令牌（仅此一次）', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '撤销', exact: true }).click();

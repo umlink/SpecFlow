@@ -1,6 +1,6 @@
+import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { TimeTaskPicker } from './time-task-picker';
-import { useEffect, useRef, useState } from 'react';
-import { useBeforeUnload, useBlocker } from 'react-router';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -37,32 +37,19 @@ function EntryNavigationGuard({
   busy: boolean;
   uncertain: boolean;
 }) {
-  const blocker = useBlocker(dirty || busy || uncertain);
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    if (busy) {
-      blocker.reset();
-      return;
-    }
-    if (
-      window.confirm(
-        uncertain
-          ? '结果尚未确定。离开后请先刷新记录确认结果，避免重复录入。'
-          : '放弃尚未保存的工时内容？',
-      )
-    ) {
-      blocker.proceed();
-    } else {
-      blocker.reset();
-    }
-  }, [blocker, busy, uncertain]);
-  useBeforeUnload((event) => {
-    if (dirty || busy || uncertain) {
-      event.preventDefault();
-      event.returnValue = '';
-    }
-  });
-  return null;
+  return (
+    <UnsavedNavigation
+      dirty={dirty || busy || uncertain}
+      saving={busy}
+      description={
+        busy
+          ? '请等待保存结果后再离开。'
+          : uncertain
+            ? '结果尚未确定。离开后请先刷新记录确认结果，避免重复录入。'
+            : '离开会丢失尚未保存的工时内容。'
+      }
+    />
+  );
 }
 
 export function TimeEntryDialog({

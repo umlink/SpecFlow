@@ -716,7 +716,8 @@ FULLTEXT：`ft_comment_text(body_md)` with ngram；查询必须带 tenant/projec
 | provider_id | CHAR(36) | NULL，FK ai_providers |
 | model | VARCHAR(120) | NULL；启用时必填 |
 | temperature | DECIMAL(3,2) | NULL；空表示模型默认 |
-| max_output_tokens | INT UNSIGNED | NOT NULL DEFAULT 4096 |
+| context_tokens | INT UNSIGNED | NULL；各能力独立配置总上下文窗口，启用/调用前须补齐，不猜测默认值 |
+| max_output_tokens | INT UNSIGNED | NOT NULL DEFAULT 4096；须小于当前能力 context_tokens |
 | prompt_template | MEDIUMTEXT | NULL；空表示使用内置默认 |
 | version | INT UNSIGNED | NOT NULL DEFAULT 0 |
 | updated_by | CHAR(36) | NULL |
@@ -940,3 +941,8 @@ r2计划新增test_basis_snapshots/test_cases/test_runs/test_run_items/test_case
 ## TC 数据模型交付（已迁移，2026-10-31）
 
 上节规划已按r2方案实现为迁移`20261031000300_requirement_testing`，仅应用krflow_test；`migrate diff`零差异。与规划的差异：PAT新增列实现为`allow_test_execution BOOLEAN NOT NULL DEFAULT false`；AiRequests追加`response_json JSON NULL`保存生成建议完整输出（r2要求服务端留存）；test_cases的`idx_test_cases_scope_state`调整为`idx_test_cases_requirement(tenant_id,project_id,requirement_id,updated_at,id)`，配合需求维`updatedAt DESC,id DESC`游标消除filesort，state过滤靠where（每需求active≤200）。关键索引：批次`idx_test_runs_requirement(status,id)`/`idx_test_runs_lease(status,lease_expires_at)`，条目`uk_test_run_items(run_id,case_id)`+`idx_test_run_items_case(case_id,created_at,id)`，澄清双索引（case/requirement维）。当前49个Prisma模型、15个迁移目录；旧模型盘点为历史基线。其他目标环境部署需单独授权迁移。
+
+
+## 2026-11-02 公共接入教程
+
+新增 `developer_client_guides`：id、全局唯一 type（64）、name（100）、markdown（MEDIUMTEXT）、enabled、sort_order（unsigned int）、updated_at（毫秒）。无租户外键、版本号、创建时间或历史表；这是平台公共帮助内容，组织业务数据仍独立授权。列表索引 `(enabled,sort_order,id)`，应用按 sortOrder/type/id 稳定分页。正文上限64000字符且128KiB UTF-8，固定变量白名单。迁移 `20261102000100_developer_client_guides` 一次性写入三篇初始教程；后续读取数据库，不启动时覆盖。当前源码52模型/19迁移目录（包含并行 AI 预算迁移），并非全部环境已迁移。详见[变更](changes/developer-guide-configuration.md)。

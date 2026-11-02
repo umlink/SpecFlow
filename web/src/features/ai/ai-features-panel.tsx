@@ -45,21 +45,29 @@ function FeatureCard({
   /** Edits stay local until saved; the effective template is the fallback value. */
   const [promptEdit, setPromptEdit] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [modelEdit, setModelEdit] = useState<{
+    model: string;
+    contextTokens: string;
+    maxOutputTokens: string;
+    version: number;
+  } | null>(null);
   const [draftVersion, setDraftVersion] = useState<number | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const save = useMutation({
     mutationFn: (
-      values: { promptSave?: boolean; sourceVersion?: number } & Parameters<
+      values: { promptSave?: boolean; modelSave?: boolean; sourceVersion?: number } & Parameters<
         typeof updateAiFeature
       >[2],
     ) => {
       const current = config.data;
       if (!current) throw new Error('请等待能力配置加载后再保存。');
-      const { sourceVersion, promptSave, ...fields } = values;
+      const { sourceVersion, promptSave, modelSave, ...fields } = values;
+      void promptSave;
+      void modelSave;
       return updateAiFeature(
         tenantId,
-        { ...current, version: promptSave ? (sourceVersion ?? current.version) : current.version },
+        { ...current, version: sourceVersion ?? current.version },
         fields,
       );
     },
@@ -67,6 +75,7 @@ function FeatureCard({
       await invalidateAi(queryClient, tenantId);
       setFailure(null);
       setSaved(true);
+      if (submitted.modelSave) setModelEdit(null);
       if (submitted.promptSave) {
         setPending(false);
         setPromptEdit(null);
@@ -79,8 +88,8 @@ function FeatureCard({
     },
   });
   useEffect(() => {
-    onDirtyChange(feature, pending || save.isPending);
-  }, [feature, pending, save.isPending, onDirtyChange]);
+    onDirtyChange(feature, pending || modelEdit !== null || save.isPending);
+  }, [feature, pending, modelEdit, save.isPending, onDirtyChange]);
   useEffect(() => () => onDirtyChange(feature, false), [feature, onDirtyChange]);
   if (config.isPending || template.isPending)
     return <Skeleton className="h-64 w-full rounded-xl" />;
@@ -95,6 +104,26 @@ function FeatureCard({
   const value = config.data;
   const detail = template.data;
   const prompt = promptEdit ?? detail.effectiveTemplate;
+  const modelDraft = modelEdit ?? {
+    model: value.model ?? '',
+    contextTokens: value.contextTokens === null ? '' : String(value.contextTokens),
+    maxOutputTokens: String(value.maxOutputTokens),
+    version: value.version,
+  };
+  const contextTokens = Number(modelDraft.contextTokens);
+  const maxOutputTokens = Number(modelDraft.maxOutputTokens);
+  const invalidBudget =
+    !Number.isInteger(contextTokens) || contextTokens < 1 || contextTokens > 10000000
+      ? '上下文限制须为 1–10000000 的整数，请按当前模型填写。'
+      : !Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 1000000
+        ? '最大输出须为 1–1000000 的整数。'
+        : maxOutputTokens >= contextTokens
+          ? '最大输出须小于上下文限制，并为输入保留空间。'
+          : null;
+  const editModel = (fields: Partial<typeof modelDraft>) => {
+    setModelEdit({ ...modelDraft, ...fields });
+    setSaved(false);
+  };
   const invalidPrompt = !prompt.trim()
     ? '提示词不能为空。'
     : prompt.length > 20000
@@ -121,7 +150,7 @@ function FeatureCard({
               className="size-4 accent-[var(--primary)]"
               checked={value.enabled}
               onChange={(event) => save.mutate({ enabled: event.target.checked })}
-              disabled={save.isPending || pending}
+              disabled={save.isPending || pending || modelEdit !== null}
               aria-label={`启用${aiFeatureLabels[feature]}`}
             />
           </label>
@@ -130,7 +159,7 @@ function FeatureCard({
               <FieldLabel htmlFor={`${feature}-provider`}>提供商</FieldLabel>
               <Select
                 value={value.providerId ?? 'none'}
-                disabled={save.isPending || pending}
+                disabled={save.isPending || pending || modelEdit !== null}
                 onValueChange={(next) =>
                   save.mutate({ providerId: !next || next === 'none' ? null : String(next) })
                 }
@@ -159,12 +188,24 @@ function FeatureCard({
               <Input
                 id={`${feature}-model`}
                 disabled={save.isPending || pending}
-                defaultValue={value.model ?? ''}
-                onBlur={(event) => {
-                  const next = event.target.value.trim();
-                  if (next === (value.model ?? '')) return;
-                  save.mutate({ model: next || null });
-                }}
+                value={modelDraft.model}
+                maxLength={120}
+                onChange={(event) => editModel({ model: event.target.value })}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`${feature}-context`}>
+                上下文限制（token，含输入与输出）
+              </FieldLabel>
+              <Input
+                id={`${feature}-context`}
+                disabled={save.isPending || pending}
+                type="number"
+                min={1}
+                max={10000000}
+                value={modelDraft.contextTokens}
+                placeholder="按当前模型填写"
+                onChange={(event) => editModel({ contextTokens: event.target.value })}
               />
             </Field>
             <Field>
@@ -174,19 +215,16 @@ function FeatureCard({
                 disabled={save.isPending || pending}
                 type="number"
                 min={1}
-                defaultValue={value.maxOutputTokens}
-                onBlur={(event) => {
-                  const next = Number(event.target.value);
-                  if (!Number.isFinite(next) || next === value.maxOutputTokens) return;
-                  save.mutate({ maxOutputTokens: next });
-                }}
+                max={1000000}
+                value={modelDraft.maxOutputTokens}
+                onChange={(event) => editModel({ maxOutputTokens: event.target.value })}
               />
             </Field>
             <Field>
               <FieldLabel htmlFor={`${feature}-temperature`}>温度（可空）</FieldLabel>
               <Input
                 id={`${feature}-temperature`}
-                disabled={save.isPending || pending}
+                disabled={save.isPending || pending || modelEdit !== null}
                 type="number"
                 step="0.01"
                 min={0}
@@ -202,12 +240,56 @@ function FeatureCard({
               />
             </Field>
           </div>
+          {value.contextTokens === null && !modelEdit && (
+            <p className="text-xs text-muted-foreground">
+              请补齐当前模型的上下文限制后再启用或调用。
+            </p>
+          )}
+          {modelEdit && (
+            <div className="flex flex-col gap-2">
+              {invalidBudget && (
+                <p role="status" className="text-xs text-destructive">
+                  {invalidBudget}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <Button
+                  disabled={save.isPending || Boolean(invalidBudget)}
+                  onClick={() =>
+                    save.mutate({
+                      modelSave: true,
+                      sourceVersion: modelEdit.version,
+                      model: modelEdit.model.trim() || null,
+                      contextTokens,
+                      maxOutputTokens,
+                    })
+                  }
+                >
+                  保存模型参数
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={save.isPending}
+                  onClick={() => {
+                    setModelEdit(null);
+                    setFailure(null);
+                    void config.refetch();
+                  }}
+                >
+                  放弃模型参数修改
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                模型、上下文和输出限制一并保存；更换模型时请核对两项限制。
+              </p>
+            </div>
+          )}
           <Field>
             <FieldLabel htmlFor={`${feature}-prompt`}>业务提示词</FieldLabel>
             <Textarea
               id={`${feature}-prompt`}
               rows={8}
-              disabled={save.isPending}
+              disabled={save.isPending || modelEdit !== null}
               aria-invalid={Boolean(invalidPrompt)}
               value={prompt}
               onChange={(event) => {
@@ -240,27 +322,29 @@ function FeatureCard({
             <AlertDescription>当前输入已保留，请检查网络或访问资格后重试。</AlertDescription>
           </Alert>
         )}
-        {failure instanceof ApiError && failure.code === serverErrorCodes.VERSION_CONFLICT && (
-          <ConflictReview
-            draft={prompt}
-            load={async () => {
-              const [next, nextTemplate] = await Promise.all([
-                config.refetch(),
-                template.refetch(),
-              ]);
-              if (!next.data || next.isError || !nextTemplate.data || nextTemplate.isError)
-                throw new Error('Latest AI config unavailable');
-              return {
-                version: next.data.version,
-                content: next.data.promptTemplate ?? nextTemplate.data.builtInTemplate,
-              };
-            }}
-            onReviewed={(version) => {
-              setDraftVersion(version);
-              setFailure(null);
-            }}
-          />
-        )}
+        {!modelEdit &&
+          failure instanceof ApiError &&
+          failure.code === serverErrorCodes.VERSION_CONFLICT && (
+            <ConflictReview
+              draft={prompt}
+              load={async () => {
+                const [next, nextTemplate] = await Promise.all([
+                  config.refetch(),
+                  template.refetch(),
+                ]);
+                if (!next.data || next.isError || !nextTemplate.data || nextTemplate.isError)
+                  throw new Error('Latest AI config unavailable');
+                return {
+                  version: next.data.version,
+                  content: next.data.promptTemplate ?? nextTemplate.data.builtInTemplate,
+                };
+              }}
+              onReviewed={(version) => {
+                setDraftVersion(version);
+                setFailure(null);
+              }}
+            />
+          )}
         {failure !== null && (
           <Alert variant="destructive">
             <AlertDescription>{featureSaveError(failure)}</AlertDescription>
@@ -275,7 +359,7 @@ function FeatureCard({
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            disabled={!pending || save.isPending || Boolean(invalidPrompt)}
+            disabled={!pending || modelEdit !== null || save.isPending || Boolean(invalidPrompt)}
             onClick={() => {
               setSaved(false);
               setFailure(null);
@@ -293,7 +377,7 @@ function FeatureCard({
           <Button
             type="button"
             variant="outline"
-            disabled={save.isPending}
+            disabled={save.isPending || modelEdit !== null}
             onClick={() => {
               setDraftVersion((previous) => previous ?? value.version);
               setPending(true);
@@ -353,7 +437,7 @@ export function AiFeaturesPanel({
     <div className="flex flex-col gap-4">
       <UnsavedNavigation
         dirty={dirty.size > 0}
-        description="提示词草稿尚未保存，离开将丢失本次编辑；虚拟预览不会保存草稿。"
+        description="AI 配置草稿尚未保存，离开将丢失本次编辑；虚拟预览不会保存草稿。"
       />
       {aiFeatures.map((feature) => (
         <FeatureCard

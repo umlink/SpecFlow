@@ -1,4 +1,5 @@
 import { paths } from './paths';
+import { taskLinkInPlace } from './task-navigation';
 
 /** Return destinations are navigation hints, never an authorization decision. */
 export function detailReturnPath(
@@ -59,6 +60,8 @@ export function detailReturnPath(
 }
 
 export function withDetailReturn(path: string, source: string): string {
+  const taskPath = taskLinkInPlace(path, source);
+  if (taskPath !== path) return taskPath;
   const url = new URL(path, 'https://internal.invalid');
   url.searchParams.set('returnTo', source);
   return url.pathname + url.search + url.hash;

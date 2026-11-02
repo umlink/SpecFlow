@@ -57,7 +57,7 @@ describe('requirement execution reference', () => {
     );
     expect(screen.getByRole('link', { name: /实现登录表单校验/ })).toHaveAttribute(
       'href',
-      expect.stringContaining('returnTo='),
+      expect.stringContaining('taskId='),
     );
   });
   it('does not load hidden content', () => {

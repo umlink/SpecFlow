@@ -43,7 +43,7 @@ Compose版本若不支持`run --env-from-file`，用临时override文件的servi
 docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.ai.yaml -f deploy/compose.qiniu.yaml up --build -d
 ```
 
-AI只允许部署白名单origin，模型上下文/输出预算来自部署配置；历史Key独立保管，轮换后旧密文仍需旧版本解密能力。七牛AK/SK、私有域名、区域及Bucket均只在服务端。ready不测试外部连通性；七牛真实上传读取/模型真实调用另做诊断，不能用ready代替云联调。
+AI提供商地址由组织管理员设置，生产要求HTTPS且不跟随重定向；各能力独立配置上下文和最大输出预算。升级先保留旧预算JSON（不含密钥），应用迁移后在server中运行 `pnpm ai:contexts:import <json路径>` 预览、追加 `--apply` 填充匹配的空上下文，未匹配项需管理员补齐，然后清理旧部署项；历史Key独立保管，轮换后旧密文仍需旧版本解密能力。七牛AK/SK、私有域名、区域及Bucket均只在服务端。ready不测试外部连通性；七牛真实上传读取/模型真实调用另做诊断，不能用ready代替云联调。
 
 ## 探针与停止
 

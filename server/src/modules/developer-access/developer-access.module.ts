@@ -14,6 +14,11 @@ import { DeveloperTokensController } from './developer-tokens.controller.js';
 import { McpController } from './mcp.controller.js';
 import { DefectsModule } from '../defects/defects.module.js';
 import { DeveloperDefectsService } from './developer-defects.service.js';
+import { DeveloperGuidesService } from './developer-guides.service.js';
+import {
+  PlatformDeveloperGuidesController,
+  TenantDeveloperGuidesController,
+} from './developer-guides.controller.js';
 @Module({
   imports: [
     DatabaseModule,
@@ -25,13 +30,19 @@ import { DeveloperDefectsService } from './developer-defects.service.js';
     TestingModule,
     DefectsModule,
   ],
-  controllers: [DeveloperTokensController, McpController],
+  controllers: [
+    DeveloperTokensController,
+    McpController,
+    PlatformDeveloperGuidesController,
+    TenantDeveloperGuidesController,
+  ],
   providers: [
     DeveloperTokensService,
     DeveloperContextService,
     DeveloperTasksService,
     DeveloperTestingService,
     DeveloperDefectsService,
+    DeveloperGuidesService,
   ],
 })
 export class DeveloperAccessModule {}

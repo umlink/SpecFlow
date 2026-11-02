@@ -23,14 +23,14 @@ export function SearchNavItem() {
     <>
       <SidebarMenuItem>
         <SidebarMenuButton
-          tooltip="搜索（Ctrl/Cmd + K）"
+          tooltip="全局搜索（Ctrl/Cmd + K）"
           onClick={() => {
             setOpenMobile(false);
             setOpen(true);
           }}
         >
           <Search />
-          <span>搜索</span>
+          <span>全局搜索</span>
           <kbd className="ml-auto rounded border px-1 text-[10px] text-muted-foreground group-data-[collapsible=icon]:hidden">
             ⌘K
           </kbd>

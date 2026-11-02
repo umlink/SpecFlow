@@ -169,7 +169,7 @@ describe('project overview', () => {
     const base = `/organizations/${tenantA}/projects/${projectA}`;
     expect(within(risks).getByRole('link', { name: '完善登录校验' })).toHaveAttribute(
       'href',
-      `${base}/tasks/00000000-0000-4000-8000-000000000011`,
+      `${base}?taskId=00000000-0000-4000-8000-000000000011&taskProjectId=${projectA}`,
     );
     expect(within(risks).getByRole('link', { name: '没有任务的需求' })).toHaveAttribute(
       'href',

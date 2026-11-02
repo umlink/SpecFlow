@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
@@ -44,12 +44,17 @@ beforeEach(() => {
     });
   vi.mocked(api.getWorkItemDetail).mockReset();
 });
+function TaskLocationProbe() {
+  const location = useLocation();
+  return <p data-testid="task-location">{location.pathname + location.search}</p>;
+}
 function harness(tenantId = tenantA, entry = '/?wbGroup=today') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const page = (id: string) => (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <WorkbenchPage tenantId={id} userName="测试成员" />
+        <TaskLocationProbe />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -208,14 +213,13 @@ describe('workbench presentation and scope isolation', () => {
     });
     expect(screen.queryByText('旧组织秘密')).not.toBeInTheDocument();
   });
-  it('does not show a cached title when detail access is denied', async () => {
-    vi.mocked(api.getWorkItemDetail).mockRejectedValue(
-      new ApiError(404, serverErrorCodes.NOT_FOUND, 'Denied'),
-    );
-    harness();
+  it('opens tasks directly in the shared dialog URL without loading the summary sheet', async () => {
+    harness(tenantA, `/organizations/${tenantA}/workbench?wbGroup=today`);
     await screen.findByText('今日待办');
     fireEvent.click(screen.getByRole('button', { name: /今日待办/ }));
-    await screen.findByText('暂时无法访问这些内容');
-    expect(screen.getByRole('dialog')).not.toHaveTextContent('今日待办');
+    await waitFor(() => expect(screen.getByTestId('task-location')).toHaveTextContent('taskId='));
+    expect(screen.getByTestId('task-location')).toHaveTextContent(`taskProjectId=${project.id}`);
+    expect(api.getWorkItemDetail).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

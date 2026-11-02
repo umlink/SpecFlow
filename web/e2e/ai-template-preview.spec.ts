@@ -80,6 +80,7 @@ for (const width of [1440, 1280, 1024]) {
         providerId: null,
         model: null,
         temperature: null,
+        contextTokens: 64000,
         maxOutputTokens: 4096,
         promptTemplate: null,
         version: versions.get(feature) ?? 0,
@@ -91,7 +92,7 @@ for (const width of [1440, 1280, 1024]) {
     await page.getByLabel('密码', { exact: true }).fill('correct-password');
     await page.getByRole('button', { name: '登录', exact: true }).click();
     await page.getByRole('button', { name: /星河研发团队/ }).click();
-    await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
+    await page.waitForURL(`**/organizations/${tenantA}/**`);
     await page.goto(`/organizations/${tenantA}/ai?tab=features`);
     for (let index = 0; index < features.length; index++) {
       const card = page.getByRole('region', { name: `${labels[index]}配置` });

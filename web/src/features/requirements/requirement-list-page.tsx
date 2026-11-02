@@ -1,11 +1,10 @@
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { requirementFilterQuery } from './api';
-import { LabelFilter, LabelBadges } from '@/features/labels';
-import { useMemo, useRef } from 'react';
+import { LabelFilter } from '@/features/labels';
+import { useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
@@ -19,7 +18,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
+import { DataTable } from '@/components/common/data-table';
+import { ApiError } from '@/lib/api/client';
 import { paths } from '@/lib/paths';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
@@ -29,11 +29,8 @@ import { projectIterationsQuery } from '@/features/iterations';
 import { requirementListQuery } from './queries';
 import { CreateRequirementDialog } from './requirement-create-dialog';
 import type { RequirementFilters } from './api';
-import type { RequirementSummary } from './schemas';
+import { requirementTableColumns } from './requirement-table-columns';
 
-const ROW_HEIGHT = 52;
-const columns =
-  'grid grid-cols-[92px_minmax(0,1fr)_84px_64px_108px_150px_112px] items-center gap-3';
 const requirementStatuses = ['draft', 'confirmed', 'in_progress', 'done', 'cancelled'] as const;
 const priorities = ['P0', 'P1', 'P2', 'P3'] as const;
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
@@ -50,53 +47,6 @@ function ListSkeleton() {
       ))}
       <span className="sr-only">正在加载需求</span>
     </div>
-  );
-}
-function RequirementRow({
-  requirement,
-  iterationNames,
-  onSelect,
-}: {
-  requirement: RequirementSummary;
-  iterationNames: Map<string, string>;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={cn(
-        columns,
-        'h-full w-full rounded-lg px-3 text-left text-sm transition-colors hover:bg-accent/60',
-      )}
-      aria-label={`打开需求 ${requirement.title}`}
-    >
-      <span className="font-mono text-xs text-muted-foreground">{requirement.code}</span>
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate font-medium">{requirement.title}</span>
-        <LabelBadges labels={(requirement.labels ?? []).slice(0, 1)} />
-      </span>
-      <StatusBadge
-        status={requirement.status}
-        label={requirementStatusLabels[requirement.status]}
-      />
-      <PriorityBadge priority={requirement.priority} compact />
-      <span className="truncate text-xs text-muted-foreground">
-        {requirement.assignee?.displayName ?? '未分配'}
-      </span>
-      <span className="truncate text-xs text-muted-foreground">
-        {requirement.iterationId
-          ? (iterationNames.get(requirement.iterationId) ?? '迭代')
-          : '未规划'}
-      </span>
-      <span className="text-right text-xs text-muted-foreground tabular-nums">
-        {new Intl.DateTimeFormat('zh-CN', {
-          month: 'short',
-          day: 'numeric',
-          timeZone: 'UTC',
-        }).format(new Date(requirement.updatedAt))}
-      </span>
-    </button>
   );
 }
 export function RequirementListPage() {
@@ -130,18 +80,20 @@ export function RequirementListPage() {
     () => new Map((iterations.data?.items ?? []).map((item) => [item.id, item.name])),
     [iterations.data],
   );
-  const scrollRef = useRef<HTMLDivElement>(null);
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const hasMore = query.hasNextPage;
-  // TanStack Virtual 3 is the mandated list engine; its updater functions are used
-  // within this component only, so the compiler warning does not apply here.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 8,
-  });
+  const columns = useMemo(
+    () =>
+      requirementTableColumns(iterationNames, (requirement) => {
+        void navigate(
+          withDetailReturn(
+            `${paths.project(tenantId, projectId)}/requirements/${requirement.id}`,
+            sourcePath,
+          ),
+        );
+      }),
+    [iterationNames, navigate, tenantId, projectId, sourcePath],
+  );
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
       const values = new URLSearchParams(previous);
@@ -152,14 +104,14 @@ export function RequirementListPage() {
       return values;
     });
   }
-  function onScroll(): void {
-    const element = scrollRef.current;
-    if (!element || !hasMore || query.isFetchingNextPage) return;
-    if (element.scrollHeight - element.scrollTop - element.clientHeight < 240)
-      void query.fetchNextPage();
-  }
   const loading = query.isPending || iterations.isPending;
-  const loadError = query.error;
+  const mayRetryNextPage =
+    query.isFetchNextPageError &&
+    (!(query.error instanceof ApiError) ||
+      query.error.status === null ||
+      query.error.status >= 500 ||
+      query.error.status === 429);
+  const loadError = mayRetryNextPage ? null : query.error;
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
@@ -301,69 +253,23 @@ export function RequirementListPage() {
       ) : loadError ? (
         <ProjectError error={loadError} onRetry={() => void query.refetch()} />
       ) : rows.length ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-          <div
-            className={cn(
-              columns,
-              'shrink-0 px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground',
-            )}
-          >
-            <span>编码</span>
-            <span>标题</span>
-            <span>状态</span>
-            <span>优先级</span>
-            <span>负责人</span>
-            <span>所属迭代</span>
-            <span className="text-right">更新时间</span>
-          </div>
-          <div
-            ref={scrollRef}
-            onScroll={onScroll}
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-xl border bg-card shadow-sm shadow-black/[0.03]"
-          >
-            <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-              {virtualizer.getVirtualItems().map((virtualRow) => {
-                const requirement = rows[virtualRow.index];
-                if (!requirement) return null;
-                return (
-                  <div
-                    key={requirement.id}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      height: virtualRow.size,
-                      transform: `translateY(${virtualRow.start}px)`,
-                    }}
-                  >
-                    <RequirementRow
-                      requirement={requirement}
-                      iterationNames={iterationNames}
-                      onSelect={() =>
-                        void navigate(
-                          withDetailReturn(
-                            `${paths.project(tenantId, projectId)}/requirements/${requirement.id}`,
-                            sourcePath,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            {query.isFetchingNextPage && (
-              <p className="border-t py-3 text-center text-xs text-muted-foreground">
-                正在加载更多需求…
-              </p>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            共 {query.data?.pages[0]?.total ?? rows.length} 条需求 · 已加载 {rows.length} 条
-            {hasMore && '，向下滚动继续加载'}
-          </p>
-        </div>
+        <DataTable
+          key={`${tenantId}:${projectId}`}
+          label="需求列表"
+          columns={columns}
+          data={rows}
+          getRowId={(requirement) => requirement.id}
+          resetKey={sourcePath}
+          storageKey="aiflow.table.requirements.v1"
+          growColumnId="title"
+          totalCount={query.data?.pages[0]?.total}
+          hasMore={hasMore}
+          isLoadingMore={query.isFetchingNextPage}
+          loadMoreError={query.isFetchNextPageError}
+          onLoadMore={() => {
+            void query.fetchNextPage();
+          }}
+        />
       ) : (
         <ProjectEmpty
           title="还没有需求"

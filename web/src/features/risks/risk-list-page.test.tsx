@@ -94,7 +94,11 @@ beforeEach(() => {
 });
 function LocationProbe() {
   const location = useLocation();
-  return <p data-testid="location">{location.pathname}</p>;
+  return <p data-testid="location">{location.pathname + location.search}</p>;
+}
+function TaskLocationProbe() {
+  const location = useLocation();
+  return new URLSearchParams(location.search).has('taskId') ? <LocationProbe /> : null;
 }
 function harness(entry: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -104,7 +108,12 @@ function harness(entry: string) {
         <Routes>
           <Route
             path="/organizations/:tenantId/projects/:projectId/risks"
-            element={<RiskListPage />}
+            element={
+              <>
+                <RiskListPage />
+                <TaskLocationProbe />
+              </>
+            }
           />
           <Route path="*" element={<LocationProbe />} />
         </Routes>
@@ -143,11 +152,11 @@ describe('risk list page', () => {
     const links = await screen.findAllByRole('link', { name: '接入阻塞原因必填校验' });
     expect(links[0]).toHaveAttribute(
       'href',
-      `/organizations/${tenantId}/projects/${projectId}/tasks/${taskId}`,
+      `/organizations/${tenantId}/projects/${projectId}/risks?taskId=${taskId}&taskProjectId=${projectId}`,
     );
     fireEvent.click(links[0] as HTMLElement);
     expect(await screen.findByTestId('location')).toHaveTextContent(
-      `/organizations/${tenantId}/projects/${projectId}/tasks/${taskId}`,
+      `/organizations/${tenantId}/projects/${projectId}/risks?taskId=${taskId}&taskProjectId=${projectId}`,
     );
   });
   it('links requirement risks to the requirement detail', async () => {

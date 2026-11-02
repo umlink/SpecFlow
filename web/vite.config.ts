@@ -33,6 +33,7 @@ export default defineConfig({
       '@dnd-kit/core',
       '@hookform/resolvers',
       '@tanstack/react-query',
+      '@tanstack/react-table',
       '@tanstack/react-virtual',
       '@uiw/react-markdown-preview',
       '@uiw/react-md-editor',

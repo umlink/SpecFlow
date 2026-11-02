@@ -152,6 +152,7 @@ export async function updateAiFeature(
     providerId: string | null;
     model: string | null;
     temperature: number | null;
+    contextTokens: number;
     maxOutputTokens: number;
     promptTemplate: string | null;
   }>,

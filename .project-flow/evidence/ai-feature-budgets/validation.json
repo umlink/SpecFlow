@@ -1,0 +1,64 @@
+{
+  "date": "2026-11-02",
+  "change": "../../changes/ai-feature-budgets.md",
+  "unit": {
+    "server": {
+      "files": 2,
+      "passed": 11
+    },
+    "web": {
+      "files": 2,
+      "passed": 15
+    }
+  },
+  "mysql": {
+    "database": "dedicated test DB",
+    "provider": "stub",
+    "foundation": 38,
+    "resourcesStreamingRevocation": 33,
+    "abilityPatches": 5,
+    "contextImport": 1
+  },
+  "ui": {
+    "browser": "Chrome",
+    "data": "Mock",
+    "target": "production build via isolated static preview",
+    "widths": [
+      1440,
+      1280,
+      1024
+    ],
+    "passed": 3,
+    "screenshotsInspected": true
+  },
+  "checks": {
+    "typecheckBoth": true,
+    "scopedEslintBoth": true,
+    "scopedPrettierBoth": true,
+    "webBuild": true,
+    "webApiCheck": true,
+    "prismaValidate": true,
+    "openapiSnapshotsEqual": true,
+    "gitDiffCheck": true,
+    "serverBuild": true,
+    "serverOpenapiCheck": true
+  },
+  "migration": {
+    "appliedTo": [
+      "development",
+      "dedicated test DB"
+    ],
+    "onlyAiMigrationApplied": true,
+    "existingDevelopmentConfigs": 5,
+    "legacyMatches": 0,
+    "updated": 0,
+    "missingContextsLeftNull": true
+  },
+  "limitations": [
+    "Standard prisma generate failed with Windows native DLL EPERM; new client fields verified by typecheck and real MySQL tests",
+    "First combined MySQL runner was stopped without a completion result; later split suites passed",
+    "Initial dev-browser suite was incomplete due to old greeting assertion and load timeouts; isolated static budget tests passed",
+    "Real model calls and production/cloud/capacity verification not performed",
+    "Cleanup of this run browser result directories was blocked by execution policy; directories retained"
+  ]
+}

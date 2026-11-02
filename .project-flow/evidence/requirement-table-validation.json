@@ -1,0 +1,52 @@
+{
+  "date": "2026-11-02",
+  "change": "changes/requirement-data-table.md",
+  "scope": "Shared table presentation component and requirement list pilot",
+  "dependency": "@tanstack/react-table@8.21.3",
+  "unit": {
+    "command": "pnpm test -- src/components/common/data-table.test.tsx src/features/requirements/requirement-list-page.test.tsx",
+    "files": 2,
+    "passed": 11,
+    "failed": 0
+  },
+  "browser": {
+    "command": "PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e e2e/requirement-table.spec.ts e2e/requirements.spec.ts --workers=1 --output=../.project-flow/evidence/requirement-table-browser/final-test-results",
+    "data": "Mock API",
+    "passed": 9,
+    "failed": 0,
+    "viewports": [[1440, 900], [1280, 720], [1024, 768]],
+    "screenshots": [
+      "requirement-table-browser/requirements-1440.png",
+      "requirement-table-browser/requirements-1280.png",
+      "requirement-table-browser/requirements-1024.png"
+    ],
+    "checks": [
+      "No page horizontal overflow; table has its own scrolling region",
+      "Sticky header and leading code column; actual row height 44px",
+      "Mouse and keyboard resizing, visibility, persistence and reset",
+      "Cursor append, bounded DOM for loaded rows, filter scroll reset",
+      "Detail navigation, completion confirmation and Markdown comment regression"
+    ],
+    "history": "An initial run was interrupted by Vite watching trace HTML inside web. Subsequent 8/9 run exposed an existing outdated confirmation-text assertion, updated to the current named dialog. Final independent run 9/9; counts are not cumulative."
+  },
+  "quality": {
+    "lint": "Passed: scoped ESLint over src and new E2E/Vite config; affected-file ESLint also passed. Initial full-directory pnpm lint interrupted, not claimed as passed.",
+    "format": "Passed for affected code files; existing README formatting not normalized.",
+    "typecheck": "pnpm typecheck passed",
+    "build": "pnpm build passed; existing large-chunk warnings retained",
+    "buildLog": "requirement-table-browser/final-build.log",
+    "diffCheck": "git diff --check passed"
+  },
+  "contractChanged": false,
+  "backendChanged": false,
+  "migrations": [],
+  "committed": false,
+  "pushed": false,
+  "deployed": false,
+  "limitations": [
+    "Port 3000 was unavailable; real API data integration was not executed",
+    "Touch-device column resize was not executed",
+    "1000/10000 synthetic totals exercise cursor loading and bounded DOM, not production capacity",
+    "No sorting API or other list migrations added"
+  ]
+}

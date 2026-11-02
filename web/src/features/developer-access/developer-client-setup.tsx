@@ -1,102 +1,89 @@
-import { Copy, Download } from 'lucide-react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Textarea } from '@/components/ui/textarea';
+import { MarkdownPreview } from '@/components/business/markdown-preview';
+import { tenantGuidesQuery, tenantGuideQuery } from './guides-api';
+import { guideContext, renderGuideTemplate } from './guide-template';
 
-const skillPath = '/skills/aiflow-development/SKILL.md';
-const clients = [
-  { id: 'codex-app', label: 'Codex App', directory: '.agents/skills' },
-  { id: 'codex-cli', label: 'Codex CLI', directory: '.agents/skills' },
-  { id: 'claude-code', label: 'Claude Code', directory: '.claude/skills' },
-] as const;
-
-export function DeveloperClientSetup({ copy }: { copy: (text: string) => Promise<void> }) {
-  const origin = window.location.origin;
-  const codex = `[mcp_servers.aiflow]\nurl = ${JSON.stringify(origin + '/api/mcp')}\nbearer_token_env_var = "AIFLOW_TOKEN"`;
-  const claude = JSON.stringify(
-    {
-      mcpServers: {
-        aiflow: {
-          type: 'http',
-          url: origin + '/api/mcp',
-          headers: { Authorization: 'Bearer ${AIFLOW_TOKEN}' },
-        },
-      },
-    },
-    null,
-    2,
-  );
+export function DeveloperClientSetup({ tenantId }: { tenantId: string }) {
+  const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState('');
+  const list = useQuery(tenantGuidesQuery(tenantId, page));
+  const items = list.data?.items ?? [];
+  const id = items.some((item) => item.id === selected) ? selected : (items[0]?.id ?? '');
+  const detail = useQuery(tenantGuideQuery(tenantId, id));
+  if (list.isPending) return <p role="status">正在加载接入教程…</p>;
+  if (list.isError)
+    return (
+      <div role="alert">
+        接入教程列表加载失败。
+        <Button variant="outline" onClick={() => void list.refetch()}>
+          重试
+        </Button>
+      </div>
+    );
+  if (!items.length)
+    return (
+      <p className="text-sm text-muted-foreground">暂无已启用的接入教程，请联系平台管理员维护。</p>
+    );
   return (
-    <Tabs defaultValue="codex-app">
-      <TabsList aria-label="编码助手客户端">
-        {clients.map((client) => (
-          <TabsTrigger key={client.id} value={client.id}>
-            {client.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {clients.map((client) => {
-        const isClaude = client.id === 'claude-code';
-        const configuration = isClaude ? claude : codex;
-        const destination = client.directory + '/aiflow-development/SKILL.md';
-        const install = `mkdir -p ${client.directory}/aiflow-development\ncurl --fail --show-error --location --output ${destination} ${JSON.stringify(origin + skillPath)}`;
-        return (
-          <TabsContent key={client.id} value={client.id}>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor={client.id + '-mcp-config'}>
-                  {isClaude ? 'Claude Code 配置' : 'Codex App / CLI 配置'}
-                </FieldLabel>
-                <Textarea
-                  id={client.id + '-mcp-config'}
-                  readOnly
-                  value={configuration}
-                  rows={isClaude ? 10 : 4}
-                />
-              </Field>
-              <Button variant="outline" onClick={() => void copy(configuration)}>
-                <Copy data-icon="inline-start" />
-                复制配置
-              </Button>
-              <p className="text-xs text-muted-foreground">
-                {isClaude
-                  ? '合并到仓库 .mcp.json，首次连接按客户端提示确认；只保存环境变量引用。'
-                  : '合并到个人 ~/.codex/config.toml；Codex App 也可在设置的 MCP 服务中添加相同条目。'}
-                在启动客户端的环境中设置 AIFLOW_TOKEN，随后重新连接。生产地址使用 HTTPS。
-              </p>
-              <Field>
-                <FieldLabel htmlFor={client.id + '-skill-install'}>
-                  在目标代码仓库安装统一 Skill（macOS / Linux）
-                </FieldLabel>
-                <Textarea id={client.id + '-skill-install'} readOnly value={install} rows={3} />
-              </Field>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => void copy(install)}>
-                  <Copy data-icon="inline-start" />
-                  复制安装命令
-                </Button>
-                <Button
-                  variant="outline"
-                  role="link"
-                  render={<a href={skillPath} download="SKILL.md" aria-label="下载统一 Skill" />}
-                  nativeButton={false}
-                >
-                  <Download data-icon="inline-start" />
-                  下载统一 Skill
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                也可下载后保存为 {destination}。已有同名 Skill 时先保留副本。
-                {isClaude
-                  ? '重新打开会话后输入 /aiflow-development。'
-                  : '重新打开会话后输入 $aiflow-development，也可从技能选择器调用。'}
-                先读取并选择任务；完成前会展示结果并等待明确确认。
-              </p>
-            </FieldGroup>
-          </TabsContent>
-        );
-      })}
-    </Tabs>
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-2">
+          <label htmlFor="developer-guide-client" className="text-sm font-medium">
+            编码助手客户端
+          </label>
+          <select
+            id="developer-guide-client"
+            className="h-9 max-w-full rounded-lg border bg-background px-3 text-sm"
+            value={id}
+            onChange={(event) => setSelected(event.target.value)}
+          >
+            {items.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
+            上一页教程
+          </Button>
+          <Button
+            variant="outline"
+            disabled={(page + 1) * 20 >= list.data.total}
+            onClick={() => setPage(page + 1)}
+          >
+            下一页教程
+          </Button>
+        </div>
+      </div>
+      {detail.isPending ? (
+        <p role="status">正在加载教程正文…</p>
+      ) : detail.isError ? (
+        <div role="alert">
+          教程可能已停用或当前不可访问，请刷新列表。
+          <Button
+            variant="outline"
+            onClick={() => {
+              void list.refetch();
+              void detail.refetch();
+            }}
+          >
+            重新加载教程
+          </Button>
+        </div>
+      ) : (
+        <article className="min-w-0" aria-label={detail.data.name + '接入教程'}>
+          <p className="mb-4 text-xs text-muted-foreground">
+            更新于 {new Date(detail.data.updatedAt).toLocaleString()}
+          </p>
+          <MarkdownPreview
+            source={renderGuideTemplate(detail.data.markdown, guideContext(tenantId))}
+          />
+        </article>
+      )}
+    </div>
   );
 }

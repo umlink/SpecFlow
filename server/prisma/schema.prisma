@@ -10,6 +10,19 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model DeveloperClientGuides {
+  id        String   @id @db.Char(36)
+  type      String   @unique(map: "uq_developer_guide_type") @db.VarChar(64)
+  name      String   @db.VarChar(100)
+  markdown  String   @db.MediumText
+  enabled   Boolean  @default(true)
+  sortOrder Int      @default(0) @map("sort_order") @db.UnsignedInt
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([enabled, sortOrder, id], map: "idx_developer_guides_display")
+  @@map("developer_client_guides")
+}
+
 model Users {
   personalAccessTokens                          PersonalAccessTokens[]
   id                                            String                     @id @db.Char(36)
@@ -914,6 +927,7 @@ model AiFeatureConfigs {
   providerId                  String?      @map("provider_id") @db.Char(36)
   model                       String?      @db.VarChar(120)
   temperature                 Decimal?     @db.Decimal(3, 2)
+  contextTokens               Int?         @map("context_tokens") @db.UnsignedInt
   maxOutputTokens             Int          @default(4096) @map("max_output_tokens") @db.UnsignedInt
   promptTemplate              String?      @map("prompt_template") @db.MediumText
   version                     Int          @default(0) @db.UnsignedInt

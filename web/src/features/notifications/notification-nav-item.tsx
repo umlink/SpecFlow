@@ -1,42 +1,45 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from 'react-router';
 import { Bell } from 'lucide-react';
-import { SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { paths } from '@/lib/paths';
 import { unreadCountQuery } from './queries';
 
-/** Sidebar entry with the current tenant's unread count; the dot survives the collapsed sidebar. */
-export function NotificationNavItem() {
+/** 当前组织的未读数量显示在账号头像右上角，折叠侧栏时也保留。 */
+export function NotificationAvatarBadge() {
+  const { tenantId = '' } = useParams();
+  const unread = useQuery(unreadCountQuery(tenantId));
+  const count = unread.data?.count ?? 0;
+  if (count === 0) return null;
+  return (
+    <span
+      aria-label={`${count} 条未读通知`}
+      className="absolute -top-1 -right-1 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--status-danger)] px-1 text-[10px] leading-none font-medium text-white ring-2 ring-sidebar tabular-nums"
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+/** 账号菜单内的通知中心入口，复用同一组织未读查询。 */
+export function NotificationNavItem({ onNavigate }: { onNavigate: () => void }) {
   const { tenantId = '' } = useParams();
   const location = useLocation();
-  const { setOpenMobile } = useSidebar();
   const unread = useQuery(unreadCountQuery(tenantId));
   const count = unread.data?.count ?? 0;
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        tooltip="通知"
-        isActive={/\/notifications\/?$/.test(location.pathname)}
-        className="data-active:bg-theme-soft data-active:text-theme-emphasis"
-        render={<Link to={paths.notifications(tenantId)} />}
-        onClick={() => setOpenMobile(false)}
-      >
-        <span className="relative inline-flex">
-          <Bell />
-          {count > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute -top-1 -right-1 size-2 rounded-full bg-[var(--status-danger)]"
-            />
-          )}
+    <DropdownMenuItem
+      render={<Link to={paths.notifications(tenantId)} />}
+      aria-current={/\/notifications\/?$/.test(location.pathname) ? 'page' : undefined}
+      onClick={onNavigate}
+    >
+      <Bell />
+      <span>通知</span>
+      {count > 0 && (
+        <span className="ml-auto rounded-full bg-[var(--status-danger-bg)] px-1.5 text-[11px] leading-4 text-[var(--status-danger)] tabular-nums">
+          {count > 99 ? '99+' : count}
         </span>
-        <span>通知</span>
-        {count > 0 && (
-          <span className="ml-auto rounded-full bg-[var(--status-danger-bg)] px-1.5 text-[11px] leading-4 text-[var(--status-danger)] tabular-nums group-data-[collapsible=icon]:hidden">
-            {count > 99 ? '99+' : count}
-          </span>
-        )}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+      )}
+    </DropdownMenuItem>
   );
 }

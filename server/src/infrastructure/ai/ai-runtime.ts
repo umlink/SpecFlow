@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { aiModelLimitSchema } from '../../config/ai-model-limits.js';
 import { BusinessError } from '../../common/errors/business-error.js';
 
 export type KeyEnvelope = {
@@ -43,23 +42,6 @@ export class AiRuntime {
     if (this.config.get<string>('NODE_ENV') === 'production' && url.protocol !== 'https:') {
       throw new BusinessError(400, 'INVALID_PROVIDER_URL');
     }
-    const allowed = z
-      .array(z.string())
-      .safeParse(this.parseJson(this.config.get<unknown>('AI_ALLOWED_ORIGINS') ?? '[]'));
-    if (!allowed.success || !allowed.data.includes(url.origin))
-      throw new BusinessError(400, 'AI_ORIGIN_NOT_ALLOWED');
-  }
-  modelLimit(baseUrl: string, model: string) {
-    this.assertOrigin(baseUrl);
-    const limits = z
-      .array(aiModelLimitSchema)
-      .safeParse(this.parseJson(this.config.get<unknown>('AI_MODEL_LIMITS_JSON') ?? '[]'));
-    if (!limits.success) throw new BusinessError(503, 'AI_CONFIGURATION_INVALID');
-    const limit = limits.data.find(
-      (item) => item.origin === new URL(baseUrl).origin && item.model === model,
-    );
-    if (!limit) throw new BusinessError(503, 'MODEL_LIMIT_UNKNOWN');
-    return limit;
   }
   encrypt(apiKey: string, tenantId: string, providerId: string): KeyEnvelope {
     const keyVersion = z.coerce

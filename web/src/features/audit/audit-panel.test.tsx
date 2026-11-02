@@ -43,7 +43,7 @@ beforeEach(() => {
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[`/organizations/${tenantId}/settings?tab=audit`]}>
       <QueryClientProvider client={client}>
         <AuditPanel tenantId={tenantId} />
       </QueryClientProvider>
@@ -71,7 +71,7 @@ describe('audit panel', () => {
     expect(await screen.findByText('已离职的成员')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /task/ })).toHaveAttribute(
       'href',
-      `/organizations/${tenantId}/projects/01900000-0000-7000-8000-000000000010/tasks/01900000-0000-7000-8000-000000000041`,
+      `/organizations/${tenantId}/settings?tab=audit&taskId=01900000-0000-7000-8000-000000000041&taskProjectId=01900000-0000-7000-8000-000000000010`,
     );
   });
   it('lists audit rows with action, object and result', async () => {

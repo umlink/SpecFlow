@@ -17,8 +17,9 @@ import { paths } from '@/lib/paths';
 import { PlatformAuditPanel } from './platform-audit-panel';
 import { PlatformRecoveryPanel } from './platform-recovery-panel';
 import { PlatformTenantsPanel } from './platform-tenants-panel';
+import { PlatformDeveloperGuidesPanel } from './platform-developer-guides-panel';
 
-const tabIds = ['tenants', 'recovery', 'audit'] as const;
+const tabIds = ['tenants', 'recovery', 'audit', 'developer-guides'] as const;
 type PlatformTab = (typeof tabIds)[number];
 
 export function PlatformPage() {
@@ -65,9 +66,9 @@ export function PlatformPage() {
         {isPlatformAdmin ? (
           <>
             <div className="flex flex-col gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">组织与账号治理</h1>
+              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">平台管理</h1>
               <p className="text-sm text-muted-foreground">
-                这里的操作只涉及组织生命周期、负责人邀请与账号恢复，不会读取任何组织的业务内容。
+                管理组织生命周期、账号恢复与公共接入教程，不读取组织业务内容。
               </p>
             </div>
             <Tabs
@@ -85,12 +86,15 @@ export function PlatformPage() {
                 <TabsTrigger value="tenants">组织</TabsTrigger>
                 <TabsTrigger value="recovery">账号恢复</TabsTrigger>
                 <TabsTrigger value="audit">平台审计</TabsTrigger>
+                <TabsTrigger value="developer-guides">接入教程</TabsTrigger>
               </TabsList>
             </Tabs>
             {tab === 'tenants' ? (
               <PlatformTenantsPanel />
             ) : tab === 'recovery' ? (
               <PlatformRecoveryPanel />
+            ) : tab === 'developer-guides' ? (
+              <PlatformDeveloperGuidesPanel />
             ) : (
               <PlatformAuditPanel />
             )}

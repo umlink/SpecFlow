@@ -41,6 +41,8 @@ export function TaskBoardActionDialog({
   onSubmit,
   onClose,
   onRefresh,
+  returnLabel = '返回看板',
+  submitDisabled = false,
 }: {
   request: BoardRequest;
   tenantId: string;
@@ -53,6 +55,8 @@ export function TaskBoardActionDialog({
   onSubmit: (reason?: string) => void;
   onClose: () => void;
   onRefresh: () => Promise<void>;
+  returnLabel?: string;
+  submitDisabled?: boolean;
 }) {
   const [reading, setReading] = useState(false);
   const form = useForm({ resolver: zodResolver(reasonSchema), defaultValues: { reason: '' } });
@@ -155,13 +159,14 @@ export function TaskBoardActionDialog({
           )}
           <DialogFooter className="mt-4">
             <Button type="button" variant="outline" disabled={pending || reading} onClick={onClose}>
-              {unknown ? '稍后回查' : '返回看板'}
+              {unknown ? '稍后回查' : returnLabel}
             </Button>
             <Button
               type="submit"
               variant={request.action === 'cancel' ? 'destructive' : 'default'}
               disabled={
                 !canActOnTask(request.task.status, request.action) ||
+                submitDisabled ||
                 pending ||
                 reading ||
                 unknown ||

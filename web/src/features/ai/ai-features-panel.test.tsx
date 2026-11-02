@@ -16,6 +16,7 @@ const config = (feature: AiFeature, version = 3) => ({
   providerId: null,
   model: null,
   temperature: null,
+  contextTokens: 64000,
   maxOutputTokens: 4096,
   promptTemplate: null,
   version,
@@ -83,22 +84,56 @@ describe('AI template draft preview and explicit save', () => {
       ),
     );
   });
-  it('updates temperature independently and translates missing model budgets on budget changes', async () => {
+  it('saves model and budgets together and retains a rejected draft', async () => {
     mount();
     const card = await editor();
-    fireEvent.blur(card.getByLabelText('温度（可空）'), { target: { value: '1' } });
-    await waitFor(() =>
-      expect(api.updateAiFeature).toHaveBeenCalledWith(tenant, expect.anything(), {
-        temperature: 1,
-      }),
-    );
-    await waitFor(() => expect(card.getByLabelText('最大输出 token')).toBeEnabled());
+    fireEvent.change(card.getByLabelText('模型标识'), { target: { value: 'new-model' } });
+    fireEvent.change(card.getByLabelText('上下文限制（token，含输入与输出）'), {
+      target: { value: '128000' },
+    });
+    fireEvent.change(card.getByLabelText('最大输出 token'), { target: { value: '8192' } });
+    expect(api.updateAiFeature).not.toHaveBeenCalled();
     vi.mocked(api.updateAiFeature).mockRejectedValue(
-      new ApiError(503, serverErrorCodes.MODEL_LIMIT_UNKNOWN, 'The operation is not allowed.'),
+      new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'conflict'),
     );
-    fireEvent.blur(card.getByLabelText('最大输出 token'), { target: { value: '8192' } });
-    await screen.findByText(/服务器尚未登记此模型的上下文与输出限制/);
-    expect(screen.queryByText('The operation is not allowed.')).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole('button', { name: '保存模型参数' }));
+    await screen.findByText(/配置已被他人更新/);
+    expect(api.updateAiFeature).toHaveBeenCalledWith(
+      tenant,
+      expect.objectContaining({ version: 3 }),
+      {
+        model: 'new-model',
+        contextTokens: 128000,
+        maxOutputTokens: 8192,
+      },
+    );
+    expect(card.getByLabelText('上下文限制（token，含输入与输出）')).toHaveValue(128000);
+    expect(card.getByLabelText('最大输出 token')).toHaveValue(8192);
+    expect(card.getByRole('button', { name: '保存模型参数' })).toBeEnabled();
+  });
+  it('rejects invalid combined budgets locally and keeps the draft version across refreshes', async () => {
+    const { client } = mount();
+    const card = await editor();
+    fireEvent.change(card.getByLabelText('上下文限制（token，含输入与输出）'), {
+      target: { value: '4096' },
+    });
+    expect(card.getByRole('button', { name: '保存模型参数' })).toBeDisabled();
+    expect(api.updateAiFeature).not.toHaveBeenCalled();
+    fireEvent.change(card.getByLabelText('上下文限制（token，含输入与输出）'), {
+      target: { value: '128000' },
+    });
+    await act(async () => {
+      client.setQueryData(aiKeys.feature(tenant, 'breakdown'), config('breakdown', 8));
+      await Promise.resolve();
+    });
+    fireEvent.click(card.getByRole('button', { name: '保存模型参数' }));
+    await waitFor(() =>
+      expect(api.updateAiFeature).toHaveBeenCalledWith(
+        tenant,
+        expect.objectContaining({ version: 3 }),
+        expect.objectContaining({ contextTokens: 128000 }),
+      ),
+    );
   });
 
   it('previews the unsaved draft and never saves configuration', async () => {
@@ -160,9 +195,14 @@ describe('AI template draft preview and explicit save', () => {
   it('keeps parameter saves independent from template overrides and locks them while a prompt is dirty', async () => {
     mount();
     const card = await editor();
-    fireEvent.blur(card.getByLabelText('模型标识'), { target: { value: 'another-model' } });
+    fireEvent.change(card.getByLabelText('模型标识'), { target: { value: 'another-model' } });
+    fireEvent.click(card.getByRole('button', { name: '保存模型参数' }));
     await waitFor(() => expect(api.updateAiFeature).toHaveBeenCalled());
-    expect(vi.mocked(api.updateAiFeature).mock.calls[0]?.[2]).toEqual({ model: 'another-model' });
+    expect(vi.mocked(api.updateAiFeature).mock.calls[0]?.[2]).toEqual({
+      model: 'another-model',
+      contextTokens: 64000,
+      maxOutputTokens: 4096,
+    });
     await waitFor(() => expect(card.getByLabelText('业务提示词')).toBeEnabled());
     fireEvent.change(card.getByLabelText('业务提示词'), { target: { value: '尚未确认的草稿' } });
     expect(card.getByLabelText('模型标识')).toBeDisabled();

@@ -25,7 +25,6 @@ import { boardStatuses, canActOnTask } from './board-policy';
 import type { BoardAction } from './board-policy';
 import { BoardColumn } from './task-board-column';
 import type { PendingMove } from './task-board-column';
-import { BoardTaskDetail } from './task-board-detail';
 import { TaskBoardActionDialog } from './task-board-action-dialog';
 import type { BoardRequest } from './task-board-action-dialog';
 function boardFailure(cause: unknown): string {
@@ -326,13 +325,6 @@ export function TaskBoard({
             setError(null);
           }}
           onRefresh={refreshRequest}
-        />
-      )}
-      {selectedTaskId && (
-        <BoardTaskDetail
-          key={selectedTaskId}
-          id={selectedTaskId}
-          onClose={() => onSelectTask(null)}
         />
       )}
     </div>

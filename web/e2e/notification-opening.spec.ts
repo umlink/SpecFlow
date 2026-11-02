@@ -80,7 +80,29 @@ for (const width of [1440, 1280, 1024]) {
       return route.fallback();
     });
     try {
-      await page.goto(notificationsPath);
+      await page.goto(`/organizations/${tenantA}/workbench`);
+      const account = page.getByRole('button', { name: '账号与组织', exact: true });
+      await expect(account.getByLabel('1 条未读通知')).toBeVisible();
+      await expect(page.getByRole('link', { name: /^通知/ })).toHaveCount(0);
+      // 1024px 默认折叠；展开后核对四个新名称，再恢复折叠验证头像入口。
+      await account.click();
+      if (width === 1024) {
+        await page.getByRole('menuitem', { name: '展开侧边栏', exact: true }).click();
+      } else {
+        await page.keyboard.press('Escape');
+      }
+      await expect(page.getByRole('link', { name: '个人工作台', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: '工时看板', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: '项目列表', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /全局搜索/ })).toBeVisible();
+      if (width === 1024) {
+        await page.getByRole('button', { name: '收起侧边栏', exact: true }).click();
+        await expect(account.getByLabel('1 条未读通知')).toBeVisible();
+      }
+      await account.click();
+      await page.getByRole('menuitem', { name: /^通知/ }).click();
+      await expect(page).toHaveURL(notificationsPath);
+      await expect(page.getByRole('menu')).toHaveCount(0);
       const link = page.getByRole('link', { name: /确认登录输入边界/ });
       await link.click();
       await expect(link.getByText('正在打开…', { exact: true })).toBeVisible();
@@ -105,9 +127,11 @@ for (const width of [1440, 1280, 1024]) {
       await expect(link.getByText('正在打开…', { exact: true })).toBeVisible();
       readGate.release();
       await expect(page).toHaveURL(
-        `/organizations/${tenantA}/projects/${projectId}/tasks/${fixtureTaskId}`,
+        `${notificationsPath}?taskId=${fixtureTaskId}&taskProjectId=${projectId}`,
       );
       await expect.poll(() => refreshCalls).toBeGreaterThan(0);
+      refreshGate.release();
+      await expect(account.getByLabel('1 条未读通知')).toHaveCount(0);
       expect(readCalls).toBe(2);
       expect(errors).toEqual([]);
     } finally {

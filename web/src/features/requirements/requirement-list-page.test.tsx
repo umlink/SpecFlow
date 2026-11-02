@@ -125,4 +125,42 @@ describe('requirement list page', () => {
     harness(`/organizations/${tenantA}/projects/${projectA}/requirements`);
     await screen.findByText('暂时无法访问这些项目');
   });
+  it('does not keep loaded requirements visible after next-page access is revoked', async () => {
+    vi.mocked(api.listRequirements)
+      .mockResolvedValueOnce({
+        items: [requirementSummary()],
+        total: 2,
+        pageInfo: { nextCursor: 'next', hasMore: true },
+      })
+      .mockRejectedValue(new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'));
+    harness(`/organizations/${tenantA}/projects/${projectA}/requirements`);
+    await screen.findByText('统一登录体验');
+    fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
+    await screen.findByText('暂时无法访问这些项目');
+    expect(screen.queryByText('统一登录体验')).not.toBeInTheDocument();
+  });
+  it('keeps the current page visible and allows retry after a next-page transport error', async () => {
+    vi.mocked(api.listRequirements)
+      .mockResolvedValueOnce({
+        items: [requirementSummary()],
+        total: 2,
+        pageInfo: { nextCursor: 'next', hasMore: true },
+      })
+      .mockRejectedValueOnce(new Error('Transport failed'))
+      .mockResolvedValue({
+        items: [
+          requirementSummary({ id: '00000000-0000-4000-8000-000000000041', title: '下一条需求' }),
+        ],
+        total: 2,
+        pageInfo: { nextCursor: null, hasMore: false },
+      });
+    harness(`/organizations/${tenantA}/projects/${projectA}/requirements`);
+    await screen.findByText('统一登录体验');
+    fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
+    await screen.findByText('加载更多失败，已加载内容已保留');
+    expect(screen.getByText('统一登录体验')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '重试加载' }));
+    await screen.findByText('下一条需求');
+    expect(screen.getByText(/已加载 2 条/)).toBeInTheDocument();
+  });
 });

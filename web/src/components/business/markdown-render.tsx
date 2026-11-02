@@ -9,6 +9,7 @@ import type { PluggableList } from 'unified';
 import type { Components } from 'react-markdown';
 import 'katex/dist/katex.min.css';
 import { InlineImage, inlineAttachmentId, useAttachmentImageUrl } from './attachment-image';
+import { MarkdownCodeBlock } from './markdown-code-block';
 
 const MermaidBlock = lazy(() => import('./mermaid-block'));
 
@@ -84,8 +85,10 @@ export function InlineMedia({ src, alt }: { src?: string; alt?: string }) {
 function fencedText(children: ReactNode): string {
   if (typeof children === 'string') return children;
   if (Array.isArray(children)) {
-    return children.map((child) => (typeof child === 'string' ? child : '')).join('');
+    return children.map((child: ReactNode) => fencedText(child)).join('');
   }
+  if (isValidElement<{ children?: ReactNode }>(children))
+    return fencedText(children.props.children);
   return '';
 }
 
@@ -123,7 +126,12 @@ export const markdownComponents: Components = {
     ) {
       return <>{children}</>;
     }
-    return <pre>{children}</pre>;
+    const text = fencedText(children);
+    return (
+      <MarkdownCodeBlock key={text} text={text}>
+        {children}
+      </MarkdownCodeBlock>
+    );
   },
 };
 

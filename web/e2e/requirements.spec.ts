@@ -14,7 +14,7 @@ async function login(page: Page) {
   await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
 }
 async function openRequirements(page: Page) {
-  await page.getByRole('link', { name: '项目', exact: true }).first().click();
+  await page.getByRole('link', { name: '项目列表', exact: true }).first().click();
   await page.getByRole('link', { name: '进入项目 协作平台' }).click();
   await page.getByRole('link', { name: '需求', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(tenantA + `/projects/${projectId}/requirements$`));
@@ -48,7 +48,7 @@ test('completing a requirement with unfinished tasks needs explicit confirmation
   await page.getByRole('button', { name: '打开需求 统一登录体验' }).click();
   await expect(page.getByRole('heading', { name: '统一登录体验' })).toBeVisible();
   await page.getByRole('button', { name: '标记完成' }).click();
-  await expect(page.getByText('仍有未完成的关联任务')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '请核对关联任务与验收标准' })).toBeVisible();
   await page.getByRole('button', { name: '确认完成需求' }).click();
   await expect(page.getByText('已完成', { exact: true }).first()).toBeVisible();
 });

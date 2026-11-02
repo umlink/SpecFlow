@@ -41,7 +41,11 @@ beforeEach(() => {
 });
 function LocationProbe() {
   const location = useLocation();
-  return <p data-testid="location">{location.pathname}</p>;
+  return <p data-testid="location">{location.pathname + location.search}</p>;
+}
+function TaskLocationProbe() {
+  const location = useLocation();
+  return new URLSearchParams(location.search).has('taskId') ? <LocationProbe /> : null;
 }
 function harness(entry: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -49,7 +53,15 @@ function harness(entry: string) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route path="/organizations/:tenantId/search" element={<SearchPage />} />
+          <Route
+            path="/organizations/:tenantId/search"
+            element={
+              <>
+                <SearchPage />
+                <TaskLocationProbe />
+              </>
+            }
+          />
           <Route path="*" element={<LocationProbe />} />
         </Routes>
       </MemoryRouter>
@@ -75,9 +87,7 @@ describe('search page', () => {
       ),
     );
     fireEvent.click(link);
-    expect(await screen.findByTestId('location')).toHaveTextContent(
-      `/organizations/${tenantId}/projects/${projectId}/tasks/${taskId}`,
-    );
+    expect(await screen.findByTestId('location')).toHaveTextContent(`taskId=${taskId}`);
   });
   it('passes the type filter from the URL to the request', async () => {
     harness(`/organizations/${tenantId}/search?q=看板&type=task`);

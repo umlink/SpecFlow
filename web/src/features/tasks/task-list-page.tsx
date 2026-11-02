@@ -4,12 +4,12 @@ import { requirementDetailQuery } from '@/features/requirements';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { useLocation } from 'react-router';
 import { taskFilterQuery } from './api';
-import { LabelFilter, LabelBadges } from '@/features/labels';
-import { lazy, Suspense, useMemo, useRef } from 'react';
+import { LabelFilter } from '@/features/labels';
+import { lazy, Suspense, useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowUpRight, Columns3, GitBranch, List, Search, TriangleAlert } from 'lucide-react';
+
+import { Columns3, List, Search, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -23,24 +23,25 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
+import { DataTable } from '@/components/common/data-table';
 import { paths } from '@/lib/paths';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { priorityLabels, taskStatusLabels } from '@/features/projects';
+import { useProjectAccess } from '@/features/projects';
 import { projectCandidatesQuery } from '@/features/projects';
 import { projectIterationsQuery } from '@/features/iterations';
 import { taskListQuery } from './queries';
 import { CreateTaskDialog } from './task-create-dialog';
 import type { TaskFilters } from './api';
-import type { TaskSummary } from './schemas';
+import { taskTableColumns } from './task-table-columns';
+import { taskPrioritySchema, taskStatusSchema } from './schemas';
+import { useTaskInlineEdit } from './use-task-inline-edit';
+import { TaskInlineEditFeedback } from './task-inline-edit-controls';
 
 const TaskBoard = lazy(() => import('./task-board').then((mod) => ({ default: mod.TaskBoard })));
-const ROW_HEIGHT = 68;
-const columns =
-  'grid grid-cols-[112px_minmax(260px,1fr)_96px_72px_128px_160px_112px] items-center gap-4';
-const taskStatuses = ['todo', 'in_progress', 'blocked', 'done', 'cancelled'] as const;
-const priorities = ['P0', 'P1', 'P2', 'P3'] as const;
+const taskStatuses = taskStatusSchema.options;
+const priorities = taskPrioritySchema.options;
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
   return options.find((option) => option === value) ?? '';
 }
@@ -57,66 +58,14 @@ function ListSkeleton() {
     </div>
   );
 }
-function TaskRow({
-  task,
-  iterationNames,
-  onSelect,
-}: {
-  task: TaskSummary;
-  iterationNames: Map<string, string>;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={cn(
-        columns,
-        'group h-full w-full border-b border-border/70 bg-card px-4 text-left text-sm transition-colors hover:bg-muted/45 focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-      )}
-      aria-label={`打开任务 ${task.title}`}
-    >
-      <span className="font-mono text-[11px] leading-4 text-muted-foreground">{task.code}</span>
-      <span className="flex min-w-0 items-center gap-3">
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate font-medium text-foreground">{task.title}</span>
-          <span className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
-            {task.parentTaskId && (
-              <span className="inline-flex items-center gap-1">
-                <GitBranch className="size-3" aria-hidden="true" />
-                子任务
-              </span>
-            )}
-            <LabelBadges labels={(task.labels ?? []).slice(0, 2)} />
-          </span>
-        </span>
-        <ArrowUpRight
-          className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-          aria-hidden="true"
-        />
-      </span>
-      <StatusBadge status={task.status} />
-      <PriorityBadge priority={task.priority} compact />
-      <span
-        className="truncate text-xs text-muted-foreground"
-        title={task.assignee?.displayName ?? '未分配'}
-      >
-        {task.assignee?.displayName ?? '未分配'}
-      </span>
-      <span
-        className="truncate text-xs text-muted-foreground"
-        title={task.iterationId ? (iterationNames.get(task.iterationId) ?? '迭代') : '未排入迭代'}
-      >
-        {task.iterationId ? (iterationNames.get(task.iterationId) ?? '迭代') : '未排入迭代'}
-      </span>
-      <span className="text-right text-xs tabular-nums text-muted-foreground">
-        {task.dueDate ?? '—'}
-      </span>
-    </button>
-  );
-}
 export function TaskListPage() {
   const { tenantId = '', projectId = '' } = useParams();
+  return <TaskListPageBody key={`${tenantId}:${projectId}`} />;
+}
+function TaskListPageBody() {
+  const { tenantId = '', projectId = '' } = useParams();
+  const { canWrite } = useProjectAccess(tenantId, projectId);
+  const edit = useTaskInlineEdit(tenantId, projectId, canWrite);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -159,34 +108,31 @@ export function TaskListPage() {
     () => new Map((iterations.data?.items ?? []).map((item) => [item.id, item.name])),
     [iterations.data],
   );
-  const scrollRef = useRef<HTMLDivElement>(null);
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const hasMore = query.hasNextPage;
-  // TanStack Virtual 3 is the mandated list engine; its updater functions are used
-  // within this component only, so the compiler warning does not apply here.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 8,
-  });
+  const columns = useMemo(
+    () =>
+      taskTableColumns(iterationNames, edit, (task) => {
+        void navigate(
+          withDetailReturn(
+            paths.task(tenantId, projectId, task.id),
+            location.pathname + location.search,
+          ),
+        );
+      }),
+    [iterationNames, edit, navigate, tenantId, projectId, location.pathname, location.search],
+  );
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
       const values = new URLSearchParams(previous);
       values.delete('taskId');
+      values.delete('taskProjectId');
       for (const [key, value] of Object.entries(next)) {
         if (value) values.set(key, value);
         else values.delete(key);
       }
       return values;
     });
-  }
-  function onScroll(): void {
-    const element = scrollRef.current;
-    if (!element || !hasMore || query.isFetchingNextPage) return;
-    if (element.scrollHeight - element.scrollTop - element.clientHeight < 240)
-      void query.fetchNextPage();
   }
   const loading = query.isPending || iterations.isPending;
   const loadError = query.error;
@@ -382,8 +328,13 @@ export function TaskListPage() {
             onSelectTask={(id) =>
               setParams((previous) => {
                 const next = new URLSearchParams(previous);
-                if (id) next.set('taskId', id);
-                else next.delete('taskId');
+                if (id) {
+                  next.set('taskId', id);
+                  next.set('taskProjectId', projectId);
+                } else {
+                  next.delete('taskId');
+                  next.delete('taskProjectId');
+                }
                 return next;
               })
             }
@@ -392,78 +343,38 @@ export function TaskListPage() {
         </Suspense>
       </TabsContent>
       <TabsContent value="list" className="flex min-h-0 flex-1 flex-col">
+        <TaskInlineEditFeedback
+          edit={edit}
+          tenantId={tenantId}
+          projectId={projectId}
+          iterationNames={iterationNames}
+          iterationStates={
+            new Map((iterations.data?.items ?? []).map((item) => [item.id, item.status]))
+          }
+          canWrite={canWrite}
+        />
         {loading ? (
           <ListSkeleton />
         ) : loadError ? (
           <ProjectError error={loadError} onRetry={() => void query.refetch()} />
         ) : rows.length ? (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-            <div className="flex min-h-0 min-w-0 flex-1 overflow-x-auto rounded-xl border bg-card shadow-sm shadow-black/[0.03]">
-              <div className="flex min-w-[980px] flex-1 flex-col">
-                <div
-                  className={cn(
-                    columns,
-                    'sticky top-0 z-10 h-10 border-b bg-muted/55 px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground',
-                  )}
-                >
-                  <span>编码</span>
-                  <span>任务</span>
-                  <span>状态</span>
-                  <span>优先级</span>
-                  <span>负责人</span>
-                  <span>所属迭代</span>
-                  <span className="text-right">截止日期</span>
-                </div>
-                <div
-                  ref={scrollRef}
-                  onScroll={onScroll}
-                  className="min-h-0 min-w-0 flex-1 overflow-y-auto"
-                >
-                  <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-                    {virtualizer.getVirtualItems().map((virtualRow) => {
-                      const task = rows[virtualRow.index];
-                      if (!task) return null;
-                      return (
-                        <div
-                          key={task.id}
-                          style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            width: '100%',
-                            height: virtualRow.size,
-                            transform: `translateY(${virtualRow.start}px)`,
-                          }}
-                        >
-                          <TaskRow
-                            task={task}
-                            iterationNames={iterationNames}
-                            onSelect={() =>
-                              void navigate(
-                                withDetailReturn(
-                                  paths.task(tenantId, projectId, task.id),
-                                  location.pathname + location.search,
-                                ),
-                              )
-                            }
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {query.isFetchingNextPage && (
-                    <p className="border-t py-3 text-center text-xs text-muted-foreground">
-                      正在加载更多任务…
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              共 {query.data?.pages[0]?.total ?? rows.length} 条任务 · 已加载 {rows.length} 条
-              {hasMore && '，向下滚动继续加载'}
-            </p>
-          </div>
+          <DataTable
+            label="任务列表"
+            columns={columns}
+            data={rows}
+            getRowId={(task) => task.id}
+            resetKey={JSON.stringify(filters)}
+            storageKey="aiflow.table.tasks.v1"
+            growColumnId="title"
+            bordered
+            stickyLastColumn
+            totalCount={query.data?.pages[0]?.total}
+            hasMore={hasMore}
+            isLoadingMore={query.isFetchingNextPage}
+            onLoadMore={() => {
+              void query.fetchNextPage();
+            }}
+          />
         ) : (
           <ProjectEmpty
             title="还没有任务"

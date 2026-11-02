@@ -1,5 +1,20 @@
 # 登录与工作台首页首个前端切片
 
+## 2026-11-02 账号菜单与设置入口调整
+
+按用户标注图做局部调整，关联 REQ-001/009/011、AC-024/039/075：账号弹层由 288px 收窄至 224px，与 240px 侧栏两侧各 8px 的内边界对齐；折叠时仍从右侧展开，并限制弹层不超出视口。“设置”更名“系统设置”，页面标题同步；“AI 设置”作为同级独立菜单放在其后，移除系统设置页右上角的重复按钮。
+
+两个入口共用当前组织 Owner/Admin 可见条件，导航与路由共用元信息；保留 `/settings`、`/ai` 及页签参数。没有接口、后端授权、业务状态、依赖或迁移变更，不将“系统设置”扩大为平台级权限。
+
+实际验证：
+
+- Web `typecheck`、`lint`、`build` 通过；设置页现有 Vitest 8 项通过，覆盖加载、保存、冲突保留、无权和未保存离页保护。构建保留既有大 chunk 提示。
+- 本次 5 个源码文件的 Prettier 检查通过；全量 `format:check` 失败，报告 648 个既有文件及旧测试产物格式问题，未扩大格式化范围。
+- ego-browser 使用现有本地演示会话只读核对，确认两个入口跳转、当前页标记、系统设置标题及顶部 AI 按钮移除。1440/1280/1024×900 三档 DOM 布局检查通过：弹层均 224px，无横向溢出，1024px 下折叠侧栏的菜单保留展开入口。尺寸记录见 [browser-layout.json](../evidence/account-settings-menu/browser-layout.json)。没有修改设置或调用模型。
+- 浏览器标准截图接口两次超时；一次底层截图未正确显示当前弹层，未作为证据保留。本轮不宣称完成三档截图视觉验收。未运行后端、生产或全量浏览器回归；未提交、推送或部署。
+
+共享文档变更：本说明、`design.md`、`changes/delivery-status-sync.md`、`progress.json`；新增证据仅上述 DOM 布局记录。
+
 ## 2026-10-30 导航收敛
 
 按用户截图移除侧边栏重复的“我的任务”（原指向工作台 `?view=all`）入口，统一使用“工作台”。工作台所有查询视图均高亮同一入口；页内任务分组、全部任务及既有深链继续可用。关联 REQ-001/002/013，未调整服务端接口、权限或统计。
@@ -46,3 +61,13 @@
 原始报告分别为`frontend-unit-results.json`、`frontend-ui-e2e-results.json`、`frontend-real-browser-results.json`、`frontend-workspace-api-results.json`，汇总及最终源码指纹见[验证清单](../evidence/frontend-login-workbench-validation.json)。这不是全部前端、跨浏览器或性能SLA验收。正式任务表格/看板虚拟化继续后置；本切片小分组最多5项，全部列表单页最多100项，退出页面立即回收游标页/详情缓存，不在DOM/缓存累积20万任务。
 
 详情面板仅真实读取元信息及纯文本描述，不执行HTML；正式Markdown编辑/图片附件及其他业务页面后置。工作区同时出现的ProblemFilter可读性整理及其独立测试由其他工作维护，本切片保留它们，不将其计为本轮实现。
+
+## 2026-11-02 侧栏名称与头像通知
+
+- 按用户标注将工作空间导航改为“个人工作台、工时看板、项目列表、全局搜索”；保留原路由、页面标题和搜索快捷键。关联 REQ-013 / AC-046～048。
+- 移除工作空间内独立“通知”项，入口移入左下角账号菜单；账号头像右上角显示当前组织未读数的红色角标，0 条隐藏，超过 99 条显示 `99+`，展开、折叠及移动抽屉均保留。点击头像后选择“通知”进入原中心。关联 REQ-012 / AC-043。
+- 复用通知查询的组织 key、60 秒轮询及已读失效；接口、权限、业务状态和数据结构无变化。取数失败遵循原通知查询行为，不制造未读数。
+- 本轮同步共享设计规范、交付入口、进度记录；历史侧栏通知说明以本增量为准。
+- 验证：`pnpm typecheck`、`pnpm build`、本轮源码及受影响 E2E 文件 ESLint、源码/E2E 文件 Prettier 与源码 `git diff --check` 通过；共享 `progress.json` 可正常解析，整文件 Prettier 仍提示格式问题，未做无关重排。构建仍有大 chunk 提示。本轮未改后端或契约，未运行后端/全量测试。
+- 最终浏览器：以临时 Playwright 配置在独立 `5185` 端口运行 `pnpm preview --port 5185 --strictPort`，`PLAYWRIGHT_CHANNEL=chrome` 执行 `e2e/notification-opening.spec.ts --workers=1 --output=test-results-sidebar-avatar-preview`，**3/3 通过**。覆盖 1440/1280/1024px 新菜单名称、折叠头像角标、账号菜单通知跳转、标记已读失败保留页面/未读，以及成功后角标消失。三档截图已人工查看，菜单与头像角标无截断；证据位于 `web/test-results-sidebar-avatar-preview/`。这是构建产物 + Mock API 验证，不是新增真实服务验收。
+- 原始失败保留：默认 Playwright Chromium 未安装，首次 3 项均在启动前失败；本机 Chrome + 开发服务的1440px用例超时后停止后续。ego-browser 首次导航加载超时，随后多轮快照为空 `root`，页面资源停在开发依赖加载，未断言具体根因；改用构建产物后通过。脚本与失败记录见 `evidence/sidebar-avatar-notifications-browser/`、`web/test-results-sidebar-avatar/` 及 `web/test-results-sidebar-avatar-chrome/`。临时配置已移除，复跑时使用上述 preview 端口覆盖 baseURL/webServer，并关闭 trace。

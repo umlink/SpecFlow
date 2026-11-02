@@ -1,3 +1,5 @@
+import { taskLinkInPlace } from '@/lib/task-navigation';
+import { useLocation } from 'react-router';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -32,6 +34,7 @@ function timeLabel(value: string): string {
   }).format(new Date(value));
 }
 export function AuditPanel({ tenantId }: { tenantId: string }) {
+  const location = useLocation();
   const session = useSession();
   const [draft, setDraft] = useState<AuditFilters>(emptyFilters);
   const [filters, setFilters] = useState<AuditFilters>(emptyFilters);
@@ -157,7 +160,10 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
                   <span className="truncate text-xs text-muted-foreground">
                     {auditObjectPath(tenantId, item) ? (
                       <Link
-                        to={auditObjectPath(tenantId, item) ?? ''}
+                        to={taskLinkInPlace(
+                          auditObjectPath(tenantId, item) ?? '',
+                          location.pathname + location.search + location.hash,
+                        )}
                         className="underline underline-offset-2"
                       >
                         {item.objectType} · {item.objectId?.slice(0, 8)}…

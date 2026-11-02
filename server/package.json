@@ -22,6 +22,7 @@
     "openapi:export": "pnpm build && node dist/openapi-export.js",
     "openapi:check": "pnpm build && node dist/openapi-export.js --check",
     "db:generate": "prisma generate",
+    "ai:contexts:import": "node --env-file-if-exists=.env scripts/import-ai-contexts.mjs",
     "db:validate": "prisma validate",
     "db:check": "node --env-file-if-exists=.env scripts/check-database.mjs",
     "db:migrate:dev": "prisma migrate dev",

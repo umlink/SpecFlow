@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-02",
+  "scope": "编码助手独立页面与三端详细接入教程的本地验证",
+  "typecheck": { "command": "pnpm typecheck", "passed": true },
+  "build": { "command": "pnpm build", "passed": true, "existingLargeChunkWarning": true },
+  "lint": { "scope": "本次4个源码/测试文件", "passed": true },
+  "format": { "scope": "本次4个源码/测试文件", "passed": true, "globalCheckRerun": false },
+  "unit": { "file": "web/src/features/developer-access/developer-access-page.test.tsx", "passed": 3 },
+  "browser": {
+    "file": "web/e2e/developer-access.spec.ts",
+    "filter": "organization token lifecycle",
+    "channel": "chrome",
+    "backend": "Mock API",
+    "passed": 3,
+    "widths": [1440, 1280, 1024],
+    "height": 1000,
+    "artifacts": "web/test-results/developer-client-guide",
+    "configurationScreenshotsReviewedAtAllWidths": true,
+    "pageTopScreenshotReviewedAt1440": true
+  },
+  "officialDocumentationChecked": true,
+  "localCodexHelpReadOnly": true,
+  "nativeClientOnboardingExecuted": false,
+  "realTokenWritesExecuted": false,
+  "realModelCallsExecuted": false,
+  "backendChanged": false,
+  "contractChanged": false,
+  "committed": false,
+  "pushed": false,
+  "deployed": false
+}

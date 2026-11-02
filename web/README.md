@@ -19,6 +19,7 @@ pnpm dev
 - `/register`、`/invitations/accept`、`/password-reset`：注册、接受邀请和账号恢复落地；自助改密位于账号菜单。
 - `/organizations/:tenantId/projects` 及 `/:projectId` 下的需求/任务/迭代/风险/周报/工时/设置：当前业务页面；任务详情按需打开。
 - `/organizations/:tenantId/my-time`：侧栏名“工时”，包含七日投入、按项目归组记录、周表及逐条明细。
+- `/organizations/:tenantId/developer-access`：左下角账号菜单“编码助手接入”，独立页面提供个人令牌、客户端配置/Skill 下载与仓库绑定；令牌明文不随离页或刷新保留。
 - `/organizations/:tenantId/settings`：组织设置/成员/邀请/审计，入口位于左下角账号菜单；`/ai` 为组织 AI 设置，`/search`、`/notifications` 为搜索和通知。
 - `/platform`：平台管理，按独立平台身份访问。
 - `?view=all`：全部未完成任务；关闭页面后不保留无限游标页缓存。

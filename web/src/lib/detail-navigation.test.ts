@@ -15,7 +15,9 @@ describe('scoped detail return paths', () => {
       withDetailReturn(paths.task(tenant, project, tenant), requirement),
       'https://internal.invalid',
     );
-    expect(url.searchParams.get('returnTo')).toBe(requirement);
+    expect(url.pathname + '?tab=overview#related-tasks').toBe(requirement);
+    expect(url.searchParams.get('taskId')).toBe(tenant);
+    expect(url.searchParams.get('taskProjectId')).toBe(project);
   });
   it.each([
     'https://example.com',

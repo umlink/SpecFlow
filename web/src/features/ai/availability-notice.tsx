@@ -15,7 +15,7 @@ const explanations: Record<
 > = {
   AI_DISABLED: { text: '组织尚未启用 AI，手工操作仍可继续。', tab: 'overview' },
   AI_FEATURE_DISABLED: { text: '组织已关闭这项 AI 能力。', tab: 'features' },
-  AI_NOT_CONFIGURED: { text: '尚未配置 AI 提供商或模型。', tab: 'features' },
+  AI_NOT_CONFIGURED: { text: '尚未配置 AI 提供商、模型或上下文限制。', tab: 'features' },
   AI_PROVIDER_DISABLED: { text: '当前 AI 提供商已停用。', tab: 'providers' },
   AI_CONFIGURATION_UNAVAILABLE: {
     text: '当前模型配置不可用，请检查提供商与模型。',

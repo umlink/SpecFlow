@@ -251,6 +251,7 @@ async function enabled(f: Fixture, usesTime = false) {
     enabled: true,
     providerId: p.id,
     model: 'fixture-model',
+    contextTokens: 200000,
     maxOutputTokens: 4096,
   });
   expect(response.statusCode, response.body).toBe(200);
@@ -310,21 +311,6 @@ beforeAll(async () => {
     ...process.env,
     AI_ENCRYPTION_KEY: secret,
     AI_ENCRYPTION_KEY_VERSION: 1,
-    AI_ALLOWED_ORIGINS: JSON.stringify(['https://model.test']),
-    AI_MODEL_LIMITS_JSON: JSON.stringify([
-      {
-        origin: 'https://model.test',
-        model: 'fixture-model',
-        contextTokens: 200000,
-        maxOutputTokens: 8192,
-      },
-      {
-        origin: 'https://model.test',
-        model: 'small-model',
-        contextTokens: 800,
-        maxOutputTokens: 128,
-      },
-    ]),
   });
   const module = await Test.createTestingModule({
     imports: [AppModule, AiModule, AiBreakdownModule, AiWeeklyReportsModule, AiRiskAdviceModule],
@@ -439,13 +425,13 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
     );
     expect(replay.statusCode, replay.body).toBe(404);
   });
-  it('rejects non-allowlisted origins, unknown model budget, malformed input and stale versions', async () => {
+  it('rejects invalid URLs, missing ability context, malformed input and stale versions', async () => {
     const f = await fixture();
     expect(
       (
         await request(f, 'POST', 'providers', {
           name: 'bad',
-          baseUrl: 'http://127.0.0.1:1',
+          baseUrl: 'ftp://model.test/v1',
           apiKey: '',
         })
       ).statusCode,
@@ -457,7 +443,7 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
       model: 'unknown',
       enabled: true,
     });
-    expect(unknown.statusCode).toBe(503);
+    expect(unknown.statusCode).toBe(409);
     expect(
       (await request(f, 'PATCH', `providers/${p.id}`, { version: 8, enabled: false })).statusCode,
     ).toBe(409);
@@ -707,6 +693,54 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
     await expect(generate(f)).rejects.toThrow();
     expect(fake.calls).toHaveLength(0);
     expect(await db.aiRequests.count({ where: { tenantId: f.tid } })).toBe(0);
+  });
+  it('uses the ability context and output budgets before accounting, then invalidates a running call on budget change', async () => {
+    const f = await fixture();
+    await enabled(f);
+    expect(
+      (
+        await request(f, 'PATCH', 'features/breakdown', {
+          version: 1,
+          contextTokens: 1000,
+          maxOutputTokens: 32,
+        })
+      ).statusCode,
+    ).toBe(200);
+    await expect(generate(f)).rejects.toThrow();
+    expect(fake.calls).toHaveLength(0);
+    expect(await db.aiRequests.count({ where: { tenantId: f.tid } })).toBe(0);
+    expect(await db.aiUsageMonthly.count({ where: { tenantId: f.tid } })).toBe(0);
+    expect(
+      (
+        await request(f, 'PATCH', 'features/breakdown', {
+          version: 2,
+          contextTokens: 200000,
+          maxOutputTokens: 512,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const held = gate();
+    const pending = generate(f);
+    const settled = Promise.allSettled([pending]);
+    await held.started;
+    try {
+      expect(fake.calls[0]?.maxOutputTokens).toBe(512);
+      expect(
+        (
+          await request(f, 'PATCH', 'features/breakdown', {
+            version: 3,
+            contextTokens: 128000,
+          })
+        ).statusCode,
+      ).toBe(200);
+    } finally {
+      held.release();
+      await settled;
+    }
+    await expect(pending).rejects.toThrow();
+    expect((await db.aiRequests.findFirstOrThrow({ where: { tenantId: f.tid } })).status).toBe(
+      'invalid',
+    );
   });
   it('keeps frozen prompt/model during edits and rejects late results after explicit disable/restore', async () => {
     const f = await fixture();
@@ -1125,6 +1159,7 @@ async function enableWeekly(f: Fixture, time = false) {
     enabled: true,
     providerId: p.id,
     model: 'fixture-model',
+    contextTokens: 200000,
     maxOutputTokens: 4096,
   });
   expect(response.statusCode, response.body).toBe(200);
@@ -1472,6 +1507,7 @@ async function enableRisk(f: Fixture, time = false) {
     enabled: true,
     providerId: p.id,
     model: 'fixture-model',
+    contextTokens: 200000,
     maxOutputTokens: 4096,
   });
   expect(response.statusCode, response.body).toBe(200);

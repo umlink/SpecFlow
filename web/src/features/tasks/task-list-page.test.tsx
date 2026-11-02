@@ -1,12 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
 import { TaskListPage } from './task-list-page';
-import { iterationA, memberA, projectA, taskSummary, tenantA } from './task-fixtures.test-support';
+import {
+  iterationA,
+  memberA,
+  projectA,
+  taskDetailFixture,
+  taskSummary,
+  tenantA,
+} from './task-fixtures.test-support';
+import type { TaskList } from './schemas';
+
+const access = vi.hoisted(() => ({ canWrite: true }));
 
 vi.mock('./api');
 vi.mock('@tanstack/react-virtual', () => ({
@@ -29,7 +40,7 @@ vi.mock('@/features/projects', async (importOriginal) => {
     ...actual,
     useProjectAccess: () => ({
       canManage: true,
-      canWrite: true,
+      canWrite: access.canWrite,
       userId: '00000000-0000-4000-8000-000000000003',
     }),
     projectCandidatesQuery: (tenantId: string, projectId: string, q: string, enabled: boolean) => ({
@@ -92,6 +103,13 @@ vi.mock('@/features/iterations', async (importOriginal) => {
   };
 });
 beforeEach(() => {
+  access.canWrite = true;
+  vi.mocked(api.getTask).mockReset();
+  vi.mocked(api.updateTaskFields).mockReset();
+  vi.mocked(api.transitionTask).mockReset();
+  vi.mocked(api.completeTask).mockReset();
+  vi.mocked(api.cancelTask).mockReset();
+  vi.mocked(api.reopenTask).mockReset();
   vi.mocked(api.listTasks)
     .mockReset()
     .mockResolvedValue({
@@ -112,7 +130,12 @@ function harness(entry: string) {
         <Routes>
           <Route
             path="/organizations/:tenantId/projects/:projectId/tasks"
-            element={<TaskListPage />}
+            element={
+              <>
+                <TaskListPage />
+                <LocationProbe />
+              </>
+            }
           />
           <Route
             path="/organizations/:tenantId/projects/:projectId/tasks/:taskId"
@@ -128,10 +151,12 @@ describe('task list page', () => {
   it('renders rows with iteration names and navigates to the detail on click', async () => {
     harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
     await screen.findByText('实现登录表单校验');
+    expect(screen.getByRole('table', { name: '任务列表' })).toBeInTheDocument();
     expect(screen.getByText('迭代一')).toBeInTheDocument();
     expect(screen.getByText(/共 1 条任务/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '打开任务 实现登录表单校验' }));
-    expect(await screen.findByText('任务详情')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('taskId=');
+    expect(screen.getByRole('button', { name: '打开任务 实现登录表单校验' })).toBeInTheDocument();
   });
   it('expresses the code filter on the URL and re-queries', async () => {
     harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
@@ -154,5 +179,135 @@ describe('task list page', () => {
     );
     harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
     await screen.findByText('暂时无法访问这些项目');
+  });
+  it('opens fixed options without fetching tasks, details or option data', async () => {
+    const user = userEvent.setup();
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
+    await screen.findByText('实现登录表单校验');
+    fireEvent.click(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的状态' }));
+    expect(await screen.findAllByRole('menuitem')).toHaveLength(5);
+    await user.keyboard('{Escape}');
+    fireEvent.click(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的优先级' }));
+    expect(await screen.findAllByRole('menuitem')).toHaveLength(4);
+    expect(api.listTasks).toHaveBeenCalledOnce();
+    expect(api.getTask).not.toHaveBeenCalled();
+    expect(api.updateTaskFields).not.toHaveBeenCalled();
+    expect(screen.getByTestId('location')).not.toHaveTextContent('taskId=');
+  });
+  it('updates priority from the confirmed response before a background list read finishes', async () => {
+    vi.mocked(api.listTasks)
+      .mockResolvedValueOnce({
+        items: [taskSummary()],
+        total: 1,
+        pageInfo: { nextCursor: null, hasMore: false },
+      })
+      .mockImplementation(() => new Promise<TaskList>(() => undefined));
+    vi.mocked(api.updateTaskFields).mockResolvedValue(
+      taskDetailFixture({ priority: 'P0', version: 1 }),
+    );
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
+    await screen.findByText('实现登录表单校验');
+    fireEvent.click(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的优先级' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /P0/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的优先级' })).toHaveTextContent(
+        'P0',
+      ),
+    );
+    expect(api.updateTaskFields).toHaveBeenCalledWith(
+      tenantA,
+      projectA,
+      taskSummary().id,
+      { priority: 'P0' },
+      0,
+    );
+    expect(api.getTask).not.toHaveBeenCalled();
+  });
+  it.each(['status', 'priority'] as const)(
+    'removes a confirmed row that no longer matches its %s filter',
+    async (field) => {
+      vi.mocked(api.listTasks)
+        .mockResolvedValueOnce({
+          items: [taskSummary()],
+          total: 1,
+          pageInfo: { nextCursor: null, hasMore: false },
+        })
+        .mockImplementation(() => new Promise<TaskList>(() => undefined));
+      vi.mocked(api.updateTaskFields).mockResolvedValue(
+        taskDetailFixture({ priority: 'P0', version: 1 }),
+      );
+      vi.mocked(api.transitionTask).mockResolvedValue(
+        taskDetailFixture({ status: 'in_progress', version: 1 }),
+      );
+      harness(
+        `/organizations/${tenantA}/projects/${projectA}/tasks?${field === 'status' ? 'status=todo' : 'priority=P1'}`,
+      );
+      await screen.findByText('实现登录表单校验');
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: `修改任务 FLOW-T-1 的${field === 'status' ? '状态' : '优先级'}`,
+        }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: field === 'status' ? '进行中' : /P0/ }));
+      await screen.findByText('还没有任务');
+      expect(
+        screen.queryByRole('button', { name: '打开任务 实现登录表单校验' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+  it('requires a blocked reason and retains it across a version conflict and explicit reload', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.transitionTask)
+      .mockRejectedValueOnce(new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'Conflict'))
+      .mockResolvedValue(
+        taskDetailFixture({ status: 'blocked', blockedReason: '等待接口', version: 9 }),
+      );
+    vi.mocked(api.getTask).mockResolvedValue(taskDetailFixture({ version: 8 }));
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
+    await screen.findByText('实现登录表单校验');
+    fireEvent.click(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的状态' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '阻塞' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认阻塞' }));
+    await screen.findByText('进入阻塞必须填写原因。');
+    expect(api.transitionTask).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText('阻塞原因'), '等待接口');
+    fireEvent.click(screen.getByRole('button', { name: '确认阻塞' }));
+    await screen.findByText(/任务已被他人更新/);
+    expect(screen.getByLabelText('阻塞原因')).toHaveValue('等待接口');
+    expect(screen.getByRole('button', { name: '确认阻塞' })).toBeDisabled();
+    expect(api.getTask).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '加载最新任务' }));
+    await screen.findByText(/已加载最新任务/);
+    expect(screen.getByLabelText('阻塞原因')).toHaveValue('等待接口');
+    fireEvent.click(screen.getByRole('button', { name: '确认阻塞' }));
+    await waitFor(() => expect(api.transitionTask).toHaveBeenCalledTimes(2));
+    const latestCall = vi.mocked(api.transitionTask).mock.calls.at(-1);
+    expect(latestCall?.slice(0, 5)).toEqual([tenantA, projectA, taskSummary().id, 'blocked', 8]);
+    expect(latestCall?.[5].blockedReason).toBe('等待接口');
+    expect(latestCall?.[5].idempotencyKey).toBeTypeOf('string');
+  });
+  it('requires an explicit read after an unknown priority result and never replays the write', async () => {
+    vi.mocked(api.updateTaskFields).mockRejectedValue(new Error('Connection lost'));
+    vi.mocked(api.getTask).mockResolvedValue(taskDetailFixture({ priority: 'P0', version: 1 }));
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
+    await screen.findByText('实现登录表单校验');
+    fireEvent.click(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的优先级' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /P0/ }));
+    await screen.findByText(/提交结果暂时未知/);
+    expect(api.updateTaskFields).toHaveBeenCalledOnce();
+    expect(api.getTask).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '确认更新优先级' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: '回查任务状态' }));
+    await screen.findByText(/已回查 FLOW-T-1/);
+    expect(api.updateTaskFields).toHaveBeenCalledOnce();
+    expect(api.getTask).toHaveBeenCalledOnce();
+  });
+  it('disables both inline fields for a read-only project', async () => {
+    access.canWrite = false;
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
+    await screen.findByText('实现登录表单校验');
+    expect(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的状态' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的优先级' })).toBeDisabled();
+    expect(api.updateTaskFields).not.toHaveBeenCalled();
   });
 });

@@ -69,18 +69,17 @@ describe('time record form', () => {
     const user = show(undefined, (router) => {
       navigate = () => router.navigate('/away');
     });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await user.click(screen.getByRole('button', { name: '记录工时' }));
     await user.type(screen.getByLabelText('实际工时（小时）'), '1.50');
     await act(async () => {
       await navigate?.();
     });
-    expect(confirm).toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: '继续编辑' }));
     expect(screen.getByLabelText('实际工时（小时）')).toHaveValue('1.50');
-    confirm.mockReturnValue(true);
     await act(async () => {
       await navigate?.();
     });
+    await user.click(await screen.findByRole('button', { name: '放弃并离开' }));
     expect(await screen.findByText('其他页面')).toBeInTheDocument();
   });
   it('retains entered values on version conflict without silently refreshing the version', async () => {

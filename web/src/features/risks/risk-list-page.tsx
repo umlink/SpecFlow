@@ -1,3 +1,5 @@
+import { taskLinkInPlace } from '@/lib/task-navigation';
+import { useLocation } from 'react-router';
 import { AiAvailabilityNotice } from '@/features/ai/availability-notice';
 import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -102,7 +104,11 @@ function RiskRow({
   dataAsOf: string;
   timezone: string;
 }) {
-  const to = subjectPath(tenantId, projectId, item);
+  const location = useLocation();
+  const target = subjectPath(tenantId, projectId, item);
+  const to = target
+    ? taskLinkInPlace(target, location.pathname + location.search + location.hash)
+    : undefined;
   const metric = metricText(item, dataAsOf, timezone);
   return (
     <div className={cn(columns, 'rounded-lg px-3 py-2 text-sm')}>

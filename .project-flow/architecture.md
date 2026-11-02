@@ -213,8 +213,8 @@ sequenceDiagram
 | AI 主密钥 | AI_ENCRYPTION_KEY、AI_ENCRYPTION_KEY_VERSION | AES-256-GCM，所有副本一致，随密钥版本留旧解密能力；不提交真实值；提供商 Key 存数据库密文 |
 | 七牛 | QINIU_ACCESS_KEY、QINIU_SECRET_KEY、QINIU_BUCKET、QINIU_REGION、QINIU_PRIVATE_DOMAIN | 服务端共享；缺配置文本可启动，启用时验证完整性，资源由部署方开通 |
 | 容量 | DB_POOL_SIZE、AI_MAX_CONCURRENT、UPLOAD_MAX_CONCURRENT、临时目录/空间配额 | 每副本受限，DB 总连接=副本数×池大小+迁移/运维余量；默认值随初始基准设定并记录，不承诺无界并发 |
-| 模型出网 | AI_ALLOWED_ORIGINS | 部署级允许的模型 origin；生产只接受 HTTPS，开发/测试可显式允许 HTTP 内网模型；租户只能在部署允许范围配置，不允许任意代理/脚本 |
-| 模型预算 | AI_MODEL_LIMITS_JSON | 部署维护的 provider/model 上下文上限及计量适配；严格校验，未知上限明确返回 MODEL_LIMIT_UNKNOWN 待补配置，不能猜测上限后外发全量数据 |
+| 模型出网 | AI 提供商 Base URL | 组织管理员配置目标地址；生产只接受 HTTPS，开发/测试可使用 HTTP 内网模型；校验 URL，不跟随重定向，不执行代理脚本 |
+| 模型预算 | AI 能力 contextTokens / maxOutputTokens | 各能力按所选模型独立维护总上下文与最大输出；缺上下文时提示补配置，调用前保守估算输入并预留输出，超限不调用/不新增用量 |
 
 Nginx 托管 SPA history fallback；`/api` 保留真实 404 不回 index.html；仅代理到 server 私网，MySQL 不暴露公网。统一 HTTPS，multipart 请求上限至少 21m 并验证总开销；AI 路由读取 135 秒、前端 140 秒配合服务端 125 秒上限，普通 API 不放宽。安全 CSP 配合 blob: 图片，不允许任意 HTML/JSX 执行；外链图片不自动加载。
 

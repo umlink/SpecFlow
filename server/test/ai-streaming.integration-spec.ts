@@ -44,18 +44,6 @@ beforeAll(async () => {
   f = await scopedFixture();
   const config = f.app.get(ConfigService);
   config.set('AI_ENCRYPTION_KEY', randomBytes(32).toString('base64'));
-  config.set('AI_ALLOWED_ORIGINS', '["https://model.example.test"]');
-  config.set(
-    'AI_MODEL_LIMITS_JSON',
-    JSON.stringify([
-      {
-        origin: 'https://model.example.test',
-        model: 'fixture',
-        contextTokens: 100000,
-        maxOutputTokens: 4096,
-      },
-    ]),
-  );
   await f.db.tenantSettings.update({ where: { tenantId: f.tenantId }, data: { aiEnabled: true } });
   const pid = newId();
   await f.db.aiProviders.create({
@@ -76,6 +64,7 @@ beforeAll(async () => {
       enabled: true,
       providerId: pid,
       model: 'fixture',
+      contextTokens: 100000,
     },
   });
   await f.db.aiFeatureConfigs.create({
@@ -86,6 +75,7 @@ beforeAll(async () => {
       enabled: true,
       providerId: pid,
       model: 'fixture',
+      contextTokens: 100000,
     },
   });
   for (const feature of ['weekly_report', 'risk_advice'])
@@ -97,6 +87,7 @@ beforeAll(async () => {
         enabled: true,
         providerId: pid,
         model: 'fixture',
+        contextTokens: 100000,
       },
     });
   vi.spyOn(f.app.get(AiProvider), 'complete').mockImplementation((call, progress) => {

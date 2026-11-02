@@ -196,11 +196,16 @@ for (const width of [1440, 1280, 1024]) {
     await expect(todo.getByRole('button', { name: '打开任务 确认登录输入边界' })).toBeVisible();
     expect(
       state.listCalls
+        .filter((call) => call.status !== null)
         .slice(0, 4)
         .map((c) => c.status)
         .sort(),
     ).toEqual([...states].sort());
-    expect(state.listCalls.every((c) => c.limit === 30 && c.priority === 'P1')).toBe(true);
+    expect(
+      state.listCalls
+        .filter((call) => call.status !== null)
+        .every((c) => c.limit === 30 && c.priority === 'P1'),
+    ).toBe(true);
     expect(await page.locator('[data-task-card]').count()).toBeLessThan(100);
     const handle = todo.getByRole('button', { name: '拖动任务 确认登录输入边界' });
     const source = await handle.boundingBox(),
@@ -240,7 +245,7 @@ for (const width of [1440, 1280, 1024]) {
     await detail.getByLabel('评论内容').fill('未发布评论');
     await detail.getByRole('button', { name: '关闭', exact: true }).click();
     await page
-      .getByRole('dialog', { name: '放弃未保存的编辑？' })
+      .getByRole('dialog', { name: '放弃未保存的修改？' })
       .getByRole('button', { name: '继续编辑' })
       .click();
     await expect(detail.getByLabel('评论内容')).toHaveValue('未发布评论');
@@ -248,16 +253,16 @@ for (const width of [1440, 1280, 1024]) {
     await detail.getByLabel('估算工时（小时）').fill('3.00');
     await detail.getByRole('button', { name: '关闭', exact: true }).click();
     await page
-      .getByRole('dialog', { name: '放弃未保存的编辑？' })
+      .getByRole('dialog', { name: '放弃未保存的修改？' })
       .getByRole('button', { name: '继续编辑' })
       .click();
     await detail.getByLabel('估算工时（小时）').fill('2.00');
     await detail.getByRole('button', { name: '编辑标题与描述' }).click();
     await detail.getByLabel('任务标题', { exact: true }).fill('未保存修改');
     await page.evaluate('window.history.back()');
-    const discard = page.getByRole('dialog', { name: '放弃未保存的编辑？' });
+    const discard = page.getByRole('dialog', { name: '放弃未保存的修改？' });
     await expect(discard).toBeVisible();
-    await discard.getByRole('button', { name: '放弃并关闭' }).click();
+    await discard.getByRole('button', { name: '放弃并离开' }).click();
     await expect(detail).toHaveCount(0);
     await expect(page).toHaveURL(/view=board&priority=P1$/);
     await blocked.getByRole('button', { name: '任务操作 确认登录输入边界' }).click();

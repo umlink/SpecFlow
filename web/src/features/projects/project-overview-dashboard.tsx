@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { taskLinkInPlace } from '@/lib/task-navigation';
+import { useLocation } from 'react-router';
+import type { ComponentProps, ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   ArrowUpRight,
@@ -318,9 +320,9 @@ function RiskLine({ item, to }: { item: RiskItem; to: string }) {
         <span>{riskSubjectLabels[item.subject.type] ?? item.subject.type}</span>
       </div>
       <h3>
-        <Link to={to} className="po-drill-link">
+        <ObjectDetailLink to={to} className="po-drill-link">
           {item.subject.title}
-        </Link>
+        </ObjectDetailLink>
       </h3>
       <p className="po-risk-owner">
         {item.assignee && <span>负责人 {item.assignee.displayName}</span>}
@@ -512,7 +514,7 @@ function RecentUpdates({ data, tenantId }: ScopedDashboardProps) {
                     </span>
                   </td>
                   <th scope="row">
-                    <Link
+                    <ObjectDetailLink
                       to={
                         item.type === 'task'
                           ? paths.task(tenantId, data.projectId, item.id)
@@ -521,7 +523,7 @@ function RecentUpdates({ data, tenantId }: ScopedDashboardProps) {
                       className="po-drill-link"
                     >
                       {item.title}
-                    </Link>
+                    </ObjectDetailLink>
                   </th>
                   <td>
                     <StatusBadge
@@ -643,5 +645,19 @@ export function OverviewDashboard({
       <WeeklyTime data={data} tenantId={tenantId} />
       <RecentUpdates data={data} tenantId={tenantId} />
     </div>
+  );
+}
+
+function ObjectDetailLink({ to, ...props }: ComponentProps<typeof Link>) {
+  const location = useLocation();
+  return (
+    <Link
+      {...props}
+      to={
+        typeof to === 'string'
+          ? taskLinkInPlace(to, location.pathname + location.search + location.hash)
+          : to
+      }
+    />
   );
 }

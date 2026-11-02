@@ -2,11 +2,10 @@ import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useState } from 'react';
-import { paths } from '@/lib/paths';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { AlertCircle, ShieldAlert } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -14,7 +13,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { buttonVariants } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
@@ -486,17 +484,11 @@ export function TenantSettingsPage() {
     <div className="flex min-w-0 w-full max-w-4xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">组织设置</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">系统设置</h1>
           <p className="text-sm text-muted-foreground">
             仅组织 Owner 与 Admin 可修改；保存成功后风险页、工时与通知按新口径计算，历史记录不追改。
           </p>
         </div>
-        <Link
-          to={paths.ai(tenantId)}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
-        >
-          AI 设置
-        </Link>
       </header>
       <Tabs
         value={tab}

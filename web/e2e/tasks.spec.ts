@@ -13,7 +13,7 @@ async function login(page: Page) {
   await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
 }
 async function openTasks(page: Page) {
-  await page.getByRole('link', { name: '项目', exact: true }).first().click();
+  await page.getByRole('link', { name: '项目列表', exact: true }).first().click();
   await page.getByRole('link', { name: '进入项目 协作平台' }).click();
   await page.getByRole('link', { name: '任务', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(tenantA + `/projects/${projectId}/tasks$`));

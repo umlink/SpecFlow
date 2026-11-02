@@ -16,7 +16,6 @@ import {
 import type { TaskSummary } from './schemas';
 import type { TaskFilters } from './api';
 vi.mock('./api');
-vi.mock('./task-board-detail', () => ({ BoardTaskDetail: () => <p>任务详情弹窗</p> }));
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 198,

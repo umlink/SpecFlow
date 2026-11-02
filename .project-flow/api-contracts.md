@@ -274,3 +274,13 @@ r2计划包括用例、依据/AI建议、导图摘要、human/ai批次及不明�
 上节规划已实现并导出：当前快照 **154 paths / 190 operations**（较交付前166新增24条测试操作），两端 openapi.json 与 web/src/lib/api/schema.d.ts 同步再生成，openapi:check 与 api:check 通过。新增REST按草案落地：用例 CRUD/停用恢复（幂等+CAS）、依据读取/确认、生成启动/流式/回查/确认、导图摘要、批次创建/列表/详情/开始/结束/取消、人工结果上报、标注新增/解决。错误码登记1309～1314（TEST_CASE_LIMIT_EXCEEDED/TEST_CASE_TOO_LARGE/TEST_BASIS_POINTS_EXCEEDED/REQUIREMENT_HAS_TESTING/TEST_BASIS_MISMATCH/TEST_RUN_CONTEXT_CHANGED）。需求删除保护复用既有`DELETE /requirements/{id}`（409+1312）。
 
 MCP侧十工具（list/get_test_case、get_test_run、create/claim/heartbeat/report/finish/cancel_my_test_run、mark_my_test_case_unclear）经同一业务服务与授权；测试写工具要求PAT显式`allowTestExecution`，旧令牌默认false不支持原地升级。AI回写仅MCP、人工结果仅JWT本人的通道约束未放宽。真实HTTP行为以集成测试为据（用例生命周期/基线/批次CAS/失效/澄清/删除保护6项通过）；页面未交付。
+
+
+### 2026-11-02 AI 能力预算
+
+能力 GET/PATCH 增加 contextTokens（响应 number/null，PATCH 可选正整数 1～10000000），maxOutputTokens 仍为 1～1000000，须小于有效 contextTokens；缺上下文启用/调用返回 AI_NOT_CONFIGURED，预算关系非法返回 MODEL_OUTPUT_BUDGET_EXCEEDED。无模型登记或 origin 白名单要求；URL 与生产 HTTPS 继续校验。连接测试不要求预算，使用最小输入/32 token 输出。版本、权限与在途失效沿用；契约由 Zod/Controller 导出，见[本次变更](changes/ai-feature-budgets.md)。
+
+
+## 2026-11-02 公共接入教程契约
+
+当前生成契约173 paths/213 operations。新增平台 `/api/platform/developer-client-guides` GET/POST、`/{id}` GET/PATCH，以及组织 `T/developer-client-guides` GET、`/{id}` GET，共六个操作。列表 offset/limit（默认0/20，最大100），只返回 id/type/name/enabled/sortOrder/updatedAt；详情增加 markdown。创建/更新严格接收 type/name/markdown/enabled/sortOrder，不接受 version；POST/PATCH200，重复类型409，未知变量/非法正文400。平台每次校验数据库实时平台角色，组织校验当前资格且仅可读enabled=true，停用详情404。OpenAPI与前端类型由生成命令更新。见[变更](changes/developer-guide-configuration.md)。

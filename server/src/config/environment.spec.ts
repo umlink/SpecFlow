@@ -13,69 +13,20 @@ describe('environment configuration', () => {
     APP_ORIGIN: 'https://app.example.test',
   } as const;
 
-  it.each([
-    { contextTokens: 10000001, maxOutputTokens: 4096 },
-    { contextTokens: 128000, maxOutputTokens: 1000001 },
-  ])('rejects model limits that would fail at runtime: %j', (limits) => {
-    const valid = {
-      origin: 'https://models.example.test',
-      model: 'valid',
-      contextTokens: 128000,
-      maxOutputTokens: 4096,
-    };
-    expect(() =>
-      validateEnvironment({
-        AI_MODEL_LIMITS_JSON: JSON.stringify([valid, { ...valid, model: 'invalid', ...limits }]),
-      }),
-    ).toThrow('Invalid environment configuration: AI_MODEL_LIMITS_JSON');
-  });
-
-  it('accepts the same boundary limits during startup and runtime', () => {
-    const origin = 'https://models.example.test';
-    const limit = { origin, model: 'test', contextTokens: 10000000, maxOutputTokens: 1000000 };
-    const settings = validateEnvironment({
-      AI_ALLOWED_ORIGINS: JSON.stringify([origin]),
-      AI_MODEL_LIMITS_JSON: JSON.stringify([limit]),
-    });
+  it('requires HTTPS for AI provider URLs in production without an origin registry', () => {
+    const settings = validateEnvironment(productionEnvironment);
     const runtime = new AiRuntime(new ConfigService(settings));
-    expect(runtime.modelLimit(origin + '/v1', 'test')).toEqual(limit);
+    expect(() => runtime.assertOrigin('https://any-model.example.test/v1')).not.toThrow();
+    expect(() => runtime.assertOrigin('http://model.internal.test/v1')).toThrow(BusinessError);
+    expect(() => runtime.assertOrigin('https://user:secret@model.test/v1')).toThrow(BusinessError);
+    expect(() => runtime.assertOrigin('https://model.test/v1?key=secret')).toThrow(BusinessError);
   });
 
-  it('requires HTTPS AI origins in production at startup and runtime', () => {
-    const insecureOrigin = 'http://model.internal.test';
-    expect(() =>
-      validateEnvironment({
-        ...productionEnvironment,
-        AI_ALLOWED_ORIGINS: JSON.stringify([insecureOrigin]),
-      }),
-    ).toThrow('Invalid environment configuration: AI_ALLOWED_ORIGINS');
-
+  it('allows HTTP model URLs outside production', () => {
     const runtime = new AiRuntime(
-      new ConfigService({
-        NODE_ENV: 'production',
-        AI_ALLOWED_ORIGINS: JSON.stringify([insecureOrigin]),
-      }),
+      new ConfigService(validateEnvironment({ NODE_ENV: 'development' })),
     );
-    let thrown: unknown;
-    try {
-      runtime.assertOrigin(insecureOrigin + '/v1');
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeInstanceOf(BusinessError);
-    if (!(thrown instanceof BusinessError)) throw thrown;
-    expect(thrown.getResponse()).toMatchObject({ code: 'INVALID_PROVIDER_URL' });
-  });
-
-  it('keeps explicit HTTP model origins available outside production', () => {
-    const origin = 'http://model.internal.test';
-    const settings = validateEnvironment({
-      NODE_ENV: 'development',
-      AI_ALLOWED_ORIGINS: JSON.stringify([origin]),
-    });
-    expect(() =>
-      new AiRuntime(new ConfigService(settings)).assertOrigin(origin + '/v1'),
-    ).not.toThrow();
+    expect(() => runtime.assertOrigin('http://model.internal.test/v1')).not.toThrow();
   });
 
   it('rejects invalid ports without disclosing configuration values', () => {

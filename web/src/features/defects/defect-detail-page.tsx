@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/business/status-badge';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
+import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { ApiError } from '@/lib/api/client';
 import { paths } from '@/lib/paths';
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
@@ -154,9 +155,19 @@ export function DefectDetailPage() {
             <h1 className="mt-2 text-2xl font-semibold tracking-tight">{defect.title}</h1>
           </div>
         </div>
-        <Button type="button" variant="outline" onClick={() => void detail.refetch()}>
-          刷新
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <CopyForAiButton
+            reference={{
+              tenantId,
+              projectId,
+              type: 'defect',
+              id: defect.id,
+            }}
+          />
+          <Button type="button" variant="outline" onClick={() => void detail.refetch()}>
+            刷新
+          </Button>
+        </div>
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-5">

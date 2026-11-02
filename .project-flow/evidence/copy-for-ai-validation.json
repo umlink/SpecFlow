@@ -1,0 +1,69 @@
+{
+  "date": "2026-11-02",
+  "baseCommit": "c679141f3c895d6830aac364eb68d361af4772ff",
+  "scope": "Single-object copy in task, defect and test-case details; published Skill reference routing and AI-test instructions",
+  "unit": {
+    "command": "pnpm exec vitest run src/lib/ai-work-item-reference.test.ts src/components/business/copy-for-ai-button.test.tsx src/features/tasks/task-detail-page.test.tsx src/features/tasks/task-detail-dialog.test.tsx",
+    "files": 4,
+    "passed": 23,
+    "coverage": [
+      "stable IDs and correct target project",
+      "three action templates",
+      "unlinked requirements",
+      "duplicate display names",
+      "clipboard rejection and missing API",
+      "retry and stale success",
+      "saved task versus editor draft",
+      "existing task dialog behavior"
+    ]
+  },
+  "browser": {
+    "command": "$env:PLAYWRIGHT_CHANNEL='chrome'; pnpm exec playwright test e2e/copy-for-ai.spec.ts --workers=1 --reporter=line",
+    "businessData": "Mock API",
+    "clipboard": "Browser clipboard API stub, including rejection",
+    "passed": 3,
+    "viewports": [1440, 1280, 1024],
+    "coverage": [
+      "each viewport visits all three details",
+      "copy content and stable link",
+      "reopening copied link",
+      "no task/defect/testing business writes",
+      "manual-copy dialog nested in test-case detail at 1024px"
+    ],
+    "screenshotsReviewed": 10,
+    "screenshots": "web/test-results/copy-for-ai-three-object-c-*/{task,defect,case}-*.png and manual-copy-1024.png",
+    "environmentRecovery": "Bundled Chromium headless shell was unavailable; used installed Chrome. Initial fixture required authenticated=true. Both corrected before passing run.",
+    "scopeLimit": "Copy and navigation acceptance only; does not re-accept unrelated detail sections"
+  },
+  "quality": {
+    "webLint": true,
+    "finalE2eScopedLint": true,
+    "touchedCodeSkillAndChangeFormat": true,
+    "buildIncludingTypecheck": true,
+    "buildWarning": "Existing Vite large-chunk warning remains",
+    "gitDiffCheck": true,
+    "progressJsonParsed": true
+  },
+  "skillReview": {
+    "method": "Source and MCP input-schema review, not a model execution test",
+    "scenarios": [
+      "explicit reference plus action",
+      "link only",
+      "tenant or repository binding mismatch",
+      "missing or unauthorized object",
+      "ambiguous deployment",
+      "missing testing basis or environment",
+      "AI run lease and version handling",
+      "task completion still requires confirmation"
+    ]
+  },
+  "contractChanged": false,
+  "migrations": [],
+  "limitations": [
+    "No real Codex/Claude MCP execution with the copied request",
+    "No real test environment or AI result persistence exercised in this change",
+    "Installed client Skills are not automatically updated",
+    "No production deployment"
+  ],
+  "validationTimeGitStatus": { "committed": false, "pushed": false }
+}

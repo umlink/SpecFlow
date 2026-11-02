@@ -20,6 +20,7 @@ import { createClarification, resolveClarification, retireTestCase } from './api
 import { testCaseClarificationsQuery, testCaseQuery, testingScope } from './queries';
 import type { TestCase } from './schemas';
 import { TestResultBadges } from './test-result-badges';
+import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 
 export function TestCaseDetailSheet({
   tenantId,
@@ -155,6 +156,14 @@ export function TestCaseDetailSheet({
           query.data && (
             <div className="mt-6 flex flex-col gap-5">
               <div className="flex flex-wrap gap-2">
+                <CopyForAiButton
+                  reference={{
+                    tenantId,
+                    projectId,
+                    type: 'test_case',
+                    id: query.data.id,
+                  }}
+                />
                 <Badge>{query.data.priority}</Badge>
                 <Badge variant="outline">{query.data.method}</Badge>
                 <Badge variant={query.data.state === 'active' ? 'secondary' : 'outline'}>

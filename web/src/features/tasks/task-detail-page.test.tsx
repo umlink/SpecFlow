@@ -149,6 +149,29 @@ function harness() {
   return { ...view, client };
 }
 describe('task detail page', () => {
+  it('copies only the selected task locator and excludes saved and unsaved display content', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    try {
+      harness();
+      await screen.findByText('实现登录表单校验');
+      fireEvent.click(screen.getByRole('button', { name: '编辑标题与描述' }));
+      fireEvent.change(screen.getByLabelText('任务标题'), { target: { value: '未保存草稿' } });
+      fireEvent.click(screen.getByRole('button', { name: '复制给 AI' }));
+      await screen.findByText('已复制，可粘贴到编码助手');
+      const text = writeText.mock.calls[0]?.[0];
+      expect(text).toContain(`"tenantId": "${tenantA}"`);
+      expect(text).toContain(`"projectId": "${projectA}"`);
+      expect(text).toContain(`"id": "${taskA}"`);
+      expect(text).toContain('"type": "task"');
+      expect(text).not.toContain('实现登录表单校验');
+      expect(text).not.toContain('未保存草稿');
+      expect(api.updateTask).not.toHaveBeenCalled();
+      expect(api.transitionTask).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('preserves the original content version and local input when background data changes', async () => {
     vi.mocked(api.updateTask).mockRejectedValue(
       new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'Conflict'),

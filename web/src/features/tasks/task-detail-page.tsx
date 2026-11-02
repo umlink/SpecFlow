@@ -1,5 +1,6 @@
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
+import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { useSearchParams } from 'react-router';
 import { detailReturnPath } from '@/lib/detail-navigation';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
@@ -423,6 +424,14 @@ function TaskDetailPageBody({
           <StatusBadge status={task.status} />
           <PriorityBadge priority={task.priority} />
           {task.hasCloseSnapshot && <Badge variant="secondary">曾入关闭快照</Badge>}
+          <CopyForAiButton
+            reference={{
+              tenantId,
+              projectId,
+              type: 'task',
+              id: task.id,
+            }}
+          />
         </div>
         {editing ? (
           <Input

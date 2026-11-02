@@ -1,5 +1,9 @@
 # 当前交付状态与剩余工作
 
+## 2026-11-02 MCP 契约修正与按需讨论读取
+
+当前26个MCP工具（15只读、11写入，含测试续租），同步接入说明与Server README；续租改为非只读/非幂等和写结果包装。新增 `list_comments`、`list_status_history`，按需读取需求/任务/缺陷的讨论和状态转换，复用业务服务、分页/作用域游标及响应前资格重验，不增大默认详情。真实 Fastify/专用 MySQL 4文件51项相关回归通过，另行续租专项1项通过（20项筛选跳过，不合并轮次）；Server单元79项、类型/限定Lint/构建/两端契约和格式/Skill结构检查通过。无REST/迁移/依赖变化，未部署或更新已安装客户端Skill，根README既有修改保留；真实宿主/模型/生产验收继续单列。见[本轮变更](mcp-discussion-history.md)。
+
 ## 2026-11-02 AIMCP-T-4 MCP 读取性能
 
 PAT 项目非保护性鉴权由 8 条 SQL 合并为 1 条，保留实时资格、写入锁及响应前重验；任务/需求上下文增加可选 `includeRelatedTasks:false`，以未读标识省略同需求任务页，随附 Skill 按 schema 支持情况使用。20 任务夹具的响应约 15KB→1.8KB；首轮完整请求中位数 3.28s→1.34s，后续负载下有波动，不作为生产 SLA。专项 25 项、初轮权限/MCP 23 项、写回/测试/缺陷 31 项分次通过，Server 79 单元、类型/构建/源码 Lint/改动文件格式与两端契约通过；全目录格式有既存 2424 文件问题，Lint 扫描既存构建备份后中断。详情及性能限制见[本轮变更](mcp-read-performance.md)与[证据](../evidence/mcp-read-performance-validation.json)。用户确认后已通过 MCP 标记完成并回读核实（任务 version 3、需求 version 1）；已授权仅提交推送本轮改动，交付结果以 `dev-hotfix` / `origin/dev-hotfix` Git 历史为准，未部署。

@@ -59,7 +59,7 @@ OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前�
 
 [Compose、HTTPS、备份恢复和退出流程](../deploy/README.md) · [开发规范](docs/development.md)
 
-编码助手已接入组织级个人令牌、独立组织开关及 `/api/mcp`，含五个读取工具和本人状态/完成两个写工具。新环境仍需应用令牌切片迁移，本次回写无新增迁移；统一 Skill 已交付，真实对话及发布验收单列。范围与验证见[回写记录](../.project-flow/changes/developer-assistant-writeback.md)。
+编码助手已接入组织级个人令牌、独立组织开关及 `/api/mcp`，当前26个工具（15只读、11写入，含测试续租），覆盖上下文、按需评论/状态历史、本人任务回写、测试执行记录和缺陷处理。新环境仍需应用已有迁移，本轮无新增迁移；统一 Skill 已交付，真实对话及发布验收单列。契约及本轮验证见[变更记录](../.project-flow/changes/mcp-discussion-history.md)与[接入说明](../web/docs/developer-access.md)。
 
 编码助手完整开发交付、原生客户端检查与尚未执行的验收见[收尾记录](../.project-flow/changes/developer-assistant-completion.md)。
 

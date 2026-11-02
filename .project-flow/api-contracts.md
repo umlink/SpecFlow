@@ -224,8 +224,14 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 
 ## 12. v1.1编码助手接入（组织令牌与任务回写）
 
-[V11-16方案](changes/developer-assistant-v1.1.md)改用组织级个人令牌。REST增加本人组织令牌 GET/POST `T/developer-tokens`、DELETE `T/developer-tokens/:id`；组织设置增加 developerAccessEnabled（默认false）。`/api/mcp` 是独立组织令牌认证的原始JSON-RPC响应，不套REST外壳；当前注册 13 个只读与 9 个本人写入工具，其中 `get_tenant_context`、`list_my_projects`、`list_my_defects` 为组织级工具（不接受 projectId，组织一律取自令牌；`list_my_defects` 再按本人 active 项目成员资格限定结果），其余工具的 projectId 由会话选定并实时校验资格；仓库绑定 `.aiflow.json` 自本轮起为可选缓存。详见[接入精简](changes/developer-onboarding-simplify.md)。回写复用既有状态/评论事务内入口，原子提交完成记录；输入与失败语义见[回写记录](changes/developer-assistant-writeback.md)。实际契约由Controller/Zod生成，[开发记录](changes/developer-assistant-implementation.md)与[使用说明](../web/docs/developer-access.md)单列验证范围。没有通用Patch、删除、取消、重开、改派或迭代关闭工具；JSON-RPC id不替代业务幂等键。
+[V11-16方案](changes/developer-assistant-v1.1.md)改用组织级个人令牌。REST增加本人组织令牌 GET/POST `T/developer-tokens`、DELETE `T/developer-tokens/:id`；组织设置增加 developerAccessEnabled（默认false）。`/api/mcp` 是独立组织令牌认证的原始JSON-RPC响应，不套REST外壳；当前注册26个工具：15个只读与11个写入（含测试租约续租），其中 `get_tenant_context`、`list_my_projects`、`list_my_defects` 为组织级工具（不接受 projectId，组织一律取自令牌；`list_my_defects` 再按本人 active 项目成员资格限定结果），其余工具的 projectId 由会话选定并实时校验资格；仓库绑定 `.aiflow.json` 自本轮起为可选缓存。详见[接入精简](changes/developer-onboarding-simplify.md)。回写复用既有状态/评论事务内入口，原子提交完成记录；输入与失败语义见[回写记录](changes/developer-assistant-writeback.md)。实际契约由Controller/Zod生成，[开发记录](changes/developer-assistant-implementation.md)与[使用说明](../web/docs/developer-access.md)单列验证范围。没有任务/需求通用Patch、删除、取消、重开、改派或迭代关闭工具；测试批次可按既有规则取消，JSON-RPC id不替代业务幂等键。
 
+
+### MCP 按需讨论读取（2026-11-02）
+
+新增 `list_comments` / `list_status_history`，共用输入 `{projectId,documentType,documentId,limit?,cursor?}`；documentType 为 requirement/task/defect，limit 默认20、范围1～100。评论复用 commentsQuery，状态历史复用现有三类 history 服务，均返回 `{dataAsOf,data:{items,total,pageInfo:{hasMore,nextCursor}}}`，按时间/ID倒序；游标限原工具/项目/类型/对象。对象不存在或无权明确失败，不把不存在解释为零条记录。评论不含已删除正文，附件仅引用；历史仅状态转换，缺陷额外保留 resolution/reasonMd/source。详情响应不默认附带两类列表，沿原1MiB预算及响应前资格重验。
+
+`heartbeat_my_test_run` 为非只读、非幂等写操作，使用写结果包装；无幂等键，重复调用仅在同一有效认领下续租。元数据不替代服务端实时授权。无新增REST/迁移；详细边界与验证见[变更](changes/mcp-discussion-history.md)。
 
 ## 需求资料 API 增量
 

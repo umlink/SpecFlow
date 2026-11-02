@@ -1,4 +1,46 @@
 {
+  "mcpDiscussionHistory": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_verification",
+    "source": "changes/mcp-discussion-history.md",
+    "scope": "MCP comment/status history pagination for requirements/tasks/defects; accurate heartbeat write annotations and current tool counts",
+    "developmentComplete": true,
+    "tools": {
+      "total": 26,
+      "readOnly": 15,
+      "writesIncludingHeartbeat": 11
+    },
+    "checks": {
+      "serverUnitFiles": 20,
+      "serverUnitPassed": 79,
+      "relatedMysqlFiles": 4,
+      "relatedMysqlPassed": 51,
+      "heartbeatFocusedPassed": 1,
+      "heartbeatFilteredSkipped": 20,
+      "independentRunsNotSummed": true,
+      "typecheck": true,
+      "changedSourceLint": true,
+      "changedFilesFormat": true,
+      "sharedDocumentAdditionsFormat": true,
+      "skillStructure": true,
+      "diffCheck": true,
+      "serverBuildAndOpenapiCheck": true,
+      "webApiCheck": true,
+      "restContractsUnchanged": true
+    },
+    "migrations": [],
+    "deployed": false,
+    "limitations": [
+      "No native-host/model-dialogue/browser/production/multi-replica/capacity acceptance in this change",
+      "Installed user Skill/client configuration and running development services unchanged"
+    ],
+    "validationTimeGitStatus": {
+      "committed": false,
+      "pushed": false
+    },
+    "deliveryBranch": "dev-hotfix",
+    "deliveryTracking": "User authorized scoped commit/push; actual delivery is tracked by dev-hotfix and origin/dev-hotfix Git history"
+  },
   "mcpReadPerformance": {
     "date": "2026-11-02",
     "status": "implemented_with_local_verification",
@@ -1793,7 +1835,7 @@
   "developerAssistant": {
     "status": "implemented_pending_acceptance",
     "phase": "verify",
-    "scope": "organization personal tokens, five read tools and two own-task write tools",
+    "scope": "organization personal tokens, 26 MCP tools: 15 read tools and 11 own-scope writes including test lease renewal",
     "source": "changes/developer-assistant-completion.md",
     "runtimeVerified": false,
     "fullFeatureComplete": false,

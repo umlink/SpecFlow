@@ -17,6 +17,14 @@ export const paths = {
   projects: (tenantId: string) => organization(tenantId) + '/projects',
   project: (tenantId: string, projectId: string) =>
     organization(tenantId) + '/projects/' + encodeURIComponent(projectId),
+  tasks: (tenantId: string, projectId: string) =>
+    organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/tasks',
+  requirements: (tenantId: string, projectId: string) =>
+    organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/requirements',
+  risks: (tenantId: string, projectId: string) =>
+    organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/risks',
+  projectTime: (tenantId: string, projectId: string) =>
+    organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/time',
   requirement: (tenantId: string, projectId: string, requirementId: string) =>
     organization(tenantId) +
     '/projects/' +

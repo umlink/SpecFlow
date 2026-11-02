@@ -1,0 +1,71 @@
+{
+  "checkedAt": "2026-11-02T01:10:53.179871+00:00",
+  "baseCommit": "f3ff01832df8ba4b67e4f87d39cafed6b5e5e244",
+  "scope": "Frontend project overview navigation and supported target filters",
+  "checks": {
+    "webUnit": {
+      "files": 56,
+      "passed": 314
+    },
+    "overviewFocused": {
+      "passed": 10
+    },
+    "browser": {
+      "passed": 3,
+      "transport": "Mock API",
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ],
+      "screenshotsReviewed": true,
+      "pageErrors": 0
+    },
+    "typecheck": true,
+    "lint": true,
+    "format": true,
+    "build": true,
+    "webApiCheck": true,
+    "diffCheck": true,
+    "independentRunsNotSummed": true
+  },
+  "commands": {
+    "web": [
+      "node node_modules/vitest/vitest.mjs run --maxWorkers=2",
+      "node node_modules/vitest/vitest.mjs run src/features/projects/project-overview-page.test.tsx --maxWorkers=2",
+      "node node_modules/typescript/bin/tsc -b --pretty false",
+      "node node_modules/eslint/bin/eslint.js . --max-warnings 0",
+      "node node_modules/prettier/bin/prettier.cjs . --check",
+      "node scripts/generate-api.mjs --check",
+      "node node_modules/vite/bin/vite.js build",
+      "PLAYWRIGHT_CHANNEL=chrome node node_modules/@playwright/test/cli.js test e2e/project-overview-drilldown.spec.ts --workers=2"
+    ]
+  },
+  "sourceSha256": {
+    "web/src/lib/paths.ts": "fabad0898252c5d9d5af6900d9d865b2383d86b389a987c9d7d05358a68f866e",
+    "web/src/features/projects/project-overview-dashboard.tsx": "7b4a4a1169836c522c89faf76d55a5e25be4fc7e187321eb5e06cfb3d5bc7563",
+    "web/src/features/projects/project-overview-page.tsx": "94d29b7606f876936e0b797de88e91b2a8c43578baf0e291d65c3c1d2da500ce",
+    "web/src/features/projects/project-overview-page.test.tsx": "44a3951c28ed18459acc032511028a14dd99f422a47e1c82558e75508e807fbd",
+    "web/src/features/projects/project-overview.css": "c00e86adc0c64b0667143b9f0db133f7b2bc9f18aa2352dc4ab912f0c308b91d",
+    "web/src/features/design-preview/pages/06-project-overview-v4.tsx": "b418ceb0dc29b1de42f9b77044b216653fb82c944a80558c78428b87aa5238d2",
+    "web/e2e/project-overview-drilldown.spec.ts": "485918adc89b4b126c3279ba56602efb212223dcd1caf6773d184c9216031be7",
+    ".project-flow/changes/project-overview-drilldown.md": "87ff3ff23b3e69ab2070562e088a23792734aaf2b09d9cfcd0dcf5f0d4d444ed",
+    ".project-flow/changes/delivery-status-sync.md": "3d986cde9a2420ee3e3d92ca02a26bb7c98aa54331cefdf691fc2d2009760e2d",
+    ".project-flow/design.md": "397af9ac02e2d5146c9b29f63ceb0cc31bbec48e3fc7e105ea4338f980ac33f7",
+    ".project-flow/progress.json": "f76e75208be74711803b15c6d037c684856df45bc28a37e3dbf5b3c7cfa8df25"
+  },
+  "limits": [
+    "Browser APIs mocked; unrelated label/child-task fixture errors outside scope",
+    "Frontend only; backend and database tests not rerun",
+    "No real AI/Qiniu or production acceptance",
+    "Existing large-chunk build warning",
+    "Member link intentionally opens all assigned tasks, not unfinished-only counts"
+  ],
+  "delivery": {
+    "statusAsOf": "Validation time; subsequent commit/push is tracked by dev-hotfix Git history and origin/dev-hotfix",
+    "committed": false,
+    "pushed": false,
+    "deployed": false,
+    "unrelatedRootReadmePreserved": true
+  }
+}

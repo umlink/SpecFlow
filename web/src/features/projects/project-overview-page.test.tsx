@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
@@ -15,11 +15,15 @@ beforeEach(() => {
 });
 
 function Location() {
+  const navigate = useNavigate();
   return (
-    <output aria-label="当前地址">
-      {useLocation().pathname}
-      {useLocation().search}
-    </output>
+    <>
+      <button onClick={() => void navigate(-1)}>测试返回</button>
+      <output aria-label="当前地址">
+        {useLocation().pathname}
+        {useLocation().search}
+      </output>
+    </>
   );
 }
 function harness(search = '') {
@@ -34,6 +38,7 @@ function harness(search = '') {
             path="/organizations/:tenantId/projects/:projectId"
             element={<ProjectOverviewPage />}
           />
+          <Route path="*" element={<p>下钻目标页</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -72,7 +77,7 @@ describe('project overview', () => {
       /任务完成率.*\b30\s*%/,
     );
     expect(within(summary).getByText('已完成 6,000 / 有效 20,002')).toBeInTheDocument();
-    const chart = screen.getByRole('img', {
+    const chart = screen.getByRole('group', {
       name: /待办 14,000 项，进行中 0 项，阻塞 2 项，已完成 6,000 项，已取消 1,000 项/,
     });
     expect(chart).toBeInTheDocument();
@@ -80,6 +85,137 @@ describe('project overview', () => {
     expect(screen.getByText('非独占统计，不同任务段不可相加。')).toBeInTheDocument();
     expect(screen.getByText('不受本周区间限制')).toBeInTheDocument();
     expect(screen.getByText('不适用')).toBeInTheDocument();
+  });
+  it('opens all five status lists including zero counts and returns to the original member page', async () => {
+    vi.mocked(api.getProjectDashboard).mockResolvedValue(
+      dashboard({
+        statusDistribution: { todo: 4, in_progress: 0, blocked: 1, done: 3, cancelled: 2 },
+      }),
+    );
+    harness('?loadOffset=15&source=review');
+    const status = await screen.findByRole('region', { name: '任务状态分布' });
+    const base = `/organizations/${tenantA}/projects/${projectA}/tasks`;
+    for (const [label, value] of Object.entries({
+      待办: 'todo',
+      进行中: 'in_progress',
+      阻塞: 'blocked',
+      已完成: 'done',
+      已取消: 'cancelled',
+    })) {
+      expect(
+        within(status).getByRole('link', { name: new RegExp(`^查看${label}任务`) }),
+      ).toHaveAttribute('href', `${base}?status=${value}`);
+    }
+    fireEvent.click(within(status).getByRole('link', { name: /^查看阻塞任务/ }));
+    expect(screen.getByLabelText('当前地址')).toHaveTextContent(`${base}?status=blocked`);
+    fireEvent.click(screen.getByRole('button', { name: '测试返回' }));
+    await screen.findByRole('region', { name: '成员负载' });
+    expect(screen.getByLabelText('当前地址')).toHaveTextContent('loadOffset=15&source=review');
+  });
+  it('labels member navigation as all tasks and preserves the unassigned filter', async () => {
+    harness();
+    const load = await screen.findByRole('region', { name: '成员负载' });
+    const base = `/organizations/${tenantA}/projects/${projectA}/tasks`;
+    expect(within(load).getByRole('link', { name: '查看林沐的全部任务' })).toHaveAttribute(
+      'href',
+      `${base}?assignee=00000000-0000-4000-8000-000000000003`,
+    );
+    expect(within(load).getByRole('link', { name: '查看未分配的全部任务' })).toHaveAttribute(
+      'href',
+      `${base}?assignee=unassigned`,
+    );
+    expect(within(load).getAllByText('全部任务')).toHaveLength(2);
+  });
+  it('routes risk subjects by type and recent updates to their real details', async () => {
+    const risk = dashboard().risks.preview[0];
+    if (!risk) throw new Error('Missing fixture');
+    vi.mocked(api.getProjectDashboard).mockResolvedValue(
+      dashboard({
+        risks: {
+          total: 4,
+          counts: { overdue: 1 },
+          preview: [
+            risk,
+            {
+              ...risk,
+              type: 'requirement_without_tasks',
+              subject: { id: projectB, title: '没有任务的需求', type: 'requirement' },
+            },
+            {
+              ...risk,
+              type: 'overload',
+              subject: { id: projectB, title: '林沐任务过载', type: 'user' },
+            },
+            {
+              ...risk,
+              type: 'project_due',
+              subject: { id: projectA, title: '项目到期', type: 'project' },
+            },
+          ],
+        },
+        recent: [
+          {
+            type: 'requirement',
+            id: projectB,
+            title: '近期需求',
+            status: 'draft',
+            updatedAt: '2026-10-29T01:00:00Z',
+          },
+        ],
+      }),
+    );
+    harness();
+    const risks = await screen.findByRole('region', { name: '规则风险' });
+    const base = `/organizations/${tenantA}/projects/${projectA}`;
+    expect(within(risks).getByRole('link', { name: '完善登录校验' })).toHaveAttribute(
+      'href',
+      `${base}/tasks/00000000-0000-4000-8000-000000000011`,
+    );
+    expect(within(risks).getByRole('link', { name: '没有任务的需求' })).toHaveAttribute(
+      'href',
+      `${base}/requirements/${projectB}`,
+    );
+    expect(within(risks).getByRole('link', { name: '林沐任务过载' })).toHaveAttribute(
+      'href',
+      `${base}/risks?type=overload`,
+    );
+    expect(within(risks).getByRole('link', { name: '项目到期' })).toHaveAttribute(
+      'href',
+      `${base}/risks?type=project_due`,
+    );
+    expect(within(risks).getByRole('link', { name: '逾期任务' })).toHaveAttribute(
+      'href',
+      `${base}/risks?type=overdue`,
+    );
+    expect(
+      within(screen.getByRole('region', { name: '最近更新' })).getByRole('link', {
+        name: '近期需求',
+      }),
+    ).toHaveAttribute('href', `${base}/requirements/${projectB}`);
+  });
+  it('keeps the week start and caps the time drilldown at the snapshot tenant date', async () => {
+    vi.mocked(api.getProjectDashboard).mockResolvedValue(
+      dashboard({ dataAsOf: '2026-10-28T16:30:00Z' }),
+    );
+    harness();
+    const time = await screen.findByRole('region', { name: '本周工时' });
+    expect(within(time).getByRole('link', { name: '查看工时明细' })).toHaveAttribute(
+      'href',
+      `/organizations/${tenantA}/projects/${projectA}/time?startDate=2026-10-26&endDate=2026-10-29`,
+    );
+  });
+  it('rebuilds drilldown links for the selected project', async () => {
+    vi.mocked(api.getProjectDashboard).mockImplementation((_tid, pid) =>
+      Promise.resolve(dashboard({ projectId: pid })),
+    );
+    harness();
+    await screen.findByRole('region', { name: '任务状态分布' });
+    fireEvent.click(screen.getByRole('link', { name: '切换测试项目' }));
+    const status = await screen.findByRole('region', { name: '任务状态分布' });
+    expect(within(status).getByRole('link', { name: /^查看待办任务/ })).toHaveAttribute(
+      'href',
+      `/organizations/${tenantA}/projects/${projectB}/tasks?status=todo`,
+    );
   });
   it('paginates beyond 100 members, preserves other URL parameters and loads the requested page', async () => {
     vi.mocked(api.getProjectDashboard).mockImplementation((_tenantId, _projectId, page) =>

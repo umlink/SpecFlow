@@ -2808,5 +2808,53 @@
     },
     "deliveryTracking": "Subsequent commit/push is tracked by dev-hotfix Git history and origin/dev-hotfix; validation-time flags are historical",
     "deliveryBranch": "dev-hotfix"
+  },
+  "projectOverviewDrilldown": {
+    "status": "implemented_with_local_verification",
+    "developmentComplete": true,
+    "source": "changes/project-overview-drilldown.md",
+    "evidence": "evidence/project-overview-drilldown-validation.json",
+    "baseCommit": "f3ff01832df8ba4b67e4f87d39cafed6b5e5e244",
+    "scope": [
+      "task status lists",
+      "member all tasks and unassigned",
+      "risk types and subject details",
+      "tenant snapshot week time range",
+      "recent task and requirement details",
+      "back navigation preserving overview pagination"
+    ],
+    "checks": {
+      "webUnit": {
+        "files": 56,
+        "passed": 314
+      },
+      "overviewFocused": {
+        "passed": 10
+      },
+      "browser": {
+        "passed": 3,
+        "businessData": "Mock API",
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ]
+      },
+      "typecheck": true,
+      "lint": true,
+      "format": true,
+      "build": true,
+      "webApiCheck": true
+    },
+    "contractChanged": false,
+    "migrations": [],
+    "productionAcceptanceComplete": false,
+    "validationTimeGitStatus": {
+      "committed": false,
+      "pushed": false
+    },
+    "deployed": false,
+    "deliveryTracking": "Subsequent commit/push is tracked by dev-hotfix Git history and origin/dev-hotfix; validation-time flags are historical",
+    "deliveryBranch": "dev-hotfix"
   }
 }

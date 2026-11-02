@@ -115,6 +115,18 @@
   gap: 20px;
   min-height: 22px;
 }
+.po-drill-link {
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+.po-drill-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.po-drill-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
 .po-status-row[data-status='in_progress'] {
   --po-status-color: color-mix(in srgb, var(--chart-1) 85%, var(--card));
 }

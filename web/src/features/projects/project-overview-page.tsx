@@ -33,6 +33,7 @@ function ProjectOverviewQuery({ tenantId, projectId }: { tenantId: string; proje
     return <ProjectError error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <OverviewDashboard
+      tenantId={tenantId}
       data={query.data}
       fetching={query.isFetching}
       paginating={query.isPlaceholderData}

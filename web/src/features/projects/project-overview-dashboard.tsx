@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import {
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -11,8 +13,9 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { MetricSummary } from '@/components/business/metric-summary';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { paths } from '@/lib/paths';
 import {
   dateLabel,
   formatHours,
@@ -43,6 +46,17 @@ const cumulativeRows = [
   { key: 'cancelled', label: '已取消任务' },
   { key: 'unestimated', label: '未估算任务' },
 ] as const;
+
+type ScopedDashboardProps = { data: ProjectDashboard; tenantId: string };
+
+function OverviewLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+      {children}
+      <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+    </Link>
+  );
+}
 
 function Panel({
   id,
@@ -105,7 +119,8 @@ export function OverviewLoading() {
   );
 }
 
-function StatusDistribution({ data }: { data: ProjectDashboard }) {
+function StatusDistribution({ data, tenantId }: ScopedDashboardProps) {
+  const tasksPath = paths.tasks(tenantId, data.projectId);
   const entries = statuses.map((status) => ({
     status,
     label: taskStatusLabels[status] ?? status,
@@ -118,24 +133,35 @@ function StatusDistribution({ data }: { data: ProjectDashboard }) {
       id="status-distribution"
       title="任务状态分布"
       description="按任务当前状态统计"
-      extra={<span className="po-meta">共 {countFormat.format(total)} 个任务</span>}
+      extra={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="po-meta">共 {countFormat.format(total)} 个任务</span>
+          <OverviewLink to={tasksPath}>全部任务</OverviewLink>
+        </div>
+      }
     >
       {total ? (
         <div
           className="po-status-chart"
-          role="img"
+          role="group"
           aria-label={entries
             .map((entry) => `${entry.label} ${countFormat.format(entry.count)} 项`)
             .join('，')}
         >
-          <div className="po-status-rows" aria-hidden="true">
+          <div className="po-status-rows">
             {entries.map((entry) => (
-              <div className="po-status-row" key={entry.status} data-status={entry.status}>
+              <Link
+                to={`${tasksPath}?status=${entry.status}`}
+                className="po-status-row po-drill-link"
+                key={entry.status}
+                data-status={entry.status}
+                aria-label={`查看${entry.label}任务（${countFormat.format(entry.count)}项）`}
+              >
                 <span className="po-status-name">
                   <i />
                   {entry.label}
                 </span>
-                <div className="po-status-track">
+                <div className="po-status-track" aria-hidden="true">
                   <div
                     className="po-status-fill"
                     style={{ width: `${(entry.count / maximum) * 100}%` }}
@@ -145,7 +171,7 @@ function StatusDistribution({ data }: { data: ProjectDashboard }) {
                   <strong>{countFormat.format(entry.count)}</strong>
                   <span>项</span>
                 </span>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -159,15 +185,15 @@ function StatusDistribution({ data }: { data: ProjectDashboard }) {
 
 function Workload({
   data,
+  tenantId,
   pageSize,
   onPageChange,
   paginating,
 }: {
-  data: ProjectDashboard;
   pageSize: number;
   onPageChange: (offset: number) => void;
   paginating: boolean;
-}) {
+} & ScopedDashboardProps) {
   const { items, total, offset } = data.load;
   const maximum = Math.max(1, ...items.map((item) => item.taskCount));
   const lastOffset = Math.max(0, (Math.ceil(total / pageSize) - 1) * pageSize);
@@ -199,12 +225,21 @@ function Workload({
                 return (
                   <tr key={item.userId ?? 'unassigned'}>
                     <th scope="row">
-                      <span className="po-member-name">
+                      <Link
+                        to={`${paths.tasks(tenantId, data.projectId)}?${new URLSearchParams({ assignee: item.userId ?? 'unassigned' })}`}
+                        className="po-member-name po-drill-link"
+                        aria-label={`查看${name}的全部任务`}
+                      >
                         <span className="po-avatar" aria-hidden="true">
                           {Array.from(name)[0]}
                         </span>
-                        <span>{name}</span>
-                      </span>
+                        <span className="flex min-w-0 flex-col gap-1">
+                          <span>{name}</span>
+                          <span className="text-xs font-normal text-muted-foreground">
+                            全部任务
+                          </span>
+                        </span>
+                      </Link>
                     </th>
                     <td>
                       <span className="po-member-count">
@@ -272,7 +307,7 @@ function Workload({
   );
 }
 
-function RiskLine({ item }: { item: RiskItem }) {
+function RiskLine({ item, to }: { item: RiskItem; to: string }) {
   return (
     <li className="po-risk-line">
       <div className="po-risk-kind">
@@ -282,7 +317,11 @@ function RiskLine({ item }: { item: RiskItem }) {
         />
         <span>{riskSubjectLabels[item.subject.type] ?? item.subject.type}</span>
       </div>
-      <h3>{item.subject.title}</h3>
+      <h3>
+        <Link to={to} className="po-drill-link">
+          {item.subject.title}
+        </Link>
+      </h3>
       <p className="po-risk-owner">
         {item.assignee && <span>负责人 {item.assignee.displayName}</span>}
         {item.dueDate && <span>截止 {dateLabel(item.dueDate)}</span>}
@@ -291,22 +330,27 @@ function RiskLine({ item }: { item: RiskItem }) {
     </li>
   );
 }
-function RiskSummary({ data }: { data: ProjectDashboard }) {
+function RiskSummary({ data, tenantId }: ScopedDashboardProps) {
+  const risksPath = paths.risks(tenantId, data.projectId);
   return (
     <Panel
       id="risks"
       title="规则风险"
       description="规则风险独立于 AI，不随 AI 开关关闭。"
       extra={
-        <span className="po-risk-total" data-active={data.risks.total > 0}>
-          {countFormat.format(data.risks.total)} 项
-        </span>
+        <OverviewLink to={risksPath}>
+          全部风险（{countFormat.format(data.risks.total)}）
+        </OverviewLink>
       }
     >
       <dl className="po-risk-counts">
         {riskTypes.map((type) => (
           <div key={type} data-active={(data.risks.counts[type] ?? 0) > 0}>
-            <dt>{riskTypeLabels[type]}</dt>
+            <dt>
+              <Link to={`${risksPath}?type=${type}`} className="po-drill-link">
+                {riskTypeLabels[type]}
+              </Link>
+            </dt>
             <dd>{countFormat.format(data.risks.counts[type] ?? 0)}</dd>
           </div>
         ))}
@@ -314,7 +358,17 @@ function RiskSummary({ data }: { data: ProjectDashboard }) {
       {data.risks.preview.length ? (
         <ul className="po-risk-list">
           {data.risks.preview.map((item) => (
-            <RiskLine key={`${item.type}:${item.subject.id}`} item={item} />
+            <RiskLine
+              key={`${item.type}:${item.subject.id}`}
+              item={item}
+              to={
+                item.subject.type === 'task'
+                  ? paths.task(tenantId, data.projectId, item.subject.id)
+                  : item.subject.type === 'requirement'
+                    ? paths.requirement(tenantId, data.projectId, item.subject.id)
+                    : `${risksPath}?type=${item.type}`
+              }
+            />
           ))}
         </ul>
       ) : (
@@ -325,13 +379,24 @@ function RiskSummary({ data }: { data: ProjectDashboard }) {
   );
 }
 
-function WeeklyTime({ data }: { data: ProjectDashboard }) {
+function WeeklyTime({ data, tenantId }: ScopedDashboardProps) {
+  const timePath = paths.projectTime(tenantId, data.projectId);
+  const snapshotDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: data.timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(data.dataAsOf));
+  const endDate =
+    data.time.dateRange.endDate > snapshotDate ? snapshotDate : data.time.dateRange.endDate;
+  const range = new URLSearchParams({ startDate: data.time.dateRange.startDate, endDate });
   return (
     <>
       <Panel
         id="weekly-time"
         title="本周工时"
         description={rangeLabel(data.time.dateRange.startDate, data.time.dateRange.endDate)}
+        extra={<OverviewLink to={`${timePath}?${range}`}>查看工时明细</OverviewLink>}
       >
         <dl className="po-weekly-summary">
           {[
@@ -351,7 +416,16 @@ function WeeklyTime({ data }: { data: ProjectDashboard }) {
         </dl>
         <p className="po-note">非独占统计，不同任务段不可相加。</p>
       </Panel>
-      <Panel id="cumulative-time" title="整个任务累计" description="不受本周区间限制">
+      <Panel
+        id="cumulative-time"
+        title="整个任务累计"
+        description="不受本周区间限制"
+        extra={
+          <OverviewLink to={`${timePath}?${range}#cumulative-time-title`}>
+            查看工时汇总
+          </OverviewLink>
+        }
+      >
         <div className="po-table-scroll po-cumulative-wrap">
           <table className="po-cumulative">
             <thead>
@@ -399,9 +473,19 @@ function WeeklyTime({ data }: { data: ProjectDashboard }) {
   );
 }
 
-function RecentUpdates({ data }: { data: ProjectDashboard }) {
+function RecentUpdates({ data, tenantId }: ScopedDashboardProps) {
   return (
-    <Panel id="recent-updates" title="最近更新" description="当前项目最近变化的任务与需求。">
+    <Panel
+      id="recent-updates"
+      title="最近更新"
+      description="当前项目最近变化的任务与需求。"
+      extra={
+        <div className="flex flex-wrap justify-end gap-1">
+          <OverviewLink to={paths.tasks(tenantId, data.projectId)}>全部任务</OverviewLink>
+          <OverviewLink to={paths.requirements(tenantId, data.projectId)}>全部需求</OverviewLink>
+        </div>
+      }
+    >
       {data.recent.length ? (
         <div className="po-table-scroll po-recent-wrap">
           <table className="po-recent">
@@ -427,7 +511,18 @@ function RecentUpdates({ data }: { data: ProjectDashboard }) {
                       {item.type === 'task' ? '任务' : '需求'}
                     </span>
                   </td>
-                  <th scope="row">{item.title}</th>
+                  <th scope="row">
+                    <Link
+                      to={
+                        item.type === 'task'
+                          ? paths.task(tenantId, data.projectId, item.id)
+                          : paths.requirement(tenantId, data.projectId, item.id)
+                      }
+                      className="po-drill-link"
+                    >
+                      {item.title}
+                    </Link>
+                  </th>
                   <td>
                     <StatusBadge
                       status={item.status}
@@ -456,6 +551,7 @@ function RecentUpdates({ data }: { data: ProjectDashboard }) {
 }
 
 export function OverviewDashboard({
+  tenantId,
   data,
   fetching,
   paginating,
@@ -463,6 +559,7 @@ export function OverviewDashboard({
   onRefresh,
   onPageChange,
 }: {
+  tenantId: string;
   data: ProjectDashboard;
   fetching: boolean;
   paginating: boolean;
@@ -534,16 +631,17 @@ export function OverviewDashboard({
             }),
         }))}
       />
-      <StatusDistribution data={data} />
+      <StatusDistribution data={data} tenantId={tenantId} />
       <Workload
         data={data}
+        tenantId={tenantId}
         pageSize={pageSize}
         onPageChange={onPageChange}
         paginating={paginating}
       />
-      <RiskSummary data={data} />
-      <WeeklyTime data={data} />
-      <RecentUpdates data={data} />
+      <RiskSummary data={data} tenantId={tenantId} />
+      <WeeklyTime data={data} tenantId={tenantId} />
+      <RecentUpdates data={data} tenantId={tenantId} />
     </div>
   );
 }

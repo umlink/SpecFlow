@@ -93,6 +93,7 @@ export function ProjectOverviewPreviewV4() {
         </header>
         {state === 'default' ? (
           <OverviewDashboard
+            tenantId="preview"
             data={overviewDemoData(scenario, offset)}
             fetching={false}
             paginating={false}

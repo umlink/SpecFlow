@@ -8,8 +8,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
-test-results/
-playwright-report/
+# 测试产物（test-results*/、playwright-report*/ 等）统一由根目录 .gitignore 定义
 dist
 dist-ssr
 *.local

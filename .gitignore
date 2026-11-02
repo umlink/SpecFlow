@@ -1,6 +1,7 @@
 # 依赖与构建产物
 node_modules/
 dist/
+dist.old*/
 build/
 coverage/
 *.tsbuildinfo
@@ -9,6 +10,8 @@ coverage/
 .env
 .env.*
 !.env.example
+# MCP 本地连接配置，含访问 token
+.aiflow.json
 
 # 编辑器与系统
 .idea/
@@ -18,6 +21,26 @@ Thumbs.db
 
 # 日志
 *.log
+
+# 测试产物（规则统一在此维护，web/ 下不重复定义）
+# Playwright 默认输出目录
+test-results*/
+playwright-report*/
+blob-report*/
+# 通过 --output 指定的运行目录：baseline-results、verified-results、final-test-results 等
+*-results/
+# 失败用例的 trace、录屏、运行状态与分片资源
+.playwright-artifacts-*/
+trace.zip
+*.trace
+*.webm
+.last-run.json
+# 覆盖率与测试报告
+.nyc_output/
+lcov-report/
+junit*.xml
+# 浏览器巡检的轮次过程脚本（整理后的可复现脚本才入库）
+.project-flow/evidence/**/round-*.mjs
 
 # 本地工具数据（不回传仓库）
 .workbuddy/

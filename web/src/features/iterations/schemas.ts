@@ -73,7 +73,7 @@ export const iterationListSchema = z.object({
 >;
 export const iterationDetailSchema = iterationOptionSchema.extend({
   goalMd: z.string().nullable(),
-  summary: iterationSummarySchema.nullable(),
+  summary: iterationSummarySchema.nullable().default(null),
 }) satisfies z.ZodType<
   operations['getIteration']['responses'][200]['content']['application/json']['data']
 >;

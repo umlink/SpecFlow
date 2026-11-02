@@ -206,11 +206,12 @@ export function listIterationCloses(
   projectId: string,
   iterationId: string,
   signal: AbortSignal,
+  offset = 0,
 ) {
   return readApi(
     () =>
       apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/closes', {
-        params: { path: { tenantId, projectId, id: iterationId }, query: { offset: 0, limit: 20 } },
+        params: { path: { tenantId, projectId, id: iterationId }, query: { offset, limit: 20 } },
         signal,
       }),
     closeListSchema,

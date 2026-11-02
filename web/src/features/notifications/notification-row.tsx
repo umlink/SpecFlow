@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { Link, useNavigate } from 'react-router';
 import { useRef, useState } from 'react';
 import { Spinner } from '@/components/ui/spinner';
@@ -79,7 +80,31 @@ export function NotificationRow({
     </>
   );
   const className = 'flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left';
-  if (!to) return <div className={cn(className, 'opacity-80')}>{content}</div>;
+  if (!to)
+    return (
+      <div className={cn(className, 'opacity-80')}>
+        {content}
+        {unread && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() => {
+              if (opening.current) return;
+              opening.current = true;
+              setPending(true);
+              void onOpen(item).finally(() => {
+                opening.current = false;
+                setPending(false);
+              });
+            }}
+          >
+            标记已读
+          </Button>
+        )}
+      </div>
+    );
   return (
     <Link
       to={to}

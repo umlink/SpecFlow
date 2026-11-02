@@ -99,3 +99,9 @@ describe('search page', () => {
     expect(await screen.findByText(/没有匹配「不存在」的内容/)).toBeInTheDocument();
   });
 });
+
+it('rejects an overlong URL query before sending a search request', async () => {
+  harness(`/organizations/${tenantId}/search?q=${'a'.repeat(101)}`);
+  expect(await screen.findByText('搜索关键词过长')).toBeInTheDocument();
+  expect(api.searchWorkspace).not.toHaveBeenCalled();
+});

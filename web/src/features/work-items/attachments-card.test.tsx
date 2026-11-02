@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as api from './api';
 import { DocumentAttachmentsCard } from './attachments-card';
 
 vi.mock('./api');
@@ -36,7 +37,8 @@ vi.mock('./queries', () => ({
   }),
 }));
 
-function harness() {
+const changed = vi.fn(() => Promise.resolve());
+function harness(disabled = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -46,6 +48,9 @@ function harness() {
         documentType="task"
         documentId={taskId}
         entityLabel="任务"
+        version={7}
+        onChanged={changed}
+        disabled={disabled}
         onAttach={() => Promise.resolve()}
       />
     </QueryClientProvider>,
@@ -87,4 +92,27 @@ describe('attachment inline reference', () => {
     fireEvent.click(await screen.findByRole('button', { name: /复制 看板截图.png 的正文引用/ }));
     expect(await screen.findByText(/手动复制引用格式/)).toBeInTheDocument();
   });
+});
+
+it('confirms unlinking the current mount with its parent version instead of deleting an in-use file', async () => {
+  vi.mocked(api.unlinkAttachmentReference).mockResolvedValue(undefined);
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: /移除 看板截图.png 的挂载/ }));
+  expect(api.unlinkAttachmentReference).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '确认移除' }));
+  await waitFor(() =>
+    expect(api.unlinkAttachmentReference).toHaveBeenCalledWith(
+      tenantId,
+      projectId,
+      items[0]?.referenceId,
+      7,
+    ),
+  );
+  expect(api.deleteAttachment).not.toHaveBeenCalled();
+  await waitFor(() => expect(changed).toHaveBeenCalled());
+});
+it('blocks mounting and unlinking while the document is read-only', async () => {
+  harness(true);
+  expect(await screen.findByRole('button', { name: /移除 看板截图.png 的挂载/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '上传附件' })).toBeDisabled();
 });

@@ -241,6 +241,22 @@ export async function loginSession(input: LoginInput): Promise<SessionSnapshot> 
     return failure(error, flow, 'login');
   }
 }
+/** Password changes rotate the same cookie as refresh, so use the shared auth lock. */
+export async function changePasswordSession(
+  operation: (csrfToken: string) => Promise<z.infer<typeof authResponseSchema>>,
+): Promise<void> {
+  const flow = epoch;
+  await locked(async () => {
+    active(flow);
+    const csrfToken = await csrf();
+    active(flow);
+    const data = await operation(csrfToken);
+    active(flow);
+    accessToken = data.accessToken;
+    channel?.postMessage({ type: 'credentials-changed' });
+    publish({ ...snapshot, user: data.user, tenants: data.tenants, error: null });
+  });
+}
 export async function logoutSession(): Promise<SessionSnapshot> {
   clear('logout');
   const flow = epoch;

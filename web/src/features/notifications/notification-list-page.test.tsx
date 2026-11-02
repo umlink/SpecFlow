@@ -197,3 +197,16 @@ it('opens the source after read success without waiting for stalled list and cou
   expect(api.listNotifications).toHaveBeenCalledTimes(2);
   expect(api.getUnreadCount).toHaveBeenCalledTimes(2);
 });
+
+it('marks an unavailable source read without navigating or exposing its old content', async () => {
+  harness(`/organizations/${tenantId}/notifications`);
+  fireEvent.click(await screen.findByRole('button', { name: '标记已读' }));
+  await waitFor(() =>
+    expect(api.markNotificationRead).toHaveBeenCalledWith(
+      tenantId,
+      '01900000-0000-7000-8000-000000000023',
+    ),
+  );
+  expect(screen.queryByTestId('location')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: '通知' })).toBeInTheDocument();
+});

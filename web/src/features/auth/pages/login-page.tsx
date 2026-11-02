@@ -1,3 +1,4 @@
+import { authEntryPath, authNext } from '../auth-entry-path';
 import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useForm } from 'react-hook-form';
@@ -64,7 +65,7 @@ export function LoginPage() {
   });
   const { errors, isSubmitting } = form.formState;
   const params = new URLSearchParams(location.search);
-  const next = params.get('next');
+  const next = authNext(location.search, location.hash);
   const resetDone = params.get('reset') === 'done';
   if (session.status === 'authenticated')
     return <Navigate to={returnPath(location.state, next)} replace />;
@@ -171,10 +172,7 @@ export function LoginPage() {
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
             还没有账号？
-            <Link
-              to={next ? `${paths.register}?next=${encodeURIComponent(next)}` : paths.register}
-              className="underline underline-offset-4"
-            >
+            <Link to={authEntryPath('register', next)} className="underline underline-offset-4">
               注册
             </Link>
             ；注册后需由组织管理员邀请才能加入工作空间。

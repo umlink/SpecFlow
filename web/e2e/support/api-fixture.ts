@@ -48,6 +48,7 @@ const tenants = [tenantA, tenantB].map((id) => ({
   version: 0,
 }));
 const projectShape = (id: string, name: string, status: 'active' | 'archived') => ({
+  canManage: true,
   id,
   key: id === projectId ? 'FLOW' : 'ARCH',
   name,
@@ -163,7 +164,7 @@ const iterationDetailShape = (state: {
       : {
           startedAt: '2026-10-02T00:00:00Z',
           endedAt: state.iterationStatus === 'completed' ? '2026-10-29T03:00:00Z' : null,
-          closeSeq: state.iterationStatus === 'completed' ? 0 : null,
+          closeSeq: state.iterationStatus === 'completed' ? 1 : null,
         },
   requirementCount: 1,
   taskCount: 2,
@@ -658,7 +659,7 @@ export async function mockApi(
     if (/\/iterations\/[^/]+\/closes\/[^/]+$/.test(path) && request.method() === 'GET')
       return fulfill({
         id: '00000000-0000-4000-8000-000000000080',
-        closeSeq: 0,
+        closeSeq: 1,
         executionStartedAt: '2026-10-02T00:00:00Z',
         executionEndedAt: '2026-10-29T03:00:00Z',
         completedCount: 1,
@@ -707,7 +708,7 @@ export async function mockApi(
             ? [
                 {
                   id: '00000000-0000-4000-8000-000000000080',
-                  closeSeq: 0,
+                  closeSeq: 1,
                   executionStartedAt: '2026-10-02T00:00:00Z',
                   executionEndedAt: '2026-10-29T03:00:00Z',
                   completedCount: 1,
@@ -731,7 +732,7 @@ export async function mockApi(
       const body = z.object({ version: z.number() }).parse(raw);
       state.iterationStatus = 'active';
       state.iterationVersion = body.version + 1;
-      return fulfill(iterationDetailNow());
+      return fulfill({ ...iterationDetailNow(), summary: undefined });
     }
     if (/\/iterations\/[^/]+\/close$/.test(path) && request.method() === 'POST') {
       const raw: unknown = request.postDataJSON();
@@ -743,6 +744,7 @@ export async function mockApi(
       state.iterationVersion = body.version + 1;
       return fulfill({
         ...iterationDetailNow(),
+        summary: undefined,
         closeSnapshotId: '00000000-0000-4000-8000-000000000080',
       });
     }
@@ -751,7 +753,7 @@ export async function mockApi(
       const body = z.object({ version: z.number() }).parse(raw);
       state.iterationStatus = 'active';
       state.iterationVersion = body.version + 1;
-      return fulfill(iterationDetailNow());
+      return fulfill({ ...iterationDetailNow(), summary: undefined });
     }
     if (/\/iterations\/[^/]+$/.test(path) && request.method() === 'GET')
       return fulfill(iterationDetailNow());
@@ -768,7 +770,7 @@ export async function mockApi(
         .parse(raw);
       if (body.name) state.iterationName = body.name;
       state.iterationVersion = body.version + 1;
-      return fulfill(iterationDetailNow());
+      return fulfill({ ...iterationDetailNow(), summary: undefined });
     }
     if (/\/iterations\/[^/]+$/.test(path) && request.method() === 'DELETE')
       return route.fulfill({ status: 204 });

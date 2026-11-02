@@ -65,7 +65,7 @@ export const closePreviewFixture = (overrides: Partial<ClosePreview> = {}): Clos
 });
 export const closeRecordFixture = (overrides: Partial<CloseRecord> = {}): CloseRecord => ({
   id: '00000000-0000-4000-8000-000000000080',
-  closeSeq: 0,
+  closeSeq: 1,
   executionStartedAt: '2026-10-02T00:00:00Z',
   executionEndedAt: '2026-10-28T16:00:00Z',
   completedCount: 2,

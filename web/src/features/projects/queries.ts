@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
 import {
+  listProjectMemberAddCandidates,
   getProject,
   getProjectDashboard,
   getProjectManagement,
@@ -155,4 +156,13 @@ export const projectMemberIdsQuery = (tenantId: string, projectId: string, enabl
         page.items.filter((member) => member.status === 'active').map((member) => member.userId),
       );
     },
+  });
+
+export const projectAddCandidatesQuery = (tenantId: string, projectId: string, enabled: boolean) =>
+  queryOptions({
+    queryKey: [...projectScope(tenantId, projectId), 'member-add-candidates'] as const,
+    queryFn: ({ signal }) => listProjectMemberAddCandidates(tenantId, projectId, signal),
+    enabled,
+    staleTime: 0,
+    retry: retryReadFailure,
   });

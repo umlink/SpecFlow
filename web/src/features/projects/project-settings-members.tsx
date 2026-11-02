@@ -27,8 +27,8 @@ import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import { addProjectMember, removeProjectMember, transferProjectLeader } from './api';
 import { joinedLabel, memberRoleLabels } from './format';
-import { projectMembersQuery, projectScope, tenantDirectoryQuery } from './queries';
-import type { TenantMember } from './schemas';
+import { projectMembersQuery, invalidateProjectScope, projectAddCandidatesQuery } from './queries';
+import type { ProjectMember } from './schemas';
 
 const PAGE_SIZE = 20;
 type PendingAction = { userId: string; displayName: string };
@@ -68,11 +68,11 @@ function AddMemberDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const [keyword, setKeyword] = useState('');
-  const [selected, setSelected] = useState<TenantMember | null>(null);
+  const [selected, setSelected] = useState<ProjectMember | null>(null);
   const [error, setError] = useState<string | null>(null);
   const idempotency = useIdempotencyKey();
   const queryClient = useQueryClient();
-  const query = useQuery(tenantDirectoryQuery(tenantId, open));
+  const query = useQuery(projectAddCandidatesQuery(tenantId, projectId, open));
   const memberships = useQuery(projectMemberIdsQuery(tenantId, projectId, open));
   const mutation = useMutation({
     mutationFn: (userId: string) =>
@@ -82,11 +82,7 @@ function AddMemberDialog({
   const keywordValue = keyword.trim();
   const candidates = (memberships.isSuccess ? (query.data ?? []) : []).filter(
     (item) =>
-      !joined.has(item.userId) &&
-      (!keywordValue ||
-        item.displayName.includes(keywordValue) ||
-        item.username.includes(keywordValue) ||
-        item.email.includes(keywordValue)),
+      !joined.has(item.userId) && (!keywordValue || item.displayName.includes(keywordValue)),
   );
   function changeOpen(next: boolean): void {
     if (!next && mutation.isPending) return;
@@ -104,7 +100,7 @@ function AddMemberDialog({
     try {
       await mutation.mutateAsync(selected.userId);
       idempotency.settled();
-      await queryClient.invalidateQueries({ queryKey: projectScope(tenantId, projectId) });
+      await invalidateProjectScope(queryClient, tenantId, projectId);
       changeOpen(false);
     } catch (cause) {
       if (!(cause instanceof ApiError)) {
@@ -130,7 +126,7 @@ function AddMemberDialog({
           <Input
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索姓名、用户名或邮箱"
+            placeholder="搜索姓名"
             aria-label="搜索候选成员"
           />
           {query.isPending || memberships.isPending ? (
@@ -138,7 +134,7 @@ function AddMemberDialog({
           ) : query.isError || memberships.isError ? (
             <p className="py-4 text-center text-sm text-muted-foreground">
               {query.error instanceof ApiError && query.error.status === 403
-                ? '当前账号无组织成员目录查看权限；请由组织管理员添加项目成员。'
+                ? '当前账号无项目成员管理权限。'
                 : '候选成员加载失败，请重试。'}
             </p>
           ) : candidates.length ? (
@@ -230,7 +226,7 @@ function RemoveMemberDialog({
     try {
       await mutation.mutateAsync({ userId: target.userId, confirmUnassign: nextConfirm });
       idempotency.settled();
-      await queryClient.invalidateQueries({ queryKey: projectScope(tenantId, projectId) });
+      await invalidateProjectScope(queryClient, tenantId, projectId);
       changeOpen(false);
     } catch (cause) {
       if (!(cause instanceof ApiError)) {
@@ -324,7 +320,7 @@ function TransferLeaderDialog({
     try {
       await mutation.mutateAsync({ userId: target.userId });
       idempotency.settled();
-      await queryClient.invalidateQueries({ queryKey: projectScope(tenantId, projectId) });
+      await invalidateProjectScope(queryClient, tenantId, projectId);
       changeOpen(false);
     } catch (cause) {
       if (!(cause instanceof ApiError)) {

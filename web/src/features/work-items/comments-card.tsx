@@ -50,16 +50,7 @@ export function DocumentCommentsCard({
 }) {
   const session = useSession();
   const project = useQuery(projectQuery(tenantId, projectId));
-  const canModerate =
-    Boolean(project.data) &&
-    (project.data?.leader.id === session.user?.id ||
-      session.tenants.some(
-        (tenant) =>
-          tenant.id === tenantId &&
-          tenant.status === 'active' &&
-          tenant.membershipStatus === 'active' &&
-          ['owner', 'admin'].includes(tenant.role),
-      ));
+  const canModerate = project.isSuccess && project.data.canManage === true;
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; version: number } | null>(null);
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');

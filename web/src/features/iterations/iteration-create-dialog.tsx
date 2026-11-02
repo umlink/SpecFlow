@@ -1,3 +1,4 @@
+import { useProjectAccess } from '@/features/projects';
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -34,6 +35,7 @@ export function CreateIterationDialog({
   projectId: string;
   onCreated: (iteration: IterationDetail) => void;
 }) {
+  const { canWrite, canManage } = useProjectAccess(tenantId, projectId);
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const idempotency = useRef<string | null>(null);
@@ -57,7 +59,7 @@ export function CreateIterationDialog({
     }
   }
   async function submit(values: IterationFormValues): Promise<void> {
-    if (mutation.isPending) return;
+    if (mutation.isPending || !canWrite || !canManage) return;
     form.clearErrors('root');
     try {
       const iteration = await mutation.mutateAsync(values);
@@ -76,6 +78,7 @@ export function CreateIterationDialog({
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger
+        disabled={!canWrite || !canManage}
         render={
           <Button type="button">
             <Plus data-icon="inline-start" />
@@ -147,7 +150,10 @@ export function CreateIterationDialog({
             >
               取消
             </Button>
-            <Button type="submit" disabled={mutation.isPending || isSubmitting}>
+            <Button
+              type="submit"
+              disabled={mutation.isPending || isSubmitting || !canWrite || !canManage}
+            >
               {mutation.isPending && <Spinner data-icon="inline-start" />}
               创建迭代
             </Button>

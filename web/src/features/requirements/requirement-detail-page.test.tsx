@@ -29,6 +29,11 @@ vi.mock('@/features/projects', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects')>();
   return {
     ...actual,
+    useProjectAccess: () => ({
+      canManage: true,
+      canWrite: true,
+      userId: '00000000-0000-4000-8000-000000000003',
+    }),
     projectQuery: () => ({
       queryKey: ['project', tenantA, projectA],
       queryFn: () => Promise.resolve(projectShape()),

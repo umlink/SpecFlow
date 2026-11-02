@@ -61,9 +61,13 @@ export const iterationDetailQuery = (tenantId: string, projectId: string, iterat
     retry: retryReadFailure,
   });
 export const iterationClosesQuery = (tenantId: string, projectId: string, iterationId: string) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: iterationKeys.closes(tenantId, projectId, iterationId),
-    queryFn: ({ signal }) => listIterationCloses(tenantId, projectId, iterationId, signal),
+    queryFn: ({ signal, pageParam }) =>
+      listIterationCloses(tenantId, projectId, iterationId, signal, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (page) =>
+      page.offset + page.items.length < page.total ? page.offset + page.items.length : undefined,
     staleTime: 30000,
     retry: retryReadFailure,
   });
@@ -113,6 +117,22 @@ export function invalidateIterationScope(
   iterationId: string,
 ): Promise<void> {
   return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'tasks'],
+    }),
+    queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId, 'task'] }),
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'requirements'],
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'requirement'],
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'requirement-task-summary'],
+    }),
+    queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'time'] }),
+    queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'workbench'] }),
+    queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'my-tasks'] }),
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'iteration', iterationId],
     }),

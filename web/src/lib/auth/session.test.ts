@@ -275,3 +275,42 @@ describe('session coordination and authenticated request boundary', () => {
     expect(session.getSessionSnapshot().status).toBe('unavailable');
   });
 });
+
+it('installs the new password-change token before the next non-replayable write', async () => {
+  const session = await login();
+  const { changePassword } = await import('@/features/account/api');
+  const { apiClient, expectApi } = await import('@/lib/api/client');
+  handler = (request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/api/auth/change-password')
+      return json({ ...authResponse(), accessToken: 'new-password-token' });
+    if (path === '/api/fixture')
+      return request.headers.get('Authorization') === 'Bearer new-password-token'
+        ? json({ saved: true })
+        : json({ code: 1001, success: false, message: 'expired', requestId: 'r' }, 401);
+    return undefined;
+  };
+  await session.changePasswordSession((csrf) =>
+    changePassword(
+      {
+        currentPassword: 'old-password',
+        newPassword: 'new-password',
+        confirmPassword: 'new-password',
+      },
+      csrf,
+    ),
+  );
+  // Exercise the transport with a known generated PATCH route rather than bypassing its auth middleware.
+  handler = (request) =>
+    request.method === 'PATCH'
+      ? (expect(request.headers.get('Authorization')).toBe('Bearer new-password-token'),
+        json({ saved: true }))
+      : undefined;
+  const result = await apiClient.PATCH('/api/tenants/{tenantId}/projects/{projectId}', {
+    params: { path: { tenantId, projectId: otherId } },
+    body: { version: 0, name: 'updated' },
+  });
+  expect(expectApi(result, z.object({ saved: z.boolean() }))).toEqual({ saved: true });
+  expect(refreshes).toBe(0);
+  expect(JSON.stringify(TestChannel.instances[0]?.messages)).not.toContain('new-password-token');
+});

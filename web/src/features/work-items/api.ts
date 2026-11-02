@@ -136,3 +136,19 @@ export async function deleteAttachment(
   );
   expectNoContent(result);
 }
+
+/** Unlinking bumps the parent version and queues unreferenced files for cleanup. */
+export async function unlinkAttachmentReference(
+  tenantId: string,
+  projectId: string,
+  referenceId: string,
+  version: number,
+): Promise<void> {
+  const result = await apiClient.DELETE(
+    '/api/tenants/{tenantId}/projects/{projectId}/attachment-references/{id}',
+    {
+      params: { path: { tenantId, projectId, id: referenceId }, query: { version } },
+    },
+  );
+  expectNoContent(result);
+}

@@ -1,3 +1,4 @@
+import { useProjectAccess } from './use-project-access';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
@@ -76,28 +77,31 @@ function ProjectSwitcher({ tenantId, projectId }: { tenantId: string; projectId:
   );
 }
 function ProjectTabNav({ tenantId, projectId }: { tenantId: string; projectId: string }) {
+  const { canManage } = useProjectAccess(tenantId, projectId);
   const location = useLocation();
   const base = paths.project(tenantId, projectId);
   const rest = location.pathname.startsWith(base) ? location.pathname.slice(base.length) : '';
   const activeId = rest.replace(/^\//, '').split('/')[0] || 'overview';
   return (
     <nav aria-label="项目页签" className="flex gap-1 overflow-x-auto border-b">
-      {projectTabs.map((tab) => (
-        <Link
-          key={tab.id}
-          to={projectTabPath(tenantId, projectId, tab.path)}
-          aria-current={activeId === tab.id ? 'page' : undefined}
-          className={cn(
-            'relative shrink-0 px-3 py-2 text-sm whitespace-nowrap transition-colors',
-            'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent',
-            activeId === tab.id
-              ? 'font-medium text-foreground after:bg-primary'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {tab.label}
-        </Link>
-      ))}
+      {projectTabs
+        .filter((tab) => tab.id !== 'settings' || canManage)
+        .map((tab) => (
+          <Link
+            key={tab.id}
+            to={projectTabPath(tenantId, projectId, tab.path)}
+            aria-current={activeId === tab.id ? 'page' : undefined}
+            className={cn(
+              'relative shrink-0 px-3 py-2 text-sm whitespace-nowrap transition-colors',
+              'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent',
+              activeId === tab.id
+                ? 'font-medium text-foreground after:bg-primary'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {tab.label}
+          </Link>
+        ))}
     </nav>
   );
 }

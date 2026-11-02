@@ -1,3 +1,4 @@
+import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { useSearchParams } from 'react-router';
 import { detailReturnPath } from '@/lib/detail-navigation';
@@ -6,7 +7,7 @@ import { SubtaskPanel } from './subtask-panel';
 import { ItemLabels } from '@/features/labels';
 import { TaskTimeCard } from '@/features/timesheets';
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
 import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
@@ -229,12 +230,13 @@ function TaskDetailPageBody({
   const [params] = useSearchParams();
   const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
   const queryClient = useQueryClient();
+  const { canManage, userId } = useProjectAccess(tenantId, projectId);
   const actionLock = useRef(false);
   const [acting, setActing] = useState(false);
   const [conflict, setConflict] = useState(false);
   const navigate = useNavigate();
   const query = useQuery(taskDetailQuery(tenantId, projectId, taskId));
-  const history = useQuery(taskHistoryQuery(tenantId, projectId, taskId));
+  const history = useInfiniteQuery(taskHistoryQuery(tenantId, projectId, taskId));
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const project = useQuery(projectQuery(tenantId, projectId));
   // Kept above the early returns so hook order stays stable across renders.
@@ -507,7 +509,8 @@ function TaskDetailPageBody({
                 editing ||
                 commentDirty ||
                 scheduleDirty ||
-                task.hasCloseSnapshot
+                task.hasCloseSnapshot ||
+                (!canManage && task.createdBy.id !== userId)
               }
               title={
                 task.hasCloseSnapshot ? '已进入关闭快照的任务不能删除，请改用取消。' : undefined
@@ -628,6 +631,8 @@ function TaskDetailPageBody({
             documentType="task"
             documentId={taskId}
             entityLabel="任务"
+            version={task.version}
+            onChanged={() => invalidateTaskScope(queryClient, tenantId, projectId, taskId)}
             disabled={acting || archived}
             onAttach={(mountIds) =>
               attachTaskFiles(tenantId, projectId, taskId, mountIds, task.version)
@@ -857,7 +862,7 @@ function TaskDetailPageBody({
               <CardDescription>最近 20 条状态变化。</CardDescription>
             </CardHeader>
             <CardContent>
-              {history.isError ? (
+              {history.isError && !history.data ? (
                 <Alert variant="destructive">
                   <AlertTitle>任务时间线加载失败</AlertTitle>
                   <AlertDescription>
@@ -879,36 +884,54 @@ function TaskDetailPageBody({
                 >
                   正在加载…
                 </p>
-              ) : history.data?.items.length ? (
+              ) : history.data?.pages.some((page) => page.items.length) ? (
                 <ol className="flex list-none flex-col gap-3 p-0">
-                  {history.data.items.map((event) => (
-                    <li key={event.id} className="flex items-start gap-2 text-sm">
-                      <StatusIcon
-                        status={event.toStatus}
-                        className="mt-0.5 size-3.5 text-muted-foreground"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="text-muted-foreground">
-                          {event.fromStatus
-                            ? `${taskStatusLabels[event.fromStatus] ?? event.fromStatus} → `
-                            : '创建 → '}
-                          {taskStatusLabels[event.toStatus] ?? event.toStatus}
+                  {history.data.pages
+                    .flatMap((page) => page.items)
+                    .map((event) => (
+                      <li key={event.id} className="flex items-start gap-2 text-sm">
+                        <StatusIcon
+                          status={event.toStatus}
+                          className="mt-0.5 size-3.5 text-muted-foreground"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="text-muted-foreground">
+                            {event.fromStatus
+                              ? `${taskStatusLabels[event.fromStatus] ?? event.fromStatus} → `
+                              : '创建 → '}
+                            {taskStatusLabels[event.toStatus] ?? event.toStatus}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {event.actor.displayName} ·{' '}
+                            {new Intl.DateTimeFormat('zh-CN', {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            }).format(new Date(event.createdAt))}
+                          </span>
                         </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {event.actor.displayName} ·{' '}
-                          {new Intl.DateTimeFormat('zh-CN', {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          }).format(new Date(event.createdAt))}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
+                      </li>
+                    ))}
                 </ol>
               ) : (
                 <p className="text-sm text-muted-foreground">暂无状态变化记录。</p>
+              )}
+              {history.hasNextPage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={history.isFetchingNextPage}
+                  onClick={() => void history.fetchNextPage()}
+                >
+                  加载更多状态历史
+                </Button>
+              )}
+              {history.isFetchNextPageError && (
+                <p role="status" className="text-sm text-destructive">
+                  下一页加载失败，请重试。
+                </p>
               )}
             </CardContent>
           </Card>

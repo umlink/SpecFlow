@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 2827350db46870a85f7c1db7f7bbae53378b4f778714146ecfbe5ff8957e7048
+// Generated from web/openapi.json; SHA-256: 8a2511b3bac7b80930bf7ba713aee7d1d8172d03552c40137192d4e36a7d3c59
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -2143,6 +2143,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listProjectMemberCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/member-add-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listProjectMemberAddCandidates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -28609,6 +28625,7 @@ export interface operations {
                         code: 0;
                         data: {
                             items: {
+                                canManage?: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 key: string;
@@ -28779,6 +28796,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            canManage?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -28934,6 +28952,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            canManage?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -29099,6 +29118,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            canManage?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -29254,6 +29274,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            canManage?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -29417,6 +29438,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            canManage?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -29580,6 +29602,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            canManage?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -30188,6 +30211,164 @@ export interface operations {
             };
         };
     };
+    listProjectMemberAddCandidates: {
+        parameters: {
+            query?: {
+                q?: string;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                userId: string;
+                                displayName: string;
+                                role: string;
+                                status: string;
+                                joinedAt: string;
+                            }[];
+                            total: number;
+                            offset: number;
+                            limit: number;
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     transferProjectLeader: {
         parameters: {
             query?: never;
@@ -30219,6 +30400,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            canManage?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;

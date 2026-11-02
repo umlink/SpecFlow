@@ -21,7 +21,7 @@ export const searchResultsQuery = (
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) =>
       lastPage.pageInfo.hasMore ? (lastPage.pageInfo.nextCursor ?? undefined) : undefined,
-    enabled: q.trim().length > 0,
+    enabled: q.trim().length > 0 && q.trim().length <= 100,
     staleTime: 10000,
     retry: retryReadFailure,
   });
@@ -30,7 +30,7 @@ export const searchPreviewQuery = (tenantId: string, q: string, enabled: boolean
   queryOptions({
     queryKey: searchKeys.results(tenantId, q, undefined, 8),
     queryFn: ({ signal }) => searchWorkspace(tenantId, { q, limit: 8 }, signal),
-    enabled: enabled && q.trim().length > 0,
+    enabled: enabled && q.trim().length > 0 && q.trim().length <= 100,
     staleTime: 10000,
     retry: retryReadFailure,
   });

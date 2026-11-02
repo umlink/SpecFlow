@@ -1,3 +1,4 @@
+import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import { useEffect, useRef } from 'react';
@@ -131,6 +132,7 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
 function RequirementDetailPageBody() {
   const { tenantId = '', projectId = '', requirementId = '' } = useParams();
   const queryClient = useQueryClient();
+  const { canManage, userId } = useProjectAccess(tenantId, projectId);
   const navigate = useNavigate();
   const actionLock = useRef(false);
   const query = useQuery(requirementDetailQuery(tenantId, projectId, requirementId));
@@ -553,7 +555,11 @@ function RequirementDetailPageBody() {
                   )}
                   <DropdownMenuItem
                     variant="destructive"
-                    disabled={dirty || requirement.hasCloseSnapshot}
+                    disabled={
+                      dirty ||
+                      requirement.hasCloseSnapshot ||
+                      (!canManage && requirement.createdBy.id !== userId)
+                    }
                     onClick={() => setDeleteOpen(true)}
                   >
                     删除需求
@@ -769,6 +775,11 @@ function RequirementDetailPageBody() {
               documentType="requirement"
               documentId={requirementId}
               entityLabel="需求"
+              version={requirement.version}
+              onChanged={() =>
+                invalidateRequirementScope(queryClient, tenantId, projectId, requirementId)
+              }
+              disabled={archived || acting || saving}
               onAttach={(mountIds) =>
                 attachRequirementFiles(
                   tenantId,

@@ -22,6 +22,11 @@ vi.mock('@/features/projects', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects')>();
   return {
     ...actual,
+    useProjectAccess: () => ({
+      canManage: true,
+      canWrite: true,
+      userId: '00000000-0000-4000-8000-000000000003',
+    }),
     projectQuery: () => ({
       queryKey: ['project', tenantA, projectA],
       queryFn: () => Promise.resolve(projectShape()),
@@ -165,7 +170,7 @@ describe('iteration detail page', () => {
         currentExecution: {
           startedAt: '2026-10-02T00:00:00Z',
           endedAt: '2026-10-29T03:00:00Z',
-          closeSeq: 0,
+          closeSeq: 1,
         },
       }),
     );
@@ -188,7 +193,7 @@ describe('iteration detail page', () => {
         currentExecution: {
           startedAt: '2026-10-02T00:00:00Z',
           endedAt: '2026-10-29T03:00:00Z',
-          closeSeq: 0,
+          closeSeq: 1,
         },
       }),
     );
@@ -200,7 +205,7 @@ describe('iteration detail page', () => {
     });
     vi.mocked(api.getIterationClose).mockResolvedValue({
       id: '00000000-0000-4000-8000-000000000080',
-      closeSeq: 0,
+      closeSeq: 1,
       executionStartedAt: '2026-10-02T00:00:00Z',
       executionEndedAt: '2026-10-29T03:00:00Z',
       completedCount: 2,
@@ -265,6 +270,13 @@ describe('iteration detail page', () => {
     await screen.findByText('迭代一');
     fireEvent.click(screen.getByRole('button', { name: /第 1 次关闭/ }));
     await screen.findByText('关闭快照（第 1 次）');
+    expect(api.getIterationClose).toHaveBeenCalledWith(
+      tenantA,
+      projectA,
+      iterationA,
+      1,
+      expect.any(AbortSignal),
+    );
     expect(screen.getByText('实现登录表单校验')).toBeInTheDocument();
     expect(screen.getByText('统一登录体验')).toBeInTheDocument();
     expect(screen.getByText(/后续移出、重开或补记工时均不回写。/)).toBeInTheDocument();
@@ -280,4 +292,32 @@ it('locks a pending start command so repeated clicks cannot dispatch twice', asy
   fireEvent.click(start);
   expect(api.startIteration).toHaveBeenCalledTimes(1);
   expect(start).toBeDisabled();
+});
+
+it('loads the next close-history page using its offset', async () => {
+  vi.mocked(api.listIterationCloses)
+    .mockReset()
+    .mockResolvedValueOnce({
+      items: [closeRecordFixture({ closeSeq: 1 })],
+      total: 2,
+      offset: 0,
+      limit: 1,
+    })
+    .mockResolvedValue({
+      items: [closeRecordFixture({ id: '00000000-0000-4000-8000-000000000088', closeSeq: 2 })],
+      total: 2,
+      offset: 1,
+      limit: 1,
+    });
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: '加载更多关闭记录' }));
+  expect(await screen.findByRole('button', { name: /第 2 次关闭/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /第 1 次关闭/ })).toBeInTheDocument();
+  expect(api.listIterationCloses).toHaveBeenLastCalledWith(
+    tenantA,
+    projectA,
+    iterationA,
+    expect.any(AbortSignal),
+    1,
+  );
 });

@@ -72,7 +72,7 @@ export const apiClient = createClient<paths>({
     const timer = setTimeout(
       () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
       request.method === 'POST' &&
-        /\/(analysis-conversations\/[^/]+\/messages|breakdown-requests|confirm-breakdown)$/.test(
+        /\/(analysis-conversations\/[^/]+\/messages|breakdown-requests|confirm-breakdown|connection-tests)$/.test(
           new URL(request.url).pathname,
         )
         ? 140000

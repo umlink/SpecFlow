@@ -30,6 +30,11 @@ vi.mock('@/features/projects', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects')>();
   return {
     ...actual,
+    useProjectAccess: () => ({
+      canManage: true,
+      canWrite: true,
+      userId: '00000000-0000-4000-8000-000000000003',
+    }),
     projectQuery: () => ({
       queryKey: ['project', tenantA, projectA],
       queryFn: () => Promise.resolve(projectShape()),
@@ -293,4 +298,38 @@ it('retains a blocked reason inside the dialog when the command conflicts', asyn
   await user.click(screen.getByRole('button', { name: '确认转入阻塞' }));
   await waitFor(() => expect(screen.getByLabelText('阻塞原因')).toHaveValue('保留这条阻塞原因'));
   expect(screen.getByRole('dialog', { name: '转入阻塞' })).toBeInTheDocument();
+});
+
+it('loads older status events without losing the first history page', async () => {
+  const first = {
+    id: 'first',
+    fromStatus: null,
+    toStatus: 'todo',
+    actor: { id: memberA, displayName: '首屏操作者' },
+    createdAt: '2026-10-01T00:00:00Z',
+  };
+  const second = { ...first, id: 'second', actor: { id: memberA, displayName: '历史操作者' } };
+  vi.mocked(api.listTaskHistory)
+    .mockReset()
+    .mockResolvedValueOnce({
+      items: [first],
+      total: 2,
+      pageInfo: { hasMore: true, nextCursor: 'older' },
+    })
+    .mockResolvedValue({
+      items: [second],
+      total: 2,
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: '加载更多状态历史' }));
+  expect(await screen.findByText(/历史操作者/)).toBeInTheDocument();
+  expect(screen.getByText(/首屏操作者/)).toBeInTheDocument();
+  expect(api.listTaskHistory).toHaveBeenLastCalledWith(
+    tenantA,
+    projectA,
+    taskA,
+    expect.any(AbortSignal),
+    'older',
+  );
 });

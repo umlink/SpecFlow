@@ -9,3 +9,5 @@ export { taskStatusLabels, requirementStatusLabels, priorityLabels } from './for
 export type { ProjectMember, ProjectMemberList } from './schemas';
 export type { ProjectDashboard } from './schemas';
 export { OverviewDashboard, OverviewLoading } from './project-overview-dashboard';
+
+export { useProjectAccess } from './use-project-access';

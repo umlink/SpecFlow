@@ -131,6 +131,20 @@ export class ProjectsController {
   ) {
     return this.projects.members(actor, tid, pid, query, true);
   }
+  @Get(':projectId/member-add-candidates')
+  @ApiEndpoint({
+    operationId: 'listProjectMemberAddCandidates',
+    status: 200,
+    response: memberListSchema,
+  })
+  addCandidates(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
+    @Query({ schema: candidatesSchema }) query: z.infer<typeof candidatesSchema>,
+  ) {
+    return this.projects.addCandidates(actor, tenantId, projectId, query);
+  }
   @Post(':projectId/members')
   @ApiIdempotencyHeader()
   @ApiEndpoint({ operationId: 'addProjectMember', status: 200, response: memberResponseSchema })

@@ -67,6 +67,7 @@ export function SearchPage() {
           }}
         >
           <Input
+            maxLength={100}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="输入关键词"
@@ -107,7 +108,12 @@ export function SearchPage() {
           </span>
         )}
       </div>
-      {!q ? (
+      {q.trim().length > 100 ? (
+        <Alert variant="destructive">
+          <AlertTitle>搜索关键词过长</AlertTitle>
+          <AlertDescription>请输入不超过 100 个字符的关键词。</AlertDescription>
+        </Alert>
+      ) : !q ? (
         <p className="py-10 text-center text-sm text-muted-foreground">输入关键词开始搜索。</p>
       ) : query.isPending ? (
         <div role="status" aria-label="正在搜索" className="flex flex-col gap-2">

@@ -1,5 +1,5 @@
 import { ProjectLabelsPanel } from '@/features/labels';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -25,7 +25,12 @@ import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { archiveProject, restoreProject, updateProject } from './api';
-import { invalidateProjectScope, projectManagementQuery, projectScope } from './queries';
+import {
+  invalidateProjectScope,
+  projectKeys,
+  projectManagementQuery,
+  projectScope,
+} from './queries';
 import { projectSettingsFormSchema } from './schemas';
 import type { Project, ProjectSettingsFormValues } from './schemas';
 import { ProjectEmpty, ProjectError } from './project-feedback';
@@ -61,6 +66,17 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
     },
   });
   const { errors, isSubmitting, isDirty } = form.formState;
+  useEffect(() => {
+    // A just-saved response can be newer than the props during background refresh.
+    if (isDirty || project.version <= version.current) return;
+    version.current = project.version;
+    form.reset({
+      name: project.name,
+      description: project.description ?? '',
+      startDate: project.startDate ?? '',
+      endDate: project.endDate ?? '',
+    });
+  }, [project, isDirty, form]);
   const mutation = useMutation({
     mutationFn: (values: ProjectSettingsFormValues) =>
       updateProject(tenantId, project.id, values, version.current),
@@ -71,6 +87,9 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
     try {
       const updated = await mutation.mutateAsync(values);
       version.current = updated.version;
+      queryClient.setQueryData<Project>(projectKeys.management(tenantId, project.id), (current) =>
+        current && current.version > updated.version ? current : { ...current, ...updated },
+      );
       form.reset({
         name: updated.name,
         description: updated.description ?? '',
@@ -322,7 +341,9 @@ export function ProjectSettingsPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const query = useQuery(projectManagementQuery(tenantId, projectId));
   if (query.isPending) return <SettingsLoading />;
-  if (query.isError) {
+  const lostAccess =
+    query.error instanceof ApiError && [401, 403, 404].includes(query.error.status ?? 0);
+  if (query.isError && (!query.data || lostAccess)) {
     const denied = query.error instanceof ApiError && query.error.status === 403;
     if (denied)
       return (
@@ -348,6 +369,7 @@ export function ProjectSettingsPage() {
     );
   }
   const project = query.data;
+  if (!project) return <SettingsLoading />;
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <div className="max-w-3xl">
@@ -356,6 +378,23 @@ export function ProjectSettingsPage() {
           仅项目负责人与组织管理员可访问；全部变更写入审计日志。
         </p>
       </div>
+      {query.isError && (
+        <Alert variant="destructive">
+          <AlertTitle>项目信息刷新失败</AlertTitle>
+          <AlertDescription>
+            <p>上次确认的内容与当前输入已保留，请重试刷新。</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              重试刷新
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="flex max-w-3xl flex-col gap-6">
         <BasicInfoCard tenantId={tenantId} project={project} />
         <ProjectMembersCard

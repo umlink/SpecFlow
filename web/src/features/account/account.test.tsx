@@ -9,6 +9,9 @@ import { PasswordResetPage } from './password-reset-page';
 vi.mock('./api');
 vi.mock('@/lib/auth/session', () => ({
   csrfToken: vi.fn().mockResolvedValue('csrf-token'),
+  changePasswordSession: vi.fn((operation: (token: string) => Promise<unknown>) =>
+    operation('csrf-token'),
+  ),
   logoutSession: vi.fn().mockResolvedValue(undefined),
 }));
 function LocationProbe() {
@@ -22,7 +25,7 @@ function harness(ui: React.ReactNode) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 beforeEach(() => {
-  vi.mocked(api.changePassword).mockReset().mockResolvedValue(undefined);
+  vi.mocked(api.changePassword).mockReset();
   vi.mocked(api.completePasswordReset).mockReset().mockResolvedValue(undefined);
 });
 

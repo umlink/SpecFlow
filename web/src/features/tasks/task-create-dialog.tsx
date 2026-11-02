@@ -1,3 +1,4 @@
+import { useProjectAccess } from '@/features/projects';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useEffect, useRef, useState } from 'react';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
@@ -61,6 +62,7 @@ export function CreateTaskDialog({
   autoOpen?: boolean;
   onClosed?: () => void;
 }) {
+  const { canWrite } = useProjectAccess(tenantId, projectId);
   const [open, setOpen] = useState(autoOpen);
   const live = useRef(true);
   useEffect(() => {
@@ -111,7 +113,7 @@ export function CreateTaskDialog({
     }
   }
   async function submit(values: TaskFormValues): Promise<void> {
-    if (mutation.isPending) return;
+    if (mutation.isPending || !canWrite) return;
     form.clearErrors('root');
     try {
       const task = await mutation.mutateAsync(values);
@@ -137,6 +139,7 @@ export function CreateTaskDialog({
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger
+        disabled={!canWrite}
         render={
           <Button type="button">
             <Plus data-icon="inline-start" />
@@ -355,6 +358,7 @@ export function CreateTaskDialog({
               type="submit"
               disabled={
                 mutation.isPending ||
+                !canWrite ||
                 isSubmitting ||
                 linkedRequirement?.status === 'cancelled' ||
                 (linkedRequirement?.status === 'done' && !confirmCompleted)

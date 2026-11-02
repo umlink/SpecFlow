@@ -1,3 +1,4 @@
+import { useProjectAccess } from '@/features/projects';
 import { useRef, useState } from 'react';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { PriorityBadge } from '@/components/business/priority-badge';
@@ -46,6 +47,7 @@ export function CreateRequirementDialog({
   projectId: string;
   onCreated: (requirement: RequirementDetail) => void;
 }) {
+  const { canWrite } = useProjectAccess(tenantId, projectId);
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const idempotency = useRef<string | null>(null);
@@ -83,7 +85,7 @@ export function CreateRequirementDialog({
     }
   }
   async function submit(values: RequirementFormValues): Promise<void> {
-    if (mutation.isPending) return;
+    if (mutation.isPending || !canWrite) return;
     form.clearErrors('root');
     try {
       const requirement = await mutation.mutateAsync(values);
@@ -102,6 +104,7 @@ export function CreateRequirementDialog({
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger
+        disabled={!canWrite}
         render={
           <Button type="button">
             <Plus data-icon="inline-start" />
@@ -128,7 +131,7 @@ export function CreateRequirementDialog({
               <FieldLabel htmlFor="requirement-title">标题</FieldLabel>
               <Textarea
                 id="requirement-title"
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || !canWrite}
                 rows={2}
                 placeholder="一句话描述要交付什么"
                 aria-invalid={Boolean(errors.title)}
@@ -141,7 +144,7 @@ export function CreateRequirementDialog({
                 <FieldLabel htmlFor="requirement-priority">优先级</FieldLabel>
                 <Select
                   value={priority}
-                  disabled={mutation.isPending}
+                  disabled={mutation.isPending || !canWrite}
                   onValueChange={(value) => {
                     if (value) form.setValue('priority', value);
                   }}
@@ -164,7 +167,7 @@ export function CreateRequirementDialog({
                 <FieldLabel htmlFor="requirement-assignee">负责人</FieldLabel>
                 <Select
                   value={assigneeId || 'none'}
-                  disabled={mutation.isPending}
+                  disabled={mutation.isPending || !canWrite}
                   onValueChange={(value) =>
                     form.setValue('assigneeId', value === 'none' ? '' : (value ?? ''))
                   }
@@ -191,7 +194,7 @@ export function CreateRequirementDialog({
                 <FieldLabel htmlFor="requirement-iteration">所属迭代</FieldLabel>
                 <Select
                   value={iterationId || 'none'}
-                  disabled={mutation.isPending}
+                  disabled={mutation.isPending || !canWrite}
                   onValueChange={(value) =>
                     form.setValue('iterationId', value === 'none' ? '' : (value ?? ''))
                   }
@@ -221,7 +224,7 @@ export function CreateRequirementDialog({
               <FieldLabel>描述（Markdown）</FieldLabel>
               <MarkdownEditor
                 value={descriptionMd ?? ''}
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || !canWrite}
                 onChange={(next) => form.setValue('descriptionMd', next, { shouldValidate: true })}
                 ariaLabel="需求描述"
                 placeholder="支持 Markdown，可插入表格、图片、公式与图表"
@@ -233,7 +236,7 @@ export function CreateRequirementDialog({
               <FieldLabel>验收标准（Markdown，可选）</FieldLabel>
               <MarkdownEditor
                 value={acceptanceCriteriaMd ?? ''}
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || !canWrite}
                 onChange={(next) =>
                   form.setValue('acceptanceCriteriaMd', next, { shouldValidate: true })
                 }
@@ -260,7 +263,7 @@ export function CreateRequirementDialog({
             >
               取消
             </Button>
-            <Button type="submit" disabled={mutation.isPending || isSubmitting}>
+            <Button type="submit" disabled={mutation.isPending || isSubmitting || !canWrite}>
               {mutation.isPending && <Spinner data-icon="inline-start" />}
               创建需求
             </Button>

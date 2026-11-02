@@ -268,11 +268,15 @@ export function listTaskHistory(
   projectId: string,
   taskId: string,
   signal: AbortSignal,
+  cursor?: string,
 ) {
   return readApi(
     () =>
       apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}/history', {
-        params: { path: { tenantId, projectId, id: taskId }, query: { limit: 20 } },
+        params: {
+          path: { tenantId, projectId, id: taskId },
+          query: { limit: 20, ...(cursor ? { cursor } : {}) },
+        },
         signal,
       }),
     taskHistorySchema,

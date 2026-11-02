@@ -1,8 +1,9 @@
+import { authEntryPath, authNext } from '../auth-entry-path';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useLocation } from 'react-router';
 import { AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -12,15 +13,15 @@ import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { csrfToken, loginSession, useSession } from '@/lib/auth/session';
-import { paths, safeInternalPath } from '@/lib/paths';
+import { paths } from '@/lib/paths';
 import { registerAccount, registerInputSchema } from '../invitation-api';
 import type { RegisterInput } from '../invitation-api';
 
 export function RegisterPage() {
   const session = useSession();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const next = safeInternalPath(params.get('next'));
+  const location = useLocation();
+  const next = authNext(location.search, location.hash);
   const [message, setMessage] = useState<string | null>(null);
   const form = useForm<RegisterInput>({
     resolver: zodResolver(registerInputSchema),
@@ -122,10 +123,7 @@ export function RegisterPage() {
         </form>
         <p className="text-sm text-muted-foreground">
           已有账号？
-          <Link
-            to={next ? `${paths.login}?next=${encodeURIComponent(next)}` : paths.login}
-            className="ml-1 underline underline-offset-4"
-          >
+          <Link to={authEntryPath('login', next)} className="ml-1 underline underline-offset-4">
             去登录
           </Link>
         </p>

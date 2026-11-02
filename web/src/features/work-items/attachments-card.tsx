@@ -10,12 +10,13 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogFooter,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
-import { deleteAttachment, fetchAttachmentContent, uploadAttachment } from './api';
+import { unlinkAttachmentReference, fetchAttachmentContent, uploadAttachment } from './api';
 import { fetchAttachmentObjectUrl } from './attachment-media';
 import { AttachmentThumb } from '@/components/business/attachment-image';
 import { documentAttachmentsQuery, documentKeys } from './queries';
@@ -37,6 +38,8 @@ export function DocumentAttachmentsCard({
   documentType,
   documentId,
   entityLabel,
+  version,
+  onChanged,
   disabled,
   onAttach,
 }: {
@@ -45,11 +48,20 @@ export function DocumentAttachmentsCard({
   documentType: AttachmentDocumentType;
   documentId: string;
   entityLabel: string;
+  version: number;
+  onChanged: () => Promise<unknown>;
   disabled?: boolean;
   onAttach: (mountIds: string[]) => Promise<unknown>;
 }) {
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
+  const actionLock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<{
+    referenceId: string;
+    originalName: string;
+    version: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; name: string; mime: string } | null>(null);
@@ -65,11 +77,14 @@ export function DocumentAttachmentsCard({
       ),
   });
   const remove = useMutation({
-    mutationFn: (id: string) => deleteAttachment(tenantId, projectId, id),
+    mutationFn: (target: { referenceId: string; version: number }) =>
+      unlinkAttachmentReference(tenantId, projectId, target.referenceId, target.version),
   });
   async function onPick(files: FileList | null): Promise<void> {
     const file = files?.[0];
-    if (!file) return;
+    if (!file || disabled || actionLock.current) return;
+    actionLock.current = true;
+    setBusy(true);
     setError(null);
     try {
       const attachment = await upload.mutateAsync(file);
@@ -78,6 +93,7 @@ export function DocumentAttachmentsCard({
         .filter((item) => item.referenceType === 'mount')
         .map((item) => item.id);
       await onAttach([...existing, attachment.id]);
+      await onChanged();
       await queryClient.invalidateQueries({
         queryKey: documentKeys.attachments(tenantId, projectId, documentType, documentId),
       });
@@ -94,6 +110,8 @@ export function DocumentAttachmentsCard({
           : '上传未完成，请重试。';
       setError(message);
     } finally {
+      actionLock.current = false;
+      setBusy(false);
       if (fileInput.current) fileInput.current.value = '';
     }
   }
@@ -145,21 +163,25 @@ export function DocumentAttachmentsCard({
       setPreviewBusy(false);
     }
   }
-  async function onDelete(id: string): Promise<void> {
+  async function onRemove(): Promise<void> {
+    if (!removeTarget || disabled || actionLock.current) return;
+    actionLock.current = true;
+    setBusy(true);
     setError(null);
     try {
-      await remove.mutateAsync(id);
-      await queryClient.invalidateQueries({
-        queryKey: documentKeys.attachments(tenantId, projectId, documentType, documentId),
-      });
+      await remove.mutateAsync(removeTarget);
+      setRemoveTarget(null);
+      await Promise.all([
+        onChanged(),
+        queryClient.invalidateQueries({
+          queryKey: documentKeys.attachments(tenantId, projectId, documentType, documentId),
+        }),
+      ]);
     } catch (cause) {
-      setError(
-        cause instanceof ApiError && cause.code === serverErrorCodes.ATTACHMENT_IN_USE
-          ? '附件已被内容引用；请在编辑中先移除引用后再删除。'
-          : cause instanceof ApiError
-            ? cause.message
-            : '删除附件未完成，请重试。',
-      );
+      setError(cause instanceof ApiError ? cause.message : '移除附件未完成，请重试。');
+    } finally {
+      actionLock.current = false;
+      setBusy(false);
     }
   }
   const items = query.data?.items ?? [];
@@ -178,7 +200,7 @@ export function DocumentAttachmentsCard({
             type="button"
             variant="outline"
             size="sm"
-            disabled={disabled || upload.isPending}
+            disabled={disabled || busy}
             onClick={() => fileInput.current?.click()}
           >
             {upload.isPending ? (
@@ -198,7 +220,7 @@ export function DocumentAttachmentsCard({
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {error && (
+        {error && !removeTarget && (
           <Alert variant="destructive">
             <AlertTitle>操作未完成</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
@@ -266,18 +288,25 @@ export function DocumentAttachmentsCard({
                     <Download />
                     下载
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                    aria-label={`删除 ${item.originalName}`}
-                    disabled={remove.isPending}
-                    onClick={() => void onDelete(item.id)}
-                  >
-                    <Trash2 />
-                    删除
-                  </Button>
+                  {item.referenceType === 'mount' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      aria-label={`移除 ${item.originalName} 的挂载`}
+                      disabled={disabled || busy}
+                      onClick={() => {
+                        setError(null);
+                        setRemoveTarget({ ...item, version });
+                      }}
+                    >
+                      <Trash2 />
+                      移除挂载
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">编辑正文可移除内嵌引用</span>
+                  )}
                 </span>
               </li>
             ))}
@@ -286,6 +315,43 @@ export function DocumentAttachmentsCard({
           <p className="py-2 text-sm text-muted-foreground">还没有附件。</p>
         )}
       </CardContent>
+      <Dialog
+        open={removeTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !remove.isPending) setRemoveTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>移除附件挂载</DialogTitle>
+            <DialogDescription>
+              从本{entityLabel}移除 {removeTarget?.originalName}
+              ？其他正文引用仍会保留；没有引用的文件将自动清理。
+            </DialogDescription>
+          </DialogHeader>
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={remove.isPending}
+              onClick={() => setRemoveTarget(null)}
+            >
+              返回
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={disabled || remove.isPending}
+              onClick={() => void onRemove()}
+            >
+              确认移除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={preview !== null}
         onOpenChange={(open) => {

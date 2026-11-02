@@ -1,3 +1,4 @@
+import { authEntryPath } from '../auth-entry-path';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -41,9 +42,11 @@ export function InvitationAcceptPage() {
   const session = useSession();
   const navigate = useNavigate();
   const [message, setMessage] = useState<string | null>(null);
+  const inspection = useMemo(() => ({ token, key: crypto.randomUUID() }), [token]);
   const query = useQuery({
-    queryKey: ['invitation', 'inspect', token] as const,
-    queryFn: ({ signal }) => inspectInvitation(token ?? '', signal),
+    queryKey: ['invitation', 'inspect', inspection.key] as const,
+    gcTime: 0,
+    queryFn: ({ signal }) => inspectInvitation(inspection.token ?? '', signal),
     enabled: Boolean(token),
     retry: false,
   });
@@ -62,7 +65,7 @@ export function InvitationAcceptPage() {
     },
   });
   const next = token
-    ? `${paths.invitationAccept}?token=${encodeURIComponent(token)}`
+    ? `${paths.invitationAccept}#token=${encodeURIComponent(token)}`
     : paths.invitationAccept;
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background p-6">
@@ -79,7 +82,7 @@ export function InvitationAcceptPage() {
             <AlertTitle>邀请链接不完整</AlertTitle>
             <AlertDescription>缺少令牌，请向邀请人索取完整链接后重试。</AlertDescription>
           </Alert>
-        ) : query.isPending ? (
+        ) : query.isPending || session.status === 'initializing' ? (
           <div role="status" aria-label="正在校验邀请" className="flex flex-col gap-2">
             <Skeleton className="h-24 w-full rounded-xl" />
             <span className="sr-only">正在校验邀请</span>
@@ -139,14 +142,11 @@ export function InvitationAcceptPage() {
                   请使用被邀请的邮箱登录或注册后回来领取；已登录其他账号会因邮箱不一致被拒绝。
                 </p>
                 <div className="flex gap-2">
-                  <Link
-                    to={`${paths.login}?next=${encodeURIComponent(next)}`}
-                    className={buttonVariants()}
-                  >
+                  <Link to={authEntryPath('login', next)} className={buttonVariants()}>
                     登录后加入
                   </Link>
                   <Link
-                    to={`${paths.register}?next=${encodeURIComponent(next)}`}
+                    to={authEntryPath('register', next)}
                     className={buttonVariants({ variant: 'outline' })}
                   >
                     注册新账号

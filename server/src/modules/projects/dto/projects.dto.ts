@@ -45,6 +45,7 @@ export const candidatesSchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export const projectResponseSchema = z.strictObject({
+  canManage: z.boolean().optional(),
   id: z.uuid(),
   key: z.string(),
   name: z.string(),

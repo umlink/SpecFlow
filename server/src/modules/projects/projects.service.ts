@@ -201,14 +201,19 @@ export class ProjectsService {
   }
 
   async get(actor: Actor, tenantId: string, projectId: string, management = false) {
-    await this.access.project(actor, tenantId, projectId, {
+    const scope = await this.access.project(actor, tenantId, projectId, {
       manage: management,
       requireContent: !management,
     });
-    return this.response(
-      this.db,
-      await this.db.projects.findUniqueOrThrow({ where: { id: projectId, tenantId } }),
-    );
+    return {
+      ...(await this.response(
+        this.db,
+        await this.db.projects.findUniqueOrThrow({ where: { id: projectId, tenantId } }),
+      )),
+      canManage:
+        ['owner', 'admin'].includes(scope.member.role) ||
+        (scope.project.leaderId === actor.userId && scope.projectMember?.role === 'leader'),
+    };
   }
 
   async patch(actor: Actor, tenantId: string, projectId: string, input: ProjectPatch) {
@@ -389,6 +394,54 @@ export class ProjectsService {
       offset: input.offset,
       limit: input.limit,
     };
+  }
+
+  async addCandidates(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    input: { offset: number; limit: number; q?: string },
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, {
+        tx,
+        manage: true,
+        requireContent: false,
+      });
+      const where = {
+        tenantId,
+        status: 'active',
+        userIdRelation: {
+          status: 'active',
+          ...(input.q ? { displayName: { contains: input.q } } : {}),
+        },
+      };
+      const [rows, total] = await Promise.all([
+        tx.tenantMembers.findMany({
+          where,
+          skip: input.offset,
+          take: input.limit,
+          orderBy: { id: 'asc' },
+          include: { userIdRelation: { select: { displayName: true } } },
+        }),
+        tx.tenantMembers.count({ where }),
+      ]);
+      return {
+        items: rows.map((row) =>
+          memberResponseSchema.parse({
+            id: row.id,
+            userId: row.userId,
+            displayName: row.userIdRelation.displayName,
+            role: 'member',
+            status: row.status,
+            joinedAt: row.joinedAt?.toISOString() ?? '',
+          }),
+        ),
+        total,
+        offset: input.offset,
+        limit: input.limit,
+      };
+    });
   }
 
   private async targetAccount(tx: Prisma.TransactionClient, actor: Actor, userId: string) {

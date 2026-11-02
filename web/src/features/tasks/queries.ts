@@ -37,9 +37,13 @@ export const taskDetailQuery = (tenantId: string, projectId: string, taskId: str
     retry: retryReadFailure,
   });
 export const taskHistoryQuery = (tenantId: string, projectId: string, taskId: string) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: taskKeys.history(tenantId, projectId, taskId),
-    queryFn: ({ signal }) => listTaskHistory(tenantId, projectId, taskId, signal),
+    queryFn: ({ signal, pageParam }) =>
+      listTaskHistory(tenantId, projectId, taskId, signal, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) =>
+      page.pageInfo.hasMore ? (page.pageInfo.nextCursor ?? undefined) : undefined,
     staleTime: 15000,
     retry: retryReadFailure,
   });
@@ -51,6 +55,13 @@ export function invalidateTaskScope(
   taskId: string,
 ): Promise<void> {
   return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'iterations'],
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'iteration'],
+    }),
+    queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'time'] }),
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'requirement-task-summary'],
     }),

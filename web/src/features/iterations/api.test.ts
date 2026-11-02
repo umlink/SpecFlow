@@ -154,3 +154,39 @@ describe('iterations api', () => {
     expect(burndown.points).toHaveLength(4);
   });
 });
+
+it('accepts summary-less responses from every iteration write endpoint', async () => {
+  const mod = await import('@/lib/api/client');
+  const response = { ...iterationDetailFixture(), summary: undefined };
+  const ok = { response: okResponse(), data: envelope(response) };
+  vi.spyOn(mod.apiClient, 'POST').mockResolvedValue(ok as never);
+  vi.spyOn(mod.apiClient, 'PATCH').mockResolvedValue(ok as never);
+  const form = {
+    name: 'Sprint',
+    goalMd: '',
+    plannedStartDate: '2026-11-01',
+    plannedEndDate: '2026-11-07',
+  };
+  expect((await api.createIteration(tenantA, projectA, form, 'create')).summary).toBeNull();
+  expect((await api.updateIteration(tenantA, projectA, iterationA, form, 0)).summary).toBeNull();
+  expect((await api.startIteration(tenantA, projectA, iterationA, 0, 'start')).summary).toBeNull();
+  expect(
+    (await api.reopenIteration(tenantA, projectA, iterationA, 0, 'reopen')).summary,
+  ).toBeNull();
+  expect((await api.attachIterationFiles(tenantA, projectA, iterationA, [], 0)).summary).toBeNull();
+  vi.spyOn(mod.apiClient, 'POST').mockResolvedValue({
+    response: okResponse(),
+    data: envelope({ ...response, closeSnapshotId: iterationA }),
+  } as never);
+  expect(
+    (
+      await api.closeIteration(
+        tenantA,
+        projectA,
+        iterationA,
+        { version: 0, summaryHash: 'a'.repeat(64) },
+        'close',
+      )
+    ).summary,
+  ).toBeNull();
+});

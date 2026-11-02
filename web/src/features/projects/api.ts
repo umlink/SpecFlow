@@ -252,3 +252,23 @@ export async function removeProjectMember(
   );
   if (!result.response.ok) throw apiError(result.response.status, result.error);
 }
+
+export async function listProjectMemberAddCandidates(
+  tenantId: string,
+  projectId: string,
+  signal: AbortSignal,
+) {
+  const items: import('./schemas').ProjectMember[] = [];
+  for (let offset = 0; ; offset += 100) {
+    const page = await readApi(
+      () =>
+        apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/member-add-candidates', {
+          params: { path: { tenantId, projectId }, query: { offset, limit: 100 } },
+          signal,
+        }),
+      memberListSchema,
+    );
+    items.push(...page.items);
+    if (items.length >= page.total || !page.items.length) return items;
+  }
+}

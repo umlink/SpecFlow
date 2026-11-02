@@ -36,6 +36,11 @@ vi.mock('@/features/projects', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects')>();
   return {
     ...actual,
+    useProjectAccess: () => ({
+      canManage: true,
+      canWrite: true,
+      userId: '00000000-0000-4000-8000-000000000003',
+    }),
     projectCandidatesQuery: (tenantId: string, projectId: string, q: string, enabled: boolean) => ({
       queryKey: ['candidates', tenantId, projectId, q],
       queryFn: () =>

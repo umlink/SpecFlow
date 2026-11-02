@@ -68,6 +68,7 @@ export function SearchCommand({
         <div className="flex items-center gap-2 border-b px-3 py-2">
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <Input
+            maxLength={100}
             ref={inputRef}
             value={value}
             onChange={(event) => {

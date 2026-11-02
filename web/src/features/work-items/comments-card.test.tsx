@@ -7,7 +7,11 @@ import { DocumentCommentsCard } from './comments-card';
 import * as api from './api';
 import { project, projectA, tenantA } from '@/features/projects/project-fixtures.test-support';
 
-const viewer = vi.hoisted(() => ({ role: 'member', id: '00000000-0000-4000-8000-000000000090' }));
+const viewer = vi.hoisted((): { role: string; canManage: boolean | undefined; id: string } => ({
+  role: 'member',
+  canManage: false,
+  id: '00000000-0000-4000-8000-000000000090',
+}));
 vi.mock('./api');
 vi.mock('@/lib/auth/session', () => ({
   useSession: () => ({
@@ -18,7 +22,7 @@ vi.mock('@/lib/auth/session', () => ({
 vi.mock('@/features/projects', () => ({
   projectQuery: () => ({
     queryKey: ['project', tenantA, projectA],
-    queryFn: () => Promise.resolve(project()),
+    queryFn: () => Promise.resolve(project({ canManage: viewer.canManage })),
   }),
 }));
 const comment = {
@@ -36,6 +40,7 @@ const comment = {
 };
 beforeEach(() => {
   viewer.role = 'member';
+  viewer.canManage = false;
   vi.resetAllMocks();
   vi.mocked(api.listComments).mockResolvedValue({
     items: [comment],
@@ -65,6 +70,7 @@ it('does not grant another author a delete button merely because their comment h
 });
 it('allows a project administrator to delete an attachment-free comment only after confirmation', async () => {
   viewer.role = 'admin';
+  viewer.canManage = true;
   vi.mocked(api.listComments).mockResolvedValue({
     items: [{ ...comment, attachments: { mountIds: [] } }],
     total: 1,
@@ -84,4 +90,24 @@ it('shows a retryable load error instead of an empty comment list', async () => 
   await screen.findByText('评论加载失败');
   expect(screen.queryByText('还没有评论。')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '重新加载评论' })).toBeEnabled();
+});
+
+it('does not use an old admin role after the server revokes management permission', async () => {
+  viewer.role = 'admin';
+  viewer.canManage = false;
+  mount();
+  await screen.findByText('待检查评论');
+  expect(screen.queryByRole('button', { name: '删除 其他成员 的评论' })).not.toBeInTheDocument();
+});
+it('shows management actions from the server even if the session still says member', async () => {
+  viewer.canManage = true;
+  mount();
+  expect(await screen.findByRole('button', { name: '删除 其他成员 的评论' })).toBeEnabled();
+});
+it('does not grant moderation when the project capability is unknown', async () => {
+  viewer.role = 'owner';
+  viewer.canManage = undefined;
+  mount();
+  await screen.findByText('待检查评论');
+  expect(screen.queryByRole('button', { name: '删除 其他成员 的评论' })).not.toBeInTheDocument();
 });

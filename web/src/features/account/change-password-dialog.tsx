@@ -17,7 +17,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
-import { csrfToken } from '@/lib/auth/session';
+import { changePasswordSession } from '@/lib/auth/session';
 import { changePassword } from './api';
 import { changePasswordSchema } from './schemas';
 import type { ChangePasswordInput } from './schemas';
@@ -47,14 +47,9 @@ export function ChangePasswordDialog({
   });
   const change = useMutation({
     mutationFn: async (values: ChangePasswordInput) => {
-      const token = await csrfToken();
-      await changePassword(values, token);
+      await changePasswordSession((token) => changePassword(values, token));
     },
     onSuccess: () => {
-      // The change bumps the token version, so this tab's access token is stale.
-      // The API client already refreshes once on 401, and the server handed this
-      // session a fresh refresh cookie, so staying put keeps the operator working
-      // while every other device is signed out.
       form.reset();
       setMessage(null);
       setDone(true);
@@ -92,7 +87,7 @@ export function ChangePasswordDialog({
             <Alert>
               <AlertTitle>密码已更新</AlertTitle>
               <AlertDescription>
-                其它设备上的登录已退出。当前窗口会在下一次请求时自动续期，无需重新登录。
+                其它设备上的登录已退出。当前窗口已更新登录凭证，无需重新登录。
               </AlertDescription>
             </Alert>
             <DialogFooter>

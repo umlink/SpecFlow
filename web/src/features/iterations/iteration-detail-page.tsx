@@ -1,10 +1,11 @@
+import { useProjectAccess } from '@/features/projects';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { detailReturnPath } from '@/lib/detail-navigation';
 import { useSearchParams } from 'react-router';
 import { iterationFormSchema } from './schemas';
 import { useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Eye, History, Pencil, Save } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
@@ -166,6 +167,7 @@ function SummaryCards({ iteration }: { iteration: IterationDetail }) {
 function IterationDetailPageBody() {
   const { tenantId = '', projectId = '', iterationId = '' } = useParams();
   const queryClient = useQueryClient();
+  const { canManage } = useProjectAccess(tenantId, projectId);
   const actionLock = useRef(false);
   const [acting, setActing] = useState(false);
   const navigate = useNavigate();
@@ -175,7 +177,7 @@ function IterationDetailPageBody() {
   const [conflict, setConflict] = useState(false);
   const query = useQuery(iterationDetailQuery(tenantId, projectId, iterationId));
   const burndown = useQuery(iterationBurndownQuery(tenantId, projectId, iterationId));
-  const closes = useQuery(iterationClosesQuery(tenantId, projectId, iterationId));
+  const closes = useInfiniteQuery(iterationClosesQuery(tenantId, projectId, iterationId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -235,7 +237,7 @@ function IterationDetailPageBody() {
     );
   const iteration = query.data;
   const archived = project.data?.status === 'archived';
-  const readOnly = archived || iteration.status === 'completed';
+  const readOnly = archived || iteration.status === 'completed' || !canManage;
   const plannedRange = `${iteration.plannedStartDate} ~ ${iteration.plannedEndDate}`;
   async function submitEdit(): Promise<void> {
     const parsed = iterationFormSchema.safeParse(form);
@@ -345,7 +347,7 @@ function IterationDetailPageBody() {
             </AlertDescription>
           </Alert>
         )}
-        {!editing && !archived && (
+        {!editing && !archived && canManage && (
           <div className="flex flex-wrap items-center gap-2">
             {!readOnly && (
               <Button
@@ -547,6 +549,11 @@ function IterationDetailPageBody() {
             documentType="iteration"
             documentId={iterationId}
             entityLabel="迭代"
+            version={iteration.version}
+            onChanged={() =>
+              invalidateIterationScope(queryClient, tenantId, projectId, iterationId)
+            }
+            disabled={readOnly || !canManage}
             onAttach={(mountIds) =>
               attachIterationFiles(tenantId, projectId, iterationId, mountIds, iteration.version)
             }
@@ -622,7 +629,7 @@ function IterationDetailPageBody() {
               <CardDescription>每次完成形成一个只读关闭快照；补记工时不回写。</CardDescription>
             </CardHeader>
             <CardContent>
-              {closes.isError ? (
+              {closes.isError && !closes.data ? (
                 <Alert variant="destructive">
                   <AlertTitle>关闭记录加载失败</AlertTitle>
                   <AlertDescription>
@@ -640,33 +647,51 @@ function IterationDetailPageBody() {
                 <p role="status" className="text-sm text-muted-foreground">
                   正在加载…
                 </p>
-              ) : closes.data?.items.length ? (
+              ) : closes.data?.pages.some((page) => page.items.length) ? (
                 <ol className="flex list-none flex-col gap-3 p-0">
-                  {closes.data.items.map((record) => (
-                    <li key={record.id} className="flex items-start gap-2 text-sm">
-                      <History
-                        aria-hidden="true"
-                        className="mt-0.5 size-3.5 text-muted-foreground"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <button
-                          type="button"
-                          className="text-left underline-offset-2 hover:underline"
-                          onClick={() => setSnapshotSeq(record.closeSeq)}
-                        >
-                          第 {record.closeSeq + 1} 次关闭
-                        </button>
-                        <span className="block text-xs text-muted-foreground">
-                          任务 完成 {record.completedCount} / 取消 {record.cancelledCount} / 结转{' '}
-                          {record.remainingCount}；需求 完成 {record.completedRequirementCount} /{' '}
-                          {record.requirementCount} · {instantLabel(record.executionEndedAt)}
+                  {closes.data.pages
+                    .flatMap((page) => page.items)
+                    .map((record) => (
+                      <li key={record.id} className="flex items-start gap-2 text-sm">
+                        <History
+                          aria-hidden="true"
+                          className="mt-0.5 size-3.5 text-muted-foreground"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            className="text-left underline-offset-2 hover:underline"
+                            onClick={() => setSnapshotSeq(record.closeSeq)}
+                          >
+                            第 {record.closeSeq} 次关闭
+                          </button>
+                          <span className="block text-xs text-muted-foreground">
+                            任务 完成 {record.completedCount} / 取消 {record.cancelledCount} / 结转{' '}
+                            {record.remainingCount}；需求 完成 {record.completedRequirementCount} /{' '}
+                            {record.requirementCount} · {instantLabel(record.executionEndedAt)}
+                          </span>
                         </span>
-                      </span>
-                    </li>
-                  ))}
+                      </li>
+                    ))}
                 </ol>
               ) : (
                 <p className="text-sm text-muted-foreground">暂无关闭记录。</p>
+              )}
+              {closes.hasNextPage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={closes.isFetchingNextPage}
+                  onClick={() => void closes.fetchNextPage()}
+                >
+                  加载更多关闭记录
+                </Button>
+              )}
+              {closes.isFetchNextPageError && (
+                <p role="status" className="text-sm text-destructive">
+                  下一页加载失败，请重试。
+                </p>
               )}
             </CardContent>
           </Card>
@@ -917,9 +942,7 @@ function SnapshotDialog({
     <Dialog open={closeSeq != null} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>
-            关闭快照{query.data ? `（第 ${query.data.closeSeq + 1} 次）` : ''}
-          </DialogTitle>
+          <DialogTitle>关闭快照{query.data ? `（第 ${query.data.closeSeq} 次）` : ''}</DialogTitle>
           <DialogDescription>
             快照冻结于 {query.data ? instantLabel(query.data.executionEndedAt) : '—'}
             ；后续移出、重开或补记工时均不回写。

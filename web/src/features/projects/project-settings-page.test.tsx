@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
+import { projectKeys } from './queries';
+import type { Project } from './schemas';
 import { ProjectSettingsPage } from './project-settings-page';
 import {
   leaderId,
@@ -30,8 +32,9 @@ beforeEach(() => {
   vi.mocked(api.archiveProject).mockReset();
   vi.mocked(api.restoreProject).mockReset();
 });
-function harness() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+function harness(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }),
+) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/organizations/${tenantA}/projects/${projectA}/settings`]}>
@@ -126,8 +129,9 @@ it('excludes already joined members from later pages when adding a project membe
     displayName: name,
     email: id + '@test.invalid',
     username: id,
+    joinedAt: '2026-11-01T00:00:00Z',
   });
-  vi.mocked(api.listTenantMemberDirectory).mockResolvedValue([
+  vi.mocked(api.listProjectMemberAddCandidates).mockResolvedValue([
     directory(joined, '后页已加入成员'),
     directory(fresh, '可添加成员'),
   ]);
@@ -150,4 +154,114 @@ it('excludes already joined members from later pages when adding a project membe
     { q: '', offset: 100, limit: 100 },
     expect.any(AbortSignal),
   );
+});
+
+it('keeps the confirmed save while its refetch is pending, then saves the next edit with the new version', async () => {
+  let release: (value: Project) => void = () => undefined;
+  const read = new Promise<Project>((resolve) => {
+    release = resolve;
+  });
+  vi.mocked(api.getProjectManagement)
+    .mockReset()
+    .mockResolvedValueOnce(project())
+    .mockImplementationOnce(() => read)
+    .mockResolvedValue(project({ name: '协作平台 2', version: 1 }));
+  vi.mocked(api.updateProject)
+    .mockResolvedValueOnce(project({ name: '协作平台 2', version: 1 }))
+    .mockResolvedValueOnce(project({ name: '继续编辑', version: 2 }));
+  harness();
+  const input = await screen.findByLabelText('项目名称');
+  fireEvent.change(input, { target: { value: '协作平台 2' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+  await waitFor(() => expect(api.getProjectManagement).toHaveBeenCalledTimes(2));
+  expect(input).toHaveValue('协作平台 2');
+  fireEvent.change(input, { target: { value: '继续编辑' } });
+  await act(async () => {
+    release(project({ name: '协作平台 2', version: 1 }));
+    await read;
+  });
+  await waitFor(() => expect(screen.getByRole('button', { name: '保存修改' })).toBeEnabled());
+  expect(input).toHaveValue('继续编辑');
+  fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+  await waitFor(() =>
+    expect(api.updateProject).toHaveBeenLastCalledWith(
+      tenantA,
+      projectA,
+      expect.objectContaining({ name: '继续编辑' }),
+      1,
+    ),
+  );
+});
+
+it('retains the confirmed save if its background refetch fails', async () => {
+  vi.mocked(api.getProjectManagement)
+    .mockReset()
+    .mockResolvedValueOnce(project())
+    .mockRejectedValue(new ApiError(503, serverErrorCodes.DEPENDENCY_UNAVAILABLE, 'offline'));
+  vi.mocked(api.updateProject).mockResolvedValue(project({ name: '已保存的新名称', version: 1 }));
+  harness();
+  fireEvent.change(await screen.findByLabelText('项目名称'), {
+    target: { value: '已保存的新名称' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+  await screen.findByText('项目信息刷新失败', {}, { timeout: 3000 });
+  expect(screen.getByLabelText('项目名称')).toHaveValue('已保存的新名称');
+  expect(screen.queryByText('保存项目信息未完成，请重试。')).not.toBeInTheDocument();
+});
+
+it('accepts a newer project version only while the form is pristine', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  harness(client);
+  await screen.findByLabelText('项目名称');
+  act(() => {
+    client.setQueryData(
+      projectKeys.management(tenantA, projectA),
+      project({ name: '最新名称', version: 3 }),
+    );
+  });
+  await waitFor(() => expect(screen.getByLabelText('项目名称')).toHaveValue('最新名称'));
+  vi.mocked(api.updateProject).mockResolvedValue(project({ version: 4 }));
+  fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+  await waitFor(() =>
+    expect(api.updateProject).toHaveBeenCalledWith(tenantA, projectA, expect.any(Object), 3),
+  );
+});
+
+it('retains a dirty draft and its original version when a newer project arrives', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  harness(client);
+  fireEvent.change(await screen.findByLabelText('项目名称'), { target: { value: '未保存草稿' } });
+  act(() => {
+    client.setQueryData(
+      projectKeys.management(tenantA, projectA),
+      project({ name: '他人的新名称', version: 3 }),
+    );
+  });
+  expect(screen.getByLabelText('项目名称')).toHaveValue('未保存草稿');
+  vi.mocked(api.updateProject).mockRejectedValue(
+    new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'conflict'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
+  await screen.findByText('项目信息已被他人更新，请刷新后重试。');
+  expect(api.updateProject).toHaveBeenCalledWith(
+    tenantA,
+    projectA,
+    expect.objectContaining({ name: '未保存草稿' }),
+    0,
+  );
+  expect(screen.getByLabelText('项目名称')).toHaveValue('未保存草稿');
+});
+
+it('hides cached management content when a refetch reports lost permission', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  harness(client);
+  await screen.findByLabelText('项目名称');
+  vi.mocked(api.getProjectManagement).mockRejectedValue(
+    new ApiError(403, serverErrorCodes.FORBIDDEN, 'denied'),
+  );
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: projectKeys.management(tenantA, projectA) });
+  });
+  await screen.findByText('没有管理权限');
+  expect(screen.queryByLabelText('项目名称')).not.toBeInTheDocument();
 });

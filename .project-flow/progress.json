@@ -1160,14 +1160,14 @@
     "evidenceHistorical": true
   },
   "backendImplementation": {
-    "operations": 206,
+    "operations": 207,
     "scope": "Current generated contracts include requirement resources, personal analysis and comprehensive breakdown; source counts do not prove migrations applied or production readiness.",
     "status": "interfaces_implemented_with_acceptance_limits",
     "realExternalAiVerified": false,
     "realQiniuVerified": false,
     "composeRuntimeVerified": false,
     "productionMysql84Verified": false,
-    "paths": 168,
+    "paths": 169,
     "allPerformanceTargetsMet": false,
     "delivery": "changes/backend-delivery.md",
     "historicalBaseline": {
@@ -2707,5 +2707,106 @@
         "openClarifications": 1
       }
     }
+  },
+  "frontendClosureFixes": {
+    "status": "implemented_with_local_verification",
+    "developmentComplete": true,
+    "source": "changes/frontend-closure-fixes.md",
+    "evidence": "evidence/frontend-closure-fixes-validation.json",
+    "baseCommit": "768d2f5",
+    "confirmedIssueGroupsFixed": 12,
+    "checks": {
+      "webUnit": {
+        "files": 56,
+        "passed": 301
+      },
+      "serverUnit": {
+        "files": 20,
+        "passed": 82
+      },
+      "serverHttp": {
+        "files": 5,
+        "passed": 51
+      },
+      "mysqlRelated": {
+        "files": 3,
+        "passed": 26,
+        "database": "krflow_test"
+      },
+      "browser": {
+        "passed": 7,
+        "transport": "Mock API",
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ]
+      },
+      "typecheck": true,
+      "lint": true,
+      "format": true,
+      "build": true,
+      "openapiCheck": true,
+      "webApiCheck": true,
+      "independentRunsNotSummed": true
+    },
+    "migrations": [],
+    "productionAcceptanceComplete": false,
+    "deployed": false,
+    "followup": {
+      "status": "implemented_with_local_verification",
+      "developmentComplete": true,
+      "source": "changes/frontend-closure-fixes.md",
+      "evidence": "evidence/frontend-closure-followup-validation.json",
+      "confirmedIssuesFixed": [
+        "project save response rolled back by stale props",
+        "closeSeq displayed with an extra increment",
+        "comment moderation used stale session roles"
+      ],
+      "checks": {
+        "webUnit": {
+          "files": 56,
+          "passed": 309
+        },
+        "mysqlRelated": {
+          "files": 1,
+          "passed": 3,
+          "database": "krflow_test"
+        },
+        "browser": {
+          "passed": 6,
+          "businessData": "Mock API",
+          "viewports": [
+            1440,
+            1280,
+            1024
+          ]
+        },
+        "webTypecheck": true,
+        "webLint": true,
+        "webFormat": true,
+        "webBuild": true,
+        "webApiCheck": true,
+        "diffCheck": true,
+        "independentRunsNotSummed": true
+      },
+      "backendBusinessChanged": false,
+      "contractChanged": false,
+      "migrations": [],
+      "productionAcceptanceComplete": false,
+      "deployed": false,
+      "validationTimeGitStatus": {
+        "committed": false,
+        "pushed": false
+      },
+      "deliveryTracking": "Subsequent commit/push is tracked by dev-hotfix Git history and origin/dev-hotfix; validation-time flags are historical",
+      "deliveryBranch": "dev-hotfix"
+    },
+    "validationTimeGitStatus": {
+      "committed": false,
+      "pushed": false
+    },
+    "deliveryTracking": "Subsequent commit/push is tracked by dev-hotfix Git history and origin/dev-hotfix; validation-time flags are historical",
+    "deliveryBranch": "dev-hotfix"
   }
 }

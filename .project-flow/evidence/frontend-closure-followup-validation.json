@@ -1,0 +1,95 @@
+{
+  "checkedAt": "2026-11-02T00:53:21.291170+00:00",
+  "baseCommit": "768d2f5",
+  "scope": [
+    "project save response rolled back by stale props",
+    "closeSeq displayed with an extra increment",
+    "comment moderation used stale session roles"
+  ],
+  "checks": {
+    "webUnit": {
+      "files": 56,
+      "passed": 309
+    },
+    "mysqlRelated": {
+      "files": 1,
+      "passed": 3,
+      "database": "krflow_test"
+    },
+    "browser": {
+      "passed": 6,
+      "businessData": "Mock API",
+      "viewports": [
+        1440,
+        1280,
+        1024
+      ]
+    },
+    "webTypecheck": true,
+    "webLint": true,
+    "webFormat": true,
+    "webBuild": true,
+    "webApiCheck": true,
+    "diffCheck": true,
+    "independentRunsNotSummed": true
+  },
+  "sourceSha256": {
+    "web/src/features/projects/project-settings-page.tsx": "c4a2d925906d7cf6fb13c051bd6375c6addfa5894f458776925068a0545c9174",
+    "web/src/features/projects/project-settings-page.test.tsx": "2c7bf078a141ec561978673733642da75d71fd59f6323251c6413d4ad1a1e386",
+    "web/src/features/work-items/comments-card.tsx": "dbab41ec5ea6e1083a62c487a1d23498a8032b735104601398f8f0d110b4deaf",
+    "web/src/features/work-items/comments-card.test.tsx": "b235bedc2245546a4d72e3cb5f518d6783bb05a61abfcb7f2177522becf57a5d",
+    "web/src/features/iterations/iteration-detail-page.tsx": "11b647239cca829655f5657cd2c1ae74cff93ad22d545e4f8296d273b826607b",
+    "web/src/features/iterations/iteration-detail-page.test.tsx": "34868b3bd269f763349e9c3d10305d26dd1c67b9b677b257a6147b76a96ba6e1",
+    "web/src/features/iterations/iteration-fixtures.test-support.ts": "f1c23d28067877b9a47fc021aa93687259441e94dd95acc08e0b93c968740427",
+    "web/e2e/support/api-fixture.ts": "e1bf0a22272a5579b8695c9b12044b990caf13d6d2f70e23c20d4f94da260e06",
+    "web/e2e/frontend-closure-followup.spec.ts": "4c4d168b96764f75a58c5435db885af596db1648009cdfd42e2df049efc316da",
+    ".project-flow/changes/frontend-closure-fixes.md": "7bf7edaad701109f3fb7ff7db2260776080da5190554277dda437799ed5699a5",
+    ".project-flow/changes/delivery-status-sync.md": "d3b31ec21f8fadbab2cdbcf031603dfe29d44998b4aabced4d10f4e7e15d2c66",
+    ".project-flow/progress.json": "4d7757bb69fcce3b4139cec9813e1853f26ae86140a937e9f594d26d172cadf8"
+  },
+  "commands": {
+    "web": [
+      "node node_modules/vitest/vitest.mjs run --maxWorkers=2",
+      "node node_modules/typescript/bin/tsc -b --pretty false",
+      "node node_modules/eslint/bin/eslint.js . --max-warnings 0",
+      "node node_modules/prettier/bin/prettier.cjs . --check",
+      "node scripts/generate-api.mjs --check",
+      "node node_modules/vite/bin/vite.js build",
+      "PLAYWRIGHT_CHANNEL=chrome node node_modules/@playwright/test/cli.js test e2e/frontend-closure-followup.spec.ts e2e/iterations.spec.ts --workers=2"
+    ],
+    "server": [
+      "node node_modules/vitest/vitest.mjs run --config vitest.config.integration.ts test/frontend-closure.integration-spec.ts"
+    ]
+  },
+  "diagnostics": {
+    "beforeFix": {
+      "files": 3,
+      "failed": 7,
+      "passed": 17
+    },
+    "focusedAfterFix": {
+      "files": 3,
+      "passed": 24
+    },
+    "testWaitCorrection": "A 503 read retries once; the failed-read test now waits for that retry before checking feedback.",
+    "lintCorrection": "Replace an unnecessary fixture assertion with an explicit object return type."
+  },
+  "limits": [
+    "Browser business APIs mocked; unrelated member/label/time/child-task errors outside scope",
+    "Only dedicated krflow_test database; no migration",
+    "Backend business and contract unchanged; full backend unit/HTTP not rerun",
+    "No real AI or Qiniu, production MySQL8.4, multi-replica, restore or capacity acceptance",
+    "Existing web large-chunk warning"
+  ],
+  "contract": {
+    "changed": false,
+    "serverWebIdentical": true
+  },
+  "delivery": {
+    "committed": false,
+    "pushed": false,
+    "deployed": false,
+    "priorChangesPreserved": true,
+    "statusAsOf": "Validation time; subsequent commit/push is tracked by dev-hotfix Git history and origin/dev-hotfix"
+  }
+}

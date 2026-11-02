@@ -62,12 +62,7 @@ describe.skipIf(!native)('native MCP host smoke (dedicated test database)', () =
     url = (await f.app.getUrl()) + '/api/mcp';
     await writeFile(
       join(root, '.aiflow.json'),
-      JSON.stringify({
-        serverUrl: url,
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        tokenEnv: 'AIFLOW_TOKEN',
-      }),
+      JSON.stringify({ tenantId: f.tenantId, projectId: f.projectId }),
     );
     report.scope =
       'Isolated native client configuration, discovery and direct MCP calls; no LLM or human-confirmation acceptance';
@@ -90,10 +85,11 @@ describe.skipIf(!native)('native MCP host smoke (dedicated test database)', () =
   });
 
   it('Codex CLI parses the private configuration; app-server discovers Skill and reads/writes through real HTTP', async () => {
-    await writeFile(
-      join(root, 'codex/config.toml'),
-      `[mcp_servers.aiflow]\nurl = ${JSON.stringify(url)}\nbearer_token_env_var = "AIFLOW_TOKEN"\n`,
-    );
+      await writeFile(
+        join(root, 'codex/config.toml'),
+        // Compatibility path: the documented default carries the token in http_headers.
+        `[mcp_servers.aiflow]\nurl = ${JSON.stringify(url)}\nbearer_token_env_var = "AIFLOW_TOKEN"\n`,
+      );
     const env = { ...process.env, CODEX_HOME: join(root, 'codex'), AIFLOW_TOKEN: token };
     const configured = JSON.parse(
       (await run('codex', ['mcp', 'get', 'aiflow', '--json'], { cwd: root, env })).stdout,
@@ -193,7 +189,15 @@ describe.skipIf(!native)('native MCP host smoke (dedicated test database)', () =
           }),
         );
       const tools = Object.keys(inventory.data.find((item) => item.name === 'aiflow')?.tools ?? {});
-      expect(tools).toHaveLength(7);
+      // Names, not a count: the tool set grows with each read/write slice.
+      expect(tools).toEqual(
+        expect.arrayContaining([
+          'get_tenant_context',
+          'list_my_projects',
+          'get_project_context',
+          'complete_my_task',
+        ]),
+      );
       const call = (tool: string, args: unknown) =>
         request('mcpServer/tool/call', { threadId, server: 'aiflow', tool, arguments: args });
       const context = z

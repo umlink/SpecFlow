@@ -20,11 +20,14 @@ import {
   requirementsInput,
   requirementInput,
   taskInput,
+  tenantInput,
+  projectListInput,
 } from './developer-context.service.js';
 import { DeveloperTestingService } from './developer-testing.service.js';
 import { DeveloperDefectsService } from './developer-defects.service.js';
 import {
   listDefectsInput,
+  myDefectsInput,
   getDefectContextInput,
   updateMyDefectWorkInput,
   reportMyDefectFixInput,
@@ -93,7 +96,8 @@ export class McpController {
       idempotentHint: true,
       openWorldHint: false,
     };
-    const result = async (projectId: string, action: () => Promise<unknown>) => {
+    // projectId is null for token-scope tools: they only revalidate the token, never a project.
+    const result = async (projectId: string | null, action: () => Promise<unknown>) => {
       try {
         const data = z.json().parse({
           dataAsOf: new Date().toISOString(),
@@ -104,7 +108,7 @@ export class McpController {
           throw new BusinessError(413, 'TOO_LARGE', 'Choose fewer records or a smaller PRD.');
         // Every call also revalidates after any cloud read or composed response.
         await this.tokens.authenticate(request.headers.authorization);
-        await this.context.authorize(actor, projectId);
+        if (projectId) await this.context.authorize(actor, projectId);
         return { content: [{ type: 'text' as const, text }] };
       } catch (error: unknown) {
         const detail =
@@ -166,6 +170,36 @@ export class McpController {
         annotations: writeAnnotations,
       },
       (input) => writeResult(() => this.tasks.complete(actor, input)),
+    );
+    server.registerTool(
+      'get_tenant_context',
+      {
+        description:
+          'Read the organization and person this token belongs to, its expiry, and how many projects you can read. Call this first when projectId is unknown or the repository has no binding. The organization always comes from the token; never ask the user for a tenant or project UUID.',
+        inputSchema: tenantInput,
+        annotations,
+      },
+      () => result(null, () => this.context.tenantContext(actor)),
+    );
+    server.registerTool(
+      'list_my_projects',
+      {
+        description:
+          'List projects the token owner can actually read, with the owner unfinished task count as a hint. Only active membership is returned; archived projects appear only with status=archived and are read-only. When projectId is unknown, call this, show the candidates and let the user choose; never guess or invent a project UUID.',
+        inputSchema: projectListInput,
+        annotations,
+      },
+      (input) => result(null, () => this.context.listMyProjects(actor, input)),
+    );
+    server.registerTool(
+      'list_my_defects',
+      {
+        description:
+          'List defects assigned to the token owner across every project they can read, ordered by last update. This is the answer to "which bugs do I need to fix": call it directly and do not ask the user to pick a project first. Default statuses are reported/in_progress/waiting_design/reopened; closed and ready_for_retest are excluded unless requested through status. Use the returned projectId with get_defect_context before changing anything.',
+        inputSchema: myDefectsInput,
+        annotations,
+      },
+      (input) => result(null, () => this.defects.listMine(actor, input)),
     );
     server.registerTool(
       'get_project_context',

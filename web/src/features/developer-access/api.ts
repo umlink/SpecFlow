@@ -6,6 +6,7 @@ export const tokenSchema = z.object({
   tenantId: z.uuid(),
   name: z.string(),
   prefix: z.string(),
+  token: z.string().nullable(),
   createdAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),
   revokedAt: z.iso.datetime().nullable(),

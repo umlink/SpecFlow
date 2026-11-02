@@ -115,8 +115,8 @@ function GuideEditor({
             </Field>
           </div>
           <p className="text-sm text-muted-foreground">
-            可用变量：{'{{mcpUrl}}'}、{'{{skillDownloadUrl}}'}、{'{{tenantId}}'}。环境变量{' '}
-            {'${AIFLOW_TOKEN}'} 原样保留；正文不填写真实令牌。保存会更新当前内容，不保留版本历史。
+            可用变量：{'{{mcpUrl}}'}、{'{{skillDownloadUrl}}'}、{'{{tenantId}}'}、{'{{token}}'}
+            。{'{{token}}'} 在成员浏览时替换为该成员本人的令牌，正文不要填写真实令牌。保存会更新当前内容，不保留版本历史。
           </p>
           <Field>
             <FieldLabel>Markdown 正文</FieldLabel>
@@ -139,7 +139,7 @@ function GuideEditor({
             <MarkdownPreview
               source={renderGuideTemplate(
                 markdown,
-                guideContext('00000000-0000-4000-8000-000000000001'),
+                guideContext('00000000-0000-4000-8000-000000000001', null),
               )}
             />
           </section>

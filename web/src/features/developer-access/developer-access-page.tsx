@@ -49,7 +49,6 @@ function DeveloperAccessContent({
 }) {
   const cache = useQueryClient();
   const [offset, setOffset] = useState(0),
-    [secret, setSecret] = useState<string | null>(null),
     [message, setMessage] = useState<string | null>(null);
   const form = useForm<z.infer<typeof tokenNameSchema>>({
     resolver: zodResolver(tokenNameSchema),
@@ -63,15 +62,8 @@ function DeveloperAccessContent({
   const failure = (error: unknown) =>
     setMessage(error instanceof ApiError ? error.message : '操作未完成，请稍后重试。');
   const create = useMutation({
-    mutationFn: async (name: string) => {
-      // Keep the one-time secret out of query and mutation caches.
-      const result = await createDeveloperToken(
-        tenantId,
-        name,
-        form.getValues('allowTestExecution'),
-      );
-      setSecret(result.token);
-    },
+    mutationFn: (name: string) =>
+      createDeveloperToken(tenantId, name, form.getValues('allowTestExecution')),
     onSuccess: () => {
       form.reset();
       setMessage(null);
@@ -83,22 +75,29 @@ function DeveloperAccessContent({
     mutationFn: (id: string) => revokeDeveloperToken(tenantId, id),
     onSuccess: () => {
       setMessage(null);
-      setSecret(null);
       void cache.invalidateQueries({ queryKey: developerTokensKey(tenantId) });
     },
     onError: failure,
   });
   const busy = create.isPending || revoke.isPending;
-  const binding = JSON.stringify(
+  // The token lives in the client MCP config (user directory), never in the repository.
+  const activeToken = query.data?.items.find((item) => item.token && !item.revokedAt)?.token ?? null;
+  const hasLegacyToken =
+    query.data?.items.some((item) => item.token === null && !item.revokedAt) ?? false;
+  const shownToken = activeToken ?? 'afp_你的令牌';
+  const mcpUrl = window.location.origin + '/api/mcp';
+  const clientConfigs = [
     {
-      serverUrl: window.location.origin + '/api/mcp',
-      tenantId,
-      projectId: '替换为当前仓库的项目ID',
-      tokenEnv: 'AIFLOW_TOKEN',
+      id: 'claude',
+      label: 'Claude Code（用户级，~/.claude.json）',
+      value: `claude mcp add-json --scope user aiflow '{"type":"http","url":"${mcpUrl}","headers":{"Authorization":"Bearer ${shownToken}"}}'`,
     },
-    null,
-    2,
-  );
+    {
+      id: 'codex',
+      label: 'Codex（用户级，~/.codex/config.toml）',
+      value: `[mcp_servers.aiflow]\nurl = "${mcpUrl}"\nhttp_headers = { Authorization = "Bearer ${shownToken}" }`,
+    },
+  ];
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -188,34 +187,6 @@ function DeveloperAccessContent({
                   </Button>
                 </FieldGroup>
               </form>
-              {secret && (
-                <FieldGroup>
-                  <Alert>
-                    <AlertTitle>请立即保存，离开或刷新页面后无法再次查看</AlertTitle>
-                    <AlertDescription>
-                      保存在个人环境变量 AIFLOW_TOKEN 中，不要写入仓库、聊天或日志。
-                    </AlertDescription>
-                  </Alert>
-                  <Field>
-                    <FieldLabel htmlFor="developer-token-secret">新令牌（仅此一次）</FieldLabel>
-                    <Textarea id="developer-token-secret" readOnly value={secret} />
-                  </Field>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        void copy(secret);
-                      }}
-                    >
-                      <Copy data-icon="inline-start" />
-                      复制令牌
-                    </Button>
-                    <Button variant="ghost" onClick={() => setSecret(null)}>
-                      隐藏令牌
-                    </Button>
-                  </div>
-                </FieldGroup>
-              )}
               <div className="flex flex-col gap-3">
                 <h3 className="font-medium">我的令牌 · {query.data.total}</h3>
                 {query.data.items.length === 0 ? (
@@ -228,11 +199,15 @@ function DeveloperAccessContent({
                     >
                       <div className="flex min-w-0 flex-col gap-1">
                         <span className="break-all font-medium">{item.name}</span>
+                        {item.token ? (
+                          <span className="break-all font-mono text-xs">{item.token}</span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            {item.prefix}… · 明文不可回读，建议重建
+                          </span>
+                        )}
                         <span className="text-xs text-muted-foreground">
-                          {item.prefix}… · 到期 {new Date(item.expiresAt).toLocaleDateString()}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          最近使用：
+                          到期 {new Date(item.expiresAt).toLocaleDateString()} · 最近使用：
                           {item.lastUsedAt
                             ? new Date(item.lastUsedAt).toLocaleString()
                             : '尚未使用'}
@@ -240,6 +215,12 @@ function DeveloperAccessContent({
                         {item.allowTestExecution && <Badge variant="outline">含 AI 测试权限</Badge>}
                       </div>
                       <div className="flex items-center gap-2">
+                        {item.token !== null && (
+                          <Button size="sm" variant="ghost" onClick={() => void copy(item.token ?? '')}>
+                            <Copy data-icon="inline-start" />
+                            复制
+                          </Button>
+                        )}
                         <Badge variant="secondary">
                           {item.revokedAt
                             ? '已撤销'
@@ -287,29 +268,50 @@ function DeveloperAccessContent({
           <CardTitle>客户端配置与 Skill</CardTitle>
         </CardHeader>
         <CardContent className="min-w-0">
-          <DeveloperClientSetup tenantId={tenantId} />
+          <DeveloperClientSetup tenantId={tenantId} token={activeToken} />
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>仓库绑定</CardTitle>
+          <CardTitle>客户端 MCP 配置</CardTitle>
         </CardHeader>
         <CardContent className="min-w-0">
           <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="developer-repo-binding">
-                仓库 .aiflow.json（不含密钥）
-              </FieldLabel>
-              <Textarea id="developer-repo-binding" readOnly rows={5} value={binding} />
-            </Field>
-            <Button variant="outline" className="w-fit" onClick={() => void copy(binding)}>
-              <Copy data-icon="inline-start" />
-              复制仓库绑定
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              在目标代码仓库根目录保存此绑定，并替换项目ID。绑定不授予项目权限；启动 Skill
-              后先核对组织和项目，再按需读取任务与 PRD。
+            <p className="text-sm text-muted-foreground">
+              每台机器配置一次，所有仓库通用。不需要创建 .aiflow.json；仓库绑定可选，仅用于锁定组织。
             </p>
+            {!activeToken &&
+              (hasLegacyToken ? (
+                <Alert>
+                  <AlertTitle>已有令牌，但明文不可回读</AlertTitle>
+                  <AlertDescription>
+                    本轮之前创建的令牌只保存了哈希。重建一个即可自动填入下面的配置与教程，旧的撤销即可。
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <Alert>
+                  <AlertTitle>还没有可用令牌</AlertTitle>
+                  <AlertDescription>
+                    先在上方创建令牌，配置与教程会自动带上你的令牌；未创建时显示 afp_你的令牌
+                    占位。
+                  </AlertDescription>
+                </Alert>
+              ))}
+            {clientConfigs.map((config) => (
+              <Field key={config.id}>
+                <FieldLabel htmlFor={`developer-mcp-${config.id}`}>{config.label}</FieldLabel>
+                <Textarea
+                  id={`developer-mcp-${config.id}`}
+                  readOnly
+                  rows={config.id === 'codex' ? 4 : 3}
+                  value={config.value}
+                />
+                <Button variant="outline" className="w-fit" onClick={() => void copy(config.value)}>
+                  <Copy data-icon="inline-start" />
+                  复制 {config.id === 'claude' ? 'Claude' : 'Codex'} 配置
+                </Button>
+              </Field>
+            ))}
             <a
               className="w-fit text-sm underline underline-offset-4"
               href="#developer-client-setup"

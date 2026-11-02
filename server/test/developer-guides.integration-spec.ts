@@ -84,11 +84,19 @@ it('persists an arbitrary client type and exposes enabled metadata without the b
 it('rejects duplicate types, unknown template variables, empty content and version fields', async () => {
   expect((await request(f.member, 'POST', root, input)).statusCode).toBe(409);
   for (const body of [
-    { ...input, markdown: '{{token}}' },
-    { ...input, markdown: '  ' },
-    { ...input, version: 1 },
+    { ...input, type: type + '-unknown', markdown: '{{unknownToken}}' },
+    { ...input, type: type + '-blank', markdown: '  ' },
+    { ...input, type: type + '-versioned', version: 1 },
   ])
     expect((await request(f.member, 'POST', root, body)).statusCode).toBe(400);
+  // {{token}} is allowlisted: it renders the owner's own token in their browser.
+  const accepted = await request(f.member, 'POST', root, {
+    ...input,
+    type: type + '-token',
+    markdown: 'Bearer {{token}}',
+  });
+  expect(accepted.statusCode, accepted.body).toBe(200);
+  created.push(accepted.json<{ id: string }>().id);
 });
 it('updates the current record without history and hides disabled detail from members', async () => {
   const id = created[0];

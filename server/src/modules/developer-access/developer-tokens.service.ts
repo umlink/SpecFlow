@@ -16,6 +16,8 @@ const view = (row: PersonalAccessTokens) => ({
   tenantId: row.tenantId,
   name: row.name,
   prefix: row.tokenPrefix,
+  /** Null for tokens created before the value was kept; those must be recreated to be readable. */
+  token: row.tokenValue,
   createdAt: row.createdAt.toISOString(),
   expiresAt: row.expiresAt.toISOString(),
   revokedAt: row.revokedAt?.toISOString() ?? null,
@@ -61,6 +63,7 @@ export class DeveloperTokensService {
           tenantId,
           name: input.name,
           tokenHash: createHash('sha256').update(token).digest('hex'),
+          tokenValue: token,
           tokenPrefix: token.slice(0, 12),
           userTokenVersion: actor.tokenVersion,
           allowTestExecution: input.allowTestExecution ?? false,

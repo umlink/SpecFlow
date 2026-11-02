@@ -36,6 +36,17 @@ async function rpc(
 async function call(name: string, args: object, token = bearer) {
   return rpc('tools/call', { name, arguments: args }, token);
 }
+/** Unwraps the MCP envelope so assertions read the business payload only. */
+function toolData(response: { body: string }) {
+  const envelope = z
+    .object({
+      result: z.object({ content: z.array(z.object({ text: z.string() })) }),
+    })
+    .parse(JSON.parse(response.body));
+  const first = envelope.result.content[0];
+  if (!first) throw new Error('MCP tool returned no text content');
+  return z.object({ data: z.unknown() }).parse(JSON.parse(first.text)).data;
+}
 beforeAll(async () => {
   f = await scopedFixture(storage);
   other = await scopedFixture();
@@ -97,6 +108,9 @@ describe('organization personal tokens and MCP', () => {
       .result.tools.map((t) => t.name);
     expect(names.sort()).toEqual(
       [
+        'get_tenant_context',
+        'list_my_projects',
+        'list_my_defects',
         'get_project_context',
         'get_defect_context',
         'get_requirement_context',
@@ -132,6 +146,97 @@ describe('organization personal tokens and MCP', () => {
     expect(denied.body).toContain('"isError":true');
     const wrong = await call('get_project_context', { projectId: other.projectId });
     expect(wrong.body).toContain('"isError":true');
+  });
+  it('resolves the organization from the token alone and lists only readable projects', async () => {
+    const scope = z
+      .object({
+        tenant: z.object({ id: z.string() }),
+        userId: z.string(),
+        token: z
+          .object({ name: z.string(), allowTestExecution: z.boolean() })
+          .nullable(),
+        readableProjectCount: z.number().int(),
+      })
+      .parse(toolData(await call('get_tenant_context', {})));
+    expect(scope).toMatchObject({
+      tenant: { id: f.tenantId },
+      userId: f.member.userId,
+      token: { name: 'integration', allowTestExecution: false },
+      readableProjectCount: 2,
+    });
+
+    const page = z
+      .object({
+        items: z.array(z.object({ id: z.string(), openTaskCount: z.number().int() })),
+        total: z.number().int(),
+      })
+      .parse(toolData(await call('list_my_projects', {})));
+    expect(page.items.map((item) => item.id).sort()).toEqual([f.projectId, secondProject].sort());
+    expect(page.total).toBe(2);
+
+    const archived = z
+      .object({ items: z.array(z.object({ id: z.string() })) })
+      .parse(toolData(await call('list_my_projects', { status: 'archived' })));
+    expect(archived.items).toEqual([]);
+
+    // Strict inputs: a caller-supplied project scope is rejected, not silently ignored.
+    expect((await call('list_my_projects', { projectId: f.projectId })).body).toContain(
+      '"isError":true',
+    );
+    expect((await call('get_tenant_context', { tenantId: other.tenantId })).body).toContain(
+      '"isError":true',
+    );
+    // Another organization's projects stay invisible even though the token is valid.
+    expect((await call('list_my_projects', {})).body).not.toContain(other.projectId);
+  });
+  it('lists the owner defects across readable projects without asking for a project', async () => {
+    const makeDefect = async (projectId: string, status: string) => {
+      const row = await f.db.defects.create({
+        data: {
+          id: newId(),
+          code: 'DEF-' + newId().replaceAll('-', '').slice(0, 12),
+          tenantId: f.tenantId,
+          projectId,
+          title: 'owner defect ' + status,
+          reporterId: f.leader.userId,
+          assigneeId: f.member.userId,
+          createdBy: f.leader.userId,
+          status,
+        },
+      });
+      return row;
+    };
+    const open = await makeDefect(f.projectId, 'reported');
+    const running = await makeDefect(secondProject, 'in_progress');
+    const closed = await makeDefect(f.projectId, 'closed');
+    const foreign = await makeDefect(foreignProject, 'reported');
+
+    const page = z
+      .object({
+        items: z.array(
+          z.object({
+            id: z.string(),
+            status: z.string(),
+            projectKey: z.string().nullable(),
+            projectName: z.string().nullable(),
+          }),
+        ),
+        total: z.number().int(),
+        statuses: z.array(z.string()),
+      })
+      .parse(toolData(await call('list_my_defects', {})));
+
+    const ids = page.items.map((item) => item.id);
+    expect(ids).toEqual(expect.arrayContaining([open.id, running.id]));
+    expect(ids).not.toContain(closed.id);
+    expect(ids).not.toContain(foreign.id);
+    expect(page.statuses).toEqual(['reported', 'in_progress', 'waiting_design', 'reopened']);
+    expect(page.items.every((item) => item.projectKey !== null)).toBe(true);
+
+    const closedOnly = z
+      .object({ items: z.array(z.object({ id: z.string() })) })
+      .parse(toolData(await call('list_my_defects', { status: ['closed'] })));
+    expect(closedOnly.items.map((item) => item.id)).toEqual([closed.id]);
   });
   it('does not grant the organization token normal REST access or allow injected scope', async () => {
     const anonymous = await f.app.inject({
@@ -456,14 +561,18 @@ describe('organization personal tokens and MCP', () => {
     expect(called.status).toBe(200);
     expect(await called.text()).toContain(secondProject);
   });
-  it('stores only the hash and keeps list/revoke private to the token owner', async () => {
+  it('keeps the owner token readable while storing a hash for lookup and scoping lists', async () => {
     const row = await f.db.personalAccessTokens.findUniqueOrThrow({ where: { id: tokenId } });
     expect(row.tokenHash).not.toBe(bearer);
     expect(row.tokenHash).toHaveLength(64);
+    expect(row.tokenValue).toBe(bearer);
     const service = f.app.get(DeveloperTokensService);
     const listed = await service.list(f.member, f.tenantId, { offset: 0, limit: 20 });
-    expect(JSON.stringify(listed)).not.toContain(bearer);
+    // The owner reads the value back; the hash is never exposed.
+    expect(JSON.stringify(listed)).toContain(bearer);
     expect(JSON.stringify(listed)).not.toContain(row.tokenHash);
+    const others = await service.list(f.leader, f.tenantId, { offset: 0, limit: 20 });
+    expect(JSON.stringify(others)).not.toContain(bearer);
     await service.revoke(f.leader, f.tenantId, tokenId);
     expect((await rpc('tools/list')).statusCode).toBe(200);
   });

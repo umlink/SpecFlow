@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const guideVariables = ['mcpUrl', 'skillDownloadUrl', 'tenantId'] as const;
+export const guideVariables = ['mcpUrl', 'skillDownloadUrl', 'tenantId', 'token'] as const;
 export const guideBody = z.strictObject({
   type: z
     .string()

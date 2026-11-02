@@ -89,7 +89,7 @@ http_headers = { Authorization = "Bearer afp_..." }
 
 返回 `items[{ id, key, name, status, role, openTaskCount }]` + `total` + `pageInfo.nextCursor`。`openTaskCount` 用一次 `tasks.groupBy(projectId)` 统计本人 `todo/in_progress/blocked` 任务数，让用户一眼看出该去哪个项目干活。
 
-排序：有本人进行中任务的项目优先，其次按 `updatedAt` 倒序。
+排序：按 `updatedAt` 倒序、`id` 倒序，游标绑定用户、组织、状态与 limit。不按任务数排序——分页游标无法稳定表达计算字段，收益不值这个复杂度。
 
 ### `.aiflow.json` 不是必需品，降级为纯缓存
 
@@ -106,7 +106,8 @@ http_headers = { Authorization = "Bearer afp_..." }
 - `tenantId`：用于锁定组织，同机连接多个组织时防止误操作；单组织场景可不填。
 - `projectId`：跳过每会话的项目选择；不填则每次会话选一次。
 - 旧四字段文件（含 `serverUrl`、`tokenEnv`）继续接受，不报错、不要求迁移。
-- 文件内不再含任何秘密，因此**可以安全提交到仓库**，团队共享同一绑定；这同时消除了当前「绑定文件可能带令牌」的隐患。
+- 文件内不再含任何秘密，因此提交与否都不再是安全问题。本仓库已在 `.gitignore` 中忽略该文件（历史原因：它曾包含明文令牌），其他仓库是否提交由团队自行决定。
+- 本轮同时从本仓库的 `.aiflow.json` 删除了明文令牌与 `serverUrl`、`tokenEnv`，只保留 `tenantId` 与 `projectId`；令牌是否轮换由用户决定。
 
 明确不做：用户级映射（`~/.aiflow/state.json` 之类）。它会引入额外的状态文件、"读写本机映射"的 Skill 规则，以及项目改派后映射过期的处理；收益仅是省掉一次选择，不值得。若实际使用中每会话选择成为负担，再单独立项。
 
@@ -159,5 +160,111 @@ http_headers = { Authorization = "Bearer afp_..." }
 ## 待确认三点
 
 - **A.（已定）`.aiflow.json` 非必需。** 保留为可选缓存，文件缺失即走会话选择；新仓库默认不建文件，老仓库原文件继续可用。
-- **B. 三份教程是否用迁移直接 UPDATE 现有库？** 迁移会覆盖管理员可能已做的编辑。推荐只更新种子内容并在发布说明中提示，由管理员在平台页确认后保存。
-- **C. Codex 是否接受字面 `Authorization` 头？** 需在本机 CLI 实测后确定，决定 Codex 教程写哪个字段。
+- **B.（已定）三份教程用一次内容-only 迁移更新。** 只改 `markdown` 与 `updated_at`，`type`、`name`、`enabled`、`sort_order` 不动。原推荐「只改种子」被否决：旧正文会把用户引回七步流程，而让管理员手改三篇长文不现实；代价是覆盖管理员可能已做的正文编辑，平台页可再次编辑。
+- **C.（待实测）Codex 是否接受字面 `Authorization` 头？** 教程与页面按 `http_headers` 写，并在同一段给出 `bearer_token_env_var` 备选；原生冒烟用例仍走环境变量这条兼容路径，因此不阻塞发布。
+
+## 实施记录（2026-11-02）
+
+按 L1 落地：MCP 用户级一次、Skill 用户目录一次、仓库零文件。
+
+### 改动文件
+
+| 文件 | 变更 |
+|---|---|
+| `server/src/modules/developer-access/developer-context.service.ts` | 新增 `tenantInput`、`projectListInput`、`tenantContext()`、`listMyProjects()` |
+| `server/src/modules/developer-access/mcp.controller.ts` | `result()` 首参改为 `string \| null`（组织级工具只复验令牌）；注册 `get_tenant_context`、`list_my_projects` |
+| `server/test/developer-access.integration-spec.ts` | 工具清单加两项；新增组织级工具用例（组织来自令牌、仅列 active 成员项目、归档为空、严格入参拒绝注入、跨组织不可见） |
+| `server/test/developer-native-hosts.integration-spec.ts` | `.aiflow.json` 改两字段；工具数断言 7 改为按名称断言（原值早已过期） |
+| `server/prisma/migrations/20261102000200_developer_onboarding_simplify/` | 内容-only 迁移 + 三份新教程正文（guides/*.md 为可读副本） |
+| `server/scripts/generate-developer-guides-seed.mjs` | 加注：已被新迁移取代，重跑会用旧七步正文覆盖已应用迁移 |
+| `web/public/skills/aiflow-development/SKILL.md` | 令牌交给客户端配置；`.aiflow.json` 改为可选；新增「组织核对 → 项目选择 → 会话内固定」流程 |
+| `web/src/features/developer-access/developer-access-page.tsx` | 删除仓库绑定卡片；新增 Claude/Codex 两条 MCP 配置与复制按钮（有明文时填真值，否则占位） |
+| `web/src/features/developer-access/developer-access-page.test.tsx` | 路由切换断言改为组织名，新增配置内容与占位/真值切换用例 |
+| `web/docs/developer-access.md` | 客户端配置、Skill 用户级路径、组织与项目选择、工具清单同步 |
+| `.project-flow/api-contracts.md` | MCP 段工具数与组织级工具说明 |
+| `.aiflow.json`（本仓库） | 删除明文令牌与 `serverUrl`/`tokenEnv`，只留 `tenantId` 与 `projectId` |
+
+### 实际验证
+
+- 服务端单元：20 文件 / 79 项通过。
+- 服务端集成（真实 MySQL）：`developer-access` 1 文件 / 12 项通过（含新增用例）；`developer-guides` 1 文件 / 5 项通过。
+- 前端单元：接入页与模板 2 文件 / 5 项通过。
+- 类型与静态检查：两应用 `typecheck` 通过；改动文件定向 ESLint 通过；`prisma validate` 通过。
+- 迁移试跑：在开发库的**回滚事务**中执行新迁移 3 条语句，三行正文分别更新为 2588 / 2819 / 2750 字符后整体回滚，确认十六进制字面量与 `WHERE type` 正确。
+
+### 迁移应用（2026-11-02 14:52）
+
+- 目标库：`krflow-dev`（腾讯云托管 MySQL）。执行 `pnpm db:migrate:deploy`，20 个迁移全部应用，`pnpm db:migrate:status` 返回「Database schema is up to date!」。
+- 应用后实读三行：`codex-app` 2819 字符、`codex-cli` 2750 字符、`claude-code` 2588 字符；`enabled` 仍为 true、`sort_order` 仍为 0/10/20，`updated_at` 为本次执行时间。三份正文均含 `get_tenant_context`，均不含旧「七步」表述。
+- 生产库未操作；生产仍需按部署流程执行同一迁移。
+- 前端打包：`vite build` 输出到独立目录（`dist-verify`，事后删除）通过，仅有既存大 chunk 提示。
+
+### 未执行与限制
+
+- `pnpm build`、`openapi:check` 未通过：本机沙箱拦截了 `dist` 的批量删除（`SAFE_DELETE_BULK_CONFIRM_REQUIRED`），与代码无关；类型层已由 `tsc --noEmit` 覆盖。需在无该限制的环境补跑。
+- Prettier 检查未作为门槛：本机 Prettier 3.9.10 对**未改动**文件同样报错（如 `developer-access.dto.ts`），属版本/基线差异，未做批量格式化以免污染 diff。
+- 未在真实 Codex App/CLI、Claude Code 中执行接入与模型对话；L1 的用户级 Skill 路径（尤其 Codex `~/.codex/skills`）仍需在目标版本实测一次。
+- 安全边界变化：令牌明文现在位于用户目录的客户端配置；`.aiflow.json` 不再含任何秘密。本仓库原有明文令牌已从该文件移除，如该令牌曾出现在日志或备份中，建议撤销重建。
+- 未提交、未推送、未部署。
+
+## 第二轮：令牌后台可见 + 给 AI 执行的教程
+
+### 目标
+
+按用户要求取消「令牌只显示一次」：令牌明文保存、在接入页随时可读可复制；三份教程改成「复制给 AI 即可执行」的形态，执行完固定提醒重启终端或 App。
+
+### 改动
+
+| 文件 | 变更 |
+|---|---|
+| `server/prisma/schema.prisma`、迁移 `20261102000300_developer_token_plaintext` | `personal_access_tokens` 新增 `token_value VARCHAR(64) NULL`；`token_hash` 仍是登录查找键，认证路径未改 |
+| `server/src/modules/developer-access/developer-tokens.service.ts` | 创建时同时写入明文与哈希；列表返回 `token`（历史令牌为 null） |
+| `server/src/modules/developer-access/developer-access.dto.ts` | `tokenView` 增加 `token: string \| null` |
+| `server/src/modules/developer-access/developer-guides.dto.ts` | 模板变量白名单加 `token` |
+| `web/src/features/developer-access/guide-template.ts` | `guideContext(tenantId, token)` 与 `{{token}}` 分支，无令牌时回退占位符 |
+| `web/src/features/developer-access/developer-access-page.tsx` | 删除一次性明文区块；列表每条显示令牌与复制按钮；配置与教程自动带入令牌；无可用令牌时区分「没有令牌」与「历史令牌不可回读」 |
+| `web/src/features/platform/platform-developer-guides-panel.tsx` | 变量说明加 `{{token}}`，预览使用占位令牌 |
+| 迁移 `20261102000400_developer_ai_executable_guides` | 三份教程改为「接入指令（复制给 AI）」+ 手动步骤 + 验证 + 常见问题 |
+| `web/openapi.json`、`web/src/lib/api/schema.d.ts` | 按新契约重新生成 |
+
+### 教程的执行结构
+
+每份教程开头是一段可直接粘贴的指令块：客户端类型、服务地址、令牌、配置文件路径、Skill 路径与下载地址，然后是编号步骤（写配置 → 装 Skill → 自检 → 汇报），失败分类（401/403/配置无法解析/命令不存在）、边界（只写用户目录、不写仓库、不建 `.aiflow.json`、不改源码），最后一行固定输出「请重启终端或完全退出并重开 App」。令牌只出现在 `{{token}}` 占位符处，由浏览器在成员侧展开。
+
+### 实际验证
+
+- 服务端单元：20 文件 / 79 项通过；两应用 `typecheck`、改动目录 ESLint 通过。
+- 服务端集成（真实 MySQL）：`developer-access` 12 项 + `developer-guides` 5 项 = 17 项通过，含新用例「令牌 owner 可回读明文、哈希不出现、他人列表看不到」与「`{{token}}` 不再按未知变量拒绝」。
+- 前端：接入页与模板 5 项通过；`vite build` 独立目录通过。
+- 契约：`tsc -p tsconfig.build.json` + `node dist/openapi-export.js` 重新导出，`server/openapi.json` 增 14 行、`schema.d.ts` 增 4 行，`web/openapi.json` 已同步。
+- 迁移：`20261102000300`、`20261102000400` 已应用到 `krflow-dev`；同时把 `krflow_test` 从 `20261102000100` 补齐到最新（此前落后三个迁移）。应用后实读三份教程正文均含 `{{token}}` 与「复制给 AI」，长度 2436/2463/2521。
+
+### 安全边界变化（明示）
+
+- 令牌明文入库。任何能读 `personal_access_tokens` 表的人可直接冒用令牌；这是本轮按用户要求接受的取舍。撤销、到期、改密失效、组织关闭接入、项目成员资格等既有约束不变，认证仍走哈希查找，未改动登录路径。
+- 本轮之前创建的令牌没有明文（列为 NULL），页面显示「明文不可回读，建议重建」；上线后需重建至少一个令牌才能自动填充配置与教程。
+- `{{token}}` 只在成员浏览器内展开，数据库正文与接口返回的教程正文都不含任何真实令牌；平台预览使用占位符。
+
+## 第三轮：缺陷入口与身份核对兜底
+
+### 现象
+
+真实客户端（Claude Code）里问「我有哪些 bug 需要修复」：`get_tenant_context` 连续两次返回「Error POSTing to endpoint」，随后 `list_my_projects` 正常，于是助手改为让用户先选项目——与「直接列出我要修的缺陷」的预期不符。
+
+### 根因
+
+1. **不是工具错误。** 该错误是客户端侧的请求失败。后端进程启动时间 15:47:12（增量编译触发的一次重启），客户端两次请求落在重启窗口内。随后用 curl 复测同一方法（含省略 `arguments` 字段）均返回 200，工具本身无缺陷。
+2. **设计缺口。** 所有缺陷查询都以 `projectId` 为入参，Skill 没有「跨项目看我的缺陷」的入口，因此只能先让用户选项目。
+
+### 改动
+
+- 新增组织级工具 `list_my_defects`（23 → 24 个工具）：跨本人 active 成员项目，默认只含 `reported/in_progress/waiting_design/reopened`，按 `updatedAt` 倒序，附 `projectKey/projectName`；`status` 可覆盖，`limit/cursor` 与既有游标工具一致。实现位于 `developer-defects.service.ts: listMine`，注入 `PrismaService` 与 `AccessService`，先按 active 成员资格取可读项目，再按 `assigneeId` 过滤，与 `access.project` 的口径保持一致。
+- `SKILL.md`：新增「问我的缺陷时先调用 `list_my_defects`，不要先要求选项目」；`get_tenant_context` 失败改为「重试一次 → 仍失败则选定项目后用 `get_project_context` 核对 tenantId 与 userId」，不再因此中断身份核对。
+- 工具描述写明这就是「我有哪些 bug 要修」的入口，且改状态前必须带返回的 `projectId` 去读 `get_defect_context`。
+
+### 验证
+
+- 服务端集成 13 项通过，新增用例覆盖：只返回本人可读项目的缺陷、默认排除 `closed`、`status:['closed']` 可显式取回、`projectKey` 非空。
+- 本机实测（真实端点）：`tools/list` 24 个工具；`list_my_defects` 返回 `DEMO-D-1 / reported / P2 / DEMO`，与网页数据一致。
+- 前端与契约未变（MCP 工具不进 OpenAPI），无需重新生成快照。
+- **需要重新下载 Skill** 才会拿到新指引：用户级副本不会随服务端更新自动同步。

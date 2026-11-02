@@ -5,7 +5,13 @@ import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { tenantGuidesQuery, tenantGuideQuery } from './guides-api';
 import { guideContext, renderGuideTemplate } from './guide-template';
 
-export function DeveloperClientSetup({ tenantId }: { tenantId: string }) {
+export function DeveloperClientSetup({
+  tenantId,
+  token,
+}: {
+  tenantId: string;
+  token: string | null;
+}) {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState('');
   const list = useQuery(tenantGuidesQuery(tenantId, page));
@@ -80,7 +86,7 @@ export function DeveloperClientSetup({ tenantId }: { tenantId: string }) {
             更新于 {new Date(detail.data.updatedAt).toLocaleString()}
           </p>
           <MarkdownPreview
-            source={renderGuideTemplate(detail.data.markdown, guideContext(tenantId))}
+            source={renderGuideTemplate(detail.data.markdown, guideContext(tenantId, token))}
           />
         </article>
       )}

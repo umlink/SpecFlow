@@ -40,6 +40,13 @@ export const requirementInput = projectInput
     'File ID and content revision must be supplied together',
   );
 export const taskInput = projectInput.extend({ taskId: z.uuid() });
+/** No arguments: the organization comes from the token, never from the caller. */
+export const tenantInput = z.strictObject({});
+export const projectListInput = z.strictObject({
+  status: z.enum(['active', 'archived']).default('active'),
+  limit: z.number().int().min(1).max(50).default(20),
+  cursor: z.string().max(2048).optional(),
+});
 
 @Injectable()
 export class DeveloperContextService {
@@ -57,6 +64,130 @@ export class DeveloperContextService {
   }
   async authorize(actor: Actor, projectId: string) {
     await this.access.project(actor, this.tenant(actor), projectId);
+  }
+  /** Token scope only. The organization always comes from the token, never from tool arguments. */
+  async tenantContext(actor: Actor) {
+    const tenantId = this.tenant(actor);
+    const scope = await this.access.tenant(actor, tenantId);
+    const [user, token, readableProjectCount] = await Promise.all([
+      this.db.users.findUnique({
+        where: { id: actor.userId },
+        select: { displayName: true },
+      }),
+      actor.personalTokenId
+        ? this.db.personalAccessTokens.findUnique({
+            where: { id: actor.personalTokenId },
+            select: { name: true, expiresAt: true, allowTestExecution: true },
+          })
+        : null,
+      this.db.projectMembers.count({
+        where: {
+          tenantId,
+          userId: actor.userId,
+          status: 'active',
+          projectIdRelation: { status: 'active' },
+        },
+      }),
+    ]);
+    return {
+      tenant: { id: scope.tenant.id, name: scope.tenant.name, status: scope.tenant.status },
+      userId: actor.userId,
+      userDisplayName: user?.displayName ?? null,
+      token: token
+        ? {
+            name: token.name,
+            expiresAt: token.expiresAt.toISOString(),
+            allowTestExecution: token.allowTestExecution,
+          }
+        : null,
+      readableProjectCount,
+    };
+  }
+  /** Only projects whose content the token owner may actually read: active membership, same rule as access.project. */
+  async listMyProjects(actor: Actor, input: z.infer<typeof projectListInput>) {
+    const tenantId = this.tenant(actor);
+    return this.db.$transaction(async (tx) => {
+      await this.access.tenant(actor, tenantId, { tx });
+      const binding = {
+        ...input,
+        cursor: null,
+        userId: actor.userId,
+        tenantId,
+        resource: 'developer-projects',
+      };
+      const cursor = decodeCursor(input.cursor, binding);
+      const where: Prisma.ProjectsWhereInput = {
+        tenantId,
+        status: input.status,
+        projectMembersByProjectId: { some: { userId: actor.userId, status: 'active' } },
+      };
+      const [rows, total] = await Promise.all([
+        tx.projects.findMany({
+          where: {
+            AND: [
+              where,
+              ...(cursor
+                ? [
+                    {
+                      OR: [
+                        { updatedAt: { lt: cursor.at } },
+                        { updatedAt: cursor.at, id: { lt: cursor.id } },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          take: input.limit + 1,
+          select: {
+            id: true,
+            key: true,
+            name: true,
+            status: true,
+            version: true,
+            updatedAt: true,
+            projectMembersByProjectId: {
+              where: { userId: actor.userId, status: 'active' },
+              select: { role: true },
+              take: 1,
+            },
+          },
+        }),
+        tx.projects.count({ where }),
+      ]);
+      const items = rows.slice(0, input.limit),
+        last = items.at(-1),
+        hasMore = rows.length > input.limit;
+      // One grouped count instead of a query per project; a coarse hint for choosing, not the task list.
+      const counts = items.length
+        ? await tx.tasks.groupBy({
+            by: ['projectId'],
+            where: {
+              tenantId,
+              projectId: { in: items.map((item) => item.id) },
+              assigneeId: actor.userId,
+              status: { in: ['todo', 'in_progress', 'blocked'] },
+            },
+            _count: { _all: true },
+          })
+        : [];
+      return {
+        items: items.map(({ projectMembersByProjectId, updatedAt, ...row }) => ({
+          ...row,
+          updatedAt: updatedAt.toISOString(),
+          role: projectMembersByProjectId[0]?.role ?? null,
+          openTaskCount: counts.find((count) => count.projectId === row.id)?._count._all ?? 0,
+        })),
+        total,
+        pageInfo: {
+          hasMore,
+          nextCursor:
+            hasMore && last ? encodeCursor({ at: last.updatedAt, id: last.id }, binding) : null,
+        },
+        readOnly: input.status === 'archived',
+      };
+    });
   }
   async project(actor: Actor, input: z.infer<typeof projectInput>) {
     const tenantId = this.tenant(actor);

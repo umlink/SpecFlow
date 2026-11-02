@@ -3110,5 +3110,41 @@
     "pushed": false,
     "deployed": false,
     "limitations": ["Browser business data uses Mock API; real backend UI integration and touch devices not verified", "AIFlow task completion confirmed by user and verified via MCP on 2026-11-02; local commit authorized, no push or deployment"]
+  },
+  "developerOnboardingSimplify": {
+    "date": "2026-11-02",
+    "status": "implemented_pending_migration_and_client_acceptance",
+    "change": "changes/developer-onboarding-simplify.md",
+    "scope": "Organization-scope tools get_tenant_context and list_my_projects; token written into the user-level client MCP config; Skill installed per machine; .aiflow.json optional",
+    "toolsTotal": 24,
+    "newTools": ["get_tenant_context", "list_my_projects", "list_my_defects"],
+    "contractChanged": true,
+    "migrations": [
+      "20261102000200_developer_onboarding_simplify",
+      "20261102000300_developer_token_plaintext",
+      "20261102000400_developer_ai_executable_guides"
+    ],
+    "migrationAppliedTo": ["krflow-dev", "krflow_test"],
+    "tokenPlaintextVisible": true,
+    "guideStyle": "ai_executable_instructions",
+    "guideTemplateVariable": "token",
+    "migrationDryRunRolledBack": true,
+    "checks": {
+      "serverUnit": { "files": 20, "passed": 79 },
+      "mysqlIntegration": { "developerAccess": 13, "developerGuides": 5 },
+      "webUnit": { "files": 2, "passed": 5 },
+      "serverTypecheck": true,
+      "webTypecheck": true,
+      "scopedEslint": true,
+      "prismaValidate": true,
+      "webBuildSeparateOutDir": true,
+      "serverBuildAndOpenapi": "blocked_by_sandbox_bulk_delete_policy",
+      "formatCheck": "baseline_files_fail_under_prettier_3.9.10"
+    },
+    "nativeClientAcceptance": false,
+    "committed": false,
+    "pushed": false,
+    "deployed": false,
+    "limitations": ["Guides migration applied to krflow-dev only; production still pending", "Codex literal http_headers and user-level ~/.codex/skills not verified on an installed client", "No real Codex/Claude onboarding or model conversation run", "Local .aiflow.json previously carried a plaintext token; removed here, rotation recommended"]
   }
 }

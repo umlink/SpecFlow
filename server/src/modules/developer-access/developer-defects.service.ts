@@ -1,17 +1,29 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
+import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
 import { DefectsService } from '../defects/defects.service.js';
 import type { Actor } from '../identity/actor.js';
 import type {
   ListDefectsInput,
+  MyDefectsInput,
   ReportMyDefectFixInput,
   UpdateMyDefectWorkInput,
 } from './developer-defects.dto.js';
 
+/** Statuses the owner still has to act on: closed and ready_for_retest are left out by default. */
+const openDefectStatuses = ['reported', 'in_progress', 'waiting_design', 'reopened'];
+
 @Injectable()
 export class DeveloperDefectsService {
-  constructor(private readonly defects: DefectsService) {}
+  constructor(
+    private readonly defects: DefectsService,
+    private readonly db: PrismaService,
+    private readonly access: AccessService,
+  ) {}
 
   private tenant(actor: Actor): string {
     if (!actor.tenantId || !actor.personalTokenId)
@@ -21,6 +33,98 @@ export class DeveloperDefectsService {
 
   list(actor: Actor, input: ListDefectsInput) {
     return this.defects.list(actor, this.tenant(actor), input.projectId, input);
+  }
+  /**
+   * Defects assigned to the owner across the projects they can read. Membership scoping keeps the
+   * result inside what access.project would allow, without asking the user for a project first.
+   */
+  async listMine(actor: Actor, input: MyDefectsInput) {
+    const tenantId = this.tenant(actor);
+    const statuses = input.status ?? openDefectStatuses;
+    return this.db.$transaction(async (tx) => {
+      await this.access.tenant(actor, tenantId, { tx });
+      const memberships = await tx.projectMembers.findMany({
+        where: {
+          tenantId,
+          userId: actor.userId,
+          status: 'active',
+          projectIdRelation: { status: 'active' },
+        },
+        select: { projectId: true, projectIdRelation: { select: { key: true, name: true } } },
+      });
+      const binding = { tenantId, userId: actor.userId, statuses, resource: 'my-defects' };
+      const cursor = decodeCursor(input.cursor, binding);
+      if (!memberships.length)
+        return {
+          items: [],
+          total: 0,
+          statuses,
+          pageInfo: { hasMore: false, nextCursor: null },
+        };
+      const where: Prisma.DefectsWhereInput = {
+        tenantId,
+        projectId: { in: memberships.map((membership) => membership.projectId) },
+        assigneeId: actor.userId,
+        status: { in: statuses },
+      };
+      const [rows, total] = await Promise.all([
+        tx.defects.findMany({
+          where: {
+            AND: [
+              where,
+              ...(cursor
+                ? [
+                    {
+                      OR: [
+                        { updatedAt: { lt: cursor.at } },
+                        { updatedAt: cursor.at, id: { lt: cursor.id } },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          take: input.limit + 1,
+          select: {
+            id: true,
+            code: true,
+            projectId: true,
+            title: true,
+            status: true,
+            severity: true,
+            priority: true,
+            version: true,
+            updatedAt: true,
+            requirementCodeSnapshot: true,
+            requirementTitleSnapshot: true,
+            iterationNameSnapshot: true,
+          },
+        }),
+        tx.defects.count({ where }),
+      ]);
+      const items = rows.slice(0, input.limit),
+        last = items.at(-1),
+        hasMore = rows.length > input.limit;
+      const projects = new Map(
+        memberships.map((membership) => [membership.projectId, membership.projectIdRelation]),
+      );
+      return {
+        items: items.map(({ updatedAt, ...row }) => ({
+          ...row,
+          updatedAt: updatedAt.toISOString(),
+          projectKey: projects.get(row.projectId)?.key ?? null,
+          projectName: projects.get(row.projectId)?.name ?? null,
+        })),
+        total,
+        statuses,
+        pageInfo: {
+          hasMore,
+          nextCursor:
+            hasMore && last ? encodeCursor({ at: last.updatedAt, id: last.id }, binding) : null,
+        },
+      };
+    });
   }
 
   get(actor: Actor, input: { projectId: string; defectId: string }) {

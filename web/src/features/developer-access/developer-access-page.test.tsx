@@ -38,6 +38,7 @@ const item = {
   tenantId: 'org-a',
   name: '开发电脑',
   prefix: secret.slice(0, 12),
+  token: secret,
   createdAt: '2026-11-02T00:00:00Z',
   expiresAt: '2026-12-02T00:00:00Z',
   revokedAt: null,
@@ -98,42 +99,48 @@ function harness() {
 async function createToken() {
   fireEvent.change(await screen.findByLabelText('令牌名称'), { target: { value: '开发电脑' } });
   fireEvent.click(screen.getByRole('button', { name: '创建组织令牌' }));
-  expect(await screen.findByLabelText('新令牌（仅此一次）')).toHaveValue(secret);
+  // The value is stored server-side; the refetched list is what surfaces it.
+  expect(await screen.findByText(secret)).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: '创建组织令牌' })).toBeEnabled());
 }
 
-it('keeps token metadata after returning while clearing the secret and excluding it from caches', async () => {
-  const cache = harness();
+it('shows the stored token after leaving and returning', async () => {
+  harness();
   await createToken();
-  expect(
-    JSON.stringify(
-      cache
-        .getQueryCache()
-        .getAll()
-        .map((query) => query.state.data),
-    ),
-  ).not.toContain(secret);
-  expect(
-    JSON.stringify(
-      cache
-        .getMutationCache()
-        .getAll()
-        .map((mutation) => mutation.state),
-    ),
-  ).not.toContain(secret);
   fireEvent.click(screen.getByRole('link', { name: '离开接入页' }));
   fireEvent.click(await screen.findByRole('link', { name: '返回接入页' }));
   expect(await screen.findByText('开发电脑', { exact: true })).toBeInTheDocument();
-  expect(screen.queryByLabelText('新令牌（仅此一次）')).not.toBeInTheDocument();
+  expect(await screen.findByText(secret)).toBeInTheDocument();
 });
 
-it('clears the secret and form when the organization route changes', async () => {
+/** Typed lookup: the config blocks are textareas, and assertions read their values. */
+function configValue(name: string) {
+  const element = screen.getByLabelText(name);
+  if (!(element instanceof HTMLTextAreaElement)) throw new Error(`${name} is not a textarea`);
+  return element.value;
+}
+
+it('clears the form and drops the token when the organization route changes', async () => {
   harness();
   await createToken();
   fireEvent.click(screen.getByRole('link', { name: '切换组织' }));
-  expect(await screen.findByDisplayValue(/"tenantId": "org-b"/)).toBeInTheDocument();
+  expect(await screen.findByText(/组织 B · 个人组织令牌/)).toBeInTheDocument();
   expect(await screen.findByLabelText('令牌名称')).toHaveValue('');
-  expect(screen.queryByLabelText('新令牌（仅此一次）')).not.toBeInTheDocument();
+  // org-b has no tokens, so the previous organization's token must not reach the config.
+  expect(configValue('Claude Code（用户级，~/.claude.json）')).not.toContain(secret);
+  expect(configValue('Claude Code（用户级，~/.claude.json）')).toContain('afp_你的令牌');
+});
+
+it('builds the client configuration with the token, and with a placeholder before it exists', async () => {
+  harness();
+  await screen.findByLabelText('Claude Code（用户级，~/.claude.json）');
+  expect(configValue('Claude Code（用户级，~/.claude.json）')).toContain('afp_你的令牌');
+  expect(configValue('Claude Code（用户级，~/.claude.json）')).toContain('/api/mcp');
+  await createToken();
+  expect(configValue('Claude Code（用户级，~/.claude.json）')).toContain(secret);
+  expect(configValue('Claude Code（用户级，~/.claude.json）')).not.toContain('afp_你的令牌');
+  expect(configValue('Codex（用户级，~/.codex/config.toml）')).toContain('[mcp_servers.aiflow]');
+  expect(configValue('Codex（用户级，~/.codex/config.toml）')).toContain(secret);
 });
 
 it('does not offer token creation when reading the token list is forbidden', async () => {

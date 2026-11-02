@@ -1,4 +1,6 @@
 // Initial data only. Later edits are maintained in the database, never overwritten by startup.
+// Superseded by 20261102000200_developer_onboarding_simplify. Re-running rewrites an already
+// applied migration with the old seven-step text; keep this file as the historical seed only.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 const root = new URL(

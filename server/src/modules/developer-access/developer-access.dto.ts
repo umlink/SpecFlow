@@ -13,6 +13,8 @@ export const tokenView = z.strictObject({
   tenantId: z.uuid(),
   name: z.string(),
   prefix: z.string(),
+  /** Owner-visible token value; null for tokens created before the value was kept. */
+  token: z.string().nullable(),
   createdAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),
   revokedAt: z.iso.datetime().nullable(),

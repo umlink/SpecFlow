@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: d9102d40317504d24fa18436ed405ba8d93614aeca0cf4c46fdc954b2cfdf820
+// Generated from web/openapi.json; SHA-256: 965eefeb348aeabb75a6cb99594011ef43d0886b035458f4aaf3237f14075dd8
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -31058,6 +31058,7 @@ export interface operations {
                                 tenantId: string;
                                 name: string;
                                 prefix: string;
+                                token: string | null;
                                 /** Format: date-time */
                                 createdAt: string;
                                 /** Format: date-time */
@@ -31226,6 +31227,7 @@ export interface operations {
                                 tenantId: string;
                                 name: string;
                                 prefix: string;
+                                token: string | null;
                                 /** Format: date-time */
                                 createdAt: string;
                                 /** Format: date-time */

@@ -1172,6 +1172,8 @@ model PersonalAccessTokens {
   tenantId                    String                   @map("tenant_id") @db.Char(36)
   name                        String                   @db.VarChar(100)
   tokenHash                   String                   @unique(map: "uq_personal_access_token_hash") @map("token_hash") @db.Char(64)
+  /// Cleartext kept so the owner can read it again; lookup still uses tokenHash.
+  tokenValue                  String?                  @map("token_value") @db.VarChar(64)
   tokenPrefix                 String                   @map("token_prefix") @db.VarChar(16)
   scope                       String                   @default("developer") @db.VarChar(32)
   allowTestExecution          Boolean                  @default(false) @map("allow_test_execution")

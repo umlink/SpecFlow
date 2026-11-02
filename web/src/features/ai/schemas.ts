@@ -143,6 +143,7 @@ export const breakdownResultSchema = z.union([
     requestId: z.uuid(),
     sourceVersion: z.number().int(),
     status: z.literal('success'),
+    answerMd: z.string(),
     drafts: z.array(breakdownDraftSchema.extend({ sourceIds: z.array(z.string()).min(1) })).max(8),
     assessment: z.array(
       z.object({
@@ -199,14 +200,15 @@ export const riskAdviceSchema = z.union([
 ]);
 export type BreakdownDraft = z.infer<typeof breakdownDraftSchema>;
 export type BreakdownResult = z.infer<typeof breakdownResultSchema>;
-export const breakdownProgressSchema = z.object({
-  assessment: z.array(z.object({ requirement: z.string(), explanation: z.string() })).max(80),
-  questions: z.array(z.string()).max(20),
-  drafts: z.array(z.object({ title: z.string(), descriptionMd: z.string().nullable() })).max(8),
+export const breakdownMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  contentMd: z.string().trim().min(1).max(20000),
+  drafts: z.array(breakdownDraftSchema).max(8).optional(),
 });
+export type BreakdownMessage = z.infer<typeof breakdownMessageSchema>;
 export const breakdownStreamSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('started'), requestId: z.uuid() }),
-  z.object({ type: z.literal('preview'), progress: breakdownProgressSchema }),
+  z.object({ type: z.literal('preview'), text: z.string().max(65536) }),
   z.object({ type: z.literal('reset') }),
   z.object({ type: z.literal('completed'), result: breakdownResultSchema }),
   z.object({
@@ -226,7 +228,6 @@ export const breakdownRequestSchema = z.object({
 }) satisfies z.ZodType<
   operations['getRequirementBreakdownRequest']['responses'][200]['content']['application/json']['data']
 >;
-export type BreakdownProgress = z.infer<typeof breakdownProgressSchema>;
 export type RiskAdvice = z.infer<typeof riskAdviceSchema>;
 
 export const riskAdviceProgressSchema = z.object({

@@ -331,6 +331,7 @@ describe('cross-module in-flight AI revocation with real HTTP and MySQL', () => 
       },
     ];
     const output = breakdownOutput.parse({
+      answerMd: '需要补充实现与验证任务。',
       assessment: [
         {
           requirement: 'Implement the source requirement',
@@ -348,7 +349,7 @@ describe('cross-module in-flight AI revocation with real HTTP and MySQL', () => 
       f.member,
       'POST',
       projectPath(f) + `/requirements/${source.id}/breakdown-requests`,
-      { sourceVersion: source.version },
+      { sourceVersion: source.version, messages: [{ role: 'user', contentMd: '请拆解该需求' }] },
       generationKey,
     );
     await waitForProvider(pause, pending);
@@ -383,7 +384,7 @@ describe('cross-module in-flight AI revocation with real HTTP and MySQL', () => 
       f.member,
       'POST',
       projectPath(f) + `/requirements/${source.id}/breakdown-requests`,
-      { sourceVersion: source.version },
+      { sourceVersion: source.version, messages: [{ role: 'user', contentMd: '请拆解该需求' }] },
       generationKey,
     );
     const confirmation = await api(

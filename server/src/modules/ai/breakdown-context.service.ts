@@ -9,6 +9,7 @@ import type { Actor } from '../identity/actor.js';
 import { RequirementResourcesService } from '../requirements/requirement-resources.service.js';
 import type { ResourceScope } from '../requirements/requirement-resources.service.js';
 import { selectedPrd, breakdownSource, breakdownOutput } from './dto/breakdown.dto.js';
+import type { breakdownMessage } from './dto/breakdown.dto.js';
 import { modelMarkdown } from './ai-input.js';
 import { prototypeSemantics } from './prototype-semantics.js';
 
@@ -121,11 +122,26 @@ export class BreakdownContextService {
     scope: ResourceScope,
     version: number,
     selected: z.infer<typeof selectedPrd>[],
+    messages: z.infer<typeof breakdownMessage>[] = [],
   ) {
     const selectedPrds = [...selected].sort((a, b) => a.resourceId.localeCompare(b.resourceId));
     const seed = await this.db.$transaction((tx) =>
       this.capture(tx, actor, scope, version, selectedPrds),
     );
+    // The latest message is the current question; earlier turns are reference-only context.
+    const question = modelMarkdown(messages.at(-1)?.contentMd ?? '');
+    const history = messages.slice(0, -1).map((message) => ({
+      role: message.role,
+      content: modelMarkdown(message.contentMd),
+      ...(message.drafts?.length
+        ? {
+            drafts: message.drafts.map((draft) => ({
+              ...draft,
+              descriptionMd: modelMarkdown(draft.descriptionMd ?? null),
+            })),
+          }
+        : {}),
+    }));
     const sources: z.infer<typeof breakdownSource>[] = [
       {
         sourceId: 'brief',
@@ -152,6 +168,8 @@ export class BreakdownContextService {
       linked_tasks: JSON.stringify(
         seed.tasks.map((t) => ({ ...t, descriptionMd: modelMarkdown(t.descriptionMd) })),
       ),
+      history: JSON.stringify(history),
+      question,
     };
     let bytes = Buffer.byteLength(JSON.stringify(variables), 'utf8');
     if (bytes > 512 * 1024) throw new BusinessError(400, 'AI_INPUT_TOO_LARGE');
@@ -199,7 +217,9 @@ export class BreakdownContextService {
   ) {
     const taskIds = new Map(tasks.map((t) => [t.id, t]));
     const sourceIds = new Set(sources.map((s) => s.sourceId));
-    if (!result.assessment.length) throw new BusinessError(502, 'AI_OUTPUT_INVALID');
+    // A conversational turn may only ask a clarifying question, so an empty
+    // assessment is valid; every assessment item that is present still needs
+    // valid sources and task references.
     for (const item of result.assessment) {
       if (
         item.sourceIds.some((id) => !sourceIds.has(id)) ||

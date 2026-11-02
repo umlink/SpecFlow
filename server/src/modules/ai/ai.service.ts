@@ -359,6 +359,7 @@ export class AiService {
               'sourceVersion',
               'confirmCompletedRequirement',
               'sourceSnapshot',
+              'historyHash',
             ]
           : options.feature === 'test_case_generation'
             ? [

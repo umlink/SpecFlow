@@ -315,7 +315,9 @@ const incrementalDraft = {
   priority: 'P2',
   estimateHours: null,
 };
+const chatMessage = [{ role: 'user', contentMd: '请根据当前资料拆解任务' }];
 const incrementalAnswer = (drafts = [incrementalDraft]) => ({
+  answerMd: '已根据当前资料评估覆盖并提出增量任务。',
   assessment: [
     {
       requirement: '异常流程',
@@ -370,6 +372,7 @@ describe('comprehensive incremental breakdown, real HTTP/MySQL', () => {
         payload: {
           sourceVersion: 0,
           selectedPrds: [{ resourceId: chosen.node.id, contentRevision: 1 }],
+          messages: chatMessage,
         },
       });
       expect(response.statusCode, response.body).toBe(200);
@@ -419,7 +422,7 @@ describe('comprehensive incremental breakdown, real HTTP/MySQL', () => {
         method: 'POST',
         url: `${prefix}/requirements/${rid}/breakdown-requests`,
         headers: headers(),
-        payload: { sourceVersion: 0, selectedPrds: [] },
+        payload: { sourceVersion: 0, selectedPrds: [], messages: chatMessage },
       });
       expect(response.statusCode, response.body).toBe(200);
       const result = breakdownResponse.parse(response.json<unknown>());
@@ -472,6 +475,7 @@ describe('comprehensive incremental breakdown, real HTTP/MySQL', () => {
           payload: {
             sourceVersion: 0,
             selectedPrds: [{ resourceId: chosen.node.id, contentRevision: 1 }],
+            messages: chatMessage,
           },
         });
         expect(response.statusCode, response.body).toBe(200);
@@ -520,7 +524,7 @@ describe('comprehensive incremental breakdown, real HTTP/MySQL', () => {
           method: 'POST',
           url: `${prefix}/requirements/${rid}/breakdown-requests`,
           headers: headers(),
-          payload: { sourceVersion: 0 },
+          payload: { sourceVersion: 0, messages: chatMessage },
         });
         expect(response.statusCode, response.body).toBe(200);
         const parsed = breakdownResponse.parse(response.json<unknown>());
@@ -576,7 +580,7 @@ describe('comprehensive incremental breakdown, real HTTP/MySQL', () => {
           method: 'POST',
           url: `${prefix}/requirements/${rid}/breakdown-requests`,
           headers: headers(),
-          payload: { sourceVersion: 0 },
+          payload: { sourceVersion: 0, messages: chatMessage },
         });
         expect(response.statusCode, response.body).toBe(502);
         expect(await db.tasks.count({ where: { requirementId: rid } })).toBe(0);

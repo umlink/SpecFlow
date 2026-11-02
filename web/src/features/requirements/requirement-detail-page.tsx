@@ -400,7 +400,6 @@ function RequirementDetailPageBody() {
                 tenantId={tenantId}
                 projectId={projectId}
                 requirementId={requirement.id}
-                requirementVersion={requirement.version}
                 primary={
                   requirement.status === 'confirmed' &&
                   summary.data !== undefined &&

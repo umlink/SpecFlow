@@ -27,6 +27,7 @@ import {
 import type {
   AiFeatureConfig,
   BreakdownDraft,
+  BreakdownMessage,
   BreakdownResult,
   RiskAdvice,
   AiFeature,
@@ -204,13 +205,16 @@ export function getAiUsage(tenantId: string, month: string, signal: AbortSignal)
   );
 }
 
-export async function generateBreakdown(
+export async function sendBreakdownMessage(
   tenantId: string,
   projectId: string,
   requirementId: string,
-  sourceVersion: number,
+  input: {
+    sourceVersion: number;
+    selectedPrds: Array<{ resourceId: string; contentRevision: number }>;
+    messages: BreakdownMessage[];
+  },
   idempotencyKey: string,
-  selectedPrds: Array<{ resourceId: string; contentRevision: number }> = [],
   stream?: {
     signal: AbortSignal;
     onProgress: (
@@ -232,7 +236,7 @@ export async function generateBreakdown(
               path: { tenantId, projectId, requirementId },
               header: idempotency(idempotencyKey),
             },
-            body: { sourceVersion, selectedPrds },
+            body: input,
             signal: stream.signal,
             parseAs: 'stream',
           },
@@ -262,7 +266,7 @@ export async function generateBreakdown(
             path: { tenantId, projectId, requirementId },
             header: { 'Idempotency-Key': idempotencyKey, 'idempotency-key': idempotencyKey },
           },
-          body: { sourceVersion, selectedPrds },
+          body: input,
         },
       ),
     breakdownResultSchema,
@@ -303,7 +307,12 @@ export async function confirmBreakdown(
   tenantId: string,
   projectId: string,
   requirementId: string,
-  input: { requestId: string; sourceVersion: number; tasks: BreakdownDraft[] },
+  input: {
+    requestId: string;
+    sourceVersion: number;
+    tasks: BreakdownDraft[];
+    confirmCompletedRequirement?: boolean;
+  },
   idempotencyKey: string,
 ): Promise<{ createdTasks: { id: string }[] }> {
   return idempotentWriteApi(

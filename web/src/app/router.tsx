@@ -170,6 +170,13 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
+                    path: 'requirements/:requirementId/breakdown',
+                    lazy: async () => ({
+                      Component: (await import('@/features/requirements/breakdown-page'))
+                        .BreakdownPage,
+                    }),
+                  },
+                  {
                     path: 'risks',
                     lazy: async () => ({
                       Component: (await import('@/features/risks/risk-list-page')).RiskListPage,

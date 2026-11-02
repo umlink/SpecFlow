@@ -6,13 +6,31 @@ export const selectedPrd = z.strictObject({
   resourceId: z.uuidv7(),
   contentRevision: versionSchema,
 });
-export const breakdownBody = z.strictObject({
-  sourceVersion: versionSchema,
-  selectedPrds: z.array(selectedPrd).max(50).default([]),
-});
 export const draftSchema = taskCreate
   .pick({ title: true, descriptionMd: true, priority: true, estimateHours: true })
   .strict();
+/** One chat turn. Assistant answers may be long because they can carry a Markdown analysis. */
+export const breakdownMessage = z.strictObject({
+  role: z.enum(['user', 'assistant']),
+  contentMd: z.string().trim().min(1).max(20000),
+  /** The assistant's current draft set, so later turns can refine it. */
+  drafts: z.array(draftSchema).max(8).optional(),
+});
+export const breakdownBody = z
+  .strictObject({
+    sourceVersion: versionSchema,
+    selectedPrds: z.array(selectedPrd).max(50).default([]),
+    messages: z.array(breakdownMessage).min(1).max(20),
+  })
+  .refine((body) => body.messages.at(-1)?.role === 'user', {
+    message: 'The latest message must come from the user.',
+  })
+  .refine(
+    (body) => body.messages.every((message) => message.role === 'assistant' || !message.drafts),
+    {
+      message: 'Only assistant history may carry drafts.',
+    },
+  );
 export const sourcedDraftSchema = draftSchema.extend({
   sourceIds: z.array(z.string().min(1).max(100)).min(1).max(100),
 });
@@ -30,16 +48,22 @@ export const breakdownSource = z.object({
   resourceId: z.uuidv7().nullable(),
   contentRevision: versionSchema,
 });
+/**
+ * answerMd must stay the first field so the SSE preview can decode it without
+ * waiting for the rest of the JSON object.
+ */
 export const breakdownOutput = z.strictObject({
-  assessment: z.array(breakdownAssessment).max(80),
-  questions: z.array(z.string().trim().min(1).max(2000)).max(20),
-  drafts: z.array(sourcedDraftSchema).max(8),
+  answerMd: z.string().trim().min(1).max(65536),
+  questions: z.array(z.string().trim().min(1).max(2000)).max(20).default([]),
+  drafts: z.array(sourcedDraftSchema).max(8).default([]),
+  assessment: z.array(breakdownAssessment).max(80).default([]),
 });
 export const breakdownResponse = z.union([
   z.strictObject({
     requestId: z.uuid(),
     sourceVersion: versionSchema,
     status: z.literal('success'),
+    answerMd: z.string(),
     drafts: z.array(sourcedDraftSchema).max(8),
     assessment: z.array(breakdownAssessment).max(80),
     questions: z.array(z.string()).max(20),
@@ -53,27 +77,6 @@ export const breakdownResponse = z.union([
     status: z.literal('processing'),
   }),
 ]);
-export const breakdownPreviewSchema = z.object({
-  assessment: z
-    .array(
-      z.object({
-        requirement: z.string().max(1000).default(''),
-        explanation: z.string().max(4000).default(''),
-      }),
-    )
-    .max(80)
-    .default([]),
-  questions: z.array(z.string().max(2000)).max(20).default([]),
-  drafts: z
-    .array(
-      z.object({
-        title: z.string().max(200).default(''),
-        descriptionMd: z.string().max(102400).nullable().default(null),
-      }),
-    )
-    .max(8)
-    .default([]),
-});
 export const breakdownRequestStatus = z.object({
   requestId: z.uuid(),
   status: aiRequestStatus,
@@ -82,7 +85,7 @@ export const breakdownRequestStatus = z.object({
 });
 export const breakdownStreamEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('started'), requestId: z.uuidv7() }),
-  z.object({ type: z.literal('preview'), progress: breakdownPreviewSchema }),
+  z.object({ type: z.literal('preview'), text: z.string().max(65536) }),
   z.object({ type: z.literal('reset') }),
   z.object({ type: z.literal('completed'), result: breakdownResponse }),
   z.object({

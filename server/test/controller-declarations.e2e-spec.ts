@@ -156,7 +156,10 @@ describe('controller rollout protocol regressions', () => {
       method: 'POST',
       url: `${requirement}/breakdown-requests`,
       headers,
-      payload: { sourceVersion: 0 },
+      payload: {
+        sourceVersion: 0,
+        messages: [{ role: 'user', contentMd: '请拆解当前需求' }],
+      },
     });
     expect(response.statusCode).toBe(202);
     expect(successEnvelopeSchema(breakdownResponse).parse(response.json<unknown>()).data).toEqual(
@@ -167,7 +170,11 @@ describe('controller rollout protocol regressions', () => {
       tid,
       pid,
       rid,
-      { sourceVersion: 0, selectedPrds: [] },
+      {
+        sourceVersion: 0,
+        selectedPrds: [],
+        messages: [{ role: 'user', contentMd: '请拆解当前需求' }],
+      },
       headers['idempotency-key'],
     );
   });
@@ -177,7 +184,10 @@ describe('controller rollout protocol regressions', () => {
       method: 'POST',
       url: `${requirement}/breakdown-requests/stream`,
       headers,
-      payload: { sourceVersion: 0 },
+      payload: {
+        sourceVersion: 0,
+        messages: [{ role: 'user', contentMd: '请拆解当前需求' }],
+      },
     });
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toContain('text/event-stream');

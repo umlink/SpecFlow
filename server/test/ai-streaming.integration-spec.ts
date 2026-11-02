@@ -99,6 +99,7 @@ beforeAll(async () => {
   token = (await f.app.get(AuthService).issueAccess(f.leader, f.tenantId)).accessToken;
 });
 const taskOutput = {
+  answerMd: '建议补充输入校验任务，并确认重试次数。',
   assessment: [
     {
       requirement: '登录校验',
@@ -130,7 +131,11 @@ async function breakdownScenario() {
         'content-type': 'application/json',
         'idempotency-key': s.key,
       },
-      body: JSON.stringify({ sourceVersion: 0, selectedPrds: [] }),
+      body: JSON.stringify({
+        sourceVersion: 0,
+        selectedPrds: [],
+        messages: [{ role: 'user', contentMd: '请拆解当前需求' }],
+      }),
     });
   return { ...s, path, stream };
 }
@@ -138,9 +143,7 @@ describe('breakdown streaming with real HTTP/MySQL and model stub', () => {
   it('previews partial tasks before completion and creates only after a valid explicit confirmation', async () => {
     const s = await breakdownScenario();
     handler = async (_call, progress) => {
-      await progress?.(
-        '{"assessment":[],"questions":[],"drafts":[{"title":"正在拆出的任务","descriptionMd":"逐步生成',
-      );
+      await progress?.('{"answerMd":"正在拆解：先核对覆盖，再补');
       expect(await f.db.tasks.count({ where: { requirementId: s.rid } })).toBe(0);
       return { ...answer, content: JSON.stringify(taskOutput) };
     };
@@ -151,7 +154,7 @@ describe('breakdown streaming with real HTTP/MySQL and model stub', () => {
     expect(frames.map((frame) => frame.type)).toEqual(['started', 'preview', 'completed']);
     expect(frames[1]).toMatchObject({
       type: 'preview',
-      progress: { drafts: [{ title: '正在拆出的任务', descriptionMd: '逐步生成' }] },
+      text: '正在拆解：先核对覆盖，再补',
     });
     const completed = frames.find((frame) => frame.type === 'completed');
     if (completed?.type !== 'completed' || completed.result.status !== 'success')
@@ -181,7 +184,7 @@ describe('breakdown streaming with real HTTP/MySQL and model stub', () => {
     const s = await breakdownScenario();
     let requestId = '';
     handler = async (_call, progress) => {
-      await progress?.('{"drafts":[{"title":"暂时草稿');
+      await progress?.('{"answerMd":"暂时草稿');
       const row = await f.db.aiRequests.findFirstOrThrow({
         where: { tenantId: f.tenantId, requestKey: s.key },
       });
@@ -204,7 +207,7 @@ describe('breakdown streaming with real HTTP/MySQL and model stub', () => {
   it('cancels only the caller request and never permits late output to create tasks', async () => {
     const s = await breakdownScenario();
     handler = async (_call, progress) => {
-      await progress?.('{"drafts":[{"title":"停止前的草稿');
+      await progress?.('{"answerMd":"停止前的草稿');
       const row = await f.db.aiRequests.findFirstOrThrow({
         where: { tenantId: f.tenantId, requestKey: s.key },
       });

@@ -758,7 +758,7 @@ describe('AI foundation with real HTTP/MySQL and external-provider stub', () => 
           })
         ).statusCode,
       ).toBe(200);
-      expect(fake.calls[0]?.input).toContain('根据需求说明与独立验收标准综合评估覆盖');
+      expect(fake.calls[0]?.input).toContain('请通过对话帮助团队理解当前需求');
       expect(fake.calls[0]?.input).not.toContain('New Only this requirement');
       expect(
         (
@@ -905,7 +905,9 @@ const drafts = (count = 2) =>
     estimateHours: '1.00',
     sourceIds: ['brief'],
   }));
+const breakdownQuestion = [{ role: 'user', contentMd: '请拆解当前需求' }];
 const breakdownAnswer = (count = 2) => ({
+  answerMd: '当前需求的实现任务尚不完整，建议补充以下任务。',
   assessment: [
     {
       requirement: 'Current source',
@@ -954,7 +956,13 @@ async function generated(f: Fixture, id: string, count = 2, key = newId()) {
       usage: { promptTokens: 7, completionTokens: 3, totalTokens: 10 },
       httpStatus: 200,
     });
-  const response = await breakdownRequest(f, id, 'breakdown-requests', { sourceVersion: 0 }, key);
+  const response = await breakdownRequest(
+    f,
+    id,
+    'breakdown-requests',
+    { sourceVersion: 0, messages: breakdownQuestion },
+    key,
+  );
   expect(response.statusCode, response.body).toBe(200);
   const result = breakdownResponse.parse(response.json<unknown>());
   if (result.status !== 'success') throw new Error('Expected generated drafts');
@@ -983,7 +991,7 @@ describe('AI requirement breakdown with real HTTP/MySQL and shared task creation
       f,
       source.id,
       'breakdown-requests',
-      { sourceVersion: 0 },
+      { sourceVersion: 0, messages: breakdownQuestion },
       key,
     );
     expect(repeated.statusCode).toBe(409);
@@ -1102,15 +1110,30 @@ describe('AI requirement breakdown with real HTTP/MySQL and shared task creation
         httpStatus: 200,
       });
     expect(
-      (await breakdownRequest(f, source.id, 'breakdown-requests', { sourceVersion: 0 })).statusCode,
+      (
+        await breakdownRequest(f, source.id, 'breakdown-requests', {
+          sourceVersion: 0,
+          messages: breakdownQuestion,
+        })
+      ).statusCode,
     ).toBe(502);
     await db.requirements.update({ where: { id: source.id }, data: { version: 1 } });
     expect(
-      (await breakdownRequest(f, source.id, 'breakdown-requests', { sourceVersion: 0 })).statusCode,
+      (
+        await breakdownRequest(f, source.id, 'breakdown-requests', {
+          sourceVersion: 0,
+          messages: breakdownQuestion,
+        })
+      ).statusCode,
     ).toBe(409);
     await db.requirements.update({ where: { id: source.id }, data: { status: 'cancelled' } });
     expect(
-      (await breakdownRequest(f, source.id, 'breakdown-requests', { sourceVersion: 1 })).statusCode,
+      (
+        await breakdownRequest(f, source.id, 'breakdown-requests', {
+          sourceVersion: 1,
+          messages: breakdownQuestion,
+        })
+      ).statusCode,
     ).toBe(409);
     expect(await db.tasks.count({ where: { tenantId: f.tid } })).toBe(0);
     expect(fake.calls).toHaveLength(1);
@@ -1120,7 +1143,10 @@ describe('AI requirement breakdown with real HTTP/MySQL and shared task creation
     await enabled(f);
     const source = await requirement(f),
       held = gate(JSON.stringify(breakdownAnswer(2)));
-    const pending = breakdownRequest(f, source.id, 'breakdown-requests', { sourceVersion: 0 });
+    const pending = breakdownRequest(f, source.id, 'breakdown-requests', {
+      sourceVersion: 0,
+      messages: breakdownQuestion,
+    });
     await held.started;
     await db.requirements.update({
       where: { id: source.id },

@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 965eefeb348aeabb75a6cb99594011ef43d0886b035458f4aaf3237f14075dd8
+// Generated from web/openapi.json; SHA-256: d89c0c4e01555459c2028ca93eeefbf646a9df2032c4a5af63ea56fc4d530a90
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -20769,6 +20769,21 @@ export interface operations {
                         resourceId: string;
                         contentRevision: number;
                     }[];
+                    messages: {
+                        /** @enum {string} */
+                        role: "user" | "assistant";
+                        contentMd: string;
+                        drafts?: {
+                            title: string;
+                            descriptionMd?: string | null;
+                            /**
+                             * @default P2
+                             * @enum {string}
+                             */
+                            priority?: "P0" | "P1" | "P2" | "P3";
+                            estimateHours?: string | null;
+                        }[];
+                    }[];
                 };
             };
         };
@@ -20787,6 +20802,7 @@ export interface operations {
                             sourceVersion: number;
                             /** @enum {string} */
                             status: "success";
+                            answerMd: string;
                             drafts: {
                                 title: string;
                                 descriptionMd?: string | null;
@@ -20847,6 +20863,7 @@ export interface operations {
                             sourceVersion: number;
                             /** @enum {string} */
                             status: "success";
+                            answerMd: string;
                             drafts: {
                                 title: string;
                                 descriptionMd?: string | null;
@@ -21028,6 +21045,21 @@ export interface operations {
                         resourceId: string;
                         contentRevision: number;
                     }[];
+                    messages: {
+                        /** @enum {string} */
+                        role: "user" | "assistant";
+                        contentMd: string;
+                        drafts?: {
+                            title: string;
+                            descriptionMd?: string | null;
+                            /**
+                             * @default P2
+                             * @enum {string}
+                             */
+                            priority?: "P0" | "P1" | "P2" | "P3";
+                            estimateHours?: string | null;
+                        }[];
+                    }[];
                 };
             };
         };
@@ -21046,24 +21078,7 @@ export interface operations {
                     } | {
                         /** @enum {string} */
                         type: "preview";
-                        progress: {
-                            /** @default [] */
-                            assessment: {
-                                /** @default  */
-                                requirement: string;
-                                /** @default  */
-                                explanation: string;
-                            }[];
-                            /** @default [] */
-                            questions: string[];
-                            /** @default [] */
-                            drafts: {
-                                /** @default  */
-                                title: string;
-                                /** @default null */
-                                descriptionMd: string | null;
-                            }[];
-                        };
+                        text: string;
                     } | {
                         /** @enum {string} */
                         type: "reset";
@@ -21076,6 +21091,7 @@ export interface operations {
                             sourceVersion: number;
                             /** @enum {string} */
                             status: "success";
+                            answerMd: string;
                             drafts: {
                                 title: string;
                                 descriptionMd?: string | null;

@@ -35937,10 +35937,79 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "messages": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "assistant"
+                          ]
+                        },
+                        "contentMd": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 20000
+                        },
+                        "drafts": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "descriptionMd": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "priority": {
+                                "default": "P2",
+                                "type": "string",
+                                "enum": [
+                                  "P0",
+                                  "P1",
+                                  "P2",
+                                  "P3"
+                                ]
+                              },
+                              "estimateHours": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^(0|[1-9]\\d{0,3})(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "required": [
+                              "title"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "role",
+                        "contentMd"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
-                  "sourceVersion"
+                  "sourceVersion",
+                  "messages"
                 ],
                 "additionalProperties": false
               }
@@ -35988,6 +36057,9 @@
                               "enum": [
                                 "success"
                               ]
+                            },
+                            "answerMd": {
+                              "type": "string"
                             },
                             "drafts": {
                               "maxItems": 8,
@@ -36163,6 +36235,7 @@
                             "requestId",
                             "sourceVersion",
                             "status",
+                            "answerMd",
                             "drafts",
                             "assessment",
                             "questions",
@@ -36259,6 +36332,9 @@
                                 "success"
                               ]
                             },
+                            "answerMd": {
+                              "type": "string"
+                            },
                             "drafts": {
                               "maxItems": 8,
                               "type": "array",
@@ -36433,6 +36509,7 @@
                             "requestId",
                             "sourceVersion",
                             "status",
+                            "answerMd",
                             "drafts",
                             "assessment",
                             "questions",
@@ -36711,10 +36788,79 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "messages": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "assistant"
+                          ]
+                        },
+                        "contentMd": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 20000
+                        },
+                        "drafts": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "descriptionMd": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "priority": {
+                                "default": "P2",
+                                "type": "string",
+                                "enum": [
+                                  "P0",
+                                  "P1",
+                                  "P2",
+                                  "P3"
+                                ]
+                              },
+                              "estimateHours": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^(0|[1-9]\\d{0,3})(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "required": [
+                              "title"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "role",
+                        "contentMd"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
-                  "sourceVersion"
+                  "sourceVersion",
+                  "messages"
                 ],
                 "additionalProperties": false
               }
@@ -36758,83 +36904,14 @@
                             "preview"
                           ]
                         },
-                        "progress": {
-                          "type": "object",
-                          "properties": {
-                            "assessment": {
-                              "default": [],
-                              "maxItems": 80,
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "requirement": {
-                                    "default": "",
-                                    "type": "string",
-                                    "maxLength": 1000
-                                  },
-                                  "explanation": {
-                                    "default": "",
-                                    "type": "string",
-                                    "maxLength": 4000
-                                  }
-                                },
-                                "required": [
-                                  "requirement",
-                                  "explanation"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "questions": {
-                              "default": [],
-                              "maxItems": 20,
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "maxLength": 2000
-                              }
-                            },
-                            "drafts": {
-                              "default": [],
-                              "maxItems": 8,
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "title": {
-                                    "default": "",
-                                    "type": "string",
-                                    "maxLength": 200
-                                  },
-                                  "descriptionMd": {
-                                    "default": null,
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ],
-                                    "maxLength": 102400
-                                  }
-                                },
-                                "required": [
-                                  "title",
-                                  "descriptionMd"
-                                ],
-                                "additionalProperties": false
-                              }
-                            }
-                          },
-                          "required": [
-                            "assessment",
-                            "questions",
-                            "drafts"
-                          ],
-                          "additionalProperties": false
+                        "text": {
+                          "type": "string",
+                          "maxLength": 65536
                         }
                       },
                       "required": [
                         "type",
-                        "progress"
+                        "text"
                       ],
                       "additionalProperties": false
                     },
@@ -36882,6 +36959,9 @@
                                   "enum": [
                                     "success"
                                   ]
+                                },
+                                "answerMd": {
+                                  "type": "string"
                                 },
                                 "drafts": {
                                   "maxItems": 8,
@@ -37057,6 +37137,7 @@
                                 "requestId",
                                 "sourceVersion",
                                 "status",
+                                "answerMd",
                                 "drafts",
                                 "assessment",
                                 "questions",

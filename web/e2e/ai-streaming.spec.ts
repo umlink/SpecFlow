@@ -43,11 +43,7 @@ for (const width of [1440, 1280, 1024]) {
         if (breakdown)
           emit({
             type: 'preview',
-            progress: {
-              assessment: [{ requirement: '登录输入边界', explanation: '正在检查已有任务覆盖' }],
-              questions: ['是否限制重试次数？'],
-              drafts: [{ title: '登录输入校验', descriptionMd: '逐步生成的任务描述，尚未校验。' }],
-            },
+            text: '正在检查已有任务覆盖，先列出登录输入边界。',
           });
         else
           emit({ type: 'preview', text: '正在逐步输出的需求分析。\n覆盖输入边界，等待完整校验。' });
@@ -183,14 +179,14 @@ for (const width of [1440, 1280, 1024]) {
       await expect(page.getByRole('button', { name: '发送', exact: true })).toBeEnabled();
       expect(stopped).toBe(true);
       breakdown = true;
-      await page.getByRole('button', { name: 'AI 拆解', exact: true }).click();
-      const dialog = page.getByRole('dialog', { name: 'AI 需求拆解', exact: true });
-      await dialog.getByRole('button', { name: '开始拆解', exact: true }).click();
-      const tasksPreview = dialog.getByLabel('拆解流式进度');
-      await expect(tasksPreview).toContainText('任务草稿 1 · 登录输入校验');
-      await expect(tasksPreview).toContainText('是否限制重试次数？');
-      await expect(dialog.getByLabel('草稿 1 标题')).toHaveCount(0);
-      await expect(dialog.getByRole('button', { name: /确认创建/ })).toHaveCount(0);
+      await page.getByRole('link', { name: 'AI 拆解', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'AI 需求拆解', exact: true })).toBeVisible();
+      await page.getByLabel('输入拆解对话消息').fill('请拆解登录输入边界');
+      await page.getByRole('button', { name: '发送', exact: true }).click();
+      const tasksPreview = page.getByLabel('流式回答预览');
+      await expect(tasksPreview).toContainText('正在检查已有任务覆盖');
+      await expect(page.getByLabel('草稿 1 标题')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /确认创建/ })).toHaveCount(0);
       expect(createdTasks).toBe(0);
       await page.screenshot({
         path: test.info().outputPath(`breakdown-preview-${width}.png`),
@@ -202,6 +198,7 @@ for (const width of [1440, 1280, 1024]) {
           requestId: rid,
           sourceVersion: state.requirementVersion,
           status: 'success',
+          answerMd: '已检查现有任务，登录输入边界尚未覆盖。',
           drafts: [
             {
               title: '实现登录输入校验',
@@ -235,16 +232,18 @@ for (const width of [1440, 1280, 1024]) {
         },
       });
       active?.end();
-      await expect(dialog.getByLabel('草稿 1 标题')).toHaveValue('实现登录输入校验');
+      await expect(page.getByText('已检查现有任务，登录输入边界尚未覆盖。')).toBeVisible();
+      await expect(page.getByLabel('草稿 1 标题')).toHaveValue('实现登录输入校验');
       await expect(tasksPreview).toHaveCount(0);
-      await dialog.getByRole('button', { name: '确认创建 1 个任务' }).click();
-      await expect(dialog.getByText('已创建 1 个任务', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: '确认创建 1 个任务' }).click();
+      await expect(page.getByText('已创建 1 个任务', { exact: true })).toBeVisible();
       expect(createdTasks).toBe(1);
-      await dialog.getByRole('button', { name: '开始拆解', exact: true }).click();
+      await page.getByLabel('输入拆解对话消息').fill('继续补充异常分支');
+      await page.getByRole('button', { name: '发送', exact: true }).click();
       await expect(tasksPreview).toBeVisible();
-      await dialog.getByRole('button', { name: '停止拆解', exact: true }).click();
+      await page.getByRole('button', { name: '停止', exact: true }).click();
       await expect(tasksPreview).toHaveCount(0);
-      await expect(dialog.getByRole('button', { name: /确认创建/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /确认创建/ })).toHaveCount(0);
       expect(createdTasks).toBe(1);
       expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(
         true,

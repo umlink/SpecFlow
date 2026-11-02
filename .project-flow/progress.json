@@ -1,4 +1,41 @@
 {
+  "conversationalBreakdown": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_and_mysql_verification",
+    "taskCode": "AIMCP-T-5",
+    "taskVersion": 0,
+    "requirementVersion": 3,
+    "source": "changes/requirement-breakdown-conversation.md",
+    "scope": "Standalone conversational breakdown page; multi-turn history with assistant draft context; streamed answerMd; editable drafts and explicit confirmation unchanged",
+    "checks": {
+      "serverUnit": { "files": 19, "passed": 76 },
+      "serverTypecheck": true,
+      "serverScopedLint": true,
+      "serverBuildAndOpenapi": true,
+      "webTypecheck": true,
+      "webLint": true,
+      "webBuild": true,
+      "apiCheck": true,
+      "mysqlIntegration": {
+        "aiStreaming": 14,
+        "requirementResources": 16,
+        "aiFoundation": 38,
+        "aiRevocation": 3,
+        "controllerDeclarations": 7
+      },
+      "browserMock": { "requirementResources": 5, "aiStreamingViewports": 3 },
+      "webUnit": { "files": 65, "passed": 356 }
+    },
+    "migrations": [],
+    "limitations": [
+      "No real model answer-quality test",
+      "No production/gateway/multi-replica deployment verification",
+      "Browser tests use Mock API and local SSE"
+    ],
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  },
   "mcpReadPerformance": {
     "date": "2026-11-02",
     "status": "implemented_with_local_verification",

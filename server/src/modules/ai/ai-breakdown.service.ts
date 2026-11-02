@@ -4,7 +4,7 @@ import { Injectable, HttpException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
-import { idempotent } from '../../common/utils/idempotency.js';
+import { idempotent, requestHash } from '../../common/utils/idempotency.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { runHeavyQuery } from '../../common/utils/query-budget.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
@@ -16,7 +16,7 @@ import { AiService } from './ai.service.js';
 import type { AiGenerationStream } from './ai.service.js';
 import { aiRequestStatusValues } from './ai-request-status.js';
 import { aiStreamResponse } from './ai-stream-response.js';
-import { breakdownPreview } from './breakdown-preview.js';
+import { analysisPreview } from './analysis-preview.js';
 import { AiSettingsService } from './ai-settings.service.js';
 import { BreakdownContextService, breakdownSnapshot } from './breakdown-context.service.js';
 import {
@@ -78,7 +78,7 @@ export class AiBreakdownService {
   ) {
     const scope = { tenantId, projectId, requirementId: id };
     const facts = await runHeavyQuery(tenantId, () =>
-      this.context.build(actor, scope, body.sourceVersion, body.selectedPrds),
+      this.context.build(actor, scope, body.sourceVersion, body.selectedPrds, body.messages),
     );
     const outputSchema = breakdownOutput.superRefine((output, ctx) => {
       try {
@@ -99,13 +99,14 @@ export class AiBreakdownService {
         sourceRequirementId: id,
         sourceVersion: body.sourceVersion,
         sourceSnapshot: facts.snapshot,
+        historyHash: requestHash(body.messages),
       },
       sourceRequirementId: id,
       sourceVersion: body.sourceVersion,
       variables: facts.variables,
       outputSchema,
       outputInstructions:
-        'Return only JSON {"assessment":[{"requirement":"business outcome","coverage":"covered|partial|uncovered|uncertain","taskIds":["provided task ID"],"sourceIds":["brief or provided document ID"],"explanation":"coverage, overlap or clarification rationale"}],"questions":["question"],"drafts":[{"title":"string <=200 characters","descriptionMd":"Markdown or null, include source references, acceptance suggestions and remaining scope","priority":"P0|P1|P2|P3","estimateHours":"positive decimal <=9999.99 or null","sourceIds":["brief or supplied document ID"]}]}. Return at least one assessment and 0 to 8 incremental drafts. Zero drafts is valid when already covered or clarification is needed. Evaluate the separately supplied acceptanceCriteriaMd together with the description; missing or conflicting criteria require clarification, not invented acceptance. Compare ALL provided existing tasks including their descriptions; cancelled tasks do not provide active coverage, and done does not prove acceptance. Do not duplicate existing work. Only provided source/task IDs are valid. Explain contradictions and remaining scope, never claim full dynamic HTML or image understanding. No assignee, iteration, status, tools or automatic writes.',
+        'Return only JSON {"answerMd":"Markdown reply to the latest user message","questions":["question"],"drafts":[{"title":"string <=200 characters","descriptionMd":"Markdown or null, include source references, acceptance suggestions and remaining scope","priority":"P0|P1|P2|P3","estimateHours":"positive decimal <=9999.99 or null","sourceIds":["brief or supplied document ID"]}],"assessment":[{"requirement":"business outcome","coverage":"covered|partial|uncovered|uncertain","taskIds":["provided task ID"],"sourceIds":["brief or provided document ID"],"explanation":"coverage, overlap or clarification rationale"}]}. answerMd MUST be the first field. Answer the latest user message directly; use earlier turns only as conversation history. When this turn changes the task plan, return the COMPLETE current set of 0 to 8 incremental drafts (not a delta); when the user only asks a question and the plan is unchanged, return an empty drafts array. Zero drafts is valid when already covered or clarification is needed. Evaluate the separately supplied acceptanceCriteriaMd together with the description; missing or conflicting criteria require clarification, not invented acceptance. Compare ALL provided existing tasks including their descriptions; cancelled tasks do not provide active coverage, and done does not prove acceptance. Do not duplicate existing work. Only provided source/task IDs are valid. Explain contradictions and remaining scope, never claim full dynamic HTML or image understanding. No assignee, iteration, status, tools or automatic writes.',
       validateSource: async (tx) => {
         await this.source(tx, tenantId, projectId, id, body.sourceVersion);
         await this.context.validate(tx, actor, scope, body.sourceVersion, facts.snapshot);
@@ -162,8 +163,8 @@ export class AiBreakdownService {
       breakdownStreamEvent,
       (stream) => this.generate(actor, tenantId, projectId, id, body, key, stream),
       (content) => {
-        const progress = breakdownPreview(content);
-        return progress ? { type: 'preview', progress } : null;
+        const text = analysisPreview(content);
+        return text ? { type: 'preview', text } : null;
       },
     );
   }

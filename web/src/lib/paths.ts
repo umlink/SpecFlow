@@ -32,6 +32,13 @@ export const paths = {
     encodeURIComponent(projectId) +
     '/requirements/' +
     encodeURIComponent(requirementId),
+  requirementBreakdown: (tenantId: string, projectId: string, requirementId: string) =>
+    organization(tenantId) +
+    '/projects/' +
+    encodeURIComponent(projectId) +
+    '/requirements/' +
+    encodeURIComponent(requirementId) +
+    '/breakdown',
   task: (tenantId: string, projectId: string, taskId: string) =>
     organization(tenantId) +
     '/projects/' +

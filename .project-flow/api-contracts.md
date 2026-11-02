@@ -294,3 +294,24 @@ MCP侧十工具（list/get_test_case、get_test_run、create/claim/heartbeat/rep
 ## 2026-11-02 公共接入教程契约
 
 当前生成契约173 paths/213 operations。新增平台 `/api/platform/developer-client-guides` GET/POST、`/{id}` GET/PATCH，以及组织 `T/developer-client-guides` GET、`/{id}` GET，共六个操作。列表 offset/limit（默认0/20，最大100），只返回 id/type/name/enabled/sortOrder/updatedAt；详情增加 markdown。创建/更新严格接收 type/name/markdown/enabled/sortOrder，不接受 version；POST/PATCH200，重复类型409，未知变量/非法正文400。平台每次校验数据库实时平台角色，组织校验当前资格且仅可读enabled=true，停用详情404。OpenAPI与前端类型由生成命令更新。见[变更](changes/developer-guide-configuration.md)。
+
+
+## SpecFlow 开发者 REST（2026-11-02）
+
+开发者入口固定前缀 `/api/developer`，全部POST普通JSON 200及标准成功/失败外壳，`Cache-Control: private, no-store`。查询采用明确POST路径以复用既有严格JSON schema；不代表业务写入，不使用Cookie。POST `/token` 只接受组织PAT Authorization及空对象，返回 `accessToken/tokenType/expiresIn/expiresAt/userId/tenantId/personalTokenId`；其余仅接受限定用途/受众的开发者JWT，拒绝PAT和网页JWT。默认900秒且不超过PAT期限，每次实时校验父PAT和当前资格；只有有效签名/用途且当前资格有效的短期过期返回401/1002，其他认证失败1001，权限错误维持真实状态。
+
+| 路径后缀 | 功能与输入来源 | 输出来源 |
+| --- | --- | --- |
+| `/context` | 本人/组织；tenantInput空对象 | tenantContextResponse |
+| `/projects/query` | 本人有权项目；projectListInput | projectsResponse |
+| `/requirements/query` | 项目需求；requirementsInput | requirementList |
+| `/requirements/context` | 需求/验收/显式PRD/任务页；requirementInput | requirementContextResponse |
+| `/tasks/context` | 任务及关联上下文；taskInput | taskContextResponse |
+| `/tasks/query` | 本人任务；myTasksInput | myTasksResponse |
+| `/comments/query` | 按需评论；documentPageInput | commentsResponse |
+| `/status-history/query` | 按需状态历史；documentPageInput | historyResponse |
+| `/requirements/tasks` | 已确认的1～8任务原子创建；createRequirementTasksInput | planningCommit及replayed |
+| `/tasks/state` | 本人执行态更新；updateMyTaskInput | taskWriteResponse |
+| `/tasks/complete` | 本人完成及交付记录；completeMyTaskInput | taskWriteResponse |
+
+输入直接复用既有DTO，响应由developer-rest.dto.ts组合业务schema；OpenAPI及Web生成类型同步，不手写公共接口清单。查询受既有重查询准入、最终资格重验、1MiB业务响应预算和PRD超时约束；写入由原用例事务保证权限、归档、来源、版本和幂等，短期JWT换新不改变PAT幂等身份。Skill及包内脚本见[实施记录](changes/specflow-skill-implementation.md)，现有MCP保留27工具。

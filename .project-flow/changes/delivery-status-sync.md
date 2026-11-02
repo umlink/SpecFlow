@@ -1,5 +1,9 @@
 # 当前交付状态与剩余工作
 
+## 2026-11-02 SpecFlow 内置脚本与开发者 REST
+
+新增 `public/skills/specflow` Skill及无依赖Node脚本，九个 `specFlow-*` 流程通过包内调用与平台交互，不依赖MCP或llms.txt。补齐必要的12个开发者REST操作：PAT兑换、8个查询与3个受控任务写入；专用JWT默认15分钟且不超过父PAT期限，实时资格/撤销联动。复用已有任务事务/版本/来源/幂等，脚本提供精确预览、有界分页、私有凭据和未知结果原键恢复。真实Fastify/专用MySQL开发者回归4文件49项、Server单元79项、脚本HTTP桩13项通过；其他实际检查与宿主待验范围见[实施记录](specflow-skill-implementation.md)。原MCP及Skill保留；无迁移/依赖变更，未部署或改动已安装客户端。
+
 ## 2026-11-02 OpenSpec 轻量规划 Skill
 
 新增独立 `aiflow-planning` 单文件Skill和 `create_requirement_tasks` MCP：面向已有需求读取验收/PRD/全任务分页，分析并展示增量清单后，经用户确认每批1～8个待办原子创建，迭代继承、负责人仅未分配/本人。版本/任务集合/PRD重验、同名拒绝、原键原参恢复及并发保护已实现；当前27工具（15只读、12写入）。真实Fastify/MySQL专项9项、既有MCP/回写35项分别通过，Server单元79项、类型/限定Lint/两端构建/契约、格式及Skill结构通过，生产Skill副本与源文件一致。无新增REST/迁移/依赖声明；当前未安装OpenSpec CLI，原生OpenSpec/真实宿主对话和生产验收未覆盖，本次按用户授权提交并推送，未部署、更新用户客户端或重启开发服务。详见[本轮变更](openspec-planning-skill.md)。
@@ -99,7 +103,7 @@ AI 设置各能力独立维护上下文与最大输出，模型/两项预算成�
 
 ## 真实剩余项
 
-- [ ] [SpecFlow 开发流程 Skill 与开发者 REST 接入](specflow-skill-rest.md)：已确认方案、待开发。Skill内置Node.js交互脚本，统一 `specFlow-*` 指令，首版覆盖已有需求分析、确认创建任务及本人开发交付；PAT（当前30天）兑换默认15分钟且不超过PAT期限的开发者accessToken，实时校验父PAT与项目资格，首版无refreshToken。采用REST，不依赖MCP；现有MCP实现保留，本轮仅登记文档待办，方案文档本次按用户授权提交并推送，功能未实施、未部署。
+- [ ] [SpecFlow 开发流程 Skill 与开发者 REST 接入](specflow-skill-rest.md)：首个Skill/脚本/REST切片已实现并完成本地验证；待真实宿主安装、隐藏输入、指令与确认对话及生产发布验收。具体范围见[实施记录](specflow-skill-implementation.md)，不再视为尚未开发。
 
 - [x] [核心交付路径与产品体验优化](product-experience-review-todo.md)：2026-10-31 产品审视形成的待办，优先补齐需求关联任务、工作台完整详情入口与 AI 恢复引导；[技术方案及局部交付](product-experience-technical-design.md#11-实施与交付记录2026-10-31)已完成，真实模型和生产验收单列。
 

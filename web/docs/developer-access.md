@@ -2,6 +2,21 @@
 
 当前提供组织级个人令牌、27 个 MCP 工具：15 个只读工具（含 3 个组织级工具）及 12 个写入工具（含测试租约续租）。令牌写在客户端 MCP 配置里，Skill 安装在用户目录，两者都是每台机器配置一次，仓库不需要任何文件。统一开发 Skill 随网页提供，三个客户端共用同一正文；原生连接检查、对话确认验收和生产部署分别记录，不能把连接成功视为任务已完成。
 
+## SpecFlow 内置 REST Skill
+
+SpecFlow 是独立的非MCP接入方式，提供 `specFlow-login/logout/init/plan/import/apply/verify/finish/status` 九个流程指令。把 [SKILL.md](../public/skills/specflow/SKILL.md) 与 [scripts/aiflow.mjs](../public/skills/specflow/scripts/aiflow.mjs) 按原相对路径一起保存到用户的 `specflow/` Skill目录（如 `~/.codex/skills/specflow/` 或 `~/.claude/skills/specflow/`）。发布下载路径分别为 `/skills/specflow/SKILL.md` 和 `/skills/specflow/scripts/aiflow.mjs`；只安装正文不包含调用能力。无需MCP配置、全局CLI或额外npm依赖。宿主支持时以 `$specflow` / `/specflow` 调用，再说明所需流程。
+
+服务端需发布配套 `/api/developer/*` 实现；没有接口时脚本明确失败，不借网页JWT、数据库或现有MCP代办。组织仍须开启编码助手接入，使用同一组织级PAT。用户在自己可操作的终端运行：
+
+```sh
+node ~/.codex/skills/specflow/scripts/aiflow.mjs login --url https://your-platform.example
+node ~/.codex/skills/specflow/scripts/aiflow.mjs projects --all
+```
+
+PAT只在终端隐藏输入，不发送给模型、不通过参数/环境变量/业务JSON传入。用户级凭据目录为 `~/.config/aiflow-specflow`（目录700/文件600）；脚本兑换默认15分钟且不超过父PAT期限的开发者JWT，专用用途/受众，不能用于网页接口，无refreshToken。父PAT撤销/过期、改密、账号/组织/成员失效及关闭接入会实时拒绝派生Token；项目权限和归档仍由服务端实时重验。logout清理本地凭据，远端PAT需用户另行明确撤销。
+
+规划先读已有需求、独立验收、采用PRD和全量任务，用户确认具体清单后每批原子导入1～8个待办；仅未分配或本人、迭代继承。开发/验证由宿主按目标仓库规范执行，完成回写仅本人且须明确确认。脚本对写入做参数预览/hash绑定，并在用户私有目录记录原键原参，未知结果通过原请求恢复；hash不证明人类确认。完整字段、失败恢复与边界以Skill正文及Controller/Zod为准；实际验证与真实宿主待验范围见[实施记录](../../.project-flow/changes/specflow-skill-implementation.md)。
+
 ## 开启与创建令牌
 
 1. 目标环境先应用已提交迁移：在 `server/` 执行 `pnpm db:migrate:deploy`。生产迁移按部署流程执行。本轮仅自动应用了专用测试库，未修改共享开发库或生产库。

@@ -1,11 +1,11 @@
 {
   "specFlowSkillRest": {
     "date": "2026-11-02",
-    "status": "planned",
-    "phase": "backlog",
+    "status": "implemented_pending_host_acceptance",
+    "phase": "verify",
     "source": "changes/specflow-skill-rest.md",
     "scope": "OpenSpec-like development workflow and guidelines in a Skill with an embedded Node.js client, dedicated developer REST APIs and expiring PAT-derived access tokens; no MCP dependency",
-    "developmentComplete": false,
+    "developmentComplete": true,
     "runtimeVerified": false,
     "instructions": [
       "specFlow-login",
@@ -26,16 +26,31 @@
       "liveParentPatValidationRequired": true
     },
     "firstSlice": "Existing requirement analysis, approved task import, local implementation/verification and own-task completion writeback",
-    "businessImplementationStarted": false,
+    "businessImplementationStarted": true,
     "validation": {
-      "scope": "documentation_structure_relative_links_progress_json_and_diff_only",
-      "applicationTestsRun": false,
-      "nativeHostVerified": false
+      "scope": "dedicated_mysql_http_integration_and_node_script_http_stub_checks",
+      "applicationTestsRun": true,
+      "nativeHostVerified": false,
+      "developerRestMysqlPassed": 5,
+      "developerRegressionFiles": 4,
+      "developerRegressionPassed": 49,
+      "serverUnitPassed": 79,
+      "scriptHttpStubPassed": 13,
+      "macosPtyStubPassed": 2,
+      "generatedContractsSynced": true,
+      "typecheck": true,
+      "changedSourceLint": true,
+      "serverBuildAndOpenapiCheck": true,
+      "webBuildAndApiCheck": true,
+      "builtSkillBytesMatch": true
     },
     "existingMcpImplementationUnchanged": true,
     "committed": true,
     "pushed": true,
-    "deployed": false
+    "deployed": false,
+    "implementationSource": "changes/specflow-skill-implementation.md",
+    "skill": "web/public/skills/specflow/SKILL.md",
+    "script": "web/public/skills/specflow/scripts/aiflow.mjs"
   },
   "openspecPlanningSkill": {
     "date": "2026-11-02",

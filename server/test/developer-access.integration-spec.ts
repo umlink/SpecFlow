@@ -221,6 +221,7 @@ describe('organization personal tokens and MCP', () => {
     expect(names.sort()).toEqual(
       [
         'get_tenant_context',
+        'create_requirement_tasks',
         'list_my_projects',
         'list_my_defects',
         'get_project_context',
@@ -263,7 +264,7 @@ describe('organization personal tokens and MCP', () => {
         }),
       })
       .parse(response.json<unknown>()).result.tools;
-    expect(tools).toHaveLength(26);
+    expect(tools).toHaveLength(27);
     expect(tools.filter((tool) => tool.annotations.readOnlyHint)).toHaveLength(15);
     expect(tools.find((tool) => tool.name === 'heartbeat_my_test_run')?.annotations).toMatchObject({
       readOnlyHint: false,

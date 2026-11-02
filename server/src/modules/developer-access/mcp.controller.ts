@@ -1,4 +1,6 @@
 import { DeveloperTasksService } from './developer-tasks.service.js';
+import { DeveloperPlanningService } from './developer-planning.service.js';
+import { createRequirementTasksInput } from './developer-planning.dto.js';
 import { updateMyTaskInput, completeMyTaskInput } from './developer-task.dto.js';
 import { All, Controller, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -54,6 +56,7 @@ export class McpController {
     private readonly context: DeveloperContextService,
     private readonly config: ConfigService,
     private readonly tasks: DeveloperTasksService,
+    private readonly planning: DeveloperPlanningService,
     private readonly testing: DeveloperTestingService,
     private readonly defects: DeveloperDefectsService,
   ) {}
@@ -152,6 +155,16 @@ export class McpController {
       idempotentHint: true,
       openWorldHint: false,
     };
+    server.registerTool(
+      'create_requirement_tasks',
+      {
+        description:
+          'Create 1-8 todo tasks under an EXISTING requirement only after showing the exact analysis, selected incremental tasks, assignments, estimates and source versions and receiving user approval to insert them. Read all related task pages into expectedTasks (id/version), and pin sourceVersion plus actually read PRD sources. Assignment is only unassigned or me; iteration inherits from the requirement. All tasks commit atomically. No model calls or code execution. Preserve the original idempotencyKey and arguments on unknown results; replay returns original creation snapshots, not current task state, so read each task afterward. Source conflicts require rereading and renewed approval, never a new key to bypass them. A confirmed boolean is not proof of human approval.',
+        inputSchema: createRequirementTasksInput,
+        annotations: writeAnnotations,
+      },
+      (input) => writeResult(() => this.planning.createTasks(actor, input)),
+    );
     server.registerTool(
       'update_my_task_state',
       {

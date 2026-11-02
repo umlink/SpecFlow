@@ -1,5 +1,9 @@
 # 当前交付状态与剩余工作
 
+## 2026-11-02 OpenSpec 轻量规划 Skill
+
+新增独立 `aiflow-planning` 单文件Skill和 `create_requirement_tasks` MCP：面向已有需求读取验收/PRD/全任务分页，分析并展示增量清单后，经用户确认每批1～8个待办原子创建，迭代继承、负责人仅未分配/本人。版本/任务集合/PRD重验、同名拒绝、原键原参恢复及并发保护已实现；当前27工具（15只读、12写入）。真实Fastify/MySQL专项9项、既有MCP/回写35项分别通过，Server单元79项、类型/限定Lint/两端构建/契约、格式及Skill结构通过，生产Skill副本与源文件一致。无新增REST/迁移/依赖声明；当前未安装OpenSpec CLI，原生OpenSpec/真实宿主对话和生产验收未覆盖，本次按用户授权提交并推送，未部署、更新用户客户端或重启开发服务。详见[本轮变更](openspec-planning-skill.md)。
+
 ## 2026-11-02 MCP 契约修正与按需讨论读取
 
 当前26个MCP工具（15只读、11写入，含测试续租），同步接入说明与Server README；续租改为非只读/非幂等和写结果包装。新增 `list_comments`、`list_status_history`，按需读取需求/任务/缺陷的讨论和状态转换，复用业务服务、分页/作用域游标及响应前资格重验，不增大默认详情。真实 Fastify/专用 MySQL 4文件51项相关回归通过，另行续租专项1项通过（20项筛选跳过，不合并轮次）；Server单元79项、类型/限定Lint/构建/两端契约和格式/Skill结构检查通过。无REST/迁移/依赖变化，未部署或更新已安装客户端Skill，根README既有修改保留；真实宿主/模型/生产验收继续单列。见[本轮变更](mcp-discussion-history.md)。
@@ -94,6 +98,8 @@ AI 设置各能力独立维护上下文与最大输出，模型/两项预算成�
 后端 BE-00～23 已有实现记录，BE-24 仍为部分完成；不能由接口全集存在推导生产性能验收完成。
 
 ## 真实剩余项
+
+- [ ] [SpecFlow 开发流程 Skill 与开发者 REST 接入](specflow-skill-rest.md)：已确认方案、待开发。Skill内置Node.js交互脚本，统一 `specFlow-*` 指令，首版覆盖已有需求分析、确认创建任务及本人开发交付；PAT（当前30天）兑换默认15分钟且不超过PAT期限的开发者accessToken，实时校验父PAT与项目资格，首版无refreshToken。采用REST，不依赖MCP；现有MCP实现保留，本轮仅登记文档待办，方案文档本次按用户授权提交并推送，功能未实施、未部署。
 
 - [x] [核心交付路径与产品体验优化](product-experience-review-todo.md)：2026-10-31 产品审视形成的待办，优先补齐需求关联任务、工作台完整详情入口与 AI 恢复引导；[技术方案及局部交付](product-experience-technical-design.md#11-实施与交付记录2026-10-31)已完成，真实模型和生产验收单列。
 

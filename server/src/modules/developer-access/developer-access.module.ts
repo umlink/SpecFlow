@@ -1,6 +1,7 @@
 import { WorkItemsModule } from '../work-items/work-items.module.js';
 import { CommentsModule } from '../comments/comments.module.js';
 import { DeveloperTasksService } from './developer-tasks.service.js';
+import { DeveloperPlanningService } from './developer-planning.service.js';
 import { DeveloperTestingService } from './developer-testing.service.js';
 import { TestingModule } from '../testing/testing.module.js';
 import { Module } from '@nestjs/common';
@@ -40,6 +41,7 @@ import {
     DeveloperTokensService,
     DeveloperContextService,
     DeveloperTasksService,
+    DeveloperPlanningService,
     DeveloperTestingService,
     DeveloperDefectsService,
     DeveloperGuidesService,

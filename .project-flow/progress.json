@@ -1,4 +1,84 @@
 {
+  "specFlowSkillRest": {
+    "date": "2026-11-02",
+    "status": "planned",
+    "phase": "backlog",
+    "source": "changes/specflow-skill-rest.md",
+    "scope": "OpenSpec-like development workflow and guidelines in a Skill with an embedded Node.js client, dedicated developer REST APIs and expiring PAT-derived access tokens; no MCP dependency",
+    "developmentComplete": false,
+    "runtimeVerified": false,
+    "instructions": [
+      "specFlow-login",
+      "specFlow-logout",
+      "specFlow-init",
+      "specFlow-plan",
+      "specFlow-import",
+      "specFlow-apply",
+      "specFlow-verify",
+      "specFlow-finish",
+      "specFlow-status"
+    ],
+    "authenticationPlan": {
+      "patTtlDays": 30,
+      "accessTokenTtlSeconds": 900,
+      "accessExpiryCappedByPat": true,
+      "refreshTokenInFirstSlice": false,
+      "liveParentPatValidationRequired": true
+    },
+    "firstSlice": "Existing requirement analysis, approved task import, local implementation/verification and own-task completion writeback",
+    "businessImplementationStarted": false,
+    "validation": {
+      "scope": "documentation_structure_relative_links_progress_json_and_diff_only",
+      "applicationTestsRun": false,
+      "nativeHostVerified": false
+    },
+    "existingMcpImplementationUnchanged": true,
+    "committed": true,
+    "pushed": true,
+    "deployed": false
+  },
+  "openspecPlanningSkill": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_verification",
+    "source": "changes/openspec-planning-skill.md",
+    "scope": "Existing requirement analysis and approved atomic task creation; optional existing OpenSpec artifacts, single-file lightweight fallback",
+    "developmentComplete": true,
+    "tools": {
+      "total": 27,
+      "readOnly": 15,
+      "writesIncludingPlanningAndHeartbeat": 12
+    },
+    "skill": "web/public/skills/aiflow-planning/SKILL.md",
+    "checks": {
+      "planningMysqlPassed": 9,
+      "existingMcpMysqlFiles": 2,
+      "existingMcpMysqlPassed": 35,
+      "independentRunsNotSummed": true,
+      "serverUnitFiles": 20,
+      "serverUnitPassed": 79,
+      "typecheck": true,
+      "changedSourceLint": true,
+      "changedFilesFormat": true,
+      "skillStructure": true,
+      "serverBuildAndOpenapiCheck": true,
+      "webApiCheck": true,
+      "webBuild": true,
+      "builtSkillBytesMatchSource": true,
+      "restContractsUnchanged": true
+    },
+    "migrations": [],
+    "dependencyDeclarationChanges": false,
+    "nativeOpenSpecCliVerified": false,
+    "nativeHostDialogueVerified": false,
+    "committed": true,
+    "pushed": true,
+    "deployed": false,
+    "limitations": [
+      "OpenSpec CLI unavailable locally; no native initialization/schema/store execution or model dialogue acceptance",
+      "No production/multi-replica/capacity or browser acceptance in this slice",
+      "User-installed Skills and running development services unchanged"
+    ]
+  },
   "mcpDiscussionHistory": {
     "date": "2026-11-02",
     "status": "implemented_with_local_verification",
@@ -1835,7 +1915,7 @@
   "developerAssistant": {
     "status": "implemented_pending_acceptance",
     "phase": "verify",
-    "scope": "organization personal tokens, 26 MCP tools: 15 read tools and 11 own-scope writes including test lease renewal",
+    "scope": "organization personal tokens, 27 MCP tools: 15 reads and 12 scoped writes including reviewed requirement task creation and lease renewal",
     "source": "changes/developer-assistant-completion.md",
     "runtimeVerified": false,
     "fullFeatureComplete": false,

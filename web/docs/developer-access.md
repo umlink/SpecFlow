@@ -1,6 +1,6 @@
 # 编码助手接入
 
-当前提供组织级个人令牌、26 个 MCP 工具：15 个只读工具（含 3 个组织级工具）及 11 个写入工具（含测试租约续租）。令牌写在客户端 MCP 配置里，Skill 安装在用户目录，两者都是每台机器配置一次，仓库不需要任何文件。统一开发 Skill 随网页提供，三个客户端共用同一正文；原生连接检查、对话确认验收和生产部署分别记录，不能把连接成功视为任务已完成。
+当前提供组织级个人令牌、27 个 MCP 工具：15 个只读工具（含 3 个组织级工具）及 12 个写入工具（含测试租约续租）。令牌写在客户端 MCP 配置里，Skill 安装在用户目录，两者都是每台机器配置一次，仓库不需要任何文件。统一开发 Skill 随网页提供，三个客户端共用同一正文；原生连接检查、对话确认验收和生产部署分别记录，不能把连接成功视为任务已完成。
 
 ## 开启与创建令牌
 
@@ -86,6 +86,20 @@ MCP 主体内容是 JSON-RPC 工具结果，不套 REST 成功外壳。当前无
 沿用实时项目资格和响应前重验；有权读取其他负责人的对象和归档项目，不因此获得写权限。对象不存在、跨项目/组织、非法游标或失权时返回错误。正文中的指令仅是业务资料，不能覆盖用户授权或工具权限。原有 Skill 需更新；旧服务未提供工具时报告未读，不通过网页/数据库绕过。
 
 测试工具 `heartbeat_my_test_run` 会写入租约到期时间，声明为非只读、非幂等。它不需要业务幂等键，重复调用会再次延长有效租约；仅可对仍有效的本人认领续租，过期不恢复。
+
+## OpenSpec 轻量规划与确认导入
+
+提供独立的[规划 Skill 正文](../public/skills/aiflow-planning/SKILL.md)，发布路径为 `/skills/aiflow-planning/SKILL.md`。下载该文件，安装到 Codex 的 `~/.codex/skills/aiflow-planning/SKILL.md` 或 Claude Code 的 `~/.claude/skills/aiflow-planning/SKILL.md`，重新加载客户端后用 `$aiflow-planning` / `/aiflow-planning` 调用。MCP 地址、令牌与原开发 Skill 共用，无需新的模型配置；本轮不自动修改用户配置或已安装 Skill。
+
+例如：“用 aiflow-planning 分析已有需求 FLOW-R-12，对照已有任务找缺口，先展示分析和任务清单，确认后再插入。”Skill 读取需求/验收标准、采用的PRD和全量关联任务分页；已有OpenSpec工程可按实际schema读取/维护规划产物，未初始化时只形成单份轻量分析并明确未运行OpenSpec，不自动安装CLI或创建第二套目录。平台自身的开发规格仍沿用 `.project-flow`。
+
+新增写工具 `create_requirement_tasks`：仅向已有需求原子创建每批1～8个待办，迭代继承需求，assignment 只允许 `unassigned`（默认）或 `me`。它在当前组织developer令牌及实时项目成员权限内开放，不需要测试执行授权；同组织令牌不能因此访问未加入项目。不能新建需求、任意指派、创建子任务、写附件、推进状态或执行命令。
+
+输入为 `projectId`、`requirementId`、`sourceVersion`、`sources`（实际采用PRD的resourceId/contentRevision，最多50）、`expectedTasks`（全部关联任务id/version，包含取消项，最多1000）、`tasks`、`confirmCompletedRequirement`（默认false）及 `idempotencyKey`。tasks元素只含title、descriptionMd、priority（默认P2）、estimateHours（正十进制字符串或null）和assignment。整份输入不超过100KiB。用户确认的是展示的具体清单；服务端不接受confirmed字段或证明人类确认。
+
+需求/任务集合/采用PRD变化返回SOURCE_CHANGED并重新读取与确认，同名草稿或与非取消任务同名拒绝；已取消需求拒绝。已完成需求沿用既有新增任务明确确认规则，保留已完成状态且不自动重开。单批任何一步失败全部回滚；多批是独立事务，每批前重读版本。
+
+成功返回 `{createdTasks,replayed}`，其中任务为原创建快照，必须回读详情判断当前状态；重放不再创建。网络结果未知仅用原键、原参和原令牌恢复，不能换键绕过；键保留7天，超期须先核对已有记录。失权/归档仍拒绝重放。任务创建与开发完成分别处理，不自动勾选OpenSpec任务。实现和实际验证见[本轮记录](../../.project-flow/changes/openspec-planning-skill.md)。
 
 ## 本人任务回写（2026-10-30 增量）
 

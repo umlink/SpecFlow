@@ -32,7 +32,11 @@
       "No production/gateway/multi-replica deployment verification",
       "Browser tests use Mock API and local SSE"
     ],
-    "committed": false,
+    "taskCompletion": "done_confirmed_and_read_back_via_mcp",
+    "completionCommentId": "01a19efd-6c57-7131-9378-ad531ac8dff2",
+    "taskVersionAfterCompletion": 1,
+    "committed": true,
+    "commit": "0997ff8",
     "pushed": false,
     "deployed": false
   },

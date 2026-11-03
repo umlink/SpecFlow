@@ -1,3 +1,12 @@
+import { DeveloperDefectsService } from './developer-defects.service.js';
+import {
+  myDefectsInput,
+  myDefectsResponse,
+  getDefectContextInput,
+  developerDefectStateInput,
+  developerDefectFixInput,
+} from './developer-defects.dto.js';
+import { defectResponse } from '../defects/dto/defects.dto.js';
 import { Body, Controller, Header, Headers, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -64,6 +73,7 @@ export class DeveloperRestController {
     private readonly context: DeveloperContextService,
     private readonly planning: DeveloperPlanningService,
     private readonly tasks: DeveloperTasksService,
+    private readonly defects: DeveloperDefectsService,
   ) {}
   private async read<T>(actor: Actor, projectId: string | null, action: () => Promise<T>) {
     if (!actor.tenantId) throw new BusinessError(401, 'AUTH_REQUIRED');
@@ -163,6 +173,50 @@ export class DeveloperRestController {
     @Body({ schema: documentPageInput }) input: z.infer<typeof documentPageInput>,
   ) {
     return this.read(actor, input.projectId, () => this.context.statusHistory(actor, input));
+  }
+  @Post('defects/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerMyDefects', status: 200, response: myDefectsResponse })
+  myDefects(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: myDefectsInput }) input: z.infer<typeof myDefectsInput>,
+  ) {
+    return this.read(actor, null, async () => {
+      const result = await this.defects.listMine(actor, input);
+      await Promise.all(
+        [...new Set(result.items.map((item) => item.projectId))].map((id) =>
+          this.context.authorize(actor, id),
+        ),
+      );
+      return result;
+    });
+  }
+  @Post('defects/context')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerDefectContext', status: 200, response: defectResponse })
+  defect(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: getDefectContextInput }) input: z.infer<typeof getDefectContextInput>,
+  ) {
+    return this.read(actor, input.projectId, () => this.defects.get(actor, input));
+  }
+  @Post('defects/state')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerDefectState', status: 200, response: defectResponse })
+  defectState(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: developerDefectStateInput }) input: z.infer<typeof developerDefectStateInput>,
+  ) {
+    return this.defects.update(actor, input, 'developer-rest');
+  }
+  @Post('defects/fix')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerDefectFix', status: 200, response: defectResponse })
+  defectFix(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: developerDefectFixInput }) input: z.infer<typeof developerDefectFixInput>,
+  ) {
+    return this.defects.reportFix(actor, input, 'developer-rest');
   }
   @Post('requirements/tasks')
   @Header('Cache-Control', 'private, no-store')

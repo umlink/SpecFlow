@@ -12,13 +12,17 @@ const routes = Object.freeze({
   requirement: '/requirements/context',
   task: '/tasks/context',
   'my-tasks': '/tasks/query',
+  'my-defects': '/defects/query',
+  defect: '/defects/context',
+  'defect-state': '/defects/state',
+  'defect-fix': '/defects/fix',
   comments: '/comments/query',
   history: '/status-history/query',
   import: '/requirements/tasks',
   state: '/tasks/state',
   complete: '/tasks/complete',
 });
-const writes = new Set(['import', 'state', 'complete']);
+const writes = new Set(['import', 'state', 'complete', 'defect-state', 'defect-fix']);
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const encode = (value) => JSON.stringify(value);
@@ -59,7 +63,7 @@ export function preview(operation, payload) {
   )
     fail('INVALID_IMPORT');
   if (
-    operation !== 'import' &&
+    ['state', 'complete'].includes(operation) &&
     (typeof payload.taskId !== 'string' || !Number.isInteger(payload.expectedVersion))
   )
     fail('INVALID_TASK_WRITE');
@@ -67,6 +71,61 @@ export function preview(operation, payload) {
     fail('INVALID_TASK_STATE');
   if (operation === 'complete' && (typeof payload.summary !== 'string' || !payload.summary.trim()))
     fail('SUMMARY_REQUIRED');
+  if (
+    ['defect-state', 'defect-fix'].includes(operation) &&
+    (typeof payload.defectId !== 'string' ||
+      !Number.isInteger(payload.version) ||
+      payload.version < 0)
+  )
+    fail('INVALID_DEFECT_WRITE');
+  if (
+    operation === 'defect-state' &&
+    (!['in_progress', 'waiting_design'].includes(payload.to) ||
+      (payload.to === 'waiting_design' &&
+        (payload.resolution !== 'design_change_required' ||
+          typeof payload.reasonMd !== 'string' ||
+          !payload.reasonMd.trim())))
+  )
+    fail('INVALID_DEFECT_STATE');
+  if (operation === 'defect-fix') {
+    const allowed = new Set([
+      'projectId',
+      'defectId',
+      'version',
+      'idempotencyKey',
+      'result',
+      'summaryMd',
+      'checks',
+      'commitSha',
+      'branch',
+      'pullRequestUrl',
+      'ciRunUrl',
+      'clientName',
+    ]);
+    if (
+      Object.keys(payload).some((key) => !allowed.has(key)) ||
+      !['fix_available', 'not_fixed'].includes(payload.result) ||
+      typeof payload.summaryMd !== 'string' ||
+      !payload.summaryMd.trim() ||
+      payload.summaryMd.length > 10000 ||
+      (payload.checks !== undefined &&
+        (!Array.isArray(payload.checks) || payload.checks.length > 20))
+    )
+      fail('INVALID_DEFECT_FIX');
+    if (
+      payload.result === 'fix_available' &&
+      (!Array.isArray(payload.checks) ||
+        !payload.checks.length ||
+        payload.checks.some(
+          (check) =>
+            !object(check) ||
+            check.status !== 'passed' ||
+            typeof check.name !== 'string' ||
+            !check.name.trim(),
+        ))
+    )
+      fail('PASSED_CHECKS_REQUIRED');
+  }
   if (Buffer.byteLength(encode(payload)) > 100 * 1024) fail('INPUT_TOO_LARGE');
   return { operation, payload, approval: hash(encode({ operation, payload })) };
 }
@@ -271,9 +330,15 @@ export class Client {
   }
   async all(operation, payload) {
     if (
-      !['projects', 'requirements', 'requirement', 'my-tasks', 'comments', 'history'].includes(
-        operation,
-      ) ||
+      ![
+        'projects',
+        'requirements',
+        'requirement',
+        'my-tasks',
+        'my-defects',
+        'comments',
+        'history',
+      ].includes(operation) ||
       payload.cursor ||
       payload.taskCursor ||
       payload.includeRelatedTasks === false
@@ -373,7 +438,7 @@ const help = {
     'login --url https://your-platform',
     'logout',
     ...Object.keys(routes),
-    'preview <import|state|complete> --file input.json',
+    'preview <import|state|complete|defect-state|defect-fix> --file input.json',
     'resume --request local-request.json --approve sha256',
   ],
   credentials:

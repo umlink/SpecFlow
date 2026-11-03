@@ -30,7 +30,7 @@ const statusLabels: Record<DefectStatus, string> = {
   reported: '待处理',
   in_progress: '处理中',
   waiting_design: '待需求设计',
-  ready_for_retest: '待回归',
+  ready_for_retest: '已修复',
   closed: '已关闭',
   reopened: '已重开',
 };
@@ -296,7 +296,9 @@ export function DefectDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle>更新状态</CardTitle>
-              <CardDescription>修复完成进入待回归，回归通过后再关闭。</CardDescription>
+              <CardDescription>
+                开发修复完成后标记为已修复；测试人员复测通过后手动关闭。
+              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <Field>

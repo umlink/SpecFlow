@@ -71,7 +71,7 @@ description: 通过 AIFlow MCP 读取需求/PRD、执行本人任务、修复缺
 
 创建即 reported，无测试经理确认。先展示编码、项目、现象、复现步骤、测试来源、状态和已有结论；状态动作须使用读取到的版本和幂等键，客户端隐藏不能替代服务端授权；处理结论据实选 not_a_bug/duplicate/cannot_reproduce/wont_fix/design_change_required。
 
-明确要求更新本人报告或负责的缺陷后才调 `update_my_defect_work`：waiting_design 须需求/设计调整结论，ready_for_retest 须已修复结论，关闭须明确结论。代码/检查结束展示已有提交、PR、CI和失败/未运行项，用 `report_my_defect_fix` 报 fix_available/not_fixed；回调只可将活动缺陷置待回归，不能直接关闭，客户端自报不是平台验证。
+明确要求更新本人报告或负责的缺陷后才调 `update_my_defect_work`：waiting_design 须需求/设计调整结论，ready_for_retest 须已修复结论，个人令牌禁止关闭缺陷，关闭由测试人员在平台人工操作；即使用户要求也不通过其他接口绕过。代码/检查结束展示已有提交、PR、CI和失败/未运行项，用 `report_my_defect_fix` 报 fix_available/not_fixed；回调只可将活动缺陷置已修复（等待人工复测），不能直接关闭，客户端自报AI测试通过不是人工回归通过，测试人员须在平台复测后手动关闭。
 
 ### 测试用例
 

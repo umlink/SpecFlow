@@ -313,7 +313,7 @@ export class McpController {
       'update_my_defect_work',
       {
         description:
-          'Explicitly update a defect you reported or are assigned. Read the current version first. Use waiting_design for a confirmed requirement/design change, ready_for_retest only with fixed resolution, and close only with a concrete conclusion. Reuse the same idempotencyKey only for the identical request.',
+          'Explicitly update a defect you reported or are assigned. Read the current version first. Use waiting_design for a confirmed requirement/design change, ready_for_retest only with fixed resolution, and never close defects; human testers close them manually in the platform after retesting. Reuse the same idempotencyKey only for the identical request.',
         inputSchema: updateMyDefectWorkInput,
         annotations: writeAnnotations,
       },

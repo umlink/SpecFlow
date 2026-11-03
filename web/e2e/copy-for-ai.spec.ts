@@ -42,8 +42,8 @@ const defect = {
   code: 'FLOW-D-1',
   projectId,
   title: '复制失败反馈',
-  status: 'reported',
-  resolution: null,
+  status: 'ready_for_retest',
+  resolution: 'fixed',
   severity: 'medium',
   priority: 'P1',
   reporter: user,
@@ -65,9 +65,17 @@ const defect = {
   environmentMd: null,
   resolutionReasonMd: null,
   sourceObservedMd: null,
-  latestFix: null,
+  latestFix: {
+    commitSha: null,
+    branch: null,
+    pullRequestUrl: null,
+    ciRunUrl: null,
+    summaryMd: 'AI测试通过（客户端自报），尚未人工复测。',
+    clientName: 'SpecFlow',
+    reportedAt: now,
+  },
   startedAt: null,
-  fixedAt: null,
+  fixedAt: now,
   closedAt: null,
 };
 
@@ -144,6 +152,18 @@ for (const width of [1440, 1280, 1024]) {
       const copy = page.getByRole('button', { name: '复制给 AI', exact: true });
       await expect(copy).toBeVisible();
       await expect(copy).toBeInViewport();
+      if (scenario.kind === 'defect') {
+        await expect(page.getByText('已修复', { exact: true }).first()).toBeVisible();
+        await expect(
+          page.getByText('AI测试通过（客户端自报），尚未人工复测。', { exact: true }),
+        ).toBeVisible();
+        await page.locator('#defect-next-status').click();
+        await expect(page.getByRole('option', { name: '已关闭', exact: true })).toBeVisible();
+        await page.keyboard.press('Escape');
+        expect(
+          await page.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth'),
+        ).toBe(true);
+      }
       await copy.click();
       await expect(page.getByText('已复制，可粘贴到编码助手')).toBeVisible();
       const text: unknown = await page.evaluate((): unknown =>

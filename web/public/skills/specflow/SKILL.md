@@ -1,6 +1,6 @@
 ---
 name: specflow
-description: 在 AIFlow/KRFlow 已有需求下分析与规划任务，确认导入后按仓库规范开发、验证并回写本人任务。通过内置 Node.js 脚本调用开发者 REST，无需 MCP 或全局 CLI；支持 specFlow-* 流程指令。
+description: 在 AIFlow/KRFlow 已有需求下规划任务，或读取分配给本人的缺陷，按仓库规范开发验证后回写结果；缺陷可标记已修复，由测试人员人工复测后关闭。通过内置 Node.js 脚本调用开发者 REST，无需 MCP 或全局 CLI；支持 specFlow-* 流程指令。
 ---
 
 # SpecFlow
@@ -24,10 +24,10 @@ node <skill>/scripts/aiflow.mjs help
 | `specFlow-init`   | 检查运行环境、登录与项目，读取目标仓库 AGENTS.md 和有效规格                |
 | `specFlow-plan`   | 读取已有需求、验收、采用 PRD 和全部任务，分析覆盖并展示增量方案；不写平台  |
 | `specFlow-import` | 用户确认具体清单后每批创建 1～8 个待办，并回读结果                         |
-| `specFlow-apply`  | 读取选定任务，按授权范围开发；明确开始时可更新本人任务状态                 |
+| `specFlow-apply`  | 读取选定任务或自动查询本人缺陷，按授权范围开发；明确开始后回写处理中       |
 | `specFlow-verify` | 审查实现与验收，执行相符检查，报告通过/失败/未运行及未验证项；默认不写平台 |
-| `specFlow-finish` | 展示交付及实际验证，经明确确认后完成选定本人任务并记录结果                 |
-| `specFlow-status` | 只读核对平台任务、本地计划与未决结果，不自动重放或覆盖                     |
+| `specFlow-finish` | 展示交付及实际验证；确认后完成本人任务，或把缺陷标记已修复并提交AI检查结果 |
+| `specFlow-status` | 只读核对平台任务/缺陷、本地计划与未决结果，不自动重放或覆盖                |
 
 优先遵循目标仓库的工程规范和规格；不要把分发 Skill 的仓库当目标项目。已有 OpenSpec 工程按其实际 schema/CLI 帮助读取用户选定变更；无需新建第二套规格。不自动安装/初始化 OpenSpec。无 OpenSpec 时遵循仓库约定的一份轻量变更说明；任务拆分以可验收纵向用例为单位。
 
@@ -69,6 +69,32 @@ node <skill>/scripts/aiflow.mjs task --file /tmp/specflow-task.json
 列表单页不是全量。规划必须对 requirement 用 `--all`，读取返回的 requirement.descriptionMd/acceptanceCriteriaMd、完整 tasks.items/id/version（包括取消项）。脚本最多1000项，超限/重复游标/重复ID/需求版本变化拒绝；不把中断或失败当全量。PRD 默认只是目录，实际采用须传成对 resourceId/contentRevision 显式读正文，保存真实修订；未读附件/原型不声称已理解。评论和状态历史按需读取，`--all` 可续页；归档可读不代表可写。
 
 对照已有任务分析目标/范围、覆盖、歧义与方案。已取消任务不算有效覆盖，已完成不等于已验收。来源不足时明确缺失，实质重复工作不重复导入。生成每批1～8项增量任务，title/descriptionMd 写清边界与可观察验收，priority 为 P0～P3，estimateHours 为正十进制字符串或null；依据不足留null。assignment 仅 unassigned 或 me，状态todo、迭代继承需求，不新建需求或任意改派。
+
+## 本人缺陷：待处理 → 处理中 → 已修复 → 测试人员手动关闭
+
+用户问“我的缺陷/我还要修什么”，或 `specFlow-apply` 要求处理本人缺陷但未指定对象时，先调用 `my-defects --all`，不先要求选项目；组织由Token限定，自动遍历本人有权活动项目，默认reported/in_progress/waiting_design/reopened，按更新时间排列。`specFlow-status`查询也走此只读命令，查询不授权修复。传入明确缺陷或 `{type:"defect",projectId,id}` 时直接以id为defectId读取 `defect`；如有tenantId需与whoami核对。
+
+```sh
+node <skill>/scripts/aiflow.mjs my-defects --all
+node <skill>/scripts/aiflow.mjs defect --file /tmp/specflow-defect.json
+```
+
+- `my-defects` 输入 `{status?,limit?,cursor?}`，status为状态数组，默认不含已修复/关闭；不接受projectId或其他人员过滤。`defect` 输入 `{projectId,defectId}`；详情可读不等于可写，自动执行只针对当前仍分配给本人的缺陷。
+- 多候选先展示编码、项目、状态、严重度和优先级，按用户选定或已明确授权的有限范围处理；只有一项且用户已要求执行时可直接读取开始，不重复询问。未明确批量范围不自动修完所有项目，也不轮询等待新缺陷。
+- 核对当前仓库与选定项目的对应关系，读取详情中的描述、reproStepsMd、expectedMd、actualMd、environmentMd、关联需求/任务、来源失败测试快照和latestFix。必要时用现有requirement/task/comments/history补充上下文；未读原型、附件或实际环境不得声称已复现。仓库归属无法确定时先澄清，不能对无关代码执行修复。
+- `specFlow-apply`复现、定位并修改授权范围；明确开始时通过 `defect-state` 把reported/reopened置in_progress，已in_progress不重复提交。waiting_design需先有明确需求/设计决定才能继续，不能替用户编造结论。
+- `specFlow-verify`依据复现步骤和验收运行实际检查，区分passed/failed/skipped/unknown；skipped包括未运行。检查失败、未运行、无法验证或缺少检查时，不记作AI测试通过。
+- `specFlow-finish`展示改动、实际检查、未验证项及真实提交/PR/CI证据，确认后调用 `defect-fix`。确实有已执行检查且全部passed才使用fix_available，服务端记录“已修复；AI测试通过（客户端自报），等待测试人员人工复测，尚未关闭”，更新为已修复（ready_for_retest）；否则使用not_fixed如实记录，保持当前状态。客户端自报不代表平台执行检查或人工回归通过。
+- **缺陷关闭完全交给测试人员在平台手动操作。** Skill/脚本/开发者REST/MCP均不能提交closed；即使AI检查全部通过或收到关闭请求，也只能更新已修复并说明等待人工复测，不通过其他凭据、接口或任务complete命令绕过。后续人工复测失败由测试人员重开，再按当前授权处理；修复不联动完成任务、需求或迭代。
+
+缺陷写入也先preview并按原approval提交：
+
+| 命令           | 输入JSON                                                                                                                                                                                                                                |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defect-state` | `{projectId,defectId,version,idempotencyKey,to,resolution?,reasonMd?}`；to仅in_progress/waiting_design，waiting_design须design_change_required结论及非空说明                                                                            |
+| `defect-fix`   | `{projectId,defectId,version,idempotencyKey,result,summaryMd,checks?,commitSha?,branch?,pullRequestUrl?,ciRunUrl?,clientName?}`；result为fix_available/not_fixed，summaryMd非空且最多10000字符，checks最多20项 `{name,status,details?}` |
+
+checks与任务完成使用不同的实际契约，不能直接复用任务expectedVersion或not_run枚举；缺陷使用version，检查status仅passed/failed/skipped/unknown。所有写入实时校验当前负责人/版本/资格，改派或来源变化保留摘要并重读确认。成功或原请求恢复返回的是该次原快照，必须重新读取defect确认当前状态；不把旧ready_for_retest快照覆盖测试人员后续关闭/重开。
 
 ## 预览、确认与写入
 

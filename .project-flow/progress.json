@@ -1,4 +1,53 @@
 {
+  "specFlowDefectWorkflow": {
+    "date": "2026-11-03",
+    "status": "implemented_pending_host_acceptance",
+    "source": "changes/specflow-defect-workflow.md",
+    "scope": "Assigned defects across accessible projects; developer/AI fixes, manual web closure under existing permissions",
+    "developmentComplete": true,
+    "runtimeVerified": false,
+    "displayFlow": [
+      "待处理",
+      "处理中",
+      "已修复",
+      "人工关闭"
+    ],
+    "fixedStatusValue": "ready_for_retest",
+    "patCanClose": false,
+    "webClosurePermissionsUnchanged": true,
+    "developerRestAddedOperations": 4,
+    "skillInstructionsUnchanged": 9,
+    "committed": true,
+    "pushed": true,
+    "deployed": false,
+    "checks": {
+      "developerMysqlRegressionFiles": 4,
+      "developerMysqlRegressionPassed": 38,
+      "finalDefectMysqlPassed": 7,
+      "independentRunsNotSummed": true,
+      "typecheck": true,
+      "changedSourceLintAndFormat": true,
+      "serverBuildAndOpenapiCheck": true,
+      "webBuildAndApiCheck": true,
+      "builtSkillBytesMatch": true,
+      "scriptHttpStubPassed": 16,
+      "macosPtyStubPassed": 2,
+      "serverUnitPassed": 79,
+      "workbenchUnitFiles": 2,
+      "workbenchUnitPassed": 16,
+      "browserMockViewports": [
+        1440,
+        1280,
+        1024
+      ],
+      "browserMockPassed": 3
+    },
+    "limitations": [
+      "Real host dialogue and actual external defect repair not verified",
+      "No shared development or production migration/restart/deployment",
+      "Browser checks used Mock API; manual closure semantics separately tested through real Fastify/MySQL"
+    ]
+  },
   "specFlowSkillRest": {
     "date": "2026-11-02",
     "status": "implemented_pending_host_acceptance",

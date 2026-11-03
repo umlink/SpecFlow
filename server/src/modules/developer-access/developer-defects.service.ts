@@ -131,7 +131,7 @@ export class DeveloperDefectsService {
     return this.defects.get(actor, this.tenant(actor), input.projectId, input.defectId);
   }
 
-  async update(actor: Actor, input: UpdateMyDefectWorkInput) {
+  async update(actor: Actor, input: UpdateMyDefectWorkInput, origin?: 'developer-rest') {
     const tenantId = this.tenant(actor);
     const current = await this.defects.get(actor, tenantId, input.projectId, input.defectId);
     if (current.reporter.id !== actor.userId && current.assignee?.id !== actor.userId)
@@ -152,10 +152,11 @@ export class DeveloperDefectsService {
         ...(input.reasonMd !== undefined ? { reasonMd: input.reasonMd } : {}),
       },
       input.idempotencyKey,
+      origin,
     );
   }
 
-  async reportFix(actor: Actor, input: ReportMyDefectFixInput) {
+  async reportFix(actor: Actor, input: ReportMyDefectFixInput, origin?: 'developer-rest') {
     const tenantId = this.tenant(actor);
     const current = await this.defects.get(actor, tenantId, input.projectId, input.defectId);
     if (current.reporter.id !== actor.userId && current.assignee?.id !== actor.userId)
@@ -172,15 +173,35 @@ export class DeveloperDefectsService {
       {
         version: input.version,
         result: input.result,
-        ...(input.summaryMd !== undefined ? { summaryMd: input.summaryMd } : {}),
+        ...(origin === 'developer-rest'
+          ? {
+              summaryMd: [
+                input.result === 'fix_available'
+                  ? '已修复；AI测试通过（客户端自报），等待测试人员人工复测，尚未关闭。'
+                  : 'AI检查未全部通过或未验证（客户端自报），保持当前处理状态。',
+                input.summaryMd ?? '',
+                ...(input.checks ?? []).map(
+                  (check) =>
+                    `${check.name}: ${check.status}${check.details ? ` — ${check.details}` : ''}`,
+                ),
+              ].join('\n\n'),
+            }
+          : input.summaryMd !== undefined
+            ? { summaryMd: input.summaryMd }
+            : {}),
         ...(input.commitSha !== undefined ? { commitSha: input.commitSha } : {}),
         ...(input.branch !== undefined ? { branch: input.branch } : {}),
         ...(input.pullRequestUrl !== undefined ? { pullRequestUrl: input.pullRequestUrl } : {}),
         ...(input.ciRunUrl !== undefined ? { ciRunUrl: input.ciRunUrl } : {}),
-        ...(input.clientName !== undefined ? { clientName: input.clientName } : {}),
+        ...(origin === 'developer-rest'
+          ? { clientName: 'SpecFlow' }
+          : input.clientName !== undefined
+            ? { clientName: input.clientName }
+            : {}),
         ...(input.checks !== undefined ? { checks: input.checks } : {}),
       },
       input.idempotencyKey,
+      origin,
     );
   }
 }

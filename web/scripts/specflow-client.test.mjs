@@ -295,3 +295,82 @@ test('unreadable private state prevents requests and malformed totals never repo
   });
   await assert.rejects(client.all('projects', {}), /PAGINATION_CHANGED/);
 });
+
+test('defects are discovered across projects without a project filter and support pagination', async () => {
+  await client.login(origin, pat);
+  received = [];
+  handler = async (_req, body) => ({
+    body: envelope({
+      items: [
+        { id: body.cursor ? 'bug2' : 'bug1', projectId: body.cursor ? 'project2' : 'project1' },
+      ],
+      total: 2,
+      pageInfo: { hasMore: !body.cursor, nextCursor: body.cursor ? null : 'next-defect' },
+    }),
+  });
+  const result = await client.all('my-defects', {});
+  assert.equal(result.allPagesRead, true);
+  assert.equal(result.data.items.length, 2);
+  assert.ok(received.every((r) => r.path === '/api/developer/defects/query' && !r.body.projectId));
+});
+
+test('defect closure and unverified success are rejected before network or journal writes', async () => {
+  const base = { projectId: 'p', defectId: 'd', version: 0, idempotencyKey: 'defect-key' };
+  for (const to of ['closed', 'reopened', 'ready_for_retest'])
+    assert.throws(() => preview('defect-state', { ...base, to }), /INVALID_DEFECT_STATE/);
+  for (const status of ['failed', 'skipped', 'unknown'])
+    assert.throws(
+      () =>
+        preview('defect-fix', {
+          ...base,
+          result: 'fix_available',
+          summaryMd: 'Fix',
+          checks: [{ name: 'test', status }],
+        }),
+      /PASSED_CHECKS_REQUIRED/,
+    );
+  assert.throws(
+    () => preview('defect-fix', { ...base, result: 'fix_available', summaryMd: 'Fix' }),
+    /PASSED_CHECKS_REQUIRED/,
+  );
+  assert.throws(
+    () =>
+      preview('defect-fix', { ...base, result: 'fix_available', summaryMd: 'Fix', to: 'closed' }),
+    /INVALID_DEFECT_FIX/,
+  );
+  assert.throws(
+    () => preview('defect-state', { ...base, to: 'waiting_design' }),
+    /INVALID_DEFECT_STATE/,
+  );
+  assert.equal(received.length, 0);
+});
+
+test('defect fix recovery keeps version/key/check evidence and only targets fix endpoint', async () => {
+  await client.login(origin, pat);
+  received = [];
+  handler = async () => ({ disconnect: true });
+  const payload = {
+    projectId: 'p',
+    defectId: 'd',
+    version: 3,
+    idempotencyKey: 'fix-key',
+    result: 'fix_available',
+    summaryMd: 'AI checks passed; human retest pending',
+    checks: [{ name: 'Regression', status: 'passed', details: 'Actually executed' }],
+  };
+  const approval = preview('defect-fix', payload).approval;
+  let request;
+  await assert.rejects(client.call('defect-fix', payload, approval), (error) => {
+    request = error.request;
+    return error.message === 'NETWORK_RESULT_UNKNOWN';
+  });
+  handler = async () => ({ body: envelope({ status: 'ready_for_retest', closedAt: null }) });
+  const restored = await client.resume(request, approval);
+  assert.equal(restored.data.status, 'ready_for_retest');
+  assert.equal(restored.data.closedAt, null);
+  assert.deepEqual(
+    received.map((r) => r.path),
+    ['/api/developer/defects/fix', '/api/developer/defects/fix'],
+  );
+  assert.deepEqual(received[0].body, received[1].body);
+});

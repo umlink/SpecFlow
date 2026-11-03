@@ -315,3 +315,17 @@ MCP侧十工具（list/get_test_case、get_test_run、create/claim/heartbeat/rep
 | `/tasks/complete` | 本人完成及交付记录；completeMyTaskInput | taskWriteResponse |
 
 输入直接复用既有DTO，响应由developer-rest.dto.ts组合业务schema；OpenAPI及Web生成类型同步，不手写公共接口清单。查询受既有重查询准入、最终资格重验、1MiB业务响应预算和PRD超时约束；写入由原用例事务保证权限、归档、来源、版本和幂等，短期JWT换新不改变PAT幂等身份。Skill及包内脚本见[实施记录](changes/specflow-skill-implementation.md)，现有MCP保留27工具。
+
+
+## SpecFlow 本人缺陷增量（2026-11-03）
+
+沿用开发者专用JWT、POST JSON/标准外壳和no-store，新增四个 `/api/developer/defects/*` 操作：
+
+| 后缀       | 输入                                                                                 | 输出/约束                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `/query`   | myDefectsInput：status数组/limit/cursor；不接受projectId                             | myDefectsResponse；跨当前组织有权活动项目、仅当前负责人本人，默认不含已修复/关闭                          |
+| `/context` | getDefectContextInput：projectId/defectId                                            | defectResponse，含复现/预期/实际/环境、来源及修复摘要；按当前项目资格读取                                 |
+| `/state`   | developerDefectStateInput：项目/缺陷/version/key及to/resolution?/reasonMd?           | defectResponse；仅in_progress/waiting_design，设计待决须明确结论和说明                                    |
+| `/fix`     | developerDefectFixInput：项目/缺陷/version/key及result/summaryMd/checks/可选提交证据 | defectResponse；fix_available须1～20项全部passed，最多更新已修复（ready_for_retest）；not_fixed不推进状态 |
+
+写入复用既有缺陷服务，事务内按现有project→idempotency→defect锁顺序校验当前负责人，原请求重放也校验；哈希绑定原PAT身份而非短期JWT。返回原提交快照，客户端必须回读当前状态。修复摘要保存“已修复；AI测试通过（客户端自报），等待测试人员人工复测，尚未关闭”及真实检查，未提供链接仍展示摘要。个人令牌关闭在业务服务拒绝，旧MCP update_my_defect_work输入不再接受closed；普通网页人工权限不变。状态码值不变，仅中文显示改为已修复。实际DTO/生成契约及验证见[变更](changes/specflow-defect-workflow.md)。

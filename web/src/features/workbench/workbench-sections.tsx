@@ -206,7 +206,7 @@ const defectStatusLabels: Record<
   reported: '待处理',
   in_progress: '处理中',
   waiting_design: '待需求设计',
-  ready_for_retest: '待回归',
+  ready_for_retest: '已修复',
   closed: '已关闭',
   reopened: '已重开',
 };

@@ -59,10 +59,12 @@ OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前�
 
 [Compose、HTTPS、备份恢复和退出流程](../deploy/README.md) · [开发规范](docs/development.md)
 
-编码助手已接入组织级个人令牌、独立组织开关及 `/api/mcp`，含五个读取工具和本人状态/完成两个写工具。新环境仍需应用令牌切片迁移，本次回写无新增迁移；统一 Skill 已交付，真实对话及发布验收单列。范围与验证见[回写记录](../.project-flow/changes/developer-assistant-writeback.md)。
+编码助手已接入组织级个人令牌、独立组织开关及 `/api/mcp`，当前27个工具（15只读、12写入，含任务规划创建与测试续租），覆盖上下文、按需评论/状态历史、本人任务回写、测试执行记录和缺陷处理。新环境仍需应用已有迁移，本轮无新增迁移；统一 Skill 已交付，真实对话及发布验收单列。契约及本轮验证见[规划 Skill 记录](../.project-flow/changes/openspec-planning-skill.md)与[按需读取记录](../.project-flow/changes/mcp-discussion-history.md)与[接入说明](../web/docs/developer-access.md)。
 
 编码助手完整开发交付、原生客户端检查与尚未执行的验收见[收尾记录](../.project-flow/changes/developer-assistant-completion.md)。
 
 需求验收标准字段已接入现有读写、AI及MCP链路，使用前目标数据库须应用新增迁移；实际验证见[交付记录](../.project-flow/changes/requirement-acceptance-criteria.md)。
 
 个人需求分析、需求任务拆解、周报及风险建议均提供认证 POST SSE，沿用请求幂等、来源/权限重验、取消与用量记录，原 JSON 接口兼容。反向代理须允许逐块转发并将读取超时配置为高于140秒，不缓存/缓冲该路径。应用发送 `X-Accel-Buffering: no` 和15秒心跳，实际 HTTPS 代理仍须部署验收；见[流式交付](../.project-flow/changes/ai-streaming.md)。项目标签、单层子任务、最新关闭快照速度查询已接入；两份新迁移只应用 krflow_test，其他库运行新服务前需迁移，见[本轮交付](../.project-flow/changes/v11-remaining-development.md)。
+
+SpecFlow 提供独立开发者REST与内置脚本Skill：PAT兑换短期开发者JWT，复用需求上下文、确认导入、本人任务回写及本人缺陷修复用例；缺陷标记已修复后由网页人工关闭，不依赖MCP。安装及验证边界见[接入说明](../web/docs/developer-access.md#specflow-内置-rest-skill)与[实施记录](../.project-flow/changes/specflow-skill-implementation.md)。

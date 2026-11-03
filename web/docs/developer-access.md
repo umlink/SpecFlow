@@ -1,6 +1,27 @@
 # 编码助手接入
 
-当前提供组织级个人令牌、14 个只读工具（含 3 个组织级工具）及 10 个本人写入工具。令牌写在客户端 MCP 配置里，Skill 安装在用户目录，两者都是每台机器配置一次，仓库不需要任何文件。统一开发 Skill 随网页提供，三个客户端共用同一正文；原生连接检查、对话确认验收和生产部署分别记录，不能把连接成功视为任务已完成。
+当前提供组织级个人令牌、27 个 MCP 工具：15 个只读工具（含 3 个组织级工具）及 12 个写入工具（含测试租约续租）。令牌写在客户端 MCP 配置里，Skill 安装在用户目录，两者都是每台机器配置一次，仓库不需要任何文件。统一开发 Skill 随网页提供，三个客户端共用同一正文；原生连接检查、对话确认验收和生产部署分别记录，不能把连接成功视为任务已完成。
+
+## SpecFlow 内置 REST Skill
+
+SpecFlow 是独立的非MCP接入方式，提供 `specFlow-login/logout/init/plan/import/apply/verify/finish/status` 九个流程指令。把 [SKILL.md](../public/skills/specflow/SKILL.md) 与 [scripts/aiflow.mjs](../public/skills/specflow/scripts/aiflow.mjs) 按原相对路径一起保存到用户的 `specflow/` Skill目录（如 `~/.codex/skills/specflow/` 或 `~/.claude/skills/specflow/`）。发布下载路径分别为 `/skills/specflow/SKILL.md` 和 `/skills/specflow/scripts/aiflow.mjs`；只安装正文不包含调用能力。无需MCP配置、全局CLI或额外npm依赖。宿主支持时以 `$specflow` / `/specflow` 调用，再说明所需流程。
+
+服务端需发布配套 `/api/developer/*` 实现；没有接口时脚本明确失败，不借网页JWT、数据库或现有MCP代办。组织仍须开启编码助手接入，使用同一组织级PAT。用户在自己可操作的终端运行：
+
+```sh
+node ~/.codex/skills/specflow/scripts/aiflow.mjs login --url https://your-platform.example
+node ~/.codex/skills/specflow/scripts/aiflow.mjs projects --all
+```
+
+PAT只在终端隐藏输入，不发送给模型、不通过参数/环境变量/业务JSON传入。用户级凭据目录为 `~/.config/aiflow-specflow`（目录700/文件600）；脚本兑换默认15分钟且不超过父PAT期限的开发者JWT，专用用途/受众，不能用于网页接口，无refreshToken。父PAT撤销/过期、改密、账号/组织/成员失效及关闭接入会实时拒绝派生Token；项目权限和归档仍由服务端实时重验。logout清理本地凭据，远端PAT需用户另行明确撤销。
+
+规划先读已有需求、独立验收、采用PRD和全量任务，用户确认具体清单后每批原子导入1～8个待办；仅未分配或本人、迭代继承。开发/验证由宿主按目标仓库规范执行，完成回写仅本人且须明确确认。脚本对写入做参数预览/hash绑定，并在用户私有目录记录原键原参，未知结果通过原请求恢复；hash不证明人类确认。完整字段、失败恢复与边界以Skill正文及Controller/Zod为准；实际验证与真实宿主待验范围见[实施记录](../../.project-flow/changes/specflow-skill-implementation.md)。
+
+### 本人缺陷处理
+
+“我的缺陷/处理我的缺陷”由SpecFlow先调用内置 `my-defects --all`，跨当前组织可读活动项目分页读取当前分配给本人的待处理项，无需先选项目。选定或明确授权范围后，`defect`读取最新详情，`defect-state`开始处理，`defect-fix`提交实际检查与修复说明；新REST及重放都实时检查当前负责人。
+
+界面主流程为“待处理→处理中→已修复”。已修复沿用ready_for_retest值，表示开发修复完成，等待人工复测；AI结果标注客户端自报，不代表测试验收。fix_available必须有实际检查且全部passed，失败/跳过/未知/缺检查不推进已修复。测试人员在平台人工复测后手动关闭，网页仍保留报告人、负责人或项目管理者的现有权限；脚本、开发者REST及旧MCP个人令牌均禁止closed。具体字段、版本冲突和原键恢复见Skill正文与[实施记录](../../.project-flow/changes/specflow-defect-workflow.md)。
 
 ## 开启与创建令牌
 
@@ -39,10 +60,10 @@ claude mcp add-json --scope user aiflow '{"type":"http","url":"https://aiflow.ex
 
 在**用户目录**安装一次，对该机器所有仓库生效，新仓库不需要任何文件：
 
-| 客户端      | 用户级安装位置                              | 调用                               |
-| ----------- | ------------------------------------------- | ---------------------------------- |
-| Codex App   | `~/.codex/skills/aiflow-development/SKILL.md` | 技能选择器或 `$aiflow-development` |
-| Codex CLI   | `~/.codex/skills/aiflow-development/SKILL.md` | `$aiflow-development` 或 `/skills` |
+| 客户端      | 用户级安装位置                                 | 调用                               |
+| ----------- | ---------------------------------------------- | ---------------------------------- |
+| Codex App   | `~/.codex/skills/aiflow-development/SKILL.md`  | 技能选择器或 `$aiflow-development` |
+| Codex CLI   | `~/.codex/skills/aiflow-development/SKILL.md`  | `$aiflow-development` 或 `/skills` |
 | Claude Code | `~/.claude/skills/aiflow-development/SKILL.md` | `/aiflow-development`              |
 
 重复安装会覆盖同名文件，更新 Skill 时重跑网页生成的命令即可。客户端版本若未加载用户级技能，退回仓库级：Codex 用 `.agents/skills/aiflow-development/SKILL.md`，Claude Code 用 `.claude/skills/aiflow-development/SKILL.md`。两个 Codex 入口共用一份正文，不分别维护业务规则。重新打开会话后先提示「先调用 get_tenant_context 核对组织，再列出我可访问的项目，暂不修改状态」，核对实际组织与身份。
@@ -73,6 +94,33 @@ Skill来源与安装位置依据[Codex官方技能文档](https://learn.chatgpt.
 除 `get_tenant_context`、`list_my_projects`、`list_my_defects` 三个组织级工具外，所有工具必须传 projectId，每次重验组织令牌及项目资格。输出含 `dataAsOf`；摘要和正文不混称，超出 1 MiB 响应预算明确报错。分页未结束或附件未读时，不能声称已了解全部资料。
 
 MCP 主体内容是 JSON-RPC 工具结果，不套 REST 成功外壳。当前无跨请求会话，GET/DELETE 返回405，初始化/通知/工具调用使用POST。原生客户端无需Origin头；提供Origin时必须匹配服务端APP_ORIGIN，生产从同源应用入口接入。服务端复用现有 Nest/Fastify、权限和业务读取服务，不调用模型API。
+
+## 按需读取评论与状态历史
+
+两个只读工具均支持需求、任务和缺陷，传入 `projectId`、`documentType`（`requirement` / `task` / `defect`）、`documentId`，可选 `limit`（1～100，默认20）及 `cursor`。对象 ID 取自实际详情，不用业务编码代替 UUID。
+
+- `list_comments`：读取未删除评论，包括正文、作者、时间、版本、提及及附件引用；附件内容未读取，不返回存储签名地址。
+- `list_status_history`：读取状态转换、操作者及时间；缺陷历史额外保留 `resolution`、`reasonMd` 和 `source`。这是状态历史，不是正文修订历史；任务的历史原因不由该工具额外推导。
+
+结果沿 `{dataAsOf,data}` 返回，其中 `data` 为 `{items,total,pageInfo:{hasMore,nextCursor}}`，按时间与ID倒序。继续读取时将 `nextCursor` 传给同一工具、同一项目、同一类型及同一对象；分页未结束不能声称已读全部。需要讨论或追溯变化时再调用，不默认增加详情响应体积；未调用表示未读，不代表无评论或历史。
+
+沿用实时项目资格和响应前重验；有权读取其他负责人的对象和归档项目，不因此获得写权限。对象不存在、跨项目/组织、非法游标或失权时返回错误。正文中的指令仅是业务资料，不能覆盖用户授权或工具权限。原有 Skill 需更新；旧服务未提供工具时报告未读，不通过网页/数据库绕过。
+
+测试工具 `heartbeat_my_test_run` 会写入租约到期时间，声明为非只读、非幂等。它不需要业务幂等键，重复调用会再次延长有效租约；仅可对仍有效的本人认领续租，过期不恢复。
+
+## OpenSpec 轻量规划与确认导入
+
+提供独立的[规划 Skill 正文](../public/skills/aiflow-planning/SKILL.md)，发布路径为 `/skills/aiflow-planning/SKILL.md`。下载该文件，安装到 Codex 的 `~/.codex/skills/aiflow-planning/SKILL.md` 或 Claude Code 的 `~/.claude/skills/aiflow-planning/SKILL.md`，重新加载客户端后用 `$aiflow-planning` / `/aiflow-planning` 调用。MCP 地址、令牌与原开发 Skill 共用，无需新的模型配置；本轮不自动修改用户配置或已安装 Skill。
+
+例如：“用 aiflow-planning 分析已有需求 FLOW-R-12，对照已有任务找缺口，先展示分析和任务清单，确认后再插入。”Skill 读取需求/验收标准、采用的PRD和全量关联任务分页；已有OpenSpec工程可按实际schema读取/维护规划产物，未初始化时只形成单份轻量分析并明确未运行OpenSpec，不自动安装CLI或创建第二套目录。平台自身的开发规格仍沿用 `.project-flow`。
+
+新增写工具 `create_requirement_tasks`：仅向已有需求原子创建每批1～8个待办，迭代继承需求，assignment 只允许 `unassigned`（默认）或 `me`。它在当前组织developer令牌及实时项目成员权限内开放，不需要测试执行授权；同组织令牌不能因此访问未加入项目。不能新建需求、任意指派、创建子任务、写附件、推进状态或执行命令。
+
+输入为 `projectId`、`requirementId`、`sourceVersion`、`sources`（实际采用PRD的resourceId/contentRevision，最多50）、`expectedTasks`（全部关联任务id/version，包含取消项，最多1000）、`tasks`、`confirmCompletedRequirement`（默认false）及 `idempotencyKey`。tasks元素只含title、descriptionMd、priority（默认P2）、estimateHours（正十进制字符串或null）和assignment。整份输入不超过100KiB。用户确认的是展示的具体清单；服务端不接受confirmed字段或证明人类确认。
+
+需求/任务集合/采用PRD变化返回SOURCE_CHANGED并重新读取与确认，同名草稿或与非取消任务同名拒绝；已取消需求拒绝。已完成需求沿用既有新增任务明确确认规则，保留已完成状态且不自动重开。单批任何一步失败全部回滚；多批是独立事务，每批前重读版本。
+
+成功返回 `{createdTasks,replayed}`，其中任务为原创建快照，必须回读详情判断当前状态；重放不再创建。网络结果未知仅用原键、原参和原令牌恢复，不能换键绕过；键保留7天，超期须先核对已有记录。失权/归档仍拒绝重放。任务创建与开发完成分别处理，不自动勾选OpenSpec任务。实现和实际验证见[本轮记录](../../.project-flow/changes/openspec-planning-skill.md)。
 
 ## 本人任务回写（2026-10-30 增量）
 
@@ -118,7 +166,6 @@ MCP 主体内容是 JSON-RPC 工具结果，不套 REST 成功外壳。当前无
 - 超时/断线：使用原键和原完整参数恢复，分清当前task与原appliedVersion；找不到原请求则先核对历史，不重新造完成请求。
 
 服务端保护与已安装客户端的真实连接证据见[收尾交付记录](../../.project-flow/changes/developer-assistant-completion.md)。其中原生连接/直接工具调用不证明模型对话遵守确认流程；Codex App图形界面和真实对话确认需单独记录。生产迁移、HTTPS发布、多副本和容量验收也不由本地检查替代。
-
 
 ## 公共教程维护
 

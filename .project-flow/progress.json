@@ -40,6 +40,192 @@
     "pushed": false,
     "deployed": false
   },
+  "specFlowDefectWorkflow": {
+    "date": "2026-11-03",
+    "status": "implemented_pending_host_acceptance",
+    "source": "changes/specflow-defect-workflow.md",
+    "scope": "Assigned defects across accessible projects; developer/AI fixes, manual web closure under existing permissions",
+    "developmentComplete": true,
+    "runtimeVerified": false,
+    "displayFlow": [
+      "待处理",
+      "处理中",
+      "已修复",
+      "人工关闭"
+    ],
+    "fixedStatusValue": "ready_for_retest",
+    "patCanClose": false,
+    "webClosurePermissionsUnchanged": true,
+    "developerRestAddedOperations": 4,
+    "skillInstructionsUnchanged": 9,
+    "committed": true,
+    "pushed": true,
+    "deployed": false,
+    "checks": {
+      "developerMysqlRegressionFiles": 4,
+      "developerMysqlRegressionPassed": 38,
+      "finalDefectMysqlPassed": 7,
+      "independentRunsNotSummed": true,
+      "typecheck": true,
+      "changedSourceLintAndFormat": true,
+      "serverBuildAndOpenapiCheck": true,
+      "webBuildAndApiCheck": true,
+      "builtSkillBytesMatch": true,
+      "scriptHttpStubPassed": 16,
+      "macosPtyStubPassed": 2,
+      "serverUnitPassed": 79,
+      "workbenchUnitFiles": 2,
+      "workbenchUnitPassed": 16,
+      "browserMockViewports": [
+        1440,
+        1280,
+        1024
+      ],
+      "browserMockPassed": 3
+    },
+    "limitations": [
+      "Real host dialogue and actual external defect repair not verified",
+      "No shared development or production migration/restart/deployment",
+      "Browser checks used Mock API; manual closure semantics separately tested through real Fastify/MySQL"
+    ]
+  },
+  "specFlowSkillRest": {
+    "date": "2026-11-02",
+    "status": "implemented_pending_host_acceptance",
+    "phase": "verify",
+    "source": "changes/specflow-skill-rest.md",
+    "scope": "OpenSpec-like development workflow and guidelines in a Skill with an embedded Node.js client, dedicated developer REST APIs and expiring PAT-derived access tokens; no MCP dependency",
+    "developmentComplete": true,
+    "runtimeVerified": false,
+    "instructions": [
+      "specFlow-login",
+      "specFlow-logout",
+      "specFlow-init",
+      "specFlow-plan",
+      "specFlow-import",
+      "specFlow-apply",
+      "specFlow-verify",
+      "specFlow-finish",
+      "specFlow-status"
+    ],
+    "authenticationPlan": {
+      "patTtlDays": 30,
+      "accessTokenTtlSeconds": 900,
+      "accessExpiryCappedByPat": true,
+      "refreshTokenInFirstSlice": false,
+      "liveParentPatValidationRequired": true
+    },
+    "firstSlice": "Existing requirement analysis, approved task import, local implementation/verification and own-task completion writeback",
+    "businessImplementationStarted": true,
+    "validation": {
+      "scope": "dedicated_mysql_http_integration_and_node_script_http_stub_checks",
+      "applicationTestsRun": true,
+      "nativeHostVerified": false,
+      "developerRestMysqlPassed": 5,
+      "developerRegressionFiles": 4,
+      "developerRegressionPassed": 49,
+      "serverUnitPassed": 79,
+      "scriptHttpStubPassed": 13,
+      "macosPtyStubPassed": 2,
+      "generatedContractsSynced": true,
+      "typecheck": true,
+      "changedSourceLint": true,
+      "serverBuildAndOpenapiCheck": true,
+      "webBuildAndApiCheck": true,
+      "builtSkillBytesMatch": true
+    },
+    "existingMcpImplementationUnchanged": true,
+    "committed": true,
+    "pushed": true,
+    "deployed": false,
+    "implementationSource": "changes/specflow-skill-implementation.md",
+    "skill": "web/public/skills/specflow/SKILL.md",
+    "script": "web/public/skills/specflow/scripts/aiflow.mjs"
+  },
+  "openspecPlanningSkill": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_verification",
+    "source": "changes/openspec-planning-skill.md",
+    "scope": "Existing requirement analysis and approved atomic task creation; optional existing OpenSpec artifacts, single-file lightweight fallback",
+    "developmentComplete": true,
+    "tools": {
+      "total": 27,
+      "readOnly": 15,
+      "writesIncludingPlanningAndHeartbeat": 12
+    },
+    "skill": "web/public/skills/aiflow-planning/SKILL.md",
+    "checks": {
+      "planningMysqlPassed": 9,
+      "existingMcpMysqlFiles": 2,
+      "existingMcpMysqlPassed": 35,
+      "independentRunsNotSummed": true,
+      "serverUnitFiles": 20,
+      "serverUnitPassed": 79,
+      "typecheck": true,
+      "changedSourceLint": true,
+      "changedFilesFormat": true,
+      "skillStructure": true,
+      "serverBuildAndOpenapiCheck": true,
+      "webApiCheck": true,
+      "webBuild": true,
+      "builtSkillBytesMatchSource": true,
+      "restContractsUnchanged": true
+    },
+    "migrations": [],
+    "dependencyDeclarationChanges": false,
+    "nativeOpenSpecCliVerified": false,
+    "nativeHostDialogueVerified": false,
+    "committed": true,
+    "pushed": true,
+    "deployed": false,
+    "limitations": [
+      "OpenSpec CLI unavailable locally; no native initialization/schema/store execution or model dialogue acceptance",
+      "No production/multi-replica/capacity or browser acceptance in this slice",
+      "User-installed Skills and running development services unchanged"
+    ]
+  },
+  "mcpDiscussionHistory": {
+    "date": "2026-11-02",
+    "status": "implemented_with_local_verification",
+    "source": "changes/mcp-discussion-history.md",
+    "scope": "MCP comment/status history pagination for requirements/tasks/defects; accurate heartbeat write annotations and current tool counts",
+    "developmentComplete": true,
+    "tools": {
+      "total": 26,
+      "readOnly": 15,
+      "writesIncludingHeartbeat": 11
+    },
+    "checks": {
+      "serverUnitFiles": 20,
+      "serverUnitPassed": 79,
+      "relatedMysqlFiles": 4,
+      "relatedMysqlPassed": 51,
+      "heartbeatFocusedPassed": 1,
+      "heartbeatFilteredSkipped": 20,
+      "independentRunsNotSummed": true,
+      "typecheck": true,
+      "changedSourceLint": true,
+      "changedFilesFormat": true,
+      "sharedDocumentAdditionsFormat": true,
+      "skillStructure": true,
+      "diffCheck": true,
+      "serverBuildAndOpenapiCheck": true,
+      "webApiCheck": true,
+      "restContractsUnchanged": true
+    },
+    "migrations": [],
+    "deployed": false,
+    "limitations": [
+      "No native-host/model-dialogue/browser/production/multi-replica/capacity acceptance in this change",
+      "Installed user Skill/client configuration and running development services unchanged"
+    ],
+    "validationTimeGitStatus": {
+      "committed": false,
+      "pushed": false
+    },
+    "deliveryBranch": "dev-hotfix",
+    "deliveryTracking": "User authorized scoped commit/push; actual delivery is tracked by dev-hotfix and origin/dev-hotfix Git history"
+  },
   "mcpReadPerformance": {
     "date": "2026-11-02",
     "status": "implemented_with_local_verification",
@@ -1834,7 +2020,7 @@
   "developerAssistant": {
     "status": "implemented_pending_acceptance",
     "phase": "verify",
-    "scope": "organization personal tokens, five read tools and two own-task write tools",
+    "scope": "organization personal tokens, 27 MCP tools: 15 reads and 12 scoped writes including reviewed requirement task creation and lease renewal",
     "source": "changes/developer-assistant-completion.md",
     "runtimeVerified": false,
     "fullFeatureComplete": false,

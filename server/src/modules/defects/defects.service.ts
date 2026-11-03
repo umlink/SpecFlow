@@ -157,7 +157,12 @@ function detail(row: DetailRow): z.infer<typeof dto.defectResponse> {
     sourceObservedMd: row.sourceObservedMd,
     sourceEvidence: evidence(row.sourceEvidenceJson),
     latestFix:
-      row.latestCommitSha || row.latestBranch || row.latestPullRequestUrl || row.latestCiRunUrl
+      row.latestCiReportedAt ||
+      row.latestCiSummaryMd ||
+      row.latestCommitSha ||
+      row.latestBranch ||
+      row.latestPullRequestUrl ||
+      row.latestCiRunUrl
         ? {
             commitSha: row.latestCommitSha,
             branch: row.latestBranch,
@@ -671,6 +676,37 @@ export class DefectsService {
     });
   }
 
+  private async developerAssignee(
+    tx: Tx,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    expectedVersion?: number,
+  ) {
+    if (!actor.personalTokenId) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
+    // Current locking read: authorization is checked after the idempotency lock,
+    // on both fresh writes and replay, and retained through business commit.
+    const [current] = z
+      .array(
+        z.object({
+          assigneeId: z.string().nullable(),
+          version: z.union([z.number(), z.bigint()]).transform(Number),
+        }),
+      )
+      .parse(
+        await tx.$queryRaw`SELECT assignee_id AS assigneeId, version FROM defects
+      WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
+      );
+    if (!current) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    if (current.assigneeId !== actor.userId)
+      throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+    // RR snapshots may predate this lock wait; compare the current version here,
+    // rather than trusting a later Prisma snapshot read or update selector alone.
+    if (expectedVersion !== undefined && current.version !== expectedVersion)
+      throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+  }
+
   async transition(
     actor: Actor,
     tenantId: string,
@@ -678,9 +714,18 @@ export class DefectsService {
     id: string,
     body: z.infer<typeof dto.defectTransition>,
     key: string,
+    origin?: 'developer-rest',
   ) {
+    if (origin === 'developer-rest' && !actor.personalTokenId)
+      throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return dbTransaction(this.db, async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      if (actor.personalTokenId && body.to === 'closed')
+        throw new BusinessError(
+          403,
+          commonErrorCodes.FORBIDDEN,
+          'Defects must be closed manually after human retesting.',
+        );
       return idempotent(
         tx,
         {
@@ -690,8 +735,11 @@ export class DefectsService {
           key,
           method: 'POST',
           path: `/api/tenants/${tenantId}/projects/${projectId}/defects/${id}/transition`,
-          body,
+          body:
+            origin === 'developer-rest' ? { connectionTokenId: actor.personalTokenId, body } : body,
           validateReplay: async () => {
+            if (origin === 'developer-rest')
+              await this.developerAssignee(tx, actor, tenantId, projectId, id);
             const exists = await tx.defects.findFirst({
               where: { tenantId, projectId, id },
               select: { id: true },
@@ -701,6 +749,8 @@ export class DefectsService {
         },
         dto.defectResponse,
         async () => {
+          if (origin === 'developer-rest')
+            await this.developerAssignee(tx, actor, tenantId, projectId, id, body.version);
           const current = await tx.defects.findFirst({
             where: { tenantId, projectId, id },
             select: { ...detailSelect, reporterId: true, assigneeId: true },
@@ -790,7 +840,7 @@ export class DefectsService {
               resolution,
               reasonMd: body.reasonMd ?? null,
               actorId: actor.userId,
-              source: actor.personalTokenId ? 'mcp' : 'web',
+              source: origin ?? (actor.personalTokenId ? 'mcp' : 'web'),
               createdAt: now,
             },
           });
@@ -827,7 +877,10 @@ export class DefectsService {
     id: string,
     body: z.infer<typeof dto.defectCiCallback>,
     key: string,
+    origin?: 'developer-rest',
   ) {
+    if (origin === 'developer-rest' && !actor.personalTokenId)
+      throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return dbTransaction(this.db, async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
       return idempotent(
@@ -839,8 +892,11 @@ export class DefectsService {
           key,
           method: 'POST',
           path: `/api/tenants/${tenantId}/projects/${projectId}/defects/${id}/ci-callback`,
-          body,
+          body:
+            origin === 'developer-rest' ? { connectionTokenId: actor.personalTokenId, body } : body,
           validateReplay: async () => {
+            if (origin === 'developer-rest')
+              await this.developerAssignee(tx, actor, tenantId, projectId, id);
             if (
               !(await tx.defects.findFirst({
                 where: { tenantId, projectId, id },
@@ -852,6 +908,8 @@ export class DefectsService {
         },
         dto.defectResponse,
         async () => {
+          if (origin === 'developer-rest')
+            await this.developerAssignee(tx, actor, tenantId, projectId, id, body.version);
           const current = await tx.defects.findFirst({
             where: { tenantId, projectId, id },
             select: { ...detailSelect, reporterId: true, assigneeId: true },
@@ -913,7 +971,7 @@ export class DefectsService {
                 resolution: 'fixed',
                 reasonMd: body.summaryMd ?? null,
                 actorId: actor.userId,
-                source: actor.personalTokenId ? 'mcp' : 'ci',
+                source: origin ?? (actor.personalTokenId ? 'mcp' : 'ci'),
                 createdAt: now,
               },
             });
@@ -925,7 +983,7 @@ export class DefectsService {
               documentType: 'defect',
               documentId: id,
               title: current.title,
-              body: `缺陷 ${current.code} 已有修复结果，等待回归。`,
+              body: `缺陷 ${current.code} 已修复，等待测试人员复测并手动关闭。`,
               actorId: actor.userId,
               recipientIds: [
                 current.reporterId,

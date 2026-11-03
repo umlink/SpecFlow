@@ -224,8 +224,18 @@ GET 可在临时网络/5xx 自动重试最多一次；写操作不盲目自动�
 
 ## 12. v1.1编码助手接入（组织令牌与任务回写）
 
-[V11-16方案](changes/developer-assistant-v1.1.md)改用组织级个人令牌。REST增加本人组织令牌 GET/POST `T/developer-tokens`、DELETE `T/developer-tokens/:id`；组织设置增加 developerAccessEnabled（默认false）。`/api/mcp` 是独立组织令牌认证的原始JSON-RPC响应，不套REST外壳；当前注册 14 个只读与 10 个本人写入工具，其中 `get_tenant_context`、`list_my_projects`、`list_my_defects` 为组织级工具（不接受 projectId，组织一律取自令牌；`list_my_defects` 再按本人 active 项目成员资格限定结果），其余工具的 projectId 由会话选定并实时校验资格；仓库绑定 `.aiflow.json` 自本轮起为可选缓存。详见[接入精简](changes/developer-onboarding-simplify.md)。回写复用既有状态/评论事务内入口，原子提交完成记录；输入与失败语义见[回写记录](changes/developer-assistant-writeback.md)。实际契约由Controller/Zod生成，[开发记录](changes/developer-assistant-implementation.md)与[使用说明](../web/docs/developer-access.md)单列验证范围。没有通用Patch、删除、取消、重开、改派或迭代关闭工具；JSON-RPC id不替代业务幂等键。
+[V11-16方案](changes/developer-assistant-v1.1.md)改用组织级个人令牌。REST增加本人组织令牌 GET/POST `T/developer-tokens`、DELETE `T/developer-tokens/:id`；组织设置增加 developerAccessEnabled（默认false）。`/api/mcp` 是独立组织令牌认证的原始JSON-RPC响应，不套REST外壳；当前注册27个工具：15个只读与12个写入（含测试租约续租），其中 `get_tenant_context`、`list_my_projects`、`list_my_defects` 为组织级工具（不接受 projectId，组织一律取自令牌；`list_my_defects` 再按本人 active 项目成员资格限定结果），其余工具的 projectId 由会话选定并实时校验资格；仓库绑定 `.aiflow.json` 自本轮起为可选缓存。详见[接入精简](changes/developer-onboarding-simplify.md)。回写复用既有状态/评论事务内入口，原子提交完成记录；输入与失败语义见[回写记录](changes/developer-assistant-writeback.md)。实际契约由Controller/Zod生成，[开发记录](changes/developer-assistant-implementation.md)与[使用说明](../web/docs/developer-access.md)单列验证范围。没有任务/需求通用Patch、删除、取消、重开、改派或迭代关闭工具；测试批次可按既有规则取消，JSON-RPC id不替代业务幂等键。
 
+
+### MCP 按需讨论读取（2026-11-02）
+
+新增 `list_comments` / `list_status_history`，共用输入 `{projectId,documentType,documentId,limit?,cursor?}`；documentType 为 requirement/task/defect，limit 默认20、范围1～100。评论复用 commentsQuery，状态历史复用现有三类 history 服务，均返回 `{dataAsOf,data:{items,total,pageInfo:{hasMore,nextCursor}}}`，按时间/ID倒序；游标限原工具/项目/类型/对象。对象不存在或无权明确失败，不把不存在解释为零条记录。评论不含已删除正文，附件仅引用；历史仅状态转换，缺陷额外保留 resolution/reasonMd/source。详情响应不默认附带两类列表，沿原1MiB预算及响应前资格重验。
+
+`heartbeat_my_test_run` 为非只读、非幂等写操作，使用写结果包装；无幂等键，重复调用仅在同一有效认领下续租。元数据不替代服务端实时授权。无新增REST/迁移；详细边界与验证见[变更](changes/mcp-discussion-history.md)。
+
+### MCP 规划任务创建（2026-11-02）
+
+新增 `create_requirement_tasks`，输入 `projectId/requirementId/sourceVersion/sources/expectedTasks/tasks/confirmCompletedRequirement/idempotencyKey`，来源和字段约束由 `developer-planning.dto.ts` 定义：最多50个PRD、1000项既有任务版本、每批1～8项任务、整份100KiB。任务仅title/descriptionMd/priority/estimateHours/assignment（unassigned或me）；状态todo、迭代继承需求。原子复用任务创建服务及审计/历史/通知，不借用平台AI请求或普通JWT入口。需求、全任务集合、采用PRD变化拒绝，批内及非取消任务标题按NFKC/trim/小写去重。来源验证在新请求执行时进行；原键原参重放经过实时授权与对象存在性检查，返回原 `{createdTasks}` 快照及 `replayed`，需回读当前详情。键绑定当前令牌，不可换键/版本绕过冲突。已完成需求须显式confirmCompletedRequirement，其他状态/迭代限制复用原规则。独立规划Skill、同批回滚和真实验证见[本轮变更](changes/openspec-planning-skill.md)，无新增REST/迁移。
 
 ## 需求资料 API 增量
 
@@ -286,3 +296,38 @@ MCP侧十工具（list/get_test_case、get_test_run、create/claim/heartbeat/rep
 ## 2026-11-02 公共接入教程契约
 
 当前生成契约173 paths/213 operations。新增平台 `/api/platform/developer-client-guides` GET/POST、`/{id}` GET/PATCH，以及组织 `T/developer-client-guides` GET、`/{id}` GET，共六个操作。列表 offset/limit（默认0/20，最大100），只返回 id/type/name/enabled/sortOrder/updatedAt；详情增加 markdown。创建/更新严格接收 type/name/markdown/enabled/sortOrder，不接受 version；POST/PATCH200，重复类型409，未知变量/非法正文400。平台每次校验数据库实时平台角色，组织校验当前资格且仅可读enabled=true，停用详情404。OpenAPI与前端类型由生成命令更新。见[变更](changes/developer-guide-configuration.md)。
+
+
+## SpecFlow 开发者 REST（2026-11-02）
+
+开发者入口固定前缀 `/api/developer`，全部POST普通JSON 200及标准成功/失败外壳，`Cache-Control: private, no-store`。查询采用明确POST路径以复用既有严格JSON schema；不代表业务写入，不使用Cookie。POST `/token` 只接受组织PAT Authorization及空对象，返回 `accessToken/tokenType/expiresIn/expiresAt/userId/tenantId/personalTokenId`；其余仅接受限定用途/受众的开发者JWT，拒绝PAT和网页JWT。默认900秒且不超过PAT期限，每次实时校验父PAT和当前资格；只有有效签名/用途且当前资格有效的短期过期返回401/1002，其他认证失败1001，权限错误维持真实状态。
+
+| 路径后缀 | 功能与输入来源 | 输出来源 |
+| --- | --- | --- |
+| `/context` | 本人/组织；tenantInput空对象 | tenantContextResponse |
+| `/projects/query` | 本人有权项目；projectListInput | projectsResponse |
+| `/requirements/query` | 项目需求；requirementsInput | requirementList |
+| `/requirements/context` | 需求/验收/显式PRD/任务页；requirementInput | requirementContextResponse |
+| `/tasks/context` | 任务及关联上下文；taskInput | taskContextResponse |
+| `/tasks/query` | 本人任务；myTasksInput | myTasksResponse |
+| `/comments/query` | 按需评论；documentPageInput | commentsResponse |
+| `/status-history/query` | 按需状态历史；documentPageInput | historyResponse |
+| `/requirements/tasks` | 已确认的1～8任务原子创建；createRequirementTasksInput | planningCommit及replayed |
+| `/tasks/state` | 本人执行态更新；updateMyTaskInput | taskWriteResponse |
+| `/tasks/complete` | 本人完成及交付记录；completeMyTaskInput | taskWriteResponse |
+
+输入直接复用既有DTO，响应由developer-rest.dto.ts组合业务schema；OpenAPI及Web生成类型同步，不手写公共接口清单。查询受既有重查询准入、最终资格重验、1MiB业务响应预算和PRD超时约束；写入由原用例事务保证权限、归档、来源、版本和幂等，短期JWT换新不改变PAT幂等身份。Skill及包内脚本见[实施记录](changes/specflow-skill-implementation.md)，现有MCP保留27工具。
+
+
+## SpecFlow 本人缺陷增量（2026-11-03）
+
+沿用开发者专用JWT、POST JSON/标准外壳和no-store，新增四个 `/api/developer/defects/*` 操作：
+
+| 后缀       | 输入                                                                                 | 输出/约束                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `/query`   | myDefectsInput：status数组/limit/cursor；不接受projectId                             | myDefectsResponse；跨当前组织有权活动项目、仅当前负责人本人，默认不含已修复/关闭                          |
+| `/context` | getDefectContextInput：projectId/defectId                                            | defectResponse，含复现/预期/实际/环境、来源及修复摘要；按当前项目资格读取                                 |
+| `/state`   | developerDefectStateInput：项目/缺陷/version/key及to/resolution?/reasonMd?           | defectResponse；仅in_progress/waiting_design，设计待决须明确结论和说明                                    |
+| `/fix`     | developerDefectFixInput：项目/缺陷/version/key及result/summaryMd/checks/可选提交证据 | defectResponse；fix_available须1～20项全部passed，最多更新已修复（ready_for_retest）；not_fixed不推进状态 |
+
+写入复用既有缺陷服务，事务内按现有project→idempotency→defect锁顺序校验当前负责人，原请求重放也校验；哈希绑定原PAT身份而非短期JWT。返回原提交快照，客户端必须回读当前状态。修复摘要保存“已修复；AI测试通过（客户端自报），等待测试人员人工复测，尚未关闭”及真实检查，未提供链接仍展示摘要。个人令牌关闭在业务服务拒绝，旧MCP update_my_defect_work输入不再接受closed；普通网页人工权限不变。状态码值不变，仅中文显示改为已修复。实际DTO/生成契约及验证见[变更](changes/specflow-defect-workflow.md)。

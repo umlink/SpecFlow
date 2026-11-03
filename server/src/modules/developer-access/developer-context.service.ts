@@ -12,6 +12,10 @@ import { RequirementResourcesService } from '../requirements/requirement-resourc
 import { requirementQuery } from '../requirements/dto/requirements.dto.js';
 import { TasksService } from '../tasks/tasks.service.js';
 import { taskQuery } from '../tasks/dto/tasks.dto.js';
+import { CommentsService } from '../comments/comments.service.js';
+import { commentsQuery } from '../comments/dto/comments.dto.js';
+import { DefectsService } from '../defects/defects.service.js';
+import { historyQuery } from '../work-items/work-item.dto.js';
 import {
   taskExecutionStatusValues,
   taskStatus,
@@ -19,6 +23,7 @@ import {
 } from '../work-items/work-item-status.js';
 
 export const projectInput = z.strictObject({ projectId: z.uuid() });
+export const documentPageInput = commentsQuery.extend({ projectId: z.uuid() });
 export const myTasksInput = projectInput.extend({
   iterationId: z.uuid().optional(),
   requirementId: z.uuid().optional(),
@@ -65,6 +70,8 @@ export class DeveloperContextService {
     private readonly requirements: RequirementsService,
     private readonly resources: RequirementResourcesService,
     private readonly tasks: TasksService,
+    private readonly comments: CommentsService,
+    private readonly defects: DefectsService,
   ) {}
   private tenant(actor: Actor) {
     if (!actor.personalTokenId || !actor.tenantId)
@@ -337,6 +344,26 @@ export class DeveloperContextService {
       projectId,
       requirementQuery.parse(query),
     );
+  }
+  listComments(actor: Actor, input: z.infer<typeof documentPageInput>) {
+    const { projectId, ...query } = input;
+    return this.comments.list(actor, this.tenant(actor), projectId, query);
+  }
+  async statusHistory(actor: Actor, input: z.infer<typeof documentPageInput>) {
+    const tenantId = this.tenant(actor);
+    const { projectId, documentType, documentId, limit, cursor } = input;
+    const query = historyQuery.parse({ limit, cursor });
+    switch (documentType) {
+      case 'requirement':
+        return this.requirements.history(actor, tenantId, projectId, documentId, query);
+      case 'task':
+        return this.tasks.history(actor, tenantId, projectId, documentId, query);
+      case 'defect':
+        // The existing history query alone permits an empty result for an unknown ID.
+        // Check the scoped object first so missing/wrong-project IDs are not presented as no history.
+        await this.defects.get(actor, tenantId, projectId, documentId);
+        return this.defects.history(actor, tenantId, projectId, documentId, query);
+    }
   }
   private async iteration(actor: Actor, projectId: string, id: string | null) {
     if (!id) return null;

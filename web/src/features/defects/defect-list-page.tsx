@@ -39,7 +39,7 @@ const statusLabels: Record<DefectStatus, string> = {
   reported: '待处理',
   in_progress: '处理中',
   waiting_design: '待需求设计',
-  ready_for_retest: '待回归',
+  ready_for_retest: '已修复',
   closed: '已关闭',
   reopened: '已重开',
 };
@@ -154,7 +154,7 @@ export function DefectListPage() {
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
         <div className="mr-auto min-w-0">
           <p className="text-sm text-muted-foreground">
-            测试发现后直接进入处理队列；修复完成后进入待回归。
+            待处理 → 处理中 → 已修复；测试人员复测通过后手动关闭。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

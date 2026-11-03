@@ -1,6 +1,14 @@
+import { JwtModule } from '@nestjs/jwt';
+import { DeveloperSessionService } from './developer-session.service.js';
+import { DeveloperRestGuard } from './developer-rest.guard.js';
+import {
+  DeveloperSessionController,
+  DeveloperRestController,
+} from './developer-rest.controller.js';
 import { WorkItemsModule } from '../work-items/work-items.module.js';
 import { CommentsModule } from '../comments/comments.module.js';
 import { DeveloperTasksService } from './developer-tasks.service.js';
+import { DeveloperPlanningService } from './developer-planning.service.js';
 import { DeveloperTestingService } from './developer-testing.service.js';
 import { TestingModule } from '../testing/testing.module.js';
 import { Module } from '@nestjs/common';
@@ -21,6 +29,7 @@ import {
 } from './developer-guides.controller.js';
 @Module({
   imports: [
+    JwtModule.register({}),
     DatabaseModule,
     AccessModule,
     RequirementsModule,
@@ -31,15 +40,20 @@ import {
     DefectsModule,
   ],
   controllers: [
+    DeveloperSessionController,
+    DeveloperRestController,
     DeveloperTokensController,
     McpController,
     PlatformDeveloperGuidesController,
     TenantDeveloperGuidesController,
   ],
   providers: [
+    DeveloperSessionService,
+    DeveloperRestGuard,
     DeveloperTokensService,
     DeveloperContextService,
     DeveloperTasksService,
+    DeveloperPlanningService,
     DeveloperTestingService,
     DeveloperDefectsService,
     DeveloperGuidesService,

@@ -1,0 +1,261 @@
+import { DeveloperDefectsService } from './developer-defects.service.js';
+import {
+  myDefectsInput,
+  myDefectsResponse,
+  getDefectContextInput,
+  developerDefectStateInput,
+  developerDefectFixInput,
+} from './developer-defects.dto.js';
+import { defectResponse } from '../defects/dto/defects.dto.js';
+import { Body, Controller, Header, Headers, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
+import { ApiErrors } from '../../common/decorators/api-errors.js';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { runHeavyQuery } from '../../common/utils/query-budget.js';
+import { Public } from '../identity/public.js';
+import { CurrentActor } from '../identity/actor.js';
+import type { Actor } from '../identity/actor.js';
+import { requirementList } from '../requirements/dto/requirements.dto.js';
+import { commentsResponse } from '../comments/dto/comments.dto.js';
+import { historyResponse } from '../work-items/work-item.dto.js';
+import { DeveloperSessionService } from './developer-session.service.js';
+import { DeveloperRestGuard } from './developer-rest.guard.js';
+import {
+  DeveloperContextService,
+  tenantInput,
+  projectListInput,
+  requirementsInput,
+  requirementInput,
+  taskInput,
+  myTasksInput,
+  documentPageInput,
+} from './developer-context.service.js';
+import { DeveloperPlanningService } from './developer-planning.service.js';
+import { createRequirementTasksInput, planningCommit } from './developer-planning.dto.js';
+import { DeveloperTasksService } from './developer-tasks.service.js';
+import { updateMyTaskInput, completeMyTaskInput } from './developer-task.dto.js';
+import * as dto from './developer-rest.dto.js';
+
+@ApiTags('developer-rest')
+@ApiBearerAuth()
+@ApiErrors()
+@Public() // Dedicated PAT exchange; the normal web guard must not accept PATs.
+@Controller('developer')
+export class DeveloperSessionController {
+  constructor(private readonly sessions: DeveloperSessionService) {}
+  @Post('token')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'exchangeDeveloperToken',
+    status: 200,
+    response: dto.sessionResponse,
+    description:
+      'Exchange an organization PAT in Authorization for a developer-only JWT; no refresh token.',
+  })
+  exchange(
+    @Headers('authorization') header: string | undefined,
+    @Body({ schema: tenantInput }) _input: z.infer<typeof tenantInput>,
+  ) {
+    return this.sessions.exchange(header);
+  }
+}
+
+@ApiTags('developer-rest')
+@ApiBearerAuth()
+@ApiErrors()
+@Public() // Replaced only here by DeveloperRestGuard; never an anonymous business API.
+@UseGuards(DeveloperRestGuard)
+@Controller('developer')
+export class DeveloperRestController {
+  constructor(
+    private readonly context: DeveloperContextService,
+    private readonly planning: DeveloperPlanningService,
+    private readonly tasks: DeveloperTasksService,
+    private readonly defects: DeveloperDefectsService,
+  ) {}
+  private async read<T>(actor: Actor, projectId: string | null, action: () => Promise<T>) {
+    if (!actor.tenantId) throw new BusinessError(401, 'AUTH_REQUIRED');
+    return runHeavyQuery(actor.tenantId, async () => {
+      const value = await action();
+      if (projectId) await this.context.authorize(actor, projectId);
+      else await this.context.tenantContext(actor);
+      if (Buffer.byteLength(JSON.stringify(value)) > 1024 * 1024)
+        throw new BusinessError(413, 'TOO_LARGE');
+      return value;
+    });
+  }
+  @Post('context')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerContext',
+    status: 200,
+    response: dto.tenantContextResponse,
+  })
+  who(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: tenantInput }) _input: z.infer<typeof tenantInput>,
+  ) {
+    return this.read(actor, null, () => this.context.tenantContext(actor));
+  }
+  @Post('projects/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerProjects', status: 200, response: dto.projectsResponse })
+  projects(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: projectListInput }) input: z.infer<typeof projectListInput>,
+  ) {
+    return this.read(actor, null, () => this.context.listMyProjects(actor, input));
+  }
+  @Post('requirements/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerRequirements', status: 200, response: requirementList })
+  requirements(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: requirementsInput }) input: z.infer<typeof requirementsInput>,
+  ) {
+    return this.read(actor, input.projectId, () => this.context.listRequirements(actor, input));
+  }
+  @Post('requirements/context')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerRequirementContext',
+    status: 200,
+    response: dto.requirementContextResponse,
+  })
+  requirement(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: requirementInput }) input: z.infer<typeof requirementInput>,
+  ) {
+    return this.read(actor, input.projectId, () =>
+      this.context.requirement(actor, input, AbortSignal.timeout(30000)),
+    );
+  }
+  @Post('tasks/context')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerTaskContext',
+    status: 200,
+    response: dto.taskContextResponse,
+  })
+  task(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: taskInput }) input: z.infer<typeof taskInput>,
+  ) {
+    return this.read(actor, input.projectId, () =>
+      this.context.task(actor, input, AbortSignal.timeout(30000)),
+    );
+  }
+  @Post('tasks/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerMyTasks', status: 200, response: dto.myTasksResponse })
+  myTasks(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: myTasksInput }) input: z.infer<typeof myTasksInput>,
+  ) {
+    return this.read(actor, input.projectId, () => this.context.myTasks(actor, input));
+  }
+  @Post('comments/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerComments', status: 200, response: commentsResponse })
+  comments(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: documentPageInput }) input: z.infer<typeof documentPageInput>,
+  ) {
+    return this.read(actor, input.projectId, () => this.context.listComments(actor, input));
+  }
+  @Post('status-history/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerStatusHistory', status: 200, response: historyResponse })
+  history(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: documentPageInput }) input: z.infer<typeof documentPageInput>,
+  ) {
+    return this.read(actor, input.projectId, () => this.context.statusHistory(actor, input));
+  }
+  @Post('defects/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerMyDefects', status: 200, response: myDefectsResponse })
+  myDefects(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: myDefectsInput }) input: z.infer<typeof myDefectsInput>,
+  ) {
+    return this.read(actor, null, async () => {
+      const result = await this.defects.listMine(actor, input);
+      await Promise.all(
+        [...new Set(result.items.map((item) => item.projectId))].map((id) =>
+          this.context.authorize(actor, id),
+        ),
+      );
+      return result;
+    });
+  }
+  @Post('defects/context')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerDefectContext', status: 200, response: defectResponse })
+  defect(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: getDefectContextInput }) input: z.infer<typeof getDefectContextInput>,
+  ) {
+    return this.read(actor, input.projectId, () => this.defects.get(actor, input));
+  }
+  @Post('defects/state')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerDefectState', status: 200, response: defectResponse })
+  defectState(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: developerDefectStateInput }) input: z.infer<typeof developerDefectStateInput>,
+  ) {
+    return this.defects.update(actor, input, 'developer-rest');
+  }
+  @Post('defects/fix')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({ operationId: 'developerDefectFix', status: 200, response: defectResponse })
+  defectFix(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: developerDefectFixInput }) input: z.infer<typeof developerDefectFixInput>,
+  ) {
+    return this.defects.reportFix(actor, input, 'developer-rest');
+  }
+  @Post('requirements/tasks')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerCreateRequirementTasks',
+    status: 200,
+    response: planningCommit.extend({ replayed: z.boolean() }),
+  })
+  create(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: createRequirementTasksInput })
+    input: z.infer<typeof createRequirementTasksInput>,
+  ) {
+    return this.planning.createTasks(actor, input);
+  }
+  @Post('tasks/state')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerUpdateMyTask',
+    status: 200,
+    response: dto.taskWriteResponse,
+  })
+  state(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: updateMyTaskInput }) input: z.infer<typeof updateMyTaskInput>,
+  ) {
+    return this.tasks.update(actor, input);
+  }
+  @Post('tasks/complete')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerCompleteMyTask',
+    status: 200,
+    response: dto.taskWriteResponse,
+  })
+  complete(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: completeMyTaskInput }) input: z.infer<typeof completeMyTaskInput>,
+  ) {
+    return this.tasks.complete(actor, input);
+  }
+}

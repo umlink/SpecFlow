@@ -47,6 +47,118 @@ function toolData(response: { body: string }) {
   if (!first) throw new Error('MCP tool returned no text content');
   return z.object({ data: z.unknown() }).parse(JSON.parse(first.text)).data;
 }
+const discussionTypes = ['requirement', 'task', 'defect'] as const;
+const discussionPage = z.object({
+  items: z.array(z.object({ id: z.string() })),
+  total: z.number(),
+  pageInfo: z.object({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
+});
+async function seedDiscussion(
+  documentType: (typeof discussionTypes)[number],
+  fixture = f,
+  projectId = fixture.projectId,
+) {
+  const documentId = newId();
+  const common = {
+    id: documentId,
+    tenantId: fixture.tenantId,
+    projectId,
+    title: 'Discussion scope',
+    priority: 'P2',
+    createdBy: fixture.leader.userId,
+  };
+  switch (documentType) {
+    case 'requirement':
+      await fixture.db.requirements.create({ data: { ...common, code: fixtureCode('R') } });
+      break;
+    case 'task':
+      await fixture.db.tasks.create({ data: { ...common, code: fixtureCode('T') } });
+      break;
+    case 'defect':
+      await fixture.db.defects.create({
+        data: {
+          ...common,
+          code: fixtureCode('T').replace('-T-', '-D-'),
+          reporterId: fixture.leader.userId,
+        },
+      });
+      break;
+  }
+  const commentIds: string[] = [],
+    historyIds: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const createdAt = new Date('2026-11-02T00:00:00Z');
+    const commentId = newId(),
+      historyId = newId();
+    commentIds.push(commentId);
+    historyIds.push(historyId);
+    await fixture.db.comments.create({
+      data: {
+        id: commentId,
+        tenantId: fixture.tenantId,
+        projectId,
+        documentType,
+        documentId,
+        authorId: fixture.leader.userId,
+        bodyMd: 'Clarification ' + i,
+        createdAt,
+      },
+    });
+    const event = {
+      id: historyId,
+      tenantId: fixture.tenantId,
+      actorId: fixture.leader.userId,
+      createdAt,
+    };
+    switch (documentType) {
+      case 'requirement':
+        await fixture.db.requirementStatusHistory.create({
+          data: { ...event, requirementId: documentId, fromStatus: 'confirmed', toStatus: 'draft' },
+        });
+        break;
+      case 'task':
+        await fixture.db.taskStatusHistory.create({
+          data: {
+            ...event,
+            projectId,
+            taskId: documentId,
+            taskVersion: i,
+            fromStatus: 'in_progress',
+            toStatus: 'todo',
+            metadata: {},
+          },
+        });
+        break;
+      case 'defect':
+        await fixture.db.defectStatusHistories.create({
+          data: {
+            ...event,
+            projectId,
+            defectId: documentId,
+            defectVersion: i,
+            fromStatus: 'in_progress',
+            toStatus: 'reported',
+            reasonMd: 'Needs another reproduction',
+            source: 'web',
+          },
+        });
+        break;
+    }
+  }
+  await fixture.db.comments.create({
+    data: {
+      id: newId(),
+      tenantId: fixture.tenantId,
+      projectId,
+      documentType,
+      documentId,
+      authorId: fixture.leader.userId,
+      bodyMd: 'Deleted private discussion',
+      deletedAt: new Date(),
+    },
+  });
+  return { projectId, documentType, documentId, commentIds, historyIds };
+}
 beforeAll(async () => {
   f = await scopedFixture(storage);
   other = await scopedFixture();
@@ -109,12 +221,15 @@ describe('organization personal tokens and MCP', () => {
     expect(names.sort()).toEqual(
       [
         'get_tenant_context',
+        'create_requirement_tasks',
         'list_my_projects',
         'list_my_defects',
         'get_project_context',
         'get_defect_context',
         'get_requirement_context',
         'get_task_context',
+        'list_comments',
+        'list_status_history',
         'list_my_tasks',
         'list_defects',
         'list_requirements',
@@ -135,6 +250,227 @@ describe('organization personal tokens and MCP', () => {
       ].sort(),
     );
   });
+  it('advertises read tools accurately and marks lease renewal as a non-idempotent write', async () => {
+    const response = await rpc('tools/list');
+    const tools = z
+      .object({
+        result: z.object({
+          tools: z.array(
+            z.object({
+              name: z.string(),
+              annotations: z.object({ readOnlyHint: z.boolean(), idempotentHint: z.boolean() }),
+            }),
+          ),
+        }),
+      })
+      .parse(response.json<unknown>()).result.tools;
+    expect(tools).toHaveLength(27);
+    expect(tools.filter((tool) => tool.annotations.readOnlyHint)).toHaveLength(15);
+    expect(tools.find((tool) => tool.name === 'heartbeat_my_test_run')?.annotations).toMatchObject({
+      readOnlyHint: false,
+      idempotentHint: false,
+    });
+    for (const name of ['list_comments', 'list_status_history'])
+      expect(tools.find((tool) => tool.name === name)?.annotations.readOnlyHint).toBe(true);
+  });
+  it('renews a real claimed lease through MCP and refuses ungranted, wrong-claim and expired writes', async () => {
+    const requirementId = newId(),
+      basisId = newId(),
+      runId = newId(),
+      claimId = newId();
+    await f.db.requirements.create({
+      data: {
+        id: requirementId,
+        code: fixtureCode('R'),
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        title: 'Heartbeat context',
+        priority: 'P2',
+        createdBy: f.member.userId,
+      },
+    });
+    await f.db.testBasisSnapshots.create({
+      data: {
+        id: basisId,
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        requirementId,
+        seq: 1,
+        basisHash: 'a'.repeat(64),
+        snapshotJson: {},
+        coverageIssuesJson: [],
+        origin: 'manual',
+        actorId: f.member.userId,
+      },
+    });
+    const originalExpiry = new Date(Date.now() + 60_000);
+    await f.db.testRuns.create({
+      data: {
+        id: runId,
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        requirementId,
+        basisId,
+        channel: 'ai',
+        origin: 'mcp',
+        ownerId: f.member.userId,
+        tokenId,
+        createdBy: f.member.userId,
+        contextJson: {},
+        contextHash: 'a'.repeat(64),
+        status: 'running',
+        claimId,
+        leaseExpiresAt: originalExpiry,
+      },
+    });
+    const args = { projectId: f.projectId, runId, claimId };
+    expect((await call('heartbeat_my_test_run', args)).body).toContain('FORBIDDEN');
+    await f.db.personalAccessTokens.update({
+      where: { id: tokenId },
+      data: { allowTestExecution: true },
+    });
+    try {
+      expect((await call('heartbeat_my_test_run', { ...args, claimId: newId() })).body).toContain(
+        'LEASE_EXPIRED',
+      );
+      const renewed = await call('heartbeat_my_test_run', args);
+      expect(renewed.body).not.toContain('"isError":true');
+      expect(toolData(renewed)).toMatchObject({ leaseSeconds: 120, version: 0 });
+      const row = await f.db.testRuns.findUniqueOrThrow({ where: { id: runId } });
+      expect(row.leaseExpiresAt?.getTime()).toBeGreaterThan(originalExpiry.getTime());
+      expect(row.status).toBe('running');
+      await f.db.testRuns.update({ where: { id: runId }, data: { leaseExpiresAt: new Date(0) } });
+      expect((await call('heartbeat_my_test_run', args)).body).toContain('LEASE_EXPIRED');
+    } finally {
+      await f.db.personalAccessTokens.update({
+        where: { id: tokenId },
+        data: { allowTestExecution: false },
+      });
+    }
+  });
+  it.each(discussionTypes)(
+    'reads %s discussion/history on demand with stable pages and no writes',
+    async (documentType) => {
+      const { commentIds, historyIds, ...scope } = await seedDiscussion(documentType);
+      const otherObject = await seedDiscussion(documentType);
+      const commentCount = await f.db.comments.count({ where: { tenantId: f.tenantId } });
+      const notificationCount = await f.db.notifications.count({ where: { tenantId: f.tenantId } });
+      for (const [name, ids] of [
+        ['list_comments', commentIds],
+        ['list_status_history', historyIds],
+      ] as const) {
+        const firstResponse = await call(name, { ...scope, limit: 1 });
+        expect(firstResponse.body).not.toContain('"isError":true');
+        const first = discussionPage.parse(toolData(firstResponse));
+        expect(first.total).toBe(2);
+        expect(first.pageInfo.hasMore).toBe(true);
+        const second = discussionPage.parse(
+          toolData(
+            await call(name, {
+              ...scope,
+              limit: 1,
+              cursor: first.pageInfo.nextCursor,
+            }),
+          ),
+        );
+        expect(second.pageInfo).toEqual({ hasMore: false, nextCursor: null });
+        expect([...first.items, ...second.items].map((row) => row.id)).toEqual(
+          [...ids].sort().reverse(),
+        );
+        expect(
+          (
+            await call(name, {
+              ...scope,
+              documentId: otherObject.documentId,
+              cursor: first.pageInfo.nextCursor,
+            })
+          ).body,
+        ).toContain('"isError":true');
+        const otherTool = name === 'list_comments' ? 'list_status_history' : 'list_comments';
+        expect(
+          (await call(otherTool, { ...scope, cursor: first.pageInfo.nextCursor })).body,
+        ).toContain('"isError":true');
+        expect(firstResponse.body).not.toContain('Deleted private discussion');
+        expect(firstResponse.body).not.toContain(bearer);
+        if (name === 'list_comments') {
+          const comments = z
+            .object({ items: z.array(z.object({ bodyMd: z.string() })) })
+            .parse(toolData(firstResponse));
+          expect(comments.items[0]?.bodyMd).toContain('Clarification');
+          expect(toolData(firstResponse)).toMatchObject({
+            items: [
+              {
+                author: { id: f.leader.userId },
+                attachments: { mountIds: [] },
+              },
+            ],
+          });
+        } else if (documentType === 'defect') {
+          expect(toolData(firstResponse)).toMatchObject({
+            items: [
+              {
+                reasonMd: 'Needs another reproduction',
+                resolution: null,
+                source: 'web',
+              },
+            ],
+          });
+        }
+      }
+      expect(await f.db.comments.count({ where: { tenantId: f.tenantId } })).toBe(commentCount);
+      expect(await f.db.notifications.count({ where: { tenantId: f.tenantId } })).toBe(
+        notificationCount,
+      );
+      // Reading does not depend on assignment or project writeability.
+      await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
+      try {
+        for (const name of ['list_comments', 'list_status_history'])
+          expect(discussionPage.parse(toolData(await call(name, scope))).total).toBe(2);
+      } finally {
+        await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'active' } });
+      }
+    },
+  );
+  it.each(discussionTypes)(
+    'rejects %s reads outside the current object/project/organization and after revocation',
+    async (documentType) => {
+      const { projectId, documentId } = await seedDiscussion(documentType);
+      const scope = { projectId, documentId, documentType };
+      const foreign = await seedDiscussion(documentType, f, foreignProject);
+      const crossTenant = await seedDiscussion(documentType, other);
+      for (const name of ['list_comments', 'list_status_history']) {
+        for (const args of [
+          { ...scope, documentId: newId() },
+          { ...scope, projectId: secondProject },
+          { ...scope, projectId: foreign.projectId, documentId: foreign.documentId },
+          { ...scope, projectId: crossTenant.projectId, documentId: crossTenant.documentId },
+          { ...scope, documentId: crossTenant.documentId },
+          { ...scope, documentType: 'iteration' },
+          { ...scope, tenantId: other.tenantId },
+          { ...scope, limit: 101 },
+          { ...scope, cursor: 'invalid-cursor' },
+        ]) {
+          const response = await call(name, args);
+          expect(response.body).toContain('"isError":true');
+          expect(response.body).not.toContain('Clarification');
+          expect(response.body).not.toContain('Needs another reproduction');
+        }
+      }
+      await f.db.projectMembers.update({
+        where: { projectId_userId: { projectId: f.projectId, userId: f.member.userId } },
+        data: { status: 'removed' },
+      });
+      try {
+        for (const name of ['list_comments', 'list_status_history'])
+          expect((await call(name, scope)).body).toContain('"isError":true');
+      } finally {
+        await f.db.projectMembers.update({
+          where: { projectId_userId: { projectId: f.projectId, userId: f.member.userId } },
+          data: { status: 'active' },
+        });
+      }
+    },
+  );
   it('uses one token across joined organization projects and refuses nonmember projects', async () => {
     for (const projectId of [f.projectId, secondProject]) {
       const r = await call('get_project_context', { projectId });
@@ -152,9 +488,7 @@ describe('organization personal tokens and MCP', () => {
       .object({
         tenant: z.object({ id: z.string() }),
         userId: z.string(),
-        token: z
-          .object({ name: z.string(), allowTestExecution: z.boolean() })
-          .nullable(),
+        token: z.object({ name: z.string(), allowTestExecution: z.boolean() }).nullable(),
         readableProjectCount: z.number().int(),
       })
       .parse(toolData(await call('get_tenant_context', {})));

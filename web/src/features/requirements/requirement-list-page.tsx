@@ -2,7 +2,12 @@ import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { requirementFilterQuery } from './api';
 import { LabelFilter } from '@/features/labels';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import { TableCellEdit } from '@/components/common/table-cell-edit';
+import { useQueryClient } from '@tanstack/react-query';
+import { useProjectAccess } from '@/features/projects';
+import { updateRequirementFields } from './api';
+import { prioritySchema } from './schemas';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { Search, TriangleAlert } from 'lucide-react';
@@ -80,19 +85,86 @@ export function RequirementListPage() {
     () => new Map((iterations.data?.items ?? []).map((item) => [item.id, item.name])),
     [iterations.data],
   );
+  const cache = useQueryClient();
+  const { canWrite } = useProjectAccess(tenantId, projectId);
+  const refresh = useCallback(
+    () => cache.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] }),
+    [cache, tenantId, projectId],
+  );
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const hasMore = query.hasNextPage;
   const columns = useMemo(
     () =>
-      requirementTableColumns(iterationNames, (requirement) => {
-        void navigate(
-          withDetailReturn(
-            `${paths.project(tenantId, projectId)}/requirements/${requirement.id}`,
-            sourcePath,
+      requirementTableColumns(
+        iterationNames,
+        (requirement) => {
+          void navigate(
+            withDetailReturn(
+              `${paths.project(tenantId, projectId)}/requirements/${requirement.id}`,
+              sourcePath,
+            ),
+          );
+        },
+        {
+          priority: (row) => (
+            <TableCellEdit
+              label={`修改需求 ${row.code} 的优先级`}
+              value={row.priority}
+              options={prioritySchema.options.map((value) => ({ value, label: value }))}
+              disabled={!canWrite}
+              onRefresh={refresh}
+              onSave={async (value) => {
+                await updateRequirementFields(
+                  tenantId,
+                  projectId,
+                  row.id,
+                  { priority: prioritySchema.parse(value) },
+                  row.version,
+                );
+                await refresh();
+              }}
+            />
           ),
-        );
-      }),
-    [iterationNames, navigate, tenantId, projectId, sourcePath],
+          assignee: (row) => (
+            <TableCellEdit
+              label={`修改需求 ${row.code} 的负责人`}
+              value={row.assignee?.id ?? 'unassigned'}
+              display={row.assignee?.displayName ?? '未分配'}
+              options={[
+                { value: 'unassigned', label: '未分配' },
+                ...(members.data?.items ?? []).map((member) => ({
+                  value: member.userId,
+                  label: member.displayName,
+                })),
+              ]}
+              disabled={!canWrite || members.isPending || members.isError}
+              onRefresh={refresh}
+              onSave={async (value) => {
+                await updateRequirementFields(
+                  tenantId,
+                  projectId,
+                  row.id,
+                  { assigneeId: value === 'unassigned' ? null : value },
+                  row.version,
+                );
+                await refresh();
+              }}
+            />
+          ),
+        },
+      ),
+    [
+      iterationNames,
+      navigate,
+      tenantId,
+      projectId,
+      sourcePath,
+      members.data,
+      members.isError,
+      members.isPending,
+      canWrite,
+      refresh,
+    ],
   );
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {

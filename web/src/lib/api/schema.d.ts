@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 6b734f6cf81d01bef41deecca1b0d61c342050a9903a321303c186546abec8ed
+// Generated from web/openapi.json; SHA-256: 2ea0d6666950aa6fa4da15efa0399dca198d859fc63f571599758c824c5a7299
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -39505,6 +39505,11 @@ export interface operations {
                                 caseId: string;
                                 caseCode?: string | null;
                                 caseTitle?: string | null;
+                                steps: {
+                                    stepId: string;
+                                    action: string;
+                                    expected: string;
+                                }[];
                                 caseVersion: number;
                                 clarityRevision: number;
                                 /** @enum {string} */

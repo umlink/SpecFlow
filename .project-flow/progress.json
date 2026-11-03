@@ -1,4 +1,82 @@
 {
+  "sharedProjectTables20261103": {
+    "date": "2026-11-03",
+    "status": "implemented_with_mock_browser_and_unit_verification",
+    "source": "changes/shared-project-tables.md",
+    "evidence": "evidence/shared-project-tables-validation.json",
+    "scope": "Existing task DataTable reused by requirements, iterations, defects, test cases, time tables and overview; five quick-edit fields",
+    "checks": {
+      "webUnit": {
+        "files": 68,
+        "passed": 376
+      },
+      "browserMock": {
+        "files": 4,
+        "passed": 14,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ]
+      },
+      "typecheck": true,
+      "lint": true,
+      "build": true,
+      "apiCheck": true,
+      "changedFileFormat": true
+    },
+    "limits": [
+      "No real API page integration or production acceptance",
+      "Existing audit changes remain uncommitted"
+    ],
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  },
+  "auditDefectFixes20261103": {
+    "date": "2026-11-03",
+    "status": "implemented_with_scoped_verification",
+    "source": "changes/audit-defect-fixes-20261103.md",
+    "evidence": "evidence/audit-defect-fixes-20261103-validation.json",
+    "baseCommit": "24aaee6",
+    "scope": "Six confirmed defects: token grant/expiry, frozen failed-step selection, test history, defect create retry, breakdown navigation guard",
+    "checks": {
+      "webUnit": {
+        "files": 67,
+        "passed": 371
+      },
+      "serverUnit": {
+        "files": 19,
+        "passed": 76
+      },
+      "mysqlTargeted": {
+        "database": "krflow_test",
+        "files": 2,
+        "passed": 19
+      },
+      "browserMock": {
+        "files": 3,
+        "passed": 13,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ]
+      },
+      "webTypecheckLintBuild": true,
+      "serverTypecheckScopedLintBuild": true,
+      "apiCheck": true,
+      "changedSourceFormatAndDiff": true
+    },
+    "migrations": [],
+    "limitations": [
+      "Full DB/browser suites not rerun; prior failures not relabeled as passed",
+      "No real model/cloud/production/capacity acceptance"
+    ],
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  },
   "conversationalBreakdown": {
     "date": "2026-11-02",
     "status": "implemented_with_local_and_mysql_verification",

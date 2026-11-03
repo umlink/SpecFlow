@@ -1,16 +1,9 @@
+import { DataTable, DataTableValue } from '@/components/common/data-table';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty';
 import {
   Dialog,
@@ -122,67 +115,98 @@ export function TimeEntriesPanel({
           <>
             {query.data.items.length ? (
               <div className="overflow-x-auto">
-                <Table className="min-w-[720px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>日期 / 记录人</TableHead>
-                      <TableHead>实际投入</TableHead>
-                      <TableHead>说明</TableHead>
-                      <TableHead>操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {query.data.items.map((entry) => {
-                      const editable = canEditEntry(entry, policy, session.user?.id);
-                      return (
-                        <TableRow key={`${entry.id}:${entry.version}`}>
-                          <TableCell>
-                            <div>{entry.workDate}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {entry.user.displayName} · {entry.taskId ? '任务工时' : '非任务工时'}
-                            </div>
-                          </TableCell>
-                          <TableCell className="tabular-nums">
-                            {displayHours(entry.hours)}h
-                          </TableCell>
-                          <TableCell className="max-w-64 whitespace-normal break-words">
-                            {entry.note ?? '—'}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-2">
-                              <TimeEntryDialog
-                                tenantId={tenantId}
-                                projectId={projectId}
-                                policy={policy}
-                                entry={entry}
-                                fixedTask={taskId}
-                                disabled={!editable}
-                              />
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={!editable}
-                                onClick={() => {
-                                  setDeleting(entry);
-                                  setError(null);
-                                }}
-                              >
-                                删除
-                              </Button>
-                            </div>
-                            {!editable && (
-                              <span className="text-xs text-muted-foreground">
-                                {policy.projectArchived
-                                  ? '项目归档，只读'
-                                  : '仅本人窗口内或管理者可维护'}
-                              </span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                <DataTable
+                  label="工时记录"
+                  columns={[
+                    {
+                      id: 'column0',
+                      enableHiding: false,
+                      header: '日期 / 记录人',
+                      size: 170,
+                      accessorFn: (row) => row.cells[0],
+                      cell: DataTableValue,
+                    },
+                    {
+                      id: 'column1',
+                      header: '实际投入',
+                      size: 240,
+                      accessorFn: (row) => row.cells[1],
+                      cell: DataTableValue,
+                    },
+                    {
+                      id: 'column2',
+                      header: '说明',
+                      size: 170,
+                      accessorFn: (row) => row.cells[2],
+                      cell: DataTableValue,
+                    },
+                    {
+                      id: 'column3',
+                      header: '操作',
+                      size: 170,
+                      accessorFn: (row) => row.cells[3],
+                      cell: DataTableValue,
+                    },
+                  ]}
+                  data={query.data.items.map((entry) => {
+                    const editable = canEditEntry(entry, policy, session.user?.id);
+                    return {
+                      id: String(`${entry.id}:${entry.version}`),
+                      cells: [
+                        <div className="min-w-0 whitespace-normal break-words">
+                          <div>{entry.workDate}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {entry.user.displayName} · {entry.taskId ? '任务工时' : '非任务工时'}
+                          </div>
+                        </div>,
+                        <div className="min-w-0 whitespace-normal break-words">
+                          {displayHours(entry.hours)}h
+                        </div>,
+                        <div className="min-w-0 whitespace-normal break-words">
+                          {entry.note ?? '—'}
+                        </div>,
+                        <div className="min-w-0 whitespace-normal break-words">
+                          <div className="flex gap-2">
+                            <TimeEntryDialog
+                              tenantId={tenantId}
+                              projectId={projectId}
+                              policy={policy}
+                              entry={entry}
+                              fixedTask={taskId}
+                              disabled={!editable}
+                            />
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={!editable}
+                              onClick={() => {
+                                setDeleting(entry);
+                                setError(null);
+                              }}
+                            >
+                              删除
+                            </Button>
+                          </div>
+                          {!editable && (
+                            <span className="text-xs text-muted-foreground">
+                              {policy.projectArchived
+                                ? '项目归档，只读'
+                                : '仅本人窗口内或管理者可维护'}
+                            </span>
+                          )}
+                        </div>,
+                      ],
+                    };
+                  })}
+                  getRowId={(row) => row.id}
+                  resetKey="工时记录"
+                  storageKey="krflow:table:time-entries-panel.tsx:0"
+                  growColumnId="column2"
+                  bordered
+                  stickyLastColumn
+                  rowHeight={76}
+                  className="h-80 flex-none"
+                />
               </div>
             ) : (
               <Empty>

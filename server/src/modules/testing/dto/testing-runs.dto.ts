@@ -67,6 +67,8 @@ export const runItemResponse = z.strictObject({
   caseId: z.uuid(),
   caseCode: z.string().nullish(),
   caseTitle: z.string().nullish(),
+  /** Steps frozen when the run was created, including stable failure identifiers. */
+  steps: z.array(z.strictObject({ stepId: z.string(), action: z.string(), expected: z.string() })),
   caseVersion: z.number().int().nonnegative(),
   clarityRevision: z.number().int().nonnegative(),
   status: itemStatus,

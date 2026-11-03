@@ -62,15 +62,20 @@ const projectShape = (id: string, name: string, status: 'active' | 'archived') =
 const requirementShape = (state: {
   requirementStatus: string;
   requirementTitle: string;
+  requirementPriority?: string;
+  requirementAssigneeId?: string | null;
   requirementVersion: number;
 }) => ({
   id: requirementId,
   code: 'FLOW-R-1',
   projectId,
   title: state.requirementTitle,
-  priority: 'P1',
+  priority: state.requirementPriority ?? 'P1',
   status: state.requirementStatus,
-  assignee: { id: user.id, displayName: user.displayName },
+  assignee:
+    state.requirementAssigneeId === null
+      ? null
+      : { id: state.requirementAssigneeId ?? user.id, displayName: user.displayName },
   iterationId,
   hasCloseSnapshot: false,
   version: state.requirementVersion,
@@ -81,6 +86,8 @@ const requirementShape = (state: {
 const requirementDetailShape = (state: {
   requirementStatus: string;
   requirementTitle: string;
+  requirementPriority?: string;
+  requirementAssigneeId?: string | null;
   requirementVersion: number;
   requirementDescription: string | null;
   requirementAcceptance: string | null;
@@ -204,6 +211,8 @@ export async function mockApi(
     iterationVersion: 0,
     requirementStatus: 'confirmed' as string,
     requirementTitle: '统一登录体验',
+    requirementPriority: 'P1',
+    requirementAssigneeId: user.id as string | null,
     requirementVersion: 0,
     requirementDescription: '统一登录体验的第一阶段目标。' as string | null,
     requirementAcceptance: null as string | null,
@@ -822,12 +831,16 @@ export async function mockApi(
         const body = z
           .object({
             title: z.string().optional(),
+            assigneeId: z.string().nullable().optional(),
+            priority: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
             descriptionMd: z.string().nullable().optional(),
             acceptanceCriteriaMd: z.string().nullable().optional(),
             version: z.number(),
           })
           .parse(raw);
         if (body.version !== state.requirementVersion) return problem(409, codes.VERSION_CONFLICT);
+        if (body.assigneeId !== undefined) state.requirementAssigneeId = body.assigneeId;
+        if (body.priority) state.requirementPriority = body.priority;
         if (body.title) state.requirementTitle = body.title;
         if (body.descriptionMd !== undefined) state.requirementDescription = body.descriptionMd;
         if (body.acceptanceCriteriaMd !== undefined)

@@ -7,6 +7,7 @@ import { newId } from '../src/common/utils/id.js';
 import type { Prisma } from '@prisma/client';
 import { generationOutput } from '../src/modules/testing/dto/testing-generation.dto.js';
 import { basisHash } from '../src/modules/testing/testing-source-revision.js';
+import { runDetail } from '../src/modules/testing/dto/testing-runs.dto.js';
 
 let f: ScopedFixture;
 
@@ -708,6 +709,109 @@ describe('basis confirmation and source revision', () => {
 });
 
 describe('human run lifecycle', () => {
+  it('reports failures using frozen steps and preserves their evidence after case edits', async () => {
+    const source = await requirement();
+    const basisResponse = await f.request(
+      f.leader,
+      'POST',
+      `/requirements/${source.id}/test-basis-confirmations`,
+      {
+        points: [
+          { pointId: 'p1', kind: 'acceptance', source: 'requirement', quote: '保存后提示成功' },
+        ],
+        sources: [{ kind: 'requirement' }],
+        coverageIssues: [],
+      },
+    );
+    expect(basisResponse.statusCode, basisResponse.body).toBe(200);
+    const { basisId } = z.object({ basisId: z.string() }).parse(basisResponse.json<unknown>());
+    const createdResponse = await f.request(
+      f.leader,
+      'POST',
+      `/requirements/${source.id}/test-cases`,
+      {
+        ...caseBody,
+        reviewedBasisId: basisId,
+        steps: [
+          { action: '打开表单', expected: '表单显示输入字段' },
+          { action: '保存表单', expected: '保存后显示成功提示' },
+        ],
+      },
+    );
+    expect(createdResponse.statusCode, createdResponse.body).toBe(200);
+    const created = z
+      .object({ id: z.string(), version: z.number(), testingRevision: z.number() })
+      .parse(createdResponse.json<unknown>());
+    const runResponse = await f.request(f.leader, 'POST', `/requirements/${source.id}/test-runs`, {
+      requirementId: source.id,
+      basisId,
+      channel: 'human',
+      caseIds: [created.id],
+      caseVersions: { [created.id]: created.version },
+      context: { environmentId: 'regression-staging' },
+    });
+    expect(runResponse.statusCode, runResponse.body).toBe(200);
+    const { runId } = z.object({ runId: z.string() }).parse(runResponse.json<unknown>());
+    const startedResponse = await f.request(f.leader, 'POST', `/test-runs/${runId}/start`, {
+      version: 0,
+    });
+    expect(startedResponse.statusCode, startedResponse.body).toBe(200);
+    const started = z.object({ version: z.number() }).parse(startedResponse.json<unknown>());
+    const before = runDetail.parse(
+      (await f.request(f.leader, 'GET', `/test-runs/${runId}`)).json<unknown>(),
+    );
+    const item = before.items[0];
+    if (!item || !item.steps[1]) throw new Error('Missing frozen run steps');
+    expect(item.steps).toHaveLength(2);
+    expect(item.steps[1]).toMatchObject({ action: '保存表单', expected: '保存后显示成功提示' });
+    const path = `/test-runs/${runId}/items/${item.id}/human-result`;
+    const body = {
+      status: 'failed',
+      version: item.version,
+      observedMd: '保存后没有成功提示',
+      failedStepId: item.steps[1].stepId,
+      evidence: { refs: ['logs/save.txt'], notesMd: '浏览器控制台日志' },
+    };
+    const invalid = await f.request(f.leader, 'POST', path, { ...body, failedStepId: '1' });
+    expect(invalid.statusCode, invalid.body).toBe(400);
+    expect(
+      await f.db.testRunItems.findUnique({
+        where: { id: item.id },
+        select: { status: true, version: true },
+      }),
+    ).toEqual({ status: 'not_run', version: item.version });
+    const denied = await f.request(f.outsider, 'GET', `/test-runs/${runId}`);
+    expect([403, 404]).toContain(denied.statusCode);
+    const key = newId();
+    const failed = await f.request(f.leader, 'POST', path, body, key);
+    expect(failed.statusCode, failed.body).toBe(200);
+    const replay = await f.request(f.leader, 'POST', path, body, key);
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(replay.json()).toEqual(failed.json());
+    const finished = await f.request(f.leader, 'POST', `/test-runs/${runId}/finish`, {
+      version: started.version,
+    });
+    expect(finished.statusCode, finished.body).toBe(200);
+    const edit = await f.request(f.leader, 'PATCH', `/test-cases/${created.id}`, {
+      version: created.version,
+      testingRevision: created.testingRevision,
+      steps: [{ action: '新的执行步骤', expected: '新的预期结果明确' }],
+    });
+    expect(edit.statusCode, edit.body).toBe(200);
+    const history = runDetail.parse(
+      (await f.request(f.leader, 'GET', `/test-runs/${runId}`)).json<unknown>(),
+    );
+    expect(history.items[0]).toMatchObject({
+      steps: item.steps,
+      status: 'failed',
+      outdated: true,
+      observedMd: body.observedMd,
+      failedStepId: body.failedStepId,
+      evidence: body.evidence,
+    });
+    expect(history.status).toBe('finished');
+  });
+
   it('runs start → report → finish with CAS discipline', async () => {
     // Fresh requirement + case + basis for a clean validity chain.
     const req2 = await requirement();

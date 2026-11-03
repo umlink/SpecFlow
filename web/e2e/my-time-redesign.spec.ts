@@ -140,6 +140,18 @@ test('weekly activity and grouped work stay readable at three desktop widths', a
   await expect(page.getByText('跨编码场景联调')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '周表', exact: true }).click();
+  for (const width of [1440, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const table = page.getByRole('table', { name: '每周工时表格', exact: true });
+    await expect(table).toBeVisible();
+    await expect(table.locator('tfoot').getByText('跨项目合计')).toBeVisible();
+    await expect(table.locator('tbody').getByText('跨项目合计')).toHaveCount(0);
+    expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+    await page.screenshot({
+      path: testInfo.outputPath(`my-time-table-${width}.png`),
+      animations: 'disabled',
+    });
+  }
   await expect(
     page.getByRole('button', { name: /实现 CSV 解析与编码识别 2026-10-31/ }),
   ).toBeDisabled();

@@ -150,3 +150,64 @@ it('does not offer token creation when reading the token list is forbidden', asy
   expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument();
 });
+
+it('submits the checked AI test grant and resets it after creation', async () => {
+  harness();
+  fireEvent.click(await screen.findByRole('checkbox', { name: '允许 AI 测试批次回写' }));
+  await createToken();
+  expect(api.createDeveloperToken).toHaveBeenCalledWith('org-a', '开发电脑', true);
+  expect(screen.getByRole('checkbox', { name: '允许 AI 测试批次回写' })).not.toBeChecked();
+});
+
+it('submits false after the test grant is unchecked', async () => {
+  harness();
+  const checkbox = await screen.findByRole('checkbox', { name: '允许 AI 测试批次回写' });
+  fireEvent.click(checkbox);
+  fireEvent.click(checkbox);
+  await createToken();
+  expect(api.createDeveloperToken).toHaveBeenCalledWith('org-a', '开发电脑', false);
+});
+
+it('skips expired and revoked tokens when filling client configurations', async () => {
+  const expired = 'afp_' + 'e'.repeat(43);
+  const revoked = 'afp_' + 'r'.repeat(43);
+  vi.mocked(api.listDeveloperTokens).mockResolvedValue({
+    enabled: true,
+    items: [
+      { ...item, id: 'expired', token: expired, expiresAt: '2000-01-01T00:00:00Z' },
+      { ...item, id: 'revoked', token: revoked, revokedAt: '2026-01-01T00:00:00Z' },
+      { ...item, expiresAt: '2099-01-01T00:00:00Z' },
+    ],
+    total: 3,
+    offset: 0,
+    limit: 20,
+  });
+  harness();
+  await screen.findByText('已到期');
+  for (const name of [
+    'Claude Code（用户级，~/.claude.json）',
+    'Codex（用户级，~/.codex/config.toml）',
+  ]) {
+    expect(configValue(name)).toContain(secret);
+    expect(configValue(name)).not.toContain(expired);
+    expect(configValue(name)).not.toContain(revoked);
+  }
+});
+
+it('uses a placeholder when every token is expired, including legacy tokens', async () => {
+  vi.mocked(api.listDeveloperTokens).mockResolvedValue({
+    enabled: true,
+    items: [
+      { ...item, expiresAt: '2000-01-01T00:00:00Z' },
+      { ...item, id: 'legacy', token: null, expiresAt: '2000-01-01T00:00:00Z' },
+    ],
+    total: 2,
+    offset: 0,
+    limit: 20,
+  });
+  harness();
+  await screen.findByText('还没有可用令牌');
+  expect(configValue('Codex（用户级，~/.codex/config.toml）')).toContain('afp_你的令牌');
+  expect(configValue('Codex（用户级，~/.codex/config.toml）')).not.toContain(secret);
+  expect(screen.queryByText('已有令牌，但明文不可回读')).not.toBeInTheDocument();
+});

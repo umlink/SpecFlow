@@ -13,6 +13,16 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
 import { CreateDefectDialog } from '@/features/defects/create-defect-dialog';
@@ -98,8 +108,9 @@ export function TestRunDetailSheet({
       itemId: string;
       status: 'passed' | 'failed' | 'blocked' | 'skipped';
     }) => {
-      const item = query.data?.items.find((candidate) => candidate.id === itemId);
-      if (!item) throw new Error('测试项尚未加载。');
+      const run = query.data;
+      const item = run?.items.find((candidate) => candidate.id === itemId);
+      if (!run || !item) throw new Error('测试项尚未加载。');
       const draft = drafts[itemId] ?? { observedMd: '', failedStepId: '', evidenceRefs: '' };
       if (!draft.observedMd.trim()) throw new Error('请填写实际观察或未执行原因。');
       const evidence = draft.evidenceRefs.trim()
@@ -113,7 +124,7 @@ export function TestRunDetailSheet({
       return submitHumanResult(
         tenantId,
         projectId,
-        query.data!.id,
+        run.id,
         item.id,
         status === 'failed'
           ? {
@@ -215,6 +226,9 @@ export function TestRunDetailSheet({
                 )}
               </div>
               {query.data.items.map((item) => {
+                const failedStepIndex = item.steps.findIndex(
+                  (step) => step.stepId === item.failedStepId,
+                );
                 const draft = drafts[item.id] ?? {
                   observedMd: item.observedMd ?? '',
                   failedStepId: item.failedStepId ?? '',
@@ -251,45 +265,128 @@ export function TestRunDetailSheet({
                         )}
                       </div>
                     </div>
+                    <ol className="flex min-w-0 flex-col gap-2 text-sm">
+                      {item.steps.map((step, index) => (
+                        <li key={step.stepId} className="break-words [overflow-wrap:anywhere]">
+                          <p>
+                            步骤 {index + 1}：{step.action}
+                          </p>
+                          <p className="text-muted-foreground">预期：{step.expected}</p>
+                        </li>
+                      ))}
+                    </ol>
+                    {item.failedStepId && (
+                      <p className="break-words text-sm [overflow-wrap:anywhere]">
+                        失败步骤：
+                        {failedStepIndex >= 0 ? `步骤 ${failedStepIndex + 1}` : item.failedStepId}
+                      </p>
+                    )}
+                    {item.observedMd && (
+                      <section aria-label="已提交的实际观察" className="min-w-0">
+                        <h4 className="mb-2 text-sm font-medium">实际观察 / 未执行原因</h4>
+                        <MarkdownPreview source={item.observedMd} />
+                      </section>
+                    )}
+                    {item.evidence && (item.evidence.refs.length > 0 || item.evidence.notesMd) && (
+                      <section aria-label="已提交的证据" className="flex min-w-0 flex-col gap-2">
+                        <h4 className="text-sm font-medium">证据</h4>
+                        <ul className="flex flex-col gap-1 text-sm">
+                          {item.evidence.refs.map((ref, index) => (
+                            <li key={`${index}-${ref}`} className="break-all">
+                              {ref.startsWith('https://') ? (
+                                <a
+                                  href={ref}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="underline underline-offset-4"
+                                >
+                                  {ref}
+                                </a>
+                              ) : (
+                                <code>{ref}</code>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                        {item.evidence.notesMd && (
+                          <MarkdownPreview source={item.evidence.notesMd} />
+                        )}
+                      </section>
+                    )}
                     {query.data.channel === 'human' &&
                       query.data.status === 'running' &&
                       !item.outdated &&
                       ['not_run', 'running'].includes(item.status) && (
-                        <>
-                          <Textarea
-                            value={draft.observedMd}
-                            onChange={(event) =>
-                              setDrafts((current) => ({
-                                ...current,
-                                [item.id]: { ...draft, observedMd: event.target.value },
-                              }))
-                            }
-                            rows={3}
-                            placeholder="实际观察、断言或未执行原因"
-                            aria-label={`${item.caseTitle ?? item.caseId} 实际观察`}
-                          />
-                          <Input
-                            value={draft.failedStepId}
-                            onChange={(event) =>
-                              setDrafts((current) => ({
-                                ...current,
-                                [item.id]: { ...draft, failedStepId: event.target.value },
-                              }))
-                            }
-                            placeholder="失败步骤 ID（标记失败时必填）"
-                            aria-label="失败步骤 ID"
-                          />
-                          <Input
-                            value={draft.evidenceRefs}
-                            onChange={(event) =>
-                              setDrafts((current) => ({
-                                ...current,
-                                [item.id]: { ...draft, evidenceRefs: event.target.value },
-                              }))
-                            }
-                            placeholder="证据引用（多个用逗号分隔，支持 https 或仓库相对路径）"
-                            aria-label="证据引用"
-                          />
+                        <FieldGroup>
+                          <Field>
+                            <FieldLabel htmlFor={`observed-${item.id}`}>
+                              实际观察 / 未执行原因
+                            </FieldLabel>
+                            <Textarea
+                              id={`observed-${item.id}`}
+                              value={draft.observedMd}
+                              onChange={(event) =>
+                                setDrafts((current) => ({
+                                  ...current,
+                                  [item.id]: { ...draft, observedMd: event.target.value },
+                                }))
+                              }
+                              rows={3}
+                              placeholder="实际观察、断言或未执行原因"
+                              aria-label={`${item.caseTitle ?? item.caseId} 实际观察`}
+                            />
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor={`failed-step-${item.id}`}>
+                              失败步骤（标记失败时必选）
+                            </FieldLabel>
+                            <Select
+                              value={draft.failedStepId || null}
+                              onValueChange={(value) =>
+                                setDrafts((current) => ({
+                                  ...current,
+                                  [item.id]: { ...draft, failedStepId: value ?? '' },
+                                }))
+                              }
+                              disabled={busy}
+                            >
+                              <SelectTrigger id={`failed-step-${item.id}`} className="w-full">
+                                <SelectValue placeholder="选择本批次的失败步骤">
+                                  {draft.failedStepId
+                                    ? `步骤 ${item.steps.findIndex((step) => step.stepId === draft.failedStepId) + 1}`
+                                    : undefined}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  {item.steps.map((step, index) => (
+                                    <SelectItem
+                                      key={step.stepId}
+                                      value={step.stepId}
+                                      className="max-w-full whitespace-normal break-words"
+                                    >
+                                      步骤 {index + 1}：{step.action}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor={`evidence-${item.id}`}>证据引用</FieldLabel>
+                            <Input
+                              id={`evidence-${item.id}`}
+                              value={draft.evidenceRefs}
+                              onChange={(event) =>
+                                setDrafts((current) => ({
+                                  ...current,
+                                  [item.id]: { ...draft, evidenceRefs: event.target.value },
+                                }))
+                              }
+                              placeholder="证据引用（多个用逗号分隔，支持 https 或仓库相对路径）"
+                              aria-label="证据引用"
+                            />
+                          </Field>
                           <div className="flex flex-wrap gap-2">
                             <Button
                               size="sm"
@@ -346,7 +443,7 @@ export function TestRunDetailSheet({
                               跳过
                             </Button>
                           </div>
-                        </>
+                        </FieldGroup>
                       )}
                   </div>
                 );

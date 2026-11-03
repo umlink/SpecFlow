@@ -1,14 +1,7 @@
 import { ArrowUpRight, BriefcaseBusiness, ChevronRight, ListTodo } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { DataTable } from '@/components/common/data-table';
+import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from '@/lib/utils';
 import { displayHours, hourUnits } from './calendar';
 import type { MyTime } from './schemas';
@@ -224,73 +217,88 @@ export function TimeWeekTable({
   today: string;
   onDay: (row: TimeWorkRow, date: string) => void;
 }) {
+  type WeekRow = {
+    id: string;
+    work: TimeWorkRow | null;
+    title: string;
+    totalHours: string;
+    hoursByDate: Record<string, string>;
+  };
+  const rows: WeekRow[] = [
+    ...data.rows.map((row) => ({
+      id: `${row.projectId}:${row.taskId}`,
+      work: row,
+      title: row.taskTitle ?? '非任务工时',
+      totalHours: row.totalHours,
+      hoursByDate: row.hoursByDate,
+    })),
+  ];
+  const columns: ColumnDef<WeekRow>[] = [
+    {
+      id: 'work',
+      header: '工作 / 项目',
+      footer: '跨项目合计',
+      size: 260,
+      enableHiding: false,
+      cell: ({ row }) => (
+        <div>
+          <div className="truncate font-medium">{row.original.title}</div>
+          <div className="truncate text-xs text-muted-foreground">
+            {row.original.work?.projectName}
+            {row.original.work?.taskCode && ` · ${row.original.work.taskCode}`}
+            {row.original.work?.projectArchived && ' · 已归档'}
+          </div>
+        </div>
+      ),
+    },
+    ...dates.map((date, index): ColumnDef<WeekRow> => ({
+      id: date,
+      header: () => (
+        <span>
+          {weekdays[index]} {shortTimeDate(date)}
+        </span>
+      ),
+      footer: () => displayHours(data.dailyTotals[date] ?? '0.00'),
+      size: 110,
+      cell: ({ row }) => {
+        const work = row.original.work;
+        const hours = row.original.hoursByDate[date] ?? '0.00';
+        return work ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={date > today}
+            aria-label={`${work.taskTitle ?? '非任务工时'} ${date} ${hours}小时`}
+            onClick={() => onDay(work, date)}
+          >
+            {displayHours(hours)}
+          </Button>
+        ) : (
+          <span>{displayHours(hours)}</span>
+        );
+      },
+    })),
+    {
+      id: 'total',
+      header: '合计',
+      footer: () => `${displayHours(data.totalHours)}h`,
+      size: 120,
+      cell: ({ row }) => `${displayHours(row.original.totalHours)}h`,
+    },
+  ];
   return (
-    <Table className="min-w-[760px]">
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-64 pl-5">工作 / 项目</TableHead>
-          {dates.map((date, index) => (
-            <TableHead key={date} className={cn('text-center', date === today && 'bg-muted/50')}>
-              <span className="block">{weekdays[index]}</span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {shortTimeDate(date)}
-              </span>
-            </TableHead>
-          ))}
-          <TableHead className="pr-5 text-right">合计</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {data.rows.map((row) => (
-          <TableRow key={`${row.projectId}:${row.taskId}`}>
-            <TableCell className="max-w-64 whitespace-normal pl-5">
-              <div className="break-words font-medium">{row.taskTitle ?? '非任务工时'}</div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {row.projectName}
-                {row.taskCode && ` · ${row.taskCode}`}
-                {row.projectArchived && ' · 已归档'}
-              </div>
-            </TableCell>
-            {dates.map((date) => (
-              <TableCell
-                key={date}
-                className={cn('px-1 text-center', date === today && 'bg-muted/30')}
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    'w-full tabular-nums',
-                    hourUnits(row.hoursByDate[date] ?? '0.00') === 0n &&
-                      'font-normal text-muted-foreground/50',
-                  )}
-                  disabled={date > today}
-                  aria-label={`${row.taskTitle ?? '非任务工时'} ${date} ${row.hoursByDate[date] ?? '0.00'}小时`}
-                  onClick={() => onDay(row, date)}
-                >
-                  {displayHours(row.hoursByDate[date] ?? '0.00')}
-                </Button>
-              </TableCell>
-            ))}
-            <TableCell className="pr-5 text-right font-medium tabular-nums">
-              {displayHours(row.totalHours)}h
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-      <TableFooter>
-        <TableRow>
-          <TableCell className="pl-5">跨项目合计</TableCell>
-          {dates.map((date) => (
-            <TableCell key={date} className="text-center tabular-nums">
-              {displayHours(data.dailyTotals[date] ?? '0.00')}
-            </TableCell>
-          ))}
-          <TableCell className="pr-5 text-right tabular-nums">
-            {displayHours(data.totalHours)}h
-          </TableCell>
-        </TableRow>
-      </TableFooter>
-    </Table>
+    <DataTable
+      label="每周工时表格"
+      columns={columns}
+      data={rows}
+      getRowId={(row) => row.id}
+      resetKey={dates.join(':')}
+      storageKey="krflow:my-time-week:columns"
+      growColumnId="work"
+      bordered
+      stickyLastColumn
+      rowHeight={64}
+      className="h-96 flex-none"
+    />
   );
 }

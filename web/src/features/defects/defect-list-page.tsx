@@ -1,9 +1,15 @@
-import { useMemo, useRef, useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { Search, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { useCallback, useMemo, useState } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { DataTable } from '@/components/common/data-table';
+import type { ColumnDef } from '@tanstack/react-table';
+import { TableCellEdit } from '@/components/common/table-cell-edit';
+import { useProjectAccess } from '@/features/projects';
+import { useQueryClient } from '@tanstack/react-query';
+import { updateDefect } from './api';
+import { defectPrioritySchema, defectSeveritySchema, type DefectSummary } from './schemas';
+import { Search, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -53,7 +59,6 @@ const resolutionLabels: Record<DefectResolution, string> = {
   wont_fix: '拒绝修复',
   design_change_required: '需求/设计调整',
 };
-const rowHeight = 64;
 
 function parseIds(value: string | null): string[] {
   return (
@@ -114,14 +119,100 @@ export function DefectListPage() {
   const requirements = useQuery(requirementOptionsQuery(tenantId, projectId, true));
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const scrollRef = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => rowHeight,
-    overscan: 8,
-  });
+  const cache = useQueryClient();
+  const { canWrite } = useProjectAccess(tenantId, projectId);
+  const refresh = useCallback(
+    () => cache.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] }),
+    [cache, tenantId, projectId],
+  );
+  const tableColumns = useMemo<ColumnDef<DefectSummary>[]>(
+    () => [
+      { id: 'code', header: '编码', accessorKey: 'code', size: 130, enableHiding: false },
+      {
+        id: 'title',
+        header: '标题',
+        size: 340,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Button
+            variant="link"
+            className="min-w-0 truncate"
+            onClick={() => void navigate(paths.defect(tenantId, projectId, row.original.id))}
+          >
+            {row.original.title}
+          </Button>
+        ),
+      },
+      {
+        id: 'status',
+        header: '状态',
+        size: 130,
+        cell: ({ row }) => (
+          <StatusBadge status={row.original.status} label={statusLabels[row.original.status]} />
+        ),
+      },
+      {
+        id: 'priority',
+        header: '优先级',
+        size: 120,
+        cell: ({ row }) => (
+          <TableCellEdit
+            label={`修改缺陷 ${row.original.code} 的优先级`}
+            value={row.original.priority}
+            options={defectPrioritySchema.options.map((value) => ({ value, label: value }))}
+            disabled={!canWrite}
+            onRefresh={refresh}
+            onSave={async (value) => {
+              await updateDefect(tenantId, projectId, row.original.id, {
+                version: row.original.version,
+                priority: defectPrioritySchema.parse(value),
+              });
+              await refresh();
+            }}
+          />
+        ),
+      },
+      {
+        id: 'severity',
+        header: '严重程度',
+        size: 140,
+        cell: ({ row }) => (
+          <TableCellEdit
+            label={`修改缺陷 ${row.original.code} 的严重程度`}
+            value={row.original.severity}
+            display={severityLabels[row.original.severity]}
+            options={defectSeveritySchema.options.map((value) => ({
+              value,
+              label: severityLabels[value],
+            }))}
+            disabled={!canWrite}
+            onRefresh={refresh}
+            onSave={async (value) => {
+              await updateDefect(tenantId, projectId, row.original.id, {
+                version: row.original.version,
+                severity: defectSeveritySchema.parse(value),
+              });
+              await refresh();
+            }}
+          />
+        ),
+      },
+      {
+        id: 'assignee',
+        header: '负责人',
+        size: 140,
+        cell: ({ row }) => row.original.assignee?.displayName ?? '未分配',
+      },
+      {
+        id: 'requirement',
+        header: '关联需求',
+        size: 170,
+        cell: ({ row }) =>
+          row.original.requirement?.code ?? row.original.requirementSnapshot?.code ?? '未关联需求',
+      },
+    ],
+    [canWrite, tenantId, projectId, navigate, refresh],
+  );
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
       const values = new URLSearchParams(previous);
@@ -142,12 +233,6 @@ export function DefectListPage() {
       personIds: next.length ? next.join(',') : null,
     });
   }
-  function onScroll(): void {
-    const element = scrollRef.current;
-    if (!element || !query.hasNextPage || query.isFetchingNextPage) return;
-    if (element.scrollHeight - element.scrollTop - element.clientHeight < 240)
-      void query.fetchNextPage();
-  }
   const exportFilters = defectFilterQuery(filters);
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
@@ -167,6 +252,7 @@ export function DefectListPage() {
             disabled={incompletePeopleSelection}
           />
           <CreateDefectDialog
+            key={`${tenantId}:${projectId}`}
             tenantId={tenantId}
             projectId={projectId}
             onCreated={(defect) => void navigate(paths.defect(tenantId, projectId, defect.id))}
@@ -359,42 +445,22 @@ export function DefectListPage() {
       ) : query.isError ? (
         <ProjectError error={query.error} onRetry={() => void query.refetch()} />
       ) : rows.length ? (
-        <div
-          ref={scrollRef}
-          onScroll={onScroll}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-xl border bg-card shadow-sm shadow-black/[0.03]"
-        >
-          <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-            {virtualizer.getVirtualItems().map((virtualRow) => {
-              const defect = rows[virtualRow.index];
-              if (!defect) return null;
-              return (
-                <Link
-                  key={defect.id}
-                  to={paths.defect(tenantId, projectId, defect.id)}
-                  className="absolute inset-x-0 flex items-center gap-3 border-b px-4 py-3 text-sm hover:bg-accent/40"
-                  style={{
-                    height: virtualRow.size,
-                    transform: `translateY(${virtualRow.start}px)`,
-                  }}
-                >
-                  <span className="w-28 shrink-0 font-mono text-xs text-muted-foreground">
-                    {defect.code}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-medium">{defect.title}</span>
-                  <StatusBadge status={defect.status} label={statusLabels[defect.status]} />
-                  <Badge variant="outline">{severityLabels[defect.severity]}</Badge>
-                  <span className="hidden w-32 truncate text-xs text-muted-foreground md:block">
-                    {defect.assignee?.displayName ?? '未分配'}
-                  </span>
-                  <span className="hidden w-36 truncate text-xs text-muted-foreground lg:block">
-                    {defect.requirement?.code ?? defect.requirementSnapshot?.code ?? '未关联需求'}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
+        <DataTable
+          label="缺陷表格"
+          columns={tableColumns}
+          data={rows}
+          getRowId={(row) => row.id}
+          resetKey={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
+          storageKey="krflow:defects:columns"
+          growColumnId="title"
+          bordered
+          stickyLastColumn
+          totalCount={query.data?.pages[0]?.total ?? rows.length}
+          hasMore={query.hasNextPage}
+          isLoadingMore={query.isFetchingNextPage}
+          loadMoreError={query.isFetchNextPageError}
+          onLoadMore={() => void query.fetchNextPage()}
+        />
       ) : (
         <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
           当前筛选下没有缺陷。

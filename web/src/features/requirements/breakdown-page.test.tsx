@@ -1,4 +1,5 @@
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
+import { UnsavedNavigationProvider } from '@/hooks/use-unsaved-navigation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -136,8 +137,21 @@ function harness() {
   const router = createMemoryRouter(
     [
       {
-        path: '/organizations/:tenantId/projects/:projectId/requirements/:requirementId/breakdown',
-        element: <BreakdownPage />,
+        element: (
+          <UnsavedNavigationProvider>
+            <Outlet />
+          </UnsavedNavigationProvider>
+        ),
+        children: [
+          {
+            path: '/organizations/:tenantId/projects/:projectId/requirements/:requirementId/breakdown',
+            element: <BreakdownPage />,
+          },
+          {
+            path: '/organizations/:tenantId/projects/:projectId/requirements/:requirementId',
+            element: <div>需求详情已打开</div>,
+          },
+        ],
       },
     ],
     {
@@ -182,6 +196,45 @@ beforeEach(() => {
 });
 
 describe('conversational requirement breakdown page', () => {
+  it('guards in-app navigation and preserves edited drafts when continuing', async () => {
+    harness();
+    await ask();
+    fireEvent.change(screen.getByLabelText('草稿 1 标题'), {
+      target: { value: '保留编辑后的标题' },
+    });
+    fireEvent.click(screen.getByRole('link', { name: '返回需求详情' }));
+    expect(await screen.findByRole('dialog', { name: '放弃未保存的修改？' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
+    expect(screen.getByLabelText('草稿 1 标题')).toHaveValue('保留编辑后的标题');
+    fireEvent.click(screen.getByRole('link', { name: '返回需求详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '放弃并离开' }));
+    expect(await screen.findByText('需求详情已打开')).toBeInTheDocument();
+    expect(aiApi.confirmBreakdown).not.toHaveBeenCalled();
+  });
+
+  it('guards unsent input and refresh through the shared navigation protection', async () => {
+    harness();
+    fireEvent.change(await screen.findByLabelText('输入拆解对话消息'), {
+      target: { value: '未发送的问题' },
+    });
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    fireEvent.click(screen.getByRole('link', { name: '返回需求详情' }));
+    expect(await screen.findByRole('dialog', { name: '放弃未保存的修改？' })).toBeInTheDocument();
+  });
+
+  it('allows navigation after task creation has cleared the unconfirmed drafts', async () => {
+    harness();
+    await ask();
+    fireEvent.click(screen.getByRole('button', { name: '确认创建 2 个任务' }));
+    await waitFor(() => expect(screen.queryByLabelText('草稿 1 标题')).not.toBeInTheDocument());
+    const returnLink = screen.getAllByRole('link', { name: '返回需求详情' })[0];
+    if (!returnLink) throw new Error('Missing return link');
+    fireEvent.click(returnLink);
+    expect(await screen.findByText('需求详情已打开')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
   it('shows a streamed answer before validated drafts and sends only the selected PRD revision', async () => {
     const prdA = '01900000-0000-7000-8000-0000000000a1';
     const prdB = '01900000-0000-7000-8000-0000000000b1';

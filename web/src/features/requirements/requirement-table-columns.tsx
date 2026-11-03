@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { LabelBadges } from '@/features/labels';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
+import type { ReactNode } from 'react';
 import { requirementStatusLabels } from '@/features/projects';
 import type { RequirementSummary } from './schemas';
 
@@ -16,6 +17,10 @@ const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
 export function requirementTableColumns(
   iterationNames: ReadonlyMap<string, string>,
   onOpen: (requirement: RequirementSummary) => void,
+  editors?: {
+    priority: (row: RequirementSummary) => ReactNode;
+    assignee: (row: RequirementSummary) => ReactNode;
+  },
 ): ColumnDef<RequirementSummary>[] {
   return [
     {
@@ -79,21 +84,29 @@ export function requirementTableColumns(
       header: '优先级',
       size: 96,
       minSize: 80,
-      cell: ({ row }) => <PriorityBadge priority={row.original.priority} compact />,
+      cell: ({ row }) =>
+        editors ? (
+          editors.priority(row.original)
+        ) : (
+          <PriorityBadge priority={row.original.priority} compact />
+        ),
     },
     {
       id: 'assignee',
       header: '负责人',
       size: 128,
       minSize: 96,
-      cell: ({ row }) => (
-        <span
-          title={row.original.assignee?.displayName ?? '未分配'}
-          className="truncate text-muted-foreground"
-        >
-          {row.original.assignee?.displayName ?? '未分配'}
-        </span>
-      ),
+      cell: ({ row }) =>
+        editors ? (
+          editors.assignee(row.original)
+        ) : (
+          <span
+            title={row.original.assignee?.displayName ?? '未分配'}
+            className="truncate text-muted-foreground"
+          >
+            {row.original.assignee?.displayName ?? '未分配'}
+          </span>
+        ),
     },
     {
       id: 'iteration',

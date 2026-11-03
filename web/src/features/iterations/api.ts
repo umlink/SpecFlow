@@ -8,6 +8,7 @@ import {
   closeSnapshotSchema,
   iterationClosedSchema,
   iterationDetailSchema,
+  iterationFormSchema,
   iterationListSchema,
 } from './schemas';
 import type { IterationDetail, IterationFormValues, IterationStatus } from './schemas';
@@ -273,4 +274,19 @@ export function getIterationVelocity(tenantId: string, projectId: string, signal
       }),
     velocitySchema,
   );
+}
+
+export async function updateIterationName(
+  tenantId: string,
+  projectId: string,
+  id: string,
+  name: string,
+  version: number,
+) {
+  const trimmed = iterationFormSchema.shape.name.parse(name);
+  const result = await apiClient.PATCH(
+    '/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}',
+    { params: { path: { tenantId, projectId, id } }, body: { version, name: trimmed } },
+  );
+  return expectApi(result, iterationDetailSchema);
 }

@@ -1,3 +1,5 @@
+import { DataTable, DataTableValue } from '@/components/common/data-table';
+import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -208,6 +210,68 @@ function ScopedTestCasesPage() {
     setEditingCase(testCase);
     setEditorOpen(true);
   };
+  const caseColumns: ColumnDef<TestCaseSummary & { selected: boolean; selectable: boolean }>[] = [
+    {
+      id: 'selection',
+      header: '选择',
+      size: 80,
+      enableHiding: false,
+      cell: DataTableValue,
+      accessorFn: (original) => {
+        const item = original;
+        return (
+          <Checkbox
+            aria-label={`选择 ${item.code}`}
+            checked={item.selected}
+            disabled={!item.selectable}
+            onCheckedChange={(checked) =>
+              setSelectedCases((current) => {
+                const next = { ...current };
+                if (checked) next[item.id] = item;
+                else delete next[item.id];
+                return next;
+              })
+            }
+          />
+        );
+      },
+    },
+    { id: 'code', header: '编码', accessorKey: 'code', size: 140, enableHiding: false },
+    {
+      id: 'title',
+      header: '名称',
+      size: 300,
+      enableHiding: false,
+      cell: DataTableValue,
+      accessorFn: (original) => (
+        <Button variant="link" className="min-w-0 truncate" onClick={() => openDetail(original.id)}>
+          {original.title}
+        </Button>
+      ),
+    },
+    { id: 'priority', header: '优先级', accessorKey: 'priority', size: 100 },
+    {
+      id: 'method',
+      header: '方法',
+      size: 110,
+      cell: DataTableValue,
+      accessorFn: (original) => methodLabel(original.method),
+    },
+    {
+      id: 'results',
+      header: '执行结果',
+      size: 300,
+      cell: DataTableValue,
+      accessorFn: (original) => <TestResultBadges testCase={original} />,
+    },
+    {
+      id: 'state',
+      header: '用例状态',
+      size: 110,
+      cell: DataTableValue,
+      accessorFn: (original) => (original.state === 'retired' ? '已停用' : '有效'),
+    },
+  ];
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
@@ -467,60 +531,33 @@ function ScopedTestCasesPage() {
                 <CardTitle className="text-base">正式用例</CardTitle>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="divide-y">
-                  {cases.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex w-full flex-wrap items-center gap-3 px-6 py-4 text-left transition-colors hover:bg-muted/40"
-                    >
-                      <Checkbox
-                        aria-label={`选择 ${item.code}`}
-                        checked={Boolean(selectedCases[item.id])}
-                        disabled={
-                          !requirementId ||
-                          item.state !== 'active' ||
-                          item.openClarifications > 0 ||
-                          item.reviewedBasisId !== basisQuery.data?.id ||
-                          (!selectedCases[item.id] && Object.keys(selectedCases).length >= 100)
-                        }
-                        onCheckedChange={(checked) =>
-                          setSelectedCases((current) => {
-                            const next = { ...current };
-                            if (checked) next[item.id] = item;
-                            else delete next[item.id];
-                            return next;
-                          })
-                        }
-                      />
-                      <span className="w-28 shrink-0 font-mono text-xs text-muted-foreground">
-                        {item.code}
-                      </span>
-                      <Button
-                        variant="link"
-                        className="min-w-0 flex-1 justify-start"
-                        onClick={() => openDetail(item.id)}
-                      >
-                        {item.title}
-                      </Button>
-                      <Badge variant="outline">{item.priority}</Badge>
-                      <Badge variant="outline">{methodLabel(item.method)}</Badge>
-                      <TestResultBadges testCase={item} />
-                      {item.state === 'retired' && <Badge variant="outline">已停用</Badge>}
-                    </div>
-                  ))}
-                </div>
-                {query.hasNextPage && (
-                  <div className="border-t p-4 text-center">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={query.isFetchingNextPage}
-                      onClick={() => void query.fetchNextPage()}
-                    >
-                      {query.isFetchingNextPage ? '加载中…' : '加载更多用例'}
-                    </Button>
-                  </div>
-                )}
+                <DataTable
+                  label="正式用例"
+                  columns={caseColumns}
+                  data={cases.map((item) => ({
+                    ...item,
+                    selected: Boolean(selectedCases[item.id]),
+                    selectable:
+                      Boolean(requirementId) &&
+                      item.state === 'active' &&
+                      item.openClarifications === 0 &&
+                      item.reviewedBasisId === basisQuery.data?.id &&
+                      (Boolean(selectedCases[item.id]) || Object.keys(selectedCases).length < 100),
+                  }))}
+                  getRowId={(row) => row.id}
+                  resetKey={`${tenantId}:${projectId}:${params.toString()}`}
+                  storageKey="krflow:test-cases:columns"
+                  growColumnId="title"
+                  bordered
+                  stickyLastColumn
+                  className="h-96 flex-none"
+                  rowHeight={60}
+                  totalCount={caseTotal}
+                  hasMore={query.hasNextPage}
+                  isLoadingMore={query.isFetchingNextPage}
+                  loadMoreError={query.isFetchNextPageError}
+                  onLoadMore={() => void query.fetchNextPage()}
+                />
               </CardContent>
             </Card>
           )}

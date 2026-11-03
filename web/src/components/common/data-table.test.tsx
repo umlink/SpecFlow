@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { DataTable } from './data-table';
+import { DataTable, DataTableValue } from './data-table';
+import { useState } from 'react';
 import { readTablePreferences } from './data-table-preferences';
 
 vi.mock('@tanstack/react-virtual', () => ({
@@ -45,6 +46,56 @@ beforeEach(() => {
 });
 
 describe('DataTable user preferences', () => {
+  it('preserves a nested editor when presentation columns and rows are recreated', () => {
+    function Editor() {
+      const [value, setValue] = useState('');
+      return (
+        <input
+          aria-label="表格草稿"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+      );
+    }
+    const makeProps = () => ({
+      label: '编辑列表',
+      columns: [
+        {
+          id: 'editor',
+          header: '编辑',
+          accessorFn: (row: { id: string; content: React.ReactElement }) => row.content,
+          cell: DataTableValue,
+        },
+      ],
+      data: [{ id: 'one', content: <Editor /> }],
+      getRowId: (row: { id: string }) => row.id,
+      resetKey: 'one',
+    });
+    const view = render(<DataTable {...makeProps()} />);
+    fireEvent.change(screen.getByLabelText('表格草稿'), { target: { value: '保留未保存输入' } });
+    view.rerender(<DataTable {...makeProps()} />);
+    expect(screen.getByLabelText('表格草稿')).toHaveValue('保留未保存输入');
+  });
+  it('renders aggregate footers separately from records and follows column visibility', () => {
+    const withFooter = columns.map((column) => ({
+      ...column,
+      footer: column.id === 'id' ? '合计' : '仅合计列',
+    }));
+    const view = render(<DataTable {...props} columns={withFooter} totalCount={1} />);
+    const table = screen.getByRole('table');
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(table.querySelectorAll('tfoot tr')).toHaveLength(1);
+    expect(table).toHaveAttribute('aria-rowcount', '3');
+    expect(screen.getByText('仅合计列')).toBeInTheDocument();
+    view.unmount();
+    localStorage.setItem(
+      'test.table',
+      JSON.stringify({ columnSizing: {}, columnVisibility: { name: false } }),
+    );
+    render(<DataTable {...props} columns={withFooter} totalCount={1} />);
+    expect(screen.queryByText('仅合计列')).not.toBeInTheDocument();
+    expect(screen.getByText('合计')).toBeInTheDocument();
+  });
   it('rejects malformed and out-of-range browser state', () => {
     for (const raw of ['broken', 'null', '{"columnSizing":{"id":-1},"columnVisibility":{}}']) {
       localStorage.setItem('test.table', raw);

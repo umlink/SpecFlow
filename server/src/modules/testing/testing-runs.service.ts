@@ -16,6 +16,11 @@ import * as dto from './dto/testing-runs.dto.js';
 
 const LEASE_SECONDS = 120;
 const TERMINAL_ITEM_STATUSES = ['passed', 'failed', 'blocked', 'skipped', 'interrupted'];
+const caseSnapshotSchema = z.object({
+  title: z.string().nullish(),
+  code: z.string().nullish(),
+  steps: dto.runItemResponse.shape.steps,
+});
 
 const requirementStatusSelect = {
   id: true,
@@ -498,12 +503,13 @@ export class TestingRunsService {
         validity,
         resultCounts: counts,
         items: items.map((item) => {
-          const snapshotValue = item.caseSnapshotJson as { title?: string; code?: string };
+          const snapshotValue = caseSnapshotSchema.parse(item.caseSnapshotJson);
           return dto.runItemResponse.parse({
             id: item.id,
             caseId: item.caseId,
             caseCode: snapshotValue?.code ?? null,
             caseTitle: snapshotValue?.title ?? null,
+            steps: snapshotValue.steps,
             caseVersion: item.caseVersion,
             clarityRevision: item.clarityRevision,
             status: item.status,
@@ -1150,8 +1156,8 @@ export class TestingRunsService {
               throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
             }
             if (body.status === 'failed') {
-              const snapshot = item.caseSnapshotJson as { steps?: { stepId?: string }[] };
-              const stepIds = (snapshot?.steps ?? []).map((s) => s.stepId);
+              const snapshot = caseSnapshotSchema.parse(item.caseSnapshotJson);
+              const stepIds = snapshot.steps.map((step) => step.stepId);
               if (!stepIds.includes(body.failedStepId)) {
                 throw new BusinessError(
                   400,

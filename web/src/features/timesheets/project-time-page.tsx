@@ -1,3 +1,4 @@
+import { DataTable, DataTableValue } from '@/components/common/data-table';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
@@ -13,14 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { projectCandidatesQuery } from '@/features/projects';
 import { useSession } from '@/lib/auth/session';
@@ -189,39 +182,70 @@ function CumulativeTable({ data }: { data: TimeSummary }) {
         </div>
       </div>
       <div className="overflow-x-auto">
-        <Table className="min-w-[640px]">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-5">统计分类</TableHead>
-              <TableHead>任务数</TableHead>
-              <TableHead>总估算</TableHead>
-              <TableHead>累计实际</TableHead>
-              <TableHead className="pr-5">累计偏差</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(['active', 'cancelled', 'unestimated'] as const).map((key) => {
-              const row = data.cumulative[key];
-              return (
-                <TableRow key={key}>
-                  <TableCell className="pl-5 font-medium">
-                    {
-                      { active: '有效任务', cancelled: '已取消任务', unestimated: '无估算任务' }[
-                        key
-                      ]
-                    }
-                  </TableCell>
-                  <TableCell className="tabular-nums">{row.taskCount}</TableCell>
-                  <TableCell className="tabular-nums">{displayHours(row.estimateHours)}h</TableCell>
-                  <TableCell className="tabular-nums">{displayHours(row.actualHours)}h</TableCell>
-                  <TableCell className="pr-5 tabular-nums">
-                    {row.deviationApplicable ? `${displayHours(row.deviationHours)}h` : '不适用'}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        <DataTable
+          label="累计投入明细"
+          columns={[
+            {
+              id: 'column0',
+              enableHiding: false,
+              header: '统计分类',
+              size: 170,
+              accessorFn: (row) => row.cells[0],
+              cell: DataTableValue,
+            },
+            {
+              id: 'column1',
+              header: '任务数',
+              size: 240,
+              accessorFn: (row) => row.cells[1],
+              cell: DataTableValue,
+            },
+            {
+              id: 'column2',
+              header: '总估算',
+              size: 170,
+              accessorFn: (row) => row.cells[2],
+              cell: DataTableValue,
+            },
+            {
+              id: 'column3',
+              header: '累计实际',
+              size: 170,
+              accessorFn: (row) => row.cells[3],
+              cell: DataTableValue,
+            },
+            {
+              id: 'column4',
+              header: '累计偏差',
+              size: 170,
+              accessorFn: (row) => row.cells[4],
+              cell: DataTableValue,
+            },
+          ]}
+          data={(['active', 'cancelled', 'unestimated'] as const).map((key) => {
+            const row = data.cumulative[key];
+            return {
+              id: String(key),
+              cells: [
+                <>
+                  {{ active: '有效任务', cancelled: '已取消任务', unestimated: '无估算任务' }[key]}
+                </>,
+                <>{row.taskCount}</>,
+                <>{displayHours(row.estimateHours)}h</>,
+                <>{displayHours(row.actualHours)}h</>,
+                <>{row.deviationApplicable ? `${displayHours(row.deviationHours)}h` : '不适用'}</>,
+              ],
+            };
+          })}
+          getRowId={(row) => row.id}
+          resetKey="累计投入明细"
+          storageKey="krflow:table:project-time-page.tsx:0"
+          growColumnId="column0"
+          bordered
+          stickyLastColumn
+          rowHeight={44}
+          className="h-80 flex-none"
+        />
       </div>
     </section>
   );

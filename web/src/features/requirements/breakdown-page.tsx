@@ -44,6 +44,7 @@ import { ApiError, isAbortError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { useSession } from '@/lib/auth/session';
+import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { projectQuery, requirementStatusLabels } from '@/features/projects';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import { AiAvailabilityNotice, aiFailureMessage } from '@/features/ai/availability-notice';
@@ -190,16 +191,6 @@ function BreakdownPageBody({
   } | null>(null);
   const chatEnd = useRef<HTMLDivElement | null>(null);
   useEffect(() => () => connection.current?.abort(), []);
-  useEffect(() => {
-    if (draftSet || sending) {
-      const warn = (event: BeforeUnloadEvent) => {
-        event.preventDefault();
-        event.returnValue = '';
-      };
-      window.addEventListener('beforeunload', warn);
-      return () => window.removeEventListener('beforeunload', warn);
-    }
-  }, [draftSet, sending]);
   useEffect(() => {
     chatEnd.current?.scrollIntoView?.({ block: 'end' });
   }, [turns, preview]);
@@ -592,6 +583,18 @@ function BreakdownPageBody({
       ));
   return (
     <div className="flex min-w-0 w-full flex-col gap-4">
+      <UnsavedNavigation
+        dirty={
+          Boolean(draftSet) ||
+          Boolean(question.trim()) ||
+          sending ||
+          uncertain ||
+          confirmUnknown ||
+          confirm.isPending
+        }
+        saving={confirm.isPending}
+        description="离开后对话、未确认草稿和当前输入不会保留，已发生的 AI 用量仍会计入。"
+      />
       <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
         <Link
           to={paths.requirement(tenantId, projectId, requirementId)}

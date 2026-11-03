@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { isValidElement, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ScrollArea } from '@base-ui/react/scroll-area';
@@ -39,6 +39,13 @@ export interface DataTableProps<TData> {
 }
 
 const HEADER_HEIGHT = 40;
+
+/** Stable cell identity keeps nested editors mounted when presentation rows refresh. */
+export function DataTableValue({ getValue }: { getValue: () => unknown }) {
+  const value = getValue();
+  if (typeof value === 'string' || typeof value === 'number') return value;
+  return isValidElement(value) ? value : null;
+}
 
 /** Presentation only: business queries, filters, navigation and permissions stay in the feature. */
 export function DataTable<TData>({
@@ -138,6 +145,7 @@ export function DataTable<TData>({
   }, [resetKey]);
 
   const visibleColumns = table.getVisibleLeafColumns();
+  const hasFooter = visibleColumns.some((column) => column.columnDef.footer !== undefined);
   const baseWidth = table.getTotalSize();
   const extraWidth = Math.max(0, viewportWidth - baseWidth);
   const columnWidth = (id: string, size: number) => size + (id === growColumnId ? extraWidth : 0);
@@ -230,7 +238,7 @@ export function DataTable<TData>({
               render={<table />}
               role="table"
               aria-label={label}
-              aria-rowcount={totalCount === undefined ? -1 : totalCount + 1}
+              aria-rowcount={totalCount === undefined ? -1 : totalCount + 1 + (hasFooter ? 1 : 0)}
               className="table-fixed border-separate border-spacing-0 text-[13px] leading-[1.35]"
               style={{ width: baseWidth + (growColumnId ? extraWidth : 0) }}
             >
@@ -358,6 +366,28 @@ export function DataTable<TData>({
                   </tr>
                 )}
               </tbody>
+              {hasFooter && (
+                <tfoot className="bg-muted font-medium">
+                  {table.getFooterGroups().map((group) => (
+                    <tr key={group.id}>
+                      {group.headers.map((header, index) => (
+                        <td
+                          key={header.id}
+                          className="border-t bg-muted px-3 py-2"
+                          style={{
+                            width: columnWidth(header.column.id, header.column.getSize()),
+                            ...cellStyle(index),
+                          }}
+                        >
+                          {header.isPlaceholder
+                            ? null
+                            : flexRender(header.column.columnDef.footer, header.getContext())}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tfoot>
+              )}
             </ScrollArea.Content>
           </ScrollArea.Viewport>
           {/* Overlay tracks start below the sticky header and never reserve a native gutter. */}

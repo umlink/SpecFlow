@@ -1,0 +1,86 @@
+{
+  "date": "2026-11-03",
+  "baseCommit": "24aaee68a3c2c0c2ab55e63964ac888a80abcb85",
+  "scope": "Six reproduced defects; minimal fixes with existing modules and components",
+  "workingTree": "Uncommitted changes; no push, deployment, dependency changes or migration",
+  "checks": [
+    {
+      "app": "web",
+      "command": "./node_modules/.bin/vitest run",
+      "result": "passed",
+      "files": 67,
+      "tests": 371,
+      "evidenceKind": "unit/component",
+      "log": "/tmp/krflow-fixes-web-unit-final-20261103.log"
+    },
+    {
+      "app": "server",
+      "command": "./node_modules/.bin/vitest run",
+      "result": "passed",
+      "files": 19,
+      "tests": 76,
+      "evidenceKind": "unit",
+      "log": "/tmp/krflow-fixes-server-unit-20261103.log"
+    },
+    {
+      "app": "server",
+      "command": "./node_modules/.bin/vitest run --config vitest.config.integration.ts test/testing-lifecycle.integration-spec.ts test/defects.integration-spec.ts",
+      "result": "passed",
+      "files": 2,
+      "tests": 19,
+      "evidenceKind": "real Fastify HTTP + dedicated MySQL krflow_test",
+      "log": "/tmp/krflow-fixes-integration-20261103.log"
+    },
+    {
+      "app": "web",
+      "command": "PLAYWRIGHT_CHANNEL=chrome ./node_modules/.bin/playwright test e2e/audit-defect-fixes.spec.ts e2e/developer-access.spec.ts e2e/ai-streaming.spec.ts --workers=2 --reporter=line --output=/tmp/krflow-fixes-browser-final-20261103",
+      "result": "passed",
+      "files": 3,
+      "tests": 13,
+      "viewports": [1440, 1280, 1024],
+      "evidenceKind": "Chrome with Mock API and local SSE stub",
+      "log": "/tmp/krflow-fixes-browser-final-20261103.log"
+    },
+    {
+      "app": "web",
+      "command": "./node_modules/.bin/tsc -b --pretty false; ./node_modules/.bin/eslint . --max-warnings 0; ./node_modules/.bin/vite build",
+      "result": "passed",
+      "limitation": "Existing Vite >500kB chunk warning retained"
+    },
+    {
+      "app": "server",
+      "command": "./node_modules/.bin/tsc --noEmit; ./node_modules/.bin/eslint src test --max-warnings 0; ./node_modules/.bin/nest build",
+      "result": "passed",
+      "limitation": "Server lint covers source and tests; historical dist.old backups excluded"
+    },
+    {
+      "app": "server/web",
+      "command": "node dist/openapi-export.js; copy server/openapi.json to web/openapi.json; node web/scripts/generate-api.mjs; node dist/openapi-export.js --check; cmp snapshots; node web/scripts/generate-api.mjs --check",
+      "result": "passed",
+      "contractDelta": "run detail items[].steps from existing frozen case snapshot; no new endpoint"
+    },
+    {
+      "app": "source/tests/docs",
+      "command": "Targeted Prettier check; JSON and relative-document link validation; git diff --check",
+      "result": "passed",
+      "limitation": "Not a repository-wide reformat"
+    }
+  ],
+  "regressionScenarios": [
+    "Checked test grant is sent as true, unchecked/reset as false",
+    "Expired and revoked tokens are skipped for config/tutorial auto-fill; expired legacy tokens do not suppress placeholder",
+    "Human failure selects a frozen step ID; invalid IDs are rejected without modifying the run item",
+    "Human and AI persisted observations, failed steps, evidence refs and notes stay visible, including outdated/terminal runs",
+    "Create response loss preserves original body/key and replays to one persisted object; definite rejection unlocks corrected input",
+    "In-app leave and refresh protect breakdown input/drafts; continue preserves edits and successful confirmation clears draft protection"
+  ],
+  "visualReview": {
+    "stableScreenshots": "/tmp/krflow-fixes-browser-final-20261103",
+    "checked": "Frozen-step/history sheets at 1440/1024 and token/retry pages; all three widths have DOM overflow assertions"
+  },
+  "limitations": [
+    "No full database suite or full browser suite rerun; prior full-run failures remain unproven outside this scope",
+    "No real model, Qiniu cloud, production MySQL 8.4, multi-replica, recovery or capacity acceptance",
+    "Browser tokens and request data are synthetic fixtures; browser success does not prove real host or cloud integration"
+  ]
+}

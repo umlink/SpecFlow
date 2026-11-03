@@ -262,4 +262,26 @@ describe('defects lifecycle', () => {
     expect(list.statusCode, list.body).toBe(200);
     expect(list.json<{ total: number }>().total).toBe(1);
   });
+  it('replays a create with its original key without persisting a duplicate', async () => {
+    const key = newId();
+    const body = { title: '创建结果丢失后重试', attachments: { mountIds: [] } };
+    const first = await f.request(f.member, 'POST', '/defects', body, key);
+    expect(first.statusCode, first.body).toBe(200);
+    const replay = await f.request(f.member, 'POST', '/defects', body, key);
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(replay.json()).toEqual(first.json());
+    const conflict = await f.request(
+      f.member,
+      'POST',
+      '/defects',
+      { ...body, title: '变更原提交' },
+      key,
+    );
+    expect(conflict.statusCode, conflict.body).toBe(409);
+    expect(
+      await f.db.defects.count({
+        where: { tenantId: f.tenantId, projectId: f.projectId, title: body.title },
+      }),
+    ).toBe(1);
+  });
 });

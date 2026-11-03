@@ -1,9 +1,14 @@
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
-import { lazy, Suspense, useMemo, useRef } from 'react';
+import { lazy, Suspense, useCallback, useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { DataTable } from '@/components/common/data-table';
+import type { ColumnDef } from '@tanstack/react-table';
+import { TableCellEdit } from '@/components/common/table-cell-edit';
+import { useProjectAccess } from '@/features/projects';
+import { useQueryClient } from '@tanstack/react-query';
+import { updateIterationName } from './api';
 import { Search } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
@@ -16,7 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
+
 import { paths } from '@/lib/paths';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { dateLabel } from '@/features/projects/format';
@@ -29,8 +34,6 @@ import type { IterationOption } from './schemas';
 const VelocityChart = lazy(() =>
   import('./velocity-chart').then((module) => ({ default: module.VelocityChart })),
 );
-const ROW_HEIGHT = 52;
-const columns = 'grid grid-cols-[92px_minmax(0,1fr)_88px_180px_180px_88px_88px] items-center gap-3';
 const iterationStatuses = ['planned', 'active', 'completed'] as const;
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
   return options.find((option) => option === value) ?? '';
@@ -46,45 +49,6 @@ function ListSkeleton() {
       ))}
       <span className="sr-only">正在加载迭代</span>
     </div>
-  );
-}
-function IterationRow({
-  iteration,
-  onSelect,
-}: {
-  iteration: IterationOption;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={cn(
-        columns,
-        'h-full w-full rounded-lg px-3 text-left text-sm transition-colors hover:bg-accent/60',
-      )}
-      aria-label={`打开迭代 ${iteration.name}`}
-    >
-      <span className="font-mono text-xs text-muted-foreground">{iteration.code}</span>
-      <span className="truncate font-medium">{iteration.name}</span>
-      <StatusBadge status={iteration.status} label={iterationStatusLabels[iteration.status]} />
-      <span className="truncate text-xs text-muted-foreground">
-        {dateLabel(iteration.plannedStartDate)} – {dateLabel(iteration.plannedEndDate)}
-      </span>
-      <span className="truncate text-xs text-muted-foreground">
-        {iteration.actualStartedAt
-          ? `实际开始 ${new Intl.DateTimeFormat('zh-CN', {
-              month: 'short',
-              day: 'numeric',
-              timeZone: 'UTC',
-            }).format(new Date(iteration.actualStartedAt))}`
-          : '未开始'}
-      </span>
-      <span className="text-xs text-muted-foreground tabular-nums">
-        需求 {iteration.requirementCount}
-      </span>
-      <span className="text-xs text-muted-foreground tabular-nums">任务 {iteration.taskCount}</span>
-    </button>
   );
 }
 export function IterationListPage() {
@@ -103,18 +67,94 @@ export function IterationListPage() {
     return parsed;
   }, [status, code]);
   const query = useInfiniteQuery(iterationListQuery(tenantId, projectId, filters));
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const cache = useQueryClient();
+  const { canManage, canWrite } = useProjectAccess(tenantId, projectId);
+  const refresh = useCallback(
+    () => cache.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] }),
+    [cache, tenantId, projectId],
+  );
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const hasMore = query.hasNextPage;
-  // TanStack Virtual 3 is the mandated list engine; its updater functions are used
-  // within this component only, so the compiler warning does not apply here.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 8,
-  });
+  const tableColumns = useMemo<ColumnDef<IterationOption>[]>(
+    () => [
+      { id: 'code', header: '编码', accessorKey: 'code', size: 130, enableHiding: false },
+      {
+        id: 'name',
+        header: '名称',
+        size: 280,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Button
+            variant="link"
+            className="min-w-0 truncate"
+            aria-label={`打开迭代 ${row.original.name}`}
+            onClick={() =>
+              void navigate(
+                withDetailReturn(paths.iteration(tenantId, projectId, row.original.id), sourcePath),
+              )
+            }
+          >
+            {row.original.name}
+          </Button>
+        ),
+      },
+      {
+        id: 'editName',
+        header: '快捷更新',
+        size: 170,
+        cell: ({ row }) => (
+          <TableCellEdit
+            label={`修改迭代 ${row.original.code} 的名称`}
+            value={row.original.name}
+            display="修改名称"
+            maxLength={120}
+            disabled={!canManage || !canWrite}
+            onRefresh={refresh}
+            onSave={async (name) => {
+              await updateIterationName(
+                tenantId,
+                projectId,
+                row.original.id,
+                name,
+                row.original.version,
+              );
+              await refresh();
+            }}
+          />
+        ),
+      },
+      {
+        id: 'status',
+        header: '状态',
+        size: 120,
+        cell: ({ row }) => (
+          <StatusBadge
+            status={row.original.status}
+            label={iterationStatusLabels[row.original.status]}
+          />
+        ),
+      },
+      {
+        id: 'dates',
+        header: '计划起止',
+        size: 220,
+        cell: ({ row }) =>
+          `${dateLabel(row.original.plannedStartDate)} – ${dateLabel(row.original.plannedEndDate)}`,
+      },
+      {
+        id: 'started',
+        header: '实际开始',
+        size: 160,
+        cell: ({ row }) =>
+          row.original.actualStartedAt
+            ? dateLabel(row.original.actualStartedAt.slice(0, 10))
+            : '未开始',
+      },
+      { id: 'requirements', header: '需求数', accessorKey: 'requirementCount', size: 100 },
+      { id: 'tasks', header: '任务数', accessorKey: 'taskCount', size: 100 },
+    ],
+    [canManage, canWrite, tenantId, projectId, navigate, sourcePath, refresh],
+  );
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
       const values = new URLSearchParams(previous);
@@ -124,12 +164,6 @@ export function IterationListPage() {
       }
       return values;
     });
-  }
-  function onScroll(): void {
-    const element = scrollRef.current;
-    if (!element || !hasMore || query.isFetchingNextPage) return;
-    if (element.scrollHeight - element.scrollTop - element.clientHeight < 240)
-      void query.fetchNextPage();
   }
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
@@ -197,68 +231,22 @@ export function IterationListPage() {
       ) : query.isError ? (
         <ProjectError error={query.error} onRetry={() => void query.refetch()} />
       ) : rows.length ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-          <div
-            className={cn(
-              columns,
-              'shrink-0 px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground',
-            )}
-          >
-            <span>编码</span>
-            <span>名称</span>
-            <span>状态</span>
-            <span>计划起止</span>
-            <span>实际开始</span>
-            <span>需求数</span>
-            <span>任务数</span>
-          </div>
-          <div
-            ref={scrollRef}
-            onScroll={onScroll}
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-xl border bg-card shadow-sm shadow-black/[0.03]"
-          >
-            <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
-              {virtualizer.getVirtualItems().map((virtualRow) => {
-                const iteration = rows[virtualRow.index];
-                if (!iteration) return null;
-                return (
-                  <div
-                    key={iteration.id}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      height: virtualRow.size,
-                      transform: `translateY(${virtualRow.start}px)`,
-                    }}
-                  >
-                    <IterationRow
-                      iteration={iteration}
-                      onSelect={() =>
-                        void navigate(
-                          withDetailReturn(
-                            paths.iteration(tenantId, projectId, iteration.id),
-                            sourcePath,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            {query.isFetchingNextPage && (
-              <p className="border-t py-3 text-center text-xs text-muted-foreground">
-                正在加载更多迭代…
-              </p>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            共 {query.data?.pages[0]?.total ?? rows.length} 个迭代 · 已加载 {rows.length} 个
-            {hasMore && '，向下滚动继续加载'}
-          </p>
-        </div>
+        <DataTable
+          label="迭代表格"
+          columns={tableColumns}
+          data={rows}
+          getRowId={(row) => row.id}
+          resetKey={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
+          storageKey="krflow:iterations:columns"
+          growColumnId="name"
+          bordered
+          stickyLastColumn
+          totalCount={query.data?.pages[0]?.total ?? rows.length}
+          hasMore={hasMore}
+          isLoadingMore={query.isFetchingNextPage}
+          loadMoreError={query.isFetchNextPageError}
+          onLoadMore={() => void query.fetchNextPage()}
+        />
       ) : (
         <ProjectEmpty
           title="还没有迭代"

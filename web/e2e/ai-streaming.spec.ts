@@ -235,6 +235,11 @@ for (const width of [1440, 1280, 1024]) {
       await expect(page.getByText('已检查现有任务，登录输入边界尚未覆盖。')).toBeVisible();
       await expect(page.getByLabel('草稿 1 标题')).toHaveValue('实现登录输入校验');
       await expect(tasksPreview).toHaveCount(0);
+      await page.getByLabel('草稿 1 标题').fill('编辑后的登录输入校验');
+      await page.getByRole('link', { name: '返回需求详情', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: '放弃未保存的修改？' })).toBeVisible();
+      await page.getByRole('button', { name: '继续编辑', exact: true }).click();
+      await expect(page.getByLabel('草稿 1 标题')).toHaveValue('编辑后的登录输入校验');
       await page.getByRole('button', { name: '确认创建 1 个任务' }).click();
       await expect(page.getByText('已创建 1 个任务', { exact: true })).toBeVisible();
       expect(createdTasks).toBe(1);

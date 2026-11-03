@@ -1,3 +1,4 @@
+import { DataTable, DataTableValue } from '@/components/common/data-table';
 import { taskLinkInPlace } from '@/lib/task-navigation';
 import { useLocation } from 'react-router';
 import type { ComponentProps, ReactNode } from 'react';
@@ -210,59 +211,84 @@ function Workload({
     >
       {items.length ? (
         <div className="po-table-scroll po-member-table-wrap" aria-busy={paginating}>
-          <table className="po-member-table">
-            <thead>
-              <tr>
-                <th scope="col">成员</th>
-                <th scope="col">
-                  未完成任务<span>本页任务数对比</span>
-                </th>
-                <th scope="col">未估算</th>
-                <th scope="col">估时</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => {
-                const name = item.displayName ?? '未分配';
-                return (
-                  <tr key={item.userId ?? 'unassigned'}>
-                    <th scope="row">
-                      <Link
-                        to={`${paths.tasks(tenantId, data.projectId)}?${new URLSearchParams({ assignee: item.userId ?? 'unassigned' })}`}
-                        className="po-member-name po-drill-link"
-                        aria-label={`查看${name}的全部任务`}
-                      >
-                        <span className="po-avatar" aria-hidden="true">
-                          {Array.from(name)[0]}
-                        </span>
-                        <span className="flex min-w-0 flex-col gap-1">
-                          <span>{name}</span>
-                          <span className="text-xs font-normal text-muted-foreground">
-                            全部任务
-                          </span>
-                        </span>
-                      </Link>
-                    </th>
-                    <td>
-                      <span className="po-member-count">
-                        <span className="po-member-track" aria-hidden="true">
-                          <i style={{ width: `${(item.taskCount / maximum) * 100}%` }} />
-                        </span>
-                        <strong>{countFormat.format(item.taskCount)}</strong>
+          <DataTable
+            label="成员负载表格"
+            columns={[
+              {
+                id: 'column0',
+                enableHiding: false,
+                header: '成员',
+                size: 170,
+                accessorFn: (row) => row.cells[0],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column1',
+                header: '未完成任务',
+                size: 240,
+                accessorFn: (row) => row.cells[1],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column2',
+                header: '未估算',
+                size: 170,
+                accessorFn: (row) => row.cells[2],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column3',
+                header: '估时',
+                size: 170,
+                accessorFn: (row) => row.cells[3],
+                cell: DataTableValue,
+              },
+            ]}
+            data={items.map((item) => {
+              const name = item.displayName ?? '未分配';
+              return {
+                id: String(item.userId ?? 'unassigned'),
+                cells: [
+                  <>
+                    <Link
+                      to={`${paths.tasks(tenantId, data.projectId)}?${new URLSearchParams({ assignee: item.userId ?? 'unassigned' })}`}
+                      className="po-member-name po-drill-link"
+                      aria-label={`查看${name}的全部任务`}
+                    >
+                      <span className="po-avatar" aria-hidden="true">
+                        {Array.from(name)[0]}
                       </span>
-                    </td>
-                    <td data-zero={item.unestimatedTaskCount === 0}>
-                      {countFormat.format(item.unestimatedTaskCount)}
-                    </td>
-                    <td>
-                      {formatHours(item.estimateHours)}
-                      <span className="po-unit">h</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      <span className="flex min-w-0 flex-col gap-1">
+                        <span>{name}</span>
+                        <span className="text-xs font-normal text-muted-foreground">全部任务</span>
+                      </span>
+                    </Link>
+                  </>,
+                  <>
+                    <span className="po-member-count">
+                      <span className="po-member-track" aria-hidden="true">
+                        <i style={{ width: `${(item.taskCount / maximum) * 100}%` }} />
+                      </span>
+                      <strong>{countFormat.format(item.taskCount)}</strong>
+                    </span>
+                  </>,
+                  <>{countFormat.format(item.unestimatedTaskCount)}</>,
+                  <>
+                    {formatHours(item.estimateHours)}
+                    <span className="po-unit">h</span>
+                  </>,
+                ],
+              };
+            })}
+            getRowId={(row) => row.id}
+            resetKey="成员负载"
+            storageKey="krflow:table:project-overview-dashboard.tsx:0"
+            growColumnId="column1"
+            bordered
+            stickyLastColumn
+            rowHeight={60}
+            className="h-80 flex-none"
+          />
         </div>
       ) : (
         <DashboardEmpty
@@ -429,46 +455,83 @@ function WeeklyTime({ data, tenantId }: ScopedDashboardProps) {
         }
       >
         <div className="po-table-scroll po-cumulative-wrap">
-          <table className="po-cumulative">
-            <thead>
-              <tr>
-                {['任务集', '任务数', '估时', '实际', '偏差'].map((label) => (
-                  <th key={label} scope="col">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {cumulativeRows.map((row) => {
-                const value = data.time.cumulative[row.key];
-                return (
-                  <tr key={row.key}>
-                    <th scope="row">{row.label}</th>
-                    <td>{countFormat.format(value.taskCount)}</td>
-                    <td>
-                      {formatHours(value.estimateHours)}
-                      <span className="po-unit">h</span>
-                    </td>
-                    <td className="po-cumulative-actual">
-                      {formatHours(value.actualHours)}
-                      <span className="po-unit">h</span>
-                    </td>
-                    <td data-applicable={value.deviationApplicable}>
-                      {value.deviationApplicable ? (
-                        <>
-                          {formatHours(value.deviationHours)}
-                          <span className="po-unit">h</span>
-                        </>
-                      ) : (
-                        '不适用'
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <DataTable
+            label="累计投入表格"
+            columns={[
+              {
+                id: 'column0',
+                enableHiding: false,
+                header: '任务集',
+                size: 170,
+                accessorFn: (row) => row.cells[0],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column1',
+                header: '任务数',
+                size: 240,
+                accessorFn: (row) => row.cells[1],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column2',
+                header: '估时',
+                size: 170,
+                accessorFn: (row) => row.cells[2],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column3',
+                header: '实际',
+                size: 170,
+                accessorFn: (row) => row.cells[3],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column4',
+                header: '偏差',
+                size: 170,
+                accessorFn: (row) => row.cells[4],
+                cell: DataTableValue,
+              },
+            ]}
+            data={cumulativeRows.map((row) => {
+              const value = data.time.cumulative[row.key];
+              return {
+                id: String(row.key),
+                cells: [
+                  <>{row.label}</>,
+                  <>{countFormat.format(value.taskCount)}</>,
+                  <>
+                    {formatHours(value.estimateHours)}
+                    <span className="po-unit">h</span>
+                  </>,
+                  <>
+                    {formatHours(value.actualHours)}
+                    <span className="po-unit">h</span>
+                  </>,
+                  <>
+                    {value.deviationApplicable ? (
+                      <>
+                        {formatHours(value.deviationHours)}
+                        <span className="po-unit">h</span>
+                      </>
+                    ) : (
+                      '不适用'
+                    )}
+                  </>,
+                ],
+              };
+            })}
+            getRowId={(row) => row.id}
+            resetKey="累计投入"
+            storageKey="krflow:table:project-overview-dashboard.tsx:1"
+            growColumnId="column1"
+            bordered
+            stickyLastColumn
+            rowHeight={44}
+            className="h-80 flex-none"
+          />
         </div>
       </Panel>
     </>
@@ -490,60 +553,90 @@ function RecentUpdates({ data, tenantId }: ScopedDashboardProps) {
     >
       {data.recent.length ? (
         <div className="po-table-scroll po-recent-wrap">
-          <table className="po-recent">
-            <thead>
-              <tr>
-                {['类型', '名称', '当前状态', '更新时间'].map((label) => (
-                  <th key={label} scope="col">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.recent.map((item) => (
-                <tr key={`${item.type}:${item.id}`}>
-                  <td>
-                    <span className="po-update-type">
-                      {item.type === 'task' ? (
-                        <ListChecks size={14} aria-hidden="true" />
-                      ) : (
-                        <ScrollText size={14} aria-hidden="true" />
-                      )}
-                      {item.type === 'task' ? '任务' : '需求'}
-                    </span>
-                  </td>
-                  <th scope="row">
-                    <ObjectDetailLink
-                      to={
-                        item.type === 'task'
-                          ? paths.task(tenantId, data.projectId, item.id)
-                          : paths.requirement(tenantId, data.projectId, item.id)
-                      }
-                      className="po-drill-link"
-                    >
-                      {item.title}
-                    </ObjectDetailLink>
-                  </th>
-                  <td>
-                    <StatusBadge
-                      status={item.status}
-                      label={
-                        (item.type === 'task' ? taskStatusLabels : requirementStatusLabels)[
-                          item.status
-                        ]
-                      }
-                    />
-                  </td>
-                  <td>
-                    <time dateTime={item.updatedAt}>
-                      {updateLabel(item.updatedAt, data.timezone)}
-                    </time>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            label="最近更新表格"
+            columns={[
+              {
+                id: 'column0',
+                enableHiding: false,
+                header: '类型',
+                size: 170,
+                accessorFn: (row) => row.cells[0],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column1',
+                header: '名称',
+                size: 240,
+                accessorFn: (row) => row.cells[1],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column2',
+                header: '当前状态',
+                size: 170,
+                accessorFn: (row) => row.cells[2],
+                cell: DataTableValue,
+              },
+              {
+                id: 'column3',
+                header: '更新时间',
+                size: 170,
+                accessorFn: (row) => row.cells[3],
+                cell: DataTableValue,
+              },
+            ]}
+            data={data.recent.map((item) => ({
+              id: String(`${item.type}:${item.id}`),
+              cells: [
+                <>
+                  <span className="po-update-type">
+                    {item.type === 'task' ? (
+                      <ListChecks size={14} aria-hidden="true" />
+                    ) : (
+                      <ScrollText size={14} aria-hidden="true" />
+                    )}
+                    {item.type === 'task' ? '任务' : '需求'}
+                  </span>
+                </>,
+                <>
+                  <ObjectDetailLink
+                    to={
+                      item.type === 'task'
+                        ? paths.task(tenantId, data.projectId, item.id)
+                        : paths.requirement(tenantId, data.projectId, item.id)
+                    }
+                    className="po-drill-link"
+                  >
+                    {item.title}
+                  </ObjectDetailLink>
+                </>,
+                <>
+                  <StatusBadge
+                    status={item.status}
+                    label={
+                      (item.type === 'task' ? taskStatusLabels : requirementStatusLabels)[
+                        item.status
+                      ]
+                    }
+                  />
+                </>,
+                <>
+                  <time dateTime={item.updatedAt}>
+                    {updateLabel(item.updatedAt, data.timezone)}
+                  </time>
+                </>,
+              ],
+            }))}
+            getRowId={(row) => row.id}
+            resetKey="最近更新"
+            storageKey="krflow:table:project-overview-dashboard.tsx:2"
+            growColumnId="column1"
+            bordered
+            stickyLastColumn
+            rowHeight={44}
+            className="h-80 flex-none"
+          />
         </div>
       ) : (
         <DashboardEmpty description="项目暂时没有可展示的更新。" />

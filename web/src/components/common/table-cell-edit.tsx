@@ -1,0 +1,166 @@
+import { useId, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+} from '@/components/ui/select';
+import { ApiError } from '@/lib/api/client';
+
+/** Small cell editor; the feature owns validation, authorization, writes and cache updates. */
+export function TableCellEdit({
+  label,
+  value,
+  display,
+  options,
+  disabled,
+  onSave,
+  onRefresh,
+  maxLength,
+}: {
+  label: string;
+  value: string;
+  display?: string;
+  options?: Array<{ value: string; label: string }>;
+  maxLength?: number;
+  disabled: boolean;
+  onSave: (value: string) => Promise<unknown>;
+  onRefresh: () => Promise<unknown>;
+}) {
+  const fieldId = useId();
+  const [open, setOpen] = useState(false),
+    [draft, setDraft] = useState(value);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  async function save() {
+    if (busy || disabled || failed) return;
+    setBusy(true);
+    try {
+      await onSave(draft);
+      setOpen(false);
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : '保存未完成，请先刷新确认最新结果。');
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) setOpen(next);
+      }}
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        className="max-w-full justify-start truncate"
+        disabled={disabled}
+        aria-label={label}
+        onClick={() => {
+          if (!failed) {
+            setDraft(value);
+            setError(null);
+          }
+          setOpen(true);
+        }}
+      >
+        {display ?? value}
+      </Button>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{label}</DialogTitle>
+          <DialogDescription>
+            仅更新当前字段；保存时检查版本，失败后先刷新确认最新结果。
+          </DialogDescription>
+        </DialogHeader>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
+            {options ? (
+              <Select
+                value={draft}
+                onValueChange={(v) => v !== null && setDraft(v)}
+                disabled={busy || failed}
+              >
+                <SelectTrigger id={fieldId} aria-label={label}>
+                  <SelectValue>
+                    {options.find((o) => o.value === draft)?.label ?? display}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {options.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                maxLength={maxLength}
+                id={fieldId}
+                aria-label={label}
+                value={draft}
+                disabled={busy || failed}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+            )}
+          </Field>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </FieldGroup>
+        <DialogFooter>
+          <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+            取消
+          </Button>
+          {failed ? (
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void onRefresh()
+                  .then(() => {
+                    setOpen(false);
+                    setFailed(false);
+                    setError(null);
+                  })
+                  .catch(() => setError('刷新失败，请重试。'))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              刷新后重新编辑
+            </Button>
+          ) : (
+            <Button
+              disabled={busy || disabled || draft === value || !draft.trim()}
+              onClick={() => void save()}
+            >
+              保存
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

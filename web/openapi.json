@@ -77681,6 +77681,29 @@
                                   "null"
                                 ]
                               },
+                              "steps": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "stepId": {
+                                      "type": "string"
+                                    },
+                                    "action": {
+                                      "type": "string"
+                                    },
+                                    "expected": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "stepId",
+                                    "action",
+                                    "expected"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
                               "caseVersion": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -77769,6 +77792,7 @@
                             "required": [
                               "id",
                               "caseId",
+                              "steps",
                               "caseVersion",
                               "clarityRevision",
                               "status",

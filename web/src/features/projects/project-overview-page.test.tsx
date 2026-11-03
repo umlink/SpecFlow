@@ -325,3 +325,17 @@ describe('project overview', () => {
     );
   });
 });
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => 40 + count * 64,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        size: 64,
+        start: 40 + index * 64,
+        end: 40 + (index + 1) * 64,
+      })),
+  }),
+}));

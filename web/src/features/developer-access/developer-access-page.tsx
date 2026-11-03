@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Copy, KeyRound } from 'lucide-react';
@@ -62,8 +62,8 @@ function DeveloperAccessContent({
   const failure = (error: unknown) =>
     setMessage(error instanceof ApiError ? error.message : '操作未完成，请稍后重试。');
   const create = useMutation({
-    mutationFn: (name: string) =>
-      createDeveloperToken(tenantId, name, form.getValues('allowTestExecution')),
+    mutationFn: (values: z.infer<typeof tokenNameSchema>) =>
+      createDeveloperToken(tenantId, values.name, values.allowTestExecution),
     onSuccess: () => {
       form.reset();
       setMessage(null);
@@ -81,9 +81,11 @@ function DeveloperAccessContent({
   });
   const busy = create.isPending || revoke.isPending;
   // The token lives in the client MCP config (user directory), never in the repository.
-  const activeToken = query.data?.items.find((item) => item.token && !item.revokedAt)?.token ?? null;
-  const hasLegacyToken =
-    query.data?.items.some((item) => item.token === null && !item.revokedAt) ?? false;
+  const usableTokens = query.data?.items.filter(
+    (item) => !item.revokedAt && new Date(item.expiresAt).getTime() > query.dataUpdatedAt,
+  );
+  const activeToken = usableTokens?.find((item) => item.token)?.token ?? null;
+  const hasLegacyToken = usableTokens?.some((item) => item.token === null) ?? false;
   const shownToken = activeToken ?? 'afp_你的令牌';
   const mcpUrl = window.location.origin + '/api/mcp';
   const clientConfigs = [
@@ -163,7 +165,7 @@ function DeveloperAccessContent({
               )}
               <form
                 onSubmit={(event) => {
-                  void form.handleSubmit((v) => create.mutate(v.name))(event);
+                  void form.handleSubmit((values) => create.mutate(values))(event);
                 }}
               >
                 <FieldGroup>
@@ -178,7 +180,21 @@ function DeveloperAccessContent({
                     <FieldError>{form.formState.errors.name?.message}</FieldError>
                   </Field>
                   <Field orientation="horizontal">
-                    <Checkbox id="allow-test-execution" {...form.register('allowTestExecution')} />
+                    <Controller
+                      control={form.control}
+                      name="allowTestExecution"
+                      render={({ field }) => (
+                        <Checkbox
+                          id="allow-test-execution"
+                          name={field.name}
+                          ref={field.ref}
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          onBlur={field.onBlur}
+                          disabled={busy}
+                        />
+                      )}
+                    />
                     <FieldLabel htmlFor="allow-test-execution">允许 AI 测试批次回写</FieldLabel>
                   </Field>
                   <Button type="submit" disabled={busy || !query.data.enabled}>
@@ -216,7 +232,11 @@ function DeveloperAccessContent({
                       </div>
                       <div className="flex items-center gap-2">
                         {item.token !== null && (
-                          <Button size="sm" variant="ghost" onClick={() => void copy(item.token ?? '')}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void copy(item.token ?? '')}
+                          >
                             <Copy data-icon="inline-start" />
                             复制
                           </Button>
@@ -278,7 +298,8 @@ function DeveloperAccessContent({
         <CardContent className="min-w-0">
           <FieldGroup>
             <p className="text-sm text-muted-foreground">
-              每台机器配置一次，所有仓库通用。不需要创建 .aiflow.json；仓库绑定可选，仅用于锁定组织。
+              每台机器配置一次，所有仓库通用。不需要创建
+              .aiflow.json；仓库绑定可选，仅用于锁定组织。
             </p>
             {!activeToken &&
               (hasLegacyToken ? (
@@ -292,8 +313,7 @@ function DeveloperAccessContent({
                 <Alert>
                   <AlertTitle>还没有可用令牌</AlertTitle>
                   <AlertDescription>
-                    先在上方创建令牌，配置与教程会自动带上你的令牌；未创建时显示 afp_你的令牌
-                    占位。
+                    先在上方创建令牌，配置与教程会自动带上你的令牌；未创建时显示 afp_你的令牌 占位。
                   </AlertDescription>
                 </Alert>
               ))}

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fixtureTaskId, mockApi, tenantA } from './support/api-fixture.js';
 const id = '01900000-0000-7000-8000-000000000004';
 const secret = 'afp_' + 'a'.repeat(43);
+const expiredSecret = 'afp_' + 'e'.repeat(43);
 for (const width of [1440, 1280, 1024]) {
   test(`organization token lifecycle at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -24,7 +25,7 @@ for (const width of [1440, 1280, 1024]) {
                 ),
                 'utf8',
               )
-            : '# 自定义客户端接入\n\n```sh\necho {{mcpUrl}}\n```\n\n组织：{{tenantId}}',
+            : '# 自定义客户端接入\n\n```sh\necho {{mcpUrl}}\n```\n\n组织：{{tenantId}}\n\n令牌：{{token}}',
       })),
     );
     await page.route('**/api/tenants/*/developer-client-guides**', async (route) => {
@@ -58,12 +59,21 @@ for (const width of [1440, 1280, 1024]) {
       tenantId: tenantA,
       name: '开发电脑',
       prefix: secret.slice(0, 12),
+      token: secret,
       createdAt: '2026-10-30T00:00:00Z',
-      expiresAt: '2026-11-29T00:00:00Z',
+      expiresAt: '2099-11-29T00:00:00Z',
       revokedAt: revoked ? '2026-10-30T01:00:00Z' : null,
       lastUsedAt: null,
-      allowTestExecution: false,
+      allowTestExecution: true,
     });
+    const expiredItem = {
+      ...item(),
+      id: '01900000-0000-7000-8000-000000000005',
+      name: '已到期电脑',
+      token: expiredSecret,
+      expiresAt: '2000-01-01T00:00:00Z',
+      revokedAt: null,
+    };
     const envelope = (data: unknown) => ({
       code: 0,
       data,
@@ -74,7 +84,7 @@ for (const width of [1440, 1280, 1024]) {
     await page.route('**/api/tenants/*/developer-tokens**', async (route) => {
       const request = route.request();
       if (request.method() === 'POST') {
-        expect(request.postDataJSON()).toEqual({ name: '开发电脑', allowTestExecution: false });
+        expect(request.postDataJSON()).toEqual({ name: '开发电脑', allowTestExecution: true });
         exists = true;
         return route.fulfill({ status: 200, json: envelope({ token: secret, item: item() }) });
       }
@@ -85,8 +95,8 @@ for (const width of [1440, 1280, 1024]) {
       return route.fulfill({
         json: envelope({
           enabled: true,
-          items: exists ? [item()] : [],
-          total: exists ? 1 : 0,
+          items: exists ? [expiredItem, item()] : [expiredItem],
+          total: exists ? 2 : 1,
           offset: 0,
           limit: 20,
         }),
@@ -106,17 +116,22 @@ for (const width of [1440, 1280, 1024]) {
       await expect(page.getByRole('dialog')).toHaveCount(0);
     };
     await open();
+    await expect(page.getByText('已到期', { exact: true })).toBeVisible();
+    const codexConfig = page.getByLabel('Codex（用户级，~/.codex/config.toml）', { exact: true });
+    await expect(codexConfig).toHaveValue(/afp_你的令牌/);
+    await expect(codexConfig).not.toHaveValue(new RegExp(expiredSecret));
     await page.getByLabel('令牌名称', { exact: true }).fill('开发电脑');
+    await page.getByRole('checkbox', { name: '允许 AI 测试批次回写', exact: true }).check();
     await page.getByRole('button', { name: '创建组织令牌', exact: true }).click();
-    await expect(page.getByLabel('新令牌（仅此一次）', { exact: true })).toHaveValue(secret);
-    await expect(page.getByLabel('仓库 .aiflow.json（不含密钥）', { exact: true })).not.toHaveValue(
-      new RegExp(secret),
-    );
+    await expect(codexConfig).toHaveValue(new RegExp(secret));
+    await expect(
+      page.getByRole('checkbox', { name: '允许 AI 测试批次回写', exact: true }),
+    ).not.toBeChecked();
     for (const guide of guides) {
       await page.getByLabel('编码助手客户端', { exact: true }).selectOption(guide.id);
       const article = page.getByRole('article', { name: guide.name + '接入教程', exact: true });
       await expect(article).toContainText(new URL('/api/mcp', page.url()).href);
-      await expect(article).not.toContainText(secret);
+      if (guide.type === 'deepseek-harness') await expect(article).toContainText(secret);
       await expect(
         article.getByRole('button', { name: '复制代码', exact: true }).first(),
       ).toBeVisible();
@@ -154,9 +169,16 @@ for (const width of [1440, 1280, 1024]) {
     await expect(page.getByRole('heading', { name: '编码助手接入', exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText('开发电脑', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('新令牌（仅此一次）', { exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: '撤销', exact: true }).click();
+    await expect(codexConfig).toHaveValue(new RegExp(secret));
+    await page
+      .getByText('开发电脑', { exact: true })
+      .locator('..')
+      .locator('..')
+      .getByRole('button', { name: '撤销', exact: true })
+      .click();
     await expect(page.getByText('已撤销', { exact: true })).toBeVisible();
+    await expect(codexConfig).toHaveValue(/afp_你的令牌/);
+    await expect(codexConfig).not.toHaveValue(new RegExp(secret));
   });
 }
 

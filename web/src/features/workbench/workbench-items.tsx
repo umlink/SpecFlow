@@ -1,4 +1,7 @@
-import { ArrowUpRight } from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { DataTable } from '@/components/common/data-table';
+import type { DataTablePaginationOptions } from '@/components/common/data-table-pagination';
 import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -23,68 +26,104 @@ export function updateLabel(value: string, timezone: string): string {
 export function TaskItems({
   items,
   today,
+  label,
+  resetKey,
+  footer,
+  pagination,
+  totalCount,
+  emptyState,
   onOpen,
 }: {
   items: MyTask[];
   today: string;
+  label: string;
+  resetKey: string;
+  footer?: ReactNode;
+  pagination?: DataTablePaginationOptions;
+  totalCount?: number;
+  emptyState?: ReactNode;
   onOpen: (target: DetailTarget) => void;
 }) {
+  const columns = useMemo<ColumnDef<MyTask>[]>(
+    () => [
+      { id: 'code', header: '编码', accessorKey: 'code', size: 150, enableHiding: false },
+      {
+        id: 'title',
+        header: '任务',
+        size: 320,
+        minSize: 180,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Button
+            type="button"
+            variant="link"
+            className="min-w-0 max-w-full justify-start px-0 text-left text-foreground"
+            title={row.original.title}
+            onClick={() =>
+              onOpen({ type: 'task', id: row.original.id, project: row.original.project })
+            }
+          >
+            <StatusIcon status={row.original.status} className="shrink-0" />
+            <span className="truncate">{row.original.title}</span>
+          </Button>
+        ),
+      },
+      {
+        id: 'project',
+        header: '项目',
+        size: 180,
+        cell: ({ row }) => (
+          <span className="truncate" title={row.original.project.name}>
+            {row.original.project.name}
+          </span>
+        ),
+      },
+      {
+        id: 'status',
+        header: '状态',
+        size: 110,
+        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      },
+      {
+        id: 'priority',
+        header: '优先级',
+        size: 100,
+        cell: ({ row }) => <PriorityBadge priority={row.original.priority} />,
+      },
+      {
+        id: 'dueDate',
+        header: '截止日期',
+        size: 120,
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              'text-xs tabular-nums text-muted-foreground',
+              row.original.dueDate && row.original.dueDate < today && 'text-destructive',
+            )}
+          >
+            {row.original.dueDate ? calendarLabel(row.original.dueDate) : '无截止日期'}
+          </span>
+        ),
+      },
+    ],
+    [today, onOpen],
+  );
   return (
-    <div>
-      <div
-        aria-hidden="true"
-        className="hidden grid-cols-[minmax(0,1fr)_100px_100px_100px_16px] items-center gap-5 border-b bg-muted/25 px-5 py-2.5 text-xs text-muted-foreground md:grid"
-      >
-        <span>任务 / 项目</span>
-        <span>状态</span>
-        <span>优先级</span>
-        <span className="text-right">截止日期</span>
-        <span />
-      </div>
-      <ul className="divide-y divide-border">
-        {items.map((task) => (
-          <li key={task.id}>
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-auto w-full justify-start rounded-none px-5 py-3.5 text-left font-normal whitespace-normal"
-              onClick={() => onOpen({ type: 'task', id: task.id, project: task.project })}
-            >
-              <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 md:grid-cols-[minmax(0,1fr)_100px_100px_100px_16px]">
-                <span className="flex min-w-0 items-start gap-3">
-                  <StatusIcon status={task.status} className="mt-0.5 shrink-0" />
-                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <span className="line-clamp-2 break-words font-medium [overflow-wrap:anywhere]">
-                      {task.title}
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {task.code} · {task.project.name}
-                    </span>
-                  </span>
-                </span>
-                <span>
-                  <StatusBadge status={task.status} />
-                </span>
-                <span className="pl-7 md:pl-0">
-                  <PriorityBadge priority={task.priority} />
-                </span>
-                <span
-                  className={cn(
-                    'text-right text-xs tabular-nums text-muted-foreground',
-                    task.dueDate && task.dueDate < today && 'text-destructive',
-                  )}
-                >
-                  {task.dueDate ? calendarLabel(task.dueDate) : '无截止日期'}
-                </span>
-                <ArrowUpRight
-                  data-icon="inline-end"
-                  className="hidden text-muted-foreground md:block"
-                />
-              </span>
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <DataTable
+      label={label}
+      showHeading={false}
+      columns={columns}
+      data={items}
+      getRowId={(task) => task.id}
+      resetKey={resetKey}
+      storageKey="krflow:workbench-tasks:columns"
+      growColumnId="title"
+      bordered
+      footer={footer}
+      pagination={pagination}
+      totalCount={totalCount}
+      emptyState={emptyState}
+      maxVisibleRows={8}
+    />
   );
 }

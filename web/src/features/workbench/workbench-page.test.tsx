@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
+import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
 import { WorkbenchPage } from './workbench-page';
-import type { WorkbenchOverview } from './schemas';
+import type { WorkbenchOverview, WorkbenchRequirements } from './schemas';
 import {
   fixtureTask,
   fixtureWorkbench,
@@ -21,7 +22,22 @@ import {
   tenantB,
 } from './workbench-fixtures.test-support';
 vi.mock('./api');
+// jsdom has no viewport geometry; render the loaded rows while testing real table interactions.
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => 40 + count * 44,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        size: 44,
+        start: 40 + index * 44,
+        end: 40 + (index + 1) * 44,
+      })),
+  }),
+}));
 beforeEach(() => {
+  localStorage.removeItem('krflow:workbench-tasks:columns');
   vi.mocked(api.getWorkbench).mockReset().mockResolvedValue(fixtureWorkbench());
   vi.mocked(api.getWorkbenchOverview).mockReset().mockResolvedValue(fixtureWorkbenchOverview());
   vi.mocked(api.getWorkbenchRequirements)
@@ -61,8 +77,151 @@ function harness(tenantId = tenantA, entry = '/?wbGroup=today') {
   const view = render(page(tenantId));
   return { client, ...view, switchTenant: (id: string) => view.rerender(page(id)) };
 }
+function assignedRequirement(): WorkbenchRequirements {
+  return {
+    total: 1,
+    selectionBasis: 'current_assignee',
+    items: [
+      {
+        id: '01900000-0000-7000-8000-000000000010',
+        code: 'FLOW-R-1',
+        project,
+        title: '负责的产品需求',
+        status: 'confirmed',
+        updatedAt: '2026-11-04T00:00:00.000Z',
+      },
+    ],
+  };
+}
 describe('workbench presentation and scope isolation', () => {
+  it('switches independent modules through icon tabs and hides requirements without data', async () => {
+    const { client } = harness();
+    await screen.findByText('今日待办');
+    const tabs = within(screen.getByRole('tablist', { name: '工作台模块' }));
+    expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      '我的任务',
+      '我的缺陷',
+      '最近动态',
+    ]);
+    vi.mocked(api.getWorkbenchRequirements).mockResolvedValue(assignedRequirement());
+    await act(() =>
+      client.invalidateQueries({ queryKey: ['tenant', tenantA, 'workbench', 'requirements'] }),
+    );
+    await screen.findByRole('tab', { name: '我的需求' });
+    expect(tabs.getAllByRole('tab').every((tab) => tab.querySelector('svg'))).toBe(true);
+    fireEvent.click(tabs.getByRole('tab', { name: '我的需求' }));
+    await screen.findByRole('table', { name: '我的需求列表' });
+    await screen.findByText('负责的产品需求');
+    expect(screen.queryByText('今日待办')).not.toBeInTheDocument();
+    vi.mocked(api.getWorkbenchRequirements).mockResolvedValue(fixtureWorkbenchRequirements());
+    await act(() =>
+      client.invalidateQueries({ queryKey: ['tenant', tenantA, 'workbench', 'requirements'] }),
+    );
+    await screen.findByText('今日待办');
+    expect(tabs.queryByRole('tab', { name: '我的需求' })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId('task-location')).not.toHaveTextContent('wbSection='),
+    );
+    fireEvent.click(tabs.getByRole('tab', { name: '我的缺陷' }));
+    await screen.findByRole('table', { name: '我的缺陷列表' });
+    await screen.findByText(/待我回归/);
+    expect(screen.queryByText('今日待办')).not.toBeInTheDocument();
+    fireEvent.click(tabs.getByRole('tab', { name: '最近动态' }));
+    await screen.findByRole('table', { name: '最近动态列表' });
+    await screen.findByText('还没有最近动态');
+    expect(screen.getByTestId('task-location')).toHaveTextContent('wbSection=recent');
+  });
+  it('keeps requirements failures visible for retry instead of treating them as empty data', async () => {
+    vi.mocked(api.getWorkbenchRequirements).mockRejectedValue(
+      new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
+    );
+    harness();
+    fireEvent.click(await screen.findByRole('tab', { name: '我的需求' }));
+    expect(await screen.findByText('暂时无法访问这些内容')).toBeInTheDocument();
+  });
+  it('deduplicates defects across attention groups and keeps the detail link', async () => {
+    const item = {
+      id: '01900000-0000-7000-8000-000000000020',
+      code: 'FLOW-D-1',
+      project,
+      title: '重复分组的缺陷',
+      status: 'reported' as const,
+      severity: 'high',
+      updatedAt: '2026-11-04T00:00:00.000Z',
+    };
+    vi.mocked(api.getWorkbenchDefects).mockResolvedValue({
+      ...fixtureWorkbenchDefects(),
+      assigned: { count: 1, items: [item] },
+      reported: { count: 1, items: [item] },
+    });
+    harness();
+    fireEvent.click(screen.getByRole('tab', { name: '我的缺陷' }));
+    const table = await screen.findByRole('table', { name: '我的缺陷列表' });
+    expect(within(table).getAllByRole('row')).toHaveLength(2);
+    expect(within(table).getByText('我负责的、我提交的')).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: item.title })).toHaveAttribute(
+      'href',
+      `/organizations/${tenantA}/projects/${project.id}/defects/${item.id}`,
+    );
+  });
+  it('changes page size through the table, clears the old cursor and keeps controls for empty results', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getMyTasks).mockResolvedValue({
+      items: [],
+      total: 0,
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+    harness(tenantA, `/?view=all&wbScope=${tenantA}&wbCursor=second-page&wbLimit=20`);
+    await screen.findByText('当前没有未完成任务');
+    expect(screen.queryByRole('button', { name: '显示列' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: '全部未完成任务列表每页数量' }));
+    await user.click(screen.getByRole('option', { name: '每页 30 项' }));
+    await waitFor(() =>
+      expect(api.getMyTasks).toHaveBeenLastCalledWith(tenantA, null, 30, expect.any(AbortSignal)),
+    );
+    expect(screen.getByTestId('task-location')).toHaveTextContent('wbLimit=30');
+    expect(screen.getByTestId('task-location')).not.toHaveTextContent('wbCursor=');
+    expect(screen.getByRole('button', { name: '返回首屏' })).toBeDisabled();
+  });
+  it('uses bordered shared tables and preserves column preferences across task views', async () => {
+    harness();
+    const table = await screen.findByRole('table', { name: '今天任务列表' });
+    expect(screen.queryByRole('heading', { name: '今天任务列表' })).not.toBeInTheDocument();
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual([
+      '编码',
+      '任务',
+      '项目',
+      '状态',
+      '优先级',
+      '截止日期',
+    ]);
+    expect(headers[1]).toHaveClass('border-r');
+    expect(within(table).getByText('真实契约测试项目')).toBeInTheDocument();
+    expect(screen.queryByText('已全部加载')).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('separator', { name: '调整项目列宽' }), {
+      key: 'ArrowRight',
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /已逾期/ }));
+    await screen.findByRole('table', { name: '已逾期任务列表' });
+    expect(screen.queryByRole('heading', { name: '已逾期任务列表' })).not.toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: '调整项目列宽' })).toHaveAttribute(
+      'aria-valuenow',
+      '196',
+    );
+    fireEvent.click(screen.getByRole('tab', { name: /^全部/ }));
+    const all = await screen.findByRole('table', { name: '全部未完成任务列表' });
+    expect(screen.queryByRole('heading', { name: '全部未完成任务列表' })).not.toBeInTheDocument();
+    expect(within(all).getAllByRole('columnheader')[1]).toHaveClass('border-r');
+    expect(screen.getByRole('separator', { name: '调整项目列宽' })).toHaveAttribute(
+      'aria-valuenow',
+      '196',
+    );
+    expect(screen.getByRole('button', { name: '下一页' })).toBeEnabled();
+    expect(screen.queryByText('已全部加载')).not.toBeInTheDocument();
+  });
   it('renders a completed module while the overview request is still pending', async () => {
+    vi.mocked(api.getWorkbenchRequirements).mockResolvedValue(assignedRequirement());
     let resolveOverview: (value: WorkbenchOverview) => void = () => {
       throw new Error('Uninitialized deferred');
     };
@@ -74,11 +233,13 @@ describe('workbench presentation and scope isolation', () => {
     );
     harness();
     await waitFor(() => expect(api.getWorkbenchRequirements).toHaveBeenCalledOnce());
+    fireEvent.click(await screen.findByRole('tab', { name: '我的需求' }));
     expect(await screen.findByRole('heading', { name: '我的需求' })).toBeInTheDocument();
     await act(async () => {
       resolveOverview(fixtureWorkbenchOverview());
       await Promise.resolve();
     });
+    fireEvent.click(screen.getByRole('tab', { name: '我的任务' }));
     await screen.findByText('今日待办');
   });
   it('keeps available recent items visible when one recent branch fails', async () => {
@@ -101,6 +262,7 @@ describe('workbench presentation and scope isolation', () => {
       new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
     );
     harness();
+    fireEvent.click(screen.getByRole('tab', { name: '最近动态' }));
     await screen.findByText('最近更新的任务');
     await waitFor(() => expect(screen.getByText('暂时无法访问这些内容')).toBeInTheDocument());
   });
@@ -123,6 +285,7 @@ describe('workbench presentation and scope isolation', () => {
       ],
     });
     harness();
+    fireEvent.click(await screen.findByRole('tab', { name: '我的需求' }));
     fireEvent.click(await screen.findByRole('button', { name: /可打开的需求/ }));
     await waitFor(() => expect(api.getWorkItemDetail).toHaveBeenCalled());
   });
@@ -144,7 +307,7 @@ describe('workbench presentation and scope isolation', () => {
     fireEvent.click(screen.getByRole('tab', { name: /已逾期.*7/ }));
     await screen.findByText('逾期修复');
     expect(screen.queryByText('今日待办')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '查看全部' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^全部/ }));
     await screen.findByText('远期任务');
     expect(api.getMyTasks).toHaveBeenCalledWith(tenantA, null, 20, expect.any(AbortSignal));
     expect(screen.getByText('本页 1 项 · 共 99 项')).toBeInTheDocument();

@@ -45,7 +45,7 @@ test('workbench uses real-shaped counts, paginates, reads details, reloads and c
     .click();
   await expect(page.getByRole('dialog')).toContainText('这是只读的任务说明。');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '查看全部', exact: true }).click();
+  await page.getByRole('tab', { name: /^全部/ }).click();
   await expect(page).toHaveURL(/view=all/);
   await expect(page.getByText('星河 · 远期任务', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '下一页', exact: true }).click();

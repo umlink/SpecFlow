@@ -200,7 +200,7 @@ test('table scrollbars are absent when neither axis overflows', async ({ page })
   await expect(page.locator('[data-slot="data-table-scrollbar"]')).toHaveCount(0);
 });
 
-test('column resize, visibility, browser persistence, and reset', async ({ page }) => {
+test('column resize persists while column settings are hidden by default', async ({ page }) => {
   await mockApi(page);
   await manyRequirements(page);
   await openList(page);
@@ -215,19 +215,14 @@ test('column resize, visibility, browser persistence, and reset', async ({ page 
   await page.mouse.move(box.x + box.width / 2 + 40, box.y + 20, { steps: 4 });
   await page.mouse.up();
   await expect(handle).toHaveAttribute('aria-valuenow', '184');
-  await page.getByRole('button', { name: '显示列' }).click();
-  await page.getByRole('menuitemcheckbox', { name: '所属迭代', exact: true }).click();
-  await expect(page.getByRole('columnheader', { name: /所属迭代/ })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: '显示列' })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('separator', { name: '调整编码列宽' })).toHaveAttribute(
     'aria-valuenow',
     '184',
   );
-  await expect(page.getByRole('columnheader', { name: /所属迭代/ })).toHaveCount(0);
-  await page.getByRole('button', { name: '显示列' }).click();
-  await expect(page.getByRole('menuitemcheckbox', { name: '编码', exact: true })).toBeDisabled();
-  await page.getByRole('menuitem', { name: '恢复默认列设置' }).click();
+  await page.getByRole('separator', { name: '调整编码列宽' }).focus();
+  await page.keyboard.press('Home');
   await expect(page.getByRole('columnheader', { name: /所属迭代/ })).toBeVisible();
   await expect(page.getByRole('separator', { name: '调整编码列宽' })).toHaveAttribute(
     'aria-valuenow',
@@ -238,7 +233,7 @@ test('column resize, visibility, browser persistence, and reset', async ({ page 
       (key) => JSON.parse(localStorage.getItem(key) ?? '{}') as unknown,
       storageKey,
     ),
-  ).toEqual({ columnSizing: {}, columnVisibility: {} });
+  ).toMatchObject({ columnVisibility: {} });
 });
 
 test('cursor loading remains virtualized and filtering resets scroll', async ({ page }) => {

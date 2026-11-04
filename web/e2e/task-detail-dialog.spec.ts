@@ -113,6 +113,50 @@ for (const width of [1440, 1280, 1024]) {
 
     const source = `/organizations/${tenantA}/workbench?wbGroup=today`;
     await page.goto(source);
+    const workbenchTable = page.getByRole('table', { name: '今天任务列表', exact: true });
+    await expect(workbenchTable).toBeVisible();
+    // The grow column must follow the pointer rather than having its new width
+    // cancelled out by automatic viewport filling.
+    const taskHeader = workbenchTable.locator('thead th').nth(1);
+    const taskBoundary = page.getByRole('separator', { name: '调整任务列宽' });
+    const beforeDrag = await taskBoundary.boundingBox();
+    const beforeHeader = await taskHeader.boundingBox();
+    if (!beforeDrag || !beforeHeader) throw new Error('Task column boundary is not visible');
+    const startX = beforeDrag.x + beforeDrag.width / 2;
+    const startY = beforeDrag.y + beforeDrag.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX - 60, startY, { steps: 6 });
+    await expect
+      .poll(async () => {
+        const boundary = await taskBoundary.boundingBox();
+        return boundary ? boundary.x + boundary.width / 2 : 0;
+      })
+      .toBeCloseTo(startX - 60, 0);
+    await page.mouse.up();
+    const workbenchViewport = page.getByRole('region', { name: '今天任务列表滚动区域' });
+    const viewportBox = await workbenchViewport.boundingBox();
+    const resizedTableBox = await workbenchTable.boundingBox();
+    if (!viewportBox || !resizedTableBox) throw new Error('Resized table is not visible');
+    expect(resizedTableBox.width).toBeGreaterThanOrEqual(viewportBox.width - 1);
+    await expect
+      .poll(async () => (await taskHeader.boundingBox())?.width ?? 0)
+      .toBeCloseTo(beforeHeader.width - 60, 0);
+    const lastHeader = workbenchTable.locator('thead th').last();
+    await expect(lastHeader.getByRole('separator')).toHaveCount(0);
+    await expect(lastHeader).toHaveCSS('border-right-width', '0px');
+    await expect(page.getByRole('heading', { name: '今天任务列表', exact: true })).toHaveCount(0);
+    await expect(workbenchTable.getByRole('columnheader', { name: /^任务/ })).toHaveCSS(
+      'border-right-width',
+      '1px',
+    );
+    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(
+      true,
+    );
+    await page.screenshot({
+      path: info.outputPath(`workbench-table-${width}.png`),
+      animations: 'disabled',
+    });
     await page.getByRole('button', { name: /星河 · 今日待办/ }).click();
     await expect(
       detail.getByRole('heading', { name: '实现登录表单校验', exact: true }),
@@ -124,6 +168,52 @@ for (const width of [1440, 1280, 1024]) {
     ).toBeVisible();
     await detail.getByRole('button', { name: '关闭', exact: true }).click();
     await expect(page).toHaveURL(source);
+
+    await page.getByRole('separator', { name: '调整项目列宽' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('button', { name: '显示列', exact: true })).toHaveCount(0);
+    await page.getByRole('tab', { name: /^全部/ }).click();
+    const allTasks = page.getByRole('table', { name: '全部未完成任务列表', exact: true });
+    await expect(
+      allTasks.getByRole('button', { name: '星河 · 远期任务', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: '全部未完成任务列表', exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('separator', { name: '调整项目列宽' })).toHaveAttribute(
+      'aria-valuenow',
+      '196',
+    );
+    await expect(page.getByText('本页 1 项 · 共 21 项')).toBeVisible();
+    await page.getByRole('button', { name: '下一页', exact: true }).click();
+    await expect(
+      allTasks.getByRole('button', { name: '星河 · 下一页任务', exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+      allTasks.getByRole('button', { name: '星河 · 下一页任务', exact: true }),
+    ).toBeVisible();
+    const pageSize = page.getByRole('combobox', { name: '全部未完成任务列表每页数量' });
+    await expect(page.getByRole('separator', { name: '调整项目列宽' })).toHaveAttribute(
+      'aria-valuenow',
+      '196',
+    );
+    await pageSize.click();
+    await page.getByRole('option', { name: '每页 50 项', exact: true }).click();
+    await expect(page).toHaveURL(/wbLimit=50/);
+    await expect(page).not.toHaveURL(/wbCursor=/);
+    await expect(
+      allTasks.getByRole('button', { name: '星河 · 远期任务', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: '返回首屏' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '显示列', exact: true })).toHaveCount(0);
+    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(
+      true,
+    );
+    await page.screenshot({
+      path: info.outputPath(`workbench-all-table-${width}.png`),
+      animations: 'disabled',
+    });
 
     await page.goto(`${base}/tasks/${fixtureTaskId}`);
     await expect(

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable, DataTableValue } from './data-table';
 import { useState } from 'react';
@@ -46,6 +47,83 @@ beforeEach(() => {
 });
 
 describe('DataTable user preferences', () => {
+  it('hides column settings by default and allows pages to opt in', async () => {
+    const user = userEvent.setup();
+    const view = render(<DataTable {...props} showHeading={false} />);
+    expect(screen.queryByRole('button', { name: '显示列' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    view.rerender(<DataTable {...props} showHeading={false} showColumnSettings />);
+    screen.getByRole('button', { name: '显示列' }).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(await screen.findByRole('menuitemcheckbox', { name: '编码' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await user.click(screen.getByRole('menuitemcheckbox', { name: '名称' }));
+    expect(screen.queryByRole('columnheader', { name: /名称/ })).not.toBeInTheDocument();
+  });
+
+  it('omits the trailing resize line including when the first column is the only visible column', () => {
+    const view = render(<DataTable {...props} bordered />);
+    const last = screen.getByRole('columnheader', { name: '名称' });
+    expect(last).not.toHaveClass('border-r');
+    expect(within(last).queryByRole('separator')).not.toBeInTheDocument();
+    view.unmount();
+    localStorage.setItem(
+      'test.table',
+      JSON.stringify({ columnSizing: {}, columnVisibility: { name: false } }),
+    );
+    render(<DataTable {...props} bordered />);
+    const only = screen.getByRole('columnheader');
+    expect(within(only).queryByRole('separator')).not.toBeInTheDocument();
+    expect(only.style.boxShadow).toBe('');
+  });
+
+  it('uses controlled pagination without triggering infinite loading and disables it during loading', async () => {
+    const user = userEvent.setup();
+    const loadMore = vi.fn();
+    const pagination = {
+      pageSize: 20,
+      hasNextPage: true,
+      canReset: true,
+      onPageSizeChange: vi.fn(),
+      onNextPage: vi.fn(),
+      onReset: vi.fn(),
+    };
+    const view = render(
+      <DataTable
+        {...props}
+        pagination={pagination}
+        hasMore
+        onLoadMore={loadMore}
+        totalCount={90}
+      />,
+    );
+    fireEvent.scroll(screen.getByRole('region', { name: '示例列表滚动区域' }));
+    expect(loadMore).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('combobox', { name: '示例列表每页数量' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      '每页 10 项',
+      '每页 20 项',
+      '每页 30 项',
+      '每页 40 项',
+      '每页 50 项',
+      '每页 100 项',
+    ]);
+    await user.click(screen.getByRole('option', { name: '每页 50 项' }));
+    expect(pagination.onPageSizeChange).toHaveBeenCalledWith(50);
+    await user.click(screen.getByRole('button', { name: '下一页' }));
+    await user.click(screen.getByRole('button', { name: '返回首屏' }));
+    expect(pagination.onNextPage).toHaveBeenCalledOnce();
+    expect(pagination.onReset).toHaveBeenCalledOnce();
+    view.rerender(<DataTable {...props} pagination={{ ...pagination, isLoading: true }} />);
+    expect(screen.getByRole('combobox')).toBeDisabled();
+    expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '返回首屏' })).toBeDisabled();
+    view.rerender(<DataTable {...props} pagination={pagination} showPageSizeSelector={false} />);
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '下一页' })).toBeEnabled();
+  });
   it('preserves a nested editor when presentation columns and rows are recreated', () => {
     function Editor() {
       const [value, setValue] = useState('');

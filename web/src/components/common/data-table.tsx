@@ -1,5 +1,21 @@
-import { isValidElement, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
+import {
+  isValidElement,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type MouseEvent,
+  type TouchEvent,
+} from 'react';
+import { flushSync } from 'react-dom';
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+  type Header,
+} from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { Columns3, RotateCcw } from 'lucide-react';
@@ -14,16 +30,21 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { readTablePreferences } from './data-table-preferences';
+import { DataTablePagination, type DataTablePaginationOptions } from './data-table-pagination';
 
 export interface DataTableProps<TData> {
   label: string;
+  /** Keep the accessible table label while omitting a heading repeated by the surrounding UI. */
+  showHeading?: boolean;
+  /** Column preferences remain available when the page explicitly enables this control. */
+  showColumnSettings?: boolean;
   columns: ColumnDef<TData>[];
   data: TData[];
   getRowId: (row: TData) => string;
   /** Change this key when the query scope/filters change to reset the viewport. */
   resetKey: string;
   storageKey?: string;
-  /** This column absorbs unused viewport width; all other widths remain exact. */
+  /** This column fills unused width until the user explicitly sets column widths. */
   growColumnId?: string;
   stickyFirstColumn?: boolean;
   stickyLastColumn?: boolean;
@@ -34,8 +55,16 @@ export interface DataTableProps<TData> {
   isLoadingMore?: boolean;
   loadMoreError?: boolean;
   onLoadMore?: () => void;
+  /** Replace the infinite-list summary with feature-owned pagination or preview actions. */
+  footer?: ReactNode;
+  pagination?: DataTablePaginationOptions;
+  /** The page-size selector is shown by default when pagination is configured. */
+  showPageSizeSelector?: boolean;
+  emptyState?: ReactNode;
   className?: string;
   rowHeight?: number;
+  /** Fit short embedded tables to their content; scroll after this many visible rows. */
+  maxVisibleRows?: number;
 }
 
 const HEADER_HEIGHT = 40;
@@ -50,6 +79,8 @@ export function DataTableValue({ getValue }: { getValue: () => unknown }) {
 /** Presentation only: business queries, filters, navigation and permissions stay in the feature. */
 export function DataTable<TData>({
   label,
+  showHeading = true,
+  showColumnSettings = false,
   columns,
   data,
   getRowId,
@@ -64,8 +95,13 @@ export function DataTable<TData>({
   isLoadingMore = false,
   loadMoreError = false,
   onLoadMore,
+  footer,
+  pagination,
+  showPageSizeSelector = true,
+  emptyState,
   className,
   rowHeight = 44,
+  maxVisibleRows,
 }: DataTableProps<TData>) {
   const [preferences, setPreferences] = useState(() => readTablePreferences(storageKey));
   const [storageFailed, setStorageFailed] = useState(false);
@@ -106,8 +142,20 @@ export function DataTable<TData>({
         columnVisibility:
           typeof updater === 'function' ? updater(previous.columnVisibility) : updater,
       })),
+    // TanStack computes the next width inside this updater. Commit it before
+    // its native move handler reads that width, avoiding a one-event pointer lag.
+    onColumnSizingInfoChange: (updater): void => {
+      flushSync(() =>
+        table.setState((previous) => ({
+          ...previous,
+          columnSizingInfo:
+            typeof updater === 'function' ? updater(previous.columnSizingInfo) : updater,
+        })),
+      );
+    },
   });
   const rows = table.getRowModel().rows;
+  const isResizing = table.getState().columnSizingInfo.isResizingColumn !== false;
   // Virtual 3 is the existing virtualizer; its instance stays in this component.
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -120,13 +168,14 @@ export function DataTable<TData>({
   });
 
   useEffect(() => {
-    if (!storageKey) return;
+    // Pointer movement can update many times per frame; persist only the finished resize.
+    if (!storageKey || isResizing) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify(preferences));
     } catch {
       setStorageFailed(true);
     }
-  }, [preferences, storageKey]);
+  }, [preferences, storageKey, isResizing]);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -147,8 +196,22 @@ export function DataTable<TData>({
   const visibleColumns = table.getVisibleLeafColumns();
   const hasFooter = visibleColumns.some((column) => column.columnDef.footer !== undefined);
   const baseWidth = table.getTotalSize();
+  const growColumn = visibleColumns.find((column) => column.id === growColumnId);
   const extraWidth = Math.max(0, viewportWidth - baseWidth);
-  const columnWidth = (id: string, size: number) => size + (id === growColumnId ? extraWidth : 0);
+  // Once a grow column is explicitly sized, the trailing column takes unused space.
+  // This keeps the dragged boundary under the pointer and the table flush with its frame.
+  const growExtraWidth =
+    growColumn && preferences.columnSizing[growColumn.id] === undefined
+      ? Math.min(
+          extraWidth,
+          Math.max(0, (growColumn.columnDef.maxSize ?? 800) - growColumn.getSize()),
+        )
+      : 0;
+  const lastColumnId = visibleColumns.at(-1)?.id;
+  const columnWidth = (id: string, size: number) =>
+    size +
+    (id === growColumnId ? growExtraWidth : 0) +
+    (id === lastColumnId ? extraWidth - growExtraWidth : 0);
   const virtualRows = virtualizer.getVirtualItems();
   const firstRow = virtualRows[0];
   const lastRow = virtualRows.at(-1);
@@ -161,63 +224,109 @@ export function DataTable<TData>({
     bordered && index < visibleColumns.length - 1 && !(stickyFirstColumn && index === 0);
   const cellStyle = (index: number): CSSProperties => {
     if (stickyFirstColumn && index === 0)
-      return { position: 'sticky', left: 0, zIndex: 1, boxShadow: '1px 0 0 var(--border)' };
+      return {
+        position: 'sticky',
+        left: 0,
+        zIndex: 1,
+        boxShadow: visibleColumns.length > 1 ? '1px 0 0 var(--border)' : undefined,
+      };
     if (stickyLastColumn && index === visibleColumns.length - 1)
       return { position: 'sticky', right: 0, zIndex: 1, boxShadow: '-1px 0 0 var(--border)' };
     return {};
   };
 
   function loadMore(): void {
-    if (hasMore && !isLoadingMore) onLoadMore?.();
+    if (!pagination && hasMore && !isLoadingMore) onLoadMore?.();
+  }
+
+  function startResize(
+    event: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>,
+    header: Header<TData, unknown>,
+  ): void {
+    if ('button' in event && event.button !== 0) return;
+    // TanStack starts from column.getSize(), while the grow column may render wider.
+    // Materialize that displayed width before its handler captures the starting sizes.
+    if (growColumn && growExtraWidth > 0 && growColumn.id !== lastColumnId) {
+      flushSync(() =>
+        table.setColumnSizing((previous) => ({
+          ...previous,
+          [growColumn.id]: columnWidth(growColumn.id, growColumn.getSize()),
+        })),
+      );
+    }
+    header.getResizeHandler()(event);
   }
 
   return (
-    <section className={cn('flex min-h-0 min-w-0 flex-1 flex-col', className)} aria-label={label}>
-      <div className="flex min-h-11 shrink-0 items-center justify-between gap-3 pb-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="text-sm font-medium">{label}</h2>
-          {totalCount !== undefined && (
-            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
-              {totalCount.toLocaleString('zh-CN')}
-            </span>
-          )}
-          {storageFailed && (
-            <span role="status" className="text-xs text-muted-foreground">
-              列设置仅本次生效
-            </span>
+    <section
+      className={cn(
+        'flex min-h-0 min-w-0 flex-1 flex-col',
+        maxVisibleRows !== undefined && 'flex-none',
+        className,
+      )}
+      aria-label={label}
+    >
+      {(showHeading || showColumnSettings || storageFailed) && (
+        <div className="flex min-h-11 shrink-0 items-center justify-between gap-3 pb-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {showHeading && <h2 className="text-sm font-medium">{label}</h2>}
+            {showHeading && totalCount !== undefined && (
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+                {totalCount.toLocaleString('zh-CN')}
+              </span>
+            )}
+            {storageFailed && (
+              <span role="status" className="text-xs text-muted-foreground">
+                列设置仅本次生效
+              </span>
+            )}
+          </div>
+          {showColumnSettings && (
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+                <Columns3 className="size-3.5" />
+                显示列
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                {table.getAllLeafColumns().map((column) => (
+                  <DropdownMenuCheckboxItem
+                    key={column.id}
+                    checked={column.getIsVisible()}
+                    disabled={
+                      !column.getCanHide() || (visibleColumns.length === 1 && column.getIsVisible())
+                    }
+                    closeOnClick={false}
+                    onCheckedChange={(checked) => column.toggleVisibility(checked)}
+                  >
+                    {typeof column.columnDef.header === 'string'
+                      ? column.columnDef.header
+                      : column.id}
+                  </DropdownMenuCheckboxItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => setPreferences({ columnSizing: {}, columnVisibility: {} })}
+                >
+                  <RotateCcw className="size-3.5" />
+                  恢复默认列设置
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-            <Columns3 className="size-3.5" />
-            显示列
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            {table.getAllLeafColumns().map((column) => (
-              <DropdownMenuCheckboxItem
-                key={column.id}
-                checked={column.getIsVisible()}
-                disabled={
-                  !column.getCanHide() || (visibleColumns.length === 1 && column.getIsVisible())
-                }
-                closeOnClick={false}
-                onCheckedChange={(checked) => column.toggleVisibility(checked)}
-              >
-                {typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id}
-              </DropdownMenuCheckboxItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => setPreferences({ columnSizing: {}, columnVisibility: {} })}
-            >
-              <RotateCcw className="size-3.5" />
-              恢复默认列设置
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
-        <ScrollArea.Root className="relative flex min-h-36 min-w-0 flex-1 flex-col overflow-hidden">
+        <ScrollArea.Root
+          className={cn(
+            'relative flex min-w-0 flex-col overflow-hidden',
+            maxVisibleRows === undefined ? 'min-h-36 flex-1' : 'min-h-0 flex-none',
+          )}
+          style={
+            maxVisibleRows === undefined
+              ? undefined
+              : { maxHeight: HEADER_HEIGHT + Math.max(1, Math.trunc(maxVisibleRows)) * rowHeight }
+          }
+        >
           {/* Keep the native viewport for virtual rows, sticky cells and keyboard scrolling. */}
           <ScrollArea.Viewport
             tabIndex={0}
@@ -240,7 +349,7 @@ export function DataTable<TData>({
               aria-label={label}
               aria-rowcount={totalCount === undefined ? -1 : totalCount + 1 + (hasFooter ? 1 : 0)}
               className="table-fixed border-separate border-spacing-0 text-[13px] leading-[1.35]"
-              style={{ width: baseWidth + (growColumnId ? extraWidth : 0) }}
+              style={{ width: baseWidth + extraWidth, minWidth: 0 }}
             >
               <colgroup>
                 {visibleColumns.map((column) => (
@@ -258,8 +367,8 @@ export function DataTable<TData>({
                         key={header.id}
                         scope="col"
                         className={cn(
-                          'relative border-b bg-muted px-3 text-left text-xs font-medium whitespace-nowrap text-muted-foreground',
-                          hasRightBorder(index) && 'border-r border-border/60',
+                          'relative border-b border-border bg-muted px-3 text-left text-sm font-bold whitespace-nowrap text-[#333]',
+                          hasRightBorder(index) && 'border-r',
                         )}
                         style={cellStyle(index)}
                       >
@@ -268,7 +377,7 @@ export function DataTable<TData>({
                             ? null
                             : flexRender(header.column.columnDef.header, header.getContext())}
                         </div>
-                        {header.column.getCanResize() && (
+                        {header.column.getCanResize() && index < group.headers.length - 1 && (
                           // ARIA's focusable separator is the keyboard-operated column-resize widget.
                           // jsx-a11y does not recognize the focusable variant of this role.
                           /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- ARIA focusable separator supports keyboard resizing. */
@@ -277,11 +386,13 @@ export function DataTable<TData>({
                             tabIndex={0}
                             aria-label={`调整${typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : header.column.id}列宽`}
                             aria-orientation="vertical"
-                            aria-valuenow={Math.round(header.column.getSize())}
+                            aria-valuenow={Math.round(
+                              columnWidth(header.column.id, header.column.getSize()),
+                            )}
                             aria-valuemin={header.column.columnDef.minSize ?? 80}
                             aria-valuemax={header.column.columnDef.maxSize ?? 800}
-                            onMouseDown={header.getResizeHandler()}
-                            onTouchStart={header.getResizeHandler()}
+                            onMouseDown={(event) => startResize(event, header)}
+                            onTouchStart={(event) => startResize(event, header)}
                             onDoubleClick={() => header.column.resetSize()}
                             onKeyDown={(event) => {
                               if (event.key === 'Home') {
@@ -293,12 +404,22 @@ export function DataTable<TData>({
                                   header.column.columnDef.maxSize ?? 800,
                                   Math.max(
                                     header.column.columnDef.minSize ?? 80,
-                                    header.column.getSize() +
+                                    columnWidth(header.column.id, header.column.getSize()) +
                                       (event.key === 'ArrowRight' ? 16 : -16),
                                   ),
                                 );
                                 table.setColumnSizing((previous) => ({
                                   ...previous,
+                                  ...(growColumn &&
+                                  growExtraWidth > 0 &&
+                                  growColumn.id !== lastColumnId
+                                    ? {
+                                        [growColumn.id]: columnWidth(
+                                          growColumn.id,
+                                          growColumn.getSize(),
+                                        ),
+                                      }
+                                    : {}),
                                   [header.column.id]: size,
                                 }));
                               }
@@ -306,8 +427,7 @@ export function DataTable<TData>({
                             title="拖动调整列宽，双击恢复；键盘左右调整，Home 恢复"
                             className={cn(
                               'absolute top-0 right-0 z-20 h-full w-2 touch-none cursor-col-resize select-none after:absolute after:inset-y-2 after:left-1/2 after:w-px after:bg-border hover:after:w-0.5 hover:after:bg-primary focus-visible:outline-2 focus-visible:outline-ring',
-                              // The last handle stays inside the table so it cannot add horizontal overflow.
-                              index < group.headers.length - 1 && 'translate-x-1/2',
+                              'translate-x-1/2',
                               header.column.getIsResizing() && 'after:w-0.5 after:bg-primary',
                             )}
                           />
@@ -319,6 +439,11 @@ export function DataTable<TData>({
                 ))}
               </thead>
               <tbody>
+                {rows.length === 0 && emptyState && (
+                  <tr>
+                    <td colSpan={visibleColumns.length}>{emptyState}</td>
+                  </tr>
+                )}
                 {paddingTop > 0 && (
                   <tr aria-hidden="true">
                     <td
@@ -342,7 +467,7 @@ export function DataTable<TData>({
                           key={cell.id}
                           style={cellStyle(index)}
                           className={cn(
-                            'border-b border-border/60 bg-card px-3 py-0 group-hover:bg-muted group-focus-within:bg-muted',
+                            'border-b border-border bg-card px-3 py-0 group-hover:bg-muted group-focus-within:bg-muted',
                             hasRightBorder(index) && 'border-r',
                           )}
                         >
@@ -408,23 +533,42 @@ export function DataTable<TData>({
           </ScrollArea.Scrollbar>
           <ScrollArea.Corner />
         </ScrollArea.Root>
-        <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-3 py-1.5 text-xs text-muted-foreground">
-          <p aria-live="polite">
-            共 {totalCount ?? data.length} 条{label.replace(/列表$/, '')} · 已加载 {data.length} 条
-          </p>
-          {loadMoreError ? (
-            <div role="alert" className="flex items-center gap-2">
-              <span>加载更多失败，已加载内容已保留</span>
-              <Button size="sm" variant="ghost" onClick={loadMore}>
-                重试加载
-              </Button>
-            </div>
-          ) : hasMore ? (
-            <Button size="sm" variant="ghost" disabled={isLoadingMore} onClick={loadMore}>
-              {isLoadingMore ? '正在加载更多…' : '加载更多'}
-            </Button>
+        {/* Share the viewport's final border pixel instead of drawing two adjacent lines. */}
+        <div
+          data-slot="data-table-footer"
+          className="relative z-10 -mt-px flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t bg-card px-3 py-1.5 text-xs text-muted-foreground"
+        >
+          {pagination ? (
+            <DataTablePagination
+              pagination={pagination}
+              loadedCount={data.length}
+              totalCount={totalCount ?? data.length}
+              label={label}
+              showPageSizeSelector={showPageSizeSelector}
+            />
           ) : (
-            <span>已全部加载</span>
+            (footer ?? (
+              <>
+                <p aria-live="polite">
+                  共 {totalCount ?? data.length} 条{label.replace(/列表$/, '')} · 已加载{' '}
+                  {data.length} 条
+                </p>
+                {loadMoreError ? (
+                  <div role="alert" className="flex items-center gap-2">
+                    <span>加载更多失败，已加载内容已保留</span>
+                    <Button size="sm" variant="ghost" onClick={loadMore}>
+                      重试加载
+                    </Button>
+                  </div>
+                ) : hasMore ? (
+                  <Button size="sm" variant="ghost" disabled={isLoadingMore} onClick={loadMore}>
+                    {isLoadingMore ? '正在加载更多…' : '加载更多'}
+                  </Button>
+                ) : (
+                  <span>已全部加载</span>
+                )}
+              </>
+            ))
           )}
         </div>
       </div>

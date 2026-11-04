@@ -285,7 +285,7 @@ test('blocked reason, cancellation, and terminal reopening stay explicit', async
   expect(f.writes.map((write) => write.version)).toEqual([0, 1, 2]);
 });
 
-test('task list shares column sizing, visibility and browser preference behavior', async ({
+test('task list keeps column sizing and browser preferences with column settings hidden', async ({
   page,
 }) => {
   await fixture(page);
@@ -294,21 +294,21 @@ test('task list shares column sizing, visibility and browser preference behavior
   await handle.focus();
   await page.keyboard.press('ArrowRight');
   await expect(handle).toHaveAttribute('aria-valuenow', '144');
-  await page.getByRole('button', { name: '显示列', exact: true }).click();
-  await page.getByRole('menuitemcheckbox', { name: '所属迭代', exact: true }).click();
-  await page.getByRole('menuitemcheckbox', { name: '截止日期', exact: true }).click();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('columnheader', { name: /所属迭代/ })).toHaveCount(0);
-  await expect(page.getByRole('columnheader', { name: /负责人/ })).toHaveCSS('position', 'sticky');
-  await expect(page.getByRole('columnheader', { name: /负责人/ })).toHaveCSS('right', '0px');
+  await expect(page.getByRole('button', { name: '显示列', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: /所属迭代/ })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: /截止日期/ })).toHaveCSS(
+    'position',
+    'sticky',
+  );
+  await expect(page.getByRole('columnheader', { name: /截止日期/ })).toHaveCSS('right', '0px');
   await page.reload();
   await expect(page.getByRole('table', { name: '任务列表' })).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: /所属迭代/ })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: /所属迭代/ })).toBeVisible();
   await expect(page.getByRole('separator', { name: '调整编码列宽' })).toHaveAttribute(
     'aria-valuenow',
     '144',
   );
-  await page.getByRole('button', { name: '显示列', exact: true }).click();
-  await page.getByRole('menuitem', { name: '恢复默认列设置' }).click();
+  await page.getByRole('separator', { name: '调整编码列宽' }).focus();
+  await page.keyboard.press('Home');
   await expect(page.getByRole('columnheader', { name: /所属迭代/ })).toBeVisible();
 });

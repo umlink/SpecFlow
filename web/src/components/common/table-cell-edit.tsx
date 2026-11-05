@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -26,6 +26,7 @@ export function TableCellEdit({
   label,
   value,
   display,
+  triggerContent,
   options,
   disabled,
   onSave,
@@ -37,6 +38,7 @@ export function TableCellEdit({
   label: string;
   value: string;
   display?: string;
+  triggerContent?: ReactNode;
   options?: Array<{ value: string; label: string }>;
   maxLength?: number;
   disabled: boolean;
@@ -87,8 +89,10 @@ export function TableCellEdit({
           setOpen(true);
         }}
       >
-        {display ?? value}
-        {variant === 'compact' && <ChevronDown className="size-3.5 text-muted-foreground" />}
+        <span className="min-w-0 truncate">{triggerContent ?? display ?? value}</span>
+        {variant === 'compact' && (
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+        )}
       </Button>
       <DialogContent className={variant === 'compact' ? 'sm:max-w-lg' : undefined}>
         <DialogHeader>

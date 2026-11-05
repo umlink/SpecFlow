@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api/client';
@@ -117,6 +117,35 @@ describe('requirement list page', () => {
       30,
       expect.any(AbortSignal),
     );
+  });
+  it('uses the unassigned filter and resets all filters including the unsubmitted code', async () => {
+    harness(
+      `/organizations/${tenantA}/projects/${projectA}/requirements?assignee=unassigned&iteration=unplanned&status=confirmed&priority=P1&code=FLOW-R-1`,
+    );
+    await screen.findByText('统一登录体验');
+    expect(api.listRequirements).toHaveBeenLastCalledWith(
+      tenantA,
+      projectA,
+      { unassigned: true, unplanned: true, status: 'confirmed', priority: 'P1', code: 'FLOW-R-1' },
+      null,
+      30,
+      expect.any(AbortSignal),
+    );
+    fireEvent.change(screen.getByLabelText('按业务编码查询'), {
+      target: { value: '未提交的编码' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '重置' }));
+    await waitFor(() =>
+      expect(api.listRequirements).toHaveBeenLastCalledWith(
+        tenantA,
+        projectA,
+        {},
+        null,
+        30,
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(screen.getByLabelText('按业务编码查询')).toHaveValue('');
   });
   it('shows a permission notice when the server denies access', async () => {
     vi.mocked(api.listRequirements).mockRejectedValue(

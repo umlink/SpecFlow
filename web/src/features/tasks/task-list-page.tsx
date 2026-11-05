@@ -1,3 +1,4 @@
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { z } from 'zod';
 import { requirementDetailQuery } from '@/features/requirements';
@@ -9,7 +10,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { Columns3, List, Search, RotateCcw, TriangleAlert, ChevronDown } from 'lucide-react';
+import { Columns3, List, Search, RotateCcw, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -164,18 +165,8 @@ function TaskListPageBody() {
       )}
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="secondary"
-                size="sm"
-                className="w-32 justify-between"
-                aria-label="按状态筛选"
-              />
-            }
-          >
-            {status ? <StatusBadge status={status} className="bg-transparent! px-0" /> : '全部状态'}
-            <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
+          <DropdownMenuTrigger render={<FilterTrigger className="w-32" aria-label="按状态筛选" />}>
+            {status ? <StatusBadge status={status} /> : '全部状态'}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuRadioGroup
@@ -195,17 +186,9 @@ function TaskListPageBody() {
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={
-              <Button
-                variant="secondary"
-                size="sm"
-                className="w-28 justify-between"
-                aria-label="按优先级筛选"
-              />
-            }
+            render={<FilterTrigger className="w-28" aria-label="按优先级筛选" />}
           >
             {priority ? <PriorityBadge priority={priority} /> : '全部优先级'}
-            <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuRadioGroup

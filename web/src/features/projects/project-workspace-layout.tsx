@@ -119,6 +119,8 @@ export function ProjectWorkspaceLayout() {
   const { tenantId = '', projectId = '' } = useParams();
   const location = useLocation();
   const isTaskWorkspace = location.pathname === paths.tasks(tenantId, projectId);
+  const isRequirementWorkspace =
+    location.pathname === `${paths.project(tenantId, projectId)}/requirements`;
   const isIterationWorkspace =
     location.pathname === `${paths.project(tenantId, projectId)}/iterations` ||
     location.pathname.startsWith(`${paths.project(tenantId, projectId)}/iterations/`);
@@ -210,7 +212,9 @@ export function ProjectWorkspaceLayout() {
         <div
           className={cn(
             'mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-col px-4 pt-6 md:px-6',
-            isTaskWorkspace || isIterationWorkspace ? 'pb-4 md:pb-6' : 'pb-10',
+            isTaskWorkspace || isIterationWorkspace || isRequirementWorkspace
+              ? 'pb-4 md:pb-6'
+              : 'pb-10',
           )}
         >
           <Outlet />

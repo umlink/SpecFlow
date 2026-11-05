@@ -106,7 +106,7 @@ export function CreateRequirementDialog({
       <DialogTrigger
         disabled={!canWrite}
         render={
-          <Button type="button">
+          <Button type="button" size="sm">
             <Plus data-icon="inline-start" />
             新建需求
           </Button>

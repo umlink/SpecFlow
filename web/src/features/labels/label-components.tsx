@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ChevronDown } from 'lucide-react';
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -109,21 +109,11 @@ export function LabelFilter({
   if (variant === 'dropdown')
     return (
       <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="secondary"
-              size="sm"
-              className="w-36 justify-between"
-              aria-label="按标签筛选"
-            />
-          }
-        >
+        <DropdownMenuTrigger render={<FilterTrigger className="w-36" aria-label="按标签筛选" />}>
           <span className="truncate">
             {query.data?.items.find((label) => label.id === value)?.name ??
               (value ? '已选标签' : '全部标签')}
           </span>
-          <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuRadioGroup

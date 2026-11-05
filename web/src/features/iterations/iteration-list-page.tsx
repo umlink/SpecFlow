@@ -1,3 +1,4 @@
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { lazy, Suspense, useCallback, useMemo } from 'react';
@@ -9,7 +10,7 @@ import { TableCellEdit } from '@/components/common/table-cell-edit';
 import { useProjectAccess } from '@/features/projects';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateIterationName } from './api';
-import { ChevronDown, RotateCcw, Search } from 'lucide-react';
+import { RotateCcw, Search } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
@@ -194,22 +195,12 @@ export function IterationListPage() {
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="secondary"
-                size="sm"
-                className="h-7 min-w-32 justify-between border-0 shadow-none"
-                aria-label="按状态筛选"
-              />
-            }
-          >
+          <DropdownMenuTrigger render={<FilterTrigger className="w-32" aria-label="按状态筛选" />}>
             {status ? (
               <StatusBadge status={status} label={iterationStatusLabels[status]} />
             ) : (
               '全部状态'
             )}
-            <ChevronDown className="size-3.5 text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuRadioGroup

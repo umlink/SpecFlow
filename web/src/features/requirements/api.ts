@@ -35,6 +35,7 @@ export type RequirementFilters = {
   status?: RequirementStatus;
   priority?: RequirementDetail['priority'];
   assigneeId?: string;
+  unassigned?: boolean;
   iterationId?: string;
   unplanned?: boolean;
   code?: string;
@@ -47,7 +48,11 @@ export function requirementFilterQuery(
     ...(filters.labelId ? { labelId: filters.labelId } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
-    ...(filters.assigneeId ? { assigneeId: filters.assigneeId } : {}),
+    ...(filters.unassigned
+      ? { unassigned: 'true' as const }
+      : filters.assigneeId
+        ? { assigneeId: filters.assigneeId }
+        : {}),
     ...(filters.iterationId ? { iterationId: filters.iterationId } : {}),
     ...(filters.unplanned ? { unplanned: 'true' as const } : {}),
     ...(filters.code?.trim() ? { code: filters.code.trim() } : {}),

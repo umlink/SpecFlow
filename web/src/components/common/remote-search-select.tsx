@@ -6,7 +6,8 @@ import {
   type InfiniteData,
   type QueryKey,
 } from '@tanstack/react-query';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, Search } from 'lucide-react';
+import { FilterTrigger } from './filter-trigger';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -149,13 +150,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
     >
       <Combobox.Trigger
         aria-label={label}
-        render={
-          <Button
-            variant="secondary"
-            size="sm"
-            className={cn('min-w-36 max-w-80 justify-between', className)}
-          />
-        }
+        render={<FilterTrigger className={cn('min-w-36 max-w-80', className)} />}
       >
         <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-left">
           {!selected.length ? (
@@ -185,7 +180,6 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
             <span className="truncate">{selected[0] ? optionLabel(selected[0]) : placeholder}</span>
           )}
         </span>
-        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
       </Combobox.Trigger>
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} align="start" className="z-50">

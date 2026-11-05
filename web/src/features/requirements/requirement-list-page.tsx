@@ -1,3 +1,4 @@
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { requirementFilterQuery } from './api';
@@ -5,23 +6,23 @@ import { LabelFilter } from '@/features/labels';
 import { useCallback, useMemo } from 'react';
 import { TableCellEdit } from '@/components/common/table-cell-edit';
 import { useQueryClient } from '@tanstack/react-query';
-import { useProjectAccess } from '@/features/projects';
+import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { updateRequirementFields } from './api';
 import { prioritySchema } from './schemas';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { Search, TriangleAlert } from 'lucide-react';
+import { RotateCcw, Search, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DataTable } from '@/components/common/data-table';
 import { ApiError } from '@/lib/api/client';
@@ -30,7 +31,7 @@ import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { priorityLabels, requirementStatusLabels } from '@/features/projects';
 import { projectCandidatesQuery } from '@/features/projects';
-import { projectIterationsQuery } from '@/features/iterations';
+import { IterationSearchSelect, projectIterationsQuery } from '@/features/iterations';
 import { requirementListQuery } from './queries';
 import { CreateRequirementDialog } from './requirement-create-dialog';
 import type { RequirementFilters } from './api';
@@ -46,9 +47,13 @@ function parseParam(value: string | null): string {
 }
 function ListSkeleton() {
   return (
-    <div role="status" aria-label="正在加载需求" className="flex flex-col gap-2">
+    <div
+      role="status"
+      aria-label="正在加载需求"
+      className="flex min-h-64 flex-1 flex-col overflow-hidden rounded-lg border"
+    >
       {Array.from({ length: 8 }, (_, index) => (
-        <Skeleton key={index} className="h-12 w-full rounded-lg" />
+        <Skeleton key={index} className="h-11 w-full shrink-0 rounded-none" />
       ))}
       <span className="sr-only">正在加载需求</span>
     </div>
@@ -73,7 +78,8 @@ export function RequirementListPage() {
     if (priority) parsed.priority = priority;
     if (iteration === 'unplanned') parsed.unplanned = true;
     else if (iteration) parsed.iterationId = iteration;
-    if (assignee) parsed.assigneeId = assignee;
+    if (assignee === 'unassigned') parsed.unassigned = true;
+    else if (assignee) parsed.assigneeId = assignee;
     if (code) parsed.code = code;
     if (labelId) parsed.labelId = labelId;
     return parsed;
@@ -110,7 +116,12 @@ export function RequirementListPage() {
             <TableCellEdit
               label={`修改需求 ${row.code} 的优先级`}
               value={row.priority}
-              options={prioritySchema.options.map((value) => ({ value, label: value }))}
+              variant="compact"
+              triggerContent={<PriorityBadge priority={row.priority} />}
+              options={prioritySchema.options.map((value) => ({
+                value,
+                label: `${value} ${priorityLabels[value]}`,
+              }))}
               disabled={!canWrite}
               onRefresh={refresh}
               onSave={async (value) => {
@@ -128,6 +139,7 @@ export function RequirementListPage() {
           assignee: (row) => (
             <TableCellEdit
               label={`修改需求 ${row.code} 的负责人`}
+              variant="compact"
               value={row.assignee?.id ?? 'unassigned'}
               display={row.assignee?.displayName ?? '未分配'}
               options={[
@@ -185,123 +197,77 @@ export function RequirementListPage() {
       query.error.status === 429);
   const loadError = mayRetryNextPage ? null : query.error;
   return (
-    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-        <div className="mr-auto min-w-0">
-          <p className="text-sm text-muted-foreground">
-            需求可先留在未规划；进入实现中前需排入计划中或进行中的迭代。
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <ExportExcelButton
-            tenantId={tenantId}
-            projectId={projectId}
-            kind="requirements"
-            filters={requirementFilterQuery(filters)}
-            label="导出需求 Excel"
-          />
-          <CreateRequirementDialog
-            tenantId={tenantId}
-            projectId={projectId}
-            onCreated={(requirement) =>
-              void navigate(`${paths.project(tenantId, projectId)}/requirements/${requirement.id}`)
-            }
-          />
-        </div>
-      </header>
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<FilterTrigger className="w-32" aria-label="按状态筛选" />}>
+            {status ? (
+              <StatusBadge status={status} label={requirementStatusLabels[status]} />
+            ) : (
+              '全部状态'
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuRadioGroup
+              value={status || 'all'}
+              onValueChange={(value: unknown) => {
+                if (typeof value === 'string') update({ status: value === 'all' ? null : value });
+              }}
+            >
+              <DropdownMenuRadioItem value="all">全部状态</DropdownMenuRadioItem>
+              {Object.entries(requirementStatusLabels).map(([value, label]) => (
+                <DropdownMenuRadioItem key={value} value={value}>
+                  <StatusBadge status={value} label={label} />
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<FilterTrigger className="w-28" aria-label="按优先级筛选" />}
+          >
+            {priority ? <PriorityBadge priority={priority} /> : '全部优先级'}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuRadioGroup
+              value={priority || 'all'}
+              onValueChange={(value: unknown) => {
+                if (typeof value === 'string') update({ priority: value === 'all' ? null : value });
+              }}
+            >
+              <DropdownMenuRadioItem value="all">全部优先级</DropdownMenuRadioItem>
+              {Object.keys(priorityLabels).map((value) => (
+                <DropdownMenuRadioItem key={value} value={value}>
+                  <PriorityBadge priority={value} />
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <LabelFilter
           tenantId={tenantId}
           projectId={projectId}
           value={labelId}
+          variant="dropdown"
           onChange={(id) => update({ labelId: id })}
         />
-        <Select
-          value={status || 'all'}
-          onValueChange={(value) => update({ status: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-32" aria-label="按状态筛选">
-            <SelectValue>
-              {status ? (
-                <StatusBadge status={status} label={requirementStatusLabels[status]} />
-              ) : (
-                '全部状态'
-              )}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部状态</SelectItem>
-            {Object.entries(requirementStatusLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                <StatusBadge status={value} label={label} />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={priority || 'all'}
-          onValueChange={(value) => update({ priority: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-28" aria-label="按优先级筛选">
-            <SelectValue>
-              {priority ? <PriorityBadge priority={priority} compact /> : '全部优先级'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部优先级</SelectItem>
-            {Object.keys(priorityLabels).map((value) => (
-              <SelectItem key={value} value={value}>
-                <PriorityBadge priority={value} />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={iteration || 'all'}
-          onValueChange={(value) => update({ iteration: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-40" aria-label="按迭代筛选">
-            <SelectValue>
-              {iteration === 'unplanned'
-                ? '未规划'
-                : iteration
-                  ? (iterationNames.get(iteration) ?? '所选迭代')
-                  : '全部迭代'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部迭代</SelectItem>
-            <SelectItem value="unplanned">未规划</SelectItem>
-            {(iterations.data?.items ?? []).map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                {item.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={assignee || 'all'}
-          onValueChange={(value) => update({ assignee: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-36" aria-label="按负责人筛选">
-            <SelectValue>
-              {assignee
-                ? (members.data?.items.find((item) => item.userId === assignee)?.displayName ??
-                  '所选成员')
-                : '全部负责人'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部负责人</SelectItem>
-            {(members.data?.items ?? []).map((item) => (
-              <SelectItem key={item.userId} value={item.userId}>
-                {item.displayName}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <IterationSearchSelect
+          tenantId={tenantId}
+          projectId={projectId}
+          value={iteration}
+          selectedLabel={iterationNames.get(iteration)}
+          onChange={(value) => update({ iteration: value })}
+        />
+        <ProjectMemberSearchSelect
+          tenantId={tenantId}
+          projectId={projectId}
+          value={assignee}
+          selectedLabel={rows.find((row) => row.assignee?.id === assignee)?.assignee?.displayName}
+          onChange={(value) => update({ assignee: value })}
+        />
         <form
-          className="flex gap-2"
+          className="flex min-w-0 flex-wrap gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             update({ code: codeDraft.trim() || null });
@@ -312,14 +278,64 @@ export function RequirementListPage() {
             onChange={(event) => setCodeDraft(event.target.value)}
             placeholder="按编码精确查询，如 R-0001"
             aria-label="按业务编码查询"
-            className="w-56"
+            className="h-7 w-56 border-transparent bg-secondary text-xs"
           />
-          <Button type="submit" variant="outline">
+          <Button type="submit" size="sm">
             <Search data-icon="inline-start" />
             查询
           </Button>
         </form>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setCodeDraft('');
+            update({
+              status: null,
+              priority: null,
+              labelId: null,
+              iteration: null,
+              assignee: null,
+              code: null,
+            });
+          }}
+        >
+          <RotateCcw data-icon="inline-start" />
+          重置
+        </Button>
       </div>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-medium">需求列表</h2>
+          {query.data && (
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+              {query.data.pages[0]?.total ?? 0}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportExcelButton
+            tenantId={tenantId}
+            projectId={projectId}
+            kind="requirements"
+            filters={requirementFilterQuery(filters)}
+            label="Excel"
+          />
+          <CreateRequirementDialog
+            tenantId={tenantId}
+            projectId={projectId}
+            onCreated={(requirement) =>
+              void navigate(
+                withDetailReturn(
+                  `${paths.project(tenantId, projectId)}/requirements/${requirement.id}`,
+                  sourcePath,
+                ),
+              )
+            }
+          />
+        </div>
+      </header>
       {loading ? (
         <ListSkeleton />
       ) : loadError ? (
@@ -328,6 +344,8 @@ export function RequirementListPage() {
         <DataTable
           key={`${tenantId}:${projectId}`}
           label="需求列表"
+          showHeading={false}
+          bordered
           columns={columns}
           data={rows}
           getRowId={(requirement) => requirement.id}
@@ -346,9 +364,9 @@ export function RequirementListPage() {
         <ProjectEmpty
           title="还没有需求"
           description={
-            code
-              ? '没有匹配该编码的需求；请确认编码输入是否完整。'
-              : '先描述需求目标与可选验收标准，再手工建任务或用 AI 生成待确认草稿；开始实现前排入迭代。'
+            Object.keys(filters).length
+              ? '没有匹配当前筛选的需求，可重置筛选后查看全部。'
+              : '创建第一个需求，描述目标与验收标准。'
           }
         />
       )}

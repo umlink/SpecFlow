@@ -19,6 +19,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe('requirements api', () => {
+  it('serializes the unassigned filter for both lists and Excel exports', () => {
+    expect(
+      api.requirementFilterQuery({
+        unassigned: true,
+        assigneeId: '00000000-0000-4000-8000-000000000003',
+      }),
+    ).toEqual({ unassigned: 'true' });
+  });
+
   it('lists requirements with filters and validates the page shape', async () => {
     const mod = await import('@/lib/api/client');
     const GET = vi.fn(mod.apiClient.GET).mockResolvedValue({

@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
@@ -80,71 +81,85 @@ export function CreateIterationDialog({
       <DialogTrigger
         disabled={!canWrite || !canManage}
         render={
-          <Button type="button">
+          <Button type="button" size="sm" className="h-7">
             <Plus data-icon="inline-start" />
             新建迭代
           </Button>
         }
       />
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>新建迭代</DialogTitle>
+          <DialogTitle className="text-lg">新建迭代</DialogTitle>
           <DialogDescription>
             迭代初始为计划中；开始后同项目同时最多一个进行中迭代。
           </DialogDescription>
         </DialogHeader>
         <form
-          className="flex flex-col gap-5"
+          className="flex min-h-0 flex-col gap-4"
           noValidate
           onSubmit={(event) => {
             void form.handleSubmit(submit)(event);
           }}
         >
-          <FieldGroup>
-            <Field data-invalid={Boolean(errors.name)}>
-              <FieldLabel htmlFor="iteration-name">名称</FieldLabel>
-              <Input
-                id="iteration-name"
-                placeholder="如 Sprint 12"
-                aria-invalid={Boolean(errors.name)}
-                {...form.register('name')}
-              />
-              <FieldError errors={[errors.name]} />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.plannedStartDate)}>
-                <FieldLabel htmlFor="iteration-start">计划开始</FieldLabel>
-                <Input id="iteration-start" type="date" {...form.register('plannedStartDate')} />
-                <FieldError errors={[errors.plannedStartDate]} />
+          <ScrollArea className="min-h-0" contentClassName="space-y-4">
+            <FieldGroup>
+              <Field data-invalid={Boolean(errors.name)}>
+                <FieldLabel htmlFor="iteration-name">名称</FieldLabel>
+                <Input
+                  className="border-transparent bg-secondary shadow-none"
+                  id="iteration-name"
+                  placeholder="如 Sprint 12"
+                  aria-invalid={Boolean(errors.name)}
+                  {...form.register('name')}
+                />
+                <FieldError errors={[errors.name]} />
               </Field>
-              <Field data-invalid={Boolean(errors.plannedEndDate)}>
-                <FieldLabel htmlFor="iteration-end">计划结束</FieldLabel>
-                <Input id="iteration-end" type="date" {...form.register('plannedEndDate')} />
-                <FieldError errors={[errors.plannedEndDate]} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field data-invalid={Boolean(errors.plannedStartDate)}>
+                  <FieldLabel htmlFor="iteration-start">计划开始</FieldLabel>
+                  <Input
+                    id="iteration-start"
+                    type="date"
+                    className="border-transparent bg-secondary shadow-none"
+                    {...form.register('plannedStartDate')}
+                  />
+                  <FieldError errors={[errors.plannedStartDate]} />
+                </Field>
+                <Field data-invalid={Boolean(errors.plannedEndDate)}>
+                  <FieldLabel htmlFor="iteration-end">计划结束</FieldLabel>
+                  <Input
+                    id="iteration-end"
+                    type="date"
+                    className="border-transparent bg-secondary shadow-none"
+                    {...form.register('plannedEndDate')}
+                  />
+                  <FieldError errors={[errors.plannedEndDate]} />
+                </Field>
+              </div>
+              <Field data-invalid={Boolean(errors.goalMd)}>
+                <FieldLabel htmlFor="iteration-goal">目标（Markdown，可选）</FieldLabel>
+                <Textarea
+                  className="border-transparent bg-secondary shadow-none"
+                  id="iteration-goal"
+                  rows={4}
+                  placeholder="本迭代要达成的目标；支持 Markdown"
+                  aria-invalid={Boolean(errors.goalMd)}
+                  {...form.register('goalMd')}
+                />
+                <FieldError errors={[errors.goalMd]} />
               </Field>
-            </div>
-            <Field data-invalid={Boolean(errors.goalMd)}>
-              <FieldLabel htmlFor="iteration-goal">目标（Markdown，可选）</FieldLabel>
-              <Textarea
-                id="iteration-goal"
-                rows={4}
-                placeholder="本迭代要达成的目标；支持 Markdown"
-                aria-invalid={Boolean(errors.goalMd)}
-                {...form.register('goalMd')}
-              />
-              <FieldError errors={[errors.goalMd]} />
-            </Field>
-          </FieldGroup>
-          {errors.root?.message && (
-            <Alert variant="destructive">
-              <AlertTitle>创建迭代未完成</AlertTitle>
-              <AlertDescription>{errors.root.message}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter>
+            </FieldGroup>
+            {errors.root?.message && (
+              <Alert variant="destructive">
+                <AlertTitle>创建迭代未完成</AlertTitle>
+                <AlertDescription>{errors.root.message}</AlertDescription>
+              </Alert>
+            )}
+          </ScrollArea>
+          <DialogFooter className="shrink-0 border-t pt-4">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={mutation.isPending}
               onClick={() => changeOpen(false)}
             >

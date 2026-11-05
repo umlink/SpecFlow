@@ -30,6 +30,7 @@ const idempotencyHeaders = (key: string) => ({
 const requirementPath = '/api/tenants/{tenantId}/projects/{projectId}/requirements' as const;
 type ListQuery = NonNullable<NonNullable<operations['listRequirements']['parameters']>['query']>;
 export type RequirementFilters = {
+  q?: string;
   labelId?: string;
   status?: RequirementStatus;
   priority?: RequirementDetail['priority'];
@@ -42,6 +43,7 @@ export function requirementFilterQuery(
   filters: RequirementFilters,
 ): Omit<ListQuery, 'cursor' | 'limit'> {
   return {
+    ...(filters.q?.trim() ? { q: filters.q.trim() } : {}),
     ...(filters.labelId ? { labelId: filters.labelId } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),

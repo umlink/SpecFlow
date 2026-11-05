@@ -33,6 +33,7 @@ export const requirementPatch = z.strictObject({
 export const requirementQuery = z
   .strictObject({
     ...pageQuery,
+    q: z.string().trim().max(100).optional(),
     labelId: z.uuidv7().optional(),
     code: businessCodeSchema.optional(),
     status: requirementStatus.optional(),

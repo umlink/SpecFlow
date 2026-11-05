@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatusBadge } from '@/components/business/status-badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { StatusIcon } from '@/components/business/status-badge';
 import { taskStatusLabels } from '@/features/projects';
 import { ApiError } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
@@ -99,21 +100,26 @@ export function BoardColumn({
         isOver && 'ring-2 ring-ring',
       )}
     >
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3">
-        <h2>
-          <StatusBadge status={status} />
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 px-3">
+        <h2 className="flex items-center gap-1.5 text-sm font-bold">
+          <StatusIcon status={status} className="size-3.5" />
+          {taskStatusLabels[status]}
         </h2>
         <Badge variant="secondary" aria-label={`${taskStatusLabels[status]}总数`}>
           {query.isPending ? '…' : total}
         </Badge>
       </div>
-      <div
-        ref={viewport}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
-        data-board-scroll={status}
-        onScroll={() => {
-          const el = viewport.current;
-          if (!windowed && el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) loadMore();
+      <ScrollArea
+        className="flex-1"
+        viewportClassName="p-3"
+        viewportProps={{
+          ref: viewport,
+          'data-board-scroll': status,
+          onScroll: () => {
+            const el = viewport.current;
+            if (!windowed && el && el.scrollHeight - el.scrollTop - el.clientHeight < 160)
+              loadMore();
+          },
         }}
       >
         {query.isPending ? (
@@ -238,7 +244,7 @@ export function BoardColumn({
             </p>
           </>
         )}
-      </div>
+      </ScrollArea>
     </section>
   );
 }

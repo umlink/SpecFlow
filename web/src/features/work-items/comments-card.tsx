@@ -173,7 +173,7 @@ export function DocumentCommentsCard({
         ) : comments.length ? (
           <ul className="flex list-none flex-col divide-y divide-border p-0">
             {comments.map((comment) => (
-              <li key={comment.id} className="flex flex-col gap-2 py-3">
+              <li key={comment.id} className="group/comment flex flex-col gap-2 py-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium">{comment.author.displayName}</span>
                   <time dateTime={comment.createdAt} className="text-xs text-muted-foreground">
@@ -185,10 +185,10 @@ export function DocumentCommentsCard({
                     }).format(new Date(comment.createdAt))}
                   </time>
                   {(comment.author.id === session.user?.id || canModerate) && (
-                    <span className="ml-auto">
+                    <span className="pointer-events-none ml-auto opacity-0 transition-opacity group-hover/comment:pointer-events-auto group-hover/comment:opacity-100 group-focus-within/comment:pointer-events-auto group-focus-within/comment:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="destructive"
                         size="sm"
                         aria-label={`删除 ${comment.author.displayName} 的评论`}
                         disabled={readOnly || remove.isPending}

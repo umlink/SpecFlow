@@ -91,7 +91,7 @@ for (const width of [1440, 1280, 1024]) {
     for (const [path, name, filename] of [
       [
         `tasks?view=board&status=todo&priority=P1&assignee=unassigned&iteration=unplanned&code=FLOW-T-1&labelId=${labelId}`,
-        '导出任务 Excel',
+        'Excel',
         'tasks.xlsx',
       ],
       [

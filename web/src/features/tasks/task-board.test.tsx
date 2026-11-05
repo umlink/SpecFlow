@@ -108,7 +108,7 @@ it('requires a blocked reason and writes the original version exactly once', asy
   expect(api.transitionTask).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('阻塞原因'), { target: { value: ' 等待接口 ' } });
   fireEvent.click(screen.getByRole('button', { name: '确认阻塞' }));
-  await screen.findByText(/已更新为阻塞/);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   const call = vi.mocked(api.transitionTask).mock.calls[0];
   expect(call?.slice(0, 5)).toEqual([tenantA, projectA, taskA, 'blocked', 0]);
   expect(call?.[5].blockedReason).toBe('等待接口');
@@ -135,7 +135,7 @@ it('preserves blocked input on conflicts and only uses a new version after expli
   fireEvent.click(screen.getByRole('button', { name: '加载最新任务' }));
   await screen.findByText(/已加载最新任务/);
   fireEvent.click(screen.getByRole('button', { name: '确认阻塞' }));
-  await screen.findByText(/已更新为阻塞/);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(vi.mocked(api.transitionTask).mock.calls.map((c) => c[4])).toEqual([0, 2]);
   expect(vi.mocked(api.transitionTask).mock.calls[1]?.[5].blockedReason).toBe('保留我的原因');
 });
@@ -150,7 +150,7 @@ it('asks before cancellation and removes the task only after a successful commit
   await screen.findByText(/取消后保留工时和历史/);
   expect(api.cancelTask).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '确认取消' }));
-  await screen.findByText(/已更新为已取消/);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(screen.queryByRole('button', { name: '打开任务 初始任务' })).not.toBeInTheDocument();
 });
 it('keeps terminal cards non-draggable and offers only explicit reopening', async () => {
@@ -167,7 +167,7 @@ it('keeps terminal cards non-draggable and offers only explicit reopening', asyn
   await screen.findByText(/重开后迭代：未排入迭代/);
   expect(api.reopenTask).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '确认重开' }));
-  await screen.findByText(/已更新为待办/);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 it('never repeats an uncertain write and unlocks only after explicit state lookup', async () => {
   vi.mocked(api.transitionTask).mockRejectedValue(new TypeError('connection lost'));
@@ -179,13 +179,13 @@ it('never repeats an uncertain write and unlocks only after explicit state looku
   expect(screen.getByRole('button', { name: '确认更新' })).toBeDisabled();
   expect(api.transitionTask).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: '回查任务状态' }));
-  await screen.findByText(/已回查/);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(api.transitionTask).toHaveBeenCalledTimes(1);
 });
 it('keeps archived content visible but disables all state changes', async () => {
   archived = true;
   harness();
-  await screen.findByText('项目已归档，看板只读。');
+  await screen.findByRole('button', { name: '打开任务 初始任务' });
   await screen.findByRole('button', { name: '打开任务 初始任务' });
   expect(screen.getByRole('button', { name: '拖动任务 初始任务' })).toBeDisabled();
   expect(screen.getByRole('button', { name: '任务操作 初始任务' })).toBeDisabled();

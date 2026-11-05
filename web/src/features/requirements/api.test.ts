@@ -33,7 +33,7 @@ describe('requirements api', () => {
     const page = await api.listRequirements(
       tenantA,
       projectA,
-      { status: 'confirmed', priority: 'P1', unplanned: false },
+      { q: '  登录  ', status: 'confirmed', priority: 'P1', unplanned: false },
       'cursor-1',
       30,
       new AbortController().signal,
@@ -44,7 +44,7 @@ describe('requirements api', () => {
       '/api/tenants/{tenantId}/projects/{projectId}/requirements',
       expect.objectContaining({
         params: expect.objectContaining({
-          query: { limit: 30, cursor: 'cursor-1', status: 'confirmed', priority: 'P1' },
+          query: { q: '登录', limit: 30, cursor: 'cursor-1', status: 'confirmed', priority: 'P1' },
         }),
       }),
     );

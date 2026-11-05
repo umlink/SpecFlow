@@ -43,6 +43,7 @@ export function TaskBoardActionDialog({
   onRefresh,
   returnLabel = '返回看板',
   submitDisabled = false,
+  allowDeferUnknown = true,
 }: {
   request: BoardRequest;
   tenantId: string;
@@ -57,6 +58,7 @@ export function TaskBoardActionDialog({
   onRefresh: () => Promise<void>;
   returnLabel?: string;
   submitDisabled?: boolean;
+  allowDeferUnknown?: boolean;
 }) {
   const [reading, setReading] = useState(false);
   const form = useForm({ resolver: zodResolver(reasonSchema), defaultValues: { reason: '' } });
@@ -84,7 +86,7 @@ export function TaskBoardActionDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !pending && !reading) onClose();
+        if (!open && !pending && !reading && (allowDeferUnknown || !unknown)) onClose();
       }}
     >
       <DialogContent>
@@ -142,7 +144,7 @@ export function TaskBoardActionDialog({
               </Field>
             </FieldGroup>
           )}
-          {error && (
+          {error && (!unknown || allowDeferUnknown) && (
             <Button
               type="button"
               variant="outline"
@@ -158,8 +160,19 @@ export function TaskBoardActionDialog({
             </Button>
           )}
           <DialogFooter className="mt-4">
-            <Button type="button" variant="outline" disabled={pending || reading} onClick={onClose}>
-              {unknown ? '稍后回查' : returnLabel}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending || reading}
+              onClick={() => {
+                if (unknown && !allowDeferUnknown) {
+                  setReading(true);
+                  void onRefresh().finally(() => setReading(false));
+                } else onClose();
+              }}
+            >
+              {reading && <Spinner />}
+              {unknown ? (allowDeferUnknown ? '稍后回查' : '回查任务状态') : returnLabel}
             </Button>
             <Button
               type="submit"

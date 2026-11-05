@@ -4,7 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { Maximize, Minimize, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  TaskDetailSkeleton,
+  TaskDetailPropertiesSkeleton,
+  TaskDetailFooterSkeleton,
+} from './task-detail-skeleton';
 import {
   Dialog,
   DialogClose,
@@ -91,52 +96,70 @@ function TaskDetailDialog({
           >
             <DialogHeader className="flex flex-col gap-3 border-b p-4">
               <div className="flex flex-row items-start justify-between gap-3">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   {/* 可访问名保持「任务详情」稳定；可见文本由正文经插槽渲染（任务名称与点击编辑）。 */}
-                  <DialogTitle className="text-base font-semibold" aria-label="任务详情">
+                  <DialogTitle
+                    className="h-8 text-[18px] leading-8 font-semibold"
+                    aria-label="任务详情"
+                  >
                     <span
                       ref={setTitleContainer}
-                      className="empty:hidden"
+                      className="block min-w-0 empty:hidden"
                       data-slot="task-detail-title"
                     />
-                    {!taskMeta && '任务详情'}
+                    {!taskMeta && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-6 w-64 max-w-full animate-pulse rounded-md bg-muted align-middle"
+                      />
+                    )}
                   </DialogTitle>
                   <DialogDescription className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    {[
-                      projectName && <span>{projectName}</span>,
-                      taskMeta?.requirementTitle && <span>{taskMeta.requirementTitle}</span>,
-                      taskMeta?.iterationName && <span>{taskMeta.iterationName}</span>,
-                      taskMeta && (
-                        <Link
-                          to={returnPath ?? paths.tasks(tenantId, projectId)}
-                          className="font-mono hover:text-foreground"
-                        >
-                          {taskMeta.code}
-                        </Link>
-                      ),
-                    ]
-                      .filter(Boolean)
-                      .map((part, index) => (
-                        <span key={index} className="inline-flex items-center gap-1.5">
-                          {index > 0 && <span aria-hidden="true">·</span>}
-                          {part}
-                        </span>
-                      ))}
+                    {!taskMeta && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-5 w-80 max-w-full animate-pulse rounded-md bg-muted"
+                      />
+                    )}
+                    {taskMeta && (
+                      <>
+                        {[
+                          projectName && <span>{projectName}</span>,
+                          taskMeta?.requirementTitle && <span>{taskMeta.requirementTitle}</span>,
+                          taskMeta?.iterationName && <span>{taskMeta.iterationName}</span>,
+                          taskMeta && (
+                            <Link
+                              to={returnPath ?? paths.tasks(tenantId, projectId)}
+                              className="font-mono hover:text-foreground"
+                            >
+                              {taskMeta.code}
+                            </Link>
+                          ),
+                        ]
+                          .filter(Boolean)
+                          .map((part, index) => (
+                            <span key={index} className="inline-flex items-center gap-1.5">
+                              {index > 0 && <span aria-hidden="true">·</span>}
+                              {part}
+                            </span>
+                          ))}
+                      </>
+                    )}
                   </DialogDescription>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    size="icon"
                     aria-label={full ? '退出全屏' : '全屏查看'}
                     title={full ? '退出全屏' : '全屏查看'}
                     onClick={() => setFull(!full)}
                   >
-                    {full ? <Minimize /> : <Maximize />}
+                    {full ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
                   </Button>
-                  <DialogClose render={<Button type="button" variant="ghost" size="icon-sm" />}>
-                    <XIcon />
+                  <DialogClose render={<Button type="button" variant="ghost" size="icon" />}>
+                    <XIcon className="size-5" />
                     <span className="sr-only">关闭</span>
                   </DialogClose>
                 </div>
@@ -145,17 +168,19 @@ function TaskDetailDialog({
                 ref={setControlsContainer}
                 data-slot="task-detail-header-controls"
                 className="empty:hidden"
-              />
+              >
+                {!taskMeta && <TaskDetailPropertiesSkeleton />}
+              </div>
             </DialogHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <ScrollArea className="flex-1" viewportClassName="p-4">
               {!valid ? (
                 <p role="alert">任务地址无效，请从原页面重新打开。</p>
               ) : project.isError ? (
                 <ProjectError error={project.error} onRetry={() => void project.refetch()} />
               ) : !project.isFetchedAfterMount ? (
-                <Skeleton className="h-64 w-full" />
+                <TaskDetailSkeleton />
               ) : (
-                <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                <Suspense fallback={<TaskDetailSkeleton />}>
                   <TaskDetailContent
                     tenantId={tenantId}
                     projectId={projectId}
@@ -166,12 +191,14 @@ function TaskDetailDialog({
                   />
                 </Suspense>
               )}
-            </div>
+            </ScrollArea>
             <div
               ref={setFooterContainer}
               data-slot="task-detail-footer"
               className="empty:hidden shrink-0 border-t bg-popover"
-            />
+            >
+              {!taskMeta && <TaskDetailFooterSkeleton />}
+            </div>
           </TaskDetailHeaderSlotsProvider>
         </DialogContent>
       </Dialog>

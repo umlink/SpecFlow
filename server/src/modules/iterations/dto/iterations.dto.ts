@@ -33,6 +33,7 @@ export const iterationPatchSchema = z.strictObject({
   attachments: attachments.optional(),
 });
 export const iterationListQuery = z.strictObject({
+  q: z.string().trim().max(100).optional(),
   code: businessCodeSchema.optional(),
   status: iterationStatus.optional(),
   offset: z.coerce.number().int().nonnegative().default(0),

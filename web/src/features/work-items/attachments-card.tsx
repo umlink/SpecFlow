@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Download, Eye, Paperclip, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -28,6 +29,26 @@ function formatSize(bytes: number): string {
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${bytes} B`;
 }
+function AttachmentAction({
+  label,
+  iconOnly,
+  children,
+  ...props
+}: ComponentProps<typeof Button> & { label: string; iconOnly: boolean }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button type="button" variant="ghost" size={iconOnly ? 'icon-sm' : 'sm'} {...props} />
+        }
+      >
+        {children}
+        {!iconOnly && label}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
 /**
  * Attachments live on requirement/task documents; mounting is delegated to the
  * owning feature through `onAttach`, which submits the full mount set with the
@@ -44,6 +65,8 @@ export function DocumentAttachmentsCard({
   disabled,
   onAttach,
   hideHints = false,
+  iconActions = false,
+  variant = 'card',
 }: {
   tenantId: string;
   projectId: string;
@@ -56,6 +79,8 @@ export function DocumentAttachmentsCard({
   onAttach: (mountIds: string[]) => Promise<unknown>;
   /** Tabs already label the panel; drop the secondary guidance text. */
   hideHints?: boolean;
+  iconActions?: boolean;
+  variant?: 'card' | 'section';
 }) {
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -190,11 +215,19 @@ export function DocumentAttachmentsCard({
   }
   const items = query.data?.items ?? [];
   return (
-    <Card>
-      <CardHeader>
+    <Card
+      className={
+        variant === 'section'
+          ? 'gap-3 rounded-none border-b bg-transparent py-0 pb-4 ring-0'
+          : undefined
+      }
+    >
+      <CardHeader className={variant === 'section' ? 'px-0' : undefined}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <CardTitle>附件</CardTitle>
+            <CardTitle className={variant === 'section' ? 'text-sm font-bold' : undefined}>
+              附件
+            </CardTitle>
             {!hideHints && (
               <CardDescription>
                 单个文件不超过 20MB；上传后立即挂载到本{entityLabel}
@@ -225,7 +258,9 @@ export function DocumentAttachmentsCard({
           />
         </div>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent
+        className={variant === 'section' ? 'flex flex-col gap-3 px-0' : 'flex flex-col gap-3'}
+      >
         {error && !removeTarget && (
           <Alert variant="destructive">
             <AlertTitle>操作未完成</AlertTitle>
@@ -258,7 +293,7 @@ export function DocumentAttachmentsCard({
                   {formatSize(item.sizeBytes)}
                 </span>
                 <span className="flex shrink-0 gap-1">
-                  {item.mimeType.startsWith('image/') && (
+                  {!iconActions && item.mimeType.startsWith('image/') && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -271,34 +306,29 @@ export function DocumentAttachmentsCard({
                     </Button>
                   )}
                   {(item.mimeType.startsWith('image/') || item.mimeType === 'application/pdf') && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
+                    <AttachmentAction
+                      label="预览"
+                      iconOnly={iconActions}
                       aria-label={`预览 ${item.originalName}`}
                       disabled={previewBusy}
                       onClick={() => void onPreview(item)}
                     >
                       <Eye />
-                      预览
-                    </Button>
+                    </AttachmentAction>
                   )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
+                  <AttachmentAction
+                    label="下载"
+                    iconOnly={iconActions}
                     aria-label={`下载 ${item.originalName}`}
                     disabled={download.isPending}
                     onClick={() => void onDownload({ id: item.id, name: item.originalName })}
                   >
                     <Download />
-                    下载
-                  </Button>
+                  </AttachmentAction>
                   {item.referenceType === 'mount' ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
+                    <AttachmentAction
+                      label={iconActions ? '移除' : '移除挂载'}
+                      iconOnly={iconActions}
                       className="text-destructive hover:text-destructive"
                       aria-label={`移除 ${item.originalName} 的挂载`}
                       disabled={disabled || busy}
@@ -308,8 +338,7 @@ export function DocumentAttachmentsCard({
                       }}
                     >
                       <Trash2 />
-                      移除挂载
-                    </Button>
+                    </AttachmentAction>
                   ) : (
                     <span className="text-xs text-muted-foreground">编辑正文可移除内嵌引用</span>
                   )}

@@ -155,6 +155,9 @@ export class IterationsService {
         projectId,
         ...(query.code ? { code: query.code } : {}),
         ...(query.status ? { status: query.status } : {}),
+        ...(query.q
+          ? { OR: [{ name: { contains: query.q } }, { code: { contains: query.q } }] }
+          : {}),
       };
       const [rows, total] = await Promise.all([
         tx.iterations.findMany({

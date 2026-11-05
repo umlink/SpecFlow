@@ -10176,6 +10176,15 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
             "name": "code",
             "required": false,
             "in": "query",
@@ -16641,6 +16650,15 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
             "name": "labelId",
             "required": false,
             "in": "query",
@@ -22312,6 +22330,13 @@
                                   },
                                   "displayName": {
                                     "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 500
                                   }
                                 },
                                 "required": [
@@ -22853,6 +22878,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -23270,6 +23302,13 @@
                                   },
                                   "displayName": {
                                     "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 500
                                   }
                                 },
                                 "required": [
@@ -23708,6 +23747,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -24225,6 +24271,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -26892,6 +26945,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -27342,6 +27402,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -27792,6 +27859,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -38145,6 +38219,13 @@
                                   },
                                   "displayName": {
                                     "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 500
                                   }
                                 },
                                 "required": [
@@ -52720,6 +52801,15 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
             "name": "labelId",
             "required": false,
             "in": "query",
@@ -58688,6 +58778,10 @@
                     "type": "string",
                     "maxLength": 2048
                   },
+                  "q": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
                   "labelId": {
                     "type": "string",
                     "format": "uuid",
@@ -59644,6 +59738,13 @@
                                       },
                                       "displayName": {
                                         "type": "string"
+                                      },
+                                      "avatarUrl": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "maxLength": 500
                                       }
                                     },
                                     "required": [
@@ -60227,6 +60328,13 @@
                                 },
                                 "displayName": {
                                   "type": "string"
+                                },
+                                "avatarUrl": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 500
                                 }
                               },
                               "required": [
@@ -60834,6 +60942,13 @@
                                           },
                                           "displayName": {
                                             "type": "string"
+                                          },
+                                          "avatarUrl": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "maxLength": 500
                                           }
                                         },
                                         "required": [
@@ -65275,6 +65390,13 @@
                                   },
                                   "displayName": {
                                     "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 500
                                   }
                                 },
                                 "required": [
@@ -65759,6 +65881,13 @@
                                 },
                                 "displayName": {
                                   "type": "string"
+                                },
+                                "avatarUrl": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 500
                                 }
                               },
                               "required": [
@@ -66314,6 +66443,13 @@
                                 },
                                 "displayName": {
                                   "type": "string"
+                                },
+                                "avatarUrl": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 500
                                 }
                               },
                               "required": [

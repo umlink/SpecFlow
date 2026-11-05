@@ -1,5 +1,6 @@
 import { useDraggable } from '@dnd-kit/core';
-import { GripVertical, MoreHorizontal, CalendarDays, GitBranch } from 'lucide-react';
+import { GripVertical, MoreHorizontal, CalendarDays, GitBranch, UserRound } from 'lucide-react';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardContent, CardFooter, CardTitle } from '@/components/ui/card';
 import {
@@ -130,8 +131,18 @@ export function TaskBoardCard({
         <CardContent className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <PriorityBadge priority={task.priority} compact />
-            <span className="truncate text-xs text-muted-foreground">
-              {task.assignee?.displayName ?? '未分配'}
+            <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <Avatar className="size-5 shrink-0" aria-hidden="true">
+                <AvatarImage
+                  src={task.assignee?.avatarUrl ?? undefined}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                />
+                <AvatarFallback>
+                  <UserRound className="size-3" />
+                </AvatarFallback>
+              </Avatar>
+              <span className="truncate">{task.assignee?.displayName ?? '未分配'}</span>
             </span>
           </div>
           {task.labels?.length ? <LabelBadges labels={task.labels.slice(0, 3)} /> : null}
@@ -142,7 +153,7 @@ export function TaskBoardCard({
             </span>
           )}
         </CardContent>
-        <CardFooter className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <CardFooter className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5 text-xs text-muted-foreground">
           <span className="max-w-36 truncate" title={iterationName}>
             {iterationName}
           </span>

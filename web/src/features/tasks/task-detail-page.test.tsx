@@ -168,7 +168,7 @@ describe('task detail page', () => {
       fireEvent.click(screen.getByRole('button', { name: '实现登录表单校验' }));
       fireEvent.change(screen.getByLabelText('任务标题'), { target: { value: '未保存草稿' } });
       fireEvent.click(screen.getByRole('button', { name: '复制给 AI' }));
-      await screen.findByText('已复制，可粘贴到编码助手');
+      await screen.findByRole('button', { name: '已复制' });
       const text = writeText.mock.calls[0]?.[0];
       expect(text).toContain(`"tenantId": "${tenantA}"`);
       expect(text).toContain(`"projectId": "${projectA}"`);

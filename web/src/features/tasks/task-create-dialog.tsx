@@ -1,4 +1,4 @@
-import { useProjectAccess } from '@/features/projects';
+import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useEffect, useRef, useState } from 'react';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
@@ -6,39 +6,36 @@ import { PriorityBadge } from '@/components/business/priority-badge';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Plus } from 'lucide-react';
+import { ChevronDown, Maximize, Minimize, Plus, XIcon } from 'lucide-react';
+import { StatusBadge } from '@/components/business/status-badge';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
 import { uploadAttachment } from '@/features/work-items/api';
-import {
-  priorityLabels,
-  projectCandidatesQuery,
-  requirementStatusLabels,
-} from '@/features/projects';
-import { projectIterationsQuery } from '@/features/iterations';
-import { requirementOptionsQuery } from '@/features/requirements';
+import { priorityLabels } from '@/features/projects';
+import { IterationSearchSelect } from '@/features/iterations';
+import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requirements';
 import type { RequirementDetail } from '@/features/requirements';
 import { createTask } from './api';
 import { invalidateTaskScope } from './queries';
@@ -64,6 +61,7 @@ export function CreateTaskDialog({
 }) {
   const { canWrite } = useProjectAccess(tenantId, projectId);
   const [open, setOpen] = useState(autoOpen);
+  const [full, setFull] = useState(false);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -93,9 +91,10 @@ export function CreateTaskDialog({
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const requirementId = useWatch({ control: form.control, name: 'requirementId' });
   const iterationId = useWatch({ control: form.control, name: 'iterationId' });
-  const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', open));
-  const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
-  const requirements = useQuery(requirementOptionsQuery(tenantId, projectId, open));
+  const requirementQuery = useQuery({
+    ...requirementDetailQuery(tenantId, projectId, requirementId || ''),
+    enabled: open && Boolean(requirementId) && !requirement,
+  });
   const mutation = useMutation({
     mutationFn: (values: TaskFormValues) => {
       const key = (idempotency.current ??= crypto.randomUUID());
@@ -106,6 +105,7 @@ export function CreateTaskDialog({
     if (!next && mutation.isPending) return;
     setOpen(next);
     if (!next) {
+      setFull(false);
       form.reset();
       setConfirmCompleted(false);
       idempotency.current = null;
@@ -113,7 +113,14 @@ export function CreateTaskDialog({
     }
   }
   async function submit(values: TaskFormValues): Promise<void> {
-    if (mutation.isPending || !canWrite) return;
+    if (
+      mutation.isPending ||
+      !canWrite ||
+      requirementUnavailable ||
+      linkedRequirement?.status === 'cancelled' ||
+      (linkedRequirement?.status === 'done' && !confirmCompleted)
+    )
+      return;
     form.clearErrors('root');
     try {
       const task = await mutation.mutateAsync(values);
@@ -121,6 +128,7 @@ export function CreateTaskDialog({
       await invalidateTaskScope(queryClient, tenantId, projectId, task.id);
       if (!live.current) return;
       setOpen(false);
+      setFull(false);
       onCreated(task);
     } catch (error) {
       if (!live.current) return;
@@ -131,224 +139,261 @@ export function CreateTaskDialog({
       });
     }
   }
-  const linkedRequirement =
-    requirement ?? requirements.data?.items.find((item) => item.id === requirementId);
-  const requirementItems = requirement
-    ? [requirement]
-    : (requirements.data?.items ?? []).filter((item) => item.status !== 'cancelled');
+  const linkedRequirement = requirement ?? requirementQuery.data;
+  const requirementUnavailable =
+    Boolean(requirementId) && (!linkedRequirement || (!requirement && requirementQuery.isError));
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger
-        disabled={!canWrite}
-        render={
-          <Button type="button">
-            <Plus data-icon="inline-start" />
-            {parent ? '新建子任务' : '新建任务'}
-          </Button>
+    <Dialog
+      open={open}
+      onOpenChange={(next, details) => {
+        if (!next && full && details.reason === 'escape-key') {
+          setFull(false);
+          return;
         }
-      />
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{parent ? '新建子任务' : '新建任务'}</DialogTitle>
-          <DialogDescription>
-            任务初始为待办；关联需求时迭代自动取需求当前迭代，也可不关联需求单独排入迭代。
-          </DialogDescription>
-        </DialogHeader>
+        changeOpen(next);
+      }}
+    >
+      <DialogTrigger disabled={!canWrite} render={<Button type="button" size="sm" />}>
+        <Plus data-icon="inline-start" />
+        {parent ? '新建子任务' : '新建任务'}
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={false}
+        className={cn(
+          'flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(960px,90vw)]',
+          full ? 'h-[calc(100dvh-2rem)] sm:max-w-[calc(100vw-2rem)]' : 'h-[85vh]',
+        )}
+      >
         <form
-          className="flex flex-col gap-5"
+          className="flex min-h-0 flex-1 flex-col"
           noValidate
           onSubmit={(event) => {
             void form.handleSubmit(submit)(event);
           }}
         >
-          <FieldGroup>
-            <Field data-invalid={Boolean(errors.title)}>
-              <FieldLabel htmlFor="task-title">标题</FieldLabel>
-              <Textarea
-                id="task-title"
-                rows={2}
-                placeholder="一句话描述要完成什么"
-                aria-invalid={Boolean(errors.title)}
-                {...form.register('title')}
+          <DialogHeader className="shrink-0 gap-3 border-b p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="sr-only">{parent ? '新建子任务' : '新建任务'}</DialogTitle>
+                <Field data-invalid={Boolean(errors.title)} className="gap-1">
+                  <FieldLabel htmlFor="task-title" className="sr-only">
+                    标题
+                  </FieldLabel>
+                  <Input
+                    id="task-title"
+                    placeholder="输入任务名称"
+                    aria-invalid={Boolean(errors.title)}
+                    maxLength={200}
+                    className="h-8 rounded-md border-transparent bg-transparent px-0 text-[18px] font-semibold shadow-none hover:bg-secondary focus-visible:bg-secondary md:text-[18px]"
+                    {...form.register('title')}
+                  />
+                  <FieldError errors={[errors.title]} />
+                </Field>
+                <DialogDescription className={parent ? 'mt-1 truncate text-xs' : 'sr-only'}>
+                  {parent ? `${parent.code} · ${parent.title}` : '填写任务名称与属性后创建任务'}
+                </DialogDescription>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={full ? '退出全屏' : '全屏查看'}
+                        onClick={() => setFull((value) => !value)}
+                      />
+                    }
+                  >
+                    {full ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
+                  </TooltipTrigger>
+                  <TooltipContent>{full ? '退出全屏' : '全屏查看'}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="关闭"
+                        disabled={mutation.isPending}
+                        onClick={() => changeOpen(false)}
+                      />
+                    }
+                  >
+                    <XIcon className="size-5" />
+                  </TooltipTrigger>
+                  <TooltipContent>关闭</TooltipContent>
+                </Tooltip>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+              <ProjectMemberSearchSelect
+                tenantId={tenantId}
+                projectId={projectId}
+                mode="assign"
+                value={assigneeId ?? ''}
+                disabled={mutation.isPending}
+                onChange={(value) => form.setValue('assigneeId', value ?? '')}
               />
-              <FieldError errors={[errors.title]} />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="task-priority">优先级</FieldLabel>
-                <Select
-                  value={priority}
-                  onValueChange={(value) => {
-                    if (value) form.setValue('priority', value);
-                  }}
+              <span
+                className="inline-flex h-7 items-center rounded-lg bg-secondary px-2.5"
+                aria-label="初始状态：待办"
+              >
+                <StatusBadge status="todo" className="bg-transparent!" />
+              </span>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button type="button" variant="secondary" size="sm" aria-label="优先级" />
+                  }
                 >
-                  <SelectTrigger id="task-priority" className="w-full">
-                    <SelectValue>
-                      <PriorityBadge priority={priority} />
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
+                  <PriorityBadge priority={priority} />
+                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuRadioGroup
+                    value={priority}
+                    onValueChange={(value: unknown) => {
+                      const parsed = taskFormSchema.shape.priority.safeParse(value);
+                      if (parsed.success) form.setValue('priority', parsed.data);
+                    }}
+                  >
                     {Object.keys(priorityLabels).map((value) => (
-                      <SelectItem key={value} value={value}>
+                      <DropdownMenuRadioItem key={value} value={value}>
                         <PriorityBadge priority={value} />
-                      </SelectItem>
+                      </DropdownMenuRadioItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="task-assignee">负责人</FieldLabel>
-                <Select
-                  value={assigneeId || 'none'}
-                  onValueChange={(value) =>
-                    form.setValue('assigneeId', value === 'none' ? '' : (value ?? ''))
-                  }
-                >
-                  <SelectTrigger id="task-assignee" className="w-full">
-                    <SelectValue>
-                      {assigneeId
-                        ? (members.data?.items.find((item) => item.userId === assigneeId)
-                            ?.displayName ?? '已选成员')
-                        : '未分配'}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">未分配</SelectItem>
-                    {members.data?.items.map((item) => (
-                      <SelectItem key={item.userId} value={item.userId}>
-                        {item.displayName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="task-requirement">关联需求</FieldLabel>
-                <Select
-                  value={requirementId || 'none'}
-                  disabled={Boolean(requirement)}
-                  onValueChange={(value) => {
-                    setConfirmCompleted(false);
-                    form.setValue('requirementId', value === 'none' ? '' : (value ?? ''));
-                  }}
-                >
-                  <SelectTrigger id="task-requirement" className="w-full">
-                    <SelectValue>
-                      {linkedRequirement
-                        ? linkedRequirement.title
-                        : requirementId
-                          ? '已选需求'
-                          : '不关联需求'}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">不关联需求</SelectItem>
-                    {requirementItems.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        <span className="font-mono text-xs">{item.code}</span>
-                        <span className="ml-2">{item.title}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="task-iteration">所属迭代</FieldLabel>
-                <Select
-                  value={iterationId || 'none'}
-                  disabled={Boolean(requirementId)}
-                  onValueChange={(value) =>
-                    form.setValue('iterationId', value === 'none' ? '' : (value ?? ''))
-                  }
-                >
-                  <SelectTrigger id="task-iteration" className="w-full">
-                    <SelectValue>
-                      {requirementId
-                        ? '跟随需求当前迭代'
-                        : iterationId
-                          ? (iterations.data?.items.find((item) => item.id === iterationId)?.name ??
-                            '已选迭代')
-                          : '未排入迭代'}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">未排入迭代</SelectItem>
-                    {(iterations.data?.items ?? [])
-                      .filter((item) => item.status !== 'completed')
-                      .map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  {requirementId
-                    ? `关联「${requirementStatusLabels[linkedRequirement?.status ?? ''] ?? '需求'}」状态的需求时，任务迭代取需求当前迭代。`
-                    : '仅计划中/进行中的迭代可接收任务。'}
-                </p>
-              </Field>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.estimateHours)}>
-                <FieldLabel htmlFor="task-estimate">估算工时（小时）</FieldLabel>
-                <Input
-                  id="task-estimate"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="如 4 或 1.5，可留空"
-                  aria-invalid={Boolean(errors.estimateHours)}
-                  {...form.register('estimateHours')}
-                />
-                <FieldError errors={[errors.estimateHours]} />
-              </Field>
-              <Field data-invalid={Boolean(errors.dueDate)}>
-                <FieldLabel htmlFor="task-due">截止日期</FieldLabel>
-                <Input
-                  id="task-due"
-                  type="date"
-                  aria-invalid={Boolean(errors.dueDate)}
-                  {...form.register('dueDate')}
-                />
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Field data-invalid={Boolean(errors.dueDate)} className="w-auto gap-1">
+                <div className="flex h-7 items-center gap-1.5">
+                  <FieldLabel
+                    htmlFor="task-due"
+                    className="text-xs font-normal text-muted-foreground"
+                  >
+                    截止日期
+                  </FieldLabel>
+                  <Input
+                    id="task-due"
+                    type="date"
+                    aria-invalid={Boolean(errors.dueDate)}
+                    className="h-7 w-[114px] border-transparent bg-secondary px-2 text-[13px] shadow-none md:text-[13px]"
+                    {...form.register('dueDate')}
+                  />
+                </div>
                 <FieldError errors={[errors.dueDate]} />
               </Field>
+              <Field data-invalid={Boolean(errors.estimateHours)} className="w-auto gap-1">
+                <div className="flex h-7 items-center gap-1.5">
+                  <FieldLabel
+                    htmlFor="task-estimate"
+                    className="text-xs font-normal text-muted-foreground"
+                  >
+                    计划工时
+                  </FieldLabel>
+                  <Input
+                    id="task-estimate"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="未设置"
+                    aria-invalid={Boolean(errors.estimateHours)}
+                    className="h-7 w-16 border-transparent bg-secondary px-2 text-[13px] shadow-none md:text-[13px]"
+                    {...form.register('estimateHours')}
+                  />
+                </div>
+                <FieldError errors={[errors.estimateHours]} />
+              </Field>
             </div>
-            <Field data-invalid={Boolean(errors.descriptionMd)}>
-              <FieldLabel>描述（Markdown）</FieldLabel>
-              <MarkdownEditor
-                value={descriptionMd ?? ''}
-                onChange={(next) => form.setValue('descriptionMd', next, { shouldValidate: true })}
-                ariaLabel="任务描述"
-                placeholder="支持 Markdown，可插入表格、图片、公式与图表"
-                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-              />
-              <FieldError errors={[errors.descriptionMd]} />
-            </Field>
-          </FieldGroup>
-          {errors.root?.message && (
-            <Alert variant="destructive">
-              <AlertTitle>创建任务未完成</AlertTitle>
-              <AlertDescription>{errors.root.message}</AlertDescription>
-            </Alert>
-          )}
-          {linkedRequirement?.status === 'done' && (
-            <Field orientation="horizontal">
-              <Checkbox
-                id="confirm-completed-requirement"
-                checked={confirmCompleted}
-                onCheckedChange={(value) => setConfirmCompleted(value === true)}
-              />
-              <FieldLabel htmlFor="confirm-completed-requirement">
-                明确保留需求已完成状态，继续创建关联任务（不会自动重开需求）
-              </FieldLabel>
-            </Field>
-          )}
-          <DialogFooter>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0 text-xs text-muted-foreground">关联需求</span>
+                <RequirementSearchSelect
+                  tenantId={tenantId}
+                  projectId={projectId}
+                  value={requirementId ?? ''}
+                  selectedLabel={linkedRequirement?.title}
+                  disabled={Boolean(requirement) || mutation.isPending}
+                  onChange={(value) => {
+                    setConfirmCompleted(false);
+                    form.setValue('requirementId', value ?? '');
+                  }}
+                />
+              </div>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0 text-xs text-muted-foreground">所属迭代</span>
+                <IterationSearchSelect
+                  tenantId={tenantId}
+                  projectId={projectId}
+                  mode="assign"
+                  value={
+                    requirementId ? (linkedRequirement?.iterationId ?? '') : (iterationId ?? '')
+                  }
+                  selectedLabel={requirementId ? '跟随需求当前迭代' : undefined}
+                  disabled={Boolean(requirementId) || mutation.isPending}
+                  onChange={(value) => form.setValue('iterationId', value ?? '')}
+                />
+              </div>
+            </div>
+          </DialogHeader>
+          <div className="flex min-h-0 flex-1 flex-col">
+            <MarkdownEditor
+              value={descriptionMd ?? ''}
+              onChange={(next) => form.setValue('descriptionMd', next, { shouldValidate: true })}
+              ariaLabel="任务描述"
+              placeholder="描述任务内容与验收标准"
+              fill
+              uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+            />
+            {(errors.descriptionMd ||
+              errors.root?.message ||
+              linkedRequirement?.status === 'done' ||
+              (requirementId && requirementQuery.isError && !requirement)) && (
+              <div className="flex shrink-0 flex-col gap-3 p-4">
+                <FieldError errors={[errors.descriptionMd]} />
+                {linkedRequirement?.status === 'done' && (
+                  <Field orientation="horizontal">
+                    <Checkbox
+                      id="confirm-completed-requirement"
+                      checked={confirmCompleted}
+                      onCheckedChange={(value) => setConfirmCompleted(value === true)}
+                    />
+                    <FieldLabel htmlFor="confirm-completed-requirement">
+                      明确保留需求已完成状态，继续创建关联任务（不会自动重开需求）
+                    </FieldLabel>
+                  </Field>
+                )}
+                {requirementId && requirementQuery.isError && !requirement && (
+                  <Alert variant="destructive">
+                    <AlertTitle>关联需求加载失败</AlertTitle>
+                    <AlertDescription>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void requirementQuery.refetch()}
+                      >
+                        重试
+                      </Button>
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {errors.root?.message && (
+                  <Alert variant="destructive">
+                    <AlertTitle>创建任务未完成</AlertTitle>
+                    <AlertDescription>{errors.root.message}</AlertDescription>
+                  </Alert>
+                )}
+              </div>
+            )}
+          </div>
+          <footer className="flex shrink-0 items-center justify-end gap-2 border-t bg-popover p-4">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={mutation.isPending}
               onClick={() => changeOpen(false)}
             >
@@ -359,15 +404,15 @@ export function CreateTaskDialog({
               disabled={
                 mutation.isPending ||
                 !canWrite ||
+                requirementUnavailable ||
                 isSubmitting ||
                 linkedRequirement?.status === 'cancelled' ||
                 (linkedRequirement?.status === 'done' && !confirmCompleted)
               }
             >
-              {mutation.isPending && <Spinner data-icon="inline-start" />}
-              创建任务
+              {mutation.isPending && <Spinner data-icon="inline-start" />}创建任务
             </Button>
-          </DialogFooter>
+          </footer>
         </form>
       </DialogContent>
     </Dialog>

@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,7 +31,9 @@ export function TableCellEdit({
   onSave,
   onRefresh,
   maxLength,
+  variant = 'default',
 }: {
+  variant?: 'default' | 'compact';
   label: string;
   value: string;
   display?: string;
@@ -67,9 +70,13 @@ export function TableCellEdit({
       }}
     >
       <Button
-        variant="ghost"
+        variant={variant === 'compact' ? 'secondary' : 'ghost'}
         size="sm"
-        className="max-w-full justify-start truncate"
+        className={
+          variant === 'compact'
+            ? 'h-7 max-w-full justify-start gap-1.5 border-0 text-[13px] shadow-none'
+            : 'max-w-full justify-start truncate'
+        }
         disabled={disabled}
         aria-label={label}
         onClick={() => {
@@ -81,10 +88,13 @@ export function TableCellEdit({
         }}
       >
         {display ?? value}
+        {variant === 'compact' && <ChevronDown className="size-3.5 text-muted-foreground" />}
       </Button>
-      <DialogContent>
+      <DialogContent className={variant === 'compact' ? 'sm:max-w-lg' : undefined}>
         <DialogHeader>
-          <DialogTitle>{label}</DialogTitle>
+          <DialogTitle className={variant === 'compact' ? 'text-lg' : undefined}>
+            {label}
+          </DialogTitle>
           <DialogDescription>
             仅更新当前字段；保存时检查版本，失败后先刷新确认最新结果。
           </DialogDescription>
@@ -115,6 +125,9 @@ export function TableCellEdit({
               </Select>
             ) : (
               <Input
+                className={
+                  variant === 'compact' ? 'border-transparent bg-secondary shadow-none' : undefined
+                }
                 maxLength={maxLength}
                 id={fieldId}
                 aria-label={label}
@@ -130,8 +143,12 @@ export function TableCellEdit({
             </p>
           )}
         </FieldGroup>
-        <DialogFooter>
-          <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+        <DialogFooter className={variant === 'compact' ? 'border-t pt-4' : undefined}>
+          <Button
+            variant={variant === 'compact' ? 'secondary' : 'outline'}
+            disabled={busy}
+            onClick={() => setOpen(false)}
+          >
             取消
           </Button>
           {failed ? (

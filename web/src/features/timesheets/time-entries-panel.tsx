@@ -5,6 +5,15 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
@@ -135,110 +144,195 @@ export function TimeEntriesPanel({
         ) : (
           <>
             {entries.length ? (
-              <div className="overflow-x-auto">
-                <DataTable
-                  label="工时记录"
-                  showHeading={mode === 'paged'}
-                  columns={[
-                    {
-                      id: 'date',
-                      enableHiding: false,
-                      header: '日期',
-                      size: 110,
-                      accessorFn: (row) => row.cells[0],
-                      cell: DataTableValue,
-                    },
-                    {
-                      id: 'user',
-                      header: '记录人',
-                      size: 150,
-                      accessorFn: (row) => row.cells[1],
-                      cell: DataTableValue,
-                    },
-                    {
-                      id: 'hours',
-                      header: '实际投入',
-                      size: 110,
-                      accessorFn: (row) => row.cells[2],
-                      cell: DataTableValue,
-                    },
-                    {
-                      id: 'note',
-                      header: '说明',
-                      size: 170,
-                      accessorFn: (row) => row.cells[3],
-                      cell: DataTableValue,
-                    },
-                    {
-                      id: 'actions',
-                      header: '操作',
-                      size: 150,
-                      accessorFn: (row) => row.cells[4],
-                      cell: DataTableValue,
-                    },
-                  ]}
-                  data={entries.map((entry) => {
-                    const editable = canEditEntry(entry, policy, session.user?.id);
-                    return {
-                      id: String(`${entry.id}:${entry.version}`),
-                      cells: [
-                        <div className="min-w-0 whitespace-normal break-words">
-                          {entry.workDate}
-                        </div>,
-                        <div className="min-w-0 whitespace-normal break-words">
-                          <div>{entry.user.displayName}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {entry.taskId ? '任务工时' : '非任务工时'}
-                          </div>
-                        </div>,
-                        <div className="min-w-0 whitespace-normal break-words">
-                          {displayHours(entry.hours)}h
-                        </div>,
-                        <div className="min-w-0 whitespace-normal break-words">
-                          {entry.note ?? '—'}
-                        </div>,
-                        <div className="min-w-0 whitespace-normal break-words">
-                          <div className="flex gap-2">
-                            <TimeEntryDialog
-                              tenantId={tenantId}
-                              projectId={projectId}
-                              policy={policy}
-                              entry={entry}
-                              fixedTask={taskId}
-                              disabled={!editable}
-                            />
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={!editable}
-                              onClick={() => {
-                                setDeleting(entry);
-                                setError(null);
-                              }}
-                            >
-                              删除
-                            </Button>
-                          </div>
-                          {!editable && (
-                            <span className="text-xs text-muted-foreground">
-                              {policy.projectArchived
-                                ? '项目归档，只读'
-                                : '仅本人窗口内或管理者可维护'}
-                            </span>
-                          )}
-                        </div>,
-                      ],
-                    };
-                  })}
-                  getRowId={(row) => row.id}
-                  resetKey="工时记录"
-                  storageKey="krflow:table:time-entries-panel.tsx:0"
-                  growColumnId="note"
-                  bordered
-                  rowHeight={76}
-                  className="h-80 flex-none"
-                />
-              </div>
+              mode === 'all' ? (
+                <Table aria-label="工时记录" className="table-fixed">
+                  <TableHeader className="bg-muted/50">
+                    <TableRow>
+                      <TableHead className="w-28">日期</TableHead>
+                      <TableHead className="w-28">记录人</TableHead>
+                      <TableHead className="w-20">实际投入</TableHead>
+                      <TableHead>工作内容</TableHead>
+                      <TableHead className="w-24">操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {entries.map((entry) => {
+                      const editable = canEditEntry(entry, policy, session.user?.id);
+                      return (
+                        <TableRow key={`${entry.id}:${entry.version}`} className="group">
+                          <TableCell className="py-3 text-xs tabular-nums">
+                            {entry.workDate}
+                          </TableCell>
+                          <TableCell className="whitespace-normal break-words">
+                            {entry.user.displayName}
+                          </TableCell>
+                          <TableCell className="font-medium tabular-nums">
+                            {displayHours(entry.hours)}h
+                          </TableCell>
+                          <TableCell className="min-w-0">
+                            {entry.note ? (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <button
+                                      type="button"
+                                      className="block w-full truncate text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    />
+                                  }
+                                >
+                                  {entry.note}
+                                </TooltipTrigger>
+                                <TooltipContent className="max-h-64 max-w-md overflow-y-auto whitespace-pre-wrap break-words">
+                                  {entry.note}
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <p className="text-sm text-muted-foreground">—</p>
+                            )}
+                            {!editable && (
+                              <span className="mt-1 block whitespace-normal text-xs text-muted-foreground">
+                                {policy.projectArchived
+                                  ? '项目归档，只读'
+                                  : '仅本人窗口内或管理者可维护'}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="pointer-events-none flex shrink-0 items-center gap-3 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+                              <TimeEntryDialog
+                                tenantId={tenantId}
+                                projectId={projectId}
+                                policy={policy}
+                                entry={entry}
+                                fixedTask={taskId}
+                                disabled={!editable}
+                                triggerVariant="link"
+                              />
+                              <Button
+                                size="sm"
+                                variant="link"
+                                className="h-auto px-0 text-destructive"
+                                disabled={!editable}
+                                onClick={() => {
+                                  setDeleting(entry);
+                                  setError(null);
+                                }}
+                              >
+                                删除
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="overflow-x-auto">
+                  <DataTable
+                    label="工时记录"
+                    showHeading={mode === 'paged'}
+                    columns={[
+                      {
+                        id: 'date',
+                        enableHiding: false,
+                        header: '日期',
+                        size: 110,
+                        accessorFn: (row) => row.cells[0],
+                        cell: DataTableValue,
+                      },
+                      {
+                        id: 'user',
+                        header: '记录人',
+                        size: 150,
+                        accessorFn: (row) => row.cells[1],
+                        cell: DataTableValue,
+                      },
+                      {
+                        id: 'hours',
+                        header: '实际投入',
+                        size: 110,
+                        accessorFn: (row) => row.cells[2],
+                        cell: DataTableValue,
+                      },
+                      {
+                        id: 'note',
+                        header: '说明',
+                        size: 170,
+                        accessorFn: (row) => row.cells[3],
+                        cell: DataTableValue,
+                      },
+                      {
+                        id: 'actions',
+                        header: '操作',
+                        size: 150,
+                        accessorFn: (row) => row.cells[4],
+                        cell: DataTableValue,
+                      },
+                    ]}
+                    data={entries.map((entry) => {
+                      const editable = canEditEntry(entry, policy, session.user?.id);
+                      return {
+                        id: String(`${entry.id}:${entry.version}`),
+                        cells: [
+                          <div className="min-w-0 whitespace-normal break-words">
+                            {entry.workDate}
+                          </div>,
+                          <div className="min-w-0 whitespace-normal break-words">
+                            <div>{entry.user.displayName}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {entry.taskId ? '任务工时' : '非任务工时'}
+                            </div>
+                          </div>,
+                          <div className="min-w-0 whitespace-normal break-words">
+                            {displayHours(entry.hours)}h
+                          </div>,
+                          <div className="min-w-0 whitespace-normal break-words">
+                            {entry.note ?? '—'}
+                          </div>,
+                          <div className="min-w-0 whitespace-normal break-words">
+                            <div className="flex gap-2">
+                              <TimeEntryDialog
+                                tenantId={tenantId}
+                                projectId={projectId}
+                                policy={policy}
+                                entry={entry}
+                                fixedTask={taskId}
+                                disabled={!editable}
+                              />
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={!editable}
+                                onClick={() => {
+                                  setDeleting(entry);
+                                  setError(null);
+                                }}
+                              >
+                                删除
+                              </Button>
+                            </div>
+                            {!editable && (
+                              <span className="text-xs text-muted-foreground">
+                                {policy.projectArchived
+                                  ? '项目归档，只读'
+                                  : '仅本人窗口内或管理者可维护'}
+                              </span>
+                            )}
+                          </div>,
+                        ],
+                      };
+                    })}
+                    getRowId={(row) => row.id}
+                    resetKey="工时记录"
+                    storageKey="krflow:table:time-entries-panel.tsx:0"
+                    growColumnId="note"
+                    bordered
+                    rowHeight={76}
+                    className="h-80 flex-none"
+                  />
+                </div>
+              )
             ) : (
               <Empty>
                 <EmptyHeader>

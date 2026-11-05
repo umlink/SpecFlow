@@ -165,7 +165,12 @@ for (const width of [1440, 1280, 1024]) {
         ).toBe(true);
       }
       await copy.click();
-      await expect(page.getByText('已复制，可粘贴到编码助手')).toBeVisible();
+      if (scenario.kind === 'task') {
+        await expect(page.getByRole('button', { name: '已复制', exact: true })).toBeVisible();
+        await expect(page.getByText('已复制，可粘贴到编码助手')).toHaveCount(0);
+      } else {
+        await expect(page.getByText('已复制，可粘贴到编码助手')).toBeVisible();
+      }
       const text: unknown = await page.evaluate((): unknown =>
         Reflect.get(globalThis, '__copiedAiRequest'),
       );

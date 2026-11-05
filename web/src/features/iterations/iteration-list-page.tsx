@@ -9,17 +9,18 @@ import { TableCellEdit } from '@/components/common/table-cell-edit';
 import { useProjectAccess } from '@/features/projects';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateIterationName } from './api';
-import { Search } from 'lucide-react';
+import { ChevronDown, RotateCcw, Search } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { paths } from '@/lib/paths';
@@ -43,9 +44,13 @@ function parseParam(value: string | null): string {
 }
 function ListSkeleton() {
   return (
-    <div role="status" aria-label="正在加载迭代" className="flex flex-col gap-2">
+    <div
+      role="status"
+      aria-label="正在加载迭代"
+      className="flex min-h-64 flex-1 flex-col overflow-hidden rounded-lg border"
+    >
       {Array.from({ length: 6 }, (_, index) => (
-        <Skeleton key={index} className="h-12 w-full rounded-lg" />
+        <Skeleton key={index} className="h-11 w-full shrink-0 rounded-none" />
       ))}
       <span className="sr-only">正在加载迭代</span>
     </div>
@@ -86,7 +91,7 @@ export function IterationListPage() {
         cell: ({ row }) => (
           <Button
             variant="link"
-            className="min-w-0 truncate"
+            className="h-7 min-w-0 max-w-full justify-start px-0 text-[13px] text-foreground"
             aria-label={`打开迭代 ${row.original.name}`}
             onClick={() =>
               void navigate(
@@ -94,7 +99,12 @@ export function IterationListPage() {
               )
             }
           >
-            {row.original.name}
+            <Tooltip>
+              <TooltipTrigger render={<span className="block truncate" />}>
+                {row.original.name}
+              </TooltipTrigger>
+              <TooltipContent className="max-w-sm break-words">{row.original.name}</TooltipContent>
+            </Tooltip>
           </Button>
         ),
       },
@@ -107,6 +117,7 @@ export function IterationListPage() {
             label={`修改迭代 ${row.original.code} 的名称`}
             value={row.original.name}
             display="修改名称"
+            variant="compact"
             maxLength={120}
             disabled={!canManage || !canWrite}
             onRefresh={refresh}
@@ -150,8 +161,22 @@ export function IterationListPage() {
             ? dateLabel(row.original.actualStartedAt.slice(0, 10))
             : '未开始',
       },
-      { id: 'requirements', header: '需求数', accessorKey: 'requirementCount', size: 100 },
-      { id: 'tasks', header: '任务数', accessorKey: 'taskCount', size: 100 },
+      {
+        id: 'requirements',
+        header: '需求数',
+        size: 90,
+        cell: ({ row }) => (
+          <strong className="font-bold tabular-nums">{row.original.requirementCount}</strong>
+        ),
+      },
+      {
+        id: 'tasks',
+        header: '任务数',
+        size: 90,
+        cell: ({ row }) => (
+          <strong className="font-bold tabular-nums">{row.original.taskCount}</strong>
+        ),
+      },
     ],
     [canManage, canWrite, tenantId, projectId, navigate, sourcePath, refresh],
   );
@@ -166,12 +191,81 @@ export function IterationListPage() {
     });
   }
   return (
-    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-        <div className="mr-auto min-w-0">
-          <p className="text-sm text-muted-foreground">
-            同一项目同时最多一个进行中迭代；完成迭代会移出未完成需求与执行态任务并保留关闭快照。
-          </p>
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-7 min-w-32 justify-between border-0 shadow-none"
+                aria-label="按状态筛选"
+              />
+            }
+          >
+            {status ? (
+              <StatusBadge status={status} label={iterationStatusLabels[status]} />
+            ) : (
+              '全部状态'
+            )}
+            <ChevronDown className="size-3.5 text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuRadioGroup
+              value={status || 'all'}
+              onValueChange={(value: unknown) => {
+                if (typeof value === 'string') update({ status: value === 'all' ? null : value });
+              }}
+            >
+              <DropdownMenuRadioItem value="all">全部状态</DropdownMenuRadioItem>
+              {Object.entries(iterationStatusLabels).map(([value, label]) => (
+                <DropdownMenuRadioItem key={value} value={value}>
+                  <StatusBadge status={value} label={label} />
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <form
+          className="flex min-w-0 flex-wrap gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            update({ code: codeDraft.trim() || null });
+          }}
+        >
+          <Input
+            value={codeDraft}
+            onChange={(event) => setCodeDraft(event.target.value)}
+            placeholder="按编码精确查询，如 I-0001"
+            aria-label="按业务编码查询"
+            className="h-7 w-56 border-transparent bg-secondary text-[13px] shadow-none"
+          />
+          <Button type="submit" size="sm" className="h-7">
+            <Search data-icon="inline-start" />
+            查询
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="h-7"
+            onClick={() => {
+              setCodeDraft('');
+              update({ status: null, code: null });
+            }}
+          >
+            <RotateCcw data-icon="inline-start" />
+            重置
+          </Button>
+        </form>
+      </div>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-medium">迭代列表</h2>
+          <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs font-bold text-foreground tabular-nums">
+            {query.data?.pages[0]?.total ?? '—'}
+          </span>
         </div>
         <CreateIterationDialog
           tenantId={tenantId}
@@ -183,49 +277,6 @@ export function IterationListPage() {
           }
         />
       </header>
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
-        <Select
-          value={status || 'all'}
-          onValueChange={(value) => update({ status: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-32" aria-label="按状态筛选">
-            <SelectValue>
-              {status ? (
-                <StatusBadge status={status} label={iterationStatusLabels[status]} />
-              ) : (
-                '全部状态'
-              )}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部状态</SelectItem>
-            {Object.entries(iterationStatusLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                <StatusBadge status={value} label={label} />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <form
-          className="flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            update({ code: codeDraft.trim() || null });
-          }}
-        >
-          <Input
-            value={codeDraft}
-            onChange={(event) => setCodeDraft(event.target.value)}
-            placeholder="按编码精确查询，如 I-0001"
-            aria-label="按业务编码查询"
-            className="w-56"
-          />
-          <Button type="submit" variant="outline">
-            <Search data-icon="inline-start" />
-            查询
-          </Button>
-        </form>
-      </div>
       {query.isPending ? (
         <ListSkeleton />
       ) : query.isError ? (
@@ -233,6 +284,7 @@ export function IterationListPage() {
       ) : rows.length ? (
         <DataTable
           label="迭代表格"
+          showHeading={false}
           columns={tableColumns}
           data={rows}
           getRowId={(row) => row.id}
@@ -251,13 +303,13 @@ export function IterationListPage() {
         <ProjectEmpty
           title="还没有迭代"
           description={
-            code
-              ? '没有匹配该编码的迭代；请确认编码输入是否完整。'
+            code || status
+              ? '没有匹配当前筛选的迭代，可重置筛选后查看全部。'
               : '创建第一个迭代，把需求排入后按节奏交付。'
           }
         />
       )}
-      <Suspense fallback={<Skeleton className="h-64 w-full shrink-0" />}>
+      <Suspense fallback={<Skeleton className="h-9 w-full shrink-0" />}>
         <VelocityChart tenantId={tenantId} projectId={projectId} />
       </Suspense>
     </div>

@@ -100,7 +100,7 @@ function NavigationConfirmation({ entries }: { entries: Registration[] }) {
         if (!open && blocker.state === 'blocked') blocker.reset();
       }}
     >
-      <DialogContent>
+      <DialogContent data-unsaved-navigation-confirmation>
         <DialogHeader>
           <DialogTitle>{saving ? '正在保存，请稍候' : '放弃未保存的修改？'}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

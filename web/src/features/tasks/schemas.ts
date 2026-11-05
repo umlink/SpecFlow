@@ -19,7 +19,7 @@ export const taskSummarySchema = z.object({
   projectId: z.uuid(),
   title: z.string(),
   priority: taskPrioritySchema,
-  assignee: userSummary.nullable(),
+  assignee: userSummary.extend({ avatarUrl: z.string().nullable().optional() }).nullable(),
   iterationId: z.uuid().nullable(),
   hasCloseSnapshot: z.boolean(),
   version: count,

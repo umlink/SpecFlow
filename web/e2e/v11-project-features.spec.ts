@@ -133,7 +133,11 @@ for (const width of [1440, 1280, 1024]) {
     });
     await login(page);
     await page.goto(`${prefix}/tasks/${fixtureTaskId}`);
-    await expect(page.getByRole('heading', { name: '父任务', exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole('dialog', { name: '任务详情', exact: true })
+        .getByRole('button', { name: '父任务', exact: true }),
+    ).toBeVisible();
     await page.getByRole('button', { name: '设置标签', exact: true }).click();
     const labels = page.getByRole('dialog', { name: '设置项目标签' });
     await labels.getByRole('checkbox', { name: '前端' }).check();
@@ -158,22 +162,24 @@ for (const width of [1440, 1280, 1024]) {
     ).toBeVisible();
     expect(created).toBe(true);
     expect(creation).toMatchObject({ parentTaskId: fixtureTaskId });
+    await page.getByRole('tab', { name: /子任务/ }).click();
     await expect(page.getByRole('link', { name: '返回父任务' })).toHaveAttribute(
       'href',
-      `${prefix}/tasks/${fixtureTaskId}`,
+      new RegExp(`taskId=${fixtureTaskId}`),
     );
     await expect(page.getByRole('button', { name: '新建子任务', exact: true })).toHaveCount(0);
     await page.goto(`${prefix}/tasks`);
-    await page.getByRole('combobox', { name: '按标签筛选' }).click();
+    await page.getByRole('button', { name: '按标签筛选' }).click();
     const filtered = page.waitForRequest(
       (r) =>
         new URL(r.url()).pathname.endsWith('/tasks') &&
         new URL(r.url()).searchParams.get('labelId') === labelId,
     );
-    await page.getByRole('option', { name: '前端' }).click();
+    await page.getByRole('menuitemradio', { name: '前端' }).click();
     await filtered;
     await expect(page).toHaveURL(new RegExp(`labelId=${labelId}`));
     await page.goto(`${prefix}/iterations`);
+    await page.getByRole('button', { name: '迭代速度', exact: true }).click();
     const chart = page.getByRole('img', { name: '迭代速度图：每迭代完成任务数' });
     await expect(chart).toBeVisible();
     await chart.scrollIntoViewIfNeeded();

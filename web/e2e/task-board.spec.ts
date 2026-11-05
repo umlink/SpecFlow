@@ -261,19 +261,23 @@ for (const width of [1440, 1280, 1024]) {
     await expect(page).toHaveURL(/view=board&priority=P1$/);
     await blocked.getByRole('button', { name: '任务操作 确认登录输入边界' }).click();
     await page.getByRole('menuitem', { name: '标记完成' }).click();
-    await expect(page.getByText(/已更新为已完成/)).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: '已完成列' })
+        .getByRole('button', { name: '打开任务 确认登录输入边界' }),
+    ).toBeVisible();
     const done = page.getByRole('region', { name: '已完成列' });
     await done.scrollIntoViewIfNeeded();
     await done.getByRole('button', { name: '任务操作 确认登录输入边界' }).click();
     await expect(page.getByRole('menuitem', { name: '移到进行中' })).toHaveCount(0);
     await page.getByRole('menuitem', { name: '重开到待办…' }).click();
     await page.getByRole('button', { name: '确认重开' }).click();
-    await expect(page.getByText(/已更新为待办/)).toBeVisible();
+    await expect(todo.getByRole('button', { name: '打开任务 确认登录输入边界' })).toBeVisible();
     await todo.scrollIntoViewIfNeeded();
     await todo.getByRole('button', { name: '任务操作 确认登录输入边界' }).click();
     await page.getByRole('menuitem', { name: '取消任务…' }).click();
     await page.getByRole('button', { name: '确认取消' }).click();
-    await expect(page.getByText(/已更新为已取消/)).toBeVisible();
+    await expect(page.getByRole('button', { name: '打开任务 确认登录输入边界' })).toHaveCount(0);
     await page.getByRole('tab', { name: '列表', exact: true }).click();
     await expect(page).toHaveURL(/priority=P1$/);
     await page.getByRole('tab', { name: '看板', exact: true }).click();
@@ -370,10 +374,9 @@ test('archived board is readonly and denied board does not keep task cards', asy
   state.archived = true;
   await login(page);
   await page.goto(`${prefix}/tasks?view=board`);
-  await expect(page.getByText('项目已归档，看板只读。')).toBeVisible();
   await expect(page.getByRole('button', { name: '拖动任务 确认登录输入边界' })).toBeDisabled();
   state.deny = true;
-  await page.getByRole('button', { name: '刷新看板' }).click();
+  await page.reload();
   await expect(page.getByRole('button', { name: '打开任务 确认登录输入边界' })).toHaveCount(0);
 });
 

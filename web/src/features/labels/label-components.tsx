@@ -4,6 +4,14 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ChevronDown } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -89,13 +97,51 @@ export function LabelFilter({
   projectId,
   value,
   onChange,
+  variant = 'select',
 }: {
   tenantId: string;
   projectId: string;
   value: string;
   onChange: (id: string | null) => void;
+  variant?: 'select' | 'dropdown';
 }) {
   const query = useQuery(labelsQuery(tenantId, projectId));
+  if (variant === 'dropdown')
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="secondary"
+              size="sm"
+              className="w-36 justify-between"
+              aria-label="按标签筛选"
+            />
+          }
+        >
+          <span className="truncate">
+            {query.data?.items.find((label) => label.id === value)?.name ??
+              (value ? '已选标签' : '全部标签')}
+          </span>
+          <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuRadioGroup
+            value={value || 'all'}
+            onValueChange={(id: unknown) => {
+              if (typeof id === 'string') onChange(id === 'all' ? null : id);
+            }}
+          >
+            <DropdownMenuRadioItem value="all">全部标签</DropdownMenuRadioItem>
+            {query.data?.items.map((label) => (
+              <DropdownMenuRadioItem key={label.id} value={label.id}>
+                {label.name}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
   return (
     <Select value={value || 'all'} onValueChange={(id) => onChange(id === 'all' ? null : id)}>
       <SelectTrigger aria-label="按标签筛选" className="w-36">
@@ -141,11 +187,12 @@ export function ItemLabels({
   });
   return (
     <section className="flex flex-wrap items-center gap-2" aria-label="事项标签">
-      <LabelBadges labels={labels} />
+      {labels.length > 0 && <LabelBadges labels={labels} />}
       <Button
         type="button"
         variant="ghost"
         size="sm"
+        className={labels.length === 0 ? 'px-0' : undefined}
         disabled={disabled || query.isPending || query.isError}
         onClick={() => {
           setIds(labels.map((label) => label.id));

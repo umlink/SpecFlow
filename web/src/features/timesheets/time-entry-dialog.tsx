@@ -63,6 +63,7 @@ export function TimeEntryDialog({
   recordUserId,
   defaultOpen = false,
   hideTrigger = false,
+  triggerVariant = 'outline',
   onClose,
 }: {
   tenantId: string;
@@ -75,6 +76,7 @@ export function TimeEntryDialog({
   recordUserId?: string;
   defaultOpen?: boolean;
   hideTrigger?: boolean;
+  triggerVariant?: 'outline' | 'link';
   onClose?: () => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -181,7 +183,10 @@ export function TimeEntryDialog({
             <Button
               type="button"
               size="sm"
-              variant={entry ? 'outline' : 'default'}
+              variant={entry ? triggerVariant : 'default'}
+              className={
+                entry && triggerVariant === 'link' ? 'h-auto px-0 text-foreground' : undefined
+              }
               disabled={disabled || policy.projectArchived}
             >
               {!entry && <Plus data-icon="inline-start" />}

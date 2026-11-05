@@ -73,8 +73,8 @@ export function taskTableColumns(
       id: 'priority',
       accessorKey: 'priority',
       header: '优先级',
-      size: 96,
-      minSize: 88,
+      size: 120,
+      minSize: 112,
       cell: ({ row }) => <TaskInlineField task={row.original} field="priority" edit={edit} />,
     },
     {

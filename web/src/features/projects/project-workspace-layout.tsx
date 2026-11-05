@@ -117,6 +117,11 @@ function ProjectHeaderSkeleton() {
 }
 export function ProjectWorkspaceLayout() {
   const { tenantId = '', projectId = '' } = useParams();
+  const location = useLocation();
+  const isTaskWorkspace = location.pathname === paths.tasks(tenantId, projectId);
+  const isIterationWorkspace =
+    location.pathname === `${paths.project(tenantId, projectId)}/iterations` ||
+    location.pathname.startsWith(`${paths.project(tenantId, projectId)}/iterations/`);
   const valid = z.uuid().safeParse(projectId).success;
   const query = useQuery({ ...projectQuery(tenantId, projectId), enabled: valid });
   if (!valid)
@@ -202,7 +207,12 @@ export function ProjectWorkspaceLayout() {
         </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-col px-4 pb-10 pt-6 md:px-6">
+        <div
+          className={cn(
+            'mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-col px-4 pt-6 md:px-6',
+            isTaskWorkspace || isIterationWorkspace ? 'pb-4 md:pb-6' : 'pb-10',
+          )}
+        >
           <Outlet />
         </div>
       </div>

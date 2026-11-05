@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 2ea0d6666950aa6fa4da15efa0399dca198d859fc63f571599758c824c5a7299
+// Generated from web/openapi.json; SHA-256: 850e8c60eb86869e127e2415e48de8a4e726155eb4c301dcc1cf2cbc894bf0d3
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -9105,6 +9105,7 @@ export interface operations {
     listIterations: {
         parameters: {
             query?: {
+                q?: string;
                 code?: string;
                 status?: "planned" | "active" | "completed";
                 offset?: number;
@@ -11646,6 +11647,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                q?: string;
                 labelId?: string;
                 code?: string;
                 status?: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
@@ -14394,6 +14396,7 @@ export interface operations {
                                     /** Format: uuid */
                                     id: string;
                                     displayName: string;
+                                    avatarUrl?: string | null;
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
@@ -14614,6 +14617,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
@@ -14798,6 +14802,7 @@ export interface operations {
                                     /** Format: uuid */
                                     id: string;
                                     displayName: string;
+                                    avatarUrl?: string | null;
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
@@ -14987,6 +14992,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
@@ -15328,6 +15334,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
@@ -16437,6 +16444,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
@@ -16630,6 +16638,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
@@ -16823,6 +16832,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
@@ -21885,6 +21895,7 @@ export interface operations {
                                     /** Format: uuid */
                                     id: string;
                                     displayName: string;
+                                    avatarUrl?: string | null;
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
@@ -28514,6 +28525,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                q?: string;
                 labelId?: string;
                 code?: string;
                 status?: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
@@ -31796,6 +31808,7 @@ export interface operations {
                     /** @default 20 */
                     limit?: number;
                     cursor?: string;
+                    q?: string;
                     /** Format: uuid */
                     labelId?: string;
                     code?: string;
@@ -32118,6 +32131,7 @@ export interface operations {
                                         /** Format: uuid */
                                         id: string;
                                         displayName: string;
+                                        avatarUrl?: string | null;
                                     } | null;
                                     /** Format: uuid */
                                     iterationId: string | null;
@@ -32345,6 +32359,7 @@ export interface operations {
                                     /** Format: uuid */
                                     id: string;
                                     displayName: string;
+                                    avatarUrl?: string | null;
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
@@ -32477,6 +32492,7 @@ export interface operations {
                                             /** Format: uuid */
                                             id: string;
                                             displayName: string;
+                                            avatarUrl?: string | null;
                                         } | null;
                                         /** Format: uuid */
                                         iterationId: string | null;
@@ -34204,6 +34220,7 @@ export interface operations {
                                     /** Format: uuid */
                                     id: string;
                                     displayName: string;
+                                    avatarUrl?: string | null;
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
@@ -34408,6 +34425,7 @@ export interface operations {
                                     /** Format: uuid */
                                     id: string;
                                     displayName: string;
+                                    avatarUrl?: string | null;
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
@@ -34627,6 +34645,7 @@ export interface operations {
                                     /** Format: uuid */
                                     id: string;
                                     displayName: string;
+                                    avatarUrl?: string | null;
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;

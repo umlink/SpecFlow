@@ -13,13 +13,16 @@ import { Link, useNavigate, useParams } from 'react-router';
 import {
   ArrowLeft,
   Clock,
+  ChevronDown,
   Eye,
+  History,
   ListTree,
   MessageSquare,
   MoreHorizontal,
   Paperclip,
   Pencil,
   Save,
+  TriangleAlert,
   XIcon,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
@@ -43,7 +46,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSession } from '@/lib/auth/session';
 import { Textarea } from '@/components/ui/textarea';
@@ -52,7 +54,7 @@ import { uploadAttachment } from '@/features/work-items/api';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
-import { priorityLabels, projectCandidatesQuery, projectQuery } from '@/features/projects';
+import { priorityLabels, ProjectMemberSearchSelect, projectQuery } from '@/features/projects';
 import { projectIterationsQuery } from '@/features/iterations';
 import { requirementDetailQuery } from '@/features/requirements';
 import {
@@ -65,7 +67,13 @@ import {
   updateTask,
   updateTaskFields,
 } from './api';
-import { invalidateTaskScope, taskChildrenQuery, taskDetailQuery } from './queries';
+import {
+  invalidateTaskScope,
+  taskChildrenQuery,
+  taskDetailQuery,
+  taskHistoryQuery,
+} from './queries';
+import { TaskHistoryPanel } from './task-history-panel';
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
@@ -77,6 +85,7 @@ import {
 } from './task-detail-header-slot';
 import { documentAttachmentsQuery, documentCommentsQuery } from '@/features/work-items/queries';
 import type { TaskDetail, TaskPriority, TaskStatus } from './schemas';
+import { TaskDetailSkeleton } from './task-detail-skeleton';
 
 /**
  * The task detail body is a single flat column: card rings, fills and inner
@@ -88,16 +97,6 @@ const flatSections = [
   '[&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0 [&_[data-slot=card-footer]]:px-0',
 ].join(' ');
 
-function DetailSkeleton() {
-  return (
-    <div role="status" aria-label="正在加载任务详情" className="flex flex-col gap-6">
-      <Skeleton className="h-10 w-2/3" />
-      <Skeleton className="h-40 rounded-xl" />
-      <Skeleton className="h-64 rounded-xl" />
-      <span className="sr-only">正在加载任务详情</span>
-    </div>
-  );
-}
 const executionStates = ['todo', 'in_progress', 'blocked'] as const;
 type ExecutionState = (typeof executionStates)[number];
 /** Web 展示层的状态操作集合；最终以服务端 B-05 校验为准。 */
@@ -253,7 +252,7 @@ function TaskDetailPageBody({
       setActing(false);
     }
   }
-  if (query.isPending) return <DetailSkeleton />;
+  if (query.isPending) return <TaskDetailSkeleton />;
   if (query.isError)
     return (
       <DetailError
@@ -294,6 +293,7 @@ function TaskDetailPageBody({
     );
     if (updated) {
       setEditing(false);
+      setTitleEditing(false);
       setPreview(false);
     }
   }
@@ -402,11 +402,29 @@ function TaskDetailPageBody({
 
       <TaskDetailTitleSlot>
         {titleEditing ? (
-          <span className="flex min-w-0 items-center gap-1">
+          <span
+            className="flex h-8 min-w-0 items-center gap-1"
+            onBlur={(event) => {
+              if (
+                event.relatedTarget instanceof Node &&
+                event.currentTarget.contains(event.relatedTarget)
+              )
+                return;
+              // Moving focus into the leave confirmation must preserve the user's discard choice.
+              if (
+                event.relatedTarget instanceof Element &&
+                event.relatedTarget.closest('[data-unsaved-navigation-confirmation]')
+              )
+                return;
+              if (acting || archived || actionLock.current || conflict) return;
+              if (form.title.trim() === original.title) setTitleEditing(false);
+              else void submitEdit();
+            }}
+          >
             <Input
               ref={titleInputRef}
               aria-label="任务标题"
-              className="h-7 text-sm"
+              className="h-8 text-[18px] font-semibold md:text-[18px]"
               disabled={acting || archived}
               maxLength={200}
               value={form.title}
@@ -414,8 +432,15 @@ function TaskDetailPageBody({
                 setForm((previous) => ({ ...previous, title: event.target.value }))
               }
               onKeyDown={(event) => {
-                if (event.key === 'Enter') void submitEdit();
-                if (event.key === 'Escape') cancelTitleEdit();
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void submitEdit();
+                }
+                if (event.key === 'Escape') {
+                  event.stopPropagation();
+                  cancelTitleEdit();
+                }
               }}
             />
             <Button
@@ -443,7 +468,7 @@ function TaskDetailPageBody({
             type="button"
             title="点击编辑标题"
             disabled={acting || archived}
-            className="min-w-0 max-w-full truncate rounded-sm text-left hover:underline"
+            className="block h-8 min-w-0 w-full truncate rounded-sm text-left text-[18px] leading-8 font-semibold hover:underline"
             onClick={openTitleEdit}
           >
             {task.title}
@@ -452,45 +477,29 @@ function TaskDetailPageBody({
       </TaskDetailTitleSlot>
       <TaskDetailControlsSlot>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="flex items-center gap-1.5">
-            <span className="text-xs text-muted-foreground">负责人</span>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label="负责人"
-                    disabled={acting || archived}
-                  />
-                }
-              >
-                {task.assignee?.displayName ?? '未分配'}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem onClick={() => changeAssignee(null)}>未分配</DropdownMenuItem>
-                <MemberOptions
-                  tenantId={tenantId}
-                  projectId={projectId}
-                  onSelect={changeAssignee}
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </span>
+          <ProjectMemberSearchSelect
+            tenantId={tenantId}
+            projectId={projectId}
+            mode="assign"
+            value={task.assignee?.id ?? ''}
+            selectedLabel={task.assignee?.displayName}
+            disabled={acting || archived}
+            onChange={changeAssignee}
+          />
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
                   aria-label="状态（执行态互转）"
                   disabled={acting || archived || actions.transitions.length === 0}
                 />
               }
             >
-              <StatusBadge status={task.status} />
+              <StatusBadge status={task.status} className="bg-transparent! px-0" />
+              <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {actions.transitions.map((value) => (
@@ -505,7 +514,7 @@ function TaskDetailPageBody({
               render={
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
                   aria-label="优先级"
                   disabled={acting || archived}
@@ -513,6 +522,7 @@ function TaskDetailPageBody({
               }
             >
               <PriorityBadge priority={task.priority} />
+              <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {Object.keys(priorityLabels).map((value) => (
@@ -527,7 +537,7 @@ function TaskDetailPageBody({
             <Input
               type="date"
               aria-label="截止日期"
-              className="h-7 w-36 px-2 text-xs"
+              className="h-7 w-[114px] rounded-[min(var(--radius-md),12px)] border-transparent bg-secondary px-1.5 text-[0.8rem] md:text-[0.8rem] dark:bg-secondary"
               value={task.dueDate ?? ''}
               disabled={acting || archived}
               onChange={(event) => {
@@ -551,7 +561,7 @@ function TaskDetailPageBody({
             <span className="text-xs text-muted-foreground">计划工时</span>
             <Input
               aria-label="计划工时"
-              className="h-7 w-16 px-2 text-xs"
+              className="h-7 w-16 rounded-[min(var(--radius-md),12px)] border-transparent bg-secondary px-2 text-[0.8rem] md:text-[0.8rem] dark:bg-secondary"
               inputMode="decimal"
               placeholder="可留空"
               value={estimateDraft}
@@ -561,6 +571,7 @@ function TaskDetailPageBody({
             />
           </span>
           <CopyForAiButton
+            successFeedback="button"
             reference={{
               tenantId,
               projectId,
@@ -640,9 +651,12 @@ function TaskDetailPageBody({
       )}
       <div className={flatSections}>
         {task.status === 'blocked' && task.blockedReason && !editing && (
-          <p className="rounded-md border-l-4 border-destructive bg-amber-100/70 px-3 py-2 text-sm text-destructive dark:bg-amber-500/10">
-            <span className="font-semibold">阻塞原因：</span>
-            {task.blockedReason}
+          <p className="flex items-start gap-1.5 text-sm text-destructive">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 whitespace-pre-wrap break-words">
+              <span className="font-semibold">阻塞原因：</span>
+              {task.blockedReason}
+            </span>
           </p>
         )}
         <div className="rounded-lg bg-muted/60 p-4">
@@ -936,6 +950,7 @@ function TaskDetailTabs({
   });
   const comments = useInfiniteQuery(documentCommentsQuery(tenantId, projectId, 'task', task.id));
   const attachments = useQuery(documentAttachmentsQuery(tenantId, projectId, 'task', task.id));
+  const history = useInfiniteQuery(taskHistoryQuery(tenantId, projectId, task.id));
   const userId = session.user?.id;
   const timeEntries = useInfiniteQuery({
     ...taskEntriesAllQuery(tenantId, projectId, {
@@ -966,6 +981,10 @@ function TaskDetailTabs({
         <TabsTrigger value="attachments">
           <Paperclip data-icon="inline-start" />
           附件 {count(attachments.data?.items.length)}
+        </TabsTrigger>
+        <TabsTrigger value="history">
+          <History data-icon="inline-start" />
+          变更记录 {count(history.data?.pages[0]?.total)}
         </TabsTrigger>
       </TabsList>
       <TabsContent value="comments" keepMounted className="min-h-[360px]">
@@ -1009,7 +1028,11 @@ function TaskDetailTabs({
           disabled={acting || archived}
           onAttach={onAttach}
           hideHints
+          iconActions
         />
+      </TabsContent>
+      <TabsContent value="history" keepMounted className="min-h-[360px]">
+        <TaskHistoryPanel tenantId={tenantId} projectId={projectId} taskId={task.id} />
       </TabsContent>
     </Tabs>
   );
@@ -1050,37 +1073,40 @@ function TaskDetailFooter({
         }}
       />
       <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-        <span>子任务 {isParent ? (subtasks.data?.total ?? 0) : '—'}</span>
-        <span>计划工时 {task.estimateHours ? `${task.estimateHours}h` : '—'}</span>
-        <span>实际工时 {isParent ? `${subtasks.data?.parentActualHours ?? '0.00'}h` : '—'}</span>
-        <span>评论 {comments.data?.pages[0]?.total ?? 0}</span>
-        <span>附件 {attachments.data?.items.length ?? 0}</span>
+        <span>
+          子任务{' '}
+          <strong className="font-bold text-foreground">
+            {isParent ? (subtasks.data?.total ?? 0) : '—'}
+          </strong>
+        </span>
+        <span>
+          计划工时{' '}
+          <strong className="font-bold text-foreground">
+            {task.estimateHours ? `${task.estimateHours}h` : '—'}
+          </strong>
+        </span>
+        <span>
+          实际工时{' '}
+          <strong className="font-bold text-foreground">
+            {isParent ? `${subtasks.data?.parentActualHours ?? '0.00'}h` : '—'}
+          </strong>
+        </span>
+        <span>
+          评论{' '}
+          <strong className="font-bold text-foreground">
+            {comments.data?.pages[0]?.total ?? 0}
+          </strong>
+        </span>
+        <span>
+          附件{' '}
+          <strong className="font-bold text-foreground">
+            {attachments.data?.items.length ?? 0}
+          </strong>
+        </span>
       </div>
     </div>
   );
 }
-/** Loads the project member list for the assignee picker. */
-function MemberOptions({
-  tenantId,
-  projectId,
-  onSelect,
-}: {
-  tenantId: string;
-  projectId: string;
-  onSelect: (userId: string) => void;
-}) {
-  const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', true));
-  return (
-    <>
-      {(members.data?.items ?? []).map((item) => (
-        <DropdownMenuItem key={item.userId} onClick={() => onSelect(item.userId)}>
-          {item.displayName}
-        </DropdownMenuItem>
-      ))}
-    </>
-  );
-}
-
 export function TaskDetailPage() {
   const { tenantId = '', projectId = '', taskId = '' } = useParams();
   const [dirty, setDirty] = useState(false);

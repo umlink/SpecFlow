@@ -9,19 +9,19 @@ import { lazy, Suspense, useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { Columns3, List, Search, TriangleAlert } from 'lucide-react';
+import { Columns3, List, Search, RotateCcw, TriangleAlert, ChevronDown } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DataTable } from '@/components/common/data-table';
 import { paths } from '@/lib/paths';
@@ -29,8 +29,8 @@ import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { priorityLabels, taskStatusLabels } from '@/features/projects';
 import { useProjectAccess } from '@/features/projects';
-import { projectCandidatesQuery } from '@/features/projects';
-import { projectIterationsQuery } from '@/features/iterations';
+import { ProjectMemberSearchSelect } from '@/features/projects';
+import { projectIterationsQuery, IterationSearchSelect } from '@/features/iterations';
 import { taskListQuery } from './queries';
 import { CreateTaskDialog } from './task-create-dialog';
 import type { TaskFilters } from './api';
@@ -103,7 +103,6 @@ function TaskListPageBody() {
     enabled: view === 'list' && contextReady,
   });
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
-  const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', true));
   const iterationNames = useMemo(
     () => new Map((iterations.data?.items ?? []).map((item) => [item.id, item.name])),
     [iterations.data],
@@ -151,50 +150,8 @@ function TaskListPageBody() {
     <Tabs
       value={view}
       onValueChange={(value) => update({ view: value === 'board' ? 'board' : null })}
-      className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6"
+      className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4"
     >
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-        <p className="mr-auto text-sm text-muted-foreground">
-          任务可在待办直接开始；进入阻塞需填写原因，重开终态任务前先确认需求状态。
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <TabsList aria-label="任务视图">
-            <TabsTrigger value="list">
-              <List data-icon="inline-start" />
-              列表
-            </TabsTrigger>
-            <TabsTrigger value="board">
-              <Columns3 data-icon="inline-start" />
-              看板
-            </TabsTrigger>
-          </TabsList>
-          <ExportExcelButton
-            tenantId={tenantId}
-            projectId={projectId}
-            kind="tasks"
-            filters={taskFilterQuery(filters)}
-            label="导出任务 Excel"
-          />
-          {requirement.data?.status !== 'cancelled' && (
-            <CreateTaskDialog
-              key={`${requirementId || 'all'}:${params.get('newTask') ?? ''}`}
-              autoOpen={params.get('newTask') === '1'}
-              onClosed={() => update({ newTask: null })}
-              tenantId={tenantId}
-              projectId={projectId}
-              requirement={requirement.data}
-              onCreated={(task) =>
-                void navigate(
-                  withDetailReturn(
-                    paths.task(tenantId, projectId, task.id),
-                    location.pathname + location.search,
-                  ),
-                )
-              }
-            />
-          )}
-        </div>
-      </header>
       {requirementId && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span>
@@ -206,93 +163,87 @@ function TaskListPageBody() {
         </div>
       )}
       <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-32 justify-between"
+                aria-label="按状态筛选"
+              />
+            }
+          >
+            {status ? <StatusBadge status={status} className="bg-transparent! px-0" /> : '全部状态'}
+            <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuRadioGroup
+              value={status || 'all'}
+              onValueChange={(value: unknown) => {
+                if (typeof value === 'string') update({ status: value === 'all' ? null : value });
+              }}
+            >
+              <DropdownMenuRadioItem value="all">全部状态</DropdownMenuRadioItem>
+              {Object.entries(taskStatusLabels).map(([value, label]) => (
+                <DropdownMenuRadioItem key={value} value={value}>
+                  <StatusBadge status={value} label={label} />
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-28 justify-between"
+                aria-label="按优先级筛选"
+              />
+            }
+          >
+            {priority ? <PriorityBadge priority={priority} /> : '全部优先级'}
+            <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuRadioGroup
+              value={priority || 'all'}
+              onValueChange={(value: unknown) => {
+                if (typeof value === 'string') update({ priority: value === 'all' ? null : value });
+              }}
+            >
+              <DropdownMenuRadioItem value="all">全部优先级</DropdownMenuRadioItem>
+              {Object.keys(priorityLabels).map((value) => (
+                <DropdownMenuRadioItem key={value} value={value}>
+                  <PriorityBadge priority={value} />
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <LabelFilter
           tenantId={tenantId}
           projectId={projectId}
           value={labelId}
+          variant="dropdown"
           onChange={(id) => update({ labelId: id })}
         />
-        <Select
-          value={status || 'all'}
-          onValueChange={(value) => update({ status: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-32" aria-label="按状态筛选">
-            <SelectValue>{status ? <StatusBadge status={status} /> : '全部状态'}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部状态</SelectItem>
-            {Object.entries(taskStatusLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                <StatusBadge status={value} label={label} />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={priority || 'all'}
-          onValueChange={(value) => update({ priority: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-28" aria-label="按优先级筛选">
-            <SelectValue>
-              {priority ? <PriorityBadge priority={priority} compact /> : '全部优先级'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部优先级</SelectItem>
-            {Object.keys(priorityLabels).map((value) => (
-              <SelectItem key={value} value={value}>
-                <PriorityBadge priority={value} />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={iteration || 'all'}
-          onValueChange={(value) => update({ iteration: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-40" aria-label="按迭代筛选">
-            <SelectValue>
-              {iteration === 'unplanned'
-                ? '未排入迭代'
-                : iteration
-                  ? (iterationNames.get(iteration) ?? '所选迭代')
-                  : '全部迭代'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部迭代</SelectItem>
-            <SelectItem value="unplanned">未排入迭代</SelectItem>
-            {(iterations.data?.items ?? []).map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                {item.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={assignee || 'all'}
-          onValueChange={(value) => update({ assignee: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-36" aria-label="按负责人筛选">
-            <SelectValue>
-              {assignee === 'unassigned'
-                ? '未分配'
-                : assignee
-                  ? (members.data?.items.find((item) => item.userId === assignee)?.displayName ??
-                    '所选成员')
-                  : '全部负责人'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部负责人</SelectItem>
-            <SelectItem value="unassigned">未分配</SelectItem>
-            {(members.data?.items ?? []).map((item) => (
-              <SelectItem key={item.userId} value={item.userId}>
-                {item.displayName}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <IterationSearchSelect
+          tenantId={tenantId}
+          projectId={projectId}
+          value={iteration}
+          selectedLabel={iterationNames.get(iteration)}
+          onChange={(value) => update({ iteration: value })}
+        />
+        <ProjectMemberSearchSelect
+          tenantId={tenantId}
+          projectId={projectId}
+          value={assignee}
+          selectedLabel={rows.find((task) => task.assignee?.id === assignee)?.assignee?.displayName}
+          onChange={(value) => update({ assignee: value })}
+        />
         <form
           className="flex gap-2"
           onSubmit={(event) => {
@@ -305,93 +256,163 @@ function TaskListPageBody() {
             onChange={(event) => setCodeDraft(event.target.value)}
             placeholder="按编码精确查询，如 T-0001"
             aria-label="按业务编码查询"
-            className="w-56"
+            className="h-7 w-56 border-transparent bg-secondary text-xs"
           />
-          <Button type="submit" variant="outline">
+          <Button type="submit" size="sm">
             <Search data-icon="inline-start" />
             查询
           </Button>
         </form>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setCodeDraft('');
+            update({
+              labelId: null,
+              status: null,
+              priority: null,
+              iteration: null,
+              assignee: null,
+              code: null,
+              requirementId: null,
+            });
+          }}
+        >
+          <RotateCcw data-icon="inline-start" />
+          重置
+        </Button>
       </div>
-      <TabsContent value="board" className="flex min-h-0 flex-1 flex-col">
-        <Suspense fallback={<ListSkeleton />}>
-          <TaskBoard
-            key={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-medium">{view === 'list' ? '任务列表' : '任务看板'}</h2>
+            {view === 'list' && query.data && (
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+                {query.data.pages[0]?.total ?? 0}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <TabsList aria-label="任务视图">
+              <TabsTrigger value="list">
+                <List data-icon="inline-start" />
+                列表
+              </TabsTrigger>
+              <TabsTrigger value="board">
+                <Columns3 data-icon="inline-start" />
+                看板
+              </TabsTrigger>
+            </TabsList>
+            <ExportExcelButton
+              tenantId={tenantId}
+              projectId={projectId}
+              kind="tasks"
+              filters={taskFilterQuery(filters)}
+              label="Excel"
+            />
+            {requirement.data?.status !== 'cancelled' && (
+              <CreateTaskDialog
+                key={`${requirementId || 'all'}:${params.get('newTask') ?? ''}`}
+                autoOpen={params.get('newTask') === '1'}
+                onClosed={() => update({ newTask: null })}
+                tenantId={tenantId}
+                projectId={projectId}
+                requirement={requirement.data}
+                onCreated={(task) =>
+                  void navigate(
+                    withDetailReturn(
+                      paths.task(tenantId, projectId, task.id),
+                      location.pathname + location.search,
+                    ),
+                  )
+                }
+              />
+            )}
+          </div>
+        </header>
+        <TabsContent value="board" className="flex min-h-0 flex-1 flex-col">
+          <Suspense fallback={<ListSkeleton />}>
+            <TaskBoard
+              key={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
+              tenantId={tenantId}
+              projectId={projectId}
+              filters={filters}
+              iterationNames={iterationNames}
+              iterationStates={
+                new Map((iterations.data?.items ?? []).map((item) => [item.id, item.status]))
+              }
+              selectedTaskId={params.get('taskId')}
+              onSelectTask={(id) =>
+                setParams((previous) => {
+                  const next = new URLSearchParams(previous);
+                  if (id) {
+                    next.set('taskId', id);
+                    next.set('taskProjectId', projectId);
+                  } else {
+                    next.delete('taskId');
+                    next.delete('taskProjectId');
+                  }
+                  return next;
+                })
+              }
+              onShowList={() => update({ view: null })}
+            />
+          </Suspense>
+        </TabsContent>
+        <TabsContent value="list" className="flex min-h-0 flex-1 flex-col">
+          <TaskInlineEditFeedback
+            edit={edit}
             tenantId={tenantId}
             projectId={projectId}
-            filters={filters}
             iterationNames={iterationNames}
             iterationStates={
               new Map((iterations.data?.items ?? []).map((item) => [item.id, item.status]))
             }
-            selectedTaskId={params.get('taskId')}
-            onSelectTask={(id) =>
-              setParams((previous) => {
-                const next = new URLSearchParams(previous);
-                if (id) {
-                  next.set('taskId', id);
-                  next.set('taskProjectId', projectId);
-                } else {
-                  next.delete('taskId');
-                  next.delete('taskProjectId');
-                }
-                return next;
-              })
-            }
-            onShowList={() => update({ view: null })}
+            canWrite={canWrite}
           />
-        </Suspense>
-      </TabsContent>
-      <TabsContent value="list" className="flex min-h-0 flex-1 flex-col">
-        <TaskInlineEditFeedback
-          edit={edit}
-          tenantId={tenantId}
-          projectId={projectId}
-          iterationNames={iterationNames}
-          iterationStates={
-            new Map((iterations.data?.items ?? []).map((item) => [item.id, item.status]))
-          }
-          canWrite={canWrite}
-        />
-        {loading ? (
-          <ListSkeleton />
-        ) : loadError ? (
-          <ProjectError error={loadError} onRetry={() => void query.refetch()} />
-        ) : rows.length ? (
-          <DataTable
-            label="任务列表"
-            columns={columns}
-            data={rows}
-            getRowId={(task) => task.id}
-            resetKey={JSON.stringify(filters)}
-            storageKey="aiflow.table.tasks.v1"
-            growColumnId="title"
-            bordered
-            stickyLastColumn
-            totalCount={query.data?.pages[0]?.total}
-            hasMore={hasMore}
-            isLoadingMore={query.isFetchingNextPage}
-            onLoadMore={() => {
-              void query.fetchNextPage();
-            }}
-          />
-        ) : (
-          <ProjectEmpty
-            title="还没有任务"
-            description={
-              code
-                ? '没有匹配该编码的任务；请确认编码输入是否完整。'
-                : '创建第一条任务；可关联需求，由需求拆解交付。'
-            }
-          />
-        )}
-        {query.isSuccess && rows.length === 0 && (query.data.pages[0]?.total ?? 0) > 0 && (
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <TriangleAlert className="size-3.5" aria-hidden="true" />
-            列表数据与统计不一致，请刷新重试。
-          </p>
-        )}
-      </TabsContent>
+          {loading ? (
+            <ListSkeleton />
+          ) : loadError ? (
+            <ProjectError error={loadError} onRetry={() => void query.refetch()} />
+          ) : rows.length ? (
+            <DataTable
+              label="任务列表"
+              showHeading={false}
+              columns={columns}
+              data={rows}
+              getRowId={(task) => task.id}
+              resetKey={JSON.stringify(filters)}
+              storageKey="aiflow.table.tasks.v1"
+              growColumnId="title"
+              bordered
+              stickyLastColumn
+              totalCount={query.data?.pages[0]?.total}
+              hasMore={hasMore}
+              isLoadingMore={query.isFetchingNextPage}
+              onLoadMore={() => {
+                void query.fetchNextPage();
+              }}
+            />
+          ) : (
+            <ProjectEmpty
+              title="还没有任务"
+              description={
+                code
+                  ? '没有匹配该编码的任务；请确认编码输入是否完整。'
+                  : '创建第一条任务；可关联需求，由需求拆解交付。'
+              }
+            />
+          )}
+          {query.isSuccess && rows.length === 0 && (query.data.pages[0]?.total ?? 0) > 0 && (
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <TriangleAlert className="size-3.5" aria-hidden="true" />
+              列表数据与统计不一致，请刷新重试。
+            </p>
+          )}
+        </TabsContent>
+      </div>
     </Tabs>
   );
 }

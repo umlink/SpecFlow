@@ -103,6 +103,7 @@ export class RequirementsService {
         tenantId,
         projectId,
         resource: 'requirements',
+        ...(query.q ? { q: query.q } : {}),
         labelId: query.labelId ?? null,
         code: query.code ?? null,
         sort: 'updatedAt_desc_id_desc',
@@ -118,6 +119,9 @@ export class RequirementsService {
         tenantId,
         projectId,
         ...(query.code ? { code: query.code } : {}),
+        ...(query.q
+          ? { OR: [{ title: { contains: query.q } }, { code: { contains: query.q } }] }
+          : {}),
         ...(query.labelId ? { labelLinks: { some: { labelId: query.labelId } } } : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.priority ? { priority: query.priority } : {}),

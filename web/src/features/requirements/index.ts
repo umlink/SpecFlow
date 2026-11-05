@@ -2,3 +2,5 @@
 export { requirementDetailQuery, requirementOptionsQuery } from './queries';
 export type { RequirementDetail } from './schemas';
 export { resourceTreeQuery } from './resource-queries';
+
+export { RequirementSearchSelect } from './requirement-search-select';

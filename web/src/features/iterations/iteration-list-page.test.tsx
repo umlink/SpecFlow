@@ -105,6 +105,6 @@ describe('iteration list page', () => {
       limit: 20,
     });
     harness(`/organizations/${tenantA}/projects/${projectA}/iterations?code=FLOW-I-99`);
-    await screen.findByText('没有匹配该编码的迭代；请确认编码输入是否完整。');
+    await screen.findByText('没有匹配当前筛选的迭代，可重置筛选后查看全部。');
   });
 });

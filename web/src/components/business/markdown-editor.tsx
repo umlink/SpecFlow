@@ -30,6 +30,7 @@ export function MarkdownEditor({
   disabled,
   uploadFile,
   height = 260,
+  fill = false,
   preview: previewProp = 'edit',
 }: {
   value: string;
@@ -40,6 +41,7 @@ export function MarkdownEditor({
   /** Provided only where attachments are allowed; hides the upload command otherwise. */
   uploadFile?: (file: File) => Promise<UploadedReference>;
   height?: number;
+  fill?: boolean;
   preview?: 'edit' | 'live';
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +113,14 @@ export function MarkdownEditor({
   }
 
   return (
-    <div data-color-mode="light" className="rounded-md border border-input">
+    <div
+      data-color-mode="light"
+      className={
+        fill
+          ? 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-none [&_.w-md-editor]:min-h-0 [&_.w-md-editor]:flex-1 [&_.w-md-editor]:rounded-none [&_.w-md-editor]:shadow-none'
+          : 'rounded-md border border-input'
+      }
+    >
       {error ? (
         <p role="alert" className="px-3 pt-2 text-xs text-destructive">
           {error}
@@ -121,8 +130,9 @@ export function MarkdownEditor({
         value={value}
         onChange={(next) => handleChange(next ?? '')}
         preview={previewProp}
-        height={height}
-        visibleDragbar
+        height={fill ? '100%' : height}
+        minHeight={fill ? 0 : undefined}
+        visibleDragbar={!fill}
         commands={uploadFile ? [...getCommands(), uploadCommand] : getCommands()}
         textareaProps={{
           'aria-label': ariaLabel,

@@ -34,7 +34,7 @@ const summarySelect = {
   title: true,
   priority: true,
   status: true,
-  assigneeIdRelation: { select: { id: true, displayName: true } },
+  assigneeIdRelation: { select: { id: true, displayName: true, avatarUrl: true } },
   iterationId: true,
   hasCloseSnapshot: true,
   version: true,

@@ -114,12 +114,13 @@ describe('shared task detail dialog', () => {
     expect(dialog).toHaveClass('flex', 'overflow-hidden');
     const header = dialog.querySelector('[data-slot="dialog-header"]');
     expect(header).not.toBeNull();
-    expect(header).toHaveTextContent('任务详情');
+    expect(header?.querySelector('[data-slot=dialog-title]')).toHaveAccessibleName('任务详情');
     expect(header).toHaveClass('border-b');
     expect(header?.querySelector('button, [role="button"]')).not.toBeNull();
     expect(screen.getByRole('button', { name: '关闭' })).toBeInTheDocument();
     const scrollArea = header!.nextElementSibling;
-    expect(scrollArea).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
+    expect(scrollArea).toHaveClass('min-h-0', 'flex-1', 'overflow-hidden');
+    expect(scrollArea?.querySelector('[data-slot=scroll-area-viewport]')).toBeInTheDocument();
     expect(scrollArea).toHaveTextContent(`完整任务 ${taskA}`);
     expect(header!.contains(screen.getByText(`完整任务 ${taskA}`))).toBe(false);
   });

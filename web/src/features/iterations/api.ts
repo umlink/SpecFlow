@@ -20,6 +20,7 @@ const idempotencyHeaders = (key: string) => ({
 const iterationsPath = '/api/tenants/{tenantId}/projects/{projectId}/iterations' as const;
 type ListQuery = NonNullable<NonNullable<operations['listIterations']['parameters']>['query']>;
 export type IterationFilters = {
+  q?: string;
   status?: IterationStatus;
   code?: string;
 };
@@ -27,6 +28,7 @@ function listQuery(filters: IterationFilters, offset: number, limit: number): Li
   return {
     offset,
     limit,
+    ...(filters.q?.trim() ? { q: filters.q.trim() } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.code?.trim() ? { code: filters.code.trim() } : {}),
   };

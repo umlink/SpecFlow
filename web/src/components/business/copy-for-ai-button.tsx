@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Copy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,16 +11,28 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { buildAiWorkItemRequest, type AiWorkItemReference } from '@/lib/ai-work-item-reference';
 
-export function CopyForAiButton({ reference }: { reference: AiWorkItemReference }) {
-  const [copiedText, setCopiedText] = useState<string | null>(null);
+export function CopyForAiButton({
+  reference,
+  successFeedback = 'message',
+}: {
+  reference: AiWorkItemReference;
+  successFeedback?: 'message' | 'button';
+}) {
+  const [copied, setCopied] = useState<{ text: string } | null>(null);
   const [manualText, setManualText] = useState<string | null>(null);
   const text = buildAiWorkItemRequest(reference);
+  const isCopied = copied?.text === text;
+  useEffect(() => {
+    if (successFeedback !== 'button' || copied?.text !== text) return;
+    const timer = window.setTimeout(() => setCopied(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [copied, successFeedback, text]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedText(text);
+      setCopied({ text });
     } catch {
-      setCopiedText(null);
+      setCopied(null);
       setManualText(text);
     }
   }
@@ -28,12 +40,18 @@ export function CopyForAiButton({ reference }: { reference: AiWorkItemReference 
     <>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
-          <Copy data-icon="inline-start" />
-          复制给 AI
+          {successFeedback === 'button' && isCopied ? (
+            <Check data-icon="inline-start" />
+          ) : (
+            <Copy data-icon="inline-start" />
+          )}
+          {successFeedback === 'button' && isCopied ? '已复制' : '复制给 AI'}
         </Button>
-        <span role="status" className="text-xs text-muted-foreground">
-          {copiedText === text ? '已复制，可粘贴到编码助手' : ''}
-        </span>
+        {successFeedback === 'message' && (
+          <span role="status" className="text-xs text-muted-foreground">
+            {isCopied ? '已复制，可粘贴到编码助手' : ''}
+          </span>
+        )}
       </div>
       <Dialog
         open={manualText !== null}

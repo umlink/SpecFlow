@@ -75,6 +75,10 @@ export const taskQuery = z
   );
 export const taskSummary = z.strictObject({
   ...commonResponse,
+  assignee: commonResponse.assignee
+    .unwrap()
+    .extend({ avatarUrl: z.string().max(500).nullable().optional() })
+    .nullable(),
   parentTaskId: z.uuid().nullable().optional(),
   labels: z.array(labelSummary).optional(),
   status: taskStatus,

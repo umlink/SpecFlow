@@ -11,3 +11,4 @@ export type { ProjectDashboard } from './schemas';
 export { OverviewDashboard, OverviewLoading } from './project-overview-dashboard';
 
 export { useProjectAccess } from './use-project-access';
+export { ProjectMemberSearchSelect } from './project-member-search-select';

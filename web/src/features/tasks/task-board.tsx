@@ -8,9 +8,8 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyDescription, EmptyTitle } from '@/components/ui/empty';
 import { projectQuery, taskStatusLabels } from '@/features/projects';
@@ -78,8 +77,6 @@ export function TaskBoard({
   const [move, setMove] = useState<PendingMove | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unknown, setUnknown] = useState(false);
-  const [showAction, setShowAction] = useState(true);
-  const [notice, setNotice] = useState<string | null>(null);
   const live = useRef(true);
   const lock = useRef(false);
   const lookup = useRef<AbortController | null>(null);
@@ -119,9 +116,7 @@ export function TaskBoard({
     if (!canActOnTask(task.status, action)) return;
     const next = { task, action, key: crypto.randomUUID() };
     setRequest(next);
-    setShowAction(true);
     setError(null);
-    setNotice(null);
     if (action !== 'blocked' && action !== 'cancel' && action !== 'reopen') void save(next);
   }
   async function save(current: BoardRequest, reason?: string) {
@@ -135,7 +130,6 @@ export function TaskBoard({
       if (!live.current) return;
       setRequest(null);
       setUnknown(false);
-      setNotice(`${updated.code} 已更新为${taskStatusLabels[updated.status]}。`);
     } catch (cause: unknown) {
       if (!live.current || isAbortError(cause)) return;
       const unresolved =
@@ -161,9 +155,6 @@ export function TaskBoard({
         setRequest(null);
         setUnknown(false);
         setError(null);
-        setNotice(
-          `已回查 ${latest.code}，当前为${taskStatusLabels[latest.status]}；请核对后再操作。`,
-        );
       } else {
         setRequest({ ...request, task: latest, key: crypto.randomUUID() });
         setError('已加载最新任务；请核对当前状态和保留的输入，再明确提交。');
@@ -188,56 +179,6 @@ export function TaskBoard({
   const visible = boardStatuses.filter((s) => !filters.status || filters.status === s);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-        <p>拖动手柄或用卡片菜单推进任务；已完成任务须明确重开。各列独立分页。</p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          onClick={() =>
-            void client.invalidateQueries({
-              queryKey: ['tenant', tenantId, 'project', projectId, 'tasks'],
-            })
-          }
-        >
-          <RefreshCw data-icon="inline-start" />
-          刷新看板
-        </Button>
-      </div>
-      {readonly && (
-        <Alert>
-          <AlertDescription>
-            {project.data?.status === 'archived'
-              ? '项目已归档，看板只读。'
-              : project.isError
-                ? '无法确认项目访问资格，已禁用状态操作。'
-                : '正在核对项目状态…'}
-          </AlertDescription>
-        </Alert>
-      )}
-      {notice && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {notice}
-        </p>
-      )}
-      {unknown && !showAction && (
-        <Alert variant="destructive">
-          <AlertTitle>仍有待回查的任务</AlertTitle>
-          <AlertDescription>
-            <p>{error}</p>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setShowAction(true);
-              }}
-            >
-              回查原任务
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
       <DndContext
         sensors={sensors}
         collisionDetection={pointerWithin}
@@ -266,9 +207,11 @@ export function TaskBoard({
           },
         }}
       >
-        <div
+        <ScrollArea
           ref={boardElement}
-          className="min-h-0 min-w-0 flex-1 overflow-x-auto pb-2"
+          className="flex-1"
+          orientation="horizontal"
+          contentClassName="h-full"
           aria-label="任务看板"
         >
           <div
@@ -290,7 +233,7 @@ export function TaskBoard({
               />
             ))}
           </div>
-        </div>
+        </ScrollArea>
         <DragOverlay dropAnimation={null}>
           {active && (
             <Card size="sm" className="w-64">
@@ -303,30 +246,32 @@ export function TaskBoard({
           )}
         </DragOverlay>
       </DndContext>
-      {request && showAction && (
-        <TaskBoardActionDialog
-          request={request}
-          tenantId={tenantId}
-          projectId={projectId}
-          iterationNames={iterationNames}
-          iterationStates={iterationStates}
-          pending={Boolean(move)}
-          error={error}
-          unknown={unknown}
-          onSubmit={(reason) => {
-            if (canActOnTask(request.task.status, request.action)) void save(request, reason);
-          }}
-          onClose={() => {
-            if (unknown) {
-              setShowAction(false);
-              return;
-            }
-            setRequest(null);
-            setError(null);
-          }}
-          onRefresh={refreshRequest}
-        />
-      )}
+      {request &&
+        (error ||
+          request.action === 'blocked' ||
+          request.action === 'cancel' ||
+          request.action === 'reopen') && (
+          <TaskBoardActionDialog
+            request={request}
+            tenantId={tenantId}
+            projectId={projectId}
+            iterationNames={iterationNames}
+            iterationStates={iterationStates}
+            pending={Boolean(move)}
+            error={error}
+            unknown={unknown}
+            allowDeferUnknown={false}
+            onSubmit={(reason) => {
+              if (canActOnTask(request.task.status, request.action)) void save(request, reason);
+            }}
+            onClose={() => {
+              if (unknown) return;
+              setRequest(null);
+              setError(null);
+            }}
+            onRefresh={refreshRequest}
+          />
+        )}
     </div>
   );
 }

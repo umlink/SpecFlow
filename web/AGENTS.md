@@ -3,6 +3,7 @@
 适用本仓。组合工作区同时遵循 [根约定](../AGENTS.md)；独立检出时使用任务提供的有效规格，缺失会影响业务的规则先核实。
 
 - 修改入口、目录、路由、权限、组件、请求或前端测试前，必须读 [前端开发规范](docs/development.md) 的对应节。执行采用其中入口链和业务 feature 边界，按需创建文件。
+- 修改 UI 前，必须读 [系统 UI 风格规范](docs/ui-design.md) 对应章节；删除配色、下拉/搜索/滚动、任务弹窗及任务列表/看板按其中已确认规则实现。
 - 沿用 React 19/TS/Vite 8、React Router 7、shadcn/ui/Tailwind、TanStack Query 和 openapi-fetch；初始化先核对依赖兼容并写 lockfile，版本不能跟随最新网页自动升级。
 - 页面仅组合展示和交互；业务请求在 feature api/query 文件，底层网络只在 `src/lib/api`，跨业务组件不能反向依赖具体 feature。
 - 路由与菜单读取同份元信息；平台、全局账号、组织、项目分层校验；URL 与前端隐藏只用于导航体验，实际授权由后端决定。

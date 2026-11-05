@@ -23,9 +23,6 @@ import { taskStatusLabels } from '@/features/projects';
 import { TaskBoardActionDialog } from './task-board-action-dialog';
 import type { TaskInlineEdit } from './use-task-inline-edit';
 
-const triggerClass =
-  'flex h-8 min-w-0 items-center gap-0.5 rounded-md text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60';
-
 export function TaskInlineField({
   task,
   field,
@@ -41,14 +38,14 @@ export function TaskInlineField({
       <DropdownMenuTrigger
         disabled={edit.disabled}
         aria-label={`修改任务 ${task.code} 的${label}`}
-        render={<button type="button" className={triggerClass} />}
+        render={<Button type="button" variant="secondary" size="sm" className="min-w-0" />}
       >
         {field === 'status' ? (
-          <StatusBadge status={task.status} />
+          <StatusBadge status={task.status} className="bg-transparent! px-0" />
         ) : (
-          <PriorityBadge priority={task.priority} compact />
+          <PriorityBadge priority={task.priority} />
         )}
-        <ChevronDown className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <ChevronDown data-icon="inline-end" className="text-muted-foreground" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-40">
         {field === 'priority' ? (

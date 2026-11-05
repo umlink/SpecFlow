@@ -235,13 +235,14 @@ for (const width of [1440, 1280, 1024]) {
     await blocked.getByRole('button', { name: '打开任务 确认登录输入边界' }).click();
     const detail = page.getByRole('dialog', { name: '任务详情', exact: true });
     await expect(
-      detail.getByRole('heading', { name: '确认登录输入边界', exact: true }),
+      detail.getByRole('button', { name: '确认登录输入边界', exact: true }),
     ).toBeVisible();
     await expect(page).toHaveURL(/view=board.*taskId=/);
     await detail.getByRole('button', { name: '全屏查看' }).click();
     await expect(detail.getByRole('button', { name: '退出全屏' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(detail.getByRole('button', { name: '全屏查看' })).toBeVisible();
+    await detail.getByRole('tab', { name: /评论/ }).click();
     await detail.getByLabel('评论内容').fill('未发布评论');
     await detail.getByRole('button', { name: '关闭', exact: true }).click();
     await page
@@ -250,14 +251,7 @@ for (const width of [1440, 1280, 1024]) {
       .click();
     await expect(detail.getByLabel('评论内容')).toHaveValue('未发布评论');
     await detail.getByLabel('评论内容').fill('');
-    await detail.getByLabel('估算工时（小时）').fill('3.00');
-    await detail.getByRole('button', { name: '关闭', exact: true }).click();
-    await page
-      .getByRole('dialog', { name: '放弃未保存的修改？' })
-      .getByRole('button', { name: '继续编辑' })
-      .click();
-    await detail.getByLabel('估算工时（小时）').fill('2.00');
-    await detail.getByRole('button', { name: '编辑标题与描述' }).click();
+    await detail.getByRole('button', { name: '确认登录输入边界', exact: true }).click();
     await detail.getByLabel('任务标题', { exact: true }).fill('未保存修改');
     await page.evaluate('window.history.back()');
     const discard = page.getByRole('dialog', { name: '放弃未保存的修改？' });

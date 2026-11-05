@@ -44,3 +44,4 @@ junit*.xml
 
 # 本地工具数据（不回传仓库）
 .workbuddy/
+.openidea

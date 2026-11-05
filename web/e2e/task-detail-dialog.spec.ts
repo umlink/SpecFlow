@@ -84,7 +84,7 @@ for (const width of [1440, 1280, 1024]) {
     await page.getByRole('button', { name: '打开任务 实现登录表单校验', exact: true }).click();
     const detail = page.getByRole('dialog', { name: '任务详情', exact: true });
     await expect(
-      detail.getByRole('heading', { name: '实现登录表单校验', exact: true }),
+      detail.getByRole('button', { name: '实现登录表单校验', exact: true }),
     ).toBeVisible();
     await expect(page).toHaveURL(
       `${base}/tasks?priority=P1&taskId=${fixtureTaskId}&taskProjectId=${projectId}`,
@@ -100,7 +100,7 @@ for (const width of [1440, 1280, 1024]) {
     });
     await page.keyboard.press('Escape');
     await expect(detail.getByRole('button', { name: '全屏查看' })).toBeVisible();
-    await detail.getByRole('button', { name: '编辑标题与描述' }).click();
+    await detail.getByRole('button', { name: '实现登录表单校验', exact: true }).click();
     await detail.getByLabel('任务标题', { exact: true }).fill('尚未保存');
     await detail.getByRole('button', { name: '关闭', exact: true }).click();
     const discard = page.getByRole('dialog', { name: '放弃未保存的修改？' });
@@ -159,12 +159,12 @@ for (const width of [1440, 1280, 1024]) {
     });
     await page.getByRole('button', { name: /星河 · 今日待办/ }).click();
     await expect(
-      detail.getByRole('heading', { name: '实现登录表单校验', exact: true }),
+      detail.getByRole('button', { name: '实现登录表单校验', exact: true }),
     ).toBeVisible();
     await expect(page).toHaveURL(`${source}&taskId=${fixtureTaskId}&taskProjectId=${projectId}`);
     await page.reload();
     await expect(
-      detail.getByRole('heading', { name: '实现登录表单校验', exact: true }),
+      detail.getByRole('button', { name: '实现登录表单校验', exact: true }),
     ).toBeVisible();
     await detail.getByRole('button', { name: '关闭', exact: true }).click();
     await expect(page).toHaveURL(source);
@@ -217,7 +217,7 @@ for (const width of [1440, 1280, 1024]) {
 
     await page.goto(`${base}/tasks/${fixtureTaskId}`);
     await expect(
-      detail.getByRole('heading', { name: '实现登录表单校验', exact: true }),
+      detail.getByRole('button', { name: '实现登录表单校验', exact: true }),
     ).toBeVisible();
     await expect(page).toHaveURL(
       `${base}/tasks?taskId=${fixtureTaskId}&taskProjectId=${projectId}`,

@@ -195,9 +195,7 @@ for (const width of [1440, 1280, 1024]) {
     await expect(page).toHaveURL(
       `${base}?source=overview&taskId=00000000-0000-4000-8000-000000000011&taskProjectId=${projectId}`,
     );
-    await expect(
-      page.getByRole('heading', { name: '实现登录表单校验', exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: '实现登录表单校验', exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

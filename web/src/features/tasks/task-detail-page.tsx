@@ -6,18 +6,34 @@ import { detailReturnPath } from '@/lib/detail-navigation';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { SubtaskPanel } from './subtask-panel';
 import { ItemLabels } from '@/features/labels';
-import { TaskTimeCard } from '@/features/timesheets';
+import { TaskTimeCard, taskEntriesAllQuery, timePolicyQuery } from '@/features/timesheets';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
-import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
+import {
+  ArrowLeft,
+  Clock,
+  Eye,
+  ListTree,
+  MessageSquare,
+  MoreHorizontal,
+  Paperclip,
+  Pencil,
+  Save,
+  XIcon,
+} from 'lucide-react';
+import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -26,29 +42,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useSession } from '@/lib/auth/session';
 import { Textarea } from '@/components/ui/textarea';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { uploadAttachment } from '@/features/work-items/api';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
-import {
-  priorityLabels,
-  projectCandidatesQuery,
-  projectQuery,
-  requirementStatusLabels,
-  taskStatusLabels,
-} from '@/features/projects';
+import { priorityLabels, projectCandidatesQuery, projectQuery } from '@/features/projects';
 import { projectIterationsQuery } from '@/features/iterations';
 import { requirementDetailQuery } from '@/features/requirements';
 import {
@@ -61,12 +65,28 @@ import {
   updateTask,
   updateTaskFields,
 } from './api';
-import { invalidateTaskScope, taskDetailQuery, taskHistoryQuery } from './queries';
+import { invalidateTaskScope, taskChildrenQuery, taskDetailQuery } from './queries';
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
-import { taskPropertiesSchema } from './schemas';
-import type { TaskDetail, TaskStatus } from './schemas';
+import { taskEstimateSchema } from './schemas';
+import {
+  TaskDetailControlsSlot,
+  TaskDetailFooterSlot,
+  TaskDetailTitleSlot,
+} from './task-detail-header-slot';
+import { documentAttachmentsQuery, documentCommentsQuery } from '@/features/work-items/queries';
+import type { TaskDetail, TaskPriority, TaskStatus } from './schemas';
+
+/**
+ * The task detail body is a single flat column: card rings, fills and inner
+ * padding are removed so sections read as one continuous document.
+ */
+const flatSections = [
+  'flex min-w-0 w-full flex-col gap-6',
+  '[&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:p-0 [&_[data-slot=card]]:ring-0',
+  '[&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0 [&_[data-slot=card-footer]]:px-0',
+].join(' ');
 
 function DetailSkeleton() {
   return (
@@ -115,113 +135,10 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
     </div>
   );
 }
-/** Keep dirty scheduling input and its original version across background refreshes. */
-function ScheduleFields({
-  task,
-  archived,
-  onSubmit,
-  submitting,
-  onDirtyChange,
-}: {
-  task: TaskDetail;
-  archived: boolean;
-  onSubmit: (
-    values: { estimateHours: string; dueDate: string },
-    version: number,
-  ) => Promise<TaskDetail | null>;
-  submitting: boolean;
-  onDirtyChange?: (dirty: boolean) => void;
-}) {
-  const [baseline, setBaseline] = useState(task);
-  const [estimateHours, setEstimateHours] = useState(task.estimateHours ?? '');
-  const [dueDate, setDueDate] = useState(task.dueDate ?? '');
-  const dirty =
-    estimateHours !== (baseline.estimateHours ?? '') || dueDate !== (baseline.dueDate ?? '');
-  useEffect(() => {
-    onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
-  // Adopt a new server snapshot only for a pristine form; dirty inputs keep
-  // their original version. The guarded render update avoids an effect reset.
-  if (!dirty && baseline.version !== task.version) {
-    setBaseline(task);
-    setEstimateHours(task.estimateHours ?? '');
-    setDueDate(task.dueDate ?? '');
-  }
-  const [error, setError] = useState<string | null>(null);
-  async function save(): Promise<void> {
-    const parsed = taskPropertiesSchema.safeParse({ estimateHours, dueDate });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '请检查输入。');
-      return;
-    }
-    setError(null);
-    const updated = await onSubmit(parsed.data, baseline.version);
-    if (updated) {
-      setBaseline(updated);
-      setEstimateHours(updated.estimateHours ?? '');
-      setDueDate(updated.dueDate ?? '');
-    }
-  }
-  return (
-    <div className="flex flex-col gap-3">
-      <Field data-invalid={Boolean(error)}>
-        <FieldLabel htmlFor="detail-estimate">估算工时（小时）</FieldLabel>
-        <Input
-          id="detail-estimate"
-          value={estimateHours}
-          disabled={archived}
-          inputMode="decimal"
-          placeholder="可留空"
-          aria-invalid={Boolean(error)}
-          onChange={(event) => setEstimateHours(event.target.value)}
-        />
-        {error && <FieldError errors={[{ message: error }]} />}
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="detail-due">截止日期</FieldLabel>
-        <Input
-          id="detail-due"
-          type="date"
-          value={dueDate}
-          disabled={archived}
-          onChange={(event) => setDueDate(event.target.value)}
-        />
-      </Field>
-      {dirty && task.version !== baseline.version && (
-        <>
-          <p className="text-xs text-muted-foreground">
-            服务端内容已更新，本次排期输入和原版本已保留。
-          </p>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={submitting}
-            onClick={() => {
-              setBaseline(task);
-              setEstimateHours(task.estimateHours ?? '');
-              setDueDate(task.dueDate ?? '');
-            }}
-          >
-            放弃排期输入并使用服务端值
-          </Button>
-        </>
-      )}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="w-fit"
-        disabled={archived || submitting}
-        onClick={() => void save()}
-      >
-        保存工时与截止
-      </Button>
-    </div>
-  );
-}
 function TaskDetailPageBody({
   taskIdOverride,
   onDirtyChange,
+  onTaskMetaChange,
   tenantIdOverride,
   projectIdOverride,
   onDeleted,
@@ -231,6 +148,12 @@ function TaskDetailPageBody({
   projectIdOverride?: string;
   onDeleted?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  onTaskMetaChange?: (meta: {
+    title: string;
+    code: string;
+    requirementTitle?: string;
+    iterationName?: string;
+  }) => void;
 }) {
   const {
     tenantId: routeTenantId = '',
@@ -249,7 +172,6 @@ function TaskDetailPageBody({
   const [conflict, setConflict] = useState(false);
   const navigate = useNavigate();
   const query = useQuery(taskDetailQuery(tenantId, projectId, taskId));
-  const history = useInfiniteQuery(taskHistoryQuery(tenantId, projectId, taskId));
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const project = useQuery(projectQuery(tenantId, projectId));
   // Kept above the early returns so hook order stays stable across renders.
@@ -258,6 +180,8 @@ function TaskDetailPageBody({
     enabled: Boolean(query.data?.requirementId),
   });
   const [error, setError] = useState<string | null>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const [titleEditing, setTitleEditing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [preview, setPreview] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
@@ -265,19 +189,33 @@ function TaskDetailPageBody({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [savingSchedule, setSavingSchedule] = useState(false);
   const [form, setForm] = useState({ title: '', descriptionMd: '' });
   const [original, setOriginal] = useState({ title: '', descriptionMd: '', version: 0 });
   const [commentDirty, setCommentDirty] = useState(false);
-  const [scheduleDirty, setScheduleDirty] = useState(false);
+  // `null` falls back to the server value, so the input follows refreshes until edited.
+  const [estimateInput, setEstimateInput] = useState<string | null>(null);
   useEffect(() => {
     onDirtyChange?.(
       commentDirty ||
-        scheduleDirty ||
-        (editing &&
+        ((editing || titleEditing) &&
           (form.title !== original.title || form.descriptionMd !== original.descriptionMd)),
     );
-  }, [editing, form, original, commentDirty, scheduleDirty, onDirtyChange]);
+  }, [editing, titleEditing, form, original, commentDirty, onDirtyChange]);
+  useEffect(() => {
+    if (titleEditing) titleInputRef.current?.focus();
+  }, [titleEditing]);
+  const estimateHoursValue = query.data?.estimateHours ?? '';
+  const estimateDraft = estimateInput ?? estimateHoursValue;
+  const taskTitle = query.data?.title;
+  const taskCode = query.data?.code;
+  const requirementTitle = relatedRequirement.data?.title;
+  const iterationName = (iterations.data?.items ?? []).find(
+    (item) => item.id === query.data?.iterationId,
+  )?.name;
+  useEffect(() => {
+    if (taskTitle && taskCode)
+      onTaskMetaChange?.({ title: taskTitle, code: taskCode, requirementTitle, iterationName });
+  }, [taskTitle, taskCode, requirementTitle, iterationName, onTaskMetaChange]);
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
@@ -326,9 +264,6 @@ function TaskDetailPageBody({
   const task = query.data;
   const archived = project.data?.status === 'archived';
   const actions = statusActions(task.status);
-  const openIterations = (iterations.data?.items ?? []).filter(
-    (item) => item.status === 'planned' || item.status === 'active',
-  );
   async function submitBlocked(): Promise<void> {
     if (!blockedReason.trim()) {
       setError('进入阻塞必须填写阻塞原因。');
@@ -362,10 +297,77 @@ function TaskDetailPageBody({
       setPreview(false);
     }
   }
+  function changeStatus(value: ExecutionState): void {
+    if (!actions.transitions.includes(value)) return;
+    if (value === 'blocked') {
+      setBlockedReason('');
+      setBlockedOpen(true);
+      return;
+    }
+    void run(
+      () =>
+        transitionTask(tenantId, projectId, taskId, value, task.version, {
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      '状态变更未完成，请重试。',
+    );
+  }
+  function changeAssignee(value: string | null): void {
+    if (value === (task.assignee?.id ?? null)) return;
+    void run(
+      () => updateTaskFields(tenantId, projectId, taskId, { assigneeId: value }, task.version),
+      '更新负责人未完成，请重试。',
+    );
+  }
+  function changePriority(value: TaskPriority): void {
+    if (value === task.priority) return;
+    void run(
+      () => updateTaskFields(tenantId, projectId, taskId, { priority: value }, task.version),
+      '更新优先级未完成，请重试。',
+    );
+  }
+  /** The estimate saves on blur; an empty value clears it. */
+  async function saveEstimate(): Promise<void> {
+    const value = estimateDraft.trim();
+    if (value === (task.estimateHours ?? '')) return;
+    const parsed = taskEstimateSchema.safeParse(value);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? '请检查输入。');
+      return;
+    }
+    setError(null);
+    const updated = await run(
+      () =>
+        updateTaskFields(
+          tenantId,
+          projectId,
+          taskId,
+          { estimateHours: parsed.data || null },
+          task.version,
+        ),
+      '保存估算工时未完成，请重试。',
+    );
+    if (updated) setEstimateInput(null);
+  }
+  /** Title inline edit keeps the snapshot version taken when the editor opened. */
+  function openTitleEdit(): void {
+    setOriginal({
+      title: task.title,
+      descriptionMd: task.descriptionMd ?? '',
+      version: task.version,
+    });
+    setForm({ title: task.title, descriptionMd: task.descriptionMd ?? '' });
+    setError(null);
+    setTitleEditing(true);
+  }
+  function cancelTitleEdit(): void {
+    setTitleEditing(false);
+    setError(null);
+  }
   return (
     <div className="flex min-w-0 w-full flex-col gap-6">
       {conflict &&
-        (editing ? (
+        (editing || titleEditing ? (
           <ConflictReview
             draft={`标题：${form.title}\n\n描述：\n${form.descriptionMd}`}
             load={async () => {
@@ -398,32 +400,166 @@ function TaskDetailPageBody({
           </Button>
         ))}
 
-      <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Link
-          to={
-            !taskIdOverride && returnPath
-              ? returnPath
-              : paths.project(tenantId, projectId) + '/tasks'
-          }
-          className="hover:text-foreground"
-        >
-          {!taskIdOverride && returnPath
-            ? returnPath.startsWith(paths.workbench(tenantId))
-              ? '返回工作台'
-              : '返回来源'
-            : '任务'}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="font-mono">{task.code}</span>
-      </nav>
-      <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="font-mono">
-            {task.code}
-          </Badge>
-          <StatusBadge status={task.status} />
-          <PriorityBadge priority={task.priority} />
-          {task.hasCloseSnapshot && <Badge variant="secondary">曾入关闭快照</Badge>}
+      <TaskDetailTitleSlot>
+        {titleEditing ? (
+          <span className="flex min-w-0 items-center gap-1">
+            <Input
+              ref={titleInputRef}
+              aria-label="任务标题"
+              className="h-7 text-sm"
+              disabled={acting || archived}
+              maxLength={200}
+              value={form.title}
+              onChange={(event) =>
+                setForm((previous) => ({ ...previous, title: event.target.value }))
+              }
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void submitEdit();
+                if (event.key === 'Escape') cancelTitleEdit();
+              }}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="保存标题"
+              disabled={acting || archived}
+              onClick={() => void submitEdit()}
+            >
+              <Save />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="取消编辑标题"
+              onClick={cancelTitleEdit}
+            >
+              <XIcon />
+            </Button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            title="点击编辑标题"
+            disabled={acting || archived}
+            className="min-w-0 max-w-full truncate rounded-sm text-left hover:underline"
+            onClick={openTitleEdit}
+          >
+            {task.title}
+          </button>
+        )}
+      </TaskDetailTitleSlot>
+      <TaskDetailControlsSlot>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">负责人</span>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="负责人"
+                    disabled={acting || archived}
+                  />
+                }
+              >
+                {task.assignee?.displayName ?? '未分配'}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onClick={() => changeAssignee(null)}>未分配</DropdownMenuItem>
+                <MemberOptions
+                  tenantId={tenantId}
+                  projectId={projectId}
+                  onSelect={changeAssignee}
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="状态（执行态互转）"
+                  disabled={acting || archived || actions.transitions.length === 0}
+                />
+              }
+            >
+              <StatusBadge status={task.status} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {actions.transitions.map((value) => (
+                <DropdownMenuItem key={value} onClick={() => changeStatus(value)}>
+                  <StatusBadge status={value} />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="优先级"
+                  disabled={acting || archived}
+                />
+              }
+            >
+              <PriorityBadge priority={task.priority} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {Object.keys(priorityLabels).map((value) => (
+                <DropdownMenuItem key={value} onClick={() => changePriority(value as TaskPriority)}>
+                  <PriorityBadge priority={value} />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <span className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">截止日期</span>
+            <Input
+              type="date"
+              aria-label="截止日期"
+              className="h-7 w-36 px-2 text-xs"
+              value={task.dueDate ?? ''}
+              disabled={acting || archived}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === (task.dueDate ?? '')) return;
+                void run(
+                  () =>
+                    updateTaskFields(
+                      tenantId,
+                      projectId,
+                      taskId,
+                      { dueDate: value || null },
+                      task.version,
+                    ),
+                  '保存截止日期未完成，请重试。',
+                );
+              }}
+            />
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">计划工时</span>
+            <Input
+              aria-label="计划工时"
+              className="h-7 w-16 px-2 text-xs"
+              inputMode="decimal"
+              placeholder="可留空"
+              value={estimateDraft}
+              disabled={acting || archived}
+              onChange={(event) => setEstimateInput(event.target.value)}
+              onBlur={() => void saveEstimate()}
+            />
+          </span>
           <CopyForAiButton
             reference={{
               tenantId,
@@ -432,181 +568,146 @@ function TaskDetailPageBody({
               id: task.id,
             }}
           />
-        </div>
-        {editing ? (
-          <Input
-            disabled={acting || archived}
-            value={form.title}
-            onChange={(event) =>
-              setForm((previous) => ({ ...previous, title: event.target.value }))
-            }
-            aria-label="任务标题"
-            maxLength={200}
-          />
-        ) : (
-          <h1 className="break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
-            {task.title}
-          </h1>
-        )}
-        {archived && (
-          <Alert>
-            <AlertTitle>项目已归档</AlertTitle>
-            <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
-          </Alert>
-        )}
-        {task.status === 'blocked' && task.blockedReason && !editing && (
-          <Alert>
-            <AlertTitle>阻塞原因</AlertTitle>
-            <AlertDescription>{task.blockedReason}</AlertDescription>
-          </Alert>
-        )}
-        {!editing && !archived && (
-          <div className="flex flex-wrap items-center gap-2">
+          {actions.canComplete && (
             <Button
               disabled={acting}
               type="button"
-              variant="outline"
               size="sm"
-              onClick={() => {
-                setOriginal({
-                  title: task.title,
-                  descriptionMd: task.descriptionMd ?? '',
-                  version: task.version,
-                });
-                setForm({ title: task.title, descriptionMd: task.descriptionMd ?? '' });
-                setEditing(true);
-              }}
+              onClick={() =>
+                void run(
+                  () =>
+                    completeTask(tenantId, projectId, taskId, task.version, crypto.randomUUID()),
+                  '标记完成未完成，请重试。',
+                )
+              }
             >
-              <Pencil data-icon="inline-start" />
-              编辑标题与描述
+              标记完成
             </Button>
-            {actions.canComplete && (
-              <Button
-                disabled={acting}
-                type="button"
-                size="sm"
-                onClick={() =>
-                  void run(
-                    () =>
-                      completeTask(tenantId, projectId, taskId, task.version, crypto.randomUUID()),
-                    '标记完成未完成，请重试。',
-                  )
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button type="button" variant="ghost" size="sm" disabled={acting} />}
+            >
+              更多
+              <MoreHorizontal data-icon="inline-end" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {actions.canReopen && (
+                <DropdownMenuItem onClick={() => setReopenOpen(true)}>重开任务</DropdownMenuItem>
+              )}
+              {actions.canCancel && (
+                <DropdownMenuItem variant="destructive" onClick={() => setCancelOpen(true)}>
+                  取消任务
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={
+                  acting ||
+                  archived ||
+                  editing ||
+                  titleEditing ||
+                  commentDirty ||
+                  task.hasCloseSnapshot ||
+                  (!canManage && task.createdBy.id !== userId)
                 }
+                title={
+                  task.hasCloseSnapshot ? '已进入关闭快照的任务不能删除，请改用取消。' : undefined
+                }
+                onClick={() => setDeleteOpen(true)}
               >
-                标记完成
-              </Button>
-            )}
-            {actions.canReopen && (
-              <Button
-                disabled={acting}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setReopenOpen(true)}
-              >
-                重开任务
-              </Button>
-            )}
-            {actions.canCancel && (
-              <Button
-                disabled={acting}
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                onClick={() => setCancelOpen(true)}
-              >
-                取消任务
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              disabled={
-                acting ||
-                archived ||
-                editing ||
-                commentDirty ||
-                scheduleDirty ||
-                task.hasCloseSnapshot ||
-                (!canManage && task.createdBy.id !== userId)
-              }
-              title={
-                task.hasCloseSnapshot ? '已进入关闭快照的任务不能删除，请改用取消。' : undefined
-              }
-              onClick={() => setDeleteOpen(true)}
-            >
-              删除任务
-            </Button>
-          </div>
+                删除任务
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </TaskDetailControlsSlot>
+      {(archived || error) && (
+        <header className="flex flex-col gap-3">
+          {archived && (
+            <Alert>
+              <AlertTitle>项目已归档</AlertTitle>
+              <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
+            </Alert>
+          )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertTitle>操作未完成</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+        </header>
+      )}
+      <div className={flatSections}>
+        {task.status === 'blocked' && task.blockedReason && !editing && (
+          <p className="rounded-md border-l-4 border-destructive bg-amber-100/70 px-3 py-2 text-sm text-destructive dark:bg-amber-500/10">
+            <span className="font-semibold">阻塞原因：</span>
+            {task.blockedReason}
+          </p>
         )}
-        {editing && (
-          <div className="flex gap-2">
-            <Button
-              disabled={acting || archived}
-              type="button"
-              size="sm"
-              onClick={() => void submitEdit()}
-            >
-              <Save data-icon="inline-start" />
-              保存
-            </Button>
-            <Button
-              disabled={acting}
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setEditing(false);
-                setPreview(false);
-                setError(null);
-              }}
-            >
-              取消编辑
-            </Button>
-          </div>
-        )}
-        {error && (
-          <Alert variant="destructive">
-            <AlertTitle>操作未完成</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-      </header>
-      <ItemLabels
-        key={`${task.id}/${task.version}`}
-        tenantId={tenantId}
-        projectId={projectId}
-        labels={task.labels ?? []}
-        disabled={acting || archived}
-        onSave={async (labelIds) => {
-          await updateTaskFields(tenantId, projectId, task.id, { labelIds }, task.version);
-          await invalidateTaskScope(queryClient, tenantId, projectId, task.id);
-        }}
-      />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="rounded-lg bg-muted/60 p-4">
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
-                <CardTitle>描述</CardTitle>
-                {editing && (
+                <CardTitle>任务详情</CardTitle>
+                {editing ? (
+                  <div className="flex items-center gap-1">
+                    <Button
+                      disabled={acting}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={preview}
+                      onClick={() => setPreview((value) => !value)}
+                    >
+                      <Eye data-icon="inline-start" />
+                      {preview ? '继续编辑' : '预览'}
+                    </Button>
+                    <Button
+                      disabled={acting || archived}
+                      type="button"
+                      size="sm"
+                      onClick={() => void submitEdit()}
+                    >
+                      <Save data-icon="inline-start" />
+                      保存
+                    </Button>
+                    <Button
+                      disabled={acting}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setEditing(false);
+                        setPreview(false);
+                        setError(null);
+                      }}
+                    >
+                      取消
+                    </Button>
+                  </div>
+                ) : (
                   <Button
-                    disabled={acting}
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    aria-pressed={preview}
-                    onClick={() => setPreview((value) => !value)}
+                    size="icon-sm"
+                    aria-label="编辑描述"
+                    title="编辑描述"
+                    disabled={acting || archived}
+                    onClick={() => {
+                      setOriginal({
+                        title: task.title,
+                        descriptionMd: task.descriptionMd ?? '',
+                        version: task.version,
+                      });
+                      setForm({ title: task.title, descriptionMd: task.descriptionMd ?? '' });
+                      setEditing(true);
+                    }}
                   >
-                    <Eye data-icon="inline-start" />
-                    {preview ? '继续编辑' : '预览'}
+                    <Pencil />
                   </Button>
                 )}
               </div>
-              <CardDescription>Markdown 格式；脚本与原始 HTML 会被转义。</CardDescription>
             </CardHeader>
             <CardContent>
               {editing ? (
@@ -630,333 +731,19 @@ function TaskDetailPageBody({
               )}
             </CardContent>
           </Card>
-          <TaskTimeCard tenantId={tenantId} projectId={projectId} taskId={taskId} />
-          <DocumentCommentsCard
-            tenantId={tenantId}
-            projectId={projectId}
-            documentType="task"
-            documentId={taskId}
-            onDirtyChange={setCommentDirty}
-            readOnly={archived}
-          />
-          <SubtaskPanel
-            key={`${tenantId}:${projectId}:${task.id}`}
-            tenantId={tenantId}
-            projectId={projectId}
-            parent={task}
-            archived={archived}
-          />
-          <DocumentAttachmentsCard
-            tenantId={tenantId}
-            projectId={projectId}
-            documentType="task"
-            documentId={taskId}
-            entityLabel="任务"
-            version={task.version}
-            onChanged={() => invalidateTaskScope(queryClient, tenantId, projectId, taskId)}
-            disabled={acting || archived}
-            onAttach={(mountIds) =>
-              attachTaskFiles(tenantId, projectId, taskId, mountIds, task.version)
-            }
-          />
         </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>属性</CardTitle>
-              <CardDescription>变更即时保存；估算与截止日期按保存按钮提交。</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="detail-priority">优先级</FieldLabel>
-                  <Select
-                    value={task.priority}
-                    disabled={acting || archived}
-                    onValueChange={(value) => {
-                      if (value)
-                        void run(
-                          () =>
-                            updateTaskFields(
-                              tenantId,
-                              projectId,
-                              taskId,
-                              { priority: value },
-                              task.version,
-                            ),
-                          '更新优先级未完成，请重试。',
-                        );
-                    }}
-                  >
-                    <SelectTrigger id="detail-priority" className="w-full">
-                      <SelectValue>
-                        <PriorityBadge priority={task.priority} />
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.keys(priorityLabels).map((value) => (
-                        <SelectItem key={value} value={value}>
-                          <PriorityBadge priority={value} />
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="detail-assignee">负责人</FieldLabel>
-                  <Select
-                    value={task.assignee?.id ?? 'none'}
-                    disabled={acting || archived}
-                    onValueChange={(value) => {
-                      if (!value) return;
-                      void run(
-                        () =>
-                          updateTaskFields(
-                            tenantId,
-                            projectId,
-                            taskId,
-                            { assigneeId: value === 'none' ? null : value },
-                            task.version,
-                          ),
-                        '更新负责人未完成，请重试。',
-                      );
-                    }}
-                  >
-                    <SelectTrigger id="detail-assignee" className="w-full">
-                      <SelectValue>{task.assignee?.displayName ?? '未分配'}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">未分配</SelectItem>
-                      <MemberOptions tenantId={tenantId} projectId={projectId} />
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="detail-status">状态（执行态互转）</FieldLabel>
-                  <Select
-                    value={task.status}
-                    disabled={acting || archived || actions.transitions.length === 0}
-                    onValueChange={(value) => {
-                      if (!value || !actions.transitions.includes(value as ExecutionState)) return;
-                      if (value === 'blocked') {
-                        setBlockedReason('');
-                        setBlockedOpen(true);
-                        return;
-                      }
-                      void run(
-                        () =>
-                          transitionTask(
-                            tenantId,
-                            projectId,
-                            taskId,
-                            value as ExecutionState,
-                            task.version,
-                            { idempotencyKey: crypto.randomUUID() },
-                          ),
-                        '状态变更未完成，请重试。',
-                      );
-                    }}
-                  >
-                    <SelectTrigger id="detail-status" className="w-full">
-                      <SelectValue>
-                        <StatusBadge status={task.status} />
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={task.status}>
-                        <StatusBadge status={task.status} />
-                      </SelectItem>
-                      {actions.transitions.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          <StatusBadge status={value} />
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="detail-iteration">所属迭代</FieldLabel>
-                  <Select
-                    value={task.iterationId ?? 'unplanned'}
-                    disabled={acting || archived || Boolean(task.requirementId)}
-                    onValueChange={(value) => {
-                      if (value === (task.iterationId ?? 'unplanned')) return;
-                      void run(
-                        () =>
-                          updateTaskFields(
-                            tenantId,
-                            projectId,
-                            taskId,
-                            { iterationId: value === 'unplanned' ? null : value },
-                            task.version,
-                          ),
-                        '迭代调整未完成，请重试。',
-                      );
-                    }}
-                  >
-                    <SelectTrigger id="detail-iteration" className="w-full">
-                      <SelectValue>
-                        {task.requirementId
-                          ? '跟随需求当前迭代'
-                          : task.iterationId
-                            ? (openIterations.find((item) => item.id === task.iterationId)?.name ??
-                              '当前迭代')
-                            : '未排入迭代'}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="unplanned">未排入迭代</SelectItem>
-                      {openIterations.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    {task.requirementId
-                      ? '有关联需求的任务不能单独换迭代；请先在需求上调整。'
-                      : '仅计划中/进行中的迭代可接收执行态任务。'}
-                  </p>
-                </Field>
-                <ScheduleFields
-                  key={task.id}
-                  task={task}
-                  archived={archived}
-                  submitting={savingSchedule}
-                  onDirtyChange={setScheduleDirty}
-                  onSubmit={async (values, version) => {
-                    setSavingSchedule(true);
-                    const updated = await run(
-                      () =>
-                        updateTaskFields(
-                          tenantId,
-                          projectId,
-                          taskId,
-                          {
-                            estimateHours: values.estimateHours || null,
-                            dueDate: values.dueDate || null,
-                          },
-                          version,
-                        ),
-                      '保存工时与截止未完成，请重试。',
-                    );
-                    setSavingSchedule(false);
-                    return updated;
-                  }}
-                />
-              </FieldGroup>
-            </CardContent>
-          </Card>
-          {task.requirementId && (
-            <Card>
-              <CardHeader>
-                <CardTitle>关联需求</CardTitle>
-                <CardDescription>任务迭代与完成限制均由该需求决定。</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {relatedRequirement.isPending ? (
-                  <p className="text-sm text-muted-foreground">正在加载需求信息…</p>
-                ) : relatedRequirement.data ? (
-                  <div className="flex flex-col gap-2 text-sm">
-                    <Link
-                      to={`${paths.project(tenantId, projectId)}/requirements/${task.requirementId}`}
-                      className="font-medium hover:underline"
-                    >
-                      {relatedRequirement.data.title}
-                    </Link>
-                    <span className="text-xs text-muted-foreground">
-                      当前状态：
-                      {requirementStatusLabels[relatedRequirement.data.status] ??
-                        relatedRequirement.data.status}
-                    </span>
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">无法加载关联需求信息。</p>
-                )}
-              </CardContent>
-            </Card>
-          )}
-          <Card>
-            <CardHeader>
-              <CardTitle>状态时间线</CardTitle>
-              <CardDescription>最近 20 条状态变化。</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {history.isError && !history.data ? (
-                <Alert variant="destructive">
-                  <AlertTitle>任务时间线加载失败</AlertTitle>
-                  <AlertDescription>
-                    <Button
-                      disabled={acting}
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void history.refetch()}
-                    >
-                      重新加载任务时间线
-                    </Button>
-                  </AlertDescription>
-                </Alert>
-              ) : history.isPending ? (
-                <p
-                  role="status"
-                  aria-label="正在加载状态时间线"
-                  className="text-sm text-muted-foreground"
-                >
-                  正在加载…
-                </p>
-              ) : history.data?.pages.some((page) => page.items.length) ? (
-                <ol className="flex list-none flex-col gap-3 p-0">
-                  {history.data.pages
-                    .flatMap((page) => page.items)
-                    .map((event) => (
-                      <li key={event.id} className="flex items-start gap-2 text-sm">
-                        <StatusIcon
-                          status={event.toStatus}
-                          className="mt-0.5 size-3.5 text-muted-foreground"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="text-muted-foreground">
-                            {event.fromStatus
-                              ? `${taskStatusLabels[event.fromStatus] ?? event.fromStatus} → `
-                              : '创建 → '}
-                            {taskStatusLabels[event.toStatus] ?? event.toStatus}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {event.actor.displayName} ·{' '}
-                            {new Intl.DateTimeFormat('zh-CN', {
-                              month: 'short',
-                              day: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            }).format(new Date(event.createdAt))}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-muted-foreground">暂无状态变化记录。</p>
-              )}
-              {history.hasNextPage && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={history.isFetchingNextPage}
-                  onClick={() => void history.fetchNextPage()}
-                >
-                  加载更多状态历史
-                </Button>
-              )}
-              {history.isFetchNextPageError && (
-                <p role="status" className="text-sm text-destructive">
-                  下一页加载失败，请重试。
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+        <TaskDetailTabs
+          tenantId={tenantId}
+          projectId={projectId}
+          task={task}
+          archived={archived}
+          acting={acting}
+          onCommentDirty={setCommentDirty}
+          onAttachmentsChanged={() => invalidateTaskScope(queryClient, tenantId, projectId, taskId)}
+          onAttach={(mountIds) =>
+            attachTaskFiles(tenantId, projectId, taskId, mountIds, task.version)
+          }
+        />
       </div>
       {/* 进入阻塞：B-05 要求必填阻塞原因。 */}
       <Dialog open={blockedOpen} onOpenChange={setBlockedOpen}>
@@ -1106,18 +893,189 @@ function TaskDetailPageBody({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <TaskDetailFooterSlot>
+        <TaskDetailFooter
+          tenantId={tenantId}
+          projectId={projectId}
+          task={task}
+          acting={acting}
+          archived={archived}
+        />
+      </TaskDetailFooterSlot>
+    </div>
+  );
+}
+/**
+ * Every panel stays mounted so all queries start together; tab counts reuse
+ * the same query keys as the panels and therefore add no extra requests.
+ */
+function TaskDetailTabs({
+  tenantId,
+  projectId,
+  task,
+  archived,
+  acting,
+  onCommentDirty,
+  onAttachmentsChanged,
+  onAttach,
+}: {
+  tenantId: string;
+  projectId: string;
+  task: TaskDetail;
+  archived: boolean;
+  acting: boolean;
+  onCommentDirty: (dirty: boolean) => void;
+  onAttachmentsChanged: () => Promise<unknown>;
+  onAttach: (mountIds: string[]) => Promise<unknown>;
+}) {
+  const session = useSession();
+  const policy = useQuery(timePolicyQuery(tenantId, projectId));
+  const subtasks = useQuery({
+    ...taskChildrenQuery(tenantId, projectId, task.id),
+    enabled: !task.parentTaskId,
+  });
+  const comments = useInfiniteQuery(documentCommentsQuery(tenantId, projectId, 'task', task.id));
+  const attachments = useQuery(documentAttachmentsQuery(tenantId, projectId, 'task', task.id));
+  const userId = session.user?.id;
+  const timeEntries = useInfiniteQuery({
+    ...taskEntriesAllQuery(tenantId, projectId, {
+      startDate: task.createdAt.slice(0, 10),
+      endDate: policy.data?.today ?? task.createdAt.slice(0, 10),
+      taskId: task.id,
+      userId,
+    }),
+    enabled: Boolean(userId && policy.data?.today),
+  });
+  const count = (value: number | undefined) =>
+    value === undefined ? null : <span className="text-xs text-muted-foreground">({value})</span>;
+  return (
+    <Tabs defaultValue="comments" className="gap-4">
+      <TabsList className="w-fit">
+        <TabsTrigger value="comments">
+          <MessageSquare data-icon="inline-start" />
+          评论 {count(comments.data?.pages[0]?.total)}
+        </TabsTrigger>
+        <TabsTrigger value="subtasks">
+          <ListTree data-icon="inline-start" />
+          子任务 {count(task.parentTaskId ? undefined : subtasks.data?.total)}
+        </TabsTrigger>
+        <TabsTrigger value="time">
+          <Clock data-icon="inline-start" />
+          工时明细 {count(timeEntries.data?.pages[0]?.total)}
+        </TabsTrigger>
+        <TabsTrigger value="attachments">
+          <Paperclip data-icon="inline-start" />
+          附件 {count(attachments.data?.items.length)}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="comments" keepMounted className="min-h-[360px]">
+        <DocumentCommentsCard
+          tenantId={tenantId}
+          projectId={projectId}
+          documentType="task"
+          documentId={task.id}
+          onDirtyChange={onCommentDirty}
+          readOnly={archived}
+          hideHints
+        />
+      </TabsContent>
+      <TabsContent value="subtasks" keepMounted className="min-h-[360px]">
+        <SubtaskPanel
+          key={`${tenantId}:${projectId}:${task.id}`}
+          tenantId={tenantId}
+          projectId={projectId}
+          parent={task}
+          archived={archived}
+          hideHints
+        />
+      </TabsContent>
+      <TabsContent value="time" keepMounted className="min-h-[360px]">
+        <TaskTimeCard
+          tenantId={tenantId}
+          projectId={projectId}
+          taskId={task.id}
+          startDate={task.createdAt.slice(0, 10)}
+        />
+      </TabsContent>
+      <TabsContent value="attachments" keepMounted className="min-h-[360px]">
+        <DocumentAttachmentsCard
+          tenantId={tenantId}
+          projectId={projectId}
+          documentType="task"
+          documentId={task.id}
+          entityLabel="任务"
+          version={task.version}
+          onChanged={onAttachmentsChanged}
+          disabled={acting || archived}
+          onAttach={onAttach}
+          hideHints
+        />
+      </TabsContent>
+    </Tabs>
+  );
+}
+/** Fixed task summary row: labels plus counts, reusing the existing queries. */
+function TaskDetailFooter({
+  tenantId,
+  projectId,
+  task,
+  acting,
+  archived,
+}: {
+  tenantId: string;
+  projectId: string;
+  task: TaskDetail;
+  acting: boolean;
+  archived: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const subtasks = useQuery({
+    ...taskChildrenQuery(tenantId, projectId, task.id),
+    enabled: !task.parentTaskId,
+  });
+  const comments = useInfiniteQuery(documentCommentsQuery(tenantId, projectId, 'task', task.id));
+  const attachments = useQuery(documentAttachmentsQuery(tenantId, projectId, 'task', task.id));
+  const isParent = !task.parentTaskId;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-xs">
+      <ItemLabels
+        key={`${task.id}/${task.version}`}
+        tenantId={tenantId}
+        projectId={projectId}
+        labels={task.labels ?? []}
+        disabled={acting || archived}
+        onSave={async (labelIds) => {
+          await updateTaskFields(tenantId, projectId, task.id, { labelIds }, task.version);
+          await invalidateTaskScope(queryClient, tenantId, projectId, task.id);
+        }}
+      />
+      <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+        <span>子任务 {isParent ? (subtasks.data?.total ?? 0) : '—'}</span>
+        <span>计划工时 {task.estimateHours ? `${task.estimateHours}h` : '—'}</span>
+        <span>实际工时 {isParent ? `${subtasks.data?.parentActualHours ?? '0.00'}h` : '—'}</span>
+        <span>评论 {comments.data?.pages[0]?.total ?? 0}</span>
+        <span>附件 {attachments.data?.items.length ?? 0}</span>
+      </div>
     </div>
   );
 }
 /** Loads the project member list for the assignee picker. */
-function MemberOptions({ tenantId, projectId }: { tenantId: string; projectId: string }) {
+function MemberOptions({
+  tenantId,
+  projectId,
+  onSelect,
+}: {
+  tenantId: string;
+  projectId: string;
+  onSelect: (userId: string) => void;
+}) {
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', true));
   return (
     <>
       {(members.data?.items ?? []).map((item) => (
-        <SelectItem key={item.userId} value={item.userId}>
+        <DropdownMenuItem key={item.userId} onClick={() => onSelect(item.userId)}>
           {item.displayName}
-        </SelectItem>
+        </DropdownMenuItem>
       ))}
     </>
   );
@@ -1140,12 +1098,19 @@ export function TaskDetailContent({
   projectId,
   taskId,
   onDirtyChange,
+  onTaskMetaChange,
   onDeleted,
 }: {
   tenantId: string;
   projectId: string;
   taskId: string;
   onDirtyChange: (dirty: boolean) => void;
+  onTaskMetaChange?: (meta: {
+    title: string;
+    code: string;
+    requirementTitle?: string;
+    iterationName?: string;
+  }) => void;
   onDeleted: () => void;
 }) {
   return (
@@ -1155,6 +1120,7 @@ export function TaskDetailContent({
         projectIdOverride={projectId}
         taskIdOverride={taskId}
         onDirtyChange={onDirtyChange}
+        onTaskMetaChange={onTaskMetaChange}
         onDeleted={onDeleted}
       />
     </WorkItemAttachmentMedia>

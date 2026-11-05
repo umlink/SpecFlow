@@ -73,7 +73,7 @@ for (const width of [1440, 1280, 1024]) {
     await expect(page).not.toHaveURL(/newTask=1/);
     await page.goto(`${prefix}/requirements/${requirement}`);
     await card.getByRole('link', { name: /FLOW-T-1/ }).click();
-    await page.getByRole('button', { name: '编辑标题与描述' }).click();
+    await page.getByRole('button', { name: '实现登录表单校验', exact: true }).click();
     await page.getByRole('textbox', { name: '任务标题' }).fill('尚未保存的任务修改');
     await page.getByRole('link', { name: '返回来源' }).click();
     await expect(page.getByRole('dialog', { name: '放弃未保存的修改？' })).toBeVisible();

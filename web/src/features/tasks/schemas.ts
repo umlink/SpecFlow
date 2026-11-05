@@ -78,8 +78,9 @@ export const taskFormSchema = z.object({
   estimateHours: z.union([z.literal(''), optionalEstimate]),
   dueDate: optionalDate,
 });
+export const taskEstimateSchema = z.union([z.literal(''), optionalEstimate]);
 export const taskPropertiesSchema = z.object({
-  estimateHours: z.union([z.literal(''), optionalEstimate]),
+  estimateHours: taskEstimateSchema,
   dueDate: optionalDate,
 });
 export type TaskStatus = z.infer<typeof taskStatusSchema>;

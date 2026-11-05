@@ -32,11 +32,9 @@ test('task list shows rows and the detail renders status, timeline and propertie
   await expect(page.getByText(/共 1 条任务/)).toBeVisible();
   await page.getByRole('button', { name: '打开任务 实现登录表单校验' }).click();
   await expect(page).toHaveURL(new RegExp('/tasks/' + fixtureTaskId));
-  await expect(page.getByRole('heading', { name: '实现登录表单校验' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '实现登录表单校验', exact: true })).toBeVisible();
   await expect(page.getByText('这是只读的任务说明。')).toBeVisible();
-  await expect(page.getByText('状态时间线')).toBeVisible();
-  await expect(page.getByText('创建 → 待办')).toBeVisible();
-  await expect(page.getByText('保存工时与截止')).toBeVisible();
+  await expect(page.getByLabel('计划工时')).toBeVisible();
   expect(errors).toEqual([]);
 });
 test('creating a task navigates to its detail page', async ({ page }) => {
@@ -47,16 +45,16 @@ test('creating a task navigates to its detail page', async ({ page }) => {
   await page.getByLabel('标题').fill('完善登录表单校验');
   await page.getByRole('button', { name: '创建任务' }).click();
   await expect(page).toHaveURL(new RegExp('/tasks/' + fixtureTaskId));
-  await expect(page.getByRole('heading', { name: '完善登录表单校验' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '完善登录表单校验', exact: true })).toBeVisible();
 });
 test('moving to blocked requires a reason and shows it on the page', async ({ page }) => {
   await mockApi(page);
   await login(page);
   await openTasks(page);
   await page.getByRole('button', { name: '打开任务 实现登录表单校验' }).click();
-  await expect(page.getByRole('heading', { name: '实现登录表单校验' })).toBeVisible();
-  await page.getByRole('combobox', { name: '状态（执行态互转）' }).click();
-  await page.getByRole('option', { name: '阻塞' }).click();
+  await expect(page.getByRole('button', { name: '实现登录表单校验', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '状态（执行态互转）' }).click();
+  await page.getByRole('menuitem', { name: '阻塞' }).click();
   await expect(page.getByText('转入阻塞', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '确认转入阻塞' })).toBeDisabled();
   await page.getByLabel('阻塞原因').fill('等待第三方接口联调环境');
@@ -70,10 +68,11 @@ test('completing and reopening a task round-trips through the confirm dialog', a
   await login(page);
   await openTasks(page);
   await page.getByRole('button', { name: '打开任务 实现登录表单校验' }).click();
-  await expect(page.getByRole('heading', { name: '实现登录表单校验' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '实现登录表单校验', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '标记完成' }).click();
   await expect(page.getByText('已完成', { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: '重开任务' }).click();
+  await page.getByRole('button', { name: '更多' }).click();
+  await page.getByRole('menuitem', { name: '重开任务' }).click();
   await expect(page.getByText(/任务将重开为待办/)).toBeVisible();
   await page.getByRole('button', { name: '确认重开为待办' }).click();
   await expect(page.getByText('待办', { exact: true }).first()).toBeVisible();
@@ -87,7 +86,7 @@ test('task pages stay within 1280px', async ({ page }) => {
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 1280);
   await page.screenshot({ path: 'test-results/tasks-1280.png', fullPage: true });
   await page.getByRole('button', { name: '打开任务 实现登录表单校验' }).click();
-  await expect(page.getByRole('heading', { name: '实现登录表单校验' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '实现登录表单校验', exact: true })).toBeVisible();
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 1280);
   await page.screenshot({ path: 'test-results/task-detail-1280.png', fullPage: true });
 });

@@ -141,6 +141,7 @@ for (const width of [1440, 1280, 1024]) {
     await expect(labels).toHaveCount(0);
     await expect(page.getByLabel('事项标签')).toContainText('前端');
     expect(assigned).toBe(true);
+    await page.getByRole('tab', { name: /子任务/ }).click();
     await expect(page.getByRole('link', { name: /独立子任务/ })).toBeVisible();
     await expect(page.getByText('父任务直接记录 0.50h')).toBeVisible();
     await page.getByText('父任务直接记录 0.50h').scrollIntoViewIfNeeded();
@@ -152,7 +153,9 @@ for (const width of [1440, 1280, 1024]) {
     const create = page.getByRole('dialog', { name: '新建子任务' });
     await create.getByLabel('标题', { exact: true }).fill('浏览器创建的子任务');
     await create.getByRole('button', { name: '创建任务', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '浏览器创建的子任务' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: '浏览器创建的子任务', exact: true }),
+    ).toBeVisible();
     expect(created).toBe(true);
     expect(creation).toMatchObject({ parentTaskId: fixtureTaskId });
     await expect(page.getByRole('link', { name: '返回父任务' })).toHaveAttribute(

@@ -10,28 +10,29 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/business/status-badge';
 import { paths } from '@/lib/paths';
-import { listChildTasks } from './api';
 import { CreateTaskDialog } from './task-create-dialog';
+import { taskChildrenQuery } from './queries';
 import type { TaskDetail } from './schemas';
 export function SubtaskPanel({
   tenantId,
   projectId,
   parent,
   archived,
+  hideHints = false,
 }: {
   tenantId: string;
   projectId: string;
   parent: TaskDetail;
   archived: boolean;
+  /** Tabs already label the panel; drop the secondary guidance text. */
+  hideHints?: boolean;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
   const source = location.pathname + location.search + location.hash;
   const query = useQuery({
-    queryKey: ['tenant', tenantId, 'project', projectId, 'task-children', parent.id],
-    queryFn: ({ signal }) => listChildTasks(tenantId, projectId, parent.id, signal),
+    ...taskChildrenQuery(tenantId, projectId, parent.id),
     enabled: !parent.parentTaskId,
-    gcTime: 0,
   });
   const viewport = useRef<HTMLDivElement>(null);
   const rows = query.data?.items ?? [];
@@ -48,7 +49,9 @@ export function SubtaskPanel({
       <Card>
         <CardHeader>
           <CardTitle>父任务</CardTitle>
-          <CardDescription>父子任务状态与事实独立维护，不自动联动。</CardDescription>
+          {!hideHints && (
+            <CardDescription>父子任务状态与事实独立维护，不自动联动。</CardDescription>
+          )}
         </CardHeader>
         <CardContent>
           <Link to={withDetailReturn(paths.task(tenantId, projectId, parent.parentTaskId), source)}>
@@ -73,10 +76,12 @@ export function SubtaskPanel({
             />
           )}
         </div>
-        <CardDescription>
-          支持一层、最多 100
-          项；创建时默认沿用父任务归属，之后独立维护。父任务状态及估算不自动汇总；项目统计按每条任务与工时记录计数。
-        </CardDescription>
+        {!hideHints && (
+          <CardDescription>
+            支持一层、最多 100
+            项；创建时默认沿用父任务归属，之后独立维护。父任务状态及估算不自动汇总；项目统计按每条任务与工时记录计数。
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {query.isPending ? (
@@ -127,11 +132,7 @@ export function SubtaskPanel({
                   })}
                 </div>
               </div>
-            ) : (
-              <p className="py-3 text-sm text-muted-foreground">
-                还没有子任务，可将大任务拆成独立推进的小项。
-              </p>
-            )}
+            ) : null}
           </>
         )}
       </CardContent>

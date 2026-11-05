@@ -195,8 +195,8 @@ test('task detail revalidates an external state change on visibility regain and 
   await page.goto(
     `/organizations/${tenantA}/projects/00000000-0000-4000-8000-000000000010/tasks/${fixtureTaskId}`,
   );
-  await expect(page.getByRole('heading', { name: '实现登录表单校验' })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: '状态（执行态互转）' })).toContainText('待办');
+  await expect(page.getByRole('button', { name: '实现登录表单校验', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '状态（执行态互转）' })).toContainText('待办');
   state.taskStatus = 'done';
   const refreshed = page.waitForResponse(
     (response) =>

@@ -40,6 +40,7 @@ export function DocumentCommentsCard({
   documentId,
   onDirtyChange,
   readOnly = false,
+  hideHints = false,
 }: {
   tenantId: string;
   projectId: string;
@@ -47,6 +48,8 @@ export function DocumentCommentsCard({
   documentId: string;
   onDirtyChange?: (dirty: boolean) => void;
   readOnly?: boolean;
+  /** Tabs already label the panel; drop the secondary guidance text. */
+  hideHints?: boolean;
 }) {
   const session = useSession();
   const project = useQuery(projectQuery(tenantId, projectId));
@@ -106,7 +109,7 @@ export function DocumentCommentsCard({
     <Card>
       <CardHeader>
         <CardTitle>评论</CardTitle>
-        <CardDescription>支持 Markdown；按时间从新到旧排列。</CardDescription>
+        {!hideHints && <CardDescription>支持 Markdown；按时间从新到旧排列。</CardDescription>}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
@@ -118,10 +121,18 @@ export function DocumentCommentsCard({
             placeholder="写下评论，支持 Markdown（@ 提醒将在后续版本开放）"
             aria-label="评论内容"
           />
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-muted-foreground">
-              仅项目成员可见；发布后本人可删除。
-            </span>
+          <div
+            className={
+              hideHints
+                ? 'flex items-center justify-end gap-3'
+                : 'flex items-center justify-between gap-3'
+            }
+          >
+            {!hideHints && (
+              <span className="text-xs text-muted-foreground">
+                仅项目成员可见；发布后本人可删除。
+              </span>
+            )}
             <Button
               type="button"
               size="sm"
@@ -200,9 +211,7 @@ export function DocumentCommentsCard({
               </li>
             ))}
           </ul>
-        ) : query.isError ? null : (
-          <p className="py-2 text-sm text-muted-foreground">还没有评论。</p>
-        )}
+        ) : null}
         {query.hasNextPage && (
           <Button
             type="button"

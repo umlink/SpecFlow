@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
-import { getTask, listTaskHistory, listTasks } from './api';
+import { getTask, listChildTasks, listTaskHistory, listTasks } from './api';
 import type { TaskFilters } from './api';
 
 export const taskScope = (tenantId: string, projectId: string) =>
@@ -35,6 +35,12 @@ export const taskDetailQuery = (tenantId: string, projectId: string, taskId: str
     queryFn: ({ signal }) => getTask(tenantId, projectId, taskId, signal),
     staleTime: 0,
     retry: retryReadFailure,
+  });
+export const taskChildrenQuery = (tenantId: string, projectId: string, parentId: string) =>
+  queryOptions({
+    queryKey: ['tenant', tenantId, 'project', projectId, 'task-children', parentId] as const,
+    queryFn: ({ signal }) => listChildTasks(tenantId, projectId, parentId, signal),
+    gcTime: 0,
   });
 export const taskHistoryQuery = (tenantId: string, projectId: string, taskId: string) =>
   infiniteQueryOptions({

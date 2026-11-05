@@ -47,6 +47,22 @@ export const entriesQuery = (tenantId: string, projectId: string, filter: Entrie
     gcTime: 0,
     retry: retryReadFailure,
   });
+/** Loads every page for a fixed task scope; the detail view lists all entries. */
+export const taskEntriesAllQuery = (
+  tenantId: string,
+  projectId: string,
+  filter: Omit<EntriesFilter, 'cursor' | 'limit'>,
+) =>
+  infiniteQueryOptions({
+    queryKey: [...timeScope(tenantId), projectId, 'entries', 'all', filter],
+    queryFn: ({ pageParam, signal }) =>
+      listTimeEntries(tenantId, projectId, { ...filter, cursor: pageParam, limit: 100 }, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) =>
+      last.pageInfo.hasMore ? (last.pageInfo.nextCursor ?? undefined) : undefined,
+    gcTime: 0,
+    retry: retryReadFailure,
+  });
 export const timeSummaryQuery = (tenantId: string, projectId: string, filter: SummaryFilter) =>
   queryOptions({
     queryKey: [...timeScope(tenantId), projectId, 'summary', filter],

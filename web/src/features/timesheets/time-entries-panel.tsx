@@ -1,6 +1,6 @@
 import { DataTable, DataTableValue } from '@/components/common/data-table';
-import { useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,7 +18,7 @@ import { clientErrorCodes } from '@/lib/api/error-codes';
 import { useSession } from '@/lib/auth/session';
 import { deleteTimeEntry } from './api';
 import { canEditEntry, displayHours } from './calendar';
-import { entriesQuery, invalidateTime } from './queries';
+import { entriesQuery, invalidateTime, taskEntriesAllQuery } from './queries';
 import { TimeEntryDialog } from './time-entry-dialog';
 import { TimeError, TimeLoading } from './time-feedback';
 import type { DateRange, TimeEntry, TimePolicy } from './schemas';
@@ -30,6 +30,7 @@ export function TimeEntriesPanel({
   range,
   taskId,
   userId,
+  mode = 'paged',
 }: {
   tenantId: string;
   projectId: string;
@@ -37,6 +38,8 @@ export function TimeEntriesPanel({
   range: DateRange;
   taskId?: string | null;
   userId?: string;
+  /** `all` loads every page for a fixed scope and hides the pager (task detail). */
+  mode?: 'paged' | 'all';
 }) {
   const session = useSession(),
     queryClient = useQueryClient();
@@ -47,15 +50,31 @@ export function TimeEntriesPanel({
   const [busy, setBusy] = useState(false);
   const deleteRequest = useRef<{ key: string; entryId: string } | null>(null);
   const lock = useRef(false);
-  const query = useQuery(
-    entriesQuery(tenantId, projectId, {
-      ...range,
-      cursor,
-      limit: 20,
-      userId,
-      ...(taskId === null ? { nonTask: 'true' } : taskId ? { taskId } : {}),
-    }),
-  );
+  const filter = {
+    ...range,
+    userId,
+    ...(taskId === null ? { nonTask: 'true' as const } : taskId ? { taskId } : {}),
+  };
+  const query = useQuery({
+    ...entriesQuery(tenantId, projectId, { ...filter, cursor, limit: 20 }),
+    enabled: mode === 'paged',
+  });
+  const all = useInfiniteQuery({
+    ...taskEntriesAllQuery(tenantId, projectId, filter),
+    enabled: mode === 'all',
+  });
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = all;
+  useEffect(() => {
+    if (mode === 'all' && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [mode, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const entries =
+    mode === 'all'
+      ? (all.data?.pages.flatMap((page) => page.items) ?? [])
+      : (query.data?.items ?? []);
+  const pending = mode === 'all' ? all.isPending : query.isPending;
+  const failed = mode === 'all' ? all.isError : query.isError;
+  const failure = mode === 'all' ? all.error : query.error;
+  const retry = () => (mode === 'all' ? void all.refetch() : void query.refetch());
   async function remove(): Promise<void> {
     if (!deleting || lock.current) return;
     lock.current = true;
@@ -87,9 +106,11 @@ export function TimeEntriesPanel({
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <CardTitle>工时明细</CardTitle>
-          <CardDescription>
-            {range.startDate} 至 {range.endDate} · {userId ? '本人/所选成员明细' : '项目授权明细'}
-          </CardDescription>
+          {mode === 'paged' && (
+            <CardDescription>
+              {`${range.startDate} 至 ${range.endDate} · ${userId ? '本人/所选成员明细' : '项目授权明细'}`}
+            </CardDescription>
+          )}
         </div>
         <TimeEntryDialog
           tenantId={tenantId}
@@ -107,56 +128,67 @@ export function TimeEntriesPanel({
             <AlertDescription>已有记录可查看，恢复项目后才可维护。</AlertDescription>
           </Alert>
         )}
-        {query.isPending ? (
+        {pending ? (
           <TimeLoading />
-        ) : query.isError ? (
-          <TimeError error={query.error} retry={() => void query.refetch()} />
+        ) : failed ? (
+          <TimeError error={failure} retry={retry} />
         ) : (
           <>
-            {query.data.items.length ? (
+            {entries.length ? (
               <div className="overflow-x-auto">
                 <DataTable
                   label="工时记录"
+                  showHeading={mode === 'paged'}
                   columns={[
                     {
-                      id: 'column0',
+                      id: 'date',
                       enableHiding: false,
-                      header: '日期 / 记录人',
-                      size: 170,
+                      header: '日期',
+                      size: 110,
                       accessorFn: (row) => row.cells[0],
                       cell: DataTableValue,
                     },
                     {
-                      id: 'column1',
-                      header: '实际投入',
-                      size: 240,
+                      id: 'user',
+                      header: '记录人',
+                      size: 150,
                       accessorFn: (row) => row.cells[1],
                       cell: DataTableValue,
                     },
                     {
-                      id: 'column2',
-                      header: '说明',
-                      size: 170,
+                      id: 'hours',
+                      header: '实际投入',
+                      size: 110,
                       accessorFn: (row) => row.cells[2],
                       cell: DataTableValue,
                     },
                     {
-                      id: 'column3',
-                      header: '操作',
+                      id: 'note',
+                      header: '说明',
                       size: 170,
                       accessorFn: (row) => row.cells[3],
                       cell: DataTableValue,
                     },
+                    {
+                      id: 'actions',
+                      header: '操作',
+                      size: 150,
+                      accessorFn: (row) => row.cells[4],
+                      cell: DataTableValue,
+                    },
                   ]}
-                  data={query.data.items.map((entry) => {
+                  data={entries.map((entry) => {
                     const editable = canEditEntry(entry, policy, session.user?.id);
                     return {
                       id: String(`${entry.id}:${entry.version}`),
                       cells: [
                         <div className="min-w-0 whitespace-normal break-words">
-                          <div>{entry.workDate}</div>
+                          {entry.workDate}
+                        </div>,
+                        <div className="min-w-0 whitespace-normal break-words">
+                          <div>{entry.user.displayName}</div>
                           <div className="text-xs text-muted-foreground">
-                            {entry.user.displayName} · {entry.taskId ? '任务工时' : '非任务工时'}
+                            {entry.taskId ? '任务工时' : '非任务工时'}
                           </div>
                         </div>,
                         <div className="min-w-0 whitespace-normal break-words">
@@ -177,7 +209,7 @@ export function TimeEntriesPanel({
                             />
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant="outline"
                               disabled={!editable}
                               onClick={() => {
                                 setDeleting(entry);
@@ -201,9 +233,8 @@ export function TimeEntriesPanel({
                   getRowId={(row) => row.id}
                   resetKey="工时记录"
                   storageKey="krflow:table:time-entries-panel.tsx:0"
-                  growColumnId="column2"
+                  growColumnId="note"
                   bordered
-                  stickyLastColumn
                   rowHeight={76}
                   className="h-80 flex-none"
                 />
@@ -216,33 +247,35 @@ export function TimeEntriesPanel({
                 </EmptyHeader>
               </Empty>
             )}
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-muted-foreground">共 {query.data.total} 条</span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!previous.length}
-                  onClick={() => {
-                    setCursor(previous.at(-1));
-                    setPrevious(previous.slice(0, -1));
-                  }}
-                >
-                  上一页
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!query.data.pageInfo.hasMore}
-                  onClick={() => {
-                    setPrevious([...previous, cursor]);
-                    setCursor(query.data.pageInfo.nextCursor ?? undefined);
-                  }}
-                >
-                  下一页
-                </Button>
+            {mode === 'paged' && (
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-muted-foreground">共 {query.data?.total ?? 0} 条</span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!previous.length}
+                    onClick={() => {
+                      setCursor(previous.at(-1));
+                      setPrevious(previous.slice(0, -1));
+                    }}
+                  >
+                    上一页
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!query.data?.pageInfo.hasMore}
+                    onClick={() => {
+                      setPrevious([...previous, cursor]);
+                      setCursor(query.data?.pageInfo.nextCursor ?? undefined);
+                    }}
+                  >
+                    下一页
+                  </Button>
+                </div>
               </div>
-            </div>
+            )}
           </>
         )}
         <Dialog

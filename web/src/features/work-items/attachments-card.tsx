@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { EmptyState } from '@/components/common/empty-state';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { unlinkAttachmentReference, fetchAttachmentContent, uploadAttachment } from './api';
@@ -42,6 +43,7 @@ export function DocumentAttachmentsCard({
   onChanged,
   disabled,
   onAttach,
+  hideHints = false,
 }: {
   tenantId: string;
   projectId: string;
@@ -52,6 +54,8 @@ export function DocumentAttachmentsCard({
   onChanged: () => Promise<unknown>;
   disabled?: boolean;
   onAttach: (mountIds: string[]) => Promise<unknown>;
+  /** Tabs already label the panel; drop the secondary guidance text. */
+  hideHints?: boolean;
 }) {
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -191,10 +195,12 @@ export function DocumentAttachmentsCard({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <CardTitle>附件</CardTitle>
-            <CardDescription>
-              单个文件不超过 20MB；上传后立即挂载到本{entityLabel}
-              。图片可「复制引用」后粘贴到描述中，保存即内嵌显示。
-            </CardDescription>
+            {!hideHints && (
+              <CardDescription>
+                单个文件不超过 20MB；上传后立即挂载到本{entityLabel}
+                。图片可「复制引用」后粘贴到描述中，保存即内嵌显示。
+              </CardDescription>
+            )}
           </div>
           <Button
             type="button"
@@ -312,7 +318,7 @@ export function DocumentAttachmentsCard({
             ))}
           </ul>
         ) : (
-          <p className="py-2 text-sm text-muted-foreground">还没有附件。</p>
+          <EmptyState icon={Paperclip} title="还没有附件" />
         )}
       </CardContent>
       <Dialog

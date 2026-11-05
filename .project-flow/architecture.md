@@ -6,7 +6,7 @@
 - 范围：v1 技术设计与结构修正；SRC-023 同步已初始化的新版本。已存在最小应用与存活探针 OpenAPI；开发库已按35表应用首个Prisma迁移并接入共享PrismaService；业务模块、部署和云联调尚未完成，见 [数据库初始化](changes/database-bootstrap.md)。
 - 工作区状态：web/server 已出现 package.json 与工程初始化文件，进度/实际运行证据由 [工程初始化变更](changes/framework-bootstrap.md) 维护；本轮仅核对产品契约，不重跑或接管工程初始化。实际 Git 查询均回溯工作区根，与两独立仓库的目标布局有差异；保留现有文件/暂存区，不擅自拆仓或迁移历史。
 - 权威顺序：业务以 [spec](spec.md) 为准；本方案确定模块和关键机制，[API 契约](api-contracts.md) 确定 HTTP/字段，[数据模型](data-model.md) 确定逻辑持久化；生成 DTO/OpenAPI/Prisma 时必须一并核对，不能用某个技术文档改变产品规则。
-- 开发入口：[简单 SDD](development.md)、[前端规范](../web/docs/development.md)、[后端规范](../server/docs/development.md)。原数据模型评审及收口见 [评审](data-model-review.md)。
+- 开发入口：[简单 SDD](development.md)、[前端规范](../web/docs/development.md)、[后端规范](../server/docs/development.md)。原数据模型评审缺口已收口至 [data-model](data-model.md) 与本文档。
 
 ## 1. 系统形态与边界
 
@@ -194,7 +194,7 @@ sequenceDiagram
 5. SPA 图片用带 Authorization 的请求层取 Blob，定制 Markdown 图片组件创建 objectURL，离页/撤权取消请求并释放；不能把只在内存的 access token 放 URL，也不能假设 img 标签会携带 Authorization。下载同样走认证取流；限制并发、避免旧组织 Blob 留在新页面。
 6. 逻辑删除立即拒绝新读，任务事务外幂等删除七牛对象（已不存在算成功），再记录物理清理时刻；失败退避重试/保留脱敏错误。中断或已输出部分字节不从头拼接重试；用户重试需重新鉴权。已下载副本不能撤回。 对 upload_completed_at 为空的失效意图，保留原到期清理任务，不因一次提前探测到不存在就标最终 cleaned；迟到上传成功仍触发同 Key 删除/重开幂等删除任务，不能以旧清理成功为由跳过。云上传设有界超时，进程中断靠原到期补偿，条件更新不能复活意图；无需新的上传状态表。
 
-二进制、Office 容器和文本校验按 [backend-tooling §8](backend-tooling.md#8-最小执行约束本轮修正)；不声称 file-type 证明文件安全。AK/SK/Bucket/HTTPS 私有域名由部署方提供，缺配置时仅文件不可用。
+二进制、Office 容器和文本校验约束（原 backend-tooling §8，原地保留）：`file-type` 只作二进制签名识别，不证明文件完整或安全。图片/PDF 做签名与格式一致性检查；DOCX/XLSX/PPTX 检查对应 Office 容器标识并限制扫描开销，不把任意 ZIP 放行；DOC/XLS/PPT 按旧版容器及类型区分处理。TXT/MD/CSV 单独验证文本编码和内容是否为文本，结合扩展名白名单及已识别的危险二进制拒绝规则；不能仅信 MIME，也不能把库返回 undefined 当作合法文本证明，文本文件不要求存在二进制魔数。全部文件限制实际字节数、并发与检测时间；有限缓冲/流式检测不丢失上传前缀，异常与取消均清理。AK/SK/Bucket/HTTPS 私有域名由部署方提供，缺配置时仅文件不可用。官方核对：[file-type 能力边界](https://github.com/sindresorhus/file-type#readme)为文档与实现要求核对，不代表已通过真实服务验证。
 
 ### 5.3 定时提醒与补偿
 

@@ -137,9 +137,9 @@
 
 ## 10. 后端工具与结构评审（2026-10-28）
 
-[后端工具评估 r4](backend-tooling.md) 补齐站内通知同事务提交、MySQL 任务执行到期回收、AI 单次尝试/总预算与回查终态、文件分类检测；保留已选技术栈，不全局修改事务隔离级别，不新增 Redis/FastAPI/消息队列。`file-type`、`@nestjs/schedule` 随对应实际用例安装并验证兼容，`csv-stringify` 可选。
+后端工具评估（原 backend-tooling.md，已归档 Git 历史）补齐站内通知同事务提交、MySQL 任务执行到期回收、AI 单次尝试/总预算与回查终态、文件分类检测约束；文件检测约束现内联于 [architecture.md](architecture.md)。保留已选技术栈，不全局修改事务隔离级别，不新增 Redis/FastAPI/消息队列。`file-type`、`@nestjs/schedule` 随对应实际用例安装并验证兼容，`csv-stringify` 可选。
 
-[结构评审](data-model-review.md) 的缺口已收口至 [data-model r6](data-model.md)、[architecture r6](architecture.md) 及 [API契约 r5](api-contracts.md)，保持三项 AI 能力与现有首版范围。当前是逻辑设计与契约文档，尚未生成业务 Prisma schema/OpenAPI/迁移或通过真实数据库验证（框架存活探针 OpenAPI 已单独生成）；执行结果见 [结构文档核对](evidence/data-model-refinement-validation.json)。
+数据模型结构评审（原文档已归档 Git 历史）的缺口已收口至 [data-model r6](data-model.md)、[architecture r6](architecture.md) 及 [API契约 r5](api-contracts.md)，保持三项 AI 能力与现有首版范围。当前是逻辑设计与契约文档，尚未生成业务 Prisma schema/OpenAPI/迁移或通过真实数据库验证（框架存活探针 OpenAPI 已单独生成）；执行结果见 [结构文档核对](evidence/data-model-refinement-validation.json)。
 
 ## 11. 版本兼容性评估（2026-10-28）
 

@@ -426,8 +426,6 @@
         }
       },
       "evidence": [
-        "product-review.md",
-        "prd-review.md",
         "state-review.md",
         "scope-candidates.md",
         "tech-selection.md",
@@ -443,6 +441,8 @@
         "evidence/developer-assistant-v1.1-validation.json"
       ],
       "historicalEvidence": [
+        "product-review.md",
+        "prd-review.md",
         "validation-r10.json",
         "evidence/data-model-refinement-validation.json",
         "evidence/product-closure-r11-validation.json",
@@ -513,7 +513,6 @@
         "architecture.md",
         "api-contracts.md",
         "data-model.md",
-        "data-model-review.md",
         "changes/data-model-refinement.md",
         "changes/product-closure-r11.md",
         "changes/runtime-baseline.md",
@@ -566,11 +565,14 @@
         }
       },
       "evidence": [
-        "backend-plan.md",
         "evidence/backend-plan-validation.json"
       ],
+      "historicalEvidence": [
+        "backend-plan.md"
+      ],
       "completionScope": "Backend API planning only; no business endpoints implemented in this turn",
-      "outputs": {
+      "outputs": {},
+      "historicalOutputs": {
         "backend-plan.md": {
           "revision": 2,
           "sha256": "fd79c7f1b2211a7af45586153ff04efeaf073fdb717b4c4c1c1e8b8587552fab"

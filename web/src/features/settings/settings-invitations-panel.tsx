@@ -1,3 +1,5 @@
+import { TruncatedText } from '@/components/common/truncated-text';
+import { DataTable } from '@/components/common/data-table';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Check, Copy, MailPlus, RefreshCw } from 'lucide-react';
@@ -45,7 +47,7 @@ function InviteLinkCard({ invitation }: { invitation: InvitationCreated }) {
     }
   }
   return (
-    <Card className="border-dashed">
+    <Card variant="section" className="border-dashed">
       <CardHeader>
         <CardTitle>邀请链接已生成</CardTitle>
         <CardDescription>
@@ -58,7 +60,7 @@ function InviteLinkCard({ invitation }: { invitation: InvitationCreated }) {
           {invitation.invitationUrl}
         </code>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void copy()}>
             {copied === 'done' ? (
               <Check data-icon="inline-start" />
             ) : (
@@ -74,7 +76,7 @@ function InviteLinkCard({ invitation }: { invitation: InvitationCreated }) {
     </Card>
   );
 }
-function InvitationRow({
+function InvitationActions({
   tenantId,
   invitation,
   onCreated,
@@ -106,40 +108,30 @@ function InvitationRow({
       setMessage(error instanceof ApiError ? error.message : '重建未完成，请稍后重试。'),
   });
   return (
-    <div className="flex flex-col gap-1 px-3 py-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_120px_96px_auto] items-center gap-3 text-sm">
-        <span className="truncate font-medium">{invitation.email}</span>
-        <span className="text-xs text-muted-foreground">
-          {typeLabels[invitation.type] ?? invitation.type}
-        </span>
-        <Badge variant="secondary">{statusLabels[invitation.status] ?? invitation.status}</Badge>
-        <div className="flex items-center justify-end gap-1">
-          {pending ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => revoke.mutate()}
-              disabled={revoke.isPending}
-            >
-              撤销
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => regenerate.mutate()}
-              disabled={regenerate.isPending}
-            >
-              重新生成
-            </Button>
-          )}
-        </div>
+    <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex items-center justify-end gap-1">
+        {pending ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => revoke.mutate()}
+            disabled={revoke.isPending}
+          >
+            撤销
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => regenerate.mutate()}
+            disabled={regenerate.isPending}
+          >
+            重新生成
+          </Button>
+        )}
       </div>
-      <span className="text-xs text-muted-foreground">
-        {expiresLabel(invitation.expiresAt)} 到期
-      </span>
       {message && (
         <p role="status" className="text-xs text-destructive">
           {message}
@@ -175,7 +167,7 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
   });
   return (
     <div className="flex flex-col gap-5">
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>邀请成员</CardTitle>
           <CardDescription>
@@ -240,7 +232,12 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
           <AlertTitle>邀请列表加载失败</AlertTitle>
           <AlertDescription>
             <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void query.refetch()}
+            >
               <RefreshCw data-icon="inline-start" />
               重新加载
             </Button>
@@ -248,24 +245,59 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
         </Alert>
       ) : query.data.items.length ? (
         <>
-          <div className="overflow-hidden rounded-xl ring-1 ring-border">
-            <div className="grid grid-cols-[minmax(0,1fr)_120px_96px_auto] gap-3 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              <span>邮箱</span>
-              <span>类型</span>
-              <span>状态</span>
-              <span className="text-right">操作</span>
-            </div>
-            <div className="divide-y">
-              {query.data.items.map((invitation) => (
-                <InvitationRow
-                  key={invitation.id}
-                  tenantId={tenantId}
-                  invitation={invitation}
-                  onCreated={setCreated}
-                />
-              ))}
-            </div>
-          </div>
+          <DataTable
+            label="组织邀请"
+            data={query.data.items}
+            getRowId={(item) => item.id}
+            resetKey={JSON.stringify([tenantId, page])}
+            maxVisibleRows={10}
+            showFooter={false}
+            rowHeight={56}
+            growColumnId="email"
+            columns={[
+              {
+                id: 'email',
+                header: '邮箱',
+                size: 320,
+                cell: ({ row }) => (
+                  <div className="min-w-0">
+                    <TruncatedText text={row.original.email} />
+                    <div className="text-xs text-muted-foreground">
+                      {expiresLabel(row.original.expiresAt)} 到期
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: 'type',
+                header: '类型',
+                size: 140,
+                cell: ({ row }) => typeLabels[row.original.type] ?? row.original.type,
+              },
+              {
+                id: 'status',
+                header: '状态',
+                size: 100,
+                cell: ({ row }) => (
+                  <Badge variant="secondary">
+                    {statusLabels[row.original.status] ?? row.original.status}
+                  </Badge>
+                ),
+              },
+              {
+                id: 'actions',
+                header: '操作',
+                size: 200,
+                cell: ({ row }) => (
+                  <InvitationActions
+                    tenantId={tenantId}
+                    invitation={row.original}
+                    onCreated={setCreated}
+                  />
+                ),
+              },
+            ]}
+          />
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span aria-live="polite">
               共 {query.data.total} 条邀请 · 第 {page + 1} /{' '}
@@ -274,7 +306,7 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
             <div className="flex gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={page === 0}
                 onClick={() => setPage((value) => Math.max(0, value - 1))}
@@ -283,7 +315,7 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={(page + 1) * PAGE_SIZE >= query.data.total}
                 onClick={() => setPage((value) => value + 1)}

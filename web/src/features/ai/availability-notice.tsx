@@ -74,7 +74,7 @@ export function AiAvailabilityNotice({
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={query.isFetching}
               onClick={() => void query.refetch()}
             >
@@ -84,7 +84,7 @@ export function AiAvailabilityNotice({
           {!query.isPending && !query.isError && canManage && explanation?.tab && (
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               render={<Link to={`${paths.ai(tenantId)}?tab=${explanation.tab}`} />}
             >
               前往 AI {explanation.tab === 'usage' ? '用量' : '设置'}

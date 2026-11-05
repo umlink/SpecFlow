@@ -34,7 +34,7 @@ export function ExportExcelButton(
     <div className="flex items-center gap-2">
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={pending || disabled}
         onClick={() => {

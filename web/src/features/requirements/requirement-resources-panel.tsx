@@ -120,7 +120,7 @@ function PrdReader({ scope, node }: { scope: ResourceScope; node: ResourceNode }
       <Alert variant="destructive">
         <AlertDescription>
           读取失败，请重试。
-          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
             重试
           </Button>
         </AlertDescription>
@@ -214,7 +214,7 @@ function PrototypeReader({
         </span>
         <div className="flex gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={!available || busy}
             onClick={() => void previewQuery.refetch()}
@@ -378,7 +378,7 @@ export function RequirementResourcesPanel({
       <Alert variant="destructive">
         <AlertDescription>
           目录加载失败。
-          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
             重试
           </Button>
         </AlertDescription>
@@ -410,7 +410,7 @@ export function RequirementResourcesPanel({
         </p>
         <div className="flex gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={archived || mutation.isPending}
             onClick={() => {
@@ -422,7 +422,7 @@ export function RequirementResourcesPanel({
             新建目录
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={archived || mutation.isPending}
             onClick={() => {
@@ -677,7 +677,7 @@ export function RequirementResourcesPanel({
               </label>
             )}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setEdit(null)}>
+              <Button type="button" variant="secondary" onClick={() => setEdit(null)}>
                 取消
               </Button>
               <Button type="submit" disabled={mutation.isPending || !name.trim()}>
@@ -701,7 +701,7 @@ export function RequirementResourcesPanel({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDelete(null)}>
+            <Button variant="secondary" onClick={() => setConfirmDelete(null)}>
               取消
             </Button>
             <Button

@@ -106,7 +106,7 @@ export function DocumentCommentsCard({
   }
   const comments = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <Card>
+    <Card variant="section">
       <CardHeader>
         <CardTitle>评论</CardTitle>
         {!hideHints && <CardDescription>支持 Markdown；按时间从新到旧排列。</CardDescription>}
@@ -155,7 +155,7 @@ export function DocumentCommentsCard({
             <AlertTitle>评论加载失败</AlertTitle>
             <AlertDescription>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() =>
                   void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
@@ -206,7 +206,7 @@ export function DocumentCommentsCard({
                 {comment.bodyMd.trim() ? (
                   <MarkdownPreview source={comment.bodyMd} />
                 ) : (
-                  <Badge variant="outline">仅附件</Badge>
+                  <Badge variant="secondary">仅附件</Badge>
                 )}
               </li>
             ))}
@@ -215,7 +215,7 @@ export function DocumentCommentsCard({
         {query.hasNextPage && (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="w-fit"
             disabled={query.isFetchingNextPage}
@@ -242,7 +242,7 @@ export function DocumentCommentsCard({
             )}
             <DialogFooter>
               <Button
-                variant="outline"
+                variant="secondary"
                 disabled={remove.isPending}
                 onClick={() => setDeleteTarget(null)}
               >

@@ -101,8 +101,10 @@ describe('DataTable user preferences', () => {
     );
     fireEvent.scroll(screen.getByRole('region', { name: '示例列表滚动区域' }));
     expect(loadMore).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('combobox', { name: '示例列表每页数量' }));
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+    await user.click(screen.getByRole('button', { name: '示例列表每页数量' }));
+    expect(
+      (await screen.findAllByRole('menuitemradio')).map((option) => option.textContent),
+    ).toEqual([
       '每页 10 项',
       '每页 20 项',
       '每页 30 项',
@@ -110,18 +112,18 @@ describe('DataTable user preferences', () => {
       '每页 50 项',
       '每页 100 项',
     ]);
-    await user.click(screen.getByRole('option', { name: '每页 50 项' }));
+    await user.click(screen.getByRole('menuitemradio', { name: '每页 50 项' }));
     expect(pagination.onPageSizeChange).toHaveBeenCalledWith(50);
     await user.click(screen.getByRole('button', { name: '下一页' }));
     await user.click(screen.getByRole('button', { name: '返回首屏' }));
     expect(pagination.onNextPage).toHaveBeenCalledOnce();
     expect(pagination.onReset).toHaveBeenCalledOnce();
     view.rerender(<DataTable {...props} pagination={{ ...pagination, isLoading: true }} />);
-    expect(screen.getByRole('combobox')).toBeDisabled();
+    expect(screen.getByRole('button', { name: '示例列表每页数量' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '返回首屏' })).toBeDisabled();
     view.rerender(<DataTable {...props} pagination={pagination} showPageSizeSelector={false} />);
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '示例列表每页数量' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '下一页' })).toBeEnabled();
   });
   it('preserves a nested editor when presentation columns and rows are recreated', () => {

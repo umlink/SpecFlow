@@ -33,7 +33,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -559,7 +559,7 @@ function BreakdownPageBody({
         <AlertTitle>无法加载需求或项目</AlertTitle>
         <AlertDescription>
           <p>请检查网络与项目权限后重试。</p>
-          <Button size="sm" variant="outline" onClick={() => void refresh()}>
+          <Button size="sm" variant="secondary" onClick={() => void refresh()}>
             重新加载
           </Button>
         </AlertDescription>
@@ -621,7 +621,7 @@ function BreakdownPageBody({
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={sending || confirm.isPending}
             onClick={() => setResetConfirmOpen(true)}
@@ -630,7 +630,7 @@ function BreakdownPageBody({
             新建对话
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             render={<Link to={paths.requirement(tenantId, projectId, requirementId)} />}
           >
@@ -677,7 +677,7 @@ function BreakdownPageBody({
                   {suggestions.map((text) => (
                     <Button
                       key={text}
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       className="h-auto w-full justify-start whitespace-normal py-2 text-left"
                       disabled={blocked || !gate.available}
@@ -783,7 +783,7 @@ function BreakdownPageBody({
                     {uncertain && (
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                         disabled={sending}
                         onClick={() => void send(true)}
                       >
@@ -792,7 +792,7 @@ function BreakdownPageBody({
                     )}
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={() => {
                         setError(null);
                         void refresh();
@@ -830,7 +830,7 @@ function BreakdownPageBody({
               <div className="flex gap-2">
                 {pendingRequest && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={sending && !pendingRequest}
                     onClick={() => void stop()}
@@ -1139,7 +1139,7 @@ function BreakdownPageBody({
                     <Button
                       className="w-full"
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       disabled={confirm.isPending}
                       onClick={() => confirm.mutate()}
                     >
@@ -1158,7 +1158,7 @@ function BreakdownPageBody({
                         <Button
                           key={task.id}
                           size="sm"
-                          variant="outline"
+                          variant="secondary"
                           render={<Link to={paths.task(tenantId, projectId, task.id)} />}
                         >
                           查看任务 {index + 1}
@@ -1166,7 +1166,7 @@ function BreakdownPageBody({
                       ))}
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                         render={<Link to={paths.requirement(tenantId, projectId, requirementId)} />}
                       >
                         返回需求详情
@@ -1188,7 +1188,7 @@ function BreakdownPageBody({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setResetConfirmOpen(false)}>
+            <Button variant="secondary" onClick={() => setResetConfirmOpen(false)}>
               取消
             </Button>
             <Button variant="destructive" onClick={resetConversation}>

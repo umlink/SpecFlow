@@ -19,7 +19,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -268,7 +268,7 @@ function FeatureCard({
                   保存模型参数
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={save.isPending}
                   onClick={() => {
                     setModelEdit(null);
@@ -376,7 +376,7 @@ function FeatureCard({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={save.isPending || modelEdit !== null}
             onClick={() => {
               setDraftVersion((previous) => previous ?? value.version);

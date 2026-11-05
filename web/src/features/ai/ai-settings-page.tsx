@@ -28,7 +28,7 @@ export function AiSettingsPage() {
   if (!canManage)
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">AI 设置</h1>
+        <h1 className="text-[18px] leading-8 font-semibold tracking-tight">AI 设置</h1>
         <Alert>
           <ShieldAlert />
           <AlertTitle>仅组织管理员可配置</AlertTitle>
@@ -42,7 +42,7 @@ export function AiSettingsPage() {
   return (
     <div className="flex min-w-0 w-full max-w-4xl flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">AI 设置</h1>
+        <h1 className="text-[18px] leading-8 font-semibold tracking-tight">AI 设置</h1>
         <p className="text-sm text-muted-foreground">
           总开关与配额决定能力是否可用；提供商保存密钥，能力页签决定每项能力使用哪个模型与提示词。所有变更写审计。
         </p>

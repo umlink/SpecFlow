@@ -71,7 +71,7 @@ export function InvitationAcceptPage() {
     <main className="flex min-h-dvh items-center justify-center bg-background p-6">
       <div className="flex w-full max-w-md flex-col gap-5">
         <header className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">加入组织</h1>
+          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">加入组织</h1>
           <p className="text-sm text-muted-foreground">
             邀请链接绑定邮箱且只能领取一次；加入后成为普通成员，权限由组织管理员分配。
           </p>
@@ -147,7 +147,7 @@ export function InvitationAcceptPage() {
                   </Link>
                   <Link
                     to={authEntryPath('register', next)}
-                    className={buttonVariants({ variant: 'outline' })}
+                    className={buttonVariants({ variant: 'secondary' })}
                   >
                     注册新账号
                   </Link>

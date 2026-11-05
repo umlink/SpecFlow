@@ -281,7 +281,7 @@ export function TimeEntryDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={mutation.isPending}
               onClick={() => changeOpen(false)}
             >

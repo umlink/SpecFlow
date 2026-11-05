@@ -171,7 +171,7 @@ export function TaskBoard({
           <EmptyTitle>已取消任务在列表中查看</EmptyTitle>
           <EmptyDescription>看板固定四列，取消任务保留历史。</EmptyDescription>
         </EmptyHeader>
-        <Button type="button" variant="outline" onClick={onShowList}>
+        <Button type="button" variant="secondary" onClick={onShowList}>
           切换到列表
         </Button>
       </Empty>

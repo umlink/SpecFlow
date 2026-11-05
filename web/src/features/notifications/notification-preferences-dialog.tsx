@@ -100,7 +100,7 @@ function PreferencesForm({
         </Alert>
       )}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>
+        <Button type="button" variant="secondary" onClick={onClose} disabled={save.isPending}>
           取消
         </Button>
         <Button type="submit" disabled={save.isPending || !dirty}>
@@ -141,7 +141,7 @@ export function NotificationPreferencesDialog({
               {query.error instanceof ApiError ? query.error.message : '偏好加载失败。'}
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void query.refetch()}
               >

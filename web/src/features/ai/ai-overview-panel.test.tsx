@@ -57,3 +57,18 @@ describe('ai overview panel', () => {
     expect(await screen.findByText('AI 设置已保存')).toBeInTheDocument();
   });
 });
+
+// jsdom has no layout viewport; exercise every row while browser tests cover virtualization.
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => 40 + count * 56,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        size: 56,
+        start: 40 + index * 56,
+        end: 40 + (index + 1) * 56,
+      })),
+  }),
+}));

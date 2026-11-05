@@ -66,7 +66,7 @@ export function PlatformPage() {
         {isPlatformAdmin ? (
           <>
             <div className="flex flex-col gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">平台管理</h1>
+              <h1 className="text-[18px] leading-8 font-semibold tracking-tight">平台管理</h1>
               <p className="text-sm text-muted-foreground">
                 管理组织生命周期、账号恢复与公共接入教程，不读取组织业务内容。
               </p>

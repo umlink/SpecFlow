@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/common/data-table';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -36,7 +37,7 @@ export function AiUsagePanel({ tenantId }: { tenantId: string }) {
   const usage = query.data;
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>{usage.month} 用量</CardTitle>
           <CardDescription>
@@ -46,35 +47,77 @@ export function AiUsagePanel({ tenantId }: { tenantId: string }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="overflow-hidden rounded-xl ring-1 ring-border">
-            <div className="grid grid-cols-[120px_repeat(4,minmax(0,1fr))] gap-3 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              <span>能力</span>
-              <span>调用 / 尝试</span>
-              <span>成功率</span>
-              <span>实际 token</span>
-              <span>估算 token</span>
-            </div>
-            <div className="divide-y">
-              {usage.items.map((row) => (
-                <div
-                  key={row.feature}
-                  className="grid grid-cols-[120px_repeat(4,minmax(0,1fr))] items-center gap-3 px-3 py-2 text-sm"
-                >
-                  <span>{featureLabels[row.feature] ?? row.feature}</span>
-                  <span className="tabular-nums text-xs text-muted-foreground">
-                    {row.callCount} / {row.attemptCount}
-                  </span>
-                  <span className="tabular-nums text-xs text-muted-foreground">
-                    {row.successRate === null ? '—' : `${Math.round(row.successRate * 100)}%`}
-                  </span>
-                  <span className="tabular-nums text-xs">{formatTokens(row.totalTokens)}</span>
-                  <span className="tabular-nums text-xs text-muted-foreground">
-                    {formatTokens(row.estimatedTokens)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <DataTable
+            label="能力用量"
+            showHeading={false}
+            maxVisibleRows={8}
+            columns={[
+              {
+                id: 'c0',
+                header: '能力',
+                size: 160,
+                cell: ({ row: tableRow }) => {
+                  const row = tableRow.original;
+                  return <span>{featureLabels[row.feature] ?? row.feature}</span>;
+                },
+              },
+              {
+                id: 'c1',
+                header: '调用 / 尝试',
+                size: 150,
+                cell: ({ row: tableRow }) => {
+                  const row = tableRow.original;
+                  return (
+                    <span className="tabular-nums text-xs text-muted-foreground">
+                      {row.callCount} / {row.attemptCount}
+                    </span>
+                  );
+                },
+              },
+              {
+                id: 'c2',
+                header: '成功率',
+                size: 120,
+                cell: ({ row: tableRow }) => {
+                  const row = tableRow.original;
+                  return (
+                    <span className="tabular-nums text-xs text-muted-foreground">
+                      {row.successRate === null ? '—' : `${Math.round(row.successRate * 100)}%`}
+                    </span>
+                  );
+                },
+              },
+              {
+                id: 'c3',
+                header: '实际 token',
+                size: 150,
+                cell: ({ row: tableRow }) => {
+                  const row = tableRow.original;
+                  return (
+                    <span className="tabular-nums text-xs">{formatTokens(row.totalTokens)}</span>
+                  );
+                },
+              },
+              {
+                id: 'c4',
+                header: '估算 token',
+                size: 150,
+                cell: ({ row: tableRow }) => {
+                  const row = tableRow.original;
+                  return (
+                    <span className="tabular-nums text-xs text-muted-foreground">
+                      {formatTokens(row.estimatedTokens)}
+                    </span>
+                  );
+                },
+              },
+            ]}
+            data={usage.items}
+            getRowId={(row) => String(row.feature)}
+            resetKey={JSON.stringify(usage.month)}
+            bordered
+            growColumnId="c1"
+          />
         </CardContent>
       </Card>
     </div>

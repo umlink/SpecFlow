@@ -115,7 +115,7 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
     await invalidateProjectScope(queryClient, tenantId, project.id);
   }
   return (
-    <Card>
+    <Card variant="section">
       <CardHeader>
         <CardTitle>基本信息</CardTitle>
         <CardDescription>
@@ -192,7 +192,7 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
               <AlertDescription>
                 {errors.root.message}
                 {stale && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => void reload()}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => void reload()}>
                     加载最新内容
                   </Button>
                 )}
@@ -243,7 +243,7 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
     }
   }
   return (
-    <Card>
+    <Card variant="section">
       <CardHeader>
         <CardTitle>{archived ? '恢复项目' : '归档项目'}</CardTitle>
         <CardDescription>
@@ -298,7 +298,7 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
                 {stale && (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     className="mt-2"
                     onClick={() =>
@@ -316,7 +316,7 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={pending}
               onClick={() => setConfirmOpen(false)}
             >
@@ -353,7 +353,7 @@ export function ProjectSettingsPage() {
           action={
             <Link
               to={paths.project(tenantId, projectId)}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
             >
               返回项目概览
             </Link>
@@ -385,7 +385,7 @@ export function ProjectSettingsPage() {
             <p>上次确认的内容与当前输入已保留，请重试刷新。</p>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={query.isFetching}
               onClick={() => void query.refetch()}

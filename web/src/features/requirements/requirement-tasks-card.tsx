@@ -66,7 +66,7 @@ export function RequirementTasksCard({
             <AlertTitle>关联任务加载失败</AlertTitle>
             <AlertDescription>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   void summary.refetch();
@@ -135,7 +135,7 @@ export function RequirementTasksCard({
       </CardContent>
       <CardFooter className="flex flex-wrap gap-2">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           render={<Link to={requirementTasksPath(tenantId, projectId, requirementId)} />}
         >
@@ -144,7 +144,7 @@ export function RequirementTasksCard({
         {canCreate && (
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             render={
               <Link to={`${requirementTasksPath(tenantId, projectId, requirementId)}&newTask=1`} />
             }

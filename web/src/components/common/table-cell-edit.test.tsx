@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TableCellEdit } from './table-cell-edit';
 const props = {
@@ -16,8 +16,8 @@ it('submits the selected field only on explicit save', async () => {
     onSave = vi.fn().mockResolvedValue(undefined);
   render(<TableCellEdit {...props} onSave={onSave} onRefresh={vi.fn()} />);
   await user.click(screen.getByRole('button', { name: props.label }));
-  await user.click(screen.getByRole('combobox'));
-  await user.click(await screen.findByRole('option', { name: 'P1' }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: props.label }));
+  await user.click(await screen.findByRole('menuitemradio', { name: 'P1' }));
   expect(onSave).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: '保存' }));
   await waitFor(() => expect(onSave).toHaveBeenCalledWith('P1'));

@@ -12,7 +12,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/client';
 import { useSession } from '@/lib/auth/session';
@@ -50,9 +50,9 @@ export function SearchPage() {
     });
   }
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
+    <div className="flex min-w-0 w-full flex-col gap-4">
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">搜索</h1>
+        <h1 className="text-[18px] leading-8 font-semibold tracking-tight">搜索</h1>
         <p className="text-sm text-muted-foreground">
           范围限当前组织中你有权访问的项目；支持按需求、任务与评论筛选题材，<kbd>Ctrl/Cmd + K</kbd>{' '}
           可随时唤起搜索。
@@ -74,7 +74,7 @@ export function SearchPage() {
             aria-label="搜索关键词"
             className="w-72"
           />
-          <Button type="submit" variant="outline">
+          <Button type="submit" size="sm">
             <Search data-icon="inline-start" />
             搜索
           </Button>
@@ -134,7 +134,12 @@ export function SearchPage() {
                   ? query.error.message
                   : '请稍后重试。'}
             </p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void query.refetch()}
+            >
               重新搜索
             </Button>
           </AlertDescription>
@@ -185,7 +190,7 @@ export function SearchPage() {
             {query.hasNextPage && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={query.isFetchingNextPage}
                 onClick={() => void query.fetchNextPage()}

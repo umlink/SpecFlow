@@ -163,7 +163,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
           }}
         />
       )}
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>基本信息</CardTitle>
           <CardDescription>组织名称与时区影响日期、提醒与统计口径。</CardDescription>
@@ -202,7 +202,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
           </FieldGroup>
         </CardContent>
       </Card>
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>风险规则阈值</CardTitle>
           <CardDescription>
@@ -271,7 +271,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
           </div>
         </CardContent>
       </Card>
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>工时参数</CardTitle>
           <CardDescription>修改只影响之后的录入与统计，不追改历史工时记录。</CardDescription>
@@ -345,7 +345,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
           </div>
         </CardContent>
       </Card>
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>编码助手接入</CardTitle>
           <CardDescription>
@@ -366,7 +366,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
           </Field>
         </CardContent>
       </Card>
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>通知默认值</CardTitle>
           <CardDescription>
@@ -419,7 +419,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={save.isPending || !form.formState.isDirty}
           onClick={() => {
             form.reset(formFrom(settings));
@@ -468,7 +468,7 @@ export function TenantSettingsPage() {
             {!denied && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void query.refetch()}
               >
@@ -484,7 +484,7 @@ export function TenantSettingsPage() {
     <div className="flex min-w-0 w-full max-w-4xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">系统设置</h1>
+          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">系统设置</h1>
           <p className="text-sm text-muted-foreground">
             仅组织 Owner 与 Admin 可修改；保存成功后风险页、工时与通知按新口径计算，历史记录不追改。
           </p>

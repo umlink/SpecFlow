@@ -13,7 +13,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { projectCandidatesQuery } from '@/features/projects';
 import { useSession } from '@/lib/auth/session';
@@ -317,7 +317,7 @@ function ProjectTimeContent({
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-muted-foreground">项目 / 工时分析</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">项目工时</h1>
+          <h1 className="mt-1 text-[18px] leading-8 font-semibold tracking-tight">项目工时</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             先确定统计口径，再查看投入结构与任务偏差。
           </p>
@@ -396,8 +396,8 @@ function ProjectTimeContent({
         </FieldGroup>
         <div className="flex flex-wrap items-center gap-2 border-t bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
           <span>当前口径</span>
-          <Badge variant="outline">{scopeLabel}</Badge>
-          <Badge variant="outline">{taskId ? '已筛选任务' : '全部任务及非任务投入'}</Badge>
+          <Badge variant="secondary">{scopeLabel}</Badge>
+          <Badge variant="secondary">{taskId ? '已筛选任务' : '全部任务及非任务投入'}</Badge>
           <span className="ml-auto">项目整体统计不展开他人备注。</span>
         </div>
       </section>

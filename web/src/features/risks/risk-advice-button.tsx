@@ -231,7 +231,7 @@ export function RiskAdviceButton({
                     .join('\n\n')}
                 </p>
               )}
-              <Button type="button" variant="outline" onClick={stop}>
+              <Button type="button" variant="secondary" onClick={stop}>
                 停止生成
               </Button>
             </section>
@@ -288,7 +288,7 @@ export function RiskAdviceButton({
           {!ask.isPending && unknown && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={check.isPending}
               onClick={() => check.mutate()}
             >
@@ -298,7 +298,7 @@ export function RiskAdviceButton({
           {!ask.isPending && !unknown && message && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 setMessage(null);
                 ask.mutate();

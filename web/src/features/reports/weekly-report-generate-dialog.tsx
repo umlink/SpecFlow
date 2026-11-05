@@ -330,7 +330,7 @@ export function WeeklyReportGenerateDialog({
             {unknown && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={check.isPending}
                 onClick={() => check.mutate()}
               >
@@ -340,7 +340,7 @@ export function WeeklyReportGenerateDialog({
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={() => {
                   if (generate.isPending) stop();
                   else {
@@ -360,7 +360,7 @@ export function WeeklyReportGenerateDialog({
         )}
         {disabledReason && (
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
               关闭
             </Button>
           </DialogFooter>

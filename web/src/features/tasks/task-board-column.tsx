@@ -143,7 +143,7 @@ export function BoardColumn({
               </p>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void query.refetch()}
               >
@@ -227,7 +227,7 @@ export function BoardColumn({
                 </p>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   disabled={query.isFetching}
                   onClick={() => {

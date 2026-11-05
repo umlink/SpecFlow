@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-/** Shared geometry for menu and search filters, independent of the selected content's icons. */
+/** Shared geometry for menu and search fields, independent of the selected content's icons. */
 export function FilterTrigger({ className, children, ...props }: ComponentProps<typeof Button>) {
   return (
     <Button

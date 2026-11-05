@@ -158,7 +158,9 @@ for (const width of [1440, 1280, 1024]) {
           page.getByText('AI测试通过（客户端自报），尚未人工复测。', { exact: true }),
         ).toBeVisible();
         await page.locator('#defect-next-status').click();
-        await expect(page.getByRole('option', { name: '已关闭', exact: true })).toBeVisible();
+        await expect(
+          page.getByRole('menuitemradio', { name: '已关闭', exact: true }),
+        ).toBeVisible();
         await page.keyboard.press('Escape');
         expect(
           await page.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth'),

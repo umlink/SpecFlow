@@ -43,7 +43,7 @@ export function TaskHistoryPanel({
         <AlertTitle>变更记录加载失败</AlertTitle>
         <AlertDescription>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={history.isFetching}
             onClick={() => void history.refetch()}
@@ -93,7 +93,7 @@ export function TaskHistoryPanel({
       )}
       {history.hasNextPage && (
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="w-fit self-center"
           disabled={history.isFetching}

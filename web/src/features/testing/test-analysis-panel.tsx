@@ -309,7 +309,7 @@ export function TestAnalysisPanel({
   }
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle className="text-base">测试依据</CardTitle>
           <CardDescription>
@@ -392,7 +392,7 @@ export function TestAnalysisPanel({
             <Badge variant={basis.id && !basis.contentChanged ? 'secondary' : 'outline'}>
               {basis.id ? `第 ${basis.seq ?? '-'} 版` : '尚未确认'}
             </Badge>
-            {basis.contentChanged && <Badge variant="outline">需求内容已变化</Badge>}
+            {basis.contentChanged && <Badge variant="secondary">需求内容已变化</Badge>}
             <span className="text-xs text-muted-foreground">{points.length}/200 个依据点</span>
             <Button
               size="sm"
@@ -424,13 +424,13 @@ export function TestAnalysisPanel({
           )}
         </CardContent>
       </Card>
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle className="flex items-center justify-between gap-3 text-base">
             <span>AI 增量分析</span>
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={generateMutation.isPending || sourcesChanged}
               onClick={() => {
                 if (
@@ -507,7 +507,7 @@ export function TestAnalysisPanel({
                   />
                   <div className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 font-medium">
-                      <Badge variant="outline">{proposalLabel(proposal)}</Badge>
+                      <Badge variant="secondary">{proposalLabel(proposal)}</Badge>
                       {effectiveDrafts[proposal.proposalId]?.title ??
                         proposal.targetCaseId ??
                         proposal.proposalId}

@@ -18,7 +18,7 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { ApiError } from '@/lib/api/client';
 
 /** Small cell editor; the feature owns validation, authorization, writes and cache updates. */
@@ -39,7 +39,7 @@ export function TableCellEdit({
   value: string;
   display?: string;
   triggerContent?: ReactNode;
-  options?: Array<{ value: string; label: string }>;
+  options?: Array<{ value: string; label: ReactNode }>;
   maxLength?: number;
   disabled: boolean;
   onSave: (value: string) => Promise<unknown>;

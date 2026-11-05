@@ -6,7 +6,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 
 export const DEFAULT_TABLE_PAGE_SIZES = [10, 20, 30, 40, 50, 100] as const;
 
@@ -52,7 +52,7 @@ export function DataTablePagination({
                 pagination.onPageSizeChange(size);
             }}
           >
-            <SelectTrigger aria-label={`${label}每页数量`} className="h-8 w-32">
+            <SelectTrigger aria-label={`${label}每页数量`} className="w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -66,7 +66,7 @@ export function DataTablePagination({
         )}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={!pagination.canReset || pagination.isLoading}
           onClick={pagination.onReset}
@@ -75,7 +75,7 @@ export function DataTablePagination({
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={!pagination.hasNextPage || pagination.isLoading}
           onClick={pagination.onNextPage}

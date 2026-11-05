@@ -57,6 +57,8 @@ export interface DataTableProps<TData> {
   onLoadMore?: () => void;
   /** Replace the infinite-list summary with feature-owned pagination or preview actions. */
   footer?: ReactNode;
+  /** Embedded tables can keep feature-owned paging outside the viewport. */
+  showFooter?: boolean;
   pagination?: DataTablePaginationOptions;
   /** The page-size selector is shown by default when pagination is configured. */
   showPageSizeSelector?: boolean;
@@ -89,13 +91,14 @@ export function DataTable<TData>({
   growColumnId,
   stickyFirstColumn = true,
   stickyLastColumn = false,
-  bordered = false,
+  bordered = true,
   totalCount,
   hasMore = false,
   isLoadingMore = false,
   loadMoreError = false,
   onLoadMore,
   footer,
+  showFooter = true,
   pagination,
   showPageSizeSelector = true,
   emptyState,
@@ -283,7 +286,7 @@ export function DataTable<TData>({
           </div>
           {showColumnSettings && (
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+              <DropdownMenuTrigger render={<Button variant="secondary" size="sm" />}>
                 <Columns3 className="size-3.5" />
                 显示列
               </DropdownMenuTrigger>
@@ -534,43 +537,45 @@ export function DataTable<TData>({
           <ScrollArea.Corner />
         </ScrollArea.Root>
         {/* Share the viewport's final border pixel instead of drawing two adjacent lines. */}
-        <div
-          data-slot="data-table-footer"
-          className="relative z-10 -mt-px flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t bg-card px-3 py-1.5 text-xs text-muted-foreground"
-        >
-          {pagination ? (
-            <DataTablePagination
-              pagination={pagination}
-              loadedCount={data.length}
-              totalCount={totalCount ?? data.length}
-              label={label}
-              showPageSizeSelector={showPageSizeSelector}
-            />
-          ) : (
-            (footer ?? (
-              <>
-                <p aria-live="polite">
-                  共 {totalCount ?? data.length} 条{label.replace(/列表$/, '')} · 已加载{' '}
-                  {data.length} 条
-                </p>
-                {loadMoreError ? (
-                  <div role="alert" className="flex items-center gap-2">
-                    <span>加载更多失败，已加载内容已保留</span>
-                    <Button size="sm" variant="ghost" onClick={loadMore}>
-                      重试加载
+        {showFooter && (
+          <div
+            data-slot="data-table-footer"
+            className="relative z-10 -mt-px flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t bg-card px-3 py-1.5 text-xs text-muted-foreground"
+          >
+            {pagination ? (
+              <DataTablePagination
+                pagination={pagination}
+                loadedCount={data.length}
+                totalCount={totalCount ?? data.length}
+                label={label}
+                showPageSizeSelector={showPageSizeSelector}
+              />
+            ) : (
+              (footer ?? (
+                <>
+                  <p aria-live="polite">
+                    共 {totalCount ?? data.length} 条{label.replace(/列表$/, '')} · 已加载{' '}
+                    {data.length} 条
+                  </p>
+                  {loadMoreError ? (
+                    <div role="alert" className="flex items-center gap-2">
+                      <span>加载更多失败，已加载内容已保留</span>
+                      <Button size="sm" variant="ghost" onClick={loadMore}>
+                        重试加载
+                      </Button>
+                    </div>
+                  ) : hasMore ? (
+                    <Button size="sm" variant="ghost" disabled={isLoadingMore} onClick={loadMore}>
+                      {isLoadingMore ? '正在加载更多…' : '加载更多'}
                     </Button>
-                  </div>
-                ) : hasMore ? (
-                  <Button size="sm" variant="ghost" disabled={isLoadingMore} onClick={loadMore}>
-                    {isLoadingMore ? '正在加载更多…' : '加载更多'}
-                  </Button>
-                ) : (
-                  <span>已全部加载</span>
-                )}
-              </>
-            ))
-          )}
-        </div>
+                  ) : (
+                    <span>已全部加载</span>
+                  )}
+                </>
+              ))
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

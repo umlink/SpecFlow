@@ -19,7 +19,7 @@ import {
   SelectGroup,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -273,7 +273,7 @@ function ScopedTestCasesPage() {
     },
   ];
   return (
-    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
         <p className="mr-auto text-sm text-muted-foreground">
           按需求维护可执行用例，独立查看人工与 AI 的测试结果。
@@ -309,7 +309,7 @@ function ScopedTestCasesPage() {
             <Plus data-icon="inline-start" />
             新建用例
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
             <RefreshCw data-icon="inline-start" />
             刷新
           </Button>
@@ -350,7 +350,7 @@ function ScopedTestCasesPage() {
       </Field>
       {tab === 'cases' && (
         <>
-          <Card>
+          <Card variant="section">
             <CardContent className="flex flex-wrap items-center gap-3 pt-6">
               <Input
                 value={search}
@@ -360,9 +360,9 @@ function ScopedTestCasesPage() {
                 aria-label="按用例编号筛选"
               />
               {requirementId ? (
-                <Badge variant="outline">当前需求范围</Badge>
+                <Badge variant="secondary">当前需求范围</Badge>
               ) : (
-                <Badge variant="outline">全部需求</Badge>
+                <Badge variant="secondary">全部需求</Badge>
               )}
               <Select
                 value={stateFilter}
@@ -526,7 +526,7 @@ function ScopedTestCasesPage() {
               <p>当前范围还没有测试用例。</p>
             </Empty>
           ) : (
-            <Card>
+            <Card variant="section">
               <CardHeader>
                 <CardTitle className="text-base">正式用例</CardTitle>
               </CardHeader>
@@ -572,7 +572,7 @@ function ScopedTestCasesPage() {
             />
           )}
           {requirementId && (
-            <Card>
+            <Card variant="section">
               <CardHeader>
                 <CardTitle>创建人工批次</CardTitle>
               </CardHeader>
@@ -612,7 +612,7 @@ function ScopedTestCasesPage() {
       )}
       <Separator />
       {tab === 'runs' && (
-        <Card>
+        <Card variant="section">
           <CardHeader>
             <CardTitle className="flex items-center justify-between gap-3 text-base">
               <span>执行记录</span>
@@ -676,7 +676,7 @@ function ScopedTestCasesPage() {
                 {runsQuery.hasNextPage && (
                   <div className="pt-2 text-center">
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       disabled={runsQuery.isFetchingNextPage}
                       onClick={() => void runsQuery.fetchNextPage()}

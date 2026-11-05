@@ -1,3 +1,5 @@
+import { TruncatedText } from '@/components/common/truncated-text';
+import { DataTable } from '@/components/common/data-table';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,7 +22,7 @@ import {
   SelectGroup,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
@@ -62,7 +64,8 @@ function actionError(error: unknown): string | null {
     return '组织负责人需先完成 Owner 转让，才能调整角色或状态。';
   return error.message;
 }
-function MemberRow({
+function MemberCell({
+  part,
   member,
   isSelf,
   canManage,
@@ -72,6 +75,7 @@ function MemberRow({
   onTransfer,
   rolePending,
 }: {
+  part: 'member' | 'role' | 'status' | 'actions';
   member: TenantMember;
   isSelf: boolean;
   canManage: boolean;
@@ -83,11 +87,11 @@ function MemberRow({
 }) {
   const owner = member.role === 'owner';
   const active = member.status === 'active';
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_160px_96px_auto] items-center gap-3 px-3 py-3 text-sm">
+  return {
+    member: (
       <div className="flex min-w-0 flex-col">
         <span className="flex items-center gap-2">
-          <span className="truncate font-medium">{member.displayName}</span>
+          <TruncatedText text={member.displayName} className="font-medium" />
           {isSelf && (
             <Badge variant="secondary" className="text-[11px]">
               你
@@ -98,7 +102,9 @@ function MemberRow({
           {member.email} · {member.username}
         </span>
       </div>
-      {owner || !canManage || isSelf ? (
+    ),
+    role:
+      owner || !canManage || isSelf ? (
         <span className="text-xs text-muted-foreground">
           {roleLabels[member.role] ?? member.role}
         </span>
@@ -118,10 +124,13 @@ function MemberRow({
             <SelectItem value="member">成员</SelectItem>
           </SelectContent>
         </Select>
-      )}
+      ),
+    status: (
       <Badge variant="secondary" data-status={member.status}>
         {statusLabels[member.status] ?? member.status}
       </Badge>
+    ),
+    actions: (
       <div className="flex items-center justify-end gap-1">
         {canManage && !owner && (
           <>
@@ -156,7 +165,7 @@ function MemberRow({
               type="button"
               variant="ghost"
               size="sm"
-              className="text-destructive hover:text-destructive"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
               onClick={() => onAction({ member, action: 'remove' })}
             >
               <UserMinus data-icon="inline-start" />
@@ -165,8 +174,8 @@ function MemberRow({
           </>
         )}
       </div>
-    </div>
-  );
+    ),
+  }[part];
 }
 export function MembersPanel({ tenantId }: { tenantId: string }) {
   const session = useSession();
@@ -264,7 +273,7 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
         <AlertTitle>成员列表加载失败</AlertTitle>
         <AlertDescription>
           <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void query.refetch()}>
             <RefreshCw data-icon="inline-start" />
             重新加载
           </Button>
@@ -340,40 +349,150 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
         <p className="py-8 text-center text-sm text-muted-foreground">暂无成员</p>
       ) : (
         <>
-          <div className="overflow-hidden rounded-xl ring-1 ring-border">
-            <div className="grid grid-cols-[minmax(0,1fr)_160px_96px_auto] gap-3 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              <span>成员</span>
-              <span>角色</span>
-              <span>状态</span>
-              <span className="text-right">操作</span>
-            </div>
-            <div className="divide-y">
-              {members.map((member) => (
-                <MemberRow
-                  key={member.id}
-                  member={member}
-                  isSelf={member.userId === session.user?.id}
-                  canManage={canManage}
-                  canTransferOwner={canTransferOwner}
-                  onTransfer={(target) => {
-                    setMessage(null);
-                    setTransferring(target);
-                  }}
-                  onAction={(next) => {
-                    setMessage(null);
-                    setHandoverNeeded(false);
-                    if (next.action === 'disable' && next.member.status === 'disabled') {
-                      stateMutation.mutate(next);
-                      return;
-                    }
-                    setPending(next);
-                  }}
-                  onRoleChange={(target, role) => roleMutation.mutate({ member: target, role })}
-                  rolePending={roleMutation.isPending}
-                />
-              ))}
-            </div>
-          </div>
+          <DataTable
+            label="组织成员"
+            columns={[
+              {
+                id: 'member',
+                header: '成员',
+                size: 280,
+                cell: ({ row }) => {
+                  const member = row.original;
+                  return (
+                    <MemberCell
+                      part="member"
+                      key={member.id}
+                      member={member}
+                      isSelf={member.userId === session.user?.id}
+                      canManage={canManage}
+                      canTransferOwner={canTransferOwner}
+                      onTransfer={(target) => {
+                        setMessage(null);
+                        setTransferring(target);
+                      }}
+                      onAction={(next) => {
+                        setMessage(null);
+                        setHandoverNeeded(false);
+                        if (next.action === 'disable' && next.member.status === 'disabled') {
+                          stateMutation.mutate(next);
+                          return;
+                        }
+                        setPending(next);
+                      }}
+                      onRoleChange={(target, role) => roleMutation.mutate({ member: target, role })}
+                      rolePending={roleMutation.isPending}
+                    />
+                  );
+                },
+              },
+              {
+                id: 'role',
+                header: '角色',
+                size: 170,
+                cell: ({ row }) => {
+                  const member = row.original;
+                  return (
+                    <MemberCell
+                      part="role"
+                      key={member.id}
+                      member={member}
+                      isSelf={member.userId === session.user?.id}
+                      canManage={canManage}
+                      canTransferOwner={canTransferOwner}
+                      onTransfer={(target) => {
+                        setMessage(null);
+                        setTransferring(target);
+                      }}
+                      onAction={(next) => {
+                        setMessage(null);
+                        setHandoverNeeded(false);
+                        if (next.action === 'disable' && next.member.status === 'disabled') {
+                          stateMutation.mutate(next);
+                          return;
+                        }
+                        setPending(next);
+                      }}
+                      onRoleChange={(target, role) => roleMutation.mutate({ member: target, role })}
+                      rolePending={roleMutation.isPending}
+                    />
+                  );
+                },
+              },
+              {
+                id: 'status',
+                header: '状态',
+                size: 100,
+                cell: ({ row }) => {
+                  const member = row.original;
+                  return (
+                    <MemberCell
+                      part="status"
+                      key={member.id}
+                      member={member}
+                      isSelf={member.userId === session.user?.id}
+                      canManage={canManage}
+                      canTransferOwner={canTransferOwner}
+                      onTransfer={(target) => {
+                        setMessage(null);
+                        setTransferring(target);
+                      }}
+                      onAction={(next) => {
+                        setMessage(null);
+                        setHandoverNeeded(false);
+                        if (next.action === 'disable' && next.member.status === 'disabled') {
+                          stateMutation.mutate(next);
+                          return;
+                        }
+                        setPending(next);
+                      }}
+                      onRoleChange={(target, role) => roleMutation.mutate({ member: target, role })}
+                      rolePending={roleMutation.isPending}
+                    />
+                  );
+                },
+              },
+              {
+                id: 'actions',
+                header: '操作',
+                size: 260,
+                cell: ({ row }) => {
+                  const member = row.original;
+                  return (
+                    <MemberCell
+                      part="actions"
+                      key={member.id}
+                      member={member}
+                      isSelf={member.userId === session.user?.id}
+                      canManage={canManage}
+                      canTransferOwner={canTransferOwner}
+                      onTransfer={(target) => {
+                        setMessage(null);
+                        setTransferring(target);
+                      }}
+                      onAction={(next) => {
+                        setMessage(null);
+                        setHandoverNeeded(false);
+                        if (next.action === 'disable' && next.member.status === 'disabled') {
+                          stateMutation.mutate(next);
+                          return;
+                        }
+                        setPending(next);
+                      }}
+                      onRoleChange={(target, role) => roleMutation.mutate({ member: target, role })}
+                      rolePending={roleMutation.isPending}
+                    />
+                  );
+                },
+              },
+            ]}
+            data={members}
+            getRowId={(member) => member.id}
+            resetKey={JSON.stringify([tenantId, page, filters])}
+            maxVisibleRows={10}
+            showFooter={false}
+            rowHeight={56}
+            growColumnId="member"
+          />
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span aria-live="polite">
               共 {query.data.total} 人 · 第 {page + 1} / {pages} 页
@@ -381,7 +500,7 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
             <div className="flex gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={page === 0}
                 onClick={() => setPage((value) => Math.max(0, value - 1))}
@@ -390,7 +509,7 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={page + 1 >= pages}
                 onClick={() => setPage((value) => value + 1)}
@@ -417,7 +536,7 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={transferMutation.isPending}
               onClick={() => setTransferring(null)}
             >
@@ -473,7 +592,7 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 setPending(null);
                 setHandoverNeeded(false);

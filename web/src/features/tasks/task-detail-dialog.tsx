@@ -158,7 +158,10 @@ function TaskDetailDialog({
                   >
                     {full ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
                   </Button>
-                  <DialogClose render={<Button type="button" variant="ghost" size="icon" />}>
+                  <DialogClose
+                    data-task-detail-navigation
+                    render={<Button type="button" variant="ghost" size="icon" />}
+                  >
                     <XIcon className="size-5" />
                     <span className="sr-only">关闭</span>
                   </DialogClose>

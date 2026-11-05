@@ -97,7 +97,7 @@ function harness(entry: string) {
 describe('weekly report list page', () => {
   it('lists history with range, generator and model', async () => {
     harness(`/organizations/${tenantId}/projects/${projectId}/reports`);
-    expect(await screen.findByText(/共 1 份 · 已加载 1 份/)).toBeInTheDocument();
+    expect(await screen.findByText(/共 1 条周报历史 · 已加载 1 条/)).toBeInTheDocument();
     expect(screen.getByText('2026年10月23日 – 2026年10月29日')).toBeInTheDocument();
     expect(screen.getByText('演示负责人')).toBeInTheDocument();
     expect(screen.getByText('Example AI · demo-model')).toBeInTheDocument();
@@ -142,3 +142,18 @@ describe('weekly report list page', () => {
     await screen.findByText('还没有周报');
   });
 });
+
+// jsdom has no layout viewport; exercise every row while browser tests cover virtualization.
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => 40 + count * 56,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        size: 56,
+        start: 40 + index * 56,
+        end: 40 + (index + 1) * 56,
+      })),
+  }),
+}));

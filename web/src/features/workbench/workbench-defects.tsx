@@ -86,7 +86,7 @@ export function WorkbenchDefects({
         id: 'severity',
         header: '严重程度',
         size: 100,
-        cell: ({ row }) => <Badge variant="outline">{row.original.severity}</Badge>,
+        cell: ({ row }) => <Badge variant="secondary">{row.original.severity}</Badge>,
       },
       {
         id: 'attention',

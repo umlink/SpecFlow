@@ -77,7 +77,7 @@ function ProjectRecorder({ tenantId }: { tenantId: string }) {
                   <span>共 {projects.data.total} 个项目</span>
                   <div className="flex gap-2">
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       disabled={offset === 0}
                       onClick={() => setOffset(Math.max(0, offset - 20))}
@@ -85,7 +85,7 @@ function ProjectRecorder({ tenantId }: { tenantId: string }) {
                       上一页项目
                     </Button>
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       disabled={offset + 20 >= projects.data.total}
                       onClick={() => setOffset(offset + 20)}
@@ -235,7 +235,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
               <ChevronLeft />
             </Button>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={currentWeek}
               onClick={() => week(weekStart(policy.today))}
@@ -389,7 +389,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
               {rows.data.totalRows > 20 && (
                 <div className="flex gap-2">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={offset === 0}
                     onClick={() =>
@@ -399,7 +399,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
                     上一页
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={offset + 20 >= rows.data.totalRows}
                     onClick={() => setParams({ week: start, offset: String(offset + 20) })}

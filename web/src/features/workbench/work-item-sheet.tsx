@@ -60,7 +60,7 @@ export function WorkItemSheet({
             <div className="flex flex-col gap-6 px-5 pb-5">
               <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="select-all font-mono">
+                  <Badge variant="secondary" className="select-all font-mono">
                     {data.code}
                   </Badge>
                   <StatusBadge
@@ -151,7 +151,7 @@ export function WorkItemSheet({
               打开完整{target.type === 'task' ? '任务' : '需求'}
             </Button>
           )}
-          <SheetClose render={<Button type="button" variant="outline" />}>关闭详情</SheetClose>
+          <SheetClose render={<Button type="button" variant="secondary" />}>关闭详情</SheetClose>
         </SheetFooter>
       </SheetContent>
     </Sheet>

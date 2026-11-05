@@ -22,7 +22,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
@@ -376,7 +376,7 @@ export function CreateDefectDialog({
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={mutation.isPending}
                 onClick={() => setOpen(false)}
               >

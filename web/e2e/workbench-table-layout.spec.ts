@@ -151,15 +151,15 @@ for (const width of [1440, 1280, 1024]) {
     }
     await page.screenshot({ path: info.outputPath('scrolling-table.png'), animations: 'disabled' });
     count = 2;
-    await page.getByRole('combobox', { name: '全部未完成任务列表每页数量' }).click();
-    await page.getByRole('option', { name: '每页 30 项', exact: true }).click();
+    await page.getByRole('button', { name: '全部未完成任务列表每页数量' }).click();
+    await page.getByRole('menuitemradio', { name: '每页 30 项', exact: true }).click();
     await expect(page.getByText('本页 2 项 · 共 2 项')).toBeVisible();
     await expectSharedDivider(all, viewport);
     count = 0;
-    await page.getByRole('combobox', { name: '全部未完成任务列表每页数量' }).click();
-    await page.getByRole('option', { name: '每页 40 项', exact: true }).click();
+    await page.getByRole('button', { name: '全部未完成任务列表每页数量' }).click();
+    await page.getByRole('menuitemradio', { name: '每页 40 项', exact: true }).click();
     await expect(page.getByText('当前没有未完成任务')).toBeVisible();
-    await expect(page.getByRole('combobox', { name: '全部未完成任务列表每页数量' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '全部未完成任务列表每页数量' })).toBeEnabled();
 
     const modules = page.getByRole('tablist', { name: '工作台模块', exact: true });
     await expect(modules.getByRole('tab')).toHaveCount(4);

@@ -91,8 +91,8 @@ describe('members panel', () => {
     const user = userEvent.setup();
     harness(<MembersPanel tenantId={tenantId} />);
     await screen.findByText('林沐');
-    await user.click(screen.getByRole('combobox', { name: '成员角色筛选' }));
-    await user.click(await screen.findByRole('option', { name: '管理员' }));
+    await user.click(screen.getByRole('button', { name: '成员角色筛选' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: '管理员' }));
     await waitFor(() =>
       expect(api.listTenantMembers).toHaveBeenLastCalledWith(
         tenantId,
@@ -100,8 +100,8 @@ describe('members panel', () => {
         expect.any(AbortSignal),
       ),
     );
-    await user.click(screen.getByRole('combobox', { name: '成员状态筛选' }));
-    await user.click(await screen.findByRole('option', { name: '已停用' }));
+    await user.click(screen.getByRole('button', { name: '成员状态筛选' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: '已停用' }));
     await waitFor(() =>
       expect(api.listTenantMembers).toHaveBeenLastCalledWith(
         tenantId,
@@ -221,3 +221,18 @@ describe('invitations panel', () => {
     );
   });
 });
+
+// jsdom has no layout viewport; exercise every row while browser tests cover virtualization.
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => 40 + count * 56,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        size: 56,
+        start: 40 + index * 56,
+        end: 40 + (index + 1) * 56,
+      })),
+  }),
+}));

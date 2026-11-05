@@ -275,10 +275,10 @@ for (const width of [1440, 1280, 1024])
     const { state, rows } = await fixture(page);
     await expect(page.getByText('人工：通过', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('AI：失败', { exact: true }).first()).toBeVisible();
-    await page.getByRole('combobox', { name: '人工结果筛选' }).click();
-    await page.getByRole('option', { name: '通过', exact: true }).click();
-    await page.getByRole('combobox', { name: 'AI结果筛选' }).click();
-    await page.getByRole('option', { name: '失败', exact: true }).click();
+    await page.getByRole('button', { name: '人工结果筛选' }).click();
+    await page.getByRole('menuitemradio', { name: '通过', exact: true }).click();
+    await page.getByRole('button', { name: 'AI结果筛选' }).click();
+    await page.getByRole('menuitemradio', { name: '失败', exact: true }).click();
     await page.getByRole('checkbox', { name: '结果不一致', exact: true }).click();
     await expect(page.getByRole('checkbox', { name: '结果不一致', exact: true })).toBeChecked();
     await expect
@@ -337,11 +337,11 @@ for (const width of [1440, 1280, 1024])
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
     await page.screenshot({ path: `test-results/testing-workflow-${width}.png`, fullPage: true });
     await page.getByRole('tab', { name: '执行记录', exact: true }).click();
-    await expect(page.getByRole('combobox', { name: '执行通道' })).toBeVisible();
-    await page.getByRole('combobox', { name: '执行通道' }).click();
-    await page.getByRole('option', { name: 'AI客户端自报', exact: true }).click();
-    await page.getByRole('combobox', { name: '需求范围' }).click();
-    await page.getByRole('option', { name: '全部需求', exact: true }).click();
+    await expect(page.getByRole('button', { name: '执行通道' })).toBeVisible();
+    await page.getByRole('button', { name: '执行通道' }).click();
+    await page.getByRole('menuitemradio', { name: 'AI客户端自报', exact: true }).click();
+    await page.getByRole('button', { name: '需求范围' }).click();
+    await page.getByRole('menuitemradio', { name: '全部需求', exact: true }).click();
     await expect
       .poll(() => {
         const filters = new URLSearchParams(state.runFilters.at(-1));

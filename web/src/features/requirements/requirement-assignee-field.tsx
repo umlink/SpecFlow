@@ -11,7 +11,7 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { ApiError } from '@/lib/api/client';
 import { updateRequirementFields } from './api';
 import { invalidateRequirementScope, requirementDetailQuery } from './queries';
@@ -118,7 +118,7 @@ export function RequirementAssigneeField({
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={pending || disabled}
             onClick={() =>
               void client.refetchQueries({
@@ -130,7 +130,7 @@ export function RequirementAssigneeField({
           </Button>
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={pending || disabled}
             onClick={() => intent && void save(intent)}
           >

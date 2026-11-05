@@ -1,3 +1,5 @@
+import { TruncatedText } from '@/components/common/truncated-text';
+import { DataTable } from '@/components/common/data-table';
 import { AiAvailabilityNotice, aiUnavailableMessage } from '@/features/ai/availability-notice';
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -15,7 +17,6 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
 import { paths } from '@/lib/paths';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import { ProjectError } from '@/features/projects/project-feedback';
@@ -24,7 +25,6 @@ import { generatedAtLabel, providerLabel, rangeLabel } from './format';
 import { reportsQuery } from './queries';
 import { WeeklyReportGenerateDialog } from './weekly-report-generate-dialog';
 
-const columns = 'grid grid-cols-[minmax(0,1fr)_168px_120px_minmax(0,180px)] items-center gap-3';
 function ListSkeleton() {
   return (
     <div role="status" aria-label="正在加载周报" className="flex flex-col gap-2">
@@ -49,18 +49,18 @@ export function WeeklyReportListPage() {
       ? '项目已归档，不能生成新周报；历史报告仍可查看。'
       : null;
   return (
-    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-        <div className="mr-auto min-w-0">
-          <p className="text-sm text-muted-foreground">
-            按日期区间手动生成；统计数字由系统按生成时刻冻结，文字由 AI
-            组织并标注需人工核对，不随后续修改重写。
-          </p>
-        </div>
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          周报历史{' '}
+          <Badge variant="secondary" className="font-bold text-foreground">
+            {query.data?.pages[0]?.total ?? 0}
+          </Badge>
+        </h2>
         <div className="flex items-center gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => void query.refetch()}
             disabled={query.isFetching && !query.isFetchingNextPage}
           >
@@ -93,67 +93,90 @@ export function WeeklyReportListPage() {
           onRetry={() => void query.refetch()}
         />
       ) : rows.length ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-          <div
-            className={cn(
-              columns,
-              'shrink-0 px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground',
-            )}
-            aria-hidden="true"
-          >
-            <span>报告区间</span>
-            <span>生成时间</span>
-            <span>生成人</span>
-            <span>模型</span>
-          </div>
-          <ul className="m-0 min-h-0 flex-1 list-none divide-y overflow-y-auto rounded-xl border bg-card p-0 shadow-sm shadow-black/[0.03]">
-            {rows.map((report) => (
-              <li key={report.id}>
-                <Link
-                  to={paths.report(tenantId, projectId, report.id)}
-                  className={cn(columns, 'px-3 py-3 text-sm transition-colors hover:bg-accent/60')}
-                >
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate font-medium">
-                      {rangeLabel(report.periodStart, report.periodEnd)}
+        <DataTable
+          label="周报历史"
+          showHeading={false}
+          columns={[
+            {
+              id: 'c0',
+              header: '报告区间',
+              size: 300,
+              cell: ({ row }) => {
+                const report = row.original;
+                return (
+                  <Link
+                    to={paths.report(tenantId, projectId, report.id)}
+                    className="flex min-w-0 flex-1 items-center text-foreground hover:underline"
+                  >
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className="truncate font-medium">
+                        {rangeLabel(report.periodStart, report.periodEnd)}
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <Badge variant="secondary" className="text-[11px]">
+                          需人工核对
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">{report.timezone}</span>
+                      </span>
                     </span>
-                    <span className="flex items-center gap-2">
-                      <Badge variant="secondary" className="text-[11px]">
-                        需人工核对
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">{report.timezone}</span>
-                    </span>
-                  </span>
+                  </Link>
+                );
+              },
+            },
+            {
+              id: 'c1',
+              header: '生成时间',
+              size: 180,
+              cell: ({ row }) => {
+                const report = row.original;
+                return (
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {generatedAtLabel(report.generatedAt, report.timezone)}
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {report.generatedBy.displayName}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {providerLabel(report.providerName, report.model)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {query.hasNextPage && (
-            <div className="flex justify-center">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void query.fetchNextPage()}
-                disabled={query.isFetchingNextPage}
-              >
-                {query.isFetchingNextPage ? '正在加载…' : '加载更多周报'}
-              </Button>
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            共 {query.data?.pages[0]?.total ?? rows.length} 份 · 已加载 {rows.length} 份
-          </p>
-        </div>
+                );
+              },
+            },
+            {
+              id: 'c2',
+              header: '生成人',
+              size: 140,
+              cell: ({ row }) => {
+                const report = row.original;
+                return (
+                  <TruncatedText
+                    text={report.generatedBy.displayName}
+                    className="text-xs text-muted-foreground"
+                  />
+                );
+              },
+            },
+            {
+              id: 'c3',
+              header: '模型',
+              size: 240,
+              cell: ({ row }) => {
+                const report = row.original;
+                return (
+                  <TruncatedText
+                    text={providerLabel(report.providerName, report.model)}
+                    className="text-xs text-muted-foreground"
+                  />
+                );
+              },
+            },
+          ]}
+          data={rows}
+          getRowId={(row) => row.id}
+          resetKey={projectId}
+          bordered
+          growColumnId="c0"
+          rowHeight={56}
+          hasMore={query.hasNextPage}
+          isLoadingMore={query.isFetchingNextPage}
+          loadMoreError={query.isFetchNextPageError}
+          onLoadMore={() => void query.fetchNextPage()}
+          totalCount={query.data?.pages[0]?.total}
+        />
       ) : (
         <Empty className="py-10">
           <EmptyHeader>

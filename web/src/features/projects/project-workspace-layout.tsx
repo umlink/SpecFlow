@@ -1,7 +1,8 @@
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useProjectAccess } from './use-project-access';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, Outlet, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import { Check, ChevronDown, FolderKanban } from 'lucide-react';
 import { projectTabPath, projectTabs } from '@/app/navigation';
@@ -32,7 +33,7 @@ function ProjectSwitcher({ tenantId, projectId }: { tenantId: string; projectId:
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
-        render={<Button type="button" variant="outline" size="sm" />}
+        render={<Button type="button" variant="secondary" size="sm" />}
         aria-label="切换项目"
       >
         <FolderKanban data-icon="inline-start" />
@@ -78,7 +79,6 @@ function ProjectSwitcher({ tenantId, projectId }: { tenantId: string; projectId:
 }
 function ProjectTabNav({ tenantId, projectId }: { tenantId: string; projectId: string }) {
   const { canManage } = useProjectAccess(tenantId, projectId);
-  const location = useLocation();
   const base = paths.project(tenantId, projectId);
   const rest = location.pathname.startsWith(base) ? location.pathname.slice(base.length) : '';
   const activeId = rest.replace(/^\//, '').split('/')[0] || 'overview';
@@ -117,13 +117,6 @@ function ProjectHeaderSkeleton() {
 }
 export function ProjectWorkspaceLayout() {
   const { tenantId = '', projectId = '' } = useParams();
-  const location = useLocation();
-  const isTaskWorkspace = location.pathname === paths.tasks(tenantId, projectId);
-  const isRequirementWorkspace =
-    location.pathname === `${paths.project(tenantId, projectId)}/requirements`;
-  const isIterationWorkspace =
-    location.pathname === `${paths.project(tenantId, projectId)}/iterations` ||
-    location.pathname.startsWith(`${paths.project(tenantId, projectId)}/iterations/`);
   const valid = z.uuid().safeParse(projectId).success;
   const query = useQuery({ ...projectQuery(tenantId, projectId), enabled: valid });
   if (!valid)
@@ -152,7 +145,7 @@ export function ProjectWorkspaceLayout() {
         />
         <Link
           to={paths.projects(tenantId)}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-fit' })}
+          className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'w-fit' })}
         >
           返回项目列表
         </Link>
@@ -176,10 +169,10 @@ export function ProjectWorkspaceLayout() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+                <h1 className="break-words text-[18px] leading-8 font-semibold tracking-tight [overflow-wrap:anywhere]">
                   {project.name}
                 </h1>
-                <Badge variant="outline" className="font-mono">
+                <Badge variant="secondary" className="font-mono">
                   {project.key}
                 </Badge>
                 <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />
@@ -208,18 +201,16 @@ export function ProjectWorkspaceLayout() {
           <ProjectTabNav tenantId={tenantId} projectId={projectId} />
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <ScrollArea className="min-h-0 flex-1" contentClassName="h-full">
         <div
           className={cn(
             'mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-col px-4 pt-6 md:px-6',
-            isTaskWorkspace || isIterationWorkspace || isRequirementWorkspace
-              ? 'pb-4 md:pb-6'
-              : 'pb-10',
+            'pb-4 md:pb-6',
           )}
         >
           <Outlet />
         </div>
-      </div>
+      </ScrollArea>
     </div>
   );
 }

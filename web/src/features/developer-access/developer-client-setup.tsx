@@ -23,7 +23,7 @@ export function DeveloperClientSetup({
     return (
       <div role="alert">
         接入教程列表加载失败。
-        <Button variant="outline" onClick={() => void list.refetch()}>
+        <Button variant="secondary" onClick={() => void list.refetch()}>
           重试
         </Button>
       </div>
@@ -53,11 +53,11 @@ export function DeveloperClientSetup({
           </select>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
+          <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
             上一页教程
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={(page + 1) * 20 >= list.data.total}
             onClick={() => setPage(page + 1)}
           >
@@ -71,7 +71,7 @@ export function DeveloperClientSetup({
         <div role="alert">
           教程可能已停用或当前不可访问，请刷新列表。
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => {
               void list.refetch();
               void detail.refetch();

@@ -134,7 +134,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
         </div>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={refreshing}
           onClick={() => void refreshAll()}

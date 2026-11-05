@@ -61,7 +61,7 @@ export function WorkbenchError({ error, onRetry }: { error: unknown; onRetry: ()
         {error instanceof ApiError && error.requestId && (
           <p className="break-all text-xs">请求编号：{error.requestId}</p>
         )}
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
           <RefreshCw data-icon="inline-start" />
           重新加载
         </Button>

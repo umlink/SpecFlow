@@ -423,7 +423,7 @@ function AnalysisPanelBody({
               (text) => (
                 <Button
                   key={text}
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   className="h-auto w-full justify-start whitespace-normal py-2 text-left"
                   disabled={sending || uncertain}
@@ -503,7 +503,7 @@ function AnalysisPanelBody({
             {error || '会话加载失败。'}
             {uncertain && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={sending}
                 onClick={() => void send(true)}
@@ -512,7 +512,7 @@ function AnalysisPanelBody({
               </Button>
             )}
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => {
                 void refresh();
@@ -547,7 +547,7 @@ function AnalysisPanelBody({
           <div className="flex gap-2">
             {pendingRequest && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={mutation.isPending}
                 onClick={() => mutation.mutate(stop)}
@@ -583,7 +583,7 @@ function AnalysisPanelBody({
             <DialogDescription>会话正文删除后不可恢复，已发生的模型用量仍保留。</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+            <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
               取消
             </Button>
             <Button

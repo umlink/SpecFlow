@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/common/data-table';
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { AlertCircle, RefreshCw, Search } from 'lucide-react';
@@ -95,7 +96,7 @@ export function PlatformAuditPanel() {
             />
           </Field>
           <div className="flex gap-2 pb-0.5">
-            <Button type="submit" variant="outline">
+            <Button type="submit" size="sm">
               <Search data-icon="inline-start" />
               查询
             </Button>
@@ -125,7 +126,12 @@ export function PlatformAuditPanel() {
           <AlertTitle>无法加载审计日志</AlertTitle>
           <AlertDescription>
             {query.error instanceof ApiError ? query.error.message : '请稍后重试。'}
-            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void query.refetch()}
+            >
               <RefreshCw data-icon="inline-start" />
               重试
             </Button>
@@ -134,46 +140,82 @@ export function PlatformAuditPanel() {
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">没有符合条件的审计记录。</p>
       ) : (
-        <div className="overflow-hidden rounded-xl ring-1 ring-border">
-          <div className="grid grid-cols-[168px_minmax(0,1fr)_88px_120px] gap-3 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            <span>时间</span>
-            <span>动作与对象</span>
-            <span>结果</span>
-            <span>操作者</span>
-          </div>
-          <div className="divide-y">
-            {rows.map((item) => (
-              <div
-                key={item.id}
-                className="grid grid-cols-[168px_minmax(0,1fr)_88px_120px] items-center gap-3 px-3 py-2 text-sm"
-              >
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {timeLabel(item.createdAt)}
-                </span>
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-mono text-xs">{item.action}</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {item.objectType}
-                    {item.objectId ? ` · ${item.objectId.slice(0, 8)}…` : ''}
+        <DataTable
+          showFooter={false}
+          label="平台审计日志"
+          showHeading={false}
+          maxVisibleRows={8}
+          columns={[
+            {
+              id: 'c0',
+              header: '时间',
+              size: 172,
+              cell: ({ row }) => {
+                const item = row.original;
+                return (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {timeLabel(item.createdAt)}
                   </span>
-                </span>
-                <Badge
-                  variant="secondary"
-                  className={
-                    item.result === 'success'
-                      ? 'bg-[var(--status-done-bg)] text-[var(--status-done)]'
-                      : 'bg-[var(--status-danger-bg)] text-[var(--status-danger)]'
-                  }
-                >
-                  {item.result === 'success' ? '成功' : '失败'}
-                </Badge>
-                <span className="truncate text-xs text-muted-foreground">
-                  {item.actorId ? (item.actorName ?? `${item.actorId.slice(0, 8)}…`) : '系统'}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+                );
+              },
+            },
+            {
+              id: 'c1',
+              header: '动作与对象',
+              size: 300,
+              cell: ({ row }) => {
+                const item = row.original;
+                return (
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-mono text-xs">{item.action}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {item.objectType}
+                      {item.objectId ? ` · ${item.objectId.slice(0, 8)}…` : ''}
+                    </span>
+                  </span>
+                );
+              },
+            },
+            {
+              id: 'c2',
+              header: '结果',
+              size: 100,
+              cell: ({ row }) => {
+                const item = row.original;
+                return (
+                  <Badge
+                    variant="secondary"
+                    className={
+                      item.result === 'success'
+                        ? 'bg-[var(--status-done-bg)] text-[var(--status-done)]'
+                        : 'bg-[var(--status-danger-bg)] text-[var(--status-danger)]'
+                    }
+                  >
+                    {item.result === 'success' ? '成功' : '失败'}
+                  </Badge>
+                );
+              },
+            },
+            {
+              id: 'c3',
+              header: '操作者',
+              size: 180,
+              cell: ({ row }) => {
+                const item = row.original;
+                return (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {item.actorId ? (item.actorName ?? `${item.actorId.slice(0, 8)}…`) : '系统'}
+                  </span>
+                );
+              },
+            },
+          ]}
+          data={rows}
+          getRowId={(item) => String(item.id)}
+          resetKey={JSON.stringify(filters)}
+          bordered
+          growColumnId="c1"
+        />
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span aria-live="polite">
@@ -182,7 +224,7 @@ export function PlatformAuditPanel() {
         {query.hasNextPage && (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}

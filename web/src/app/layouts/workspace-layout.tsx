@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { TaskDetailDialogHost } from '@/features/tasks';
 import { UnsavedNavigationProvider } from '@/hooks/use-unsaved-navigation';
 import { useState, useSyncExternalStore } from 'react';
@@ -371,18 +372,20 @@ export function WorkspaceLayout() {
             <SidebarTrigger aria-label="打开侧边栏" />
           </header>
           <div id="main-content" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div
-              className={cn(
-                'mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto',
-                isProjectWorkspace
-                  ? 'max-w-none gap-0 p-0'
-                  : 'max-w-[1440px] gap-6 p-4 pb-10 md:p-6',
-              )}
-            >
-              <ConnectionNotice />
-              <Outlet />
-              <TaskDetailDialogHost />
-            </div>
+            <ScrollArea className="min-h-0 flex-1" contentClassName="h-full">
+              <div
+                className={cn(
+                  'mx-auto flex min-h-full w-full flex-col',
+                  isProjectWorkspace
+                    ? 'h-full max-w-none gap-0 p-0'
+                    : 'max-w-[1440px] gap-4 p-4 md:p-6',
+                )}
+              >
+                <ConnectionNotice />
+                <Outlet />
+                <TaskDetailDialogHost />
+              </div>
+            </ScrollArea>
           </div>
         </SidebarInset>
       </SidebarProvider>

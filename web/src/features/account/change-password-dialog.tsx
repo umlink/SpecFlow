@@ -154,7 +154,7 @@ export function ChangePasswordDialog({
               </Alert>
             )}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={change.isPending} onClick={close}>
+              <Button type="button" variant="secondary" disabled={change.isPending} onClick={close}>
                 取消
               </Button>
               <Button type="submit" disabled={change.isPending}>

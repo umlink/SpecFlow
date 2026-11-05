@@ -147,7 +147,7 @@ export function TaskBoardActionDialog({
           {error && (!unknown || allowDeferUnknown) && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               className="my-3"
               disabled={pending || reading}
               onClick={() => {
@@ -162,7 +162,7 @@ export function TaskBoardActionDialog({
           <DialogFooter className="mt-4">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={pending || reading}
               onClick={() => {
                 if (unknown && !allowDeferUnknown) {

@@ -46,7 +46,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { uploadAttachment } from '@/features/work-items/api';
@@ -114,7 +114,7 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
         <AlertTitle>需求详情加载失败</AlertTitle>
         <AlertDescription>
           <p>{message}</p>
-          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
             重新加载
           </Button>
         </AlertDescription>
@@ -122,7 +122,7 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
       <Link
         to=".."
         relative="path"
-        className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-fit' })}
+        className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'w-fit' })}
       >
         <ArrowLeft data-icon="inline-start" />
         返回需求列表
@@ -295,7 +295,7 @@ function RequirementDetailPageBody() {
     }
   }
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
+    <div className="flex min-w-0 w-full flex-col gap-4">
       {conflict &&
         (editing ? (
           <ConflictReview
@@ -317,7 +317,7 @@ function RequirementDetailPageBody() {
           />
         ) : (
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => {
               void query.refetch().then((result) => {
                 if (!result.isError) {
@@ -343,7 +343,7 @@ function RequirementDetailPageBody() {
       </nav>
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="font-mono">
+          <Badge variant="secondary" className="font-mono">
             {requirement.code}
           </Badge>
           <StatusBadge
@@ -361,10 +361,11 @@ function RequirementDetailPageBody() {
               setForm((previous) => ({ ...previous, title: event.target.value }))
             }
             aria-label="需求标题"
+            className="h-8 text-[18px] font-semibold md:text-[18px]"
             maxLength={200}
           />
         ) : (
-          <h1 className="break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+          <h1 className="break-words text-[18px] leading-8 font-semibold tracking-tight [overflow-wrap:anywhere]">
             {requirement.title}
           </h1>
         )}
@@ -378,7 +379,7 @@ function RequirementDetailPageBody() {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => {
                 const initial = {
@@ -465,7 +466,7 @@ function RequirementDetailPageBody() {
               ) : (
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => {
                     if (!overview) {
                       const next = new URLSearchParams(params);
@@ -499,7 +500,7 @@ function RequirementDetailPageBody() {
             {requirement.status === 'in_progress' && (
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 render={<Link to={requirementTasksPath(tenantId, projectId, requirementId)} />}
               >
                 查看关联任务
@@ -527,7 +528,12 @@ function RequirementDetailPageBody() {
               </Button>
             )}
             {actions.reopenTargets.length > 0 && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setReopenOpen(true)}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setReopenOpen(true)}
+              >
                 重开需求
               </Button>
             )}
@@ -580,7 +586,7 @@ function RequirementDetailPageBody() {
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={saving}
               onClick={() => {
@@ -618,7 +624,7 @@ function RequirementDetailPageBody() {
       <div className="flex justify-end">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() =>
             void navigate(
@@ -655,7 +661,7 @@ function RequirementDetailPageBody() {
         />
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-6">
-            <Card>
+            <Card variant="section">
               <CardHeader>
                 <div className="flex items-center justify-between gap-3">
                   <CardTitle>描述</CardTitle>
@@ -697,7 +703,7 @@ function RequirementDetailPageBody() {
                 )}
               </CardContent>
             </Card>
-            <Card>
+            <Card variant="section">
               <CardHeader>
                 <CardTitle>验收标准</CardTitle>
                 <CardDescription>描述期望结果、边界条件与可验证的完成条件。</CardDescription>
@@ -762,7 +768,7 @@ function RequirementDetailPageBody() {
             />
           </div>
           <div className="flex min-w-0 flex-col gap-6">
-            <Card>
+            <Card variant="section">
               <CardHeader>
                 <CardTitle>属性</CardTitle>
                 <CardDescription>变更即时保存；迭代移动为显式动作。</CardDescription>
@@ -918,7 +924,7 @@ function RequirementDetailPageBody() {
                 </FieldGroup>
               </CardContent>
             </Card>
-            <Card>
+            <Card variant="section">
               <CardHeader>
                 <CardTitle>状态时间线</CardTitle>
                 <CardDescription>最近 20 条状态变化。</CardDescription>
@@ -928,7 +934,7 @@ function RequirementDetailPageBody() {
                   <Alert variant="destructive">
                     <AlertTitle>需求时间线加载失败</AlertTitle>
                     <AlertDescription>
-                      <Button size="sm" variant="outline" onClick={() => void history.refetch()}>
+                      <Button size="sm" variant="secondary" onClick={() => void history.refetch()}>
                         重新加载需求时间线
                       </Button>
                     </AlertDescription>
@@ -999,7 +1005,7 @@ function RequirementDetailPageBody() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setCompletionOpen(false)}>
+            <Button type="button" variant="secondary" onClick={() => setCompletionOpen(false)}>
               返回处理任务
             </Button>
             <Button type="button" onClick={() => void confirmComplete()}>
@@ -1017,7 +1023,7 @@ function RequirementDetailPageBody() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setCancelOpen(false)}>
+            <Button type="button" variant="secondary" onClick={() => setCancelOpen(false)}>
               返回
             </Button>
             <Button
@@ -1058,7 +1064,7 @@ function RequirementDetailPageBody() {
               <Button
                 key={target}
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={() => {
                   setReopenOpen(false);
                   void run(
@@ -1090,7 +1096,7 @@ function RequirementDetailPageBody() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
+            <Button type="button" variant="secondary" onClick={() => setDeleteOpen(false)}>
               返回
             </Button>
             <Button

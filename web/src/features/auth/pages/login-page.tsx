@@ -190,7 +190,7 @@ export function LoginPage() {
               <AlertDescription>
                 {session.error?.message ?? '请检查连接后重试，或使用账号重新登录。'}
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   disabled={recovering}
                   onClick={() => {

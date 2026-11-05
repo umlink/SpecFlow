@@ -265,3 +265,18 @@ it('hides cached management content when a refetch reports lost permission', asy
   await screen.findByText('没有管理权限');
   expect(screen.queryByLabelText('项目名称')).not.toBeInTheDocument();
 });
+
+// jsdom has no layout viewport; exercise every row while browser tests cover virtualization.
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => 40 + count * 56,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        size: 56,
+        start: 40 + index * 56,
+        end: 40 + (index + 1) * 56,
+      })),
+  }),
+}));

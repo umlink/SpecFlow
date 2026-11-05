@@ -116,7 +116,7 @@ export function TaskInlineEditFeedback({
         <Alert variant="destructive">
           <AlertDescription>
             <p>{edit.error}</p>
-            <Button variant="outline" size="sm" onClick={edit.reopenDialog}>
+            <Button variant="secondary" size="sm" onClick={edit.reopenDialog}>
               回查原任务
             </Button>
           </AlertDescription>
@@ -163,7 +163,7 @@ export function TaskInlineEditFeedback({
               )}
               <DialogFooter>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={edit.pending || edit.reading}
                   onClick={edit.close}
                 >
@@ -171,7 +171,7 @@ export function TaskInlineEditFeedback({
                 </Button>
                 {edit.error && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     disabled={edit.pending || edit.reading}
                     onClick={() => void edit.refresh()}
                   >

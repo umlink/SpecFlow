@@ -11,7 +11,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 
 export function TimeTaskPicker({
   tenantId,
@@ -75,7 +75,7 @@ export function TimeTaskPicker({
       {tasks.hasNextPage && (
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={disabled || tasks.isFetchingNextPage}
           onClick={() => void tasks.fetchNextPage()}

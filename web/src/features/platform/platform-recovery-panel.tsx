@@ -52,7 +52,7 @@ export function PlatformRecoveryPanel() {
   }
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <KeyRound className="size-4" />
@@ -75,7 +75,7 @@ export function PlatformRecoveryPanel() {
                 {issued.resetUrl}
               </code>
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" onClick={() => void copy()}>
+                <Button type="button" variant="secondary" onClick={() => void copy()}>
                   {copied === 'done' ? (
                     <Check data-icon="inline-start" />
                   ) : (

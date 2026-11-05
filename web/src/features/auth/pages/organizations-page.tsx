@@ -65,7 +65,11 @@ export function OrganizationsPage() {
           <Brand />
           <div className="flex items-center gap-2">
             {isPlatformAdmin && (
-              <Button variant="outline" render={<Link to={paths.platform} />} nativeButton={false}>
+              <Button
+                variant="secondary"
+                render={<Link to={paths.platform} />}
+                nativeButton={false}
+              >
                 <ShieldCheck data-icon="inline-start" />
                 平台管理
               </Button>
@@ -96,7 +100,7 @@ export function OrganizationsPage() {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-          <Card>
+          <Card variant="section">
             <CardHeader>
               <CardTitle>我的组织</CardTitle>
               <CardDescription>
@@ -127,7 +131,7 @@ export function OrganizationsPage() {
                   return (
                     <Button
                       key={tenant.id}
-                      variant="outline"
+                      variant="secondary"
                       className="h-auto w-full justify-between gap-4 px-4 py-4"
                       disabled={!available || Boolean(busy)}
                       onClick={() => {

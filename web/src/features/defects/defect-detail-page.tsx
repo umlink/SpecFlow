@@ -13,7 +13,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/business/status-badge';
@@ -119,7 +119,7 @@ export function DefectDetailPage() {
         </Alert>
         <Link
           to={paths.defects(tenantId, projectId)}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-fit' })}
+          className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'w-fit' })}
         >
           <ArrowLeft data-icon="inline-start" />
           返回缺陷列表
@@ -135,7 +135,7 @@ export function DefectDetailPage() {
         ? ['design_change_required' as const]
         : (['not_a_bug', 'duplicate', 'cannot_reproduce', 'wont_fix'] as const);
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
+    <div className="flex min-w-0 w-full flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
@@ -149,10 +149,12 @@ export function DefectDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-sm text-muted-foreground">{defect.code}</span>
               <StatusBadge status={defect.status} label={statusLabels[defect.status]} />
-              <Badge variant="outline">{defect.severity}</Badge>
-              <Badge variant="outline">{defect.priority}</Badge>
+              <Badge variant="secondary">{defect.severity}</Badge>
+              <Badge variant="secondary">{defect.priority}</Badge>
             </div>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight">{defect.title}</h1>
+            <h1 className="mt-2 text-[18px] leading-8 font-semibold tracking-tight">
+              {defect.title}
+            </h1>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -164,14 +166,14 @@ export function DefectDetailPage() {
               id: defect.id,
             }}
           />
-          <Button type="button" variant="outline" onClick={() => void detail.refetch()}>
+          <Button type="button" variant="secondary" onClick={() => void detail.refetch()}>
             刷新
           </Button>
         </div>
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-5">
-          <Card>
+          <Card variant="section">
             <CardHeader>
               <CardTitle>问题内容</CardTitle>
               <CardDescription>
@@ -189,7 +191,7 @@ export function DefectDetailPage() {
               <MarkdownSection title="环境信息" source={defect.environmentMd} />
             </CardContent>
           </Card>
-          <Card>
+          <Card variant="section">
             <CardHeader>
               <CardTitle>来源与关联</CardTitle>
             </CardHeader>
@@ -224,7 +226,7 @@ export function DefectDetailPage() {
             </CardContent>
           </Card>
           {defect.latestFix && (
-            <Card>
+            <Card variant="section">
               <CardHeader>
                 <CardTitle>最新修复证据</CardTitle>
               </CardHeader>
@@ -259,7 +261,7 @@ export function DefectDetailPage() {
               </CardContent>
             </Card>
           )}
-          <Card>
+          <Card variant="section">
             <CardHeader>
               <CardTitle>状态历史</CardTitle>
             </CardHeader>
@@ -293,7 +295,7 @@ export function DefectDetailPage() {
           />
         </div>
         <div className="flex flex-col gap-5">
-          <Card>
+          <Card variant="section">
             <CardHeader>
               <CardTitle>更新状态</CardTitle>
               <CardDescription>
@@ -369,7 +371,7 @@ export function DefectDetailPage() {
               </Button>
             </CardContent>
           </Card>
-          <Card>
+          <Card variant="section">
             <CardHeader>
               <CardTitle>处理结论</CardTitle>
             </CardHeader>

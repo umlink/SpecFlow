@@ -39,10 +39,10 @@ export function TestResultBadges({
       {humanResult?.current &&
         aiResult?.current &&
         humanResult.contextHash !== aiResult.contextHash && (
-          <Badge variant="outline">上下文不同，不比较</Badge>
+          <Badge variant="secondary">上下文不同，不比较</Badge>
         )}
       {testCase.openClarifications > 0 && (
-        <Badge variant="outline">待澄清 {testCase.openClarifications}</Badge>
+        <Badge variant="secondary">待澄清 {testCase.openClarifications}</Badge>
       )}
     </div>
   );

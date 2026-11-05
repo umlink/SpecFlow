@@ -62,7 +62,7 @@ export function PasswordResetPage() {
   if (!tokenValid) {
     return (
       <main className="grid min-h-dvh place-items-center bg-muted/30 px-4 py-10">
-        <Card className="w-full max-w-md">
+        <Card variant="section" className="w-full max-w-md">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertCircle className="size-5" />
@@ -78,7 +78,7 @@ export function PasswordResetPage() {
             <p className="text-xs text-muted-foreground">
               账号恢复只能由平台管理员核验身份后发起，组织管理员无法代为重置。
             </p>
-            <Link to={paths.login} className={buttonVariants({ variant: 'outline' })}>
+            <Link to={paths.login} className={buttonVariants({ variant: 'secondary' })}>
               返回登录
             </Link>
           </CardContent>
@@ -88,7 +88,7 @@ export function PasswordResetPage() {
   }
   return (
     <main className="grid min-h-dvh place-items-center bg-muted/30 px-4 py-10">
-      <Card className="w-full max-w-md">
+      <Card variant="section" className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <KeyRound className="size-5" />

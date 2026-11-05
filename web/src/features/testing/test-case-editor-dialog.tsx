@@ -21,7 +21,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
@@ -377,7 +377,7 @@ export function TestCaseEditorDialog({
                 </div>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   className="w-fit"
                   onClick={() => steps.append({ action: '', expected: '' })}
@@ -416,7 +416,7 @@ export function TestCaseEditorDialog({
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={mutation.isPending}
                 onClick={() => onOpenChange(false)}
               >

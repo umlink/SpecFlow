@@ -45,7 +45,7 @@ export function TimeRangeFilter({
           />
           <FieldError>{form.formState.errors.endDate?.message}</FieldError>
         </Field>
-        <Button type="submit" variant="outline">
+        <Button type="submit" size="sm">
           查看区间
         </Button>
       </FieldGroup>

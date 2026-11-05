@@ -32,7 +32,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { labelKey, labelsQuery } from './queries';
 import { createLabel, deleteLabel, updateLabel } from './api';
 import { labelColors, labelColorNames, labelColorSchema } from './schemas';
@@ -229,7 +229,7 @@ export function ItemLabels({
             </Alert>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               取消
             </Button>
             <Button
@@ -286,7 +286,7 @@ function LabelRow({
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           disabled={edit.isPending || !name.trim()}
           onClick={() => edit.mutate()}
         >
@@ -334,7 +334,7 @@ function LabelRow({
             </Alert>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setRemoving(false)}>
+            <Button type="button" variant="secondary" onClick={() => setRemoving(false)}>
               取消
             </Button>
             <Button
@@ -391,7 +391,7 @@ export function ProjectLabelsPanel({
     },
   });
   return (
-    <Card>
+    <Card variant="section">
       <CardHeader>
         <CardTitle>项目标签</CardTitle>
         <CardDescription>

@@ -115,7 +115,7 @@ function DeveloperAccessContent({
         description="令牌请求仍在处理中，离开后新令牌的明文可能无法查看。请等待操作完成。"
       />
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">编码助手接入</h1>
+        <h1 className="text-[18px] leading-8 font-semibold tracking-tight">编码助手接入</h1>
         <p className="text-sm text-muted-foreground">
           {tenantName} · 个人组织令牌。可读取项目上下文、更新本人任务；完成任务须先明确确认。
         </p>
@@ -125,7 +125,7 @@ function DeveloperAccessContent({
           {message}
         </p>
       )}
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>个人组织令牌</CardTitle>
         </CardHeader>
@@ -144,7 +144,7 @@ function DeveloperAccessContent({
               <AlertTitle>令牌列表加载失败</AlertTitle>
               <AlertDescription>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => {
                     void query.refetch();
                   }}
@@ -228,7 +228,9 @@ function DeveloperAccessContent({
                             ? new Date(item.lastUsedAt).toLocaleString()
                             : '尚未使用'}
                         </span>
-                        {item.allowTestExecution && <Badge variant="outline">含 AI 测试权限</Badge>}
+                        {item.allowTestExecution && (
+                          <Badge variant="secondary">含 AI 测试权限</Badge>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         {item.token !== null && (
@@ -250,7 +252,7 @@ function DeveloperAccessContent({
                         </Badge>
                         <Button
                           size="sm"
-                          variant="outline"
+                          variant="secondary"
                           disabled={busy || Boolean(item.revokedAt)}
                           onClick={() => revoke.mutate(item.id)}
                         >
@@ -263,7 +265,7 @@ function DeveloperAccessContent({
                 <div className="flex justify-end gap-2">
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={offset === 0 || busy}
                     onClick={() => setOffset(Math.max(0, offset - 20))}
                   >
@@ -271,7 +273,7 @@ function DeveloperAccessContent({
                   </Button>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={offset + 20 >= query.data.total || busy}
                     onClick={() => setOffset(offset + 20)}
                   >
@@ -291,7 +293,7 @@ function DeveloperAccessContent({
           <DeveloperClientSetup tenantId={tenantId} token={activeToken} />
         </CardContent>
       </Card>
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>客户端 MCP 配置</CardTitle>
         </CardHeader>
@@ -326,7 +328,11 @@ function DeveloperAccessContent({
                   rows={config.id === 'codex' ? 4 : 3}
                   value={config.value}
                 />
-                <Button variant="outline" className="w-fit" onClick={() => void copy(config.value)}>
+                <Button
+                  variant="secondary"
+                  className="w-fit"
+                  onClick={() => void copy(config.value)}
+                >
                   <Copy data-icon="inline-start" />
                   复制 {config.id === 'claude' ? 'Claude' : 'Codex'} 配置
                 </Button>

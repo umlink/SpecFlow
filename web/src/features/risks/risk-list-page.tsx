@@ -1,3 +1,5 @@
+import { TruncatedText } from '@/components/common/truncated-text';
+import { DataTable } from '@/components/common/data-table';
 import { taskLinkInPlace } from '@/lib/task-navigation';
 import { useLocation } from 'react-router';
 import { AiAvailabilityNotice } from '@/features/ai/availability-notice';
@@ -12,9 +14,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
 import { paths } from '@/lib/paths';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import {
@@ -31,7 +32,6 @@ import { riskTypeSchema } from './schemas';
 import type { RiskItem, RiskThresholds, RiskType } from './schemas';
 
 const riskOrder = riskTypeSchema.options;
-const columns = 'grid grid-cols-[minmax(0,1fr)_112px_104px_88px] items-center gap-3';
 function parseType(value: string | null): RiskType | undefined {
   return riskTypeSchema.safeParse(value ?? undefined).data;
 }
@@ -91,7 +91,7 @@ function subjectPath(tenantId: string, projectId: string, item: RiskItem): strin
   if (item.subject.type === 'project') return paths.project(tenantId, projectId);
   return undefined;
 }
-function RiskRow({
+function RiskSubject({
   tenantId,
   projectId,
   item,
@@ -111,35 +111,19 @@ function RiskRow({
     : undefined;
   const metric = metricText(item, dataAsOf, timezone);
   return (
-    <div className={cn(columns, 'rounded-lg px-3 py-2 text-sm')}>
-      <div className="flex min-w-0 flex-col">
-        {to ? (
-          <Link
-            to={to}
-            className="truncate font-medium underline-offset-4 hover:underline"
-            title={item.subject.title}
-          >
-            {item.subject.title}
-          </Link>
-        ) : (
-          <span className="truncate font-medium">{item.subject.title}</span>
-        )}
-        <span className="truncate text-xs text-muted-foreground">{metric}</span>
-      </div>
-      <span className="truncate text-xs text-muted-foreground">
-        {item.assignee?.displayName ?? '未分配'}
-      </span>
-      <span className="text-xs text-muted-foreground tabular-nums">
-        {item.dueDate ? dateLabel(item.dueDate) : '—'}
-      </span>
-      <RiskAdviceButton
-        key={`${tenantId}:${projectId}:${item.type}:${item.subject.id}`}
-        tenantId={tenantId}
-        projectId={projectId}
-        riskType={item.type}
-        subjectId={item.subject.id}
-        dataAsOf={dataAsOf}
-      />
+    <div className="flex min-w-0 flex-col">
+      {to ? (
+        <Link
+          to={to}
+          className="truncate font-medium underline-offset-4 hover:underline"
+          title={item.subject.title}
+        >
+          {item.subject.title}
+        </Link>
+      ) : (
+        <span className="truncate font-medium">{item.subject.title}</span>
+      )}
+      <TruncatedText text={metric} className="text-xs text-muted-foreground" />
     </div>
   );
 }
@@ -182,7 +166,7 @@ export function RiskListPage() {
     }))
     .filter((group) => group.items.length > 0);
   return (
-    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <AiAvailabilityNotice tenantId={tenantId} feature="risk_advice" />
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
@@ -218,7 +202,7 @@ export function RiskListPage() {
           </Select>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => void query.refetch()}
             disabled={query.isFetching && !query.isFetchingNextPage}
@@ -265,33 +249,67 @@ export function RiskListPage() {
                   </span>
                 )}
               </div>
-              <div className="overflow-hidden rounded-xl ring-1 ring-border">
-                <div className={cn(columns, 'bg-muted/40 px-3 py-2 text-xs text-muted-foreground')}>
-                  <span>对象与依据</span>
-                  <span>负责人</span>
-                  <span>截止日期</span>
-                  <span className="text-right">建议</span>
-                </div>
-                <div className="divide-y">
-                  {group.items.map((item) => (
-                    <RiskRow
-                      key={`${item.type}-${item.subject.id}`}
-                      tenantId={tenantId}
-                      projectId={projectId}
-                      item={item}
-                      dataAsOf={first?.dataAsOf ?? ''}
-                      timezone={first?.timezone ?? 'Asia/Shanghai'}
-                    />
-                  ))}
-                </div>
-              </div>
+              <DataTable
+                label={riskTypeLabels[group.type] ?? group.type}
+                showHeading={false}
+                showFooter={false}
+                maxVisibleRows={8}
+                rowHeight={56}
+                data={group.items}
+                getRowId={(item) => item.type + ':' + item.subject.id}
+                resetKey={group.type}
+                growColumnId="subject"
+                columns={[
+                  {
+                    id: 'subject',
+                    header: '对象与依据',
+                    size: 420,
+                    cell: ({ row }) => (
+                      <RiskSubject
+                        tenantId={tenantId}
+                        projectId={projectId}
+                        item={row.original}
+                        dataAsOf={first?.dataAsOf ?? ''}
+                        timezone={first?.timezone ?? 'Asia/Shanghai'}
+                      />
+                    ),
+                  },
+                  {
+                    id: 'assignee',
+                    header: '负责人',
+                    size: 140,
+                    cell: ({ row }) => row.original.assignee?.displayName ?? '未分配',
+                  },
+                  {
+                    id: 'dueDate',
+                    header: '截止日期',
+                    size: 130,
+                    cell: ({ row }) =>
+                      row.original.dueDate ? dateLabel(row.original.dueDate) : '—',
+                  },
+                  {
+                    id: 'advice',
+                    header: '建议',
+                    size: 120,
+                    cell: ({ row }) => (
+                      <RiskAdviceButton
+                        tenantId={tenantId}
+                        projectId={projectId}
+                        riskType={row.original.type}
+                        subjectId={row.original.subject.id}
+                        dataAsOf={first?.dataAsOf ?? ''}
+                      />
+                    ),
+                  },
+                ]}
+              />
             </section>
           ))}
           {query.hasNextPage && (
             <div className="flex justify-center">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void query.fetchNextPage()}
                 disabled={query.isFetchingNextPage}

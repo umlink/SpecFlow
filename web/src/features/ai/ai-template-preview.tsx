@@ -82,7 +82,7 @@ export function AiTemplatePreview({
     <>
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         disabled={disabled || pending || !prompt.trim() || prompt.length > 20000}
         onClick={() => void preview()}
       >
@@ -139,7 +139,7 @@ export function AiTemplatePreview({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={pending || disabled || !prompt.trim() || prompt.length > 20000}
               onClick={() => void preview()}
             >

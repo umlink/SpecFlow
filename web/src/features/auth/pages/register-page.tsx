@@ -49,7 +49,7 @@ export function RegisterPage() {
     <main className="flex min-h-dvh items-center justify-center bg-background p-6">
       <div className="flex w-full max-w-md flex-col gap-6">
         <header className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">创建账号</h1>
+          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">创建账号</h1>
           <p className="text-sm text-muted-foreground">
             注册后需要接收组织邀请才能加入工作空间；账号本身不属于任何组织。
           </p>

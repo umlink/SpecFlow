@@ -112,8 +112,8 @@ describe('requirement detail page', () => {
     });
     harness();
     await screen.findByText('统一登录体验');
-    await user.click(screen.getByRole('combobox', { name: '负责人' }));
-    await user.click(await screen.findByRole('option', { name: '未分配' }));
+    await user.click(screen.getByRole('button', { name: '负责人' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: '未分配' }));
     await screen.findByText('负责人已保存。');
     expect(api.updateRequirementFields).toHaveBeenCalledWith(
       tenantA,
@@ -122,7 +122,7 @@ describe('requirement detail page', () => {
       { assigneeId: null },
       0,
     );
-    expect(screen.getByRole('combobox', { name: '负责人' })).toHaveTextContent('未分配');
+    expect(screen.getByRole('button', { name: '负责人' })).toHaveTextContent('未分配');
   });
   it('preserves the proposed assignee after a conflict without claiming it is saved', async () => {
     const user = userEvent.setup();
@@ -131,10 +131,10 @@ describe('requirement detail page', () => {
     );
     harness();
     await screen.findByText('统一登录体验');
-    await user.click(screen.getByRole('combobox', { name: '负责人' }));
-    await user.click(await screen.findByRole('option', { name: '未分配' }));
+    await user.click(screen.getByRole('button', { name: '负责人' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: '未分配' }));
     await screen.findByText(/本次选择尚未生效/);
-    expect(screen.getByRole('combobox', { name: '负责人' })).toHaveTextContent('未分配');
+    expect(screen.getByRole('button', { name: '负责人' })).toHaveTextContent('未分配');
     expect(screen.queryByText('负责人已保存。')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '加载最新值' })).toBeEnabled();
   });

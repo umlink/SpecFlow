@@ -1,3 +1,5 @@
+import { TruncatedText } from '@/components/common/truncated-text';
+import { DataTable } from '@/components/common/data-table';
 import { taskLinkInPlace } from '@/lib/task-navigation';
 import { useLocation } from 'react-router';
 import { useState } from 'react';
@@ -100,7 +102,7 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
             />
           </Field>
           <div className="flex gap-2 pb-0.5">
-            <Button type="submit" variant="outline">
+            <Button type="submit" size="sm">
               <Search data-icon="inline-start" />
               查询
             </Button>
@@ -131,7 +133,12 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
           <AlertTitle>审计日志加载失败</AlertTitle>
           <AlertDescription>
             <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void query.refetch()}
+            >
               <RefreshCw data-icon="inline-start" />
               重新加载
             </Button>
@@ -139,59 +146,102 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
         </Alert>
       ) : rows.length ? (
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="overflow-hidden rounded-xl ring-1 ring-border">
-            <div className="grid grid-cols-[172px_minmax(0,1fr)_minmax(0,140px)_88px_112px] gap-3 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              <span>时间</span>
-              <span>动作</span>
-              <span>对象</span>
-              <span>结果</span>
-              <span>操作者</span>
-            </div>
-            <div className="divide-y">
-              {rows.map((item) => (
-                <div
-                  key={item.id}
-                  className="grid grid-cols-[172px_minmax(0,1fr)_minmax(0,140px)_88px_112px] items-center gap-3 px-3 py-2 text-sm"
-                >
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {timeLabel(item.createdAt)}
-                  </span>
-                  <span className="truncate font-mono text-xs">{item.action}</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {auditObjectPath(tenantId, item) ? (
-                      <Link
-                        to={taskLinkInPlace(
-                          auditObjectPath(tenantId, item) ?? '',
-                          location.pathname + location.search + location.hash,
-                        )}
-                        className="underline underline-offset-2"
-                      >
-                        {item.objectType} · {item.objectId?.slice(0, 8)}…
-                      </Link>
-                    ) : (
-                      <>
-                        {item.objectType}
-                        {item.objectId ? ` · ${item.objectId.slice(0, 8)}…` : ''}
-                      </>
-                    )}
-                  </span>
-                  <Badge variant="secondary">{item.result === 'success' ? '成功' : '失败'}</Badge>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {!item.actorId
-                      ? '系统'
-                      : item.actorId === session.user?.id
-                        ? `${session.user.displayName}（你）`
-                        : (item.actorName ?? `${item.actorId.slice(0, 8)}…`)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <DataTable
+            showFooter={false}
+            label="审计日志"
+            showHeading={false}
+            maxVisibleRows={8}
+            columns={[
+              {
+                id: 'c0',
+                header: '时间',
+                size: 172,
+                cell: ({ row }) => {
+                  const item = row.original;
+                  return (
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {timeLabel(item.createdAt)}
+                    </span>
+                  );
+                },
+              },
+              {
+                id: 'c1',
+                header: '动作',
+                size: 270,
+                cell: ({ row }) => {
+                  const item = row.original;
+                  return <TruncatedText text={item.action} className="font-mono text-xs" />;
+                },
+              },
+              {
+                id: 'c2',
+                header: '对象',
+                size: 200,
+                cell: ({ row }) => {
+                  const item = row.original;
+                  return (
+                    <span className="truncate text-xs text-muted-foreground">
+                      {auditObjectPath(tenantId, item) ? (
+                        <Link
+                          to={taskLinkInPlace(
+                            auditObjectPath(tenantId, item) ?? '',
+                            location.pathname + location.search + location.hash,
+                          )}
+                          className="underline underline-offset-2"
+                        >
+                          {item.objectType} · {item.objectId?.slice(0, 8)}…
+                        </Link>
+                      ) : (
+                        <>
+                          {item.objectType}
+                          {item.objectId ? ` · ${item.objectId.slice(0, 8)}…` : ''}
+                        </>
+                      )}
+                    </span>
+                  );
+                },
+              },
+              {
+                id: 'c3',
+                header: '结果',
+                size: 90,
+                cell: ({ row }) => {
+                  const item = row.original;
+                  return (
+                    <Badge variant="secondary">{item.result === 'success' ? '成功' : '失败'}</Badge>
+                  );
+                },
+              },
+              {
+                id: 'c4',
+                header: '操作者',
+                size: 160,
+                cell: ({ row }) => {
+                  const item = row.original;
+                  return (
+                    <span className="truncate text-xs text-muted-foreground">
+                      {!item.actorId
+                        ? '系统'
+                        : item.actorId === session.user?.id
+                          ? `${session.user.displayName}（你）`
+                          : (item.actorName ?? `${item.actorId.slice(0, 8)}…`)}
+                    </span>
+                  );
+                },
+              },
+            ]}
+            data={rows}
+            getRowId={(item) => String(item.id)}
+            resetKey={JSON.stringify(filters)}
+            bordered
+            growColumnId="c1"
+          />
           {query.hasNextPage && (
             <div className="flex justify-center">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void query.fetchNextPage()}
                 disabled={query.isFetchingNextPage}

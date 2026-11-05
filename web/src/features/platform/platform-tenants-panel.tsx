@@ -1,3 +1,5 @@
+import { TruncatedText } from '@/components/common/truncated-text';
+import { DataTable } from '@/components/common/data-table';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -20,7 +22,6 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
-import { cn } from '@/lib/utils';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import {
   createPlatformTenant,
@@ -37,7 +38,6 @@ import {
 import type { CreateTenantInput, OwnerInvitation, PlatformTenantListItem } from './schemas';
 
 const PAGE_SIZE = 20;
-const columns = 'grid grid-cols-[minmax(0,1fr)_88px_132px_104px_auto] items-center gap-3';
 
 function expiresLabel(value: string): string {
   return new Intl.DateTimeFormat('zh-CN', {
@@ -80,7 +80,7 @@ function CopyLink({ label, url }: { label: string; url: string }) {
         {url}
       </code>
       <div className="flex items-center gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
+        <Button type="button" size="sm" variant="secondary" onClick={() => void copy()}>
           {state === 'done' ? (
             <Check data-icon="inline-start" />
           ) : (
@@ -176,7 +176,12 @@ function InviteDialog({
               </Alert>
             )}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={issue.isPending} onClick={onClose}>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={issue.isPending}
+                onClick={onClose}
+              >
                 取消
               </Button>
               <Button type="submit" disabled={issue.isPending}>
@@ -285,7 +290,12 @@ function CreateTenantDialog({ onClose }: { onClose: () => void }) {
               </Alert>
             )}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={create.isPending} onClick={onClose}>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={create.isPending}
+                onClick={onClose}
+              >
                 取消
               </Button>
               <Button type="submit" disabled={create.isPending}>
@@ -356,14 +366,19 @@ export function PlatformTenantsPanel() {
           <AlertTitle>无法加载组织列表</AlertTitle>
           <AlertDescription>
             {query.error instanceof ApiError ? query.error.message : '请稍后重试。'}
-            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void query.refetch()}
+            >
               <RefreshCw data-icon="inline-start" />
               重试
             </Button>
           </AlertDescription>
         </Alert>
       ) : rows.length === 0 ? (
-        <Card>
+        <Card variant="section">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Building2 className="size-4" />
@@ -373,63 +388,111 @@ export function PlatformTenantsPanel() {
           </CardHeader>
         </Card>
       ) : (
-        <div className="overflow-hidden rounded-xl ring-1 ring-border">
-          <div className={cn(columns, 'bg-muted/40 px-3 py-2 text-xs text-muted-foreground')}>
-            <span>组织</span>
-            <span>状态</span>
-            <span>负责人</span>
-            <span>本月用量</span>
-            <span className="text-right">操作</span>
-          </div>
-          <div className="divide-y">
-            {rows.map((tenant) => (
-              <div key={tenant.id} className={cn(columns, 'px-3 py-3 text-sm')}>
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate font-medium">{tenant.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">{tenant.slug}</span>
-                </div>
-                <Badge className={statusTone(tenant.status)}>
-                  {platformTenantStatusLabels[tenant.status]}
-                </Badge>
-                <span className="truncate text-xs text-muted-foreground">
-                  {tenant.ownerUserId
-                    ? tenant.activatedAt
-                      ? '已领取'
-                      : tenant.ownerUserId.slice(0, 8) + '…'
-                    : '待指定'}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {tenant.usage.totalTokens} / {tenant.usage.month}
-                </span>
-                <div className="flex items-center justify-end gap-1">
-                  {tenant.status === 'pending' ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setInviting(tenant)}
-                    >
-                      <MailPlus data-icon="inline-start" />
-                      重签邀请
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={tenant.status === 'active' ? 'outline' : 'default'}
-                      disabled={lifecycle.isPending}
-                      onClick={() =>
-                        lifecycle.mutate({ tenant, enable: tenant.status === 'disabled' })
-                      }
-                    >
-                      {tenant.status === 'active' ? '停用' : '启用'}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <DataTable
+          label="组织列表"
+          columns={[
+            {
+              id: 'c0',
+              header: '组织',
+              size: 260,
+              cell: ({ row }) => {
+                const tenant = row.original;
+                return (
+                  <div className="flex min-w-0 flex-col">
+                    <TruncatedText text={tenant.name} className="font-medium" />
+                    <TruncatedText text={tenant.slug} className="text-xs text-muted-foreground" />
+                  </div>
+                );
+              },
+            },
+            {
+              id: 'c1',
+              header: '状态',
+              size: 100,
+              cell: ({ row }) => {
+                const tenant = row.original;
+                return (
+                  <Badge className={statusTone(tenant.status)}>
+                    {platformTenantStatusLabels[tenant.status]}
+                  </Badge>
+                );
+              },
+            },
+            {
+              id: 'c2',
+              header: '负责人',
+              size: 160,
+              cell: ({ row }) => {
+                const tenant = row.original;
+                return (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {tenant.ownerUserId
+                      ? tenant.activatedAt
+                        ? '已领取'
+                        : tenant.ownerUserId.slice(0, 8) + '…'
+                      : '待指定'}
+                  </span>
+                );
+              },
+            },
+            {
+              id: 'c3',
+              header: '本月用量',
+              size: 130,
+              cell: ({ row }) => {
+                const tenant = row.original;
+                return (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {tenant.usage.totalTokens} / {tenant.usage.month}
+                  </span>
+                );
+              },
+            },
+            {
+              id: 'c4',
+              header: '操作',
+              size: 200,
+              cell: ({ row }) => {
+                const tenant = row.original;
+                return (
+                  <div className="flex items-center justify-end gap-1">
+                    {tenant.status === 'pending' ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setInviting(tenant)}
+                      >
+                        <MailPlus data-icon="inline-start" />
+                        重签邀请
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={tenant.status === 'active' ? 'secondary' : 'default'}
+                        disabled={lifecycle.isPending}
+                        onClick={() =>
+                          lifecycle.mutate({ tenant, enable: tenant.status === 'disabled' })
+                        }
+                      >
+                        {tenant.status === 'active' ? '停用' : '启用'}
+                      </Button>
+                    )}
+                  </div>
+                );
+              },
+            },
+          ]}
+          data={rows}
+          rowHeight={56}
+          getRowId={(row) => row.id}
+          resetKey={String(page)}
+          bordered
+          growColumnId="c0"
+          showFooter={false}
+          maxVisibleRows={8}
+        />
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span aria-live="polite">
@@ -438,7 +501,7 @@ export function PlatformTenantsPanel() {
         <div className="flex gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={page === 0}
             onClick={() => setPage((value) => Math.max(0, value - 1))}
@@ -447,7 +510,7 @@ export function PlatformTenantsPanel() {
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={page + 1 >= pages}
             onClick={() => setPage((value) => value + 1)}

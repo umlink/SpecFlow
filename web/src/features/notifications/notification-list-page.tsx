@@ -17,7 +17,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ApiError } from '@/lib/api/client';
@@ -86,16 +86,16 @@ export function NotificationListPage() {
   }
   const unreadCount = unread.data?.count;
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
+    <div className="flex min-w-0 w-full flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">通知</h1>
+          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">通知</h1>
           <p className="text-sm text-muted-foreground">
             仅站内通知，按当前组织隔离；点击未读通知会标记已读并打开对应内容，失去权限或来源已删除的通知不再展示原摘要。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={() => setPreferencesOpen(true)}>
+          <Button type="button" variant="secondary" onClick={() => setPreferencesOpen(true)}>
             通知偏好
           </Button>
           <Button
@@ -117,7 +117,7 @@ export function NotificationListPage() {
         <Alert variant="destructive">
           <AlertTitle>未读数量加载失败</AlertTitle>
           <AlertDescription>
-            <Button variant="outline" size="sm" onClick={() => void unread.refetch()}>
+            <Button variant="secondary" size="sm" onClick={() => void unread.refetch()}>
               重新加载未读数量
             </Button>
           </AlertDescription>
@@ -183,7 +183,12 @@ export function NotificationListPage() {
             {query.error instanceof ApiError && query.error.requestId && (
               <p className="break-all text-xs">请求编号：{query.error.requestId}</p>
             )}
-            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void query.refetch()}
+            >
               <RefreshCw data-icon="inline-start" />
               重新加载
             </Button>
@@ -202,7 +207,7 @@ export function NotificationListPage() {
             <div className="flex justify-center">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void query.fetchNextPage()}
                 disabled={query.isFetchingNextPage}

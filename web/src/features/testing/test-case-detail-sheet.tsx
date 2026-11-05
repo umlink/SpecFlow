@@ -165,19 +165,19 @@ export function TestCaseDetailSheet({
                   }}
                 />
                 <Badge>{query.data.priority}</Badge>
-                <Badge variant="outline">{query.data.method}</Badge>
+                <Badge variant="secondary">{query.data.method}</Badge>
                 <Badge variant={query.data.state === 'active' ? 'secondary' : 'outline'}>
                   {query.data.state === 'active' ? '有效' : '已停用'}
                 </Badge>
                 {onEdit && (
-                  <Button size="sm" variant="outline" onClick={() => onEdit(query.data)}>
+                  <Button size="sm" variant="secondary" onClick={() => onEdit(query.data)}>
                     <Pencil data-icon="inline-start" />
                     编辑
                   </Button>
                 )}
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   disabled={lifecycleMutation.isPending}
                   onClick={() =>
                     void lifecycleMutation.mutateAsync(
@@ -212,7 +212,7 @@ export function TestCaseDetailSheet({
                 <div className="flex flex-wrap gap-2">
                   {query.data.sourceRefs.length ? (
                     query.data.sourceRefs.map((ref) => (
-                      <Badge variant="outline" key={`${ref.kind}:${ref.id}`}>
+                      <Badge variant="secondary" key={`${ref.kind}:${ref.id}`}>
                         {ref.kind === 'basis_point' ? '依据点' : 'PRD'} · {ref.id}
                       </Badge>
                     ))
@@ -224,7 +224,7 @@ export function TestCaseDetailSheet({
               <section className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="font-medium">不明确标注</h3>
-                  <Badge variant="outline">{clarifications.data?.total ?? 0}</Badge>
+                  <Badge variant="secondary">{clarifications.data?.total ?? 0}</Badge>
                 </div>
                 <div className="flex gap-2">
                   <Textarea
@@ -280,7 +280,7 @@ export function TestCaseDetailSheet({
                           />
                           <Button
                             size="sm"
-                            variant="outline"
+                            variant="secondary"
                             disabled={
                               resolveMutation.isPending || !resolutionDrafts[item.id]?.trim()
                             }

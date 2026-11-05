@@ -237,7 +237,7 @@ export function DocumentAttachmentsCard({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={disabled || busy}
             onClick={() => fileInput.current?.click()}
@@ -329,7 +329,7 @@ export function DocumentAttachmentsCard({
                     <AttachmentAction
                       label={iconActions ? '移除' : '移除挂载'}
                       iconOnly={iconActions}
-                      className="text-destructive hover:text-destructive"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                       aria-label={`移除 ${item.originalName} 的挂载`}
                       disabled={disabled || busy}
                       onClick={() => {
@@ -371,7 +371,7 @@ export function DocumentAttachmentsCard({
           )}
           <DialogFooter>
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={remove.isPending}
               onClick={() => setRemoveTarget(null)}
             >

@@ -125,8 +125,8 @@ for (const width of [1440, 1280, 1024]) {
     await expect(sheet.getByText('预期：页面显示保存成功提示')).toBeVisible();
     await sheet.getByLabel('保存场景 实际观察').fill('**实际观察**：没有成功提示');
     await sheet.getByLabel('证据引用', { exact: true }).fill(evidenceRef);
-    await sheet.getByRole('combobox', { name: '失败步骤（标记失败时必选）' }).click();
-    await page.getByRole('option', { name: '步骤 1：提交保存表单' }).click();
+    await sheet.getByRole('button', { name: '失败步骤（标记失败时必选）' }).click();
+    await page.getByRole('menuitemradio', { name: '步骤 1：提交保存表单' }).click();
     await sheet.getByRole('button', { name: '失败', exact: true }).click();
     await expect.poll(() => submitted).not.toBeUndefined();
     await expect(sheet.getByText('失败步骤：步骤 1')).toBeVisible();

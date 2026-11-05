@@ -57,7 +57,7 @@ function GuideEditor({
       setMessage(error instanceof ApiError ? error.message : '保存失败，请重试；输入已保留。'),
   });
   return (
-    <Card>
+    <Card variant="section">
       <CardHeader>
         <CardTitle>{guide ? '编辑接入教程' : '新增接入教程'}</CardTitle>
       </CardHeader>
@@ -115,8 +115,9 @@ function GuideEditor({
             </Field>
           </div>
           <p className="text-sm text-muted-foreground">
-            可用变量：{'{{mcpUrl}}'}、{'{{skillDownloadUrl}}'}、{'{{tenantId}}'}、{'{{token}}'}
-            。{'{{token}}'} 在成员浏览时替换为该成员本人的令牌，正文不要填写真实令牌。保存会更新当前内容，不保留版本历史。
+            可用变量：{'{{mcpUrl}}'}、{'{{skillDownloadUrl}}'}、{'{{tenantId}}'}、{'{{token}}'}。
+            {'{{token}}'}{' '}
+            在成员浏览时替换为该成员本人的令牌，正文不要填写真实令牌。保存会更新当前内容，不保留版本历史。
           </p>
           <Field>
             <FieldLabel>Markdown 正文</FieldLabel>
@@ -152,7 +153,7 @@ function GuideEditor({
             <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>
               {save.isPending ? '正在保存…' : '保存教程'}
             </Button>
-            <Button type="button" variant="outline" disabled={save.isPending} onClick={onBack}>
+            <Button type="button" variant="secondary" disabled={save.isPending} onClick={onBack}>
               {form.formState.isDirty ? '放弃编辑并返回' : '返回教程列表'}
             </Button>
           </div>
@@ -177,7 +178,7 @@ function EditGuide({
     return (
       <div role="alert">
         教程读取失败。
-        <Button variant="outline" onClick={() => void query.refetch()}>
+        <Button variant="secondary" onClick={() => void query.refetch()}>
           重试
         </Button>
         <Button variant="ghost" onClick={onBack}>
@@ -208,7 +209,7 @@ export function PlatformDeveloperGuidesPanel() {
       />
     );
   return (
-    <Card>
+    <Card variant="section">
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <CardTitle>编码助手接入教程</CardTitle>
@@ -224,7 +225,7 @@ export function PlatformDeveloperGuidesPanel() {
         ) : query.isError ? (
           <div role="alert">
             教程列表加载失败。
-            <Button variant="outline" onClick={() => void query.refetch()}>
+            <Button variant="secondary" onClick={() => void query.refetch()}>
               重试
             </Button>
           </div>
@@ -251,7 +252,7 @@ export function PlatformDeveloperGuidesPanel() {
                   </p>
                 </div>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   aria-label={`编辑 ${guide.name}`}
                   onClick={() => setEditing({ id: guide.id })}
                 >
@@ -261,11 +262,11 @@ export function PlatformDeveloperGuidesPanel() {
             ))}
             <div className="flex items-center justify-end gap-2">
               <span className="text-xs text-muted-foreground">共 {query.data.total} 项</span>
-              <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
+              <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
                 上一页
               </Button>
               <Button
-                variant="outline"
+                variant="secondary"
                 disabled={(page + 1) * 20 >= query.data.total}
                 onClick={() => setPage(page + 1)}
               >

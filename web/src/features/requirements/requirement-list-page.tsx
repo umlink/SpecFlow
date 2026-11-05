@@ -120,7 +120,7 @@ export function RequirementListPage() {
               triggerContent={<PriorityBadge priority={row.priority} />}
               options={prioritySchema.options.map((value) => ({
                 value,
-                label: `${value} ${priorityLabels[value]}`,
+                label: <PriorityBadge priority={value} />,
               }))}
               disabled={!canWrite}
               onRefresh={refresh}

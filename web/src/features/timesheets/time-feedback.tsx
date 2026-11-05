@@ -16,7 +16,7 @@ export function TimeError({ error, retry }: { error: unknown; retry: () => void 
       <AlertTitle>工时内容暂不可用</AlertTitle>
       <AlertDescription>
         <p>{error instanceof ApiError ? error.message : '请检查网络或当前访问资格后重试。'}</p>
-        <Button variant="outline" size="sm" onClick={retry}>
+        <Button variant="secondary" size="sm" onClick={retry}>
           重新加载
         </Button>
       </AlertDescription>

@@ -102,7 +102,7 @@ export function AiOverviewPanel({
     current.aiMonthlyQuota !== query.data.aiMonthlyQuota;
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>总开关与外发范围</CardTitle>
           <CardDescription>
@@ -143,7 +143,7 @@ export function AiOverviewPanel({
           </FieldGroup>
         </CardContent>
       </Card>
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>AI 能力可用状态</CardTitle>
           <CardDescription>由开关、能力配置、提供商状态与配额共同决定。</CardDescription>
@@ -193,7 +193,7 @@ export function AiOverviewPanel({
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={!dirty || save.isPending}
           onClick={() => {
             setDraft(null);

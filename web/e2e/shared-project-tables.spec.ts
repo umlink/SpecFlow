@@ -17,15 +17,17 @@ for (const width of [1440, 1280, 1024])
     await expect(page.getByRole('table', { name: '需求列表', exact: true })).toBeVisible();
     await page.getByRole('button', { name: '修改需求 FLOW-R-1 的优先级' }).click();
     let dialog = page.getByRole('dialog');
-    await dialog.getByRole('combobox').click();
-    await page.getByRole('option', { name: 'P0', exact: true }).click();
+    await dialog.getByRole('button', { name: /修改需求|修改缺陷/ }).click();
+    await page.getByRole('menuitemradio', { name: 'P0 紧急', exact: true }).click();
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '修改需求 FLOW-R-1 的优先级' })).toHaveText('P0');
+    await expect(page.getByRole('button', { name: '修改需求 FLOW-R-1 的优先级' })).toContainText(
+      'P0',
+    );
     await page.getByRole('button', { name: '修改需求 FLOW-R-1 的负责人' }).click();
     dialog = page.getByRole('dialog');
-    await dialog.getByRole('combobox').click();
-    await page.getByRole('option', { name: '未分配', exact: true }).click();
+    await dialog.getByRole('button', { name: /修改需求|修改缺陷/ }).click();
+    await page.getByRole('menuitemradio', { name: '未分配', exact: true }).click();
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('button', { name: '修改需求 FLOW-R-1 的负责人' })).toHaveText(
@@ -112,15 +114,17 @@ for (const width of [1440, 1280, 1024])
     await expect(page.getByRole('table', { name: '缺陷表格', exact: true })).toBeVisible();
     await page.getByRole('button', { name: '修改缺陷 FLOW-D-1 的优先级' }).click();
     dialog = page.getByRole('dialog');
-    await dialog.getByRole('combobox').click();
-    await page.getByRole('option', { name: 'P1', exact: true }).click();
+    await dialog.getByRole('button', { name: /修改需求|修改缺陷/ }).click();
+    await page.getByRole('menuitemradio', { name: 'P1', exact: true }).click();
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '修改缺陷 FLOW-D-1 的优先级' })).toHaveText('P1');
+    await expect(page.getByRole('button', { name: '修改缺陷 FLOW-D-1 的优先级' })).toHaveText(
+      'P1 高',
+    );
     await page.getByRole('button', { name: '修改缺陷 FLOW-D-1 的严重程度' }).click();
     dialog = page.getByRole('dialog');
-    await dialog.getByRole('combobox').click();
-    await page.getByRole('option', { name: '高', exact: true }).click();
+    await dialog.getByRole('button', { name: /修改需求|修改缺陷/ }).click();
+    await page.getByRole('menuitemradio', { name: '高', exact: true }).click();
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect(defect.version).toBe(2);

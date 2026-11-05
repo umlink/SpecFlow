@@ -193,13 +193,13 @@ for (const width of [1440, 1280, 1024]) {
     await expect(
       allTasks.getByRole('button', { name: '星河 · 下一页任务', exact: true }),
     ).toBeVisible();
-    const pageSize = page.getByRole('combobox', { name: '全部未完成任务列表每页数量' });
+    const pageSize = page.getByRole('button', { name: '全部未完成任务列表每页数量' });
     await expect(page.getByRole('separator', { name: '调整项目列宽' })).toHaveAttribute(
       'aria-valuenow',
       '196',
     );
     await pageSize.click();
-    await page.getByRole('option', { name: '每页 50 项', exact: true }).click();
+    await page.getByRole('menuitemradio', { name: '每页 50 项', exact: true }).click();
     await expect(page).toHaveURL(/wbLimit=50/);
     await expect(page).not.toHaveURL(/wbCursor=/);
     await expect(

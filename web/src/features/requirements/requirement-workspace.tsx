@@ -50,7 +50,7 @@ export function RequirementWorkspace({
           ))}
         </nav>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => setAiOpen((open) => !open)}
           aria-expanded={aiOpen}

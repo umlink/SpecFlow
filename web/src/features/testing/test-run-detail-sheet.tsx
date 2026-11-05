@@ -21,7 +21,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
@@ -216,7 +216,7 @@ export function TestRunDetailSheet({
                 {query.data.channel === 'human' && query.data.status === 'running' && (
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={busy}
                     onClick={() => void act(() => finishMutation.mutateAsync())}
                   >
@@ -257,7 +257,7 @@ export function TestRunDetailSheet({
                             sourceTestRunItemId={item.id}
                             initialTitle={`${item.caseCode ?? '测试用例'}：${item.caseTitle ?? '测试失败'}`}
                             trigger={
-                              <Button type="button" size="sm" variant="outline">
+                              <Button type="button" size="sm" variant="secondary">
                                 创建缺陷
                               </Button>
                             }
@@ -414,7 +414,7 @@ export function TestRunDetailSheet({
                             </Button>
                             <Button
                               size="sm"
-                              variant="outline"
+                              variant="secondary"
                               disabled={busy}
                               onClick={() =>
                                 void act(() =>
@@ -429,7 +429,7 @@ export function TestRunDetailSheet({
                             </Button>
                             <Button
                               size="sm"
-                              variant="outline"
+                              variant="secondary"
                               disabled={busy}
                               onClick={() =>
                                 void act(() =>

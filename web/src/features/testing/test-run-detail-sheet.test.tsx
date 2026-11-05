@@ -92,8 +92,8 @@ it('selects the frozen step and submits its stable ID with the observation and e
   fireEvent.change(screen.getByLabelText('证据引用'), {
     target: { value: 'logs/save.txt, https://example.test/evidence' },
   });
-  await user.click(screen.getByRole('combobox', { name: '失败步骤（标记失败时必选）' }));
-  await user.click(await screen.findByRole('option', { name: '步骤 2：提交表单' }));
+  await user.click(screen.getByRole('button', { name: '失败步骤（标记失败时必选）' }));
+  await user.click(await screen.findByRole('menuitemradio', { name: '步骤 2：提交表单' }));
   await waitFor(() => expect(screen.getByRole('button', { name: '失败' })).toBeEnabled());
   expect(screen.getByLabelText('保存场景 实际观察')).toHaveValue('提交后没有成功提示');
   fireEvent.click(screen.getByRole('button', { name: '失败' }));

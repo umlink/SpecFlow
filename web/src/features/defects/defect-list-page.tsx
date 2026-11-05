@@ -1,3 +1,4 @@
+import { PriorityBadge } from '@/components/business/priority-badge';
 import { Badge } from '@/components/ui/badge';
 import { useCallback, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -26,7 +27,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/business/status-badge';
 import { ProjectError } from '@/features/projects/project-feedback';
@@ -154,11 +155,13 @@ export function DefectListPage() {
       {
         id: 'priority',
         header: '优先级',
-        size: 120,
+        size: 148,
         cell: ({ row }) => (
           <TableCellEdit
+            variant="compact"
             label={`修改缺陷 ${row.original.code} 的优先级`}
             value={row.original.priority}
+            triggerContent={<PriorityBadge priority={row.original.priority} />}
             options={defectPrioritySchema.options.map((value) => ({ value, label: value }))}
             disabled={!canWrite}
             onRefresh={refresh}
@@ -178,6 +181,7 @@ export function DefectListPage() {
         size: 140,
         cell: ({ row }) => (
           <TableCellEdit
+            variant="compact"
             label={`修改缺陷 ${row.original.code} 的严重程度`}
             value={row.original.severity}
             display={severityLabels[row.original.severity]}
@@ -235,30 +239,7 @@ export function DefectListPage() {
   }
   const exportFilters = defectFilterQuery(filters);
   return (
-    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-6">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-        <div className="mr-auto min-w-0">
-          <p className="text-sm text-muted-foreground">
-            待处理 → 处理中 → 已修复；测试人员复测通过后手动关闭。
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ExportExcelButton
-            tenantId={tenantId}
-            projectId={projectId}
-            kind="defects"
-            filters={exportFilters}
-            label="导出缺陷 Excel"
-            disabled={incompletePeopleSelection}
-          />
-          <CreateDefectDialog
-            key={`${tenantId}:${projectId}`}
-            tenantId={tenantId}
-            projectId={projectId}
-            onCreated={(defect) => void navigate(paths.defect(tenantId, projectId, defect.id))}
-          />
-        </div>
-      </header>
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <Select
           value={personScope}
@@ -282,7 +263,7 @@ export function DefectListPage() {
         </Select>
         {personScope === 'selected' && (
           <DropdownMenu open={peopleOpen} onOpenChange={setPeopleOpen}>
-            <DropdownMenuTrigger render={<Button type="button" variant="outline" />}>
+            <DropdownMenuTrigger render={<Button type="button" variant="secondary" />}>
               <Users data-icon="inline-start" />
               {personIds.length ? `已选 ${personIds.length} 人` : '选择人员'}
             </DropdownMenuTrigger>
@@ -365,7 +346,7 @@ export function DefectListPage() {
           value={priority || 'all'}
           onValueChange={(value) => update({ priority: value === 'all' ? null : value })}
         >
-          <SelectTrigger className="w-24" aria-label="缺陷优先级">
+          <SelectTrigger className="w-32" aria-label="缺陷优先级">
             <SelectValue>{priority || '全部优先级'}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -423,15 +404,36 @@ export function DefectListPage() {
             aria-label="搜索缺陷"
             className="w-48"
           />
-          <Button type="submit" variant="outline" size="icon" aria-label="搜索">
+          <Button type="submit" size="sm" aria-label="搜索">
             <Search />
+            查询
           </Button>
         </form>
       </div>
-      <div className="flex shrink-0 items-center justify-between text-sm text-muted-foreground">
-        <span>共 {query.data?.pages[0]?.total ?? 0} 条</span>
-        <Badge variant="outline">默认：指派给我</Badge>
-      </div>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          缺陷列表{' '}
+          <Badge variant="secondary" className="font-bold text-foreground">
+            {query.data?.pages[0]?.total ?? 0}
+          </Badge>
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportExcelButton
+            tenantId={tenantId}
+            projectId={projectId}
+            kind="defects"
+            filters={exportFilters}
+            label="Excel"
+            disabled={incompletePeopleSelection}
+          />
+          <CreateDefectDialog
+            key={`${tenantId}:${projectId}`}
+            tenantId={tenantId}
+            projectId={projectId}
+            onCreated={(defect) => void navigate(paths.defect(tenantId, projectId, defect.id))}
+          />
+        </div>
+      </header>
       {incompletePeopleSelection ? (
         <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
           请选择至少一名人员后查看缺陷。
@@ -447,6 +449,7 @@ export function DefectListPage() {
       ) : rows.length ? (
         <DataTable
           label="缺陷表格"
+          showHeading={false}
           columns={tableColumns}
           data={rows}
           getRowId={(row) => row.id}

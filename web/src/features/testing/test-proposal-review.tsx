@@ -14,7 +14,7 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
-} from '@/components/ui/select';
+} from '@/components/common/option-dropdown';
 import { testCaseQuery } from './queries';
 import { caseDraftSchema } from './schemas';
 import type { GenerationProposal, TestCase } from './schemas';
@@ -118,7 +118,9 @@ function DraftEditor({
           <Select
             value={priority}
             onValueChange={(value) => {
-              if (value) form.setValue('priority', value, { shouldDirty: true });
+              if (value === 'P0' || value === 'P1' || value === 'P2' || value === 'P3') {
+                form.setValue('priority', value, { shouldDirty: true });
+              }
             }}
             items={['P0', 'P1', 'P2', 'P3'].map((value) => ({ value, label: value }))}
           >
@@ -210,7 +212,7 @@ function DraftEditor({
         ))}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={steps.fields.length >= 30}
           onClick={() => steps.append({ action: '', expected: '' })}
         >
@@ -222,7 +224,7 @@ function DraftEditor({
         </Field>
       </FieldGroup>
       <FieldError>{form.formState.errors.root?.message}</FieldError>
-      <Button type="submit" variant="outline">
+      <Button type="submit" size="sm">
         保留编辑草稿
       </Button>
       <p className="text-xs text-muted-foreground">
@@ -257,7 +259,7 @@ export function TestProposalReview({
     <div className="mt-3 flex flex-col gap-3">
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         aria-expanded={expanded}
         onClick={() => {

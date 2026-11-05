@@ -101,10 +101,10 @@ export function ProjectListPage() {
     />
   );
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
+    <div className="flex min-w-0 w-full flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">项目</h1>
+          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">项目</h1>
           <p className="text-sm text-muted-foreground">
             当前组织中你有权访问的项目；归档项目默认隐藏。
           </p>
@@ -144,7 +144,7 @@ export function ProjectListPage() {
             <div className="flex gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={offset === 0 || query.isFetching}
                 onClick={() => update({ offset: Math.max(0, offset - PAGE_SIZE) })}
@@ -154,7 +154,7 @@ export function ProjectListPage() {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 disabled={offset + query.data.items.length >= query.data.total || query.isFetching}
                 onClick={() => update({ offset: offset + PAGE_SIZE })}
@@ -185,7 +185,7 @@ export function ProjectListPage() {
             ) : (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => update({ status: 'active', offset: 0 })}
               >

@@ -46,7 +46,7 @@ export function SubtaskPanel({
   });
   if (parent.parentTaskId)
     return (
-      <Card>
+      <Card variant="section">
         <CardHeader>
           <CardTitle>父任务</CardTitle>
           {!hideHints && (
@@ -61,7 +61,7 @@ export function SubtaskPanel({
       </Card>
     );
   return (
-    <Card>
+    <Card variant="section">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>子任务</CardTitle>

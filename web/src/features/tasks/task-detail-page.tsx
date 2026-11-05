@@ -1,6 +1,7 @@
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useSearchParams } from 'react-router';
 import { detailReturnPath } from '@/lib/detail-navigation';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
@@ -13,7 +14,6 @@ import { Link, useNavigate, useParams } from 'react-router';
 import {
   ArrowLeft,
   Clock,
-  ChevronDown,
   Eye,
   History,
   ListTree,
@@ -92,7 +92,7 @@ import { TaskDetailSkeleton } from './task-detail-skeleton';
  * padding are removed so sections read as one continuous document.
  */
 const flatSections = [
-  'flex min-w-0 w-full flex-col gap-6',
+  'flex min-w-0 w-full flex-col gap-4',
   '[&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:p-0 [&_[data-slot=card]]:ring-0',
   '[&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0 [&_[data-slot=card-footer]]:px-0',
 ].join(' ');
@@ -118,7 +118,7 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
         <AlertTitle>任务详情加载失败</AlertTitle>
         <AlertDescription>
           <p>{message}</p>
-          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
             重新加载
           </Button>
         </AlertDescription>
@@ -126,7 +126,7 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
       <Link
         to=".."
         relative="path"
-        className={buttonVariants({ variant: 'outline', size: 'sm', className: 'w-fit' })}
+        className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'w-fit' })}
       >
         <ArrowLeft data-icon="inline-start" />
         返回任务列表
@@ -365,7 +365,7 @@ function TaskDetailPageBody({
     setError(null);
   }
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
+    <div className="flex min-w-0 w-full flex-col gap-4">
       {conflict &&
         (editing || titleEditing ? (
           <ConflictReview
@@ -386,7 +386,7 @@ function TaskDetailPageBody({
           />
         ) : (
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => {
               void query.refetch().then((next) => {
                 if (!next.isError) {
@@ -413,7 +413,9 @@ function TaskDetailPageBody({
               // Moving focus into the leave confirmation must preserve the user's discard choice.
               if (
                 event.relatedTarget instanceof Element &&
-                event.relatedTarget.closest('[data-unsaved-navigation-confirmation]')
+                event.relatedTarget.closest(
+                  '[data-unsaved-navigation-confirmation], [data-task-detail-navigation]',
+                )
               )
                 return;
               if (acting || archived || actionLock.current || conflict) return;
@@ -489,17 +491,14 @@ function TaskDetailPageBody({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button
+                <FilterTrigger
                   type="button"
-                  variant="secondary"
-                  size="sm"
                   aria-label="状态（执行态互转）"
                   disabled={acting || archived || actions.transitions.length === 0}
                 />
               }
             >
-              <StatusBadge status={task.status} className="bg-transparent! px-0" />
-              <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
+              <StatusBadge status={task.status} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {actions.transitions.map((value) => (
@@ -512,17 +511,10 @@ function TaskDetailPageBody({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  aria-label="优先级"
-                  disabled={acting || archived}
-                />
+                <FilterTrigger type="button" aria-label="优先级" disabled={acting || archived} />
               }
             >
               <PriorityBadge priority={task.priority} />
-              <ChevronDown data-icon="inline-end" className="text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {Object.keys(priorityLabels).map((value) => (
@@ -537,7 +529,7 @@ function TaskDetailPageBody({
             <Input
               type="date"
               aria-label="截止日期"
-              className="h-7 w-[114px] rounded-[min(var(--radius-md),12px)] border-transparent bg-secondary px-1.5 text-[0.8rem] md:text-[0.8rem] dark:bg-secondary"
+              className="h-7 w-[114px] rounded-[min(var(--radius-md),12px)] border-0 bg-secondary px-2.5 py-0 text-[13px] shadow-none md:text-[13px] dark:bg-secondary"
               value={task.dueDate ?? ''}
               disabled={acting || archived}
               onChange={(event) => {
@@ -561,7 +553,7 @@ function TaskDetailPageBody({
             <span className="text-xs text-muted-foreground">计划工时</span>
             <Input
               aria-label="计划工时"
-              className="h-7 w-16 rounded-[min(var(--radius-md),12px)] border-transparent bg-secondary px-2 text-[0.8rem] md:text-[0.8rem] dark:bg-secondary"
+              className="h-7 w-16 rounded-[min(var(--radius-md),12px)] border-0 bg-secondary px-2.5 py-0 text-[13px] shadow-none md:text-[13px] dark:bg-secondary"
               inputMode="decimal"
               placeholder="可留空"
               value={estimateDraft}
@@ -783,7 +775,7 @@ function TaskDetailPageBody({
             <Button
               disabled={acting}
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setBlockedOpen(false)}
             >
               取消
@@ -810,7 +802,7 @@ function TaskDetailPageBody({
             <Button
               disabled={acting}
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setCancelOpen(false)}
             >
               返回
@@ -844,7 +836,7 @@ function TaskDetailPageBody({
             <Button
               disabled={acting}
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setReopenOpen(false)}
             >
               返回
@@ -877,7 +869,7 @@ function TaskDetailPageBody({
             <Button
               disabled={acting}
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setDeleteOpen(false)}
             >
               返回

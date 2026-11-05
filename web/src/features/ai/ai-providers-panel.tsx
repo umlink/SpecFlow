@@ -132,7 +132,7 @@ function CreateProviderDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
               disabled={create.isPending}
             >
@@ -204,7 +204,7 @@ function TestConnectionDialog({
           </Alert>
         )}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
             关闭
           </Button>
           <Button
@@ -273,7 +273,7 @@ export function AiProvidersPanel({ tenantId }: { tenantId: string }) {
           </AlertDescription>
         </Alert>
       ) : query.data.items.length === 0 ? (
-        <Card>
+        <Card variant="section">
           <CardHeader>
             <CardTitle>还没有提供商</CardTitle>
             <CardDescription>
@@ -310,7 +310,7 @@ export function AiProvidersPanel({ tenantId }: { tenantId: string }) {
               <div className="ml-auto flex items-center gap-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onClick={() => setTesting(provider)}
                 >
@@ -319,7 +319,7 @@ export function AiProvidersPanel({ tenantId }: { tenantId: string }) {
                 </Button>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   disabled={toggle.isPending}
                   onClick={() => toggle.mutate(provider)}
@@ -328,9 +328,9 @@ export function AiProvidersPanel({ tenantId }: { tenantId: string }) {
                 </Button>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
-                  className="text-destructive hover:text-destructive"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => setRemoving(provider)}
                 >
                   <Trash2 data-icon="inline-start" />
@@ -359,7 +359,7 @@ export function AiProvidersPanel({ tenantId }: { tenantId: string }) {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setRemoving(null)}>
+            <Button type="button" variant="secondary" onClick={() => setRemoving(null)}>
               取消
             </Button>
             <Button

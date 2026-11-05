@@ -19,7 +19,7 @@ export function TestCaseMindmap({
   const [scale, setScale] = useState(1);
   const [gapsOpen, setGapsOpen] = useState(true);
   return (
-    <Card>
+    <Card variant="section">
       <CardHeader>
         <CardTitle className="flex items-center justify-between gap-3 text-base">
           <span>覆盖思维导图</span>
@@ -52,7 +52,7 @@ export function TestCaseMindmap({
               <RotateCcw />
             </Button>
           </div>
-          <Badge variant="outline">
+          <Badge variant="secondary">
             依据 {map.basisPoints} · 缺口 {map.coverageGaps.length}
           </Badge>
         </CardTitle>
@@ -97,7 +97,7 @@ export function TestCaseMindmap({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-medium">{node.title}</span>
-                      {node.unmapped && <Badge variant="outline">待映射</Badge>}
+                      {node.unmapped && <Badge variant="secondary">待映射</Badge>}
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
                       <span>人工：{node.humanStatus ?? '未执行'}</span>

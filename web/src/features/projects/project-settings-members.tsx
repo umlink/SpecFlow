@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DataTable } from '@/components/common/data-table';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
@@ -166,7 +167,7 @@ function AddMemberDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={mutation.isPending}
               onClick={() => changeOpen(false)}
             >
@@ -263,7 +264,7 @@ function RemoveMemberDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={mutation.isPending}
               onClick={() => changeOpen(false)}
             >
@@ -345,7 +346,7 @@ function TransferLeaderDialog({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={mutation.isPending}
               onClick={() => changeOpen(false)}
             >
@@ -386,7 +387,7 @@ export function ProjectMembersCard({
     setOffset(0);
   }
   return (
-    <Card>
+    <Card variant="section">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -416,7 +417,7 @@ export function ProjectMembersCard({
             placeholder="搜索项目成员"
             aria-label="搜索项目成员"
           />
-          <Button type="submit" variant="outline" disabled={query.isFetching}>
+          <Button type="submit" size="sm" disabled={query.isFetching}>
             <Search data-icon="inline-start" />
             搜索
           </Button>
@@ -434,30 +435,65 @@ export function ProjectMembersCard({
             成员列表加载失败，请重试。
           </p>
         ) : (
-          <ul className="flex list-none flex-col divide-y divide-border p-0">
-            {query.data.items.map((item) => {
-              const isLeader = item.userId === leaderId || item.role === 'leader';
-              return (
-                <li key={item.userId} className="flex flex-wrap items-center gap-3 py-2.5">
-                  <span className="min-w-0 flex-1 truncate text-sm">{item.displayName}</span>
-                  <Badge variant={isLeader ? 'secondary' : 'outline'}>
-                    {isLeader
-                      ? memberRoleLabels.leader
-                      : (memberRoleLabels[item.role] ?? item.role)}
-                  </Badge>
-                  <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-                    {joinedLabel(item.joinedAt)} 加入
+          <DataTable
+            label="项目成员"
+            showHeading={false}
+            showFooter={false}
+            data={query.data.items}
+            getRowId={(item) => item.userId}
+            resetKey={`${tenantId}:${projectId}:${applied}:${offset}`}
+            storageKey="aiflow.project-members"
+            maxVisibleRows={10}
+            growColumnId="member"
+            columns={[
+              {
+                id: 'member',
+                header: '成员',
+                size: 220,
+                cell: ({ row }) => (
+                  <span className="block truncate" title={row.original.displayName}>
+                    {row.original.displayName}
                   </span>
-                  {isLeader ? (
-                    <span className="w-24 shrink-0" />
-                  ) : (
-                    <span className="flex shrink-0 gap-1">
+                ),
+              },
+              {
+                id: 'role',
+                header: '角色',
+                size: 140,
+                cell: ({ row }) => (
+                  <Badge variant="secondary">
+                    {row.original.userId === leaderId || row.original.role === 'leader'
+                      ? memberRoleLabels.leader
+                      : (memberRoleLabels[row.original.role] ?? row.original.role)}
+                  </Badge>
+                ),
+              },
+              {
+                id: 'joined',
+                header: '加入时间',
+                size: 160,
+                cell: ({ row }) => (
+                  <span className="text-muted-foreground">
+                    {joinedLabel(row.original.joinedAt)}
+                  </span>
+                ),
+              },
+              {
+                id: 'actions',
+                header: '操作',
+                size: 220,
+                cell: ({ row }) =>
+                  row.original.userId === leaderId || row.original.role === 'leader' ? null : (
+                    <div className="flex gap-1">
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         onClick={() =>
-                          setTransferTarget({ userId: item.userId, displayName: item.displayName })
+                          setTransferTarget({
+                            userId: row.original.userId,
+                            displayName: row.original.displayName,
+                          })
                         }
                       >
                         设为负责人
@@ -466,19 +502,21 @@ export function ProjectMembersCard({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="text-destructive hover:text-destructive"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() =>
-                          setRemoveTarget({ userId: item.userId, displayName: item.displayName })
+                          setRemoveTarget({
+                            userId: row.original.userId,
+                            displayName: row.original.displayName,
+                          })
                         }
                       >
                         移除
                       </Button>
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                    </div>
+                  ),
+              },
+            ]}
+          />
         )}
       </CardContent>
       {query.isSuccess && query.data.total > PAGE_SIZE && (
@@ -490,7 +528,7 @@ export function ProjectMembersCard({
           <div className="flex gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={offset === 0 || query.isFetching}
               onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
@@ -499,7 +537,7 @@ export function ProjectMembersCard({
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={offset + query.data.items.length >= query.data.total || query.isFetching}
               onClick={() => setOffset(offset + PAGE_SIZE)}

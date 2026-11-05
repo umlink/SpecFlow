@@ -33,13 +33,13 @@ function StatCard({
   rows: { label: string; value: string; hint?: string }[];
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl p-4 ring-1 ring-border">
+    <div className="flex flex-col gap-2 rounded-lg bg-secondary p-4">
       <h2 className="text-sm font-medium">{title}</h2>
       <dl className="grid gap-1.5 text-xs">
         {rows.map((row) => (
           <div key={row.label} className="flex items-baseline justify-between gap-3">
             <dt className="text-muted-foreground">{row.label}</dt>
-            <dd className="tabular-nums">
+            <dd className="font-bold text-foreground tabular-nums">
               {row.value}
               {row.hint && <span className="ml-1 text-muted-foreground">{row.hint}</span>}
             </dd>
@@ -190,11 +190,11 @@ export function WeeklyReportDetailPage() {
     }
   }
   return (
-    <div className="flex min-w-0 w-full flex-col gap-6">
+    <div className="flex min-w-0 w-full flex-col gap-4">
       {back}
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">
             {rangeLabel(report.periodStart, report.periodEnd)}
           </h1>
           <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -208,7 +208,7 @@ export function WeeklyReportDetailPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" onClick={() => void copy()}>
+          <Button type="button" variant="secondary" onClick={() => void copy()}>
             {copied === 'done' ? (
               <Check data-icon="inline-start" />
             ) : (
@@ -219,8 +219,8 @@ export function WeeklyReportDetailPage() {
           {canDelete && (
             <Button
               type="button"
-              variant="outline"
-              className="text-destructive hover:text-destructive"
+              variant="secondary"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
               onClick={() => setConfirmOpen(true)}
             >
               <Trash2 data-icon="inline-start" />
@@ -264,7 +264,7 @@ export function WeeklyReportDetailPage() {
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setConfirmOpen(false)}
               disabled={remove.isPending}
             >

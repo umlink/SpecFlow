@@ -174,8 +174,8 @@ describe('workbench presentation and scope isolation', () => {
     harness(tenantA, `/?view=all&wbScope=${tenantA}&wbCursor=second-page&wbLimit=20`);
     await screen.findByText('当前没有未完成任务');
     expect(screen.queryByRole('button', { name: '显示列' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('combobox', { name: '全部未完成任务列表每页数量' }));
-    await user.click(screen.getByRole('option', { name: '每页 30 项' }));
+    await user.click(screen.getByRole('button', { name: '全部未完成任务列表每页数量' }));
+    await user.click(screen.getByRole('menuitemradio', { name: '每页 30 项' }));
     await waitFor(() =>
       expect(api.getMyTasks).toHaveBeenLastCalledWith(tenantA, null, 30, expect.any(AbortSignal)),
     );

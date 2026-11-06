@@ -3,15 +3,11 @@ import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { requirementFilterQuery } from './api';
 import { LabelFilter } from '@/features/labels';
-import { useCallback, useMemo } from 'react';
-import { TableCellEdit } from '@/components/common/table-cell-edit';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
-import { updateRequirementFields } from './api';
-import { prioritySchema } from './schemas';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { RotateCcw, Search, TriangleAlert } from 'lucide-react';
+import { FileText, RotateCcw, Search, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -30,12 +26,18 @@ import { paths } from '@/lib/paths';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { priorityLabels, requirementStatusLabels } from '@/features/projects';
-import { projectCandidatesQuery } from '@/features/projects';
 import { IterationSearchSelect, projectIterationsQuery } from '@/features/iterations';
 import { requirementListQuery } from './queries';
 import { CreateRequirementDialog } from './requirement-create-dialog';
 import type { RequirementFilters } from './api';
 import { requirementTableColumns } from './requirement-table-columns';
+import {
+  RequirementAssigneeControl,
+  RequirementInlineEditFeedback,
+  RequirementPriorityControl,
+  RequirementStatusControl,
+} from './requirement-inline-edit-controls';
+import { useRequirementInlineEdit } from './use-requirement-inline-edit';
 
 const requirementStatuses = ['draft', 'confirmed', 'in_progress', 'done', 'cancelled'] as const;
 const priorities = ['P0', 'P1', 'P2', 'P3'] as const;
@@ -86,17 +88,12 @@ export function RequirementListPage() {
   }, [status, priority, iteration, assignee, code, labelId]);
   const query = useInfiniteQuery(requirementListQuery(tenantId, projectId, filters));
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
-  const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', true));
   const iterationNames = useMemo(
     () => new Map((iterations.data?.items ?? []).map((item) => [item.id, item.name])),
     [iterations.data],
   );
-  const cache = useQueryClient();
   const { canWrite } = useProjectAccess(tenantId, projectId);
-  const refresh = useCallback(
-    () => cache.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] }),
-    [cache, tenantId, projectId],
-  );
+  const edit = useRequirementInlineEdit(tenantId, projectId, canWrite);
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const hasMore = query.hasNextPage;
   const columns = useMemo(
@@ -112,71 +109,19 @@ export function RequirementListPage() {
           );
         },
         {
-          priority: (row) => (
-            <TableCellEdit
-              label={`修改需求 ${row.code} 的优先级`}
-              value={row.priority}
-              variant="compact"
-              triggerContent={<PriorityBadge priority={row.priority} />}
-              options={prioritySchema.options.map((value) => ({
-                value,
-                label: <PriorityBadge priority={value} />,
-              }))}
-              disabled={!canWrite}
-              onRefresh={refresh}
-              onSave={async (value) => {
-                await updateRequirementFields(
-                  tenantId,
-                  projectId,
-                  row.id,
-                  { priority: prioritySchema.parse(value) },
-                  row.version,
-                );
-                await refresh();
-              }}
-            />
-          ),
+          status: (row) => <RequirementStatusControl requirement={row} edit={edit} />,
+          priority: (row) => <RequirementPriorityControl requirement={row} edit={edit} />,
           assignee: (row) => (
-            <TableCellEdit
-              label={`修改需求 ${row.code} 的负责人`}
-              variant="compact"
-              value={row.assignee?.id ?? 'unassigned'}
-              display={row.assignee?.displayName ?? '未分配'}
-              options={[
-                { value: 'unassigned', label: '未分配' },
-                ...(members.data?.items ?? []).map((member) => ({
-                  value: member.userId,
-                  label: member.displayName,
-                })),
-              ]}
-              disabled={!canWrite || members.isPending || members.isError}
-              onRefresh={refresh}
-              onSave={async (value) => {
-                await updateRequirementFields(
-                  tenantId,
-                  projectId,
-                  row.id,
-                  { assigneeId: value === 'unassigned' ? null : value },
-                  row.version,
-                );
-                await refresh();
-              }}
+            <RequirementAssigneeControl
+              tenantId={tenantId}
+              projectId={projectId}
+              requirement={row}
+              edit={edit}
             />
           ),
         },
       ),
-    [
-      iterationNames,
-      navigate,
-      tenantId,
-      projectId,
-      sourcePath,
-      members.data,
-      members.isError,
-      members.isPending,
-      canWrite,
-      refresh,
-    ],
+    [iterationNames, navigate, tenantId, projectId, sourcePath, edit],
   );
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
@@ -276,9 +221,9 @@ export function RequirementListPage() {
           <Input
             value={codeDraft}
             onChange={(event) => setCodeDraft(event.target.value)}
-            placeholder="按编码精确查询，如 R-0001"
+            placeholder="按编码，如 R-0001"
             aria-label="按业务编码查询"
-            className="h-7 w-56 border-transparent bg-secondary text-xs"
+            className="h-7 w-36 border-transparent bg-secondary text-xs"
           />
           <Button type="submit" size="sm">
             <Search data-icon="inline-start" />
@@ -305,77 +250,81 @@ export function RequirementListPage() {
           重置
         </Button>
       </div>
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-medium">需求列表</h2>
-          {query.data && (
-            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
-              {query.data.pages[0]?.total ?? 0}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ExportExcelButton
-            tenantId={tenantId}
-            projectId={projectId}
-            kind="requirements"
-            filters={requirementFilterQuery(filters)}
-            label="Excel"
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <header className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+              <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="shrink-0">需求列表</span>
+              <span className="truncate text-xs font-normal text-muted-foreground">
+                ·每个需求只能关联一个迭代，需求粒度拆分需要明确
+              </span>
+            </h2>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <ExportExcelButton
+              tenantId={tenantId}
+              projectId={projectId}
+              kind="requirements"
+              filters={requirementFilterQuery(filters)}
+              label="Excel"
+            />
+            <CreateRequirementDialog
+              tenantId={tenantId}
+              projectId={projectId}
+              onCreated={(requirement) =>
+                void navigate(
+                  withDetailReturn(
+                    `${paths.project(tenantId, projectId)}/requirements/${requirement.id}`,
+                    sourcePath,
+                  ),
+                )
+              }
+            />
+          </div>
+        </header>
+        <RequirementInlineEditFeedback edit={edit} />
+        {loading ? (
+          <ListSkeleton />
+        ) : loadError ? (
+          <ProjectError error={loadError} onRetry={() => void query.refetch()} />
+        ) : rows.length ? (
+          <DataTable
+            key={`${tenantId}:${projectId}`}
+            label="需求列表"
+            showHeading={false}
+            bordered
+            columns={columns}
+            data={rows}
+            getRowId={(requirement) => requirement.id}
+            resetKey={sourcePath}
+            storageKey="aiflow.table.requirements.v1"
+            growColumnId="title"
+            totalCount={query.data?.pages[0]?.total}
+            hasMore={hasMore}
+            isLoadingMore={query.isFetchingNextPage}
+            loadMoreError={query.isFetchNextPageError}
+            onLoadMore={() => {
+              void query.fetchNextPage();
+            }}
           />
-          <CreateRequirementDialog
-            tenantId={tenantId}
-            projectId={projectId}
-            onCreated={(requirement) =>
-              void navigate(
-                withDetailReturn(
-                  `${paths.project(tenantId, projectId)}/requirements/${requirement.id}`,
-                  sourcePath,
-                ),
-              )
+        ) : (
+          <ProjectEmpty
+            title="还没有需求"
+            description={
+              Object.keys(filters).length
+                ? '没有匹配当前筛选的需求，可重置筛选后查看全部。'
+                : '创建第一个需求，描述目标与验收标准。'
             }
           />
-        </div>
-      </header>
-      {loading ? (
-        <ListSkeleton />
-      ) : loadError ? (
-        <ProjectError error={loadError} onRetry={() => void query.refetch()} />
-      ) : rows.length ? (
-        <DataTable
-          key={`${tenantId}:${projectId}`}
-          label="需求列表"
-          showHeading={false}
-          bordered
-          columns={columns}
-          data={rows}
-          getRowId={(requirement) => requirement.id}
-          resetKey={sourcePath}
-          storageKey="aiflow.table.requirements.v1"
-          growColumnId="title"
-          totalCount={query.data?.pages[0]?.total}
-          hasMore={hasMore}
-          isLoadingMore={query.isFetchingNextPage}
-          loadMoreError={query.isFetchNextPageError}
-          onLoadMore={() => {
-            void query.fetchNextPage();
-          }}
-        />
-      ) : (
-        <ProjectEmpty
-          title="还没有需求"
-          description={
-            Object.keys(filters).length
-              ? '没有匹配当前筛选的需求，可重置筛选后查看全部。'
-              : '创建第一个需求，描述目标与验收标准。'
-          }
-        />
-      )}
-      {query.isSuccess && rows.length === 0 && (query.data.pages[0]?.total ?? 0) > 0 && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <TriangleAlert className="size-3.5" aria-hidden="true" />
-          列表数据与统计不一致，请刷新重试。
-        </p>
-      )}
+        )}
+        {query.isSuccess && rows.length === 0 && (query.data.pages[0]?.total ?? 0) > 0 && (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <TriangleAlert className="size-3.5" aria-hidden="true" />
+            列表数据与统计不一致，请刷新重试。
+          </p>
+        )}
+      </div>
     </div>
   );
 }

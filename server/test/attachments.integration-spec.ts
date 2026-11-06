@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { fixtureCode } from './support/business-code.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
@@ -360,11 +361,17 @@ afterAll(async () => {
       await tx.auditLogs.deleteMany({ where: { tenantId } });
       await tx.idempotencyKeys.deleteMany({ where: { tenantId } });
       await tx.comments.deleteMany({ where: { tenantId } });
+      await tx.defectStatusHistories.deleteMany({ where: { tenantId } });
+      await tx.defects.deleteMany({ where: { tenantId } });
+      await tx.taskStatusHistory.deleteMany({ where: { tenantId } });
+      await tx.tasks.deleteMany({ where: { tenantId } });
+      await tx.businessCodeCounters.deleteMany({ where: { tenantId } });
       await tx.requirements.deleteMany({ where: { tenantId } });
       await tx.projectMembers.deleteMany({ where: { tenantId } });
       await tx.projectMemberPeriods.deleteMany({ where: { tenantId } });
       await tx.projects.deleteMany({ where: { tenantId } });
       await tx.tenantMembers.deleteMany({ where: { tenantId } });
+      await tx.tenantSettings.deleteMany({ where: { tenantId } });
       await tx.tenants.delete({ where: { id: tenantId } });
       await tx.refreshTokens.deleteMany({ where: { userId: { in: users } } });
       await tx.users.deleteMany({ where: { id: { in: users } } });
@@ -631,6 +638,23 @@ describe('attachments real Fastify/MySQL with only storage replaced', () => {
       before,
     );
   });
+  it('uploads common file formats with canonical MIME and forces archive downloads', async () => {
+    const pid = await project();
+    const content = zip({
+      'documents/notes.txt': 'notes',
+      'source/config.json': '{"enabled":true}',
+    });
+    const archive = await attachment(pid, 'bundle.zip', 'application/x-zip-compressed', content);
+    expect(archive.mimeType).toBe('application/zip');
+    const response = await request('GET', pid, '/attachments/' + archive.id + '/content');
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-disposition']).toMatch(/^attachment;/);
+    expect(response.rawPayload).toEqual(content);
+    await attachment(pid, 'config.json', 'application/json', Buffer.from('{"enabled":true}'));
+    expect(
+      (await upload(pid, 'fake.zip', 'application/zip', Buffer.from('not a ZIP'))).statusCode,
+    ).toBe(400);
+  });
   it('inspects bounded Office ZIP and legacy CFB containers and accepts UTF-8 CSV', async () => {
     const pid = await project();
     for (const [ext, main, kind, mime] of [
@@ -699,11 +723,15 @@ describe('attachments real Fastify/MySQL with only storage replaced', () => {
       '/attachments?documentType=requirement&documentId=' + a.documentId,
     );
     const refs = attachmentListSchema.parse(listed.json<unknown>()).items;
-    const inline = refs.find((x) => x.referenceType === 'inline'),
-      mount = refs.find((x) => x.referenceType === 'mount');
-    if (!inline || !mount) throw new Error('Missing references');
+    expect(refs).toHaveLength(1);
+    expect(refs.every((ref) => ref.referenceType === 'mount')).toBe(true);
+    const mount = refs[0];
+    if (!mount) throw new Error('Missing independent attachment');
+    const inline = await db.attachmentReferences.findFirstOrThrow({
+      where: { documentId: a.documentId, attachmentId: image.id, referenceType: 'inline' },
+    });
     expect(
-      (await request('DELETE', pid, '/attachment-references/' + inline.referenceId + '?version=1'))
+      (await request('DELETE', pid, '/attachment-references/' + inline.id + '?version=1'))
         .statusCode,
     ).toBe(409);
     expect(
@@ -733,6 +761,154 @@ describe('attachments real Fastify/MySQL with only storage replaced', () => {
     );
     expect((await db.attachments.findUniqueOrThrow({ where: { id: image.id } })).status).toBe(
       'deleted',
+    );
+  });
+  it('round-trips rich documents through task and defect creation and patch APIs', async () => {
+    const pid = await project();
+    await db.tenantSettings.upsert({
+      where: { tenantId },
+      update: {},
+      create: { tenantId, notificationDefaults: {} },
+    });
+    const document = {
+      version: 1,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'canonical', marks: [{ type: 'bold' }] }],
+          },
+        ],
+      },
+    };
+    for (const resource of ['tasks', 'defects']) {
+      const created = await app.inject({
+        method: 'POST',
+        url: url(pid, '/' + resource),
+        headers: { authorization: 'Bearer ' + tokens.get(uploader), 'idempotency-key': newId() },
+        payload: {
+          title: resource + ' rich documents',
+          descriptionMd: 'forged',
+          documents: { descriptionMd: document },
+        },
+      });
+      expect(created.statusCode, JSON.stringify(created.json<unknown>())).toBe(200);
+      const body = z.object({ id: z.string(), version: z.number() }).parse(created.json<unknown>());
+      expect(created.json<unknown>()).toMatchObject({
+        descriptionMd: '**canonical**',
+        documents: { descriptionMd: document },
+      });
+      const patched = await app.inject({
+        method: 'PATCH',
+        url: url(pid, `/${resource}/${body.id}`),
+        headers: { authorization: 'Bearer ' + tokens.get(uploader) },
+        payload: { version: body.version, title: 'title only' },
+      });
+      expect(patched.statusCode).toBe(200);
+      expect(patched.json<unknown>()).toMatchObject({ documents: { descriptionMd: document } });
+    }
+  });
+  it('persists authoritative JSON with derived Markdown, guards references and clears stale JSON for legacy writes', async () => {
+    const pid = await project(),
+      doc = await document(pid);
+    await db.requirements.update({ where: { id: doc.documentId }, data: { priority: 'P2' } });
+    const file = await attachment(pid);
+    const foreign = await attachment(await project());
+    const linked = await attachment(pid, 'notes.md', 'text/markdown', Buffer.from('# Notes'));
+    const source = (id: string) => ({
+      version: 1,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'JSON source', marks: [{ type: 'bold' }] },
+              {
+                type: 'image',
+                attrs: { src: `aiflow-attachment:${id}`, width: 480, alt: 'screenshot' },
+              },
+              {
+                type: 'text',
+                text: 'notes.md',
+                marks: [{ type: 'link', attrs: { href: `aiflow-attachment:${linked.id}` } }],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const patch = (payload: Record<string, unknown>) =>
+      app.inject({
+        method: 'PATCH',
+        url: url(pid, `/requirements/${doc.documentId}`),
+        headers: { authorization: 'Bearer ' + tokens.get(uploader) },
+        payload,
+      });
+    const denied = await patch({ version: 0, documents: { descriptionMd: source(foreign.id) } });
+    expect(denied.statusCode).toBe(404);
+    expect(
+      (await db.requirements.findUniqueOrThrow({ where: { id: doc.documentId } })).version,
+    ).toBe(0);
+    const result = await patch({
+      version: 0,
+      descriptionMd: 'forged projection',
+      documents: { descriptionMd: source(file.id) },
+    });
+    expect(result.statusCode).toBe(200);
+    expect(result.json<unknown>()).toMatchObject({
+      documents: { descriptionMd: source(file.id) },
+    });
+    const stored = await db.requirements.findUniqueOrThrow({ where: { id: doc.documentId } });
+    expect(stored.documents).toEqual({ descriptionMd: source(file.id) });
+    expect(stored.descriptionMd).not.toContain('forged');
+    expect(stored.descriptionMd).toContain('**JSON source**');
+    expect(
+      await db.attachmentReferences.count({
+        where: { attachmentId: file.id, referenceType: 'inline' },
+      }),
+    ).toBe(1);
+    expect((await patch({ version: 0, descriptionMd: 'conflicting edit' })).statusCode).toBe(409);
+    expect((await patch({ version: 1, title: 'renamed' })).statusCode).toBe(200);
+    expect(
+      (await db.requirements.findUniqueOrThrow({ where: { id: doc.documentId } })).documents,
+    ).toEqual(stored.documents);
+    expect((await patch({ version: 2, descriptionMd: 'legacy replacement' })).statusCode).toBe(200);
+    const replaced = await db.requirements.findUniqueOrThrow({ where: { id: doc.documentId } });
+    expect(replaced.documents).toEqual({});
+    expect(replaced.descriptionMd).toBe('legacy replacement');
+    expect(await db.attachmentReferences.count({ where: { attachmentId: file.id } })).toBe(0);
+  });
+  it('keeps body file links out of attachment lists and cleans up only after both references disappear', async () => {
+    const pid = await project(),
+      doc = await document(pid);
+    const file = await attachment(pid, 'notes.md', 'text/markdown', Buffer.from('# Notes'));
+    const body = `[资料](aiflow-attachment:${file.id})`;
+    await save(doc, [], body);
+    expect((await db.attachments.findUniqueOrThrow({ where: { id: file.id } })).status).toBe(
+      'active',
+    );
+    const list = () =>
+      request('GET', pid, '/attachments?documentType=requirement&documentId=' + doc.documentId);
+    expect(attachmentListSchema.parse((await list()).json<unknown>()).items).toEqual([]);
+    expect((await request('GET', pid, '/attachments/' + file.id + '/content')).statusCode).toBe(
+      200,
+    );
+    const foreign = await document(await project());
+    await expect(save(foreign, [], body)).rejects.toBeInstanceOf(BusinessError);
+    await save(doc, [file.id], body);
+    expect(attachmentListSchema.parse((await list()).json<unknown>()).items).toHaveLength(1);
+    await save(doc, [], body);
+    expect((await db.attachments.findUniqueOrThrow({ where: { id: file.id } })).status).toBe(
+      'active',
+    );
+    await save(doc, [], '');
+    expect((await db.attachments.findUniqueOrThrow({ where: { id: file.id } })).status).toBe(
+      'deleted',
+    );
+    expect((await request('GET', pid, '/attachments/' + file.id + '/content')).statusCode).toBe(
+      404,
     );
   });
   it('rolls back document and reference changes together and refuses nonimage inline content', async () => {

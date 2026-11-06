@@ -10,7 +10,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { Columns3, List, Search, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Columns3, List, ListTodo, Search, RotateCcw, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -237,9 +237,9 @@ function TaskListPageBody() {
           <Input
             value={codeDraft}
             onChange={(event) => setCodeDraft(event.target.value)}
-            placeholder="按编码精确查询，如 T-0001"
+            placeholder="按编码，如 T-0001"
             aria-label="按业务编码查询"
-            className="h-7 w-56 border-transparent bg-secondary text-xs"
+            className="h-7 w-36 border-transparent bg-secondary text-xs"
           />
           <Button type="submit" size="sm">
             <Search data-icon="inline-start" />
@@ -268,16 +268,21 @@ function TaskListPageBody() {
         </Button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-2">
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-medium">{view === 'list' ? '任务列表' : '任务看板'}</h2>
-            {view === 'list' && query.data && (
-              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
-                {query.data.pages[0]?.total ?? 0}
+        <header className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+              {view === 'list' ? (
+                <ListTodo className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              ) : (
+                <Columns3 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              )}
+              <span className="shrink-0">{view === 'list' ? '任务列表' : '任务看板'}</span>
+              <span className="truncate text-xs font-normal text-muted-foreground">
+                ·任务可手动创建也可AI分析需求的时候自行创建
               </span>
-            )}
+            </h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <TabsList aria-label="任务视图">
               <TabsTrigger value="list">
                 <List data-icon="inline-start" />

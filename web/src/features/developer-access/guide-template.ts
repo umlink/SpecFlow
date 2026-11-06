@@ -1,3 +1,4 @@
+import { richDocumentSchema, type RichDocument } from '@/lib/rich-text';
 export function guideContext(tenantId: string, token: string | null) {
   return {
     mcpUrl: window.location.origin + '/api/mcp',
@@ -26,4 +27,19 @@ export function renderGuideTemplate(
         return original;
     }
   });
+}
+
+export function renderGuideDocument(
+  document: RichDocument | undefined,
+  context: ReturnType<typeof guideContext>,
+): RichDocument | undefined {
+  if (!document) return undefined;
+  const visit = (value: unknown): unknown => {
+    if (typeof value === 'string') return renderGuideTemplate(value, context);
+    if (Array.isArray(value)) return value.map(visit);
+    if (value && typeof value === 'object')
+      return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, visit(child)]));
+    return value;
+  };
+  return richDocumentSchema.parse(visit(document));
 }

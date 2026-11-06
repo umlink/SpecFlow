@@ -17162,6 +17162,33 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "documents": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "content": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "labelIds": {
                     "maxItems": 20,
                     "type": "array",
@@ -17398,6 +17425,30 @@
                             "done",
                             "cancelled"
                           ]
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -17780,6 +17831,30 @@
                             "cancelled"
                           ]
                         },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "descriptionMd": {
                           "type": [
                             "string",
@@ -18011,6 +18086,33 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "documents": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "content": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "labelIds": {
                     "maxItems": 20,
                     "type": "array",
@@ -18240,6 +18342,30 @@
                             "done",
                             "cancelled"
                           ]
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -22709,6 +22835,33 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "documents": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "content": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "parentTaskId": {
                     "type": "string",
                     "format": "uuid",
@@ -23003,6 +23156,30 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -23873,6 +24050,30 @@
                             "null"
                           ]
                         },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "descriptionMd": {
                           "type": [
                             "string",
@@ -24106,6 +24307,33 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "documents": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "content": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "labelIds": {
                     "maxItems": 20,
                     "type": "array",
@@ -24396,6 +24624,30 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -25344,6 +25596,30 @@
                             "cancelled"
                           ]
                         },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "descriptionMd": {
                           "type": [
                             "string",
@@ -25763,6 +26039,30 @@
                             "done",
                             "cancelled"
                           ]
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -26186,6 +26486,30 @@
                             "cancelled"
                           ]
                         },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "descriptionMd": {
                           "type": [
                             "string",
@@ -26607,6 +26931,30 @@
                             "done",
                             "cancelled"
                           ]
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -27071,6 +27419,30 @@
                             "null"
                           ]
                         },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "descriptionMd": {
                           "type": [
                             "string",
@@ -27528,6 +27900,30 @@
                             "null"
                           ]
                         },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "descriptionMd": {
                           "type": [
                             "string",
@@ -27984,6 +28380,30 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -38026,6 +38446,33 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "parentTaskId": {
                           "type": "string",
                           "format": "uuid",
@@ -38344,6 +38791,30 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "documents": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "object",
+                                  "properties": {
+                                    "version": {
+                                      "type": "number",
+                                      "enum": [
+                                        1
+                                      ]
+                                    },
+                                    "content": {
+                                      "type": "object",
+                                      "additionalProperties": true,
+                                      "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                    }
+                                  },
+                                  "required": [
+                                    "version",
+                                    "content"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               },
                               "descriptionMd": {
                                 "type": [
@@ -59425,6 +59896,30 @@
                                 "cancelled"
                               ]
                             },
+                            "documents": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "version": {
+                                    "type": "number",
+                                    "enum": [
+                                      1
+                                    ]
+                                  },
+                                  "content": {
+                                    "type": "object",
+                                    "additionalProperties": true,
+                                    "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                  }
+                                },
+                                "required": [
+                                  "version",
+                                  "content"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
                             "descriptionMd": {
                               "type": [
                                 "string",
@@ -60454,6 +60949,30 @@
                                 "null"
                               ]
                             },
+                            "documents": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "version": {
+                                    "type": "number",
+                                    "enum": [
+                                      1
+                                    ]
+                                  },
+                                  "content": {
+                                    "type": "object",
+                                    "additionalProperties": true,
+                                    "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                  }
+                                },
+                                "required": [
+                                  "version",
+                                  "content"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
                             "descriptionMd": {
                               "type": [
                                 "string",
@@ -60628,6 +61147,30 @@
                                     "done",
                                     "cancelled"
                                   ]
+                                },
+                                "documents": {
+                                  "type": "object",
+                                  "additionalProperties": {
+                                    "type": "object",
+                                    "properties": {
+                                      "version": {
+                                        "type": "number",
+                                        "enum": [
+                                          1
+                                        ]
+                                      },
+                                      "content": {
+                                        "type": "object",
+                                        "additionalProperties": true,
+                                        "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                      }
+                                    },
+                                    "required": [
+                                      "version",
+                                      "content"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 },
                                 "descriptionMd": {
                                   "type": [
@@ -63268,6 +63811,30 @@
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                         },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "descriptionMd": {
                           "type": [
                             "string",
@@ -64012,6 +64579,30 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -64821,6 +65412,30 @@
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                         },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "descriptionMd": {
                           "type": [
                             "string",
@@ -65516,6 +66131,30 @@
                                   "null"
                                 ]
                               },
+                              "documents": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "object",
+                                  "properties": {
+                                    "version": {
+                                      "type": "number",
+                                      "enum": [
+                                        1
+                                      ]
+                                    },
+                                    "content": {
+                                      "type": "object",
+                                      "additionalProperties": true,
+                                      "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                    }
+                                  },
+                                  "required": [
+                                    "version",
+                                    "content"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
                               "descriptionMd": {
                                 "type": [
                                   "string",
@@ -66006,6 +66645,30 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "documents": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "version": {
+                                    "type": "number",
+                                    "enum": [
+                                      1
+                                    ]
+                                  },
+                                  "content": {
+                                    "type": "object",
+                                    "additionalProperties": true,
+                                    "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                  }
+                                },
+                                "required": [
+                                  "version",
+                                  "content"
+                                ],
+                                "additionalProperties": false
+                              }
                             },
                             "descriptionMd": {
                               "type": [
@@ -66568,6 +67231,30 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "documents": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "version": {
+                                    "type": "number",
+                                    "enum": [
+                                      1
+                                    ]
+                                  },
+                                  "content": {
+                                    "type": "object",
+                                    "additionalProperties": true,
+                                    "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                  }
+                                },
+                                "required": [
+                                  "version",
+                                  "content"
+                                ],
+                                "additionalProperties": false
+                              }
                             },
                             "descriptionMd": {
                               "type": [
@@ -67859,6 +68546,33 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "documents": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "content": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "type": {
                     "type": "string",
                     "minLength": 1,
@@ -67946,6 +68660,30 @@
                         },
                         "markdown": {
                           "type": "string"
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -68182,6 +68920,30 @@
                         },
                         "markdown": {
                           "type": "string"
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -68373,6 +69135,33 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "documents": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "content": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "type": {
                     "type": "string",
                     "minLength": 1,
@@ -68460,6 +69249,30 @@
                         },
                         "markdown": {
                           "type": "string"
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -68991,6 +69804,30 @@
                         },
                         "markdown": {
                           "type": "string"
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -81401,6 +82238,33 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "documents": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "content": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "title": {
                     "type": "string",
                     "minLength": 1,
@@ -81854,6 +82718,30 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -82568,6 +83456,30 @@
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                         },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "descriptionMd": {
                           "type": [
                             "string",
@@ -82957,6 +83869,33 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "documents": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "content": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "content"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": 0,
@@ -83402,6 +84341,30 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -84180,6 +85143,30 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -85011,6 +85998,30 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "documents": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              },
+                              "content": {
+                                "type": "object",
+                                "additionalProperties": true,
+                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                              }
+                            },
+                            "required": [
+                              "version",
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "descriptionMd": {
                           "type": [
@@ -86839,6 +87850,40 @@
           "requestId"
         ],
         "additionalProperties": false
+      },
+      "__schema0": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              null
+            ]
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/__schema0"
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/__schema0"
+            }
+          }
+        ]
       }
     }
   }

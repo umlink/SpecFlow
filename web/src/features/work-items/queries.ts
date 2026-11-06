@@ -41,6 +41,10 @@ export const documentAttachmentsQuery = (
   documentId: string,
 ) =>
   queryOptions({
+    select: (data: Awaited<ReturnType<typeof listAttachments>>) => ({
+      ...data,
+      items: data.items.filter((item) => item.referenceType === 'mount'),
+    }),
     queryKey: documentKeys.attachments(tenantId, projectId, documentType, documentId),
     queryFn: ({ signal }) => listAttachments(tenantId, projectId, documentType, documentId, signal),
     staleTime: 15000,

@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 850e8c60eb86869e127e2415e48de8a4e726155eb4c301dcc1cf2cbc894bf0d3
+// Generated from web/openapi.json; SHA-256: 632d4b1b127da5f95b5f207f3490c4371240b371e404faefb7eb46f175504b91
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -3051,6 +3051,9 @@ export interface components {
             }[];
             /** Format: uuid */
             aiRequestId?: string;
+        };
+        __schema0: string | number | boolean | (null) | components["schemas"]["__schema0"][] | {
+            [key: string]: components["schemas"]["__schema0"];
         };
     };
     responses: never;
@@ -11850,6 +11853,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    documents?: {
+                        [key: string]: {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                            content: {
+                                [key: string]: unknown;
+                            };
+                        } | null;
+                    };
                     labelIds?: string[];
                     title: string;
                     descriptionMd?: string | null;
@@ -11917,6 +11930,16 @@ export interface operations {
                             }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             /** @default null */
                             acceptanceCriteriaMd: string | null;
@@ -12095,6 +12118,16 @@ export interface operations {
                             }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             /** @default null */
                             acceptanceCriteriaMd: string | null;
@@ -12367,6 +12400,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    documents?: {
+                        [key: string]: {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                            content: {
+                                [key: string]: unknown;
+                            };
+                        } | null;
+                    };
                     labelIds?: string[];
                     version: number;
                     title?: string;
@@ -12425,6 +12468,16 @@ export interface operations {
                             }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             /** @default null */
                             acceptanceCriteriaMd: string | null;
@@ -14565,6 +14618,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    documents?: {
+                        [key: string]: {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                            content: {
+                                [key: string]: unknown;
+                            };
+                        } | null;
+                    };
                     /** Format: uuid */
                     parentTaskId?: string;
                     labelIds?: string[];
@@ -14645,6 +14708,16 @@ export interface operations {
                             requirementId: string | null;
                             estimateHours: string | null;
                             dueDate: string | null;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             blockedReason: string | null;
                         };
@@ -15020,6 +15093,16 @@ export interface operations {
                             requirementId: string | null;
                             estimateHours: string | null;
                             dueDate: string | null;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             blockedReason: string | null;
                         };
@@ -15291,6 +15374,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    documents?: {
+                        [key: string]: {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                            content: {
+                                [key: string]: unknown;
+                            };
+                        } | null;
+                    };
                     labelIds?: string[];
                     version: number;
                     title?: string;
@@ -15362,6 +15455,16 @@ export interface operations {
                             requirementId: string | null;
                             estimateHours: string | null;
                             dueDate: string | null;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             blockedReason: string | null;
                         };
@@ -15712,6 +15815,16 @@ export interface operations {
                             }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             /** @default null */
                             acceptanceCriteriaMd: string | null;
@@ -15900,6 +16013,16 @@ export interface operations {
                             }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             /** @default null */
                             acceptanceCriteriaMd: string | null;
@@ -16088,6 +16211,16 @@ export interface operations {
                             }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             /** @default null */
                             acceptanceCriteriaMd: string | null;
@@ -16276,6 +16409,16 @@ export interface operations {
                             }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             /** @default null */
                             acceptanceCriteriaMd: string | null;
@@ -16472,6 +16615,16 @@ export interface operations {
                             requirementId: string | null;
                             estimateHours: string | null;
                             dueDate: string | null;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             blockedReason: string | null;
                         };
@@ -16666,6 +16819,16 @@ export interface operations {
                             requirementId: string | null;
                             estimateHours: string | null;
                             dueDate: string | null;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             blockedReason: string | null;
                         };
@@ -16860,6 +17023,16 @@ export interface operations {
                             requirementId: string | null;
                             estimateHours: string | null;
                             dueDate: string | null;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             blockedReason: string | null;
                         };
@@ -21838,6 +22011,16 @@ export interface operations {
                     requestId: string;
                     sourceVersion: number;
                     tasks: {
+                        documents?: {
+                            [key: string]: {
+                                /** @enum {number} */
+                                version: 1;
+                                /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                content: {
+                                    [key: string]: unknown;
+                                };
+                            } | null;
+                        };
                         /** Format: uuid */
                         parentTaskId?: string;
                         labelIds?: string[];
@@ -21923,6 +22106,16 @@ export interface operations {
                                 requirementId: string | null;
                                 estimateHours: string | null;
                                 dueDate: string | null;
+                                documents?: {
+                                    [key: string]: {
+                                        /** @enum {number} */
+                                        version: 1;
+                                        /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                        content: {
+                                            [key: string]: unknown;
+                                        };
+                                    };
+                                };
                                 descriptionMd: string | null;
                                 blockedReason: string | null;
                             }[];
@@ -32064,6 +32257,16 @@ export interface operations {
                                 }[];
                                 /** @enum {string} */
                                 status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                                documents?: {
+                                    [key: string]: {
+                                        /** @enum {number} */
+                                        version: 1;
+                                        /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                        content: {
+                                            [key: string]: unknown;
+                                        };
+                                    };
+                                };
                                 descriptionMd: string | null;
                                 /** @default null */
                                 acceptanceCriteriaMd: string | null;
@@ -32387,6 +32590,16 @@ export interface operations {
                                 requirementId: string | null;
                                 estimateHours: string | null;
                                 dueDate: string | null;
+                                documents?: {
+                                    [key: string]: {
+                                        /** @enum {number} */
+                                        version: 1;
+                                        /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                        content: {
+                                            [key: string]: unknown;
+                                        };
+                                    };
+                                };
                                 descriptionMd: string | null;
                                 blockedReason: string | null;
                             };
@@ -32425,6 +32638,16 @@ export interface operations {
                                     }[];
                                     /** @enum {string} */
                                     status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                                    documents?: {
+                                        [key: string]: {
+                                            /** @enum {number} */
+                                            version: 1;
+                                            /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                            content: {
+                                                [key: string]: unknown;
+                                            };
+                                        };
+                                    };
                                     descriptionMd: string | null;
                                     /** @default null */
                                     acceptanceCriteriaMd: string | null;
@@ -33491,6 +33714,16 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             expectedMd: string | null;
                             actualMd: string | null;
@@ -33740,6 +33973,16 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             expectedMd: string | null;
                             actualMd: string | null;
@@ -34001,6 +34244,16 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             expectedMd: string | null;
                             actualMd: string | null;
@@ -34248,6 +34501,16 @@ export interface operations {
                                 requirementId: string | null;
                                 estimateHours: string | null;
                                 dueDate: string | null;
+                                documents?: {
+                                    [key: string]: {
+                                        /** @enum {number} */
+                                        version: 1;
+                                        /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                        content: {
+                                            [key: string]: unknown;
+                                        };
+                                    };
+                                };
                                 descriptionMd: string | null;
                                 blockedReason: string | null;
                             }[];
@@ -34453,6 +34716,16 @@ export interface operations {
                                 requirementId: string | null;
                                 estimateHours: string | null;
                                 dueDate: string | null;
+                                documents?: {
+                                    [key: string]: {
+                                        /** @enum {number} */
+                                        version: 1;
+                                        /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                        content: {
+                                            [key: string]: unknown;
+                                        };
+                                    };
+                                };
                                 descriptionMd: string | null;
                                 blockedReason: string | null;
                             };
@@ -34673,6 +34946,16 @@ export interface operations {
                                 requirementId: string | null;
                                 estimateHours: string | null;
                                 dueDate: string | null;
+                                documents?: {
+                                    [key: string]: {
+                                        /** @enum {number} */
+                                        version: 1;
+                                        /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                        content: {
+                                            [key: string]: unknown;
+                                        };
+                                    };
+                                };
                                 descriptionMd: string | null;
                                 blockedReason: string | null;
                             };
@@ -35425,6 +35708,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    documents?: {
+                        [key: string]: {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                            content: {
+                                [key: string]: unknown;
+                            };
+                        } | null;
+                    };
                     type: string;
                     name: string;
                     markdown: string;
@@ -35452,6 +35745,16 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             markdown: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -35601,6 +35904,16 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             markdown: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -35733,6 +36046,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    documents?: {
+                        [key: string]: {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                            content: {
+                                [key: string]: unknown;
+                            };
+                        } | null;
+                    };
                     type: string;
                     name: string;
                     markdown: string;
@@ -35760,6 +36083,16 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             markdown: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -36066,6 +36399,16 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             markdown: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -41108,6 +41451,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    documents?: {
+                        [key: string]: {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                            content: {
+                                [key: string]: unknown;
+                            };
+                        } | null;
+                    };
                     title: string;
                     descriptionMd?: string | null;
                     expectedMd?: string | null;
@@ -41222,6 +41575,16 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             expectedMd: string | null;
                             actualMd: string | null;
@@ -41459,6 +41822,16 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             expectedMd: string | null;
                             actualMd: string | null;
@@ -41621,6 +41994,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    documents?: {
+                        [key: string]: {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                            content: {
+                                [key: string]: unknown;
+                            };
+                        } | null;
+                    };
                     version: number;
                     title?: string;
                     descriptionMd?: string | null;
@@ -41723,6 +42106,16 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             expectedMd: string | null;
                             actualMd: string | null;
@@ -41973,6 +42366,16 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             expectedMd: string | null;
                             actualMd: string | null;
@@ -42234,6 +42637,16 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            documents?: {
+                                [key: string]: {
+                                    /** @enum {number} */
+                                    version: 1;
+                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
+                                    content: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            };
                             descriptionMd: string | null;
                             expectedMd: string | null;
                             actualMd: string | null;

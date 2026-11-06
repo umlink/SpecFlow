@@ -5,7 +5,8 @@ import { MarkdownEditor } from './markdown-editor';
 
 afterEach(() => vi.unstubAllGlobals());
 function clipboard(writeText = vi.fn().mockResolvedValue(undefined)) {
-  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  const { userAgent, platform } = window.navigator;
+  vi.stubGlobal('navigator', { userAgent, platform, clipboard: { writeText } });
   return writeText;
 }
 it('copies fenced source with indentation, special characters and line breaks; inline code has no button', async () => {
@@ -39,4 +40,50 @@ it('shares the same copy behavior with the Markdown editor preview', async () =>
   );
   fireEvent.click(await screen.findByRole('button', { name: '复制代码' }));
   await waitFor(() => expect(write).toHaveBeenCalledWith('{"a":1}\n'));
+});
+
+it('renders authoritative JSON with merged cells and keeps code-copy behavior', async () => {
+  const write = clipboard();
+  render(
+    <MarkdownPreview
+      source="stale Markdown"
+      document={{
+        version: 1,
+        content: {
+          type: 'doc',
+          content: [
+            {
+              type: 'table',
+              content: [
+                {
+                  type: 'tableRow',
+                  content: [
+                    {
+                      type: 'tableHeader',
+                      attrs: { colspan: 2, rowspan: 1, colwidth: [120, 240] },
+                      content: [
+                        { type: 'paragraph', content: [{ type: 'text', text: 'merged cell' }] },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              type: 'codeBlock',
+              attrs: { language: 'shell' },
+              content: [{ type: 'text', text: 'echo JSON' }],
+            },
+          ],
+        },
+      }}
+    />,
+  );
+  expect(await screen.findByRole('columnheader', { name: 'merged cell' })).toHaveAttribute(
+    'colspan',
+    '2',
+  );
+  expect(screen.queryByText('stale Markdown')).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: '复制代码' }));
+  await waitFor(() => expect(write).toHaveBeenCalledWith('echo JSON\n'));
 });

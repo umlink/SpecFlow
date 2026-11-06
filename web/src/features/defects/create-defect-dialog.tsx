@@ -1,3 +1,5 @@
+import { documentsSchema } from '@/lib/rich-text';
+import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
@@ -36,6 +38,7 @@ import { defectPrioritySchema, defectSeveritySchema } from './schemas';
 import { z } from 'zod';
 
 const formSchema = z.object({
+  documents: documentsSchema,
   title: z.string().trim().min(1, '请输入缺陷标题').max(200),
   descriptionMd: z.string().max(100 * 1024),
   expectedMd: z.string().max(100 * 1024),
@@ -96,6 +99,7 @@ export function CreateDefectDialog({
         key: crypto.randomUUID(),
         body: {
           title: values.title,
+          documents: values.documents,
           attachments: { mountIds: [] },
           descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
           expectedMd: values.expectedMd.trim() ? values.expectedMd : null,
@@ -115,6 +119,7 @@ export function CreateDefectDialog({
   });
   const severity = useWatch({ control: form.control, name: 'severity' });
   const priority = useWatch({ control: form.control, name: 'priority' });
+  const documents = useWatch({ control: form.control, name: 'documents' });
   const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
   const expectedMd = useWatch({ control: form.control, name: 'expectedMd' });
   const actualMd = useWatch({ control: form.control, name: 'actualMd' });
@@ -298,72 +303,116 @@ export function CreateDefectDialog({
                 </div>
                 <Field data-invalid={Boolean(form.formState.errors.descriptionMd)}>
                   <FieldLabel>问题描述（Markdown）</FieldLabel>
-                  <MarkdownEditor
-                    value={descriptionMd}
-                    disabled={mutation.isPending || resultUnknown}
-                    onChange={(next) =>
-                      form.setValue('descriptionMd', next, { shouldValidate: true })
-                    }
-                    ariaLabel="缺陷问题描述"
-                    placeholder="支持 Markdown，可粘贴或上传图片、表格和代码"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                  />
+                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                    <MarkdownEditor
+                      document={documents?.descriptionMd}
+                      value={descriptionMd}
+                      disabled={mutation.isPending || resultUnknown}
+                      onChange={(next, document) => {
+                        form.setValue('descriptionMd', next, { shouldValidate: true });
+                        form.setValue(
+                          'documents',
+                          { ...form.getValues('documents'), descriptionMd: document },
+                          { shouldDirty: true },
+                        );
+                      }}
+                      ariaLabel="缺陷问题描述"
+                      placeholder="支持 Markdown，可粘贴或上传图片、表格和代码"
+                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                    />
+                  </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.descriptionMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.expectedMd)}>
                   <FieldLabel>期望结果（Markdown）</FieldLabel>
-                  <MarkdownEditor
-                    value={expectedMd}
-                    disabled={mutation.isPending || resultUnknown}
-                    onChange={(next) => form.setValue('expectedMd', next, { shouldValidate: true })}
-                    ariaLabel="缺陷期望结果"
-                    placeholder="描述正确的结果，可插入图片或代码片段"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                    height={220}
-                  />
+                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                    <MarkdownEditor
+                      document={documents?.expectedMd}
+                      value={expectedMd}
+                      disabled={mutation.isPending || resultUnknown}
+                      onChange={(next, document) => {
+                        form.setValue('expectedMd', next, { shouldValidate: true });
+                        form.setValue(
+                          'documents',
+                          { ...form.getValues('documents'), expectedMd: document },
+                          { shouldDirty: true },
+                        );
+                      }}
+                      ariaLabel="缺陷期望结果"
+                      placeholder="描述正确的结果，可插入图片或代码片段"
+                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                      height={220}
+                    />
+                  </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.expectedMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.actualMd)}>
                   <FieldLabel>实际结果（Markdown）</FieldLabel>
-                  <MarkdownEditor
-                    value={actualMd}
-                    disabled={mutation.isPending || resultUnknown}
-                    onChange={(next) => form.setValue('actualMd', next, { shouldValidate: true })}
-                    ariaLabel="缺陷实际结果"
-                    placeholder="描述实际表现，可粘贴截图或日志"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                    height={220}
-                  />
+                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                    <MarkdownEditor
+                      document={documents?.actualMd}
+                      value={actualMd}
+                      disabled={mutation.isPending || resultUnknown}
+                      onChange={(next, document) => {
+                        form.setValue('actualMd', next, { shouldValidate: true });
+                        form.setValue(
+                          'documents',
+                          { ...form.getValues('documents'), actualMd: document },
+                          { shouldDirty: true },
+                        );
+                      }}
+                      ariaLabel="缺陷实际结果"
+                      placeholder="描述实际表现，可粘贴截图或日志"
+                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                      height={220}
+                    />
+                  </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.actualMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.reproStepsMd)}>
                   <FieldLabel>复现步骤（Markdown）</FieldLabel>
-                  <MarkdownEditor
-                    value={reproStepsMd}
-                    disabled={mutation.isPending || resultUnknown}
-                    onChange={(next) =>
-                      form.setValue('reproStepsMd', next, { shouldValidate: true })
-                    }
-                    ariaLabel="缺陷复现步骤"
-                    placeholder="按执行顺序填写步骤，可使用有序列表并插入图片"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                    height={220}
-                  />
+                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                    <MarkdownEditor
+                      document={documents?.reproStepsMd}
+                      value={reproStepsMd}
+                      disabled={mutation.isPending || resultUnknown}
+                      onChange={(next, document) => {
+                        form.setValue('reproStepsMd', next, { shouldValidate: true });
+                        form.setValue(
+                          'documents',
+                          { ...form.getValues('documents'), reproStepsMd: document },
+                          { shouldDirty: true },
+                        );
+                      }}
+                      ariaLabel="缺陷复现步骤"
+                      placeholder="按执行顺序填写步骤，可使用有序列表并插入图片"
+                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                      height={220}
+                    />
+                  </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.reproStepsMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.environmentMd)}>
                   <FieldLabel>环境信息（Markdown）</FieldLabel>
-                  <MarkdownEditor
-                    value={environmentMd}
-                    disabled={mutation.isPending || resultUnknown}
-                    onChange={(next) =>
-                      form.setValue('environmentMd', next, { shouldValidate: true })
-                    }
-                    ariaLabel="缺陷环境信息"
-                    placeholder="填写设备、浏览器、版本等信息，可附环境截图"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                    height={220}
-                  />
+                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                    <MarkdownEditor
+                      document={documents?.environmentMd}
+                      value={environmentMd}
+                      disabled={mutation.isPending || resultUnknown}
+                      onChange={(next, document) => {
+                        form.setValue('environmentMd', next, { shouldValidate: true });
+                        form.setValue(
+                          'documents',
+                          { ...form.getValues('documents'), environmentMd: document },
+                          { shouldDirty: true },
+                        );
+                      }}
+                      ariaLabel="缺陷环境信息"
+                      placeholder="填写设备、浏览器、版本等信息，可附环境截图"
+                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                      height={220}
+                    />
+                  </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.environmentMd]} />
                 </Field>
               </FieldGroup>

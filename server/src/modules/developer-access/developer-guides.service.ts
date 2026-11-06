@@ -1,3 +1,8 @@
+import {
+  projectDocuments,
+  mergeDocuments,
+  readDocuments,
+} from '../../common/rich-text/rich-text.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { DeveloperClientGuides } from '@prisma/client';
@@ -9,7 +14,7 @@ import { newId } from '../../common/utils/id.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
-import type { guideBody, guideQuery } from './developer-guides.dto.js';
+import { guideBody, type guideQuery } from './developer-guides.dto.js';
 
 const summarySelect = {
   id: true,
@@ -19,11 +24,21 @@ const summarySelect = {
   sortOrder: true,
   updatedAt: true,
 } as const;
-const view = (row: Omit<DeveloperClientGuides, 'markdown'>) => ({
-  ...row,
+const view = (
+  row: Pick<DeveloperClientGuides, 'id' | 'type' | 'name' | 'enabled' | 'sortOrder' | 'updatedAt'>,
+) => ({
+  id: row.id,
+  type: row.type,
+  name: row.name,
+  enabled: row.enabled,
+  sortOrder: row.sortOrder,
   updatedAt: row.updatedAt.toISOString(),
 });
-const detail = (row: DeveloperClientGuides) => ({ ...view(row), markdown: row.markdown });
+const detail = (row: DeveloperClientGuides) => ({
+  ...view(row),
+  markdown: row.markdown,
+  documents: readDocuments(row.documents),
+});
 
 @Injectable()
 export class DeveloperGuidesService {
@@ -72,6 +87,14 @@ export class DeveloperGuidesService {
   }
 
   async save(actor: Actor, input: z.infer<typeof guideBody>, id?: string) {
+    projectDocuments(input);
+    if (!guideBody.safeParse(input).success)
+      throw new BusinessError(
+        400,
+        commonErrorCodes.FIELD_VALIDATION,
+        'Invalid guide document or template variables.',
+      );
+    const data = { ...input, documents: mergeDocuments(input, ['markdown']) };
     try {
       return await this.db.$transaction(async (tx) => {
         await this.authorize(actor, null, tx);
@@ -81,8 +104,8 @@ export class DeveloperGuidesService {
         )
           throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
         const row = id
-          ? await tx.developerClientGuides.update({ where: { id }, data: input })
-          : await tx.developerClientGuides.create({ data: { id: newId(), ...input } });
+          ? await tx.developerClientGuides.update({ where: { id }, data })
+          : await tx.developerClientGuides.create({ data: { id: newId(), ...data } });
         await writeAudit(tx, {
           actorUserId: actor.userId,
           action: id ? 'developer_guide.update' : 'developer_guide.create',

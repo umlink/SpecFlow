@@ -1,3 +1,9 @@
+import {
+  projectDocuments,
+  mergeDocuments,
+  readDocuments,
+  resourceMarkdown,
+} from '../../common/rich-text/rich-text.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -12,7 +18,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
-import { inlineAttachmentIds } from '../attachments/markdown-references.js';
+import { inlineAttachmentReferences } from '../attachments/markdown-references.js';
 import type { Actor } from '../identity/actor.js';
 import { nextBusinessCode } from '../work-items/business-code.js';
 import { qualifiedAssignee } from '../work-items/work-item-policy.js';
@@ -54,6 +60,7 @@ const summarySelect = {
 } satisfies Prisma.DefectsSelect;
 
 const detailSelect = {
+  documents: true,
   ...summarySelect,
   descriptionMd: true,
   expectedMd: true,
@@ -79,18 +86,24 @@ type SummaryRow = Prisma.DefectsGetPayload<{ select: typeof summarySelect }>;
 type DetailRow = Prisma.DefectsGetPayload<{ select: typeof detailSelect }>;
 
 export function defectReferenceMarkdown(row: {
+  documents?: unknown;
   descriptionMd: string | null;
   expectedMd: string | null;
   actualMd: string | null;
   reproStepsMd: string | null;
   environmentMd: string | null;
 }) {
-  const ids = new Set(
-    [row.descriptionMd, row.expectedMd, row.actualMd, row.reproStepsMd, row.environmentMd].flatMap(
-      (text) => inlineAttachmentIds(text ?? ''),
-    ),
-  );
-  return [...ids].map((id) => `![](aiflow-attachment:${id})`).join('\n');
+  const documents = readDocuments(row.documents);
+  const references = [
+    resourceMarkdown(documents.descriptionMd, row.descriptionMd),
+    resourceMarkdown(documents.expectedMd, row.expectedMd),
+    resourceMarkdown(documents.actualMd, row.actualMd),
+    resourceMarkdown(documents.reproStepsMd, row.reproStepsMd),
+    resourceMarkdown(documents.environmentMd, row.environmentMd),
+  ].map((text) => inlineAttachmentReferences(text));
+  const images = new Set(references.flatMap((ref) => ref.imageIds));
+  const ids = new Set(references.flatMap((ref) => ref.ids));
+  return [...ids].map((id) => `${images.has(id) ? '!' : ''}[](aiflow-attachment:${id})`).join('\n');
 }
 
 const evidenceSchema = z.strictObject({
@@ -148,6 +161,7 @@ function summary(row: SummaryRow): z.infer<typeof dto.defectSummary> {
 function detail(row: DetailRow): z.infer<typeof dto.defectResponse> {
   return dto.defectResponse.parse({
     ...summary(row),
+    documents: readDocuments(row.documents),
     descriptionMd: row.descriptionMd,
     expectedMd: row.expectedMd,
     actualMd: row.actualMd,
@@ -420,6 +434,7 @@ export class DefectsService {
     body: z.infer<typeof dto.defectCreate>,
     key: string,
   ) {
+    projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true });
       return idempotent(
@@ -477,6 +492,13 @@ export class DefectsService {
               actualMd: body.actualMd ?? source?.observedMd ?? null,
               reproStepsMd: body.reproStepsMd ?? null,
               environmentMd: body.environmentMd ?? null,
+              documents: mergeDocuments(body, [
+                'descriptionMd',
+                'expectedMd',
+                'actualMd',
+                'reproStepsMd',
+                'environmentMd',
+              ]),
               severity: body.severity,
               priority: body.priority,
               status: 'reported',
@@ -548,12 +570,14 @@ export class DefectsService {
     id: string,
     body: z.infer<typeof dto.defectPatch>,
   ) {
+    projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
       const current = await tx.defects.findFirst({
         where: { tenantId, projectId, id },
         select: {
           ...summarySelect,
+          documents: true,
           reporterId: true,
           assigneeId: true,
           descriptionMd: true,
@@ -583,6 +607,11 @@ export class DefectsService {
       const updated = await tx.defects.update({
         where: { id, version: body.version },
         data: {
+          documents: mergeDocuments(
+            body,
+            ['descriptionMd', 'expectedMd', 'actualMd', 'reproStepsMd', 'environmentMd'],
+            current.documents,
+          ),
           ...(body.title !== undefined ? { title: body.title } : {}),
           ...(body.descriptionMd !== undefined ? { descriptionMd: body.descriptionMd } : {}),
           ...(body.expectedMd !== undefined ? { expectedMd: body.expectedMd } : {}),
@@ -611,6 +640,7 @@ export class DefectsService {
         },
         select: {
           id: true,
+          documents: true,
           descriptionMd: true,
           expectedMd: true,
           actualMd: true,

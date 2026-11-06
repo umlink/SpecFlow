@@ -20,6 +20,7 @@ export function ProjectMemberSearchSelect({
   onChange,
   mode = 'filter',
   disabled = false,
+  ariaLabel,
 }: {
   tenantId: string;
   projectId: string;
@@ -28,6 +29,8 @@ export function ProjectMemberSearchSelect({
   onChange: (value: string | null) => void;
   mode?: 'filter' | 'assign';
   disabled?: boolean;
+  /** Contextual label for inline editors; filter usage keeps the default wording. */
+  ariaLabel?: string;
 }) {
   // Label metadata follows selection; the URL-owned value remains the source of truth.
   const [selected, setSelected] = useState<SearchSelectOption | null>(null);
@@ -55,7 +58,7 @@ export function ProjectMemberSearchSelect({
       });
   return (
     <RemoteSearchSelect
-      label={mode === 'assign' ? '负责人' : '按负责人筛选'}
+      label={ariaLabel ?? (mode === 'assign' ? '负责人' : '按负责人筛选')}
       placeholder={mode === 'assign' ? '未分配' : '全部负责人'}
       searchPlaceholder="搜索负责人姓名"
       queryKey={['tenant', tenantId, 'project', projectId, 'member-candidates']}

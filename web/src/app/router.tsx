@@ -54,6 +54,12 @@ export const router = createBrowserRouter([
         element: <TenantScopeGate />,
         children: [
           {
+            path: '/organizations/:tenantId/projects/:projectId/attachments/:attachmentId',
+            lazy: async () => ({
+              Component: (await import('@/features/work-items/attachment-page')).AttachmentPage,
+            }),
+          },
+          {
             element: <WorkspaceLayout />,
             children: [
               {

@@ -1,3 +1,7 @@
+import {
+  documentFieldsSchema,
+  documentResponseSchema,
+} from '../../../common/rich-text/rich-text.js';
 import { z } from 'zod';
 import { businessCodeSchema } from '../../work-items/business-code.js';
 import {
@@ -65,6 +69,13 @@ export const defectQuery = z
   });
 
 export const defectCreate = z.strictObject({
+  documents: documentFieldsSchema([
+    'descriptionMd',
+    'expectedMd',
+    'actualMd',
+    'reproStepsMd',
+    'environmentMd',
+  ]),
   title: z.string().trim().min(1).max(200),
   descriptionMd: markdownSchema.nullable().optional(),
   expectedMd: markdownSchema.nullable().optional(),
@@ -82,6 +93,13 @@ export const defectCreate = z.strictObject({
 });
 
 export const defectPatch = z.strictObject({
+  documents: documentFieldsSchema([
+    'descriptionMd',
+    'expectedMd',
+    'actualMd',
+    'reproStepsMd',
+    'environmentMd',
+  ]),
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
   descriptionMd: markdownSchema.nullable().optional(),
@@ -167,6 +185,7 @@ export const defectSummary = z.strictObject({
 });
 
 export const defectResponse = defectSummary.extend({
+  documents: documentResponseSchema,
   descriptionMd: z.string().nullable(),
   expectedMd: z.string().nullable(),
   actualMd: z.string().nullable(),

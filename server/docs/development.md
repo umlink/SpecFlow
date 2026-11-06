@@ -102,3 +102,13 @@ prisma/
 核对日期：2026-10-28。Repository 提取门槛、租户隔离、响应错误契约、幂等事务和七牛链路是本项目决定，Nest 官方不替项目规定这些业务细节。
 
 数据约束沿当前模型：单active迭代动作共用项目行锁并锁定当前读；任务删除先锁任务，检查has_close_snapshot与现存工时，工时FK为RESTRICT；幂等scope固定操作码，摘要含真实对象路径/参数/版本，key大小写敏感。登录标识统一按spec B-02规范化；不在页面/Controller另写一套判定。当前具体定义见 [数据模型](../../.project-flow/data-model.md) 和 [API契约](../../.project-flow/api-contracts.md)。
+
+## 富文本正文
+
+任务、需求、缺陷、平台接入教程的 `documents_json` 是版本化 JSON 正文映射；原 Markdown 列为服务端派生输出，兼容 AI、全文检索、导出和旧客户端。编解码及校验统一在 `common/rich-text`，使用与 Web 相同的 Tiptap 3.33.0 MIT 核心扩展，不启动浏览器 DOM，不引入付费模板。
+
+请求 `documents` 只接受该接口允许的正文字段；版本 1 的 `content` 必须为合法文档树。限制 512 KiB/字段、32 层、10000 节点，限制节点/标记/属性、图片引用、链接协议和尺寸。服务端从 JSON 生成 Markdown 后再次限制 Markdown 字节数，直接从 JSON 图片及链接节点提取资源引用，再复用原附件鉴权与生命周期校验；代码块内的引用字面量不算资源。旧客户端写入某 Markdown 字段时移除对应 JSON，未更新的正文字段原样保留；所有写入跟随原版本检查与事务提交，不新增授权绕过路径。
+
+迁移只添加可空 JSON 列，旧数据保持不变；生成类型通过 OpenAPI 导出、同步 Web 快照及 `api:generate` 更新。
+
+正文与独立附件共用上传校验：单文件上限仍为 20 MiB，支持常见图片、Office、PDF、文本/Markdown/CSV/TSV/JSON/YAML/XML/日志、RTF、ZIP/RAR/7z/GZ/TAR 及常见音视频。文件扩展名、声明 MIME（含常见别名）和内容签名需匹配；文本校验 UTF-8、控制字符和危险 HTML，JSON 另作语法校验；ZIP/Office 检查目录条数、展开尺寸及路径，不按白名单放行伪装文件。下载继续使用原鉴权和 attachment 响应。

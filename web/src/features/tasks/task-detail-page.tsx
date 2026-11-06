@@ -1,3 +1,4 @@
+import type { RichDocuments } from '@/lib/rich-text';
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
@@ -188,8 +189,17 @@ function TaskDetailPageBody({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [form, setForm] = useState({ title: '', descriptionMd: '' });
-  const [original, setOriginal] = useState({ title: '', descriptionMd: '', version: 0 });
+  const [form, setForm] = useState<{
+    title: string;
+    descriptionMd: string;
+    documents?: RichDocuments;
+  }>({ title: '', descriptionMd: '' });
+  const [original, setOriginal] = useState<{
+    title: string;
+    descriptionMd: string;
+    version: number;
+    documents?: RichDocuments;
+  }>({ title: '', descriptionMd: '', version: 0 });
   const [commentDirty, setCommentDirty] = useState(false);
   // `null` falls back to the server value, so the input follows refreshes until edited.
   const [estimateInput, setEstimateInput] = useState<string | null>(null);
@@ -197,7 +207,9 @@ function TaskDetailPageBody({
     onDirtyChange?.(
       commentDirty ||
         ((editing || titleEditing) &&
-          (form.title !== original.title || form.descriptionMd !== original.descriptionMd)),
+          (form.title !== original.title ||
+            form.descriptionMd !== original.descriptionMd ||
+            JSON.stringify(form.documents) !== JSON.stringify(original.documents))),
     );
   }, [editing, titleEditing, form, original, commentDirty, onDirtyChange]);
   useEffect(() => {
@@ -354,9 +366,14 @@ function TaskDetailPageBody({
     setOriginal({
       title: task.title,
       descriptionMd: task.descriptionMd ?? '',
+      documents: task.documents,
       version: task.version,
     });
-    setForm({ title: task.title, descriptionMd: task.descriptionMd ?? '' });
+    setForm({
+      title: task.title,
+      descriptionMd: task.descriptionMd ?? '',
+      documents: task.documents,
+    });
     setError(null);
     setTitleEditing(true);
   }
@@ -704,9 +721,14 @@ function TaskDetailPageBody({
                       setOriginal({
                         title: task.title,
                         descriptionMd: task.descriptionMd ?? '',
+                        documents: task.documents,
                         version: task.version,
                       });
-                      setForm({ title: task.title, descriptionMd: task.descriptionMd ?? '' });
+                      setForm({
+                        title: task.title,
+                        descriptionMd: task.descriptionMd ?? '',
+                        documents: task.documents,
+                      });
                       setEditing(true);
                     }}
                   >
@@ -718,12 +740,20 @@ function TaskDetailPageBody({
             <CardContent>
               {editing ? (
                 preview ? (
-                  <MarkdownPreview source={form.descriptionMd} />
+                  <MarkdownPreview
+                    document={form.documents?.descriptionMd}
+                    source={form.descriptionMd}
+                  />
                 ) : (
                   <MarkdownEditor
                     value={form.descriptionMd}
-                    onChange={(next) =>
-                      setForm((previous) => ({ ...previous, descriptionMd: next }))
+                    document={form.documents?.descriptionMd}
+                    onChange={(next, document) =>
+                      setForm((previous) => ({
+                        ...previous,
+                        descriptionMd: next,
+                        documents: { ...previous.documents, descriptionMd: document },
+                      }))
                     }
                     ariaLabel="任务描述"
                     uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
@@ -731,7 +761,10 @@ function TaskDetailPageBody({
                   />
                 )
               ) : task.descriptionMd?.trim() ? (
-                <MarkdownPreview source={task.descriptionMd} />
+                <MarkdownPreview
+                  document={task.documents?.descriptionMd}
+                  source={task.descriptionMd}
+                />
               ) : (
                 <p className="text-sm text-muted-foreground">暂无描述。</p>
               )}

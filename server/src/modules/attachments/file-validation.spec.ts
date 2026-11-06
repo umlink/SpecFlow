@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -102,5 +103,86 @@ it('validates WebP lossless and extended canvas dimensions', async () => {
     await expect(
       validateFile(path, 'large.webp', 'image/webp', large.length, new AbortController().signal),
     ).rejects.toMatchObject({ response: { code: 'IMAGE_DIMENSIONS_EXCEEDED' } });
+  }
+});
+
+it('accepts structured text, UTF-8 logs, gzip archives and WAV audio with browser MIME aliases', async () => {
+  const wav = Buffer.alloc(48);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(40, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(16000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(4, 40);
+  const examples = [
+    {
+      name: 'data.json',
+      mime: 'application/json',
+      canonical: 'application/json',
+      data: Buffer.from('{"name":"中文"}'),
+    },
+    {
+      name: 'config.yaml',
+      mime: 'text/yaml',
+      canonical: 'application/yaml',
+      data: Buffer.from('name: 中文\n'),
+    },
+    {
+      name: 'data.xml',
+      mime: 'text/xml',
+      canonical: 'application/xml',
+      data: Buffer.from('<?xml version="1.0"?><root/>'),
+    },
+    {
+      name: 'app.log',
+      mime: 'text/plain',
+      canonical: 'text/plain',
+      data: Buffer.from('2026-11-06 信息\n'),
+    },
+    {
+      name: 'archive.gz',
+      mime: 'application/x-gzip',
+      canonical: 'application/gzip',
+      data: gzipSync(Buffer.from('archive contents')),
+    },
+    { name: 'audio.wav', mime: 'audio/x-wav', canonical: 'audio/wav', data: wav },
+  ];
+  for (const example of examples) {
+    const path = join(directory, example.name);
+    await writeFile(path, example.data);
+    expect(
+      await validateFile(
+        path,
+        example.name,
+        example.mime,
+        example.data.length,
+        new AbortController().signal,
+      ),
+    ).toBe(example.canonical);
+  }
+});
+it('rejects malformed structured text and renamed executables', async () => {
+  for (const [name, data] of [
+    ['broken.json', Buffer.from('{broken')],
+    ['fake.zip', Buffer.from('MZbinary')],
+    ['fake.mp4', Buffer.from('not media')],
+  ] as const) {
+    const path = join(directory, name);
+    await writeFile(path, data);
+    await expect(
+      validateFile(
+        path,
+        name,
+        'application/octet-stream',
+        data.length,
+        new AbortController().signal,
+      ),
+    ).rejects.toMatchObject({ response: { code: 'INVALID_FILE_TYPE' } });
   }
 });

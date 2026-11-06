@@ -25,7 +25,62 @@ const types: Record<string, string> = {
   txt: 'text/plain',
   md: 'text/markdown',
   csv: 'text/csv',
+  tsv: 'text/tab-separated-values',
+  log: 'text/plain',
+  json: 'application/json',
+  yaml: 'application/yaml',
+  yml: 'application/yaml',
+  xml: 'application/xml',
+  rtf: 'application/rtf',
+  zip: 'application/zip',
+  rar: 'application/vnd.rar',
+  '7z': 'application/x-7z-compressed',
+  gz: 'application/gzip',
+  tar: 'application/x-tar',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  m4a: 'audio/mp4',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
 };
+const textExtensions = new Set(['txt', 'md', 'csv', 'tsv', 'log', 'json', 'yaml', 'yml', 'xml']);
+const aliases: Record<string, string[]> = {
+  zip: ['application/x-zip-compressed'],
+  rar: ['application/x-rar-compressed'],
+  gz: ['application/x-gzip'],
+  wav: ['audio/x-wav', 'audio/vnd.wave'],
+  m4a: ['audio/x-m4a'],
+  ogg: ['application/ogg'],
+  yaml: ['text/yaml', 'text/x-yaml', 'application/x-yaml'],
+  yml: ['text/yaml', 'text/x-yaml', 'application/x-yaml'],
+  xml: ['text/xml'],
+  rtf: ['text/rtf'],
+};
+async function boundedArchive(path: string, signal: AbortSignal, deadline: number) {
+  const archive = await openPromise(path, {
+    lazyEntries: true,
+    autoClose: false,
+    validateEntrySizes: true,
+  });
+  let count = 0,
+    expanded = 0;
+  try {
+    for await (const entry of archive.eachEntry()) {
+      budget(signal, deadline);
+      expanded += entry.uncompressedSize;
+      if (
+        ++count > 4096 ||
+        expanded > 200 * 1024 * 1024 ||
+        /(?:^|[\\/])\.\.(?:[\\/]|$)|^[\\/]|^[a-z]:/i.test(entry.fileName)
+      )
+        return invalid();
+    }
+  } finally {
+    archive.close();
+  }
+}
 function invalid(): never {
   throw new BusinessError(400, 'INVALID_FILE_TYPE');
 }
@@ -398,7 +453,8 @@ export async function validateFile(
   if (
     declaration !== mime &&
     declaration !== 'application/octet-stream' &&
-    !(['txt', 'md', 'csv'].includes(ext) && declaration === 'text/plain')
+    !(textExtensions.has(ext) && declaration === 'text/plain') &&
+    !(declaration && aliases[ext]?.includes(declaration))
   )
     return invalid();
   const file = await open(path, 'r');
@@ -409,13 +465,21 @@ export async function validateFile(
     if (['docx', 'xlsx', 'pptx'].includes(ext)) await officeZip(path, ext, signal, deadline);
     else if (['doc', 'xls', 'ppt'].includes(ext))
       await oldOffice(file, size, ext, signal, deadline);
+    else if (ext === 'zip') await boundedArchive(path, signal, deadline);
     else {
       const detected = await fileTypeFromBuffer(head);
-      if (['txt', 'md', 'csv'].includes(ext)) {
-        if (detected) return invalid();
+      if (textExtensions.has(ext)) {
+        if (detected && detected.mime !== mime && !aliases[ext]?.includes(detected.mime))
+          return invalid();
         await textFile(path, head, signal, deadline);
+        if (ext === 'json') JSON.parse(await file.readFile({ encoding: 'utf8' }));
       } else {
-        if (detected?.mime !== mime) return invalid();
+        if (detected?.mime !== mime && !(detected && aliases[ext]?.includes(detected.mime)))
+          return invalid();
+        if (ext === '7z' && size < 32) return invalid();
+        if (ext === 'rar' && size < 14) return invalid();
+        if (ext === 'gz' && size < 18) return invalid();
+        if (ext === 'tar' && (size < 1024 || size % 512 !== 0)) return invalid();
         const tail = await bytes(file, Math.max(0, size - 1024), Math.min(size, 1024));
         if (ext === 'pdf' && !/%%EOF\s*$/u.test(tail.toString('latin1'))) return invalid();
         if ((ext === 'jpg' || ext === 'jpeg') && !tail.subarray(-2).equals(Buffer.from([255, 217])))

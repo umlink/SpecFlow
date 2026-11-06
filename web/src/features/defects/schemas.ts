@@ -1,3 +1,4 @@
+import { documentsSchema } from '@/lib/rich-text';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
@@ -70,6 +71,7 @@ export const defectListSchema = z.object({
   operations['listDefects']['responses'][200]['content']['application/json']['data']
 >;
 export const defectDetailSchema = defectSummarySchema.extend({
+  documents: documentsSchema,
   descriptionMd: z.string().nullable(),
   expectedMd: z.string().nullable(),
   actualMd: z.string().nullable(),

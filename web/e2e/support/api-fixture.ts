@@ -1,5 +1,9 @@
 import type { Page } from '@playwright/test';
 import { z } from 'zod';
+const documentMap = z.record(
+  z.string(),
+  z.object({ version: z.literal(1), content: z.record(z.string(), z.unknown()) }),
+);
 
 // Keep in sync with src/lib/api/error-codes.ts; E2E transpiles without the app aliases.
 const codes = {
@@ -89,11 +93,13 @@ const requirementDetailShape = (state: {
   requirementPriority?: string;
   requirementAssigneeId?: string | null;
   requirementVersion: number;
+  requirementDocuments?: z.infer<typeof documentMap>;
   requirementDescription: string | null;
   requirementAcceptance: string | null;
 }) => ({
   ...requirementShape(state),
   descriptionMd: state.requirementDescription,
+  documents: state.requirementDocuments,
   acceptanceCriteriaMd: state.requirementAcceptance,
 });
 const taskShape = (state: {
@@ -215,6 +221,7 @@ export async function mockApi(
     requirementAssigneeId: user.id as string | null,
     requirementVersion: 0,
     requirementDescription: '统一登录体验的第一阶段目标。' as string | null,
+    requirementDocuments: {} as z.infer<typeof documentMap>,
     requirementAcceptance: null as string | null,
     taskStatus: 'todo' as string,
     taskTitle: '实现登录表单校验',
@@ -812,6 +819,7 @@ export async function mockApi(
         const body = z
           .object({
             title: z.string(),
+            documents: documentMap.optional(),
             descriptionMd: z.string().nullable().optional(),
             acceptanceCriteriaMd: z.string().nullable().optional(),
           })
@@ -820,6 +828,7 @@ export async function mockApi(
         state.requirementStatus = 'draft';
         state.requirementVersion = 0;
         state.requirementDescription = body.descriptionMd ?? null;
+        state.requirementDocuments = body.documents ?? {};
         state.requirementAcceptance = body.acceptanceCriteriaMd ?? null;
         return fulfill(requirementDetailShape(state), 201);
       }
@@ -833,6 +842,7 @@ export async function mockApi(
             title: z.string().optional(),
             assigneeId: z.string().nullable().optional(),
             priority: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
+            documents: documentMap.optional(),
             descriptionMd: z.string().nullable().optional(),
             acceptanceCriteriaMd: z.string().nullable().optional(),
             version: z.number(),
@@ -841,6 +851,8 @@ export async function mockApi(
         if (body.version !== state.requirementVersion) return problem(409, codes.VERSION_CONFLICT);
         if (body.assigneeId !== undefined) state.requirementAssigneeId = body.assigneeId;
         if (body.priority) state.requirementPriority = body.priority;
+        if (body.documents)
+          state.requirementDocuments = { ...state.requirementDocuments, ...body.documents };
         if (body.title) state.requirementTitle = body.title;
         if (body.descriptionMd !== undefined) state.requirementDescription = body.descriptionMd;
         if (body.acceptanceCriteriaMd !== undefined)

@@ -1,5 +1,11 @@
+import {
+  projectDocuments,
+  mergeDocuments,
+  readDocuments,
+  resourceMarkdown,
+} from '../../common/rich-text/rich-text.js';
 import { replaceLabels } from '../labels/label-links.js';
-import { inlineAttachmentIds } from '../attachments/markdown-references.js';
+import { inlineAttachmentReferences } from '../attachments/markdown-references.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { Injectable } from '@nestjs/common';
@@ -39,6 +45,7 @@ const summarySelect = {
   updatedAt: true,
 } satisfies Prisma.RequirementsSelect;
 const detailSelect = {
+  documents: true,
   ...summarySelect,
   descriptionMd: true,
   acceptanceCriteriaMd: true,
@@ -66,6 +73,7 @@ function summary(row: Summary) {
 function detail(row: Detail) {
   return {
     ...summary(row),
+    documents: readDocuments(row.documents),
     descriptionMd: row.descriptionMd,
     acceptanceCriteriaMd: row.acceptanceCriteriaMd,
   };
@@ -73,15 +81,18 @@ function detail(row: Detail) {
 // Parse each independent Markdown document before taking the reference union;
 // an unclosed fence in one field must not hide images used in the other.
 function referenceMarkdown(row: {
+  documents?: unknown;
   descriptionMd: string | null;
   acceptanceCriteriaMd: string | null;
 }) {
-  const ids = new Set(
-    [row.descriptionMd, row.acceptanceCriteriaMd].flatMap((text) =>
-      inlineAttachmentIds(text ?? ''),
-    ),
-  );
-  return [...ids].map((id) => `![](aiflow-attachment:${id})`).join('\n');
+  const documents = readDocuments(row.documents);
+  const references = [
+    resourceMarkdown(documents.descriptionMd, row.descriptionMd),
+    resourceMarkdown(documents.acceptanceCriteriaMd, row.acceptanceCriteriaMd),
+  ].map((text) => inlineAttachmentReferences(text));
+  const images = new Set(references.flatMap((ref) => ref.imageIds));
+  const ids = new Set(references.flatMap((ref) => ref.ids));
+  return [...ids].map((id) => `${images.has(id) ? '!' : ''}[](aiflow-attachment:${id})`).join('\n');
 }
 @Injectable()
 export class RequirementsService {
@@ -218,6 +229,7 @@ export class RequirementsService {
     body: z.infer<typeof dto.requirementCreate>,
     key: string,
   ) {
+    projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true });
       return idempotent(
@@ -259,6 +271,7 @@ export class RequirementsService {
               title: body.title,
               descriptionMd: body.descriptionMd ?? null,
               acceptanceCriteriaMd: body.acceptanceCriteriaMd ?? null,
+              documents: mergeDocuments(body, ['descriptionMd', 'acceptanceCriteriaMd']),
               priority: body.priority,
               assigneeId: body.assigneeId ?? null,
               iterationId: body.iterationId ?? null,
@@ -332,6 +345,7 @@ export class RequirementsService {
     id: string,
     body: z.infer<typeof dto.requirementPatch>,
   ) {
+    projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx, write: true });
       await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
@@ -348,6 +362,7 @@ export class RequirementsService {
       const row = await tx.requirements.update({
         where: { id, version: body.version },
         data: {
+          documents: mergeDocuments(body, ['descriptionMd', 'acceptanceCriteriaMd'], old.documents),
           ...(body.title === undefined ? {} : { title: body.title }),
           ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
           ...(body.acceptanceCriteriaMd === undefined

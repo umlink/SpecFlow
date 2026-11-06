@@ -96,6 +96,7 @@ export function getRequirement(
 function bodyFrom(values: RequirementFormValues) {
   return {
     title: values.title.trim(),
+    ...(values.documents ? { documents: values.documents } : {}),
     descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
     acceptanceCriteriaMd: values.acceptanceCriteriaMd.trim() ? values.acceptanceCriteriaMd : null,
     priority: values.priority,
@@ -122,7 +123,10 @@ export async function updateRequirement(
   tenantId: string,
   projectId: string,
   requirementId: string,
-  values: Pick<RequirementFormValues, 'title' | 'descriptionMd' | 'acceptanceCriteriaMd'>,
+  values: Pick<
+    RequirementFormValues,
+    'documents' | 'title' | 'descriptionMd' | 'acceptanceCriteriaMd'
+  >,
   version: number,
 ): Promise<RequirementDetail> {
   const result = await apiClient.PATCH(
@@ -132,6 +136,7 @@ export async function updateRequirement(
       body: {
         version,
         title: values.title,
+        ...(values.documents ? { documents: values.documents } : {}),
         descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
         acceptanceCriteriaMd: values.acceptanceCriteriaMd.trim()
           ? values.acceptanceCriteriaMd

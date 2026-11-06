@@ -1,3 +1,4 @@
+import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { useProjectAccess } from '@/features/projects';
 import { useRef, useState } from 'react';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
@@ -66,6 +67,7 @@ export function CreateRequirementDialog({
   const priority = useWatch({ control: form.control, name: 'priority' });
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const iterationId = useWatch({ control: form.control, name: 'iterationId' });
+  const documents = useWatch({ control: form.control, name: 'documents' });
   const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
   const acceptanceCriteriaMd = useWatch({ control: form.control, name: 'acceptanceCriteriaMd' });
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', open));
@@ -222,29 +224,47 @@ export function CreateRequirementDialog({
             </div>
             <Field data-invalid={Boolean(errors.descriptionMd)}>
               <FieldLabel>描述（Markdown）</FieldLabel>
-              <MarkdownEditor
-                value={descriptionMd ?? ''}
-                disabled={mutation.isPending || !canWrite}
-                onChange={(next) => form.setValue('descriptionMd', next, { shouldValidate: true })}
-                ariaLabel="需求描述"
-                placeholder="支持 Markdown，可插入表格、图片、公式与图表"
-                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-              />
+              <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                <MarkdownEditor
+                  document={documents?.descriptionMd}
+                  value={descriptionMd ?? ''}
+                  disabled={mutation.isPending || !canWrite}
+                  onChange={(next, document) => {
+                    form.setValue('descriptionMd', next, { shouldValidate: true });
+                    form.setValue(
+                      'documents',
+                      { ...form.getValues('documents'), descriptionMd: document },
+                      { shouldDirty: true },
+                    );
+                  }}
+                  ariaLabel="需求描述"
+                  placeholder="支持 Markdown，可插入表格、图片、公式与图表"
+                  uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                />
+              </WorkItemAttachmentMedia>
               <FieldError errors={[errors.descriptionMd]} />
             </Field>
             <Field data-invalid={Boolean(errors.acceptanceCriteriaMd)}>
               <FieldLabel>验收标准（Markdown，可选）</FieldLabel>
-              <MarkdownEditor
-                value={acceptanceCriteriaMd ?? ''}
-                disabled={mutation.isPending || !canWrite}
-                onChange={(next) =>
-                  form.setValue('acceptanceCriteriaMd', next, { shouldValidate: true })
-                }
-                ariaLabel="需求验收标准"
-                placeholder="描述期望结果、边界条件与可验证的完成条件"
-                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                height={220}
-              />
+              <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                <MarkdownEditor
+                  document={documents?.acceptanceCriteriaMd}
+                  value={acceptanceCriteriaMd ?? ''}
+                  disabled={mutation.isPending || !canWrite}
+                  onChange={(next, document) => {
+                    form.setValue('acceptanceCriteriaMd', next, { shouldValidate: true });
+                    form.setValue(
+                      'documents',
+                      { ...form.getValues('documents'), acceptanceCriteriaMd: document },
+                      { shouldDirty: true },
+                    );
+                  }}
+                  ariaLabel="需求验收标准"
+                  placeholder="描述期望结果、边界条件与可验证的完成条件"
+                  uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                  height={220}
+                />
+              </WorkItemAttachmentMedia>
               <FieldError errors={[errors.acceptanceCriteriaMd]} />
             </Field>
           </FieldGroup>

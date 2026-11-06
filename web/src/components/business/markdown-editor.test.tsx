@@ -1,0 +1,153 @@
+import { richTextExtensions } from './rich-text-extensions';
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import {
+  MarkdownEditor,
+  insertSelectedCodeBlock,
+  insertUploadedReference,
+} from './markdown-editor';
+import { Editor } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+
+function renderEditor(ui: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+}
+
+const id = '01900000-0000-7000-8000-000000000001';
+function choose(container: HTMLElement, files: File[], image = false) {
+  const input = container.querySelector(
+    image ? 'input[aria-label="选择正文图片"]' : 'input[aria-label="选择正文附件"]',
+  );
+  if (!input) throw new Error('Missing upload input');
+  fireEvent.change(input, { target: { files } });
+}
+it('inserts uploaded files as named links instead of images, using the server MIME type', async () => {
+  const upload = vi
+    .fn()
+    .mockResolvedValue({ id, originalName: '需求.pdf', mimeType: 'application/pdf' });
+  const change = vi.fn();
+  const { container } = renderEditor(
+    <MarkdownEditor value="" onChange={change} ariaLabel="正文" uploadFile={upload} />,
+  );
+  await screen.findByRole('button', { name: '上传附件' });
+  choose(container, [new File(['pdf'], '需求.pdf', { type: 'image/png' })]);
+  await waitFor(() => expect(change).toHaveBeenCalled());
+  const value: unknown = change.mock.lastCall?.[0];
+  expect(value).toContain(`[需求.pdf](aiflow-attachment:${id} "需求.pdf")`);
+  expect(value).not.toContain('![');
+});
+it('inserts uploaded images as body images and preserves them through Markdown loading', async () => {
+  const upload = vi.fn().mockResolvedValue({ id, originalName: '截图.png', mimeType: 'image/png' });
+  const change = vi.fn();
+  const view = renderEditor(
+    <MarkdownEditor value="" onChange={change} ariaLabel="正文" uploadFile={upload} />,
+  );
+  await screen.findByRole('button', { name: '上传附件' });
+  choose(view.container, [new File(['image'], '截图.png')], true);
+  await waitFor(() => expect(change).toHaveBeenCalled());
+  expect(change.mock.lastCall?.[0]).toContain(`![截图.png](aiflow-attachment:${id})`);
+});
+it('does not insert a late upload into a replacement document', async () => {
+  let resolveUpload:
+    ((value: { id: string; originalName: string; mimeType: string }) => void) | undefined;
+  const upload = vi.fn(
+    () =>
+      new Promise<{ id: string; originalName: string; mimeType: string }>((resolve) => {
+        resolveUpload = resolve;
+      }),
+  );
+  const change = vi.fn();
+  const view = renderEditor(
+    <MarkdownEditor value="旧正文" onChange={change} ariaLabel="正文" uploadFile={upload} />,
+  );
+  await screen.findByRole('button', { name: '上传附件' });
+  choose(view.container, [new File(['pdf'], '资料.pdf')]);
+  await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+  view.rerender(
+    <MarkdownEditor value="新正文" onChange={change} ariaLabel="正文" uploadFile={upload} />,
+  );
+  resolveUpload?.({ id, originalName: '资料.pdf', mimeType: 'application/pdf' });
+  await waitFor(() => expect(screen.getByRole('button', { name: '上传附件' })).toBeEnabled());
+  expect(
+    change.mock.calls.every(
+      ([value]) => typeof value === 'string' && !value.includes('aiflow-attachment:'),
+    ),
+  ).toBe(true);
+  expect(screen.getByLabelText('正文')).toHaveTextContent('新正文');
+});
+
+it('converts only selected text to a code block, preserving both surrounding fragments', () => {
+  const editor = new Editor({ extensions: [StarterKit], content: '<p>before selected after</p>' });
+  editor.commands.setTextSelection({ from: 8, to: 16 });
+  insertSelectedCodeBlock(editor);
+  expect(editor.getJSON().content).toMatchObject([
+    { type: 'paragraph', content: [{ text: 'before ' }] },
+    { type: 'codeBlock', content: [{ text: 'selected' }] },
+    { type: 'paragraph', content: [{ text: ' after' }] },
+  ]);
+  editor.commands.undo();
+  expect(editor.getText()).toBe('before selected after');
+  editor.destroy();
+});
+it('inserts an empty code block at the caret without converting surrounding text', () => {
+  const editor = new Editor({ extensions: [StarterKit], content: '<p>before after</p>' });
+  editor.commands.setTextSelection(8);
+  insertSelectedCodeBlock(editor);
+  expect(editor.getJSON().content).toMatchObject([
+    { type: 'paragraph', content: [{ text: 'before ' }] },
+    { type: 'codeBlock' },
+    { type: 'paragraph', content: [{ text: 'after' }] },
+  ]);
+  editor.destroy();
+});
+
+it('inserts a file uploaded from a code-block caret as an ordinary file link without corrupting the code block', () => {
+  const editor = new Editor({
+    extensions: [StarterKit.configure({ link: { protocols: ['aiflow-attachment'] } })],
+    content: '<pre><code>existing code</code></pre>',
+  });
+  editor.commands.setTextSelection(5);
+  expect(() =>
+    insertUploadedReference(
+      editor,
+      {
+        id,
+        originalName: '工时.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+      { from: 5, to: 5 },
+      false,
+    ),
+  ).not.toThrow();
+  expect(() => editor.state.doc.check()).not.toThrow();
+  expect(editor.getHTML()).toContain(`href="aiflow-attachment:${id}"`);
+  expect(editor.getText()).toContain('existing code');
+  editor.destroy();
+});
+
+it('loads standalone legacy Markdown images into valid paragraphs before attaching files', () => {
+  const editor = new Editor({
+    extensions: richTextExtensions(),
+    content: `before\n\n![截图](aiflow-attachment:${id})\n\nafter`,
+    contentType: 'markdown',
+  });
+  expect(() => editor.state.doc.check()).not.toThrow();
+  const end = editor.state.doc.content.size - 1;
+  expect(() =>
+    insertUploadedReference(
+      editor,
+      { id, originalName: '说明.md', mimeType: 'text/markdown' },
+      { from: end, to: end },
+      false,
+    ),
+  ).not.toThrow();
+  expect(() => editor.state.doc.check()).not.toThrow();
+  editor.destroy();
+});

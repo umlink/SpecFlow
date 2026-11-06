@@ -11,6 +11,7 @@ datasource db {
 }
 
 model DeveloperClientGuides {
+  documents Json? @map("documents_json")
   id        String   @id @db.Char(36)
   type      String   @unique(map: "uq_developer_guide_type") @db.VarChar(64)
   name      String   @db.VarChar(100)
@@ -384,6 +385,7 @@ model BusinessCodeCounters {
 }
 
 model Requirements {
+  documents Json? @map("documents_json")
   labelLinks                              RequirementLabels[]
   resourceVersion                         Int                          @default(0) @map("resource_version") @db.UnsignedInt
   prdVersion                              Int                          @default(0) @map("prd_version") @db.UnsignedInt
@@ -450,6 +452,7 @@ model RequirementStatusHistory {
 }
 
 model Tasks {
+  documents Json? @map("documents_json")
   parentTaskId String? @map("parent_task_id") @db.Char(36)
   parentTask   Tasks?  @relation("task_children", fields: [tenantId, projectId, parentTaskId], references: [tenantId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
   children     Tasks[] @relation("task_children")
@@ -520,6 +523,7 @@ model TaskStatusHistory {
 }
 
 model Defects {
+  documents Json? @map("documents_json")
   id                         String                  @id @db.Char(36)
   code                       String                  @db.VarChar(32)
   tenantId                   String                  @map("tenant_id") @db.Char(36)

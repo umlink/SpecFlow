@@ -1,8 +1,21 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { FileLink } from './file-link';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 
 export type AttachmentImageLoader = (attachmentId: string) => Promise<string>;
-type AttachmentMedia = { tenantId: string; projectId: string; loader: AttachmentImageLoader };
+type AttachmentMedia = {
+  tenantId: string;
+  projectId: string;
+  loader: AttachmentImageLoader;
+  fileHref?: (id: string, name: string) => string;
+};
 const AttachmentMediaContext = createContext<AttachmentMedia | null>(null);
 
 /**
@@ -15,14 +28,19 @@ export function AttachmentMediaProvider({
   tenantId,
   projectId,
   loader,
+  fileHref,
   children,
 }: {
   tenantId: string;
   projectId: string;
   loader: AttachmentImageLoader;
+  fileHref?: (id: string, name: string) => string;
   children: ReactNode;
 }) {
-  const value = useMemo(() => ({ tenantId, projectId, loader }), [tenantId, projectId, loader]);
+  const value = useMemo(
+    () => ({ tenantId, projectId, loader, fileHref }),
+    [tenantId, projectId, loader, fileHref],
+  );
   return (
     <AttachmentMediaContext.Provider value={value}>{children}</AttachmentMediaContext.Provider>
   );
@@ -62,12 +80,23 @@ export function useAttachmentImageUrl(attachmentId: string | null): {
 }
 
 /** Body images stay placeholders without a provider; external URLs never load. */
-export function InlineImage({ src, alt }: { src?: string; alt?: string }) {
+export function InlineImage({
+  src,
+  alt,
+  width,
+  preview = true,
+}: {
+  src?: string;
+  alt?: string;
+  width?: number;
+  preview?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
   const media = useAttachmentMedia();
   const attachmentId = inlineAttachmentId(src);
   const { url, loading, failed } = useAttachmentImageUrl(attachmentId);
   if (!attachmentId || !media) {
-    return <span className="text-xs text-muted-foreground">（内嵌图片，见附件面板）</span>;
+    return <span className="text-xs text-muted-foreground">（正文图片暂不可用）</span>;
   }
   if (loading) {
     return (
@@ -81,17 +110,49 @@ export function InlineImage({ src, alt }: { src?: string; alt?: string }) {
   if (failed || !url) {
     return (
       <span className="text-xs text-muted-foreground">
-        （内嵌图片无法加载{failed ? '或已无权访问' : ''}，见附件面板）
+        （内嵌图片无法加载{failed ? '或已无权访问' : ''}）
       </span>
     );
   }
-  // The bytes come from the permission-checked content endpoint as a blob URL.
-  return (
+  // Width is the only adjustable dimension; height follows the intrinsic ratio.
+  const image = (
     <img
       src={url}
       alt={alt ?? '内嵌图片'}
-      className="max-h-80 max-w-full rounded-lg border border-border"
+      draggable={false}
+      style={{ width, height: 'auto' }}
+      className="max-w-full rounded-lg border border-border"
     />
+  );
+  if (!preview) return image;
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`预览图片 ${alt ?? '内嵌图片'}`}
+        onClick={() => setOpen(true)}
+        className="inline-flex max-w-full cursor-zoom-in rounded-lg align-middle focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        {image}
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="w-[92vw] sm:max-w-[92vw]">
+          <DialogHeader>
+            <DialogTitle>{alt ?? '图片预览'}</DialogTitle>
+            <DialogDescription className="sr-only">
+              正文图片独立预览，可按 Escape 关闭。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex min-h-0 items-center justify-center overflow-auto">
+            <img
+              src={url}
+              alt={alt ?? '内嵌图片'}
+              className="max-h-[75vh] max-w-full object-contain"
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -125,5 +186,26 @@ export function AttachmentThumb({
     >
       <img src={url} alt={name} className="size-full object-cover" />
     </button>
+  );
+}
+
+/** Body files use a scoped application link so new tabs authenticate independently. */
+export function InlineFileLink({
+  href,
+  name,
+  children,
+}: {
+  href: string;
+  name: string;
+  children: ReactNode;
+}) {
+  const media = useAttachmentMedia();
+  const id = inlineAttachmentId(href);
+  if (!id || !media?.fileHref)
+    return <span className="text-muted-foreground">{children}（文件暂不可用）</span>;
+  return (
+    <FileLink href={media.fileHref(id, name)} name={name}>
+      {children}
+    </FileLink>
   );
 }

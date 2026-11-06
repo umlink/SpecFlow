@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import {
-  FileText,
   Folder,
   Upload,
   FolderPlus,
@@ -27,6 +26,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
+import { FileIcon } from '@/components/business/file-icon';
 import { useSession } from '@/lib/auth/session';
 import { ApiError, isAbortError } from '@/lib/api/client';
 import {
@@ -92,7 +92,7 @@ function ResourceTree({
                 className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted ${selectedId === node.id ? 'bg-muted font-medium' : ''}`}
                 onClick={() => onFile(node)}
               >
-                <FileText className="size-4 shrink-0 text-muted-foreground" />
+                <FileIcon name={node.name} />
                 <span className="truncate">{node.name}</span>
               </button>
             )}

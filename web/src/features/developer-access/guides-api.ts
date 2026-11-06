@@ -1,3 +1,4 @@
+import { documentsSchema } from '@/lib/rich-text';
 import { z } from 'zod';
 import { apiClient, expectApi, readApi, retryReadFailure } from '@/lib/api/client';
 import { queryOptions } from '@tanstack/react-query';
@@ -10,7 +11,10 @@ export const guideSummarySchema = z.object({
   sortOrder: z.number().int(),
   updatedAt: z.iso.datetime(),
 });
-export const guideDetailSchema = guideSummarySchema.extend({ markdown: z.string() });
+export const guideDetailSchema = guideSummarySchema.extend({
+  documents: documentsSchema,
+  markdown: z.string(),
+});
 const guideListSchema = z.object({
   items: z.array(guideSummarySchema),
   total: z.number().int(),
@@ -18,6 +22,7 @@ const guideListSchema = z.object({
   limit: z.number().int(),
 });
 export const guideFormSchema = z.object({
+  documents: documentsSchema,
   type: z
     .string()
     .trim()

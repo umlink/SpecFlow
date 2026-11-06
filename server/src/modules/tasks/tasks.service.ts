@@ -1,3 +1,9 @@
+import {
+  projectDocuments,
+  mergeDocuments,
+  readDocuments,
+  resourceMarkdown,
+} from '../../common/rich-text/rich-text.js';
 import { taskListCount } from './task-list-count.js';
 import { replaceLabels } from '../labels/label-links.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
@@ -43,6 +49,7 @@ const summarySelect = {
   updatedAt: true,
 } satisfies Prisma.TasksSelect;
 const detailSelect = {
+  documents: true,
   ...summarySelect,
   descriptionMd: true,
   blockedReason: true,
@@ -72,7 +79,12 @@ function summary(row: Summary) {
   });
 }
 function detail(row: Detail) {
-  return { ...summary(row), descriptionMd: row.descriptionMd, blockedReason: row.blockedReason };
+  return {
+    ...summary(row),
+    documents: readDocuments(row.documents),
+    descriptionMd: row.descriptionMd,
+    blockedReason: row.blockedReason,
+  };
 }
 @Injectable()
 export class TasksService {
@@ -250,6 +262,7 @@ export class TasksService {
     body: dto.TaskCreate,
     key: string,
   ) {
+    projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
       await this.access.project(actor, tenantId, projectId, {
         tx,
@@ -322,6 +335,7 @@ export class TasksService {
     input: dto.TaskCreate,
   ): Promise<dto.TaskResponse> {
     const body = dto.taskCreate.parse(input);
+    projectDocuments(body);
     if (body.parentTaskId) {
       const parent = await tx.tasks.findFirst({
         where: { id: body.parentTaskId, tenantId, projectId },
@@ -383,6 +397,7 @@ export class TasksService {
         projectId,
         title: body.title,
         descriptionMd: body.descriptionMd ?? null,
+        documents: mergeDocuments(body, ['descriptionMd']),
         priority: body.priority,
         assigneeId: body.assigneeId ?? null,
         requirementId: body.requirementId ?? null,
@@ -433,7 +448,10 @@ export class TasksService {
         tx,
         actor,
         { tenantId, projectId, documentType: 'task', documentId: row.id },
-        { mountIds: body.attachments.mountIds, markdown: row.descriptionMd ?? '' },
+        {
+          mountIds: body.attachments.mountIds,
+          markdown: resourceMarkdown(readDocuments(row.documents).descriptionMd, row.descriptionMd),
+        },
       );
     if (body.assigneeId)
       await this.notifications.emit(tx, {
@@ -467,6 +485,7 @@ export class TasksService {
     id: string,
     body: z.infer<typeof dto.taskPatch>,
   ) {
+    projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
       const relations = body.requirementId !== undefined || body.iterationId !== undefined;
       await this.access.project(actor, tenantId, projectId, {
@@ -530,6 +549,7 @@ export class TasksService {
       const row = await tx.tasks.update({
         where: { id, version: body.version },
         data: {
+          documents: mergeDocuments(body, ['descriptionMd'], old.documents),
           ...(body.title === undefined ? {} : { title: body.title }),
           ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
           ...(body.priority === undefined ? {} : { priority: body.priority }),
@@ -595,7 +615,13 @@ export class TasksService {
           tx,
           actor,
           { tenantId, projectId, documentType: 'task', documentId: id },
-          { mountIds, markdown: row.descriptionMd ?? '' },
+          {
+            mountIds,
+            markdown: resourceMarkdown(
+              readDocuments(row.documents).descriptionMd,
+              row.descriptionMd,
+            ),
+          },
         );
       }
       if (body.assigneeId !== undefined && old.assigneeId !== body.assigneeId)

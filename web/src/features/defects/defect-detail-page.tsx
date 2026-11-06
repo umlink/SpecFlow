@@ -1,3 +1,5 @@
+import type { RichDocument } from '@/lib/rich-text';
+import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
@@ -60,12 +62,20 @@ function DetailSkeleton() {
   );
 }
 
-function MarkdownSection({ title, source }: { title: string; source: string | null }) {
+function MarkdownSection({
+  title,
+  source,
+  document,
+}: {
+  title: string;
+  source: string | null;
+  document?: RichDocument;
+}) {
   return (
     <section>
       <h2 className="text-sm font-medium">{title}</h2>
       <div className="mt-2 text-muted-foreground">
-        {source?.trim() ? <MarkdownPreview source={source} /> : <p>未填写</p>}
+        {source?.trim() ? <MarkdownPreview document={document} source={source} /> : <p>未填写</p>}
       </div>
     </section>
   );
@@ -135,257 +145,282 @@ export function DefectDetailPage() {
         ? ['design_change_required' as const]
         : (['not_a_bug', 'duplicate', 'cannot_reproduce', 'wont_fix'] as const);
   return (
-    <div className="flex min-w-0 w-full flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            to={paths.defects(tenantId, projectId)}
-            className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-            aria-label="返回缺陷列表"
-          >
-            <ArrowLeft />
-          </Link>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm text-muted-foreground">{defect.code}</span>
-              <StatusBadge status={defect.status} label={statusLabels[defect.status]} />
-              <Badge variant="secondary">{defect.severity}</Badge>
-              <Badge variant="secondary">{defect.priority}</Badge>
+    <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+      <div className="flex min-w-0 w-full flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              to={paths.defects(tenantId, projectId)}
+              className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+              aria-label="返回缺陷列表"
+            >
+              <ArrowLeft />
+            </Link>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-sm text-muted-foreground">{defect.code}</span>
+                <StatusBadge status={defect.status} label={statusLabels[defect.status]} />
+                <Badge variant="secondary">{defect.severity}</Badge>
+                <Badge variant="secondary">{defect.priority}</Badge>
+              </div>
+              <h1 className="mt-2 text-[18px] leading-8 font-semibold tracking-tight">
+                {defect.title}
+              </h1>
             </div>
-            <h1 className="mt-2 text-[18px] leading-8 font-semibold tracking-tight">
-              {defect.title}
-            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <CopyForAiButton
+              reference={{
+                tenantId,
+                projectId,
+                type: 'defect',
+                id: defect.id,
+              }}
+            />
+            <Button type="button" variant="secondary" onClick={() => void detail.refetch()}>
+              刷新
+            </Button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <CopyForAiButton
-            reference={{
-              tenantId,
-              projectId,
-              type: 'defect',
-              id: defect.id,
-            }}
-          />
-          <Button type="button" variant="secondary" onClick={() => void detail.refetch()}>
-            刷新
-          </Button>
-        </div>
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-5">
-          <Card variant="section">
-            <CardHeader>
-              <CardTitle>问题内容</CardTitle>
-              <CardDescription>
-                报告人 {defect.reporter.displayName} · 负责人{' '}
-                {defect.assignee?.displayName ?? '未分配'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <MarkdownSection title="描述" source={defect.descriptionMd} />
-              <div className="grid gap-4 md:grid-cols-2">
-                <MarkdownSection title="期望结果" source={defect.expectedMd} />
-                <MarkdownSection title="实际结果" source={defect.actualMd} />
-              </div>
-              <MarkdownSection title="复现步骤" source={defect.reproStepsMd} />
-              <MarkdownSection title="环境信息" source={defect.environmentMd} />
-            </CardContent>
-          </Card>
-          <Card variant="section">
-            <CardHeader>
-              <CardTitle>来源与关联</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3 text-sm md:grid-cols-2">
-              <div>
-                <span className="text-muted-foreground">需求</span>
-                <p>
-                  {defect.requirement?.code ?? defect.requirementSnapshot?.code ?? '未关联'}
-                  {defect.requirement?.title ? ` · ${defect.requirement.title}` : ''}
-                </p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">发现迭代</span>
-                <p>{defect.iteration?.code ?? defect.iterationSnapshot?.code ?? '未排期'}</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">测试用例</span>
-                <p>{defect.source?.caseCode ?? '无测试来源'}</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">关联任务</span>
-                <p>{defect.relatedTaskId ?? '未关联'}</p>
-              </div>
-              {defect.sourceObservedMd && (
-                <div className="md:col-span-2">
-                  <span className="text-muted-foreground">测试观察</span>
-                  <div className="mt-1">
-                    <MarkdownPreview source={defect.sourceObservedMd} />
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-          {defect.latestFix && (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex min-w-0 flex-col gap-5">
             <Card variant="section">
               <CardHeader>
-                <CardTitle>最新修复证据</CardTitle>
+                <CardTitle>问题内容</CardTitle>
+                <CardDescription>
+                  报告人 {defect.reporter.displayName} · 负责人{' '}
+                  {defect.assignee?.displayName ?? '未分配'}
+                </CardDescription>
               </CardHeader>
-              <CardContent className="flex flex-col gap-2 text-sm">
-                <div>提交：{defect.latestFix.commitSha ?? '未提供'}</div>
-                <div>分支：{defect.latestFix.branch ?? '未提供'}</div>
-                {defect.latestFix.pullRequestUrl && (
-                  <a
-                    href={defect.latestFix.pullRequestUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-primary hover:underline"
-                  >
-                    打开 PR <ExternalLink className="size-3" />
-                  </a>
-                )}
-                {defect.latestFix.ciRunUrl && (
-                  <a
-                    href={defect.latestFix.ciRunUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-primary hover:underline"
-                  >
-                    打开 CI 运行 <ExternalLink className="size-3" />
-                  </a>
-                )}
-                {defect.latestFix.summaryMd?.trim() ? (
-                  <MarkdownPreview source={defect.latestFix.summaryMd} />
-                ) : (
-                  <p className="text-muted-foreground">暂无说明</p>
+              <CardContent className="flex flex-col gap-4">
+                <MarkdownSection
+                  title="描述"
+                  document={defect.documents?.descriptionMd}
+                  source={defect.descriptionMd}
+                />
+                <div className="grid gap-4 md:grid-cols-2">
+                  <MarkdownSection
+                    title="期望结果"
+                    document={defect.documents?.expectedMd}
+                    source={defect.expectedMd}
+                  />
+                  <MarkdownSection
+                    title="实际结果"
+                    document={defect.documents?.actualMd}
+                    source={defect.actualMd}
+                  />
+                </div>
+                <MarkdownSection
+                  title="复现步骤"
+                  document={defect.documents?.reproStepsMd}
+                  source={defect.reproStepsMd}
+                />
+                <MarkdownSection
+                  title="环境信息"
+                  document={defect.documents?.environmentMd}
+                  source={defect.environmentMd}
+                />
+              </CardContent>
+            </Card>
+            <Card variant="section">
+              <CardHeader>
+                <CardTitle>来源与关联</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3 text-sm md:grid-cols-2">
+                <div>
+                  <span className="text-muted-foreground">需求</span>
+                  <p>
+                    {defect.requirement?.code ?? defect.requirementSnapshot?.code ?? '未关联'}
+                    {defect.requirement?.title ? ` · ${defect.requirement.title}` : ''}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">发现迭代</span>
+                  <p>{defect.iteration?.code ?? defect.iterationSnapshot?.code ?? '未排期'}</p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">测试用例</span>
+                  <p>{defect.source?.caseCode ?? '无测试来源'}</p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">关联任务</span>
+                  <p>{defect.relatedTaskId ?? '未关联'}</p>
+                </div>
+                {defect.sourceObservedMd && (
+                  <div className="md:col-span-2">
+                    <span className="text-muted-foreground">测试观察</span>
+                    <div className="mt-1">
+                      <MarkdownPreview source={defect.sourceObservedMd} />
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </Card>
-          )}
-          <Card variant="section">
-            <CardHeader>
-              <CardTitle>状态历史</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {history.data?.items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-col gap-1 border-l-2 border-border pl-3 text-sm"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={item.toStatus} label={statusLabels[item.toStatus]} />
-                    <span className="text-muted-foreground">
-                      {item.actor.displayName} · {new Date(item.createdAt).toLocaleString('zh-CN')}
-                    </span>
-                  </div>
-                  {item.resolution && (
-                    <div className="text-muted-foreground">
-                      结论：{resolutionLabels[item.resolution]}
-                    </div>
+            {defect.latestFix && (
+              <Card variant="section">
+                <CardHeader>
+                  <CardTitle>最新修复证据</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-2 text-sm">
+                  <div>提交：{defect.latestFix.commitSha ?? '未提供'}</div>
+                  <div>分支：{defect.latestFix.branch ?? '未提供'}</div>
+                  {defect.latestFix.pullRequestUrl && (
+                    <a
+                      href={defect.latestFix.pullRequestUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                    >
+                      打开 PR <ExternalLink className="size-3" />
+                    </a>
                   )}
-                  {item.reasonMd && <MarkdownPreview source={item.reasonMd} />}
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <DocumentCommentsCard
-            tenantId={tenantId}
-            projectId={projectId}
-            documentType="defect"
-            documentId={defect.id}
-          />
-        </div>
-        <div className="flex flex-col gap-5">
-          <Card variant="section">
-            <CardHeader>
-              <CardTitle>更新状态</CardTitle>
-              <CardDescription>
-                开发修复完成后标记为已修复；测试人员复测通过后手动关闭。
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field>
-                <FieldLabel htmlFor="defect-next-status">下一状态</FieldLabel>
-                <Select
-                  value={to}
-                  onValueChange={(value) => {
-                    setTo(value as DefectStatus);
-                    setResolution('');
-                  }}
-                >
-                  <SelectTrigger id="defect-next-status">
-                    <SelectValue placeholder="选择状态" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {nextStatuses.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {statusLabels[value]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              {to && (
-                <Field>
-                  <FieldLabel htmlFor="defect-resolution">处理结论</FieldLabel>
-                  <Select
-                    value={resolution}
-                    onValueChange={(value) => setResolution(value as DefectResolution)}
+                  {defect.latestFix.ciRunUrl && (
+                    <a
+                      href={defect.latestFix.ciRunUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-primary hover:underline"
+                    >
+                      打开 CI 运行 <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                  {defect.latestFix.summaryMd?.trim() ? (
+                    <MarkdownPreview source={defect.latestFix.summaryMd} />
+                  ) : (
+                    <p className="text-muted-foreground">暂无说明</p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+            <Card variant="section">
+              <CardHeader>
+                <CardTitle>状态历史</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {history.data?.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-col gap-1 border-l-2 border-border pl-3 text-sm"
                   >
-                    <SelectTrigger id="defect-resolution">
-                      <SelectValue placeholder="选择结论" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={item.toStatus} label={statusLabels[item.toStatus]} />
+                      <span className="text-muted-foreground">
+                        {item.actor.displayName} ·{' '}
+                        {new Date(item.createdAt).toLocaleString('zh-CN')}
+                      </span>
+                    </div>
+                    {item.resolution && (
+                      <div className="text-muted-foreground">
+                        结论：{resolutionLabels[item.resolution]}
+                      </div>
+                    )}
+                    {item.reasonMd && <MarkdownPreview source={item.reasonMd} />}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+            <DocumentCommentsCard
+              tenantId={tenantId}
+              projectId={projectId}
+              documentType="defect"
+              documentId={defect.id}
+            />
+          </div>
+          <div className="flex flex-col gap-5">
+            <Card variant="section">
+              <CardHeader>
+                <CardTitle>更新状态</CardTitle>
+                <CardDescription>
+                  开发修复完成后标记为已修复；测试人员复测通过后手动关闭。
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Field>
+                  <FieldLabel htmlFor="defect-next-status">下一状态</FieldLabel>
+                  <Select
+                    value={to}
+                    onValueChange={(value) => {
+                      setTo(value as DefectStatus);
+                      setResolution('');
+                    }}
+                  >
+                    <SelectTrigger id="defect-next-status">
+                      <SelectValue placeholder="选择状态" />
                     </SelectTrigger>
                     <SelectContent>
-                      {resolutionOptions.map((value) => (
+                      {nextStatuses.map((value) => (
                         <SelectItem key={value} value={value}>
-                          {resolutionLabels[value]}
+                          {statusLabels[value]}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </Field>
-              )}
-              {to && (
-                <Field>
-                  <FieldLabel htmlFor="defect-reason">说明</FieldLabel>
-                  <Textarea
-                    id="defect-reason"
-                    value={reasonMd}
-                    onChange={(event) => setReasonMd(event.target.value)}
-                    rows={4}
-                    placeholder="补充处理原因或回归说明"
-                  />
-                </Field>
-              )}
-              {mutation.error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {mutation.error instanceof ApiError ? mutation.error.message : '状态更新未完成。'}
-                </p>
-              )}
-              <Button
-                type="button"
-                disabled={!to || mutation.isPending}
-                onClick={() => void mutation.mutateAsync()}
-              >
-                <Save data-icon="inline-start" />
-                {mutation.isPending ? '保存中…' : '保存状态'}
-              </Button>
-            </CardContent>
-          </Card>
-          <Card variant="section">
-            <CardHeader>
-              <CardTitle>处理结论</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              {defect.resolution ? resolutionLabels[defect.resolution] : '尚未填写'}
-              {defect.resolutionReasonMd && (
-                <div className="mt-2">
-                  <MarkdownPreview source={defect.resolutionReasonMd} />
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                {to && (
+                  <Field>
+                    <FieldLabel htmlFor="defect-resolution">处理结论</FieldLabel>
+                    <Select
+                      value={resolution}
+                      onValueChange={(value) => setResolution(value as DefectResolution)}
+                    >
+                      <SelectTrigger id="defect-resolution">
+                        <SelectValue placeholder="选择结论" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {resolutionOptions.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {resolutionLabels[value]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+                {to && (
+                  <Field>
+                    <FieldLabel htmlFor="defect-reason">说明</FieldLabel>
+                    <Textarea
+                      id="defect-reason"
+                      value={reasonMd}
+                      onChange={(event) => setReasonMd(event.target.value)}
+                      rows={4}
+                      placeholder="补充处理原因或回归说明"
+                    />
+                  </Field>
+                )}
+                {mutation.error && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {mutation.error instanceof ApiError
+                      ? mutation.error.message
+                      : '状态更新未完成。'}
+                  </p>
+                )}
+                <Button
+                  type="button"
+                  disabled={!to || mutation.isPending}
+                  onClick={() => void mutation.mutateAsync()}
+                >
+                  <Save data-icon="inline-start" />
+                  {mutation.isPending ? '保存中…' : '保存状态'}
+                </Button>
+              </CardContent>
+            </Card>
+            <Card variant="section">
+              <CardHeader>
+                <CardTitle>处理结论</CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm text-muted-foreground">
+                {defect.resolution ? resolutionLabels[defect.resolution] : '尚未填写'}
+                {defect.resolutionReasonMd && (
+                  <div className="mt-2">
+                    <MarkdownPreview source={defect.resolutionReasonMd} />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
-    </div>
+    </WorkItemAttachmentMedia>
   );
 }

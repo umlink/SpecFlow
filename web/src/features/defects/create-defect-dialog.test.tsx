@@ -1,3 +1,4 @@
+import type { RichDocument } from '@/lib/rich-text';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -34,7 +35,7 @@ vi.mock('@/components/business/markdown-editor', () => ({
     disabled,
   }: {
     value: string;
-    onChange: (value: string) => void;
+    onChange: (value: string, document: RichDocument) => void;
     ariaLabel: string;
     disabled: boolean;
   }) => (
@@ -42,7 +43,15 @@ vi.mock('@/components/business/markdown-editor', () => ({
       aria-label={ariaLabel}
       value={value}
       disabled={disabled}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) =>
+        onChange(e.target.value, {
+          version: 1,
+          content: {
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: e.target.value }] }],
+          },
+        })
+      }
     />
   ),
 }));

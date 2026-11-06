@@ -19,6 +19,7 @@ export function requirementTableColumns(
   iterationNames: ReadonlyMap<string, string>,
   onOpen: (requirement: RequirementSummary) => void,
   editors?: {
+    status: (row: RequirementSummary) => ReactNode;
     priority: (row: RequirementSummary) => ReactNode;
     assignee: (row: RequirementSummary) => ReactNode;
   },
@@ -43,48 +44,46 @@ export function requirementTableColumns(
     {
       id: 'title',
       accessorKey: 'title',
-      header: '标题',
+      header: '需求',
       size: 360,
-      minSize: 240,
+      minSize: 260,
       enableHiding: false,
       cell: ({ row }) => (
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={() => onOpen(row.original)}
-                  aria-label={`打开需求 ${row.original.title}`}
-                  className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-sm text-left font-medium outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                />
-              }
-            >
-              <span className="truncate">{row.original.title}</span>
-              <ArrowUpRight
-                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-                aria-hidden="true"
-              />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-sm break-words">{row.original.title}</TooltipContent>
-          </Tooltip>
-          <LabelBadges labels={(row.original.labels ?? []).slice(0, 1)} />
-        </div>
+        <button
+          type="button"
+          onClick={() => onOpen(row.original)}
+          aria-label={`打开需求 ${row.original.title}`}
+          title={row.original.title}
+          className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-medium">{row.original.title}</span>
+            <span className="flex min-w-0 max-w-[45%] items-center gap-2 overflow-hidden text-[11px] text-muted-foreground [&>div]:flex-nowrap">
+              <LabelBadges labels={(row.original.labels ?? []).slice(0, 2)} />
+            </span>
+          </span>
+          <ArrowUpRight
+            className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+            aria-hidden="true"
+          />
+        </button>
       ),
     },
     {
       id: 'status',
       accessorKey: 'status',
       header: '状态',
-      size: 116,
-      minSize: 104,
-      cell: ({ row }) => (
-        <StatusBadge
-          status={row.original.status}
-          label={requirementStatusLabels[row.original.status]}
-          className={editors ? 'h-7 rounded-lg bg-secondary! px-2.5' : undefined}
-        />
-      ),
+      size: 128,
+      minSize: 112,
+      cell: ({ row }) =>
+        editors ? (
+          editors.status(row.original)
+        ) : (
+          <StatusBadge
+            status={row.original.status}
+            label={requirementStatusLabels[row.original.status]}
+          />
+        ),
     },
     {
       id: 'priority',

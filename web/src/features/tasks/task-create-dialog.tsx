@@ -1,3 +1,4 @@
+import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useEffect, useRef, useState } from 'react';
@@ -87,6 +88,7 @@ export function CreateTaskDialog({
   });
   const { errors, isSubmitting } = form.formState;
   const priority = useWatch({ control: form.control, name: 'priority' });
+  const documents = useWatch({ control: form.control, name: 'documents' });
   const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const requirementId = useWatch({ control: form.control, name: 'requirementId' });
@@ -340,14 +342,24 @@ export function CreateTaskDialog({
             </div>
           </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col">
-            <MarkdownEditor
-              value={descriptionMd ?? ''}
-              onChange={(next) => form.setValue('descriptionMd', next, { shouldValidate: true })}
-              ariaLabel="任务描述"
-              placeholder="描述任务内容与验收标准"
-              fill
-              uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-            />
+            <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+              <MarkdownEditor
+                document={documents?.descriptionMd}
+                value={descriptionMd ?? ''}
+                onChange={(next, document) => {
+                  form.setValue('descriptionMd', next, { shouldValidate: true });
+                  form.setValue(
+                    'documents',
+                    { ...form.getValues('documents'), descriptionMd: document },
+                    { shouldDirty: true },
+                  );
+                }}
+                ariaLabel="任务描述"
+                placeholder="描述任务内容与验收标准"
+                fill
+                uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+              />
+            </WorkItemAttachmentMedia>
             {(errors.descriptionMd ||
               errors.root?.message ||
               linkedRequirement?.status === 'done' ||

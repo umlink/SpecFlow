@@ -1,3 +1,4 @@
+import type { RichDocument } from '@/lib/rich-text';
 import { createElement } from 'react';
 import { isValidElement, lazy, Suspense, type ReactNode } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
@@ -8,9 +9,16 @@ import rehypeKatex from 'rehype-katex';
 import type { PluggableList } from 'unified';
 import type { Components } from 'react-markdown';
 import 'katex/dist/katex.min.css';
-import { InlineImage, inlineAttachmentId, useAttachmentImageUrl } from './attachment-image';
+import {
+  InlineFileLink,
+  InlineImage,
+  inlineAttachmentId,
+  useAttachmentImageUrl,
+} from './attachment-image';
 import { MarkdownCodeBlock } from './markdown-code-block';
+import { imageWidthFromTitle } from './markdown-image-size';
 
+const RichDocumentPreview = lazy(() => import('./rich-document-preview'));
 const MermaidBlock = lazy(() => import('./mermaid-block'));
 
 /**
@@ -24,6 +32,7 @@ export const sanitizeSchema = {
   protocols: {
     ...defaultSchema.protocols,
     src: [...(defaultSchema.protocols?.src ?? ['http', 'https']), 'aiflow-attachment'],
+    href: [...(defaultSchema.protocols?.href ?? ['http', 'https', 'mailto']), 'aiflow-attachment'],
   },
   tagNames: [...(defaultSchema.tagNames ?? []), 'math', 'annotation'],
   attributes: {
@@ -57,7 +66,7 @@ function InlineVideo({ attachmentId, alt }: { attachmentId: string; alt?: string
   if (failed || !url) {
     return (
       <span className="text-xs text-muted-foreground">
-        （内嵌视频无法加载{failed ? '或已无权访问' : ''}，见附件面板）
+        （内嵌视频无法加载{failed ? '或已无权访问' : ''}）
       </span>
     );
   }
@@ -74,12 +83,12 @@ function InlineVideo({ attachmentId, alt }: { attachmentId: string; alt?: string
   );
 }
 
-export function InlineMedia({ src, alt }: { src?: string; alt?: string }) {
+export function InlineMedia({ src, alt, title }: { src?: string; alt?: string; title?: string }) {
   const attachmentId = inlineAttachmentId(src);
   if (attachmentId && VIDEO_PATTERN.test((alt ?? '').trim())) {
     return <InlineVideo attachmentId={attachmentId} alt={alt} />;
   }
-  return <InlineImage src={src} alt={alt} />;
+  return <InlineImage src={src} alt={alt} width={imageWidthFromTitle(title)} />;
 }
 
 function fencedText(children: ReactNode): string {
@@ -93,10 +102,21 @@ function fencedText(children: ReactNode): string {
 }
 
 export const markdownComponents: Components = {
-  img: ({ src, alt }) => (
+  a: ({ href, children, title }) =>
+    inlineAttachmentId(href) ? (
+      <InlineFileLink href={href ?? ''} name={fencedText(children)}>
+        {children}
+      </InlineFileLink>
+    ) : (
+      <a href={href} title={title}>
+        {children}
+      </a>
+    ),
+  img: ({ src, alt, title }) => (
     <InlineMedia
       src={typeof src === 'string' ? src : undefined}
       alt={typeof alt === 'string' ? alt : undefined}
+      title={typeof title === 'string' ? title : undefined}
     />
   ),
   code: ({ children, className }) => {
@@ -138,11 +158,19 @@ export const markdownComponents: Components = {
 /** Read-side renderer used by detail pages; the editor preview shares this. */
 export function MarkdownPreview({
   source,
+  document,
   headingPrefix,
 }: {
   source: string;
+  document?: RichDocument | null;
   headingPrefix?: string;
 }) {
+  if (document)
+    return (
+      <Suspense fallback={<span role="status">正在加载正文…</span>}>
+        <RichDocumentPreview document={document} />
+      </Suspense>
+    );
   const components: Components = headingPrefix
     ? {
         ...markdownComponents,

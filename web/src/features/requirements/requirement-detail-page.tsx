@@ -1,3 +1,4 @@
+import type { RichDocuments } from '@/lib/rich-text';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
@@ -7,7 +8,6 @@ import { useLocation, useSearchParams, useNavigate } from 'react-router';
 import { detailReturnPath, requirementTasksPath } from '@/lib/detail-navigation';
 import { AiAvailabilityNotice } from '@/features/ai/availability-notice';
 import { RequirementTasksCard } from './requirement-tasks-card';
-import { RequirementAssigneeField } from './requirement-assignee-field';
 import { requirementTaskSummaryQuery } from './queries';
 import {
   DropdownMenu,
@@ -21,11 +21,22 @@ import { RequirementWorkspace } from './requirement-workspace';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, Eye, Pencil, Save, TestTube2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  CirclePlay,
+  Eye,
+  Pencil,
+  Save,
+  TestTube2,
+  Workflow,
+} from 'lucide-react';
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { BreakdownButton } from './breakdown-button';
@@ -38,23 +49,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { uploadAttachment } from '@/features/work-items/api';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
-import { priorityLabels, projectQuery, requirementStatusLabels } from '@/features/projects';
-import { projectIterationsQuery } from '@/features/iterations';
+import {
+  projectQuery,
+  ProjectMemberSearchSelect,
+  requirementStatusLabels,
+} from '@/features/projects';
+import { IterationSearchSelect, projectIterationsQuery } from '@/features/iterations';
 import {
   attachRequirementFiles,
   cancelRequirement,
@@ -74,7 +81,7 @@ import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
 import type { RequirementDetail, RequirementStatus } from './schemas';
-import { requirementFormSchema } from './schemas';
+import { prioritySchema, requirementFormSchema } from './schemas';
 
 function DetailSkeleton() {
   return (
@@ -163,7 +170,13 @@ function RequirementDetailPageBody() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{
+    title: string;
+    descriptionMd: string;
+    acceptanceCriteriaMd: string;
+    version: number;
+    documents?: RichDocuments;
+  }>({
     title: '',
     descriptionMd: '',
     acceptanceCriteriaMd: '',
@@ -173,12 +186,12 @@ function RequirementDetailPageBody() {
   const [saving, setSaving] = useState(false);
   const [acting, setActing] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const dirty =
     editing &&
     (form.title !== original.title ||
       form.descriptionMd !== original.descriptionMd ||
-      form.acceptanceCriteriaMd !== original.acceptanceCriteriaMd);
+      form.acceptanceCriteriaMd !== original.acceptanceCriteriaMd ||
+      JSON.stringify(form.documents) !== JSON.stringify(original.documents));
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
@@ -197,16 +210,13 @@ function RequirementDetailPageBody() {
     if (actionLock.current) return null;
     actionLock.current = true;
     setActing(true);
-    setSavedMessage('正在保存…');
     setError(null);
     try {
       const updated = await action();
       await invalidateRequirementScope(queryClient, tenantId, projectId, requirementId);
-      setSavedMessage('已保存。');
       setConflict(false);
       return updated;
     } catch (cause) {
-      setSavedMessage(null);
       setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
       setError(`${fallback} ${message(cause, fallback)}`);
       return null;
@@ -268,13 +278,32 @@ function RequirementDetailPageBody() {
   const requirement = query.data;
   const archived = project.data?.status === 'archived';
   const actions = statusActions(requirement.status);
-  const openIterations = (iterations.data?.items ?? []).filter(
-    (item) => item.status === 'planned' || item.status === 'active',
-  );
+  const currentIterationName = (iterations.data?.items ?? []).find(
+    (item) => item.id === requirement.iterationId,
+  )?.name;
+  const attributeDisabled = archived || editing || acting || saving;
+  const taskCounts = summary.data?.counts;
+  const totalTasks = taskCounts
+    ? taskCounts.todo + taskCounts.in_progress + taskCounts.blocked + taskCounts.done
+    : 0;
+  const canConfirm = requirement.status === 'draft';
+  const canStart =
+    requirement.status === 'confirmed' &&
+    Boolean(taskCounts) &&
+    totalTasks > 0 &&
+    Boolean(requirement.iterationId);
+  const needsPlanning =
+    requirement.status === 'confirmed' &&
+    Boolean(taskCounts) &&
+    totalTasks > 0 &&
+    !requirement.iterationId;
+  const needsManualTask =
+    requirement.status === 'confirmed' && Boolean(taskCounts) && totalTasks === 0 && !canBreakdown;
+  const canComplete = actions.canComplete && !archived;
   async function submitEdit(): Promise<void> {
     if (saving) return;
     const parsed = requirementFormSchema
-      .pick({ title: true, descriptionMd: true, acceptanceCriteriaMd: true })
+      .pick({ title: true, descriptionMd: true, acceptanceCriteriaMd: true, documents: true })
       .safeParse(form);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? '请检查需求内容。');
@@ -342,17 +371,6 @@ function RequirementDetailPageBody() {
         <span className="font-mono">{requirement.code}</span>
       </nav>
       <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary" className="font-mono">
-            {requirement.code}
-          </Badge>
-          <StatusBadge
-            status={requirement.status}
-            label={requirementStatusLabels[requirement.status]}
-          />
-          <PriorityBadge priority={requirement.priority} />
-          {requirement.hasCloseSnapshot && <Badge variant="secondary">曾入关闭快照</Badge>}
-        </div>
         {editing ? (
           <Input
             value={form.title}
@@ -369,83 +387,82 @@ function RequirementDetailPageBody() {
             {requirement.title}
           </h1>
         )}
-        {archived && (
-          <Alert>
-            <AlertTitle>项目已归档</AlertTitle>
-            <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
-          </Alert>
-        )}
-        {!editing && !archived && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const initial = {
-                  title: requirement.title,
-                  descriptionMd: requirement.descriptionMd ?? '',
-                  acceptanceCriteriaMd: requirement.acceptanceCriteriaMd ?? '',
-                  version: requirement.version,
-                };
-                setOriginal(initial);
-                setForm(initial);
-                setEditing(true);
-              }}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <ProjectMemberSearchSelect
+            tenantId={tenantId}
+            projectId={projectId}
+            mode="assign"
+            ariaLabel="负责人"
+            value={requirement.assignee?.id ?? ''}
+            selectedLabel={requirement.assignee?.displayName}
+            disabled={attributeDisabled}
+            onChange={(value) => {
+              if (value === (requirement.assignee?.id ?? null)) return;
+              void run(
+                () =>
+                  updateRequirementFields(
+                    tenantId,
+                    projectId,
+                    requirementId,
+                    { assigneeId: value },
+                    requirement.version,
+                  ),
+                '负责人未保存，请重试。',
+              );
+            }}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <FilterTrigger type="button" aria-label="优先级" disabled={attributeDisabled} />
+              }
             >
-              <Pencil data-icon="inline-start" />
-              编辑需求
-            </Button>
-            {requirement.status !== 'cancelled' && (
-              <BreakdownButton
-                tenantId={tenantId}
-                projectId={projectId}
-                requirementId={requirement.id}
-                primary={
-                  requirement.status === 'confirmed' &&
-                  summary.data !== undefined &&
-                  summary.data.counts.todo +
-                    summary.data.counts.in_progress +
-                    summary.data.counts.blocked +
-                    summary.data.counts.done ===
-                    0 &&
-                  canBreakdown
-                }
+              <PriorityBadge priority={requirement.priority} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-32">
+              {prioritySchema.options.map((value) => (
+                <DropdownMenuItem
+                  key={value}
+                  disabled={attributeDisabled || value === requirement.priority}
+                  onClick={() => {
+                    if (value === requirement.priority) return;
+                    void run(
+                      () =>
+                        updateRequirementFields(
+                          tenantId,
+                          projectId,
+                          requirementId,
+                          { priority: value },
+                          requirement.version,
+                        ),
+                      `拟将优先级设为 ${value}，尚未保存。`,
+                    );
+                  }}
+                >
+                  <PriorityBadge priority={value} />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <FilterTrigger
+                  type="button"
+                  aria-label="状态（推进或回退）"
+                  disabled={attributeDisabled || actions.transitions.length === 0}
+                />
+              }
+            >
+              <StatusBadge
+                status={requirement.status}
+                label={requirementStatusLabels[requirement.status]}
               />
-            )}
-            {requirement.status === 'draft' && (
-              <Button
-                size="sm"
-                disabled={acting}
-                onClick={() =>
-                  void run(
-                    () =>
-                      transitionRequirement(
-                        tenantId,
-                        projectId,
-                        requirementId,
-                        'confirmed',
-                        requirement.version,
-                        { idempotencyKey: crypto.randomUUID() },
-                      ),
-                    '确认需求未完成。',
-                  )
-                }
-              >
-                确认需求
-              </Button>
-            )}
-            {requirement.status === 'confirmed' &&
-              summary.data &&
-              summary.data.counts.todo +
-                summary.data.counts.in_progress +
-                summary.data.counts.blocked +
-                summary.data.counts.done >
-                0 &&
-              (requirement.iterationId ? (
-                <Button
-                  size="sm"
-                  disabled={acting}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-32">
+              {actions.transitions.map((value) => (
+                <DropdownMenuItem
+                  key={value}
                   onClick={() =>
                     void run(
                       () =>
@@ -453,17 +470,146 @@ function RequirementDetailPageBody() {
                           tenantId,
                           projectId,
                           requirementId,
-                          'in_progress',
+                          value,
                           requirement.version,
                           { idempotencyKey: crypto.randomUUID() },
                         ),
-                      '开始实现未完成。',
+                      `拟将状态设为 ${requirementStatusLabels[value]}，尚未保存。`,
                     )
                   }
                 >
-                  开始实现
-                </Button>
-              ) : (
+                  <StatusBadge status={value} label={requirementStatusLabels[value]} />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <IterationSearchSelect
+            tenantId={tenantId}
+            projectId={projectId}
+            mode="assign"
+            value={requirement.iterationId ?? ''}
+            selectedLabel={currentIterationName}
+            disabled={
+              attributeDisabled ||
+              requirement.status === 'done' ||
+              requirement.status === 'cancelled'
+            }
+            onChange={(value) => {
+              if (value === (requirement.iterationId ?? null)) return;
+              void run(
+                () =>
+                  moveRequirementIteration(
+                    tenantId,
+                    projectId,
+                    requirementId,
+                    value,
+                    requirement.version,
+                    crypto.randomUUID(),
+                  ),
+                `拟将迭代设为 ${value ? (currentIterationName ?? '所选迭代') : '未规划'}，尚未保存。`,
+              );
+            }}
+          />
+          {requirement.status === 'in_progress' && !requirement.iterationId && (
+            <p className="text-xs text-destructive">待重新排期：当前实现中但未排入迭代。</p>
+          )}
+          {!editing && !archived && (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const initial = {
+                    title: requirement.title,
+                    descriptionMd: requirement.descriptionMd ?? '',
+                    documents: requirement.documents,
+                    acceptanceCriteriaMd: requirement.acceptanceCriteriaMd ?? '',
+                    version: requirement.version,
+                  };
+                  setOriginal(initial);
+                  setForm(initial);
+                  setEditing(true);
+                }}
+              >
+                <Pencil data-icon="inline-start" />
+                编辑需求
+              </Button>
+              {requirement.status !== 'cancelled' && (
+                <BreakdownButton
+                  tenantId={tenantId}
+                  projectId={projectId}
+                  requirementId={requirement.id}
+                  primary={
+                    requirement.status === 'confirmed' &&
+                    Boolean(taskCounts) &&
+                    totalTasks === 0 &&
+                    canBreakdown
+                  }
+                />
+              )}
+              {(canConfirm || canStart || canComplete) && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={<Button type="button" size="sm" disabled={acting} />}
+                  >
+                    <Workflow data-icon="inline-start" />
+                    推进需求
+                    <ChevronDown data-icon="inline-end" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="min-w-36">
+                    {canConfirm && (
+                      <DropdownMenuItem
+                        onClick={() =>
+                          void run(
+                            () =>
+                              transitionRequirement(
+                                tenantId,
+                                projectId,
+                                requirementId,
+                                'confirmed',
+                                requirement.version,
+                                { idempotencyKey: crypto.randomUUID() },
+                              ),
+                            '确认需求未完成。',
+                          )
+                        }
+                      >
+                        <Check data-icon="inline-start" aria-hidden="true" />
+                        确认需求
+                      </DropdownMenuItem>
+                    )}
+                    {canStart && (
+                      <DropdownMenuItem
+                        onClick={() =>
+                          void run(
+                            () =>
+                              transitionRequirement(
+                                tenantId,
+                                projectId,
+                                requirementId,
+                                'in_progress',
+                                requirement.version,
+                                { idempotencyKey: crypto.randomUUID() },
+                              ),
+                            '开始实现未完成。',
+                          )
+                        }
+                      >
+                        <CirclePlay data-icon="inline-start" aria-hidden="true" />
+                        开始实现
+                      </DropdownMenuItem>
+                    )}
+                    {canComplete && (
+                      <DropdownMenuItem onClick={() => void complete()}>
+                        <CheckCircle2 data-icon="inline-start" aria-hidden="true" />
+                        标记完成
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              {needsPlanning && (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -477,15 +623,8 @@ function RequirementDetailPageBody() {
                 >
                   排入迭代
                 </Button>
-              ))}
-            {requirement.status === 'confirmed' &&
-              summary.data &&
-              summary.data.counts.todo +
-                summary.data.counts.in_progress +
-                summary.data.counts.blocked +
-                summary.data.counts.done ===
-                0 &&
-              !canBreakdown && (
+              )}
+              {needsManualTask && (
                 <Button
                   size="sm"
                   render={
@@ -497,81 +636,67 @@ function RequirementDetailPageBody() {
                   手工创建任务
                 </Button>
               )}
-            {requirement.status === 'in_progress' && (
-              <Button
-                size="sm"
-                variant="secondary"
-                render={<Link to={requirementTasksPath(tenantId, projectId, requirementId)} />}
-              >
-                查看关联任务
-              </Button>
-            )}
-            {actions.canComplete && !archived && (
-              <Button
-                type="button"
-                variant={
-                  requirement.status === 'in_progress' &&
-                  summary.data &&
-                  summary.data.counts.done > 0 &&
-                  summary.data.counts.todo +
-                    summary.data.counts.in_progress +
-                    summary.data.counts.blocked ===
-                    0
-                    ? 'default'
-                    : 'outline'
-                }
-                size="sm"
-                disabled={acting}
-                onClick={() => void complete()}
-              >
-                标记完成
-              </Button>
-            )}
-            {actions.reopenTargets.length > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setReopenOpen(true)}
-              >
-                重开需求
-              </Button>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button variant="ghost" size="sm" disabled={acting}>
-                    更多操作
-                  </Button>
-                }
-              />
-              <DropdownMenuContent>
-                <DropdownMenuGroup>
-                  {actions.canCancel && (
-                    <DropdownMenuItem variant="destructive" onClick={() => setCancelOpen(true)}>
-                      取消需求
+              {requirement.status === 'in_progress' && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  render={<Link to={requirementTasksPath(tenantId, projectId, requirementId)} />}
+                >
+                  查看关联任务
+                </Button>
+              )}
+              {actions.reopenTargets.length > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setReopenOpen(true)}
+                >
+                  重开需求
+                </Button>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button variant="ghost" size="sm" disabled={acting}>
+                      更多操作
+                    </Button>
+                  }
+                />
+                <DropdownMenuContent>
+                  <DropdownMenuGroup>
+                    {actions.canCancel && (
+                      <DropdownMenuItem variant="destructive" onClick={() => setCancelOpen(true)}>
+                        取消需求
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={
+                        dirty ||
+                        requirement.hasCloseSnapshot ||
+                        (!canManage && requirement.createdBy.id !== userId)
+                      }
+                      onClick={() => setDeleteOpen(true)}
+                    >
+                      删除需求
                     </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  {requirement.hasCloseSnapshot && (
+                    <p className="max-w-56 p-2 text-xs text-muted-foreground">
+                      已进入关闭快照，不能删除，可改用取消。
+                    </p>
                   )}
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={
-                      dirty ||
-                      requirement.hasCloseSnapshot ||
-                      (!canManage && requirement.createdBy.id !== userId)
-                    }
-                    onClick={() => setDeleteOpen(true)}
-                  >
-                    删除需求
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-                {requirement.hasCloseSnapshot && (
-                  <p className="max-w-56 p-2 text-xs text-muted-foreground">
-                    已进入关闭快照，不能删除，可改用取消。
-                  </p>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
+        </div>
+        {archived && (
+          <Alert>
+            <AlertTitle>项目已归档</AlertTitle>
+            <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
+          </Alert>
         )}
         {editing && (
           <div className="flex gap-2">
@@ -601,11 +726,6 @@ function RequirementDetailPageBody() {
         )}
         {!archived && !editing && requirement.status !== 'cancelled' && (
           <AiAvailabilityNotice tenantId={tenantId} feature="breakdown" />
-        )}
-        {savedMessage && (
-          <p role="status" className="text-xs text-muted-foreground">
-            {savedMessage}
-          </p>
         )}
         {error && (
           <Alert variant="destructive">
@@ -683,13 +803,21 @@ function RequirementDetailPageBody() {
               <CardContent>
                 {editing ? (
                   preview ? (
-                    <MarkdownPreview source={form.descriptionMd} />
+                    <MarkdownPreview
+                      document={form.documents?.descriptionMd}
+                      source={form.descriptionMd}
+                    />
                   ) : (
                     <MarkdownEditor
                       value={form.descriptionMd}
+                      document={form.documents?.descriptionMd}
                       disabled={saving}
-                      onChange={(next) =>
-                        setForm((previous) => ({ ...previous, descriptionMd: next }))
+                      onChange={(next, document) =>
+                        setForm((previous) => ({
+                          ...previous,
+                          descriptionMd: next,
+                          documents: { ...previous.documents, descriptionMd: document },
+                        }))
                       }
                       ariaLabel="需求描述"
                       uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
@@ -697,7 +825,10 @@ function RequirementDetailPageBody() {
                     />
                   )
                 ) : requirement.descriptionMd?.trim() ? (
-                  <MarkdownPreview source={requirement.descriptionMd} />
+                  <MarkdownPreview
+                    document={requirement.documents?.descriptionMd}
+                    source={requirement.descriptionMd}
+                  />
                 ) : (
                   <p className="text-sm text-muted-foreground">暂无描述。</p>
                 )}
@@ -711,13 +842,21 @@ function RequirementDetailPageBody() {
               <CardContent>
                 {editing ? (
                   preview ? (
-                    <MarkdownPreview source={form.acceptanceCriteriaMd} />
+                    <MarkdownPreview
+                      document={form.documents?.acceptanceCriteriaMd}
+                      source={form.acceptanceCriteriaMd}
+                    />
                   ) : (
                     <MarkdownEditor
                       value={form.acceptanceCriteriaMd}
+                      document={form.documents?.acceptanceCriteriaMd}
                       disabled={saving}
-                      onChange={(next) =>
-                        setForm((previous) => ({ ...previous, acceptanceCriteriaMd: next }))
+                      onChange={(next, document) =>
+                        setForm((previous) => ({
+                          ...previous,
+                          acceptanceCriteriaMd: next,
+                          documents: { ...previous.documents, acceptanceCriteriaMd: document },
+                        }))
                       }
                       ariaLabel="需求验收标准"
                       uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
@@ -725,7 +864,10 @@ function RequirementDetailPageBody() {
                     />
                   )
                 ) : requirement.acceptanceCriteriaMd?.trim() ? (
-                  <MarkdownPreview source={requirement.acceptanceCriteriaMd} />
+                  <MarkdownPreview
+                    document={requirement.documents?.acceptanceCriteriaMd}
+                    source={requirement.acceptanceCriteriaMd}
+                  />
                 ) : (
                   <p className="text-sm text-muted-foreground">暂未填写验收标准。</p>
                 )}
@@ -768,162 +910,6 @@ function RequirementDetailPageBody() {
             />
           </div>
           <div className="flex min-w-0 flex-col gap-6">
-            <Card variant="section">
-              <CardHeader>
-                <CardTitle>属性</CardTitle>
-                <CardDescription>变更即时保存；迭代移动为显式动作。</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <FieldGroup>
-                  <RequirementAssigneeField
-                    tenantId={tenantId}
-                    projectId={projectId}
-                    requirement={requirement}
-                    disabled={archived || editing || acting || saving}
-                  />
-                  <Field>
-                    <FieldLabel htmlFor="detail-priority">优先级</FieldLabel>
-                    <Select
-                      value={requirement.priority}
-                      disabled={archived || editing || acting || saving}
-                      onValueChange={(value) => {
-                        if (value)
-                          void run(
-                            () =>
-                              updateRequirementFields(
-                                tenantId,
-                                projectId,
-                                requirementId,
-                                { priority: value },
-                                requirement.version,
-                              ),
-                            `拟将优先级设为 ${value}，尚未保存。`,
-                          );
-                      }}
-                    >
-                      <SelectTrigger id="detail-priority" className="w-full">
-                        <SelectValue>
-                          <PriorityBadge priority={requirement.priority} />
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.keys(priorityLabels).map((value) => (
-                          <SelectItem key={value} value={value}>
-                            <PriorityBadge priority={value} />
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="detail-status">状态（推进或回退）</FieldLabel>
-                    <Select
-                      value={requirement.status}
-                      disabled={
-                        archived || editing || acting || saving || actions.transitions.length === 0
-                      }
-                      onValueChange={(value) => {
-                        if (
-                          !value ||
-                          !actions.transitions.includes(
-                            value as Exclude<RequirementStatus, 'cancelled'>,
-                          )
-                        )
-                          return;
-                        void run(
-                          () =>
-                            transitionRequirement(
-                              tenantId,
-                              projectId,
-                              requirementId,
-                              value as Exclude<RequirementStatus, 'cancelled'>,
-                              requirement.version,
-                              { idempotencyKey: crypto.randomUUID() },
-                            ),
-                          `拟将状态设为 ${requirementStatusLabels[value]}，尚未保存。`,
-                        );
-                      }}
-                    >
-                      <SelectTrigger id="detail-status" className="w-full">
-                        <SelectValue>
-                          <StatusBadge
-                            status={requirement.status}
-                            label={requirementStatusLabels[requirement.status]}
-                          />
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={requirement.status}>
-                          <StatusBadge
-                            status={requirement.status}
-                            label={requirementStatusLabels[requirement.status]}
-                          />
-                        </SelectItem>
-                        {actions.transitions.map((value) => (
-                          <SelectItem key={value} value={value}>
-                            <StatusBadge status={value} label={requirementStatusLabels[value]} />
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {requirement.status === 'in_progress' && !requirement.iterationId && (
-                      <p className="text-xs text-destructive">
-                        待重新排期：当前实现中但未排入迭代。
-                      </p>
-                    )}
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="detail-iteration">所属迭代</FieldLabel>
-                    <Select
-                      value={requirement.iterationId ?? 'unplanned'}
-                      disabled={
-                        archived ||
-                        editing ||
-                        acting ||
-                        saving ||
-                        requirement.status === 'done' ||
-                        requirement.status === 'cancelled'
-                      }
-                      onValueChange={(value) => {
-                        if (value === (requirement.iterationId ?? 'unplanned')) return;
-                        void run(
-                          () =>
-                            moveRequirementIteration(
-                              tenantId,
-                              projectId,
-                              requirementId,
-                              value === 'unplanned' ? null : value,
-                              requirement.version,
-                              crypto.randomUUID(),
-                            ),
-                          `拟将迭代设为 ${value === 'unplanned' ? '未规划' : (openIterations.find((item) => item.id === value)?.name ?? '所选迭代')}，尚未保存。`,
-                        );
-                      }}
-                    >
-                      <SelectTrigger id="detail-iteration" className="w-full">
-                        <SelectValue>
-                          {requirement.iterationId
-                            ? (openIterations.find((item) => item.id === requirement.iterationId)
-                                ?.name ?? '当前迭代')
-                            : '未规划'}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="unplanned">未规划</SelectItem>
-                        {openIterations.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>
-                            {item.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-muted-foreground">
-                      移动时未完成任务同事务跟随；终态任务保留原迭代。
-                    </p>
-                  </Field>
-                </FieldGroup>
-              </CardContent>
-            </Card>
             <Card variant="section">
               <CardHeader>
                 <CardTitle>状态时间线</CardTitle>

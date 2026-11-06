@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { tenantGuidesQuery, tenantGuideQuery } from './guides-api';
-import { guideContext, renderGuideTemplate } from './guide-template';
+import { guideContext, renderGuideTemplate, renderGuideDocument } from './guide-template';
 
 export function DeveloperClientSetup({
   tenantId,
@@ -86,6 +86,10 @@ export function DeveloperClientSetup({
             更新于 {new Date(detail.data.updatedAt).toLocaleString()}
           </p>
           <MarkdownPreview
+            document={renderGuideDocument(
+              detail.data.documents?.markdown,
+              guideContext(tenantId, token),
+            )}
             source={renderGuideTemplate(detail.data.markdown, guideContext(tenantId, token))}
           />
         </article>

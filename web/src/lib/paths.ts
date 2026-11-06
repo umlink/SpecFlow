@@ -16,6 +16,14 @@ export const paths = {
   search: (tenantId: string) => organization(tenantId) + '/search',
   ai: (tenantId: string) => organization(tenantId) + '/ai',
   projects: (tenantId: string) => organization(tenantId) + '/projects',
+  attachment: (tenantId: string, projectId: string, attachmentId: string, name: string) =>
+    organization(tenantId) +
+    '/projects/' +
+    encodeURIComponent(projectId) +
+    '/attachments/' +
+    encodeURIComponent(attachmentId) +
+    '?name=' +
+    encodeURIComponent(name),
   project: (tenantId: string, projectId: string) =>
     organization(tenantId) + '/projects/' + encodeURIComponent(projectId),
   tasks: (tenantId: string, projectId: string) =>

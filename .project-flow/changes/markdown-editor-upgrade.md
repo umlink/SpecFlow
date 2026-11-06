@@ -1,6 +1,6 @@
 # Markdown 编辑器升级：@uiw/react-md-editor 通用组件
 
-状态：已实现并有本地/真实上传记录。日期：2026-10-30。选型经用户多轮确认（对比 Milkdown / Cherry / Vditor / TipTap 等，最终定案 @uiw/react-md-editor）。历史检查结果见文末，当前剩余项见 [交付状态](delivery-status-sync.md)。
+状态：历史记录；2026-11-06 已由用户确认迁移至 [TipTap 3.33.0](markdown-editor-tiptap.md)，本文仅保留当轮选型与验证记录。日期：2026-10-30。选型经用户多轮确认（对比 Milkdown / Cherry / Vditor / TipTap 等，最终定案 @uiw/react-md-editor）。历史检查结果见文末，当前剩余项见 [交付状态](delivery-status-sync.md)。
 
 ## 目标与边界
 

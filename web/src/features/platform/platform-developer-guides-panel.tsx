@@ -20,7 +20,11 @@ import {
   savePlatformGuide,
 } from '@/features/developer-access/guides-api';
 import type { GuideDetail, GuideForm } from '@/features/developer-access/guides-api';
-import { guideContext, renderGuideTemplate } from '@/features/developer-access/guide-template';
+import {
+  guideContext,
+  renderGuideTemplate,
+  renderGuideDocument,
+} from '@/features/developer-access/guide-template';
 
 function GuideEditor({
   guide,
@@ -43,6 +47,7 @@ function GuideEditor({
       sortOrder: 0,
     },
   });
+  const documents = useWatch({ control: form.control, name: 'documents' });
   const markdown = useWatch({ control: form.control, name: 'markdown' });
   const save = useMutation({
     mutationFn: (values: GuideForm) => savePlatformGuide(guide?.id ?? null, values),
@@ -122,11 +127,17 @@ function GuideEditor({
           <Field>
             <FieldLabel>Markdown 正文</FieldLabel>
             <MarkdownEditor
+              document={documents?.markdown}
               ariaLabel="接入教程 Markdown 正文"
               value={markdown}
-              onChange={(value) =>
-                form.setValue('markdown', value, { shouldDirty: true, shouldValidate: true })
-              }
+              onChange={(next, document) => {
+                form.setValue('markdown', next, { shouldDirty: true, shouldValidate: true });
+                form.setValue(
+                  'documents',
+                  { ...form.getValues('documents'), markdown: document },
+                  { shouldDirty: true },
+                );
+              }}
               disabled={save.isPending}
               height={400}
             />
@@ -138,6 +149,10 @@ function GuideEditor({
               使用当前网站地址与虚拟组织 ID 展开变量，不读取任何组织业务数据。
             </p>
             <MarkdownPreview
+              document={renderGuideDocument(
+                documents?.markdown,
+                guideContext('00000000-0000-4000-8000-000000000001', null),
+              )}
               source={renderGuideTemplate(
                 markdown,
                 guideContext('00000000-0000-4000-8000-000000000001', null),

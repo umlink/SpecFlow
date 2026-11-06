@@ -1,7 +1,9 @@
+import { documentFieldsSchema, documentResponseSchema } from '../../common/rich-text/rich-text.js';
 import { z } from 'zod';
 
 export const guideVariables = ['mcpUrl', 'skillDownloadUrl', 'tenantId', 'token'] as const;
 export const guideBody = z.strictObject({
+  documents: documentFieldsSchema(['markdown']),
   type: z
     .string()
     .trim()
@@ -37,7 +39,10 @@ export const guideSummary = z.strictObject({
   sortOrder: z.number().int(),
   updatedAt: z.iso.datetime(),
 });
-export const guideDetail = guideSummary.extend({ markdown: z.string() });
+export const guideDetail = guideSummary.extend({
+  markdown: z.string(),
+  documents: documentResponseSchema,
+});
 export const guideList = z.strictObject({
   items: z.array(guideSummary),
   total: z.number().int().nonnegative(),

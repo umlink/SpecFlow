@@ -116,3 +116,13 @@ it('blocks mounting and unlinking while the document is read-only', async () => 
   expect(await screen.findByRole('button', { name: /移除 看板截图.png 的挂载/ })).toBeDisabled();
   expect(screen.getByRole('button', { name: '上传附件' })).toBeDisabled();
 });
+
+it('excludes body resources from the independent attachment panel', async () => {
+  items = [
+    attachment({ referenceType: 'inline', originalName: '正文图片.png' }),
+    attachment({ originalName: '独立附件.png' }),
+  ];
+  harness();
+  expect(await screen.findByText('独立附件.png')).toBeInTheDocument();
+  expect(screen.queryByText('正文图片.png')).not.toBeInTheDocument();
+});

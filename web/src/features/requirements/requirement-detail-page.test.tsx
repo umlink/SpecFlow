@@ -1,3 +1,4 @@
+import type { RichDocument } from '@/lib/rich-text';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -8,6 +9,7 @@ import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
 import * as iterations from '@/features/iterations/api';
+import * as projectsApi from '@/features/projects/api';
 import * as workItems from '@/features/work-items/api';
 import { RequirementDetailPage } from './requirement-detail-page';
 import {
@@ -24,7 +26,39 @@ import { project as projectShape } from '@/features/projects/project-fixtures.te
 
 vi.mock('./api');
 vi.mock('@/features/iterations/api');
+vi.mock('@/features/projects/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/projects/api')>();
+  return { ...actual, listProjectMemberCandidates: vi.fn() };
+});
 vi.mock('@/features/work-items/api');
+vi.mock('@/components/business/markdown-editor', () => ({
+  MarkdownEditor: ({
+    value,
+    onChange,
+    ariaLabel,
+    disabled,
+  }: {
+    value: string;
+    onChange: (value: string, document: RichDocument) => void;
+    ariaLabel: string;
+    disabled?: boolean;
+  }) => (
+    <textarea
+      aria-label={ariaLabel}
+      value={value}
+      disabled={disabled}
+      onChange={(event) =>
+        onChange(event.target.value, {
+          version: 1,
+          content: {
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: event.target.value }] }],
+          },
+        })
+      }
+    />
+  ),
+}));
 vi.mock('@/features/projects', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects')>();
   return {
@@ -76,6 +110,12 @@ beforeEach(() => {
     offset: 0,
     limit: 100,
   });
+  vi.mocked(projectsApi.listProjectMemberCandidates).mockResolvedValue({
+    items: [memberOption(memberA, '林沐')],
+    total: 1,
+    offset: 0,
+    limit: 10,
+  });
   vi.mocked(api.transitionRequirement).mockReset();
   vi.mocked(api.updateRequirement).mockReset();
   vi.mocked(workItems.createComment).mockReset();
@@ -112,9 +152,11 @@ describe('requirement detail page', () => {
     });
     harness();
     await screen.findByText('统一登录体验');
-    await user.click(screen.getByRole('button', { name: '负责人' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: '未分配' }));
-    await screen.findByText('负责人已保存。');
+    await user.click(screen.getByRole('combobox', { name: '负责人' }));
+    await user.click(await screen.findByRole('option', { name: '未分配' }));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: '负责人' })).toHaveTextContent('未分配'),
+    );
     expect(api.updateRequirementFields).toHaveBeenCalledWith(
       tenantA,
       projectA,
@@ -122,21 +164,19 @@ describe('requirement detail page', () => {
       { assigneeId: null },
       0,
     );
-    expect(screen.getByRole('button', { name: '负责人' })).toHaveTextContent('未分配');
   });
-  it('preserves the proposed assignee after a conflict without claiming it is saved', async () => {
+  it('surfaces an assignee conflict without claiming the change is saved', async () => {
     const user = userEvent.setup();
     vi.mocked(api.updateRequirementFields).mockRejectedValue(
       new ApiError(409, serverErrorCodes.VERSION_CONFLICT, '内容已更新'),
     );
     harness();
     await screen.findByText('统一登录体验');
-    await user.click(screen.getByRole('button', { name: '负责人' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: '未分配' }));
-    await screen.findByText(/本次选择尚未生效/);
-    expect(screen.getByRole('button', { name: '负责人' })).toHaveTextContent('未分配');
-    expect(screen.queryByText('负责人已保存。')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '加载最新值' })).toBeEnabled();
+    await user.click(screen.getByRole('combobox', { name: '负责人' }));
+    await user.click(await screen.findByRole('option', { name: '未分配' }));
+    await screen.findByText(/需求已被他人更新/);
+    expect(screen.getByRole('combobox', { name: '负责人' })).toHaveTextContent('林沐');
+    expect(screen.getByRole('button', { name: '加载最新需求' })).toBeEnabled();
   });
   it('requires confirmation before completing a requirement with unfinished tasks', async () => {
     vi.mocked(api.transitionRequirement)
@@ -144,7 +184,8 @@ describe('requirement detail page', () => {
       .mockResolvedValueOnce(requirementDetailFixture({ status: 'done', version: 1 }));
     harness();
     await screen.findByText('统一登录体验');
-    fireEvent.click(screen.getByRole('button', { name: '标记完成' }));
+    fireEvent.click(screen.getByRole('button', { name: '推进需求' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '标记完成' }));
     await screen.findByText('暂无有效关联任务');
     fireEvent.click(screen.getByRole('button', { name: '确认完成需求' }));
     await waitFor(() => {
@@ -267,11 +308,11 @@ it('prevents repeated completion requests while the first command is pending', a
   vi.mocked(api.transitionRequirement).mockImplementation(() => new Promise(() => {}));
   harness();
   await screen.findByText('统一登录体验');
-  const button = screen.getByRole('button', { name: '标记完成' });
-  fireEvent.click(button);
-  fireEvent.click(button);
+  const trigger = screen.getByRole('button', { name: '推进需求' });
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('menuitem', { name: '标记完成' }));
   expect(api.transitionRequirement).toHaveBeenCalledTimes(1);
-  expect(button).toBeDisabled();
+  expect(trigger).toBeDisabled();
 });
 it('loads the latest requirement for comparison without replacing its conflicting draft', async () => {
   vi.mocked(api.updateRequirement).mockRejectedValueOnce(

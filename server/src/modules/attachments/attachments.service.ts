@@ -30,7 +30,7 @@ import {
 } from './attachment-document.js';
 import type { AttachmentDocument } from './attachment-document.js';
 import { referenceInputSchema } from './dto/attachments.dto.js';
-import { inlineAttachmentIds } from './markdown-references.js';
+import { inlineAttachmentReferences } from './markdown-references.js';
 import {
   IMAGE_MIMES,
   MAX_FILE_BYTES,
@@ -398,6 +398,7 @@ export class AttachmentsService implements OnModuleInit {
           tenantId,
           projectId,
           ...query,
+          referenceType: 'mount',
           attachmentIdRelation: { status: 'active', uploadCompletedAt: { not: null } },
         },
         include: { attachmentIdRelation: true },
@@ -547,7 +548,9 @@ export class AttachmentsService implements OnModuleInit {
             },
           })
         : null;
-    const inline = new Set(inlineAttachmentIds(parsed.markdown));
+    const bodyReferences = inlineAttachmentReferences(parsed.markdown);
+    const inline = new Set(bodyReferences.ids);
+    const images = new Set(bodyReferences.imageIds);
     const mounts = new Set(parsed.mountIds.map((id) => id.toLowerCase()));
     const refs = await this.currentRefs(tx, document);
     const ids = [
@@ -578,7 +581,7 @@ export class AttachmentsService implements OnModuleInit {
         throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
       if (row.status === 'active' && !live.has(id))
         throw new BusinessError(409, 'ATTACHMENT_UNAVAILABLE');
-      if (inline.has(id) && !IMAGE_MIMES.has(row.mimeType))
+      if (images.has(id) && !IMAGE_MIMES.has(row.mimeType))
         throw new BusinessError(400, 'INLINE_IMAGE_REQUIRED');
     }
     const removed = refs.filter(

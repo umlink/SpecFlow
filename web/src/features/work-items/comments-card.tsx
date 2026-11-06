@@ -106,7 +106,7 @@ export function DocumentCommentsCard({
   }
   const comments = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <Card variant="section">
+    <Card variant="section" className={comments.length ? undefined : 'border-b-0'}>
       <CardHeader>
         <CardTitle>评论</CardTitle>
         {!hideHints && <CardDescription>支持 Markdown；按时间从新到旧排列。</CardDescription>}
@@ -114,6 +114,7 @@ export function DocumentCommentsCard({
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <Textarea
+            className="focus-visible:ring-inset"
             disabled={readOnly}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}

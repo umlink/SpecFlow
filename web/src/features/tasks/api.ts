@@ -76,6 +76,7 @@ export function getTask(
 function createBody(values: TaskFormValues) {
   return {
     title: values.title.trim(),
+    ...(values.documents ? { documents: values.documents } : {}),
     descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
     priority: values.priority,
     assigneeId: values.assigneeId || null,
@@ -110,7 +111,7 @@ export async function updateTask(
   tenantId: string,
   projectId: string,
   taskId: string,
-  values: Pick<TaskFormValues, 'title' | 'descriptionMd'>,
+  values: Pick<TaskFormValues, 'documents' | 'title' | 'descriptionMd'>,
   version: number,
 ): Promise<TaskDetail> {
   const result = await apiClient.PATCH('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}', {
@@ -118,6 +119,7 @@ export async function updateTask(
     body: {
       version,
       title: values.title.trim(),
+      ...(values.documents ? { documents: values.documents } : {}),
       descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
     },
   });

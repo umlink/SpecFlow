@@ -1,3 +1,4 @@
+import { documentsSchema } from '@/lib/rich-text';
 import { labelSummarySchema } from '@/features/labels';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
@@ -41,6 +42,7 @@ export const taskListSchema = z.object({
   operations['listTasks']['responses'][200]['content']['application/json']['data']
 >;
 export const taskDetailSchema = taskSummarySchema.extend({
+  documents: documentsSchema,
   descriptionMd: z.string().nullable(),
   blockedReason: z.string().nullable(),
 }) satisfies z.ZodType<
@@ -69,6 +71,7 @@ const optionalEstimate = z
   .regex(/^\d+(\.\d+)?$/, '估算工时必须是数字')
   .refine((value) => Number(value) > 0, '估算工时必须大于 0');
 export const taskFormSchema = z.object({
+  documents: documentsSchema,
   title: z.string().trim().min(1, '请输入标题').max(200, '标题不能超过 200 个字符'),
   descriptionMd: z.string().max(100 * 1024, '描述超出长度限制'),
   priority: taskPrioritySchema,

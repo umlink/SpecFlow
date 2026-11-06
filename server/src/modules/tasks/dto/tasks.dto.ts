@@ -1,3 +1,7 @@
+import {
+  documentFieldsSchema,
+  documentResponseSchema,
+} from '../../../common/rich-text/rich-text.js';
 import { labelIds, labelSummary } from '../../labels/labels.dto.js';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
@@ -17,6 +21,7 @@ const estimate = z
   .regex(/^(0|[1-9]\d{0,3})(\.\d{1,2})?$/)
   .refine((value) => new Prisma.Decimal(value).greaterThan(0), 'Estimate must be positive');
 export const taskCreate = z.strictObject({
+  documents: documentFieldsSchema(['descriptionMd']),
   parentTaskId: z.uuidv7().optional(),
   labelIds: labelIds.optional(),
   title: z.string().trim().min(1).max(200),
@@ -31,6 +36,7 @@ export const taskCreate = z.strictObject({
   confirmCompletedRequirement: z.boolean().optional(),
 });
 export const taskPatch = z.strictObject({
+  documents: documentFieldsSchema(['descriptionMd']),
   labelIds: labelIds.optional(),
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
@@ -87,6 +93,7 @@ export const taskSummary = z.strictObject({
   dueDate: z.string().nullable(),
 });
 export const taskResponse = taskSummary.extend({
+  documents: documentResponseSchema,
   descriptionMd: z.string().nullable(),
   blockedReason: z.string().nullable(),
 });

@@ -1,3 +1,7 @@
+import {
+  documentFieldsSchema,
+  documentResponseSchema,
+} from '../../../common/rich-text/rich-text.js';
 import { labelIds, labelSummary } from '../../labels/labels.dto.js';
 import { z } from 'zod';
 import {
@@ -11,6 +15,7 @@ import { requirementStatus } from '../../work-items/work-item-status.js';
 import { businessCodeSchema } from '../../work-items/business-code.js';
 export { requirementStatus } from '../../work-items/work-item-status.js';
 export const requirementCreate = z.strictObject({
+  documents: documentFieldsSchema(['descriptionMd', 'acceptanceCriteriaMd']),
   labelIds: labelIds.optional(),
   title: z.string().trim().min(1).max(200),
   descriptionMd: markdownSchema.nullable().optional(),
@@ -21,6 +26,7 @@ export const requirementCreate = z.strictObject({
   attachments: attachmentsSchema.default({ mountIds: [] }),
 });
 export const requirementPatch = z.strictObject({
+  documents: documentFieldsSchema(['descriptionMd', 'acceptanceCriteriaMd']),
   labelIds: labelIds.optional(),
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
@@ -59,6 +65,7 @@ export const requirementSummary = z.strictObject({
   status: requirementStatus,
 });
 export const requirementResponse = requirementSummary.extend({
+  documents: documentResponseSchema,
   descriptionMd: z.string().nullable(),
   acceptanceCriteriaMd: z.string().nullable().default(null),
 });

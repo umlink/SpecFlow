@@ -1,3 +1,4 @@
+import { documentsSchema } from '@/lib/rich-text';
 import { labelSummarySchema } from '@/features/labels';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
@@ -43,6 +44,7 @@ export const requirementListSchema = z.object({
   operations['listRequirements']['responses'][200]['content']['application/json']['data']
 >;
 export const requirementDetailSchema = requirementSummarySchema.extend({
+  documents: documentsSchema,
   descriptionMd: z.string().nullable(),
   acceptanceCriteriaMd: z.string().nullable().default(null),
 }) satisfies z.ZodType<
@@ -65,6 +67,7 @@ export const requirementHistorySchema = z.object({
 >;
 const optionalReference = z.union([z.literal(''), z.uuid()]);
 export const requirementFormSchema = z.object({
+  documents: documentsSchema,
   title: z.string().trim().min(1, '请输入标题').max(200, '标题不能超过 200 个字符'),
   descriptionMd: z
     .string()
@@ -96,6 +99,7 @@ export const requirementTaskSummarySchema = z.object({
 >;
 export type RequirementStatus = z.infer<typeof requirementStatusSchema>;
 export type RequirementPriority = z.infer<typeof prioritySchema>;
+export type RequirementTaskSummary = z.infer<typeof requirementTaskSummarySchema>;
 export type RequirementSummary = z.infer<typeof requirementSummarySchema>;
 export type RequirementList = z.infer<typeof requirementListSchema>;
 export type RequirementDetail = z.infer<typeof requirementDetailSchema>;

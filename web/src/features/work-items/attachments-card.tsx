@@ -1,3 +1,4 @@
+import { ATTACHMENT_ACCEPT } from '@/lib/attachment-file-types';
 import { useRef, useState, type ComponentProps } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Download, Eye, Paperclip, Trash2 } from 'lucide-react';
@@ -21,6 +22,8 @@ import { serverErrorCodes } from '@/lib/api/error-codes';
 import { unlinkAttachmentReference, fetchAttachmentContent, uploadAttachment } from './api';
 import { fetchAttachmentObjectUrl } from './attachment-media';
 import { AttachmentThumb } from '@/components/business/attachment-image';
+import { FileLink } from '@/components/business/file-link';
+import { paths } from '@/lib/paths';
 import { documentAttachmentsQuery, documentKeys } from './queries';
 import type { AttachmentDocumentType } from './schemas';
 
@@ -159,7 +162,7 @@ export function DocumentAttachmentsCard({
     }
   }
   /**
-   * The body only recognises `aiflow-attachment:<id>` inside an image node, so
+   * Body images use `aiflow-attachment:<id>` inside an image node, so
    * copying the exact Markdown is what turns an upload into an inline image.
    */
   async function copyInlineReference(item: { id: string; originalName: string }): Promise<void> {
@@ -213,7 +216,7 @@ export function DocumentAttachmentsCard({
       setBusy(false);
     }
   }
-  const items = query.data?.items ?? [];
+  const items = (query.data?.items ?? []).filter((item) => item.referenceType === 'mount');
   return (
     <Card
       className={
@@ -254,6 +257,7 @@ export function DocumentAttachmentsCard({
             type="file"
             className="sr-only"
             aria-label="选择要上传的文件"
+            accept={ATTACHMENT_ACCEPT}
             onChange={(event) => void onPick(event.target.files)}
           />
         </div>
@@ -285,7 +289,11 @@ export function DocumentAttachmentsCard({
                     onOpen={() => void onPreview(item)}
                   />
                 )}
-                <span className="min-w-0 flex-1 truncate">{item.originalName}</span>
+                <FileLink
+                  className="min-w-0 flex-1 bg-transparent px-0 hover:bg-transparent"
+                  href={paths.attachment(tenantId, projectId, item.id, item.originalName)}
+                  name={item.originalName}
+                />
                 <Badge variant={item.referenceType === 'inline' ? 'secondary' : 'outline'}>
                   {item.referenceType === 'inline' ? '描述内嵌' : '普通附件'}
                 </Badge>

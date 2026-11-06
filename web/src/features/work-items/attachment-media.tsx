@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { AttachmentMediaProvider } from '@/components/business/attachment-image';
 import { fetchAttachmentContent } from './api';
+import { paths } from '@/lib/paths';
 
 const CACHE_LIMIT = 60;
 /** Object URLs live for the whole session; attachment bytes are immutable. */
@@ -58,8 +59,17 @@ export function WorkItemAttachmentMedia({
       fetchAttachmentObjectUrl(tenantId, projectId, attachmentId, new AbortController().signal),
     [tenantId, projectId],
   );
+  const fileHref = useCallback(
+    (id: string, name: string) => paths.attachment(tenantId, projectId, id, name),
+    [tenantId, projectId],
+  );
   return (
-    <AttachmentMediaProvider tenantId={tenantId} projectId={projectId} loader={loader}>
+    <AttachmentMediaProvider
+      tenantId={tenantId}
+      projectId={projectId}
+      loader={loader}
+      fileHref={fileHref}
+    >
       {children}
     </AttachmentMediaProvider>
   );

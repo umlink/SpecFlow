@@ -16,7 +16,7 @@ export const projectSchema = z.object({
   startDate: date.nullable(),
   endDate: date.nullable(),
   status: projectStatusSchema,
-  leader: person,
+  leader: person.extend({ avatarUrl: z.string().max(500).nullable().optional() }),
   version: count,
 }) satisfies z.ZodType<
   operations['getProject']['responses'][200]['content']['application/json']['data']

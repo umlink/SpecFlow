@@ -53,7 +53,11 @@ export const projectResponseSchema = z.strictObject({
   startDate: z.string().nullable(),
   endDate: z.string().nullable(),
   status: z.string(),
-  leader: z.strictObject({ id: z.uuid(), displayName: z.string() }),
+  leader: z.strictObject({
+    id: z.uuid(),
+    displayName: z.string(),
+    avatarUrl: z.string().max(500).nullable().optional(),
+  }),
   version: z.number().int(),
 });
 export const memberResponseSchema = z.strictObject({

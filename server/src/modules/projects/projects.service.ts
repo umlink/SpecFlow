@@ -34,7 +34,7 @@ export class ProjectsService {
   private async response(sql: Prisma.TransactionClient, row: Projects) {
     const leader = await sql.users.findUniqueOrThrow({
       where: { id: row.leaderId },
-      select: { id: true, displayName: true },
+      select: { id: true, displayName: true, avatarUrl: true },
     });
     return projectResponseSchema.parse({
       id: row.id,
@@ -176,7 +176,7 @@ export class ProjectsService {
       });
       const leaders = await tx.users.findMany({
         where: { id: { in: rows.map((row) => row.leaderId) } },
-        select: { id: true, displayName: true },
+        select: { id: true, displayName: true, avatarUrl: true },
       });
       const items = rows.map((row) =>
         projectResponseSchema.parse({

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, ArrowRight, FolderKanban } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FolderKanban, UserRound } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -36,7 +37,7 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <CardTitle className="truncate">
+            <CardTitle className="truncate text-[18px] group-data-[size=sm]/card:text-[18px]">
               <Link to={to} className="hover:underline">
                 {project.name}
               </Link>
@@ -44,7 +45,18 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
             <CardDescription className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               <span className="font-mono">{project.key}</span>
               <span aria-hidden="true">·</span>
-              <span>负责人 {project.leader.displayName}</span>
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <Avatar className="size-5">
+                  <AvatarImage
+                    src={project.leader.avatarUrl ?? undefined}
+                    alt={`${project.leader.displayName}的头像`}
+                  />
+                  <AvatarFallback>
+                    <UserRound className="size-3" aria-hidden="true" />
+                  </AvatarFallback>
+                </Avatar>
+                <span className="truncate">{project.leader.displayName}</span>
+              </span>
             </CardDescription>
           </div>
           <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />

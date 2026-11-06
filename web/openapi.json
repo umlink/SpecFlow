@@ -54265,6 +54265,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -54572,6 +54579,13 @@
                                   },
                                   "displayName": {
                                     "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 500
                                   }
                                 },
                                 "required": [
@@ -54876,6 +54890,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -55198,6 +55219,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -55477,6 +55505,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -55788,6 +55823,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -56099,6 +56141,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [
@@ -57592,6 +57641,13 @@
                             },
                             "displayName": {
                               "type": "string"
+                            },
+                            "avatarUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 500
                             }
                           },
                           "required": [

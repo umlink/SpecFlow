@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 632d4b1b127da5f95b5f207f3490c4371240b371e404faefb7eb46f175504b91
+// Generated from web/openapi.json; SHA-256: f3be8ff3a37f1c4d75ed69731ef3e9d3a6dc8f66fa22a19aece2c9b6a75f33e9
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -29183,6 +29183,7 @@ export interface operations {
                                     /** Format: uuid */
                                     id: string;
                                     displayName: string;
+                                    avatarUrl?: string | null;
                                 };
                                 version: number;
                             }[];
@@ -29354,6 +29355,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             };
                             version: number;
                         };
@@ -29510,6 +29512,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             };
                             version: number;
                         };
@@ -29676,6 +29679,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             };
                             version: number;
                         };
@@ -29832,6 +29836,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             };
                             version: number;
                         };
@@ -29996,6 +30001,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             };
                             version: number;
                         };
@@ -30160,6 +30166,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             };
                             version: number;
                         };
@@ -30958,6 +30965,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
+                                avatarUrl?: string | null;
                             };
                             version: number;
                         };

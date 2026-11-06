@@ -68,9 +68,12 @@ export function SearchCommand({
   }
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-w-xl gap-0 p-0 sm:max-w-xl" showCloseButton={false}>
+      <DialogContent
+        className="top-[33dvh] flex h-[min(28rem,calc(67dvh-1rem))] w-[calc(100%-2rem)] max-w-3xl translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
+        showCloseButton={false}
+      >
         <DialogTitle className="sr-only">全局搜索</DialogTitle>
-        <div className="flex items-center gap-2 border-b px-3 py-2">
+        <div className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <Input
             maxLength={100}
@@ -99,7 +102,7 @@ export function SearchCommand({
             className="border-0 bg-transparent shadow-none focus-visible:ring-0"
           />
         </div>
-        <div className="max-h-[60vh] overflow-y-auto p-2">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
           {!debounced ? (
             <p className="px-2 py-6 text-center text-sm text-muted-foreground">
               输入关键词开始搜索；范围限当前组织中有权访问的项目。
@@ -155,7 +158,7 @@ export function SearchCommand({
             </ul>
           )}
         </div>
-        <div className="flex items-center justify-between border-t px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex shrink-0 items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
           <span>↑↓ 选择 · Enter 打开</span>
           {debounced && (
             <button

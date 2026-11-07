@@ -7,6 +7,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import {
   Bold,
   Code,
+  Workflow,
   Heading2,
   Italic,
   Link2,
@@ -35,6 +36,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -44,6 +46,7 @@ import { cn } from '@/lib/utils';
 import { inlineAttachmentId } from './attachment-image';
 import { MarkdownPreview } from './markdown-preview';
 import { MarkdownTableMenu } from './markdown-table-menu';
+import { mermaidTemplates } from './mermaid-templates';
 
 export type UploadedReference = { id: string; originalName: string; mimeType: string };
 
@@ -62,6 +65,21 @@ export function insertSelectedCodeBlock(editor: Editor): boolean {
         content: text ? [{ type: 'text', text }] : [],
       },
     )
+    .run();
+}
+
+/** Insert a chosen template; never overwrite another code block's source. */
+export function insertMermaidCodeBlock(editor: Editor, source: string): boolean {
+  const { from, to, $from } = editor.state.selection;
+  const range = $from.parent.type.name === 'codeBlock' ? $from.after() : { from, to };
+  return editor
+    .chain()
+    .focus()
+    .insertContentAt(range, {
+      type: 'codeBlock',
+      attrs: { language: 'mermaid' },
+      content: [{ type: 'text', text: source }],
+    })
     .run();
 }
 
@@ -538,6 +556,35 @@ export function MarkdownEditor({
           <Link2 />
         </ToolButton>
         <MarkdownTableMenu editor={editor} disabled={disabled} />
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Mermaid 图表"
+                title="插入 Mermaid 图表"
+                disabled={disabled}
+                onMouseDown={(event) => event.preventDefault()}
+              />
+            }
+          >
+            <Workflow />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuGroup>
+              {mermaidTemplates.map((template) => (
+                <DropdownMenuItem
+                  key={template.label}
+                  onClick={() => insertMermaidCodeBlock(editor, template.source)}
+                >
+                  {template.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {uploadFile && (
           <>
             <ToolButton

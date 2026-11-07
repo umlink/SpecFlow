@@ -6,7 +6,7 @@ export default function RichDocumentPreview({ document }: { document: RichDocume
   const previous = useRef(document);
   const editor = useEditor(
     {
-      extensions: richTextExtensions('', true),
+      extensions: richTextExtensions(),
       content: document.content,
       editable: false,
       editorProps: { attributes: { class: editorContentClass, 'aria-label': '正文预览' } },

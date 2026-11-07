@@ -1,4 +1,35 @@
 {
+  "markdownMermaidEditing20261107": {
+    "date": "2026-11-07",
+    "status": "implemented_with_scoped_verification",
+    "source": "changes/markdown-mermaid-editing.md",
+    "scope": "Eight Mermaid template choices, codeBlock source/preview tabs, and read-only source duplication fix",
+    "checks": {
+      "webUnit": {
+        "files": 3,
+        "passed": 35
+      },
+      "browserMock": {
+        "files": 2,
+        "passed": 5,
+        "mermaidPassed": 4,
+        "diagramTypes": 8,
+        "viewports": [1440, 1280, 1024]
+      },
+      "typecheck": true,
+      "lint": true,
+      "build": true,
+      "changedFileFormat": true
+    },
+    "limits": [
+      "Existing markdown-editing browser test blocked at image resize boundary; no image changes retained",
+      "No real API/database persistence integration, full Web regression or production acceptance",
+      "Existing spec.md/design.md formatting issues retained; build chunk warnings remain"
+    ],
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  },
   "sharedProjectTables20261103": {
     "date": "2026-11-03",
     "status": "implemented_with_mock_browser_and_unit_verification",

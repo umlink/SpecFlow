@@ -6,10 +6,17 @@ import { expect, it, vi } from 'vitest';
 import {
   MarkdownEditor,
   insertSelectedCodeBlock,
+  insertMermaidCodeBlock,
   insertUploadedReference,
 } from './markdown-editor';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
+import { mermaidTemplates } from './mermaid-templates';
+import RichDocumentPreview from './rich-document-preview';
+
+vi.mock('./mermaid-block', () => ({
+  default: ({ chart }: { chart: string }) => <div data-testid="mermaid-chart">{chart}</div>,
+}));
 
 function renderEditor(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -150,4 +157,142 @@ it('loads standalone legacy Markdown images into valid paragraphs before attachi
   ).not.toThrow();
   expect(() => editor.state.doc.check()).not.toThrow();
   editor.destroy();
+});
+
+it('inserts a Mermaid sample between surrounding text and preserves its language across JSON and Markdown', () => {
+  const editor = new Editor({
+    extensions: richTextExtensions(),
+    content: '<p>before after</p>',
+  });
+  editor.commands.setTextSelection(8);
+  insertMermaidCodeBlock(editor, mermaidTemplates[0].source);
+  const document = editor.getJSON();
+  expect(document.content).toMatchObject([
+    { type: 'paragraph', content: [{ text: 'before ' }] },
+    {
+      type: 'codeBlock',
+      attrs: { language: 'mermaid' },
+      content: [{ type: 'text' }],
+    },
+    { type: 'paragraph', content: [{ text: 'after' }] },
+  ]);
+  expect(editor.state.doc.child(1).textContent).toContain('flowchart TD');
+  const markdown = editor.getMarkdown();
+  expect(markdown).toContain('```mermaid\nflowchart TD');
+  editor.commands.undo();
+  expect(editor.getText()).toBe('before after');
+  editor.commands.redo();
+  expect(editor.getJSON()).toEqual(document);
+  editor.commands.setContent(markdown, { contentType: 'markdown' });
+  expect(editor.getJSON()).toEqual(document);
+  editor.commands.setContent(document);
+  expect(editor.getMarkdown()).toBe(markdown);
+  editor.destroy();
+});
+
+it('inserts the chosen type after an existing code block without replacing its source', () => {
+  const editor = new Editor({
+    extensions: richTextExtensions(),
+    content: '<pre><code>existing code</code></pre>',
+  });
+  editor.commands.setTextSelection(3);
+  insertMermaidCodeBlock(editor, mermaidTemplates[1].source);
+  expect(editor.getJSON().content?.slice(0, 2)).toMatchObject([
+    { type: 'codeBlock', content: [{ text: 'existing code' }] },
+    {
+      type: 'codeBlock',
+      attrs: { language: 'mermaid' },
+      content: [{ text: mermaidTemplates[1].source }],
+    },
+  ]);
+  editor.commands.undo();
+  expect(editor.state.doc.firstChild?.textContent).toBe('existing code');
+  expect(editor.getJSON().content?.filter((node) => node.type === 'codeBlock')).toHaveLength(1);
+  editor.destroy();
+});
+
+it('replaces only selected text when inserting a chosen Mermaid template', () => {
+  const editor = new Editor({
+    extensions: richTextExtensions(),
+    content: '<p>before selected after</p>',
+  });
+  editor.commands.setTextSelection({ from: 8, to: 16 });
+  insertMermaidCodeBlock(editor, mermaidTemplates[2].source);
+  expect(editor.getJSON().content).toMatchObject([
+    { type: 'paragraph', content: [{ text: 'before ' }] },
+    { type: 'codeBlock', content: [{ text: mermaidTemplates[2].source }] },
+    { type: 'paragraph', content: [{ text: ' after' }] },
+  ]);
+  editor.destroy();
+});
+
+it.each(mermaidTemplates)('preserves $label source through Markdown and JSON', (template) => {
+  const editor = new Editor({ extensions: richTextExtensions(), content: '<p></p>' });
+  insertMermaidCodeBlock(editor, template.source);
+  const saved = editor.getJSON();
+  expect(saved.content?.[0]).toMatchObject({
+    type: 'codeBlock',
+    attrs: { language: 'mermaid' },
+    content: [{ type: 'text', text: template.source }],
+  });
+  const markdown = editor.getMarkdown();
+  expect(markdown).toContain('```mermaid\n' + template.source);
+  editor.commands.setContent(markdown, { contentType: 'markdown' });
+  expect(editor.state.doc.firstChild?.textContent).toBe(template.source);
+  editor.commands.setContent(saved);
+  expect(editor.getMarkdown()).toBe(markdown);
+  editor.destroy();
+});
+
+it('switches Mermaid source and preview without changing the saved document or losing the code DOM', async () => {
+  const change = vi.fn();
+  const { container } = renderEditor(
+    <MarkdownEditor
+      value={'```mermaid\nflowchart LR\n  A --> B\n```'}
+      onChange={change}
+      ariaLabel="正文"
+    />,
+  );
+  const source = await screen.findByRole('tab', { name: '源码' });
+  const code = container.querySelector('code.language-mermaid');
+  expect(code).toBeVisible();
+  change.mockClear();
+  fireEvent.click(screen.getByRole('tab', { name: '预览' }));
+  expect(await screen.findByTestId('mermaid-chart')).toHaveTextContent('flowchart LR A --> B');
+  expect(code).not.toBeVisible();
+  expect(code).toBeInTheDocument();
+  fireEvent.click(source);
+  expect(code).toBeVisible();
+  expect(change).not.toHaveBeenCalled();
+});
+
+it('disables Mermaid insertion for a read-only editor', async () => {
+  renderEditor(<MarkdownEditor value="正文" onChange={vi.fn()} ariaLabel="正文" disabled />);
+  expect(await screen.findByRole('button', { name: 'Mermaid 图表' })).toBeDisabled();
+});
+
+it('renders read-only diagrams with a hidden ProseMirror source target', async () => {
+  const chart = 'flowchart LR\n  A --> B';
+  const { container } = renderEditor(
+    <RichDocumentPreview
+      document={{
+        version: 1,
+        content: {
+          type: 'doc',
+          content: [
+            {
+              type: 'codeBlock',
+              attrs: { language: 'mermaid' },
+              content: [{ type: 'text', text: chart }],
+            },
+          ],
+        },
+      }}
+    />,
+  );
+  expect(await screen.findByTestId('mermaid-chart')).toHaveTextContent('flowchart LR A --> B');
+  const source = container.querySelector('[data-node-view-content]');
+  expect(source).toHaveTextContent('flowchart LR A --> B');
+  expect(source).not.toBeVisible();
+  expect(container.querySelector('.node-codeBlock > [data-node-view-content-react]')).toBeNull();
 });

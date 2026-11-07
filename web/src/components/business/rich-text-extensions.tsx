@@ -16,6 +16,7 @@ import { Image } from '@tiptap/extension-image';
 import { TableKit } from '@tiptap/extension-table';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { cn } from '@/lib/utils';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MarkdownPreview } from './markdown-preview';
 import { InlineImage, InlineFileLink, inlineAttachmentId } from './attachment-image';
 import { imageWidthFromTitle, imageTitleWithWidth } from './markdown-image-size';
@@ -182,19 +183,51 @@ const AttachmentImage = Image.configure({ inline: true, allowBase64: false }).ex
 });
 
 function CodeBlockView({ editor, node }: NodeViewProps) {
-  if (editor.isEditable)
-    return (
-      <NodeViewWrapper as="pre">
-        <NodeViewContent<'code'> as="code" />
-      </NodeViewWrapper>
-    );
   const language = typeof node.attrs.language === 'string' ? node.attrs.language : '';
   const fence = '`'.repeat(
     Math.max(3, ...[...node.textContent.matchAll(/`+/g)].map((match) => match[0].length + 1)),
   );
+  const source = `${fence}${language}\n${node.textContent}\n${fence}`;
+  if (editor.isEditable) {
+    if (language !== 'mermaid')
+      return (
+        <NodeViewWrapper as="pre">
+          <NodeViewContent<'code'> as="code" />
+        </NodeViewWrapper>
+      );
+    return (
+      <NodeViewWrapper data-language="mermaid" className="my-2 min-w-0">
+        <Tabs defaultValue="source">
+          <div
+            contentEditable={false}
+            className="flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="text-xs font-medium text-muted-foreground">Mermaid</span>
+            <TabsList aria-label="Mermaid 显示方式">
+              <TabsTrigger value="source">源码</TabsTrigger>
+              <TabsTrigger value="preview">预览</TabsTrigger>
+            </TabsList>
+          </div>
+          {/* ProseMirror owns this DOM: keep it mounted while previewing. */}
+          <TabsContent value="source" keepMounted>
+            <pre>
+              <NodeViewContent<'code'> as="code" className="language-mermaid" />
+            </pre>
+          </TabsContent>
+          <TabsContent value="preview" contentEditable={false}>
+            <MarkdownPreview source={source} />
+          </TabsContent>
+        </Tabs>
+      </NodeViewWrapper>
+    );
+  }
   return (
     <NodeViewWrapper>
-      <MarkdownPreview source={`${fence}${language}\n${node.textContent}\n${fence}`} />
+      <div contentEditable={false}>
+        <MarkdownPreview source={source} />
+      </div>
+      {/* Without a target Tiptap appends its source DOM beside the preview. */}
+      <NodeViewContent hidden aria-hidden="true" className="hidden" />
     </NodeViewWrapper>
   );
 }
@@ -227,7 +260,7 @@ function BodyLinkView({ mark, editor }: MarkViewProps) {
     </InlineFileLink>
   );
 }
-function kitWithViews(readOnly: boolean) {
+function kitWithViews() {
   return StarterKit.extend({
     addExtensions() {
       return (this.parent?.() ?? []).map((extension) => {
@@ -251,7 +284,7 @@ function kitWithViews(readOnly: boolean) {
               return ReactMarkViewRenderer(BodyLinkView);
             },
           });
-        if (readOnly && extension.name === 'codeBlock')
+        if (extension.name === 'codeBlock')
           return extension.extend({
             addNodeView() {
               return ReactNodeViewRenderer(CodeBlockView);
@@ -262,8 +295,8 @@ function kitWithViews(readOnly: boolean) {
     },
   });
 }
-export function richTextExtensions(placeholder = '', readOnly = false) {
-  const kit = kitWithViews(readOnly);
+export function richTextExtensions(placeholder = '') {
+  const kit = kitWithViews();
   return [
     kit.configure({
       heading: { levels: [1, 2, 3] },

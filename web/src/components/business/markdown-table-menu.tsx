@@ -1,61 +1,89 @@
 import { useState } from 'react';
 import { useEditorState, type Editor } from '@tiptap/react';
-import { Table2 } from 'lucide-react';
+import { ChevronDown, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
-export function MarkdownTableMenu({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
+export function MarkdownTableMenu({
+  editor,
+  disabled,
+  contextual = false,
+  open,
+  onOpenChange,
+}: {
+  editor: Editor;
+  disabled?: boolean;
+  contextual?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const [size, setSize] = useState({ rows: 3, cols: 3 });
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
       inTable: current.isActive('table'),
-      addRow: current.can().addRowAfter(),
-      addColumn: current.can().addColumnAfter(),
+      addRowBefore: current.can().addRowBefore(),
+      addRowAfter: current.can().addRowAfter(),
+      addColumnBefore: current.can().addColumnBefore(),
+      addColumnAfter: current.can().addColumnAfter(),
       deleteRow: current.can().deleteRow(),
       deleteColumn: current.can().deleteColumn(),
     }),
   });
   const chain = () => editor.chain().focus();
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
         render={
           <Button
             type="button"
-            variant={state.inTable ? 'secondary' : 'ghost'}
-            size="icon-sm"
-            aria-label="插入表格"
+            variant={contextual ? 'outline' : state.inTable ? 'secondary' : 'ghost'}
+            size={contextual ? 'sm' : 'icon-sm'}
+            aria-label={contextual ? '表格操作' : '插入表格'}
             title="表格"
             disabled={disabled}
+            onMouseDown={(event) => event.preventDefault()}
           />
         }
       >
         <Table2 />
+        {contextual && (
+          <>
+            表格操作
+            <ChevronDown data-icon="inline-end" />
+          </>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         {state.inTable ? (
-          <>
-            <DropdownMenuItem disabled={!state.addRow} onClick={() => chain().addRowBefore().run()}>
+          <DropdownMenuGroup>
+            <DropdownMenuItem
+              disabled={!state.addRowBefore}
+              onClick={() => chain().addRowBefore().run()}
+            >
               在上方插入行
             </DropdownMenuItem>
-            <DropdownMenuItem disabled={!state.addRow} onClick={() => chain().addRowAfter().run()}>
+            <DropdownMenuItem
+              disabled={!state.addRowAfter}
+              onClick={() => chain().addRowAfter().run()}
+            >
               在下方插入行
             </DropdownMenuItem>
             <DropdownMenuItem
-              disabled={!state.addColumn}
+              disabled={!state.addColumnBefore}
               onClick={() => chain().addColumnBefore().run()}
             >
               在左侧插入列
             </DropdownMenuItem>
             <DropdownMenuItem
-              disabled={!state.addColumn}
+              disabled={!state.addColumnAfter}
               onClick={() => chain().addColumnAfter().run()}
             >
               在右侧插入列
@@ -77,7 +105,7 @@ export function MarkdownTableMenu({ editor, disabled }: { editor: Editor; disabl
             <DropdownMenuItem variant="destructive" onClick={() => chain().deleteTable().run()}>
               删除表格
             </DropdownMenuItem>
-          </>
+          </DropdownMenuGroup>
         ) : (
           <>
             <div className="px-1.5 py-1 text-xs text-muted-foreground" aria-live="polite">

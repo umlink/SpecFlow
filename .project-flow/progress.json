@@ -1,4 +1,31 @@
 {
+  "markdownTableContextMenu20261107": {
+    "date": "2026-11-07",
+    "status": "implemented_with_scoped_verification",
+    "source": "changes/markdown-table-context-menu.md",
+    "scope": "Contextual table menu reusing row/column commands with selection, scroll, focus and full-screen behavior",
+    "checks": {
+      "webUnit": { "files": 3, "passed": 35 },
+      "browserMock": {
+        "files": 2,
+        "passed": 8,
+        "tablePassed": 4,
+        "mermaidRegressionPassed": 4,
+        "viewports": [1440, 1280, 1024]
+      },
+      "typecheck": true,
+      "lint": true,
+      "build": true,
+      "changedFileFormat": true
+    },
+    "limits": [
+      "Mock API persistence only; no real API/database save integration",
+      "No full Web regression or production acceptance; existing build chunk warnings remain"
+    ],
+    "committed": true,
+    "pushed": false,
+    "deployed": false
+  },
   "markdownMermaidEditing20261107": {
     "date": "2026-11-07",
     "status": "implemented_with_scoped_verification",

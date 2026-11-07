@@ -46,6 +46,7 @@ import { cn } from '@/lib/utils';
 import { inlineAttachmentId } from './attachment-image';
 import { MarkdownPreview } from './markdown-preview';
 import { MarkdownTableMenu } from './markdown-table-menu';
+import { MarkdownTableBubbleMenu } from './markdown-table-bubble-menu';
 import { mermaidTemplates } from './mermaid-templates';
 
 export type UploadedReference = { id: string; originalName: string; mimeType: string };
@@ -187,6 +188,7 @@ export function MarkdownEditor({
   preview?: 'edit' | 'live';
 }) {
   const [fullScreen, setFullScreen] = useState(false);
+  const [editorScrollContainer, setEditorScrollContainer] = useState<HTMLDivElement | null>(null);
   const previousFullScreen = useRef(false);
   const imageInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -619,8 +621,11 @@ export function MarkdownEditor({
         )}
         style={fill || fullScreen ? undefined : { height }}
       >
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div ref={setEditorScrollContainer} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <EditorContent editor={editor} className="min-h-full px-3 py-2" />
+          {editorScrollContainer && !disabled && (
+            <MarkdownTableBubbleMenu editor={editor} scrollContainer={editorScrollContainer} />
+          )}
         </div>
         {previewProp === 'live' && (
           <div className="min-h-0 min-w-0 overflow-y-auto px-3 py-2">

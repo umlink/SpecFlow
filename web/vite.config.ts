@@ -35,8 +35,6 @@ export default defineConfig({
       '@tanstack/react-query',
       '@tanstack/react-table',
       '@tanstack/react-virtual',
-      '@uiw/react-markdown-preview',
-      '@uiw/react-md-editor',
       'class-variance-authority',
       'katex',
       'lucide-react',

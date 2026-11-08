@@ -70,6 +70,8 @@ export interface DataTableProps<TData> {
 }
 
 const HEADER_HEIGHT = 40;
+/** Pinned header cells sit above the column-resize separators (z-20). */
+const PINNED_HEADER_Z = 21;
 
 /** Stable cell identity keeps nested editors mounted when presentation rows refresh. */
 export function DataTableValue({ getValue }: { getValue: () => unknown }) {
@@ -225,16 +227,20 @@ export function DataTable<TData>({
   // shadow instead overlaps the preceding cell's right border.
   const hasRightBorder = (index: number) =>
     bordered && index < visibleColumns.length - 1 && !(stickyFirstColumn && index === 0);
-  const cellStyle = (index: number): CSSProperties => {
+  // When the table overflows, a pinned column covers its neighbour. Pinned
+  // header cells therefore stack above the column-resize separators, otherwise
+  // the 1px divider of a covered column keeps floating over the pinned header.
+  const cellStyle = (index: number, header = false): CSSProperties => {
+    const zIndex = header ? PINNED_HEADER_Z : 1;
     if (stickyFirstColumn && index === 0)
       return {
         position: 'sticky',
         left: 0,
-        zIndex: 1,
+        zIndex,
         boxShadow: visibleColumns.length > 1 ? '1px 0 0 var(--border)' : undefined,
       };
     if (stickyLastColumn && index === visibleColumns.length - 1)
-      return { position: 'sticky', right: 0, zIndex: 1, boxShadow: '-1px 0 0 var(--border)' };
+      return { position: 'sticky', right: 0, zIndex, boxShadow: '-1px 0 0 var(--border)' };
     return {};
   };
 
@@ -373,7 +379,7 @@ export function DataTable<TData>({
                           'relative border-b border-border bg-muted px-3 text-left text-sm font-bold whitespace-nowrap text-[#333]',
                           hasRightBorder(index) && 'border-r',
                         )}
-                        style={cellStyle(index)}
+                        style={cellStyle(index, true)}
                       >
                         <div className="truncate pr-1">
                           {header.isPlaceholder

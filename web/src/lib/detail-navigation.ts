@@ -47,6 +47,7 @@ export function detailReturnPath(
                   'assignee',
                   'code',
                   'labelId',
+                  'requirement',
                   'requirementId',
                 ]
               : ['tab', 'resourceId', 'heading'];

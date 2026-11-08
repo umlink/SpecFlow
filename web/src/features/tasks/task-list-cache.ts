@@ -17,6 +17,7 @@ const cacheFiltersSchema = z
     assigneeId: z.string().optional(),
     unassigned: z.boolean().optional(),
     requirementId: z.string().optional(),
+    unlinked: z.boolean().optional(),
     iterationId: z.string().optional(),
     unplanned: z.boolean().optional(),
     code: z.string().optional(),
@@ -31,6 +32,7 @@ function matches(task: TaskSummary, filters: TaskFilters): boolean {
     (!filters.assigneeId || task.assignee?.id === filters.assigneeId) &&
     (!filters.unassigned || task.assignee === null) &&
     (!filters.requirementId || task.requirementId === filters.requirementId) &&
+    (!filters.unlinked || task.requirementId === null) &&
     (!filters.iterationId || task.iterationId === filters.iterationId) &&
     (!filters.unplanned || task.iterationId === null) &&
     (!filters.code || task.code.toUpperCase() === filters.code.trim().toUpperCase()) &&

@@ -186,6 +186,20 @@ describe('DataTable user preferences', () => {
     }
   });
 
+  it('keeps pinned header cells above the column resize separators', () => {
+    render(<DataTable {...props} bordered stickyLastColumn />);
+    // A pinned column covers its neighbour once the table overflows; the covered
+    // column's resize divider (z-20) must stay underneath the pinned header cell,
+    // while body cells keep a low layer so the sticky header still covers rows.
+    expect(Number(screen.getByRole('columnheader', { name: /编码/ }).style.zIndex)).toBeGreaterThan(
+      20,
+    );
+    expect(Number(screen.getByRole('columnheader', { name: '名称' }).style.zIndex)).toBeGreaterThan(
+      20,
+    );
+    expect(Number(screen.getByRole('cell', { name: '需求一' }).style.zIndex)).toBe(1);
+  });
+
   it('resizes with keyboard, clamps boundaries, restores default and survives remount', () => {
     const view = render(<DataTable {...props} />);
     const handle = screen.getByRole('separator', { name: '调整编码列宽' });

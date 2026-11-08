@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import {
-  Folder,
   Upload,
-  FolderPlus,
   RefreshCw,
   Maximize2,
   Download,
@@ -41,66 +39,6 @@ import {
 import { resourceKeys, resourceTreeQuery, resourceMarkdownQuery } from './resource-queries';
 import type { ResourceScope, ResourceCategory, ResourceNode } from './resource-schemas';
 
-function ResourceTree({
-  nodes,
-  parentId,
-  onFile,
-  onFolder,
-  selectedId,
-  folderId,
-}: {
-  nodes: ResourceNode[];
-  parentId: string | null;
-  onFile: (node: ResourceNode) => void;
-  onFolder: (id: string | null) => void;
-  selectedId: string;
-  folderId: string | null;
-}) {
-  return (
-    <ul className="space-y-1">
-      {nodes
-        .filter((n) => n.parentId === parentId)
-        .map((node) => (
-          <li key={node.id}>
-            {node.nodeType === 'folder' ? (
-              <details open>
-                <summary className="cursor-pointer rounded-md px-2 py-1.5 text-sm">
-                  <button
-                    type="button"
-                    className={folderId === node.id ? 'font-semibold' : 'text-muted-foreground'}
-                    onClick={() => onFolder(node.id)}
-                  >
-                    <Folder className="mr-2 inline size-4" />
-                    {node.name}
-                  </button>
-                </summary>
-                <div className="ml-3 border-l pl-2">
-                  <ResourceTree
-                    nodes={nodes}
-                    parentId={node.id}
-                    onFile={onFile}
-                    onFolder={onFolder}
-                    selectedId={selectedId}
-                    folderId={folderId}
-                  />
-                </div>
-              </details>
-            ) : (
-              <button
-                type="button"
-                aria-current={selectedId === node.id ? 'page' : undefined}
-                className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted ${selectedId === node.id ? 'bg-muted font-medium' : ''}`}
-                onClick={() => onFile(node)}
-              >
-                <FileIcon name={node.name} />
-                <span className="truncate">{node.name}</span>
-              </button>
-            )}
-          </li>
-        ))}
-    </ul>
-  );
-}
 function PrdReader({ scope, node }: { scope: ResourceScope; node: ResourceNode }) {
   const query = useQuery(resourceMarkdownQuery(scope, node.id, node.contentRevision));
   const [params] = useSearchParams();
@@ -284,18 +222,14 @@ export function RequirementResourcesPanel({
     session = useSession(),
     input = useRef<HTMLInputElement>(null);
   const [params, setParams] = useSearchParams();
-  const [folderId, setFolderId] = useState<string | null>(null),
-    [error, setError] = useState(''),
+  const [error, setError] = useState(''),
     [notice, setNotice] = useState('');
-  const [edit, setEdit] = useState<ResourceNode | 'folder' | null>(null),
-    [name, setName] = useState(''),
-    [moveTo, setMoveTo] = useState('');
+  const [edit, setEdit] = useState<ResourceNode | null>(null),
+    [name, setName] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<ResourceNode | null>(null),
     [replace, setReplace] = useState<ResourceNode | null>(null);
-  const nodes = query.data?.items ?? [],
-    selected =
-      nodes.find((n) => n.id === params.get('resourceId') && n.nodeType === 'file') ??
-      nodes.find((n) => n.nodeType === 'file');
+  const files = (query.data?.items ?? []).filter((n) => n.nodeType === 'file'),
+    selected = files.find((n) => n.id === params.get('resourceId')) ?? files[0];
   const choose = (node: ResourceNode) =>
     setParams(
       (old) => {
@@ -316,7 +250,7 @@ export function RequirementResourcesPanel({
         setError(
           cause instanceof ApiError
             ? cause.status === 409
-              ? '资料已更新或名称重复，请刷新目录后重试。'
+              ? '资料已更新或名称重复，请刷新后重试。'
               : cause.message
             : cause instanceof Error
               ? cause.message
@@ -349,7 +283,7 @@ export function RequirementResourcesPanel({
                 category,
                 nodeType: 'file',
                 name: file.name,
-                parentId: folderId,
+                parentId: null,
                 attachmentId: uploaded.id,
                 treeVersion,
               },
@@ -370,14 +304,14 @@ export function RequirementResourcesPanel({
   if (query.isPending)
     return (
       <p role="status" className="p-6 text-sm text-muted-foreground">
-        正在加载资料目录…
+        正在加载资料…
       </p>
     );
   if (query.isError)
     return (
       <Alert variant="destructive">
         <AlertDescription>
-          目录加载失败。
+          资料加载失败。
           <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
             重试
           </Button>
@@ -404,23 +338,11 @@ export function RequirementResourcesPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {category === 'prd'
-            ? '完整需求文档，按目录阅读与定位章节'
+            ? '完整需求文档，选择文件阅读与定位章节'
             : '自包含 HTML，文件之间独立预览'}{' '}
-          · {nodes.filter((n) => n.nodeType === 'file').length} 份
+          · {files.length} 份
         </p>
         <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={archived || mutation.isPending}
-            onClick={() => {
-              setEdit('folder');
-              setName('');
-            }}
-          >
-            <FolderPlus data-icon="inline-start" />
-            新建目录
-          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -448,51 +370,24 @@ export function RequirementResourcesPanel({
         </div>
       </div>
       <div className="grid min-h-[600px] min-w-0 overflow-hidden rounded-xl border lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside aria-label="资料目录" className="min-w-0 border-b p-3 lg:border-r lg:border-b-0">
-          <button
-            type="button"
-            className={`mb-2 w-full rounded-md px-2 py-2 text-left text-sm ${folderId === null ? 'font-medium' : 'text-muted-foreground'}`}
-            onClick={() => setFolderId(null)}
-          >
-            全部目录
-          </button>
-          <ResourceTree
-            nodes={nodes}
-            parentId={null}
-            onFile={choose}
-            onFolder={setFolderId}
-            selectedId={selected?.id ?? ''}
-            folderId={folderId}
-          />
-          {nodes.length === 0 && (
+        <aside aria-label="资料列表" className="min-w-0 border-b p-3 lg:border-r lg:border-b-0">
+          <ul className="space-y-1">
+            {files.map((node) => (
+              <li key={node.id}>
+                <button
+                  type="button"
+                  aria-current={selected?.id === node.id ? 'page' : undefined}
+                  className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted ${selected?.id === node.id ? 'bg-muted font-medium' : ''}`}
+                  onClick={() => choose(node)}
+                >
+                  <FileIcon name={node.name} />
+                  <span className="truncate">{node.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {files.length === 0 && (
             <p className="px-2 py-5 text-xs text-muted-foreground">暂无资料，上传文件开始整理。</p>
-          )}
-          {folderId && nodes.some((n) => n.id === folderId) && (
-            <div className="mt-4 flex gap-2 border-t pt-3">
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={archived}
-                onClick={() => {
-                  const folder = nodes.find((n) => n.id === folderId);
-                  if (folder) {
-                    setEdit(folder);
-                    setName(folder.name);
-                    setMoveTo(folder.parentId ?? '');
-                  }
-                }}
-              >
-                编辑目录
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!nodes.some((n) => n.id === folderId && canManage(n))}
-                onClick={() => setConfirmDelete(nodes.find((n) => n.id === folderId) ?? null)}
-              >
-                删除
-              </Button>
-            </div>
           )}
         </aside>
         <div className="min-w-0">
@@ -518,12 +413,11 @@ export function RequirementResourcesPanel({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="重命名或移动文件"
+                    aria-label="重命名文件"
                     disabled={archived || mutation.isPending}
                     onClick={() => {
                       setEdit(selected);
                       setName(selected.name);
-                      setMoveTo(selected.parentId ?? '');
                     }}
                   >
                     <Pencil />
@@ -553,7 +447,7 @@ export function RequirementResourcesPanel({
                     { direction: -1, Icon: ArrowUp, label: '上移' },
                     { direction: 1, Icon: ArrowDown, label: '下移' },
                   ].map(({ direction, Icon, label }) => {
-                    const siblings = nodes.filter((n) => n.parentId === selected.parentId);
+                    const siblings = files;
                     const index = siblings.findIndex((n) => n.id === selected.id);
                     const target = siblings[index + direction];
                     return (
@@ -612,35 +506,20 @@ export function RequirementResourcesPanel({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{edit === 'folder' ? '新建目录' : '编辑资料'}</DialogTitle>
-            <DialogDescription>同目录名称不可重复，目录最多三层。</DialogDescription>
+            <DialogTitle>编辑资料</DialogTitle>
+            <DialogDescription>名称在同一列表内不可重复。</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(event) => {
               event.preventDefault();
               const current = edit;
+              if (!current) return;
               run(async () => {
-                const result =
-                  current === 'folder'
-                    ? await createResource(
-                        scope,
-                        {
-                          category,
-                          nodeType: 'folder',
-                          name,
-                          parentId: folderId,
-                          treeVersion: query.data.treeVersion,
-                        },
-                        crypto.randomUUID(),
-                      )
-                    : current
-                      ? await patchResource(scope, current.id, {
-                          version: current.version,
-                          treeVersion: query.data.treeVersion,
-                          name,
-                          parentId: moveTo || null,
-                        })
-                      : null;
+                const result = await patchResource(scope, current.id, {
+                  version: current.version,
+                  treeVersion: query.data.treeVersion,
+                  name,
+                });
                 setEdit(null);
                 return result;
               });
@@ -657,25 +536,6 @@ export function RequirementResourcesPanel({
                 onChange={(event) => setName(event.target.value)}
               />
             </label>
-            {edit !== 'folder' && (
-              <label className="block text-sm">
-                所在目录
-                <select
-                  className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm"
-                  value={moveTo}
-                  onChange={(event) => setMoveTo(event.target.value)}
-                >
-                  <option value="">根目录</option>
-                  {nodes
-                    .filter((n) => n.nodeType === 'folder' && n.id !== edit?.id)
-                    .map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            )}
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={() => setEdit(null)}>
                 取消
@@ -695,9 +555,9 @@ export function RequirementResourcesPanel({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>删除{confirmDelete?.nodeType === 'folder' ? '目录' : '文件'}</DialogTitle>
+            <DialogTitle>删除文件</DialogTitle>
             <DialogDescription>
-              {confirmDelete?.name} 删除后不可恢复。目录必须为空；旧 AI 回答会标记其来源不可用。
+              {confirmDelete?.name} 删除后不可恢复；旧 AI 回答会标记其来源不可用。
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -716,7 +576,6 @@ export function RequirementResourcesPanel({
                       confirmDelete.version,
                       query.data.treeVersion,
                     );
-                    if (folderId === confirmDelete.id) setFolderId(null);
                     setConfirmDelete(null);
                   });
               }}

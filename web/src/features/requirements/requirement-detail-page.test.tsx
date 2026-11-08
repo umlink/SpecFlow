@@ -143,6 +143,12 @@ function harness() {
   return { ...view, client, router };
 }
 describe('requirement detail page', () => {
+  it('does not render the label picker on the requirement detail page', async () => {
+    harness();
+    await screen.findByText('统一登录体验');
+    expect(screen.queryByRole('button', { name: '设置标签' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('事项标签')).not.toBeInTheDocument();
+  });
   it('reassigns through the existing versioned endpoint and shows the confirmed value', async () => {
     const user = userEvent.setup();
     vi.mocked(api.updateRequirementFields).mockImplementation(() => {

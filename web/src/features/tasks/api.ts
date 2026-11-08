@@ -17,6 +17,7 @@ export type TaskFilters = {
   assigneeId?: string;
   unassigned?: boolean;
   requirementId?: string;
+  unlinked?: boolean;
   iterationId?: string;
   unplanned?: boolean;
   code?: string;
@@ -28,7 +29,11 @@ export function taskFilterQuery(filters: TaskFilters): Omit<ListQuery, 'cursor' 
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.assigneeId ? { assigneeId: filters.assigneeId } : {}),
     ...(filters.unassigned ? { unassigned: 'true' as const } : {}),
-    ...(filters.requirementId ? { requirementId: filters.requirementId } : {}),
+    ...(filters.unlinked
+      ? { unlinked: 'true' as const }
+      : filters.requirementId
+        ? { requirementId: filters.requirementId }
+        : {}),
     ...(filters.iterationId ? { iterationId: filters.iterationId } : {}),
     ...(filters.unplanned ? { unplanned: 'true' as const } : {}),
     ...(filters.code?.trim() ? { code: filters.code.trim() } : {}),

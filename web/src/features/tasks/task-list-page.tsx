@@ -1,7 +1,7 @@
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { z } from 'zod';
-import { requirementDetailQuery } from '@/features/requirements';
+import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requirements';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { useLocation } from 'react-router';
 import { taskFilterQuery } from './api';
@@ -70,14 +70,18 @@ function TaskListPageBody() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const requirementId = params.get('requirementId') ?? '';
-  const validRequirement = !requirementId || z.uuid().safeParse(requirementId).success;
+  // `requirementId` stays as the deep-link alias from requirement details; the picker owns `requirement`.
+  const requirementFilter = parseParam(params.get('requirement') ?? params.get('requirementId'));
+  const unlinked = requirementFilter === 'unlinked';
+  const linkedRequirementId = unlinked ? '' : requirementFilter;
+  const validRequirement =
+    !requirementFilter || unlinked || z.uuid().safeParse(requirementFilter).success;
   const requirement = useQuery({
-    ...requirementDetailQuery(tenantId, projectId, requirementId),
-    enabled: Boolean(requirementId) && validRequirement,
+    ...requirementDetailQuery(tenantId, projectId, linkedRequirementId),
+    enabled: Boolean(linkedRequirementId) && validRequirement,
   });
   const contextReady =
-    !requirementId || (validRequirement && Boolean(requirement.data) && !requirement.isError);
+    !linkedRequirementId || (validRequirement && Boolean(requirement.data) && !requirement.isError);
   const view = params.get('view') === 'board' ? 'board' : 'list';
   const [codeDraft, setCodeDraft] = useUrlDraft(parseParam(params.get('code')));
   const status = parseEnum(params.get('status'), taskStatuses);
@@ -88,7 +92,8 @@ function TaskListPageBody() {
   const labelId = parseParam(params.get('labelId'));
   const filters: TaskFilters = useMemo(() => {
     const parsed: TaskFilters = {};
-    if (requirementId) parsed.requirementId = requirementId;
+    if (unlinked) parsed.unlinked = true;
+    else if (requirementFilter) parsed.requirementId = requirementFilter;
     if (status) parsed.status = status;
     if (priority) parsed.priority = priority;
     if (iteration === 'unplanned') parsed.unplanned = true;
@@ -98,7 +103,7 @@ function TaskListPageBody() {
     if (code) parsed.code = code;
     if (labelId) parsed.labelId = labelId;
     return parsed;
-  }, [status, priority, iteration, assignee, code, labelId, requirementId]);
+  }, [status, priority, iteration, assignee, code, labelId, requirementFilter, unlinked]);
   const query = useInfiniteQuery({
     ...taskListQuery(tenantId, projectId, filters),
     enabled: view === 'list' && contextReady,
@@ -127,6 +132,7 @@ function TaskListPageBody() {
       const values = new URLSearchParams(previous);
       values.delete('taskId');
       values.delete('taskProjectId');
+      if ('requirement' in next) values.delete('requirementId');
       for (const [key, value] of Object.entries(next)) {
         if (value) values.set(key, value);
         else values.delete(key);
@@ -137,12 +143,17 @@ function TaskListPageBody() {
   const loading = query.isPending || iterations.isPending;
   const loadError = query.error;
   if (!validRequirement)
-    return <ProjectEmpty title="需求筛选参数无效" description="请返回需求详情重新打开关联任务。" />;
-  if (requirementId && requirement.isError)
+    return (
+      <ProjectEmpty
+        title="需求筛选参数无效"
+        description="请清除该筛选条件，或从需求详情重新打开关联任务。"
+      />
+    );
+  if (linkedRequirementId && requirement.isError)
     return (
       <ProjectError
         error={requirement.error}
-        title="关联需求不可用"
+        title="所选需求不可用"
         onRetry={() => void requirement.refetch()}
       />
     );
@@ -153,16 +164,6 @@ function TaskListPageBody() {
       onValueChange={(value) => update({ view: value === 'board' ? 'board' : null })}
       className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4"
     >
-      {requirementId && (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span>
-            关联需求：{requirement.data?.code} · {requirement.data?.title}
-          </span>
-          <Button size="sm" variant="ghost" onClick={() => update({ requirementId: null })}>
-            清除需求筛选
-          </Button>
-        </div>
-      )}
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <DropdownMenu>
           <DropdownMenuTrigger render={<FilterTrigger className="w-32" aria-label="按状态筛选" />}>
@@ -220,6 +221,16 @@ function TaskListPageBody() {
           selectedLabel={iterationNames.get(iteration)}
           onChange={(value) => update({ iteration: value })}
         />
+        <RequirementSearchSelect
+          mode="filter"
+          tenantId={tenantId}
+          projectId={projectId}
+          value={requirementFilter}
+          selectedLabel={
+            requirement.data ? `${requirement.data.code} · ${requirement.data.title}` : undefined
+          }
+          onChange={(value) => update({ requirement: value })}
+        />
         <ProjectMemberSearchSelect
           tenantId={tenantId}
           projectId={projectId}
@@ -259,6 +270,7 @@ function TaskListPageBody() {
               iteration: null,
               assignee: null,
               code: null,
+              requirement: null,
               requirementId: null,
             });
           }}
@@ -302,7 +314,7 @@ function TaskListPageBody() {
             />
             {requirement.data?.status !== 'cancelled' && (
               <CreateTaskDialog
-                key={`${requirementId || 'all'}:${params.get('newTask') ?? ''}`}
+                key={`${requirementFilter || 'all'}:${params.get('newTask') ?? ''}`}
                 autoOpen={params.get('newTask') === '1'}
                 onClosed={() => update({ newTask: null })}
                 tenantId={tenantId}

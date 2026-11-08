@@ -7,7 +7,8 @@ import { defectQuery } from '../../defects/dto/defects.dto.js';
 const batch = { limit: z.coerce.number().int().min(1).max(100).default(100) };
 export const taskExportQuery = taskQuery
   .safeExtend(batch)
-  .refine((q) => !q.cursor, 'Excel exports do not accept list cursors');
+  .refine((q) => !q.cursor, 'Excel exports do not accept list cursors')
+  .refine((q) => !(q.unlinked && q.requirementId), 'Conflicting filters');
 export const requirementExportQuery = requirementQuery
   .safeExtend(batch)
   .refine((q) => !q.cursor, 'Excel exports do not accept list cursors');

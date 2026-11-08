@@ -33,6 +33,16 @@ describe('scoped detail return paths', () => {
   });
 });
 
+it('keeps requirement filters on task list return paths', () => {
+  for (const suffix of [
+    '/tasks?requirement=unlinked&status=todo',
+    `/tasks?requirementId=${tenant}`,
+  ]) {
+    const value = paths.project(tenant, project) + suffix;
+    expect(detailReturnPath(value, tenant, project)).toBe(value);
+  }
+});
+
 it('retains same-scope list and search filters without accepting arbitrary return parameters', () => {
   for (const suffix of [
     '/requirements?status=confirmed&labelId=tag',

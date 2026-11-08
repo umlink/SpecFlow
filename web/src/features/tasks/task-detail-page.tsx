@@ -70,6 +70,7 @@ import {
 } from './api';
 import {
   invalidateTaskScope,
+  refreshTaskDerivedViews,
   taskChildrenQuery,
   taskDetailQuery,
   taskHistoryQuery,
@@ -180,6 +181,7 @@ function TaskDetailPageBody({
     enabled: Boolean(query.data?.requirementId),
   });
   const [error, setError] = useState<string | null>(null);
+  const [syncWarning, setSyncWarning] = useState(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const [titleEditing, setTitleEditing] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -250,9 +252,12 @@ function TaskDetailPageBody({
     actionLock.current = true;
     setActing(true);
     setError(null);
+    setSyncWarning(false);
     try {
       const updated = await action();
-      await invalidateTaskScope(queryClient, tenantId, projectId, taskId);
+      await invalidateTaskScope(queryClient, tenantId, projectId, taskId, {
+        onDerivedError: () => setSyncWarning(true),
+      });
       setConflict(false);
       return updated;
     } catch (cause) {
@@ -262,6 +267,15 @@ function TaskDetailPageBody({
     } finally {
       actionLock.current = false;
       setActing(false);
+    }
+  }
+  // The task itself is already saved; only the derived dashboards failed to refresh.
+  async function retryDerived(): Promise<void> {
+    try {
+      await refreshTaskDerivedViews(queryClient, tenantId, projectId);
+      setSyncWarning(false);
+    } catch {
+      setSyncWarning(true);
     }
   }
   if (query.isPending) return <TaskDetailSkeleton />;
@@ -642,7 +656,7 @@ function TaskDetailPageBody({
           </DropdownMenu>
         </div>
       </TaskDetailControlsSlot>
-      {(archived || error) && (
+      {(archived || error || syncWarning) && (
         <header className="flex flex-col gap-3">
           {archived && (
             <Alert>
@@ -654,6 +668,22 @@ function TaskDetailPageBody({
             <Alert variant="destructive">
               <AlertTitle>操作未完成</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          {syncWarning && (
+            <Alert>
+              <AlertTitle>概览数据未同步</AlertTitle>
+              <AlertDescription className="flex flex-wrap items-center gap-2">
+                <span>任务本身已保存；工作台、概览与风险视图刷新失败，可能暂时显示旧值。</span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void retryDerived()}
+                >
+                  重新同步
+                </Button>
+              </AlertDescription>
             </Alert>
           )}
         </header>

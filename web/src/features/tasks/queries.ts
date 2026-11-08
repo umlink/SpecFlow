@@ -53,13 +53,37 @@ export const taskHistoryQuery = (tenantId: string, projectId: string, taskId: st
     staleTime: 15000,
     retry: retryReadFailure,
   });
-/** Task writes also touch the list and aggregate views such as the dashboard. */
+/** Derived read models: they settle behind the write instead of holding it open. */
+const derivedTaskKeys = (tenantId: string, projectId: string) => [
+  ['tenant', tenantId, 'workbench'],
+  ['tenant', tenantId, 'project', projectId, 'dashboard'],
+  ['tenant', tenantId, 'project', projectId, 'risks'],
+];
+export function refreshTaskDerivedViews(
+  queryClient: QueryClient,
+  tenantId: string,
+  projectId: string,
+): Promise<void> {
+  return Promise.all(
+    derivedTaskKeys(tenantId, projectId).map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey }),
+    ),
+  ).then(() => undefined);
+}
+/** Task writes also touch the list and aggregate views such as the dashboard.
+ * Callers await only the views the user is acting on, so a slow or failing dashboard cannot leave
+ * a completed write looking unfinished; derived failures surface through `onDerivedError`.
+ */
 export function invalidateTaskScope(
   queryClient: QueryClient,
   tenantId: string,
   projectId: string,
   taskId: string,
+  options: { onDerivedError?: () => void } = {},
 ): Promise<void> {
+  void refreshTaskDerivedViews(queryClient, tenantId, projectId).catch(() =>
+    options.onDerivedError?.(),
+  );
   return Promise.all([
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'iterations'],
@@ -71,7 +95,6 @@ export function invalidateTaskScope(
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'requirement-task-summary'],
     }),
-    queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'workbench'] }),
     queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'my-tasks'] }),
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'task-children'],
@@ -80,11 +103,5 @@ export function invalidateTaskScope(
       queryKey: ['tenant', tenantId, 'project', projectId, 'task', taskId],
     }),
     queryClient.invalidateQueries({ queryKey: taskScope(tenantId, projectId) }),
-    queryClient.invalidateQueries({
-      queryKey: ['tenant', tenantId, 'project', projectId, 'dashboard'],
-    }),
-    queryClient.invalidateQueries({
-      queryKey: ['tenant', tenantId, 'project', projectId, 'risks'],
-    }),
   ]).then(() => undefined);
 }

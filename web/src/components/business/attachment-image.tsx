@@ -121,7 +121,7 @@ export function InlineImage({
       alt={alt ?? '内嵌图片'}
       draggable={false}
       style={{ width, height: 'auto' }}
-      className="max-w-full rounded-lg border border-border"
+      className="max-w-full"
     />
   );
   if (!preview) return image;

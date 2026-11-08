@@ -18,6 +18,7 @@ import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { StorageProvider } from '../../infrastructure/storage/storage.provider.js';
 import { AccessService } from '../access/access.service.js';
+import type { ProjectContext } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { jobHandler } from '../jobs/job-handler.js';
 import { JobsScheduler } from '../jobs/jobs.scheduler.js';
@@ -524,18 +525,27 @@ export class AttachmentsService implements OnModuleInit {
     );
   }
 
-  /** Caller locks/authorizes the real source document first. No external I/O occurs here. */
+  /** Caller locks/authorizes the real source document first. No external I/O occurs here.
+   * `authorizedScope` must come from a `write:true` authorization of the same project inside the
+   * same transaction; it only avoids repeating those queries, and is ignored when it does not match.
+   */
   async syncReferences(
     tx: Sql,
     actor: Actor,
     document: AttachmentDocument,
     input: { mountIds: readonly string[]; markdown: string },
+    authorizedScope?: ProjectContext,
   ): Promise<void> {
     const parsed = referenceInputSchema.parse(input);
-    const scope = await this.access.project(actor, document.tenantId, document.projectId, {
-      tx,
-      write: true,
-    });
+    const scope =
+      authorizedScope &&
+      authorizedScope.project.id === document.projectId &&
+      authorizedScope.project.tenantId === document.tenantId
+        ? authorizedScope
+        : await this.access.project(actor, document.tenantId, document.projectId, {
+            tx,
+            write: true,
+          });
     const source = await attachmentDocument(tx, document, true);
     requireDocumentEdit(actor, document, source, scope);
     const resource =

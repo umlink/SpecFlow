@@ -56,6 +56,23 @@ describe('confirmed task list cache synchronization', () => {
     client.clear();
   });
 
+  it('removes a task that gains a requirement from the unlinked-only list', () => {
+    const client = new QueryClient();
+    const requirementA = '00000000-0000-4000-8000-000000000020';
+    const key = taskListQuery(tenantA, projectA, { unlinked: true }).queryKey;
+    client.setQueryData(key, pages());
+    syncTaskListWrite(
+      client,
+      tenantA,
+      projectA,
+      taskDetailFixture({ requirementId: requirementA, version: 1 }),
+    );
+    expect(
+      client.getQueryData<InfiniteData<TaskList, string | null>>(key)?.pages[0]?.items,
+    ).toEqual([]);
+    client.clear();
+  });
+
   it('removes a reopened task when its returned iteration no longer matches', () => {
     const client = new QueryClient();
     const key = taskListQuery(tenantA, projectA, {

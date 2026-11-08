@@ -86,6 +86,10 @@ function detail(row: Detail) {
     blockedReason: row.blockedReason,
   };
 }
+/** JSON columns return a stable key order, so identical content compares equal here. */
+function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
 @Injectable()
 export class TasksService {
   constructor(
@@ -110,6 +114,7 @@ export class TasksService {
         labelId: query.labelId ?? null,
         code: query.code ?? null,
         requirementId: query.requirementId ?? null,
+        unlinked: query.unlinked ?? false,
         dueFrom: query.dueFrom ?? null,
         dueTo: query.dueTo ?? null,
         sort: 'updatedAt_desc_id_desc',
@@ -127,7 +132,11 @@ export class TasksService {
         ...(query.code ? { code: query.code } : {}),
         ...(query.parentTaskId ? { parentTaskId: query.parentTaskId } : {}),
         ...(query.labelId ? { labelLinks: { some: { labelId: query.labelId } } } : {}),
-        ...(query.requirementId ? { requirementId: query.requirementId } : {}),
+        ...(query.unlinked
+          ? { requirementId: null }
+          : query.requirementId
+            ? { requirementId: query.requirementId }
+            : {}),
         ...(query.dueFrom || query.dueTo
           ? {
               dueDate: {
@@ -488,7 +497,7 @@ export class TasksService {
     projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
       const relations = body.requirementId !== undefined || body.iterationId !== undefined;
-      await this.access.project(actor, tenantId, projectId, {
+      const scope = await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
         exclusiveProject: relations,
@@ -596,7 +605,13 @@ export class TasksService {
             effectiveDate,
           });
       }
-      if (body.attachments || body.descriptionMd !== undefined) {
+      // Reference sync only consumes the stored document plus an explicit mount list, so an
+      // unchanged body would revalidate identical rows and rewrite nothing; skipping is exact.
+      const referencesChanged =
+        body.attachments !== undefined ||
+        row.descriptionMd !== old.descriptionMd ||
+        !sameJson(row.documents, old.documents);
+      if (referencesChanged) {
         const mountIds =
           body.attachments?.mountIds ??
           (
@@ -622,6 +637,7 @@ export class TasksService {
               row.descriptionMd,
             ),
           },
+          scope,
         );
       }
       if (body.assigneeId !== undefined && old.assigneeId !== body.assigneeId)

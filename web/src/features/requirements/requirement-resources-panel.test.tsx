@@ -17,7 +17,9 @@ const user = '00000000-0000-4000-8000-000000000004',
   fileA = '00000000-0000-4000-8000-000000000005',
   fileB = '00000000-0000-4000-8000-000000000006',
   attachment = '00000000-0000-4000-8000-000000000007',
-  cid = '00000000-0000-4000-8000-000000000008';
+  cid = '00000000-0000-4000-8000-000000000008',
+  legacyFolder = '00000000-0000-4000-8000-000000000009',
+  fileC = '00000000-0000-4000-8000-00000000000a';
 vi.mock('./resource-api');
 vi.mock('@/lib/auth/session', () => ({
   useSession: () => ({
@@ -78,7 +80,21 @@ beforeEach(() => {
   vi.mocked(api.getResourceTree).mockResolvedValue({
     treeVersion: 2,
     prdVersion: 2,
-    items: [node(), node(fileB, '边界说明.md')],
+    items: [
+      node(),
+      node(fileB, '边界说明.md'),
+      {
+        ...node(fileC, '目录内文件.md'),
+        parentId: legacyFolder,
+      },
+      {
+        ...node(legacyFolder, '归档目录'),
+        nodeType: 'folder' as const,
+        attachmentId: null,
+        mimeType: null,
+        sizeBytes: null,
+      },
+    ],
     previewAvailable: false,
     canManage: false,
   });
@@ -121,6 +137,14 @@ describe('requirement document workspace', () => {
       `${fileB}-line-1`,
     );
     expect(screen.getByText('第二份内容')).toBeInTheDocument();
+  });
+  it('renders a flat file list without folder management entries', async () => {
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    await screen.findByRole('heading', { name: '规则' });
+    expect(screen.queryByRole('button', { name: '新建目录' })).toBeNull();
+    expect(screen.queryByText('归档目录')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '目录内文件.md' }));
+    expect(await screen.findByText('第二份内容')).toBeInTheDocument();
   });
   it('keeps reading available in archived projects while disabling upload and write actions', async () => {
     harness(<RequirementResourcesPanel scope={scope} category="prd" archived />);

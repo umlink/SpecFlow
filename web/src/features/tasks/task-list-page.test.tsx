@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
+import * as requirementApi from '@/features/requirements/api';
 import { TaskListPage } from './task-list-page';
 import {
   iterationA,
@@ -18,8 +19,10 @@ import {
 import type { TaskList } from './schemas';
 
 const access = vi.hoisted(() => ({ canWrite: true }));
+const requirementA = '00000000-0000-4000-8000-000000000020';
 
 vi.mock('./api');
+vi.mock('@/features/requirements/api');
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 52,
@@ -104,6 +107,21 @@ vi.mock('@/features/iterations', async (importOriginal) => {
 });
 beforeEach(() => {
   access.canWrite = true;
+  vi.mocked(requirementApi.getRequirement)
+    .mockReset()
+    .mockResolvedValue({
+      id: requirementA,
+      code: 'FLOW-R-1',
+      title: '登录需求',
+      status: 'in_progress',
+    } as never);
+  vi.mocked(requirementApi.listRequirements)
+    .mockReset()
+    .mockResolvedValue({
+      items: [{ id: requirementA, code: 'FLOW-R-1', title: '登录需求', status: 'in_progress' }],
+      total: 1,
+      pageInfo: { nextCursor: null, hasMore: false },
+    } as never);
   vi.mocked(api.getTask).mockReset();
   vi.mocked(api.updateTaskFields).mockReset();
   vi.mocked(api.transitionTask).mockReset();
@@ -309,5 +327,85 @@ describe('task list page', () => {
     expect(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的状态' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的优先级' })).toBeDisabled();
     expect(api.updateTaskFields).not.toHaveBeenCalled();
+  });
+  it('filters tasks without a requirement from the picker and clears the URL condition', async () => {
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
+    await screen.findByText('实现登录表单校验');
+    fireEvent.click(screen.getByLabelText('按需求筛选', { exact: true }));
+    fireEvent.click(await screen.findByRole('option', { name: '未关联需求' }));
+    await waitFor(() =>
+      expect(api.listTasks).toHaveBeenLastCalledWith(
+        tenantA,
+        projectA,
+        { unlinked: true },
+        null,
+        30,
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent('requirement=unlinked');
+    expect(screen.queryByRole('button', { name: '清除需求筛选' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('按需求筛选', { exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: '清空' }));
+    await waitFor(() =>
+      expect(api.listTasks).toHaveBeenLastCalledWith(
+        tenantA,
+        projectA,
+        {},
+        null,
+        30,
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(screen.getByTestId('location')).not.toHaveTextContent('requirement=');
+  });
+  it('keeps the requirement detail deep link and echoes it in the picker', async () => {
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks?requirementId=${requirementA}`);
+    await screen.findByText('实现登录表单校验');
+    expect(api.listTasks).toHaveBeenLastCalledWith(
+      tenantA,
+      projectA,
+      { requirementId: requirementA },
+      null,
+      30,
+      expect.any(AbortSignal),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('按需求筛选', { exact: true })).toHaveTextContent(
+        'FLOW-R-1 · 登录需求',
+      ),
+    );
+    expect(screen.queryByRole('button', { name: '清除需求筛选' })).not.toBeInTheDocument();
+  });
+  it('resets the requirement filter together with the other filters', async () => {
+    harness(
+      `/organizations/${tenantA}/projects/${projectA}/tasks?requirement=unlinked&status=todo`,
+    );
+    await screen.findByText('实现登录表单校验');
+    expect(api.listTasks).toHaveBeenLastCalledWith(
+      tenantA,
+      projectA,
+      { unlinked: true, status: 'todo' },
+      null,
+      30,
+      expect.any(AbortSignal),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /重置/ }));
+    await waitFor(() =>
+      expect(api.listTasks).toHaveBeenLastCalledWith(
+        tenantA,
+        projectA,
+        {},
+        null,
+        30,
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(screen.getByTestId('location')).not.toHaveTextContent('requirement');
+  });
+  it('rejects a malformed requirement filter without querying tasks', async () => {
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks?requirement=not-a-uuid`);
+    expect(await screen.findByText('需求筛选参数无效')).toBeInTheDocument();
+    expect(api.listTasks).not.toHaveBeenCalled();
   });
 });

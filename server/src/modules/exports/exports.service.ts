@@ -210,7 +210,7 @@ export class ExportsService {
         const rows = z
           .array(taskRow)
           .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select},x.requirement_id AS requirementId,x.estimate_hours AS estimate,x.due_date AS dueDate FROM tasks x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ${t.parentTaskId ? Prisma.sql`AND x.parent_task_id=${t.parentTaskId}` : Prisma.empty} ${t.requirementId ? Prisma.sql`AND x.requirement_id=${t.requirementId}` : Prisma.empty} ${t.dueFrom ? Prisma.sql`AND x.due_date>=${calendarDate(t.dueFrom)}` : Prisma.empty} ${t.dueTo ? Prisma.sql`AND x.due_date<=${calendarDate(t.dueTo)}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
+            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select},x.requirement_id AS requirementId,x.estimate_hours AS estimate,x.due_date AS dueDate FROM tasks x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ${t.parentTaskId ? Prisma.sql`AND x.parent_task_id=${t.parentTaskId}` : Prisma.empty} ${t.unlinked ? Prisma.sql`AND x.requirement_id IS NULL` : t.requirementId ? Prisma.sql`AND x.requirement_id=${t.requirementId}` : Prisma.empty} ${t.dueFrom ? Prisma.sql`AND x.due_date>=${calendarDate(t.dueFrom)}` : Prisma.empty} ${t.dueTo ? Prisma.sql`AND x.due_date<=${calendarDate(t.dueTo)}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
           );
         return rows.map((row) => ({
           id: row.id,

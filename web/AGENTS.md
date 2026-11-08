@@ -12,6 +12,6 @@
 - 本地 UI 状态、URL 筛选、服务端缓存各自一个来源；表单使用 RHF + Zod，派生数据直接计算，Effect 仅用于外部同步且负责清理。
 - 先复用 shadcn 基础组件，再做局部业务组件；出现真实跨页面复用再抽公共组件，不搭万能表格/表单配置引擎。
 - 前端只读取受保护的内部附件引用，不持有七牛或模型密钥；Markdown 用统一安全渲染；生成 API 类型通过命令更新。
-- 变更按 [简单 SDD](../.project-flow/development.md) 对应已有 REQ/AC，验证实际 lint/typecheck/build 及受影响交互；缺 scripts/依赖时先落实工程或说明限制，不冒充通过。
+- 变更按 [简单 SDD](../.project-flow/development.md) 对应已有 REQ/AC，验证实际 lint/typecheck/build 及受影响交互；缺 scripts/依赖时先落实工程或说明限制，不冒充通过。样式微调或小功能调整按根约定只做针对性检查，不必跑全量 test/build，未执行的检查如实说明。
 
 当前前端已实现范围、页面入口、验证边界和剩余项见[Web README](README.md)、[交付状态](../.project-flow/changes/delivery-status-sync.md)与[进度](../.project-flow/progress.json)。继续页面开发或判断缺口前核对这些入口及对应 changes；任务列表与正式四列看板均已接入虚拟滚动，看板各列独立分页及有限页缓存，见[看板交付](../.project-flow/changes/task-board.md)。开发专用原型不作正式验收；历史概览微调未追加验证的边界仍保留，本轮看板按自身证据核对。

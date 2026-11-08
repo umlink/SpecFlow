@@ -49,6 +49,28 @@ describe('tasks api', () => {
       }),
     );
   });
+  it('sends unlinked instead of a requirement id for the no-requirement filter', async () => {
+    const mod = await import('@/lib/api/client');
+    const GET = vi.fn(mod.apiClient.GET).mockResolvedValue({
+      response: okResponse(),
+      data: envelope({ items: [], total: 0, pageInfo: { nextCursor: null, hasMore: false } }),
+    } as never);
+    vi.spyOn(mod.apiClient, 'GET').mockImplementation(GET);
+    await api.listTasks(
+      tenantA,
+      projectA,
+      { unlinked: true },
+      null,
+      30,
+      new AbortController().signal,
+    );
+    expect(GET).toHaveBeenCalledWith(
+      '/api/tenants/{tenantId}/projects/{projectId}/tasks',
+      expect.objectContaining({
+        params: expect.objectContaining({ query: { limit: 30, unlinked: 'true' } }),
+      }),
+    );
+  });
   it('omits the iteration for linked requirements and normalizes create payloads', async () => {
     const mod = await import('@/lib/api/client');
     const POST = vi.fn(mod.apiClient.POST).mockResolvedValue({

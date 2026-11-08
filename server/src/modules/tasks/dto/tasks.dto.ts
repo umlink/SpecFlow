@@ -64,6 +64,10 @@ export const taskQuery = z
       .transform((value) => value === 'true')
       .optional(),
     requirementId: z.uuid().optional(),
+    unlinked: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional(),
     iterationId: z.uuid().optional(),
     unplanned: z
       .enum(['true', 'false'])
@@ -76,6 +80,7 @@ export const taskQuery = z
     (value) =>
       !(value.unplanned && value.iterationId) &&
       !(value.unassigned && value.assigneeId) &&
+      !(value.unlinked && value.requirementId) &&
       (!value.dueFrom || !value.dueTo || value.dueFrom <= value.dueTo),
     'Conflicting filters',
   );

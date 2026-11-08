@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: f3be8ff3a37f1c4d75ed69731ef3e9d3a6dc8f66fa22a19aece2c9b6a75f33e9
+// Generated from web/openapi.json; SHA-256: b183bcd289a6f8be42bd2ef3d0aa5ed479094c25d42120ab73b418675dd92a4f
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -14413,6 +14413,7 @@ export interface operations {
                 assigneeId?: string;
                 unassigned?: "true" | "false";
                 requirementId?: string;
+                unlinked?: "true" | "false";
                 iterationId?: string;
                 unplanned?: "true" | "false";
                 dueFrom?: string;
@@ -28578,6 +28579,7 @@ export interface operations {
                 assigneeId?: string;
                 unassigned?: "true" | "false";
                 requirementId?: string;
+                unlinked?: "true" | "false";
                 iterationId?: string;
                 unplanned?: "true" | "false";
                 dueFrom?: string;

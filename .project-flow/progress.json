@@ -1,4 +1,31 @@
 {
+  "taskWritePathConsistency20261108": {
+    "date": "2026-11-08",
+    "status": "implemented_with_scoped_verification",
+    "source": "changes/task-write-path-consistency.md",
+    "scope": "Skip redundant attachment reference sync, reuse write authorization inside the same transaction, and split task write invalidation into blocking and derived groups",
+    "checks": {
+      "serverUnit": { "files": 23, "passed": 93 },
+      "webTaskUnit": { "files": 7, "passed": 51 },
+      "serverIntegration": {
+        "database": "krflow_test",
+        "files": 2,
+        "passed": 28,
+        "specs": ["tasks.integration-spec.ts", "attachments.integration-spec.ts"]
+      },
+      "serverTypecheck": true,
+      "webTypecheck": true,
+      "lint": true,
+      "changedFileFormat": true
+    },
+    "limits": [
+      "No end-to-end or browser run, no pnpm build, and no real HTTP timing for this change",
+      "Rich text revalidation and the detail dialog request waterfall are intentionally unchanged"
+    ],
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  },
   "markdownTableContextMenu20261107": {
     "date": "2026-11-07",
     "status": "implemented_with_scoped_verification",

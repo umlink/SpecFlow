@@ -28,6 +28,7 @@ for (const width of [1440, 1280, 1024]) {
     await expect(editor.locator('p').last()).toHaveText('后文');
     await block.getByRole('tab', { name: '预览', exact: true }).click();
     await expect(block.locator('svg')).toBeVisible();
+    await expect(block.locator('svg')).toHaveCSS('font-family', /Inter/);
     await expect(code).toBeHidden();
     expect(await block.innerText()).not.toContain('flowchart TD');
     await page.screenshot({ path: `test-results/mermaid-${width}.png`, fullPage: true });
@@ -114,14 +115,20 @@ test('all Mermaid type templates render using the pinned runtime (Mock API)', as
   await page.getByRole('button', { name: '编辑需求', exact: true }).click();
   const editor = page.getByLabel('需求描述', { exact: true });
   const card = page.locator('[data-slot="card"]').filter({ has: editor });
+  await card.getByRole('button', { name: '全屏编辑', exact: true }).click();
+  const toolbar = page.getByRole('toolbar', { name: '需求描述格式工具栏', exact: true });
   for (const template of mermaidTemplates) {
-    await card.getByRole('button', { name: 'Mermaid 图表', exact: true }).click();
+    await toolbar.getByRole('button', { name: 'Mermaid 图表', exact: true }).click();
     await page.getByRole('menuitem', { name: template.label, exact: true }).click();
     const block = editor.locator('[data-language="mermaid"]').last();
     expect(await block.locator('code.language-mermaid').textContent()).toBe(template.source);
     await block.getByRole('tab', { name: '预览', exact: true }).click();
     await expect(block.locator('svg')).toBeVisible();
+    await expect(block.locator('svg')).toHaveCSS('font-family', /Inter/);
     await expect(block.getByRole('img', { name: 'Mermaid 图表语法错误' })).toHaveCount(0);
+    await block
+      .locator('svg')
+      .screenshot({ path: `test-results/mermaid-theme-${template.label}.png` });
     await block.getByRole('tab', { name: '源码', exact: true }).click();
     await block.locator('code.language-mermaid').click();
   }

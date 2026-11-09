@@ -5,7 +5,14 @@ let renderSeq = 0;
 
 function loadMermaid() {
   mermaidPromise ??= import('mermaid').then((mod) => {
-    mod.default.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral' });
+    mod.default.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: 'redux-color',
+      look: 'neo',
+      fontFamily: 'Inter, "PingFang SC", "Microsoft YaHei", sans-serif',
+      themeVariables: { fontSize: '14px' },
+    });
     return mod.default;
   });
   return mermaidPromise;
@@ -65,7 +72,7 @@ export default function MermaidBlock({ chart }: { chart: string }) {
   }
   return (
     <div
-      className="flex justify-center overflow-x-auto rounded-lg border border-border bg-background p-3 [&_svg]:max-w-full"
+      className="flex justify-center overflow-x-auto rounded-md bg-muted/20 p-4 [&_svg]:h-auto [&_svg]:max-w-full"
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );

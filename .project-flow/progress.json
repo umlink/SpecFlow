@@ -1,4 +1,29 @@
 {
+  "markdownMermaidTheme20261109": {
+    "date": "2026-11-09",
+    "status": "implemented_with_scoped_verification",
+    "source": "changes/markdown-mermaid-editing.md#2026-11-09-默认主题优化",
+    "scope": "Shared Mermaid redux-color/neo defaults, app font stack and quieter diagram container",
+    "checks": {
+      "webTypecheck": true,
+      "changedFileLintAndFormat": true,
+      "markdownUnit": { "files": 2, "passed": 25 },
+      "browserMock": {
+        "files": 1,
+        "passed": 4,
+        "diagramTypes": 8,
+        "viewports": [1440, 1280, 1024]
+      },
+      "screenshotsInspected": 8
+    },
+    "limits": [
+      "Style-only change: full Web tests and production build not run",
+      "Browser business requests used Mock API; no real API save integration or production acceptance"
+    ],
+    "committed": true,
+    "pushed": false,
+    "deployed": false
+  },
   "sqlOptimizationBacklog20261109": {
     "date": "2026-11-09",
     "status": "pending",

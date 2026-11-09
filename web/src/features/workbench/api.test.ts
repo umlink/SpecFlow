@@ -139,6 +139,42 @@ describe('workbench HTTP boundary', () => {
     controller.abort();
     await rejected;
   });
+  it('preserves existing rich documents when validating workbench details', async () => {
+    const task = fixtureTask();
+    const user = { id: tenantA, displayName: '测试成员' };
+    const documents = {
+      descriptionMd: {
+        version: 1,
+        content: {
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'JSON 正文' }] }],
+        },
+      },
+    };
+    fetchMock.mockResolvedValueOnce(
+      json({
+        ...task,
+        projectId: project.id,
+        assignee: user,
+        createdBy: user,
+        createdAt: task.updatedAt,
+        descriptionMd: 'Markdown 投影',
+        documents,
+        version: 0,
+        iterationId: null,
+        hasCloseSnapshot: false,
+        blockedReason: null,
+        estimateHours: null,
+        requirementId: null,
+      }),
+    );
+    const detail = await getWorkItemDetail(
+      tenantA,
+      { type: 'task', id: task.id, project },
+      new AbortController().signal,
+    );
+    expect(detail.documents).toEqual(documents);
+  });
   it('scopes read-only details to tenant/project and rejects a mismatched object', async () => {
     const t = fixtureTask();
     const user = { id: tenantA, displayName: '测试成员' };

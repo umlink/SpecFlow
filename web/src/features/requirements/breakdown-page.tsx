@@ -1,3 +1,4 @@
+import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -695,7 +696,7 @@ function BreakdownPageBody({
                 <article key={turn.id} className="flex flex-col items-end gap-1">
                   <span className="text-xs text-muted-foreground">你</span>
                   <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-muted px-4 py-2 text-sm">
-                    <p className="whitespace-pre-wrap break-words">{turn.contentMd}</p>
+                    <MarkdownPreview source={turn.contentMd} />
                   </div>
                   {turn.status === 'failed' && (
                     <p className="text-xs text-destructive">
@@ -865,9 +866,12 @@ function BreakdownPageBody({
               </div>
               <div className="space-y-1 text-sm">
                 <p className="font-medium">需求说明</p>
-                <p className="line-clamp-4 whitespace-pre-wrap text-muted-foreground">
-                  {detail.descriptionMd || '未填写需求说明'}
-                </p>
+                <div className="max-h-48 overflow-y-auto">
+                  <MarkdownPreview
+                    source={detail.descriptionMd || '未填写需求说明'}
+                    document={detail.documents?.descriptionMd}
+                  />
+                </div>
                 <p className="text-xs text-muted-foreground">
                   验收标准：
                   {detail.acceptanceCriteriaMd ? '已填写，参与评估' : '未填写，将列为待确认'}
@@ -1067,17 +1071,13 @@ function BreakdownPageBody({
                             <span className="text-xs text-muted-foreground">小时</span>
                             {issue && <span className="text-xs text-destructive">{issue}</span>}
                           </div>
-                          <Textarea
-                            rows={3}
+                          <MarkdownEditor
+                            height={180}
                             placeholder="描述（可选）"
-                            aria-label={`草稿 ${index + 1} 描述`}
+                            ariaLabel={`草稿 ${index + 1} 描述`}
                             value={draft.descriptionMd ?? ''}
                             disabled={confirm.isPending || confirmLocked}
-                            onChange={(event) =>
-                              updateDraft(index, {
-                                descriptionMd: event.target.value || null,
-                              })
-                            }
+                            onChange={(next) => updateDraft(index, { descriptionMd: next || null })}
                           />
                           <p className="text-xs text-muted-foreground">
                             依据：

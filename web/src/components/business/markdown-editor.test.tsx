@@ -296,3 +296,14 @@ it('renders read-only diagrams with a hidden ProseMirror source target', async (
   expect(source).not.toBeVisible();
   expect(container.querySelector('.node-codeBlock > [data-node-view-content-react]')).toBeNull();
 });
+
+it('resets a submitted Markdown draft without restoring content when pending ends', async () => {
+  const change = vi.fn();
+  const view = renderEditor(
+    <MarkdownEditor value="已提交正文" onChange={change} ariaLabel="评论" disabled />,
+  );
+  view.rerender(<MarkdownEditor value="" onChange={change} ariaLabel="评论" />);
+  await waitFor(() => expect(screen.getByLabelText('评论')).toHaveTextContent(''));
+  expect(screen.getByLabelText('评论')).not.toHaveTextContent('已提交正文');
+  expect(change).not.toHaveBeenCalled();
+});

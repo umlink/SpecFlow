@@ -1,3 +1,4 @@
+import { documentsSchema } from '@/lib/rich-text';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
@@ -151,6 +152,7 @@ export const myTasksSchema = z.object({
 >;
 const user = z.object({ id: z.uuid(), displayName: z.string() });
 const detailFields = {
+  documents: documentsSchema,
   id: z.uuid(),
   code: z.string().min(1).max(32),
   projectId: z.uuid(),

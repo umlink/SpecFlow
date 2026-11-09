@@ -1,6 +1,8 @@
+import { MarkdownEditor } from '@/components/business/markdown-editor';
+import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -32,7 +34,7 @@ function CasePreview({ testCase }: { testCase: TestCase }) {
         {testCase.title} · {testCase.priority} · {testCase.method} · v{testCase.version}
       </p>
       {(['objectiveMd', 'preconditionMd', 'testDataMd', 'applicabilityMd'] as const).map((key) => (
-        <p key={key} className="whitespace-pre-wrap">
+        <section key={key}>
           {
             {
               objectiveMd: '目标',
@@ -41,16 +43,16 @@ function CasePreview({ testCase }: { testCase: TestCase }) {
               applicabilityMd: '适用范围',
             }[key]
           }
-          ：{testCase[key] || '未填写'}
-        </p>
+          <MarkdownPreview source={testCase[key] || '未填写'} />
+        </section>
       ))}
       <ol className="flex flex-col gap-3">
         {testCase.steps.map((step, index) => (
           <li key={step.stepId}>
-            <p>
-              {index + 1}. {step.action}
-            </p>
-            <p className="text-muted-foreground">预期：{step.expected}</p>
+            <p>步骤 {index + 1}</p>
+            <MarkdownPreview source={step.action} />
+            <p className="text-muted-foreground">预期</p>
+            <MarkdownPreview source={step.expected} />
           </li>
         ))}
       </ol>
@@ -178,7 +180,18 @@ function DraftEditor({
                   }[key]
                 }
               </FieldLabel>
-              <Textarea aria-label={`建议${key}`} {...form.register(key)} />
+              <Controller
+                control={form.control}
+                name={key}
+                render={({ field }) => (
+                  <MarkdownEditor
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    ariaLabel={`建议${key}`}
+                    height={160}
+                  />
+                )}
+              />
             </Field>
           ),
         )}
@@ -186,17 +199,33 @@ function DraftEditor({
           <FieldGroup key={step.id} className="rounded-lg border p-3">
             <Field>
               <FieldLabel>步骤 {index + 1}</FieldLabel>
-              <Textarea
-                aria-label={`建议步骤 ${index + 1}`}
-                {...form.register(`steps.${index}.action`)}
+              <Controller
+                control={form.control}
+                name={`steps.${index}.action`}
+                render={({ field }) => (
+                  <MarkdownEditor
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    ariaLabel={`建议步骤 ${index + 1}`}
+                    height={160}
+                  />
+                )}
               />
               <FieldError>{form.formState.errors.steps?.[index]?.action?.message}</FieldError>
             </Field>
             <Field>
               <FieldLabel>预期结果 {index + 1}</FieldLabel>
-              <Textarea
-                aria-label={`建议预期 ${index + 1}`}
-                {...form.register(`steps.${index}.expected`)}
+              <Controller
+                control={form.control}
+                name={`steps.${index}.expected`}
+                render={({ field }) => (
+                  <MarkdownEditor
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    ariaLabel={`建议预期 ${index + 1}`}
+                    height={160}
+                  />
+                )}
               />
               <FieldError>{form.formState.errors.steps?.[index]?.expected?.message}</FieldError>
             </Field>

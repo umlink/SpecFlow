@@ -1,7 +1,8 @@
+import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useProjectAccess } from '@/features/projects';
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -19,7 +20,6 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
 import { createIteration } from './api';
@@ -137,14 +137,20 @@ export function CreateIterationDialog({
                 </Field>
               </div>
               <Field data-invalid={Boolean(errors.goalMd)}>
-                <FieldLabel htmlFor="iteration-goal">目标（Markdown，可选）</FieldLabel>
-                <Textarea
-                  className="border-transparent bg-secondary shadow-none"
-                  id="iteration-goal"
-                  rows={4}
-                  placeholder="本迭代要达成的目标；支持 Markdown"
-                  aria-invalid={Boolean(errors.goalMd)}
-                  {...form.register('goalMd')}
+                <FieldLabel>目标（Markdown，可选）</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="goalMd"
+                  render={({ field }) => (
+                    <MarkdownEditor
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                      ariaLabel="迭代目标"
+                      height={160}
+                      disabled={mutation.isPending || !canWrite}
+                      placeholder="本迭代要达成的目标；支持 Markdown"
+                    />
+                  )}
                 />
                 <FieldError errors={[errors.goalMd]} />
               </Field>

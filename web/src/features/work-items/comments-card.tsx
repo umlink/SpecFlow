@@ -1,3 +1,4 @@
+import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useQuery } from '@tanstack/react-query';
 import { projectQuery } from '@/features/projects';
 import {
@@ -16,7 +17,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import { useSession } from '@/lib/auth/session';
@@ -113,14 +113,13 @@ export function DocumentCommentsCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <Textarea
-            className="focus-visible:ring-inset"
-            disabled={readOnly}
+          <MarkdownEditor
+            disabled={readOnly || create.isPending}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            rows={3}
+            onChange={(next) => setDraft(next)}
+            height={160}
             placeholder="写下评论，支持 Markdown（@ 提醒将在后续版本开放）"
-            aria-label="评论内容"
+            ariaLabel="评论内容"
           />
           <div
             className={

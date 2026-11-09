@@ -44,6 +44,7 @@
 - 公共 `MarkdownEditor` 同时接收旧 Markdown 与可选的版本化 `document`，有 JSON 时优先使用 JSON；编辑回调同时返回 Markdown 投影和 JSON，不能只接收 Markdown 而丢弃 JSON。公共 `MarkdownPreview` 同样优先渲染 JSON，编辑与阅读复用节点定义。
 - 任务描述、需求描述/验收标准、缺陷五个正文字段和平台接入教程通过 `documents` 字段传递 `{ 字段名: { version: 1, content: TiptapJSON } }`。JSON 为主数据；后端统一生成原 Markdown 字段，供 AI 输入、复制、导出与检索使用。
 - AI 回答、报告、PRD 文件、评论等现有 Markdown 来源继续使用安全 Markdown 渲染，流式输出不改为 JSON。AI 草稿确认落地后，后续人工编辑逐字段转为 JSON；不批量重写旧正文。
+- 迭代目标、评论、AI 任务草稿描述、缺陷处理说明、测试用例正文/操作预期、建议草稿、澄清及人工观察统一复用公共 Markdown 编辑器；这些尚无 `documents` 契约的字段继续保存 Markdown 投影，不新增上传入口，JSON 专属排版属性不承诺跨保存保留。工作台详情与 AI 拆解的需求参考优先读取接口已有 JSON 正文。标题、备注、结构化引用、逐行测试依据、提示词及 AI 指令输入保留各自的纯文本语义。
 - 服务端校验版本、节点、标记、属性、链接协议及图片应用引用；正文写入、派生 Markdown、版本更新和附件引用在原事务内完成。旧客户端修改 Markdown 时清除该字段的旧 JSON；只改标题/属性时保留正文 JSON。
 - 将已有富文本提供给 AI 时使用派生 Markdown。未来 AI 局部润色只替换明确选区；整篇 Markdown 替换不能承诺保留复杂格式。
 

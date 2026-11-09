@@ -1,6 +1,7 @@
+import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useEffect, useRef } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { z } from 'zod';
@@ -23,7 +24,6 @@ import {
   SelectValue,
 } from '@/components/common/option-dropdown';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
@@ -327,40 +327,83 @@ export function TestCaseEditorDialog({
                 </Field>
               </div>
               <Field>
-                <FieldLabel htmlFor="test-case-objective">测试目的</FieldLabel>
-                <Textarea id="test-case-objective" rows={2} {...form.register('objectiveMd')} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="test-case-precondition">前置条件</FieldLabel>
-                <Textarea
-                  id="test-case-precondition"
-                  rows={2}
-                  {...form.register('preconditionMd')}
+                <FieldLabel>测试目的</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="objectiveMd"
+                  render={({ field }) => (
+                    <MarkdownEditor
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                      ariaLabel="测试目的"
+                      height={160}
+                      disabled={mutation.isPending}
+                    />
+                  )}
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="test-case-data">测试数据</FieldLabel>
-                <Textarea id="test-case-data" rows={2} {...form.register('testDataMd')} />
+                <FieldLabel>前置条件</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="preconditionMd"
+                  render={({ field }) => (
+                    <MarkdownEditor
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                      ariaLabel="前置条件"
+                      height={160}
+                      disabled={mutation.isPending}
+                    />
+                  )}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>测试数据</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="testDataMd"
+                  render={({ field }) => (
+                    <MarkdownEditor
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                      ariaLabel="测试数据"
+                      height={160}
+                      disabled={mutation.isPending}
+                    />
+                  )}
+                />
               </Field>
               <Field>
                 <FieldLabel>操作步骤与预期</FieldLabel>
                 <div className="flex flex-col gap-3">
                   {steps.fields.map((field, index) => (
-                    <div
-                      className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto]"
-                      key={field.id}
-                    >
-                      <Textarea
-                        aria-label={`步骤 ${index + 1} 操作`}
-                        placeholder={`步骤 ${index + 1} 操作`}
-                        rows={3}
-                        {...form.register(`steps.${index}.action`)}
+                    <div className="grid gap-2 rounded-lg border p-3 " key={field.id}>
+                      <Controller
+                        control={form.control}
+                        name={`steps.${index}.action`}
+                        render={({ field }) => (
+                          <MarkdownEditor
+                            value={field.value ?? ''}
+                            onChange={field.onChange}
+                            ariaLabel={`步骤 ${index + 1} 操作`}
+                            height={160}
+                            disabled={mutation.isPending}
+                          />
+                        )}
                       />
-                      <Textarea
-                        aria-label={`步骤 ${index + 1} 预期`}
-                        placeholder="可判定的预期结果"
-                        rows={3}
-                        {...form.register(`steps.${index}.expected`)}
+                      <Controller
+                        control={form.control}
+                        name={`steps.${index}.expected`}
+                        render={({ field }) => (
+                          <MarkdownEditor
+                            value={field.value ?? ''}
+                            onChange={field.onChange}
+                            ariaLabel={`步骤 ${index + 1} 预期`}
+                            height={160}
+                            disabled={mutation.isPending}
+                          />
+                        )}
                       />
                       <Button
                         type="button"
@@ -400,11 +443,19 @@ export function TestCaseEditorDialog({
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="test-case-applicability">适用说明</FieldLabel>
-                <Textarea
-                  id="test-case-applicability"
-                  rows={2}
-                  {...form.register('applicabilityMd')}
+                <FieldLabel>适用说明</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="applicabilityMd"
+                  render={({ field }) => (
+                    <MarkdownEditor
+                      value={field.value ?? ''}
+                      onChange={field.onChange}
+                      ariaLabel="适用说明"
+                      height={160}
+                      disabled={mutation.isPending}
+                    />
+                  )}
                 />
               </Field>
               {form.formState.errors.root?.message && (

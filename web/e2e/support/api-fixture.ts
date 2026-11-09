@@ -214,6 +214,7 @@ export async function mockApi(
     projectCreates: 0,
     iterationStatus: (options.iterationStatus ?? 'active') as string,
     iterationName: '迭代一',
+    iterationGoal: '完成统一登录体验第一阶段。' as string | null,
     iterationVersion: 0,
     requirementStatus: 'confirmed' as string,
     requirementTitle: '统一登录体验',
@@ -240,12 +241,14 @@ export async function mockApi(
     return value;
   };
   const created: FixtureProject[] = [];
-  const iterationDetailNow = () =>
-    iterationDetailShape({
+  const iterationDetailNow = () => ({
+    ...iterationDetailShape({
       iterationStatus: state.iterationStatus,
       iterationName: state.iterationName,
       version: state.iterationVersion,
-    });
+    }),
+    goalMd: state.iterationGoal,
+  });
   await page.route('**/api/**', async (route) => {
     const request = route.request(),
       url = new URL(request.url()),
@@ -785,6 +788,7 @@ export async function mockApi(
         })
         .parse(raw);
       if (body.name) state.iterationName = body.name;
+      if (body.goalMd !== undefined) state.iterationGoal = body.goalMd;
       state.iterationVersion = body.version + 1;
       return fulfill({ ...iterationDetailNow(), summary: undefined });
     }

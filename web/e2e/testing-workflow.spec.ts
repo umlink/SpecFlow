@@ -277,8 +277,10 @@ for (const width of [1440, 1280, 1024])
     await expect(page.getByText('AI：失败', { exact: true }).first()).toBeVisible();
     await page.getByRole('button', { name: '人工结果筛选' }).click();
     await page.getByRole('menuitemradio', { name: '通过', exact: true }).click();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'AI结果筛选' }).click();
     await page.getByRole('menuitemradio', { name: '失败', exact: true }).click();
+    await page.keyboard.press('Escape');
     await page.getByRole('checkbox', { name: '结果不一致', exact: true }).click();
     await expect(page.getByRole('checkbox', { name: '结果不一致', exact: true })).toBeChecked();
     await expect
@@ -307,11 +309,11 @@ for (const width of [1440, 1280, 1024])
       z.object({ testingRevision: z.number() }).parse(state.generated[0]).testingRevision,
     ).toBe(7);
     await page.getByRole('button', { name: '查看完整内容与修改对照', exact: true }).click();
-    await expect(page.getByText('1. 输入正确密码', { exact: true })).toBeVisible();
+    await expect(page.getByText('输入正确密码', { exact: true })).toBeVisible();
     await page.getByLabel('建议预期 1', { exact: true }).fill('显示明确的失败原因且保留用户名');
     await page.getByRole('button', { name: '收起用例内容', exact: true }).click();
     await page.getByRole('button', { name: '查看完整内容与修改对照', exact: true }).click();
-    await expect(page.getByLabel('建议预期 1', { exact: true })).toHaveValue(
+    await expect(page.getByLabel('建议预期 1', { exact: true })).toHaveText(
       '显示明确的失败原因且保留用户名',
     );
     await page.screenshot({ path: `test-results/testing-proposals-${width}.png`, fullPage: true });
@@ -340,6 +342,7 @@ for (const width of [1440, 1280, 1024])
     await expect(page.getByRole('button', { name: '执行通道' })).toBeVisible();
     await page.getByRole('button', { name: '执行通道' }).click();
     await page.getByRole('menuitemradio', { name: 'AI客户端自报', exact: true }).click();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: '需求范围' }).click();
     await page.getByRole('menuitemradio', { name: '全部需求', exact: true }).click();
     await expect
@@ -361,10 +364,16 @@ test('testing editor keeps input on a version conflict and sends the collection 
     .getByRole('dialog')
     .filter({ has: page.getByRole('heading', { name: '编辑测试用例' }) });
   await dialog.getByLabel('标题', { exact: true }).fill('保留本人的冲突草稿');
+  const objective = dialog.getByLabel('测试目的', { exact: true });
+  await objective.fill('保留测试目的草稿');
+  await objective.press('ControlOrMeta+a');
+  await objective.press('ControlOrMeta+b');
   await dialog.getByRole('button', { name: '保存用例', exact: true }).click();
   await expect.poll(() => state.patched.length).toBe(1);
   expect(z.object({ testingRevision: z.number() }).parse(state.patched[0]).testingRevision).toBe(7);
   await expect(dialog.getByLabel('标题', { exact: true })).toHaveValue('保留本人的冲突草稿');
+  await expect(objective.locator('strong')).toHaveText('保留测试目的草稿');
+  expect(state.patched[0]).toMatchObject({ objectiveMd: '**保留测试目的草稿**' });
   await expect(dialog.getByText('版本已变化', { exact: true })).toBeVisible();
 });
 

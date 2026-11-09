@@ -1,3 +1,4 @@
+import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { Link, useLocation } from 'react-router';
 import { paths } from '@/lib/paths';
 import { withDetailReturn } from '@/lib/detail-navigation';
@@ -117,18 +118,28 @@ export function WorkItemSheet({
                 <h3 id="work-item-description" className="font-medium">
                   描述
                 </h3>
-                <p className="whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">
-                  {data.descriptionMd || '暂无描述'}
-                </p>
+                {data.descriptionMd ? (
+                  <MarkdownPreview
+                    source={data.descriptionMd}
+                    document={data.documents?.descriptionMd}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">暂无描述</p>
+                )}
               </section>
               {'acceptanceCriteriaMd' in data && (
                 <section className="flex flex-col gap-3" aria-labelledby="work-item-acceptance">
                   <h3 id="work-item-acceptance" className="font-medium">
                     验收标准
                   </h3>
-                  <p className="whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">
-                    {data.acceptanceCriteriaMd || '暂未填写验收标准。'}
-                  </p>
+                  {data.acceptanceCriteriaMd ? (
+                    <MarkdownPreview
+                      source={data.acceptanceCriteriaMd}
+                      document={data.documents?.acceptanceCriteriaMd}
+                    />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">暂未填写验收标准。</p>
+                  )}
                 </section>
               )}
             </div>

@@ -1,3 +1,5 @@
+import { MarkdownEditor } from '@/components/business/markdown-editor';
+import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageCircleWarning, Pencil, Plus } from 'lucide-react';
@@ -13,7 +15,6 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
 import { createClarification, resolveClarification, retireTestCase } from './api';
@@ -188,8 +189,23 @@ export function TestCaseDetailSheet({
                   {query.data.state === 'active' ? '停用' : '恢复'}
                 </Button>
               </div>
-              {query.data.objectiveMd && (
-                <p className="text-sm text-muted-foreground">{query.data.objectiveMd}</p>
+              {(['objectiveMd', 'preconditionMd', 'testDataMd', 'applicabilityMd'] as const).map(
+                (key) =>
+                  query.data[key] && (
+                    <section key={key}>
+                      <h3 className="mb-2 font-medium">
+                        {
+                          {
+                            objectiveMd: '测试目的',
+                            preconditionMd: '前置条件',
+                            testDataMd: '测试数据',
+                            applicabilityMd: '适用说明',
+                          }[key]
+                        }
+                      </h3>
+                      <MarkdownPreview source={query.data[key]} />
+                    </section>
+                  ),
               )}
               <Separator />
               <TestResultBadges testCase={query.data} />
@@ -199,10 +215,9 @@ export function TestCaseDetailSheet({
                   {query.data.steps.map((step, index) => (
                     <li key={step.stepId} className="rounded-lg border p-3">
                       <div className="text-xs text-muted-foreground">步骤 {index + 1}</div>
-                      <div className="mt-1 font-medium">{step.action}</div>
-                      <div className="mt-2 text-sm text-muted-foreground">
-                        预期：{step.expected}
-                      </div>
+                      <MarkdownPreview source={step.action} />
+                      <p className="mt-2 text-sm text-muted-foreground">预期</p>
+                      <MarkdownPreview source={step.expected} />
                     </li>
                   ))}
                 </ol>
@@ -226,13 +241,14 @@ export function TestCaseDetailSheet({
                   <h3 className="font-medium">不明确标注</h3>
                   <Badge variant="secondary">{clarifications.data?.total ?? 0}</Badge>
                 </div>
-                <div className="flex gap-2">
-                  <Textarea
+                <div className="flex min-w-0 flex-col gap-2">
+                  <MarkdownEditor
                     value={question}
-                    onChange={(event) => setQuestion(event.target.value)}
-                    rows={2}
+                    onChange={(next) => setQuestion(next)}
+                    height={160}
                     placeholder="记录无法判定的步骤、环境或预期"
-                    aria-label="不明确问题"
+                    ariaLabel="不明确问题"
+                    disabled={markMutation.isPending}
                   />
                   <Button
                     className="self-end"
@@ -258,25 +274,24 @@ export function TestCaseDetailSheet({
                           {item.sourceChannel === 'ai' ? 'AI' : '人工'}
                         </span>
                       </div>
-                      <p className="mt-2 text-sm">{item.questionMd}</p>
+                      <MarkdownPreview source={item.questionMd} />
                       {item.resolutionReasonMd && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          处理：{item.resolutionReasonMd}
-                        </p>
+                        <section>
+                          <p className="text-xs text-muted-foreground">处理</p>
+                          <MarkdownPreview source={item.resolutionReasonMd} />
+                        </section>
                       )}
                       {item.state === 'open' && (
-                        <div className="mt-3 flex gap-2">
-                          <Textarea
-                            rows={2}
+                        <div className="mt-3 flex min-w-0 flex-col gap-2">
+                          <MarkdownEditor
                             value={resolutionDrafts[item.id] ?? ''}
-                            onChange={(event) =>
-                              setResolutionDrafts((current) => ({
-                                ...current,
-                                [item.id]: event.target.value,
-                              }))
+                            onChange={(next) =>
+                              setResolutionDrafts((current) => ({ ...current, [item.id]: next }))
                             }
+                            height={160}
+                            disabled={resolveMutation.isPending}
                             placeholder="填写人工处理理由"
-                            aria-label={`${item.id} 处理理由`}
+                            ariaLabel={`${item.id} 处理理由`}
                           />
                           <Button
                             size="sm"

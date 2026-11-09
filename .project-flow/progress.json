@@ -1,4 +1,32 @@
 {
+  "markdownUsageUnification20261109": {
+    "date": "2026-11-09",
+    "status": "implemented_with_scoped_verification",
+    "source": "changes/markdown-usage-unification.md",
+    "scope": "Reuse shared Markdown editor/preview across remaining Markdown business fields; no API or database changes",
+    "checks": {
+      "webTypecheck": true,
+      "changedFileLintAndFormat": true,
+      "unit": {
+        "files": 9,
+        "passed": 76
+      },
+      "browserMock": {
+        "files": 2,
+        "passed": 9,
+        "viewports": [1440, 1280, 1024]
+      }
+    },
+    "limits": [
+      "Markdown-only fields keep Markdown projection storage and do not add uploads or JSON persistence",
+      "Full Web test suite and production build not run for this UI unification",
+      "Expanded workbench page suite has one pagination menu failure, reproduced on unchanged HEAD",
+      "Historical iterations list E2E count-label assertion failed; targeted Markdown goal checks passed"
+    ],
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  },
   "markdownMermaidTheme20261109": {
     "date": "2026-11-09",
     "status": "implemented_with_scoped_verification",

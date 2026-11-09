@@ -1,3 +1,4 @@
+import { MarkdownEditor } from '@/components/business/markdown-editor';
 import type { RichDocument } from '@/lib/rich-text';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { useRef, useState } from 'react';
@@ -17,7 +18,6 @@ import {
   SelectValue,
 } from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/business/status-badge';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
@@ -378,12 +378,13 @@ export function DefectDetailPage() {
                 )}
                 {to && (
                   <Field>
-                    <FieldLabel htmlFor="defect-reason">说明</FieldLabel>
-                    <Textarea
-                      id="defect-reason"
+                    <FieldLabel>说明</FieldLabel>
+                    <MarkdownEditor
                       value={reasonMd}
-                      onChange={(event) => setReasonMd(event.target.value)}
-                      rows={4}
+                      onChange={(next) => setReasonMd(next)}
+                      height={160}
+                      ariaLabel="处理说明"
+                      disabled={mutation.isPending}
                       placeholder="补充处理原因或回归说明"
                     />
                   </Field>

@@ -18,6 +18,27 @@ import {
 } from './requirement-fixtures.test-support';
 import type { BreakdownResult } from '@/features/ai/schemas';
 
+vi.mock('@/components/business/markdown-editor', () => ({
+  MarkdownEditor: ({
+    value,
+    onChange,
+    ariaLabel,
+    disabled,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    ariaLabel: string;
+    disabled?: boolean;
+  }) => (
+    <textarea
+      aria-label={ariaLabel}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
+}));
+
 vi.mock('@/features/ai/api');
 vi.mock('./api', () => ({
   getRequirement: vi.fn(),

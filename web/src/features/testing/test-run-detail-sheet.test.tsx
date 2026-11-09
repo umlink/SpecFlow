@@ -7,6 +7,27 @@ import { TestRunDetailSheet } from './test-run-detail-sheet';
 import * as api from './api';
 import { runDetailSchema, type RunDetail } from './schemas';
 
+vi.mock('@/components/business/markdown-editor', () => ({
+  MarkdownEditor: ({
+    value,
+    onChange,
+    ariaLabel,
+    disabled,
+  }: {
+    value: string;
+    onChange: (value: string) => void;
+    ariaLabel: string;
+    disabled?: boolean;
+  }) => (
+    <textarea
+      aria-label={ariaLabel}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
+}));
+
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
   getRun: vi.fn(),
@@ -84,7 +105,7 @@ it('selects the frozen step and submits its stable ID with the observation and e
   const user = userEvent.setup();
   harness();
   await screen.findByText('FIX-C-1 · 保存场景');
-  expect(screen.getByText('预期：显示保存成功提示')).toBeInTheDocument();
+  expect(screen.getByText('显示保存成功提示')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '失败' })).toBeDisabled();
   fireEvent.change(screen.getByLabelText('保存场景 实际观察'), {
     target: { value: '提交后没有成功提示' },

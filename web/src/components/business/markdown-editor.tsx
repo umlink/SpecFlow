@@ -331,7 +331,8 @@ export function MarkdownEditor({
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(!disabled);
+    // Permission/pending changes must not emit a content update and restore an old draft.
+    editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   // Keep external value changes (form reset, switching records) in sync without

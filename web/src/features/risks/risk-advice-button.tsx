@@ -1,3 +1,4 @@
+import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { aiUnavailableMessage, aiFailureMessage } from '@/features/ai/availability-notice';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -254,26 +255,30 @@ export function RiskAdviceButton({
               </div>
               <section>
                 <h3 className="mb-1 text-xs font-medium text-muted-foreground">风险解释</h3>
-                <p className="whitespace-pre-wrap">{advice.advice.riskExplanation}</p>
+                <MarkdownPreview source={advice.advice.riskExplanation} />
               </section>
               <section>
                 <h3 className="mb-1 text-xs font-medium text-muted-foreground">建议动作</h3>
                 <ul className="list-disc pl-5">
                   {advice.advice.actions.map((action) => (
-                    <li key={action}>{action}</li>
+                    <li key={action}>
+                      <MarkdownPreview source={action} />
+                    </li>
                   ))}
                 </ul>
               </section>
               <section>
                 <h3 className="mb-1 text-xs font-medium text-muted-foreground">排期依据</h3>
-                <p className="whitespace-pre-wrap">{advice.advice.schedulingBasis}</p>
+                <MarkdownPreview source={advice.advice.schedulingBasis} />
               </section>
               {advice.advice.questions.length > 0 && (
                 <section>
                   <h3 className="mb-1 text-xs font-medium text-muted-foreground">待确认问题</h3>
                   <ul className="list-disc pl-5">
                     {advice.advice.questions.map((question) => (
-                      <li key={question}>{question}</li>
+                      <li key={question}>
+                        <MarkdownPreview source={question} />
+                      </li>
                     ))}
                   </ul>
                 </section>

@@ -1,3 +1,4 @@
+import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useProjectAccess } from '@/features/projects';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ConflictReview } from '@/components/business/conflict-review';
@@ -34,7 +35,6 @@ import {
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
@@ -527,15 +527,12 @@ function IterationDetailPageBody() {
                 preview ? (
                   <MarkdownPreview source={form.goalMd} />
                 ) : (
-                  <Textarea
-                    className="min-h-40 border-transparent bg-secondary shadow-none"
+                  <MarkdownEditor
                     disabled={acting || readOnly}
                     value={form.goalMd}
-                    onChange={(event) =>
-                      setForm((previous) => ({ ...previous, goalMd: event.target.value }))
-                    }
-                    rows={6}
-                    aria-label="迭代目标"
+                    onChange={(goalMd) => setForm((previous) => ({ ...previous, goalMd }))}
+                    height={240}
+                    ariaLabel="迭代目标"
                   />
                 )
               ) : iteration.goalMd?.trim() ? (

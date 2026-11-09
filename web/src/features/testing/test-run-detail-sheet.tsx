@@ -1,3 +1,4 @@
+import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Play, Send, Square } from 'lucide-react';
@@ -11,7 +12,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import {
@@ -268,10 +268,10 @@ export function TestRunDetailSheet({
                     <ol className="flex min-w-0 flex-col gap-2 text-sm">
                       {item.steps.map((step, index) => (
                         <li key={step.stepId} className="break-words [overflow-wrap:anywhere]">
-                          <p>
-                            步骤 {index + 1}：{step.action}
-                          </p>
-                          <p className="text-muted-foreground">预期：{step.expected}</p>
+                          <p>步骤 {index + 1}</p>
+                          <MarkdownPreview source={step.action} />
+                          <p className="text-muted-foreground">预期</p>
+                          <MarkdownPreview source={step.expected} />
                         </li>
                       ))}
                     </ol>
@@ -319,21 +319,19 @@ export function TestRunDetailSheet({
                       ['not_run', 'running'].includes(item.status) && (
                         <FieldGroup>
                           <Field>
-                            <FieldLabel htmlFor={`observed-${item.id}`}>
-                              实际观察 / 未执行原因
-                            </FieldLabel>
-                            <Textarea
-                              id={`observed-${item.id}`}
+                            <FieldLabel>实际观察 / 未执行原因</FieldLabel>
+                            <MarkdownEditor
                               value={draft.observedMd}
-                              onChange={(event) =>
+                              onChange={(observedMd) =>
                                 setDrafts((current) => ({
                                   ...current,
-                                  [item.id]: { ...draft, observedMd: event.target.value },
+                                  [item.id]: { ...draft, observedMd },
                                 }))
                               }
-                              rows={3}
+                              height={180}
                               placeholder="实际观察、断言或未执行原因"
-                              aria-label={`${item.caseTitle ?? item.caseId} 实际观察`}
+                              ariaLabel={`${item.caseTitle ?? item.caseId} 实际观察`}
+                              disabled={resultMutation.isPending}
                             />
                           </Field>
                           <Field>

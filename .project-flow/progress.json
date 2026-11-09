@@ -1,4 +1,75 @@
 {
+  "sqlOptimizationBacklog20261109": {
+    "date": "2026-11-09",
+    "status": "pending",
+    "kind": "backlog",
+    "source": "MySQL 8.4 与 PostgreSQL 适配性分析的后续结论：暂不换库，先验证 MySQL 侧剩余优化空间",
+    "scope": "查询层仍可尝试的优化项，用于判定「换库」是否为必要解；只列为待办，本轮未改代码、未跑实测",
+    "items": [
+      {
+        "id": "SQL-OPT-01",
+        "priority": "P1",
+        "title": "评估 ID 列字符集改为 ascii 或 BINARY(16)",
+        "basis": "initial_schema 中 138 处 CHAR(36)（tasks.id/tenant_id/project_id 等）在 utf8mb4 下每列占 144 字节；全库仅 request_key/scope/key 使用 CHARACTER SET ascii",
+        "expected": "聚簇行与所有二级索引的 PK 后缀约缩 4–9 倍，直接改善 2GiB buffer pool 命中率",
+        "cost": "需同步修改全部外键引用列与 Prisma @db.Char(36)，机械但迁移面大",
+        "verify": "对比 information_schema.tables 的 DATA_LENGTH/INDEX_LENGTH 与关键查询 p95"
+      },
+      {
+        "id": "SQL-OPT-02",
+        "priority": "P1",
+        "title": "单字/纯符号搜索验证 FORCE INDEX(PRIMARY) 顺序扫",
+        "basis": "search-optimization-validation.json 记录 20 万次非覆盖回表、单字 p95 1926ms，目标 1000ms",
+        "expected": "若顺序读优于随机回表，有望进入 1s 量级；否则可确认 MySQL 侧无下界，PG 的 GIN 才属结构解",
+        "cost": "只读诊断不改代码；如成立再评估按 tenant 分区（需 PRIMARY KEY 含 tenant_id，Prisma 不支持分区需手写迁移）",
+        "verify": "同一 SQL 加 FORCE INDEX(PRIMARY) 的 EXPLAIN ANALYZE 对比，单租户 20 万行夹具"
+      },
+      {
+        "id": "SQL-OPT-03",
+        "priority": "P1",
+        "title": "dashboard 覆盖索引扩展与成员分组单次聚合",
+        "basis": "统计查询性能记录：dashboard p95 2041.9ms、成员分组 1626.3ms，目标均 1500ms；现有 idx_tasks_project_status(tenant_id,project_id,status,estimate_hours) 缺 assignee_id/due_date 等列",
+        "expected": "概览多个聚合零回表；成员分组由「每成员一次日期探测」改为单次 GROUP BY user_id",
+        "cost": "索引变宽，写入略增；成员分组需在 Node 侧切分页与区间并保留精确口径",
+        "verify": "performance-recheck-aggregates.json 同口径复测 + statistics-regression-results.json 20/20"
+      },
+      {
+        "id": "SQL-OPT-04",
+        "priority": "P2",
+        "title": "迭代关闭大快照改 INSERT ... SELECT",
+        "basis": "backend-capacity-baseline.md 记录 4 万行快照经公网返回 Node 后再上传，SQL 合计 8902ms",
+        "expected": "省去大 JSON 往返与序列化，缩短关闭事务",
+        "cost": "事务更长，需保持幂等、回滚指纹与冻结校验",
+        "verify": "performance-iteration-close 脚本同口径复测，不得覆盖历史失败证据"
+      },
+      {
+        "id": "SQL-OPT-05",
+        "priority": "P3",
+        "title": "表压缩与并行扫描作为候选",
+        "basis": "正文为 MEDIUMTEXT，是单字搜索扫描的主要字节；innodb_parallel_read_threads 对带 LIKE 过滤的扫描是否生效未证实",
+        "expected": "压缩在 IO 受限时可能降 2–3 倍物理读；内存命中时反而变慢",
+        "cost": "CPU 与写入放大；并行扫描适用性未知",
+        "verify": "先量 Innodb_buffer_pool_read_requests 与 Innodb_buffer_pool_reads 比值判断 IO/CPU，再决定是否试"
+      }
+    ],
+    "verificationOrder": [
+      "量 buffer pool 命中率，判断瓶颈是 IO 还是 CPU",
+      "跑 SQL-OPT-02 的 EXPLAIN ANALYZE 对比（只读，不改代码）",
+      "评估 SQL-OPT-01 的索引体积收益",
+      "实施 SQL-OPT-03，复测 dashboard 与成员分组",
+      "最后再考虑 SQL-OPT-05 与分区"
+    ],
+    "decision": "SQL-OPT-02 与 SQL-OPT-03 有实测结论前，不重启换库评估；若两项均压不进目标，则 PostgreSQL 的 pg_bigm 属结构解",
+    "notRetry": [
+      "MRR/BKA、额外 GROUP BY 物化、optimizer_search_depth、常量 project IN 列表、无依据新增索引：已实测无收益",
+      "截断搜索范围为产品让步，不属于 SQL 优化",
+      "持久化搜索缓存表等同于自建更差的搜索服务"
+    ],
+    "limits": [
+      "全部为历史容量夹具（单租户 20 万任务、100 万工时）上的推断，本轮未实测任何一项",
+      "不涉及 API、权限、状态或契约变更；未跑测试与构建"
+    ]
+  },
   "taskWritePathConsistency20261108": {
     "date": "2026-11-08",
     "status": "implemented_with_scoped_verification",
@@ -1509,7 +1580,7 @@
     }
   ],
   "nextAction": "测试用例与缺陷管理纵向切片已实现并推送；下一步完成TC-AC逐条验收、认证浏览器流程、真实模型与本地宿主执行、容量/p95及生产迁移部署，商用许可证未决项继续单列。",
-  "updatedAt": "2026-11-01T03:58:22+00:00",
+  "updatedAt": "2026-11-09T00:59:32+00:00",
   "engineeringStandards": {
     "revision": 1,
     "updatedAt": "2026-10-28T16:01:47+08:00",

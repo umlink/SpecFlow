@@ -147,15 +147,25 @@ function TaskListPageBody() {
       <ProjectEmpty
         title="需求筛选参数无效"
         description="请清除该筛选条件，或从需求详情重新打开关联任务。"
+        action={
+          <Button size="sm" variant="secondary" onClick={() => update({ requirement: null })}>
+            清除需求筛选
+          </Button>
+        }
       />
     );
   if (linkedRequirementId && requirement.isError)
     return (
-      <ProjectError
-        error={requirement.error}
-        title="所选需求不可用"
-        onRetry={() => void requirement.refetch()}
-      />
+      <div>
+        <ProjectError
+          error={requirement.error}
+          title="所选需求不可用"
+          onRetry={() => void requirement.refetch()}
+        />
+        <Button size="sm" variant="secondary" onClick={() => update({ requirement: null })}>
+          清除需求筛选
+        </Button>
+      </div>
     );
   if (!contextReady) return <ListSkeleton />;
   return (

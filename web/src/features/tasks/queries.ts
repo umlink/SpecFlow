@@ -66,7 +66,7 @@ export function refreshTaskDerivedViews(
 ): Promise<void> {
   return Promise.all(
     derivedTaskKeys(tenantId, projectId).map((queryKey) =>
-      queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey }, { throwOnError: true }),
     ),
   ).then(() => undefined);
 }

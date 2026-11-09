@@ -1,0 +1,53 @@
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { waitFor } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { invalidateTaskScope, refreshTaskDerivedViews } from './queries';
+
+it('reports a derived refresh failure and only resolves a retry after a successful read', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const failure = new Error('Dashboard unavailable');
+  let failing = true;
+  const observer = new QueryObserver(client, {
+    queryKey: ['tenant', 'tenant-a', 'project', 'project-a', 'dashboard'],
+    initialData: 'previous',
+    staleTime: Infinity,
+    queryFn: () => (failing ? Promise.reject(failure) : Promise.resolve('updated')),
+  });
+  const unsubscribe = observer.subscribe(() => undefined);
+  try {
+    await expect(refreshTaskDerivedViews(client, 'tenant-a', 'project-a')).rejects.toBe(failure);
+    failing = false;
+    await expect(refreshTaskDerivedViews(client, 'tenant-a', 'project-a')).resolves.toBeUndefined();
+    expect(observer.getCurrentResult().data).toBe('updated');
+  } finally {
+    unsubscribe();
+    client.clear();
+  }
+});
+
+it('finishes authoritative invalidation without waiting for derived reads and reports their late failure', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  let failRead: (error: Error) => void = () => {
+    throw new Error('Read not started');
+  };
+  const pending = new Promise<string>((_resolve, reject) => {
+    failRead = reject;
+  });
+  const observer = new QueryObserver(client, {
+    queryKey: ['tenant', 'tenant-a', 'workbench'],
+    initialData: 'previous',
+    staleTime: Infinity,
+    queryFn: () => pending,
+  });
+  const unsubscribe = observer.subscribe(() => undefined);
+  const onDerivedError = vi.fn();
+  try {
+    await invalidateTaskScope(client, 'tenant-a', 'project-a', 'task-a', { onDerivedError });
+    expect(onDerivedError).not.toHaveBeenCalled();
+    failRead(new Error('Workbench unavailable'));
+    await waitFor(() => expect(onDerivedError).toHaveBeenCalledOnce());
+  } finally {
+    unsubscribe();
+    client.clear();
+  }
+});

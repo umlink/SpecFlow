@@ -153,6 +153,47 @@ describe('requirement document workspace', () => {
     expect(screen.getByRole('button', { name: '替换当前文件' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '下载当前文件' })).toBeEnabled();
   });
+  it('keeps legacy files flat but prevents moves across their original directory boundary', async () => {
+    vi.mocked(api.getResourceTree).mockResolvedValue({
+      treeVersion: 2,
+      prdVersion: 2,
+      items: [
+        node(),
+        { ...node(fileC, '目录内文件.md'), parentId: legacyFolder, sortOrder: 1 },
+        { ...node(fileB, '边界说明.md'), sortOrder: 2 },
+      ],
+      previewAvailable: false,
+      canManage: false,
+    });
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    await screen.findByRole('heading', { name: '规则' });
+    const fileNames = screen.getByRole('complementary', { name: '资料列表' });
+    expect([...fileNames.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      '业务规则.md',
+      '边界说明.md',
+      '目录内文件.md',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: '边界说明.md' }));
+    expect(screen.getByRole('button', { name: '下移' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: '目录内文件.md' }));
+    expect(screen.getByRole('button', { name: '上移' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '下移' })).toBeDisabled();
+    expect(api.patchResource).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '业务规则.md' }));
+    vi.mocked(api.patchResource).mockResolvedValue({
+      node: { ...node(), sortOrder: 1, version: 2 },
+      treeVersion: 3,
+      prdVersion: 2,
+    });
+    fireEvent.click(screen.getByRole('button', { name: '下移' }));
+    await waitFor(() =>
+      expect(api.patchResource).toHaveBeenCalledWith(scope, fileA, {
+        version: 1,
+        treeVersion: 2,
+        sortOrder: 2,
+      }),
+    );
+  });
   it('shows preview configuration limits without embedding uploaded HTML on the app origin', async () => {
     vi.mocked(api.getResourceTree).mockResolvedValue({
       treeVersion: 1,

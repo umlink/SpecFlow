@@ -9,12 +9,14 @@ import { WorkItemsModule } from '../work-items/work-items.module.js';
 import { CommentsModule } from '../comments/comments.module.js';
 import { DeveloperTasksService } from './developer-tasks.service.js';
 import { DeveloperPlanningService } from './developer-planning.service.js';
+import { DeveloperAuthoringService } from './developer-authoring.service.js';
 import { DeveloperTestingService } from './developer-testing.service.js';
 import { TestingModule } from '../testing/testing.module.js';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module.js';
 import { AccessModule } from '../access/access.module.js';
 import { RequirementsModule } from '../requirements/requirements.module.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { TasksModule } from '../tasks/tasks.module.js';
 import { DeveloperTokensService } from './developer-tokens.service.js';
 import { DeveloperContextService } from './developer-context.service.js';
@@ -33,6 +35,7 @@ import {
     DatabaseModule,
     AccessModule,
     RequirementsModule,
+    AttachmentsModule,
     TasksModule,
     WorkItemsModule,
     CommentsModule,
@@ -54,6 +57,7 @@ import {
     DeveloperContextService,
     DeveloperTasksService,
     DeveloperPlanningService,
+    DeveloperAuthoringService,
     DeveloperTestingService,
     DeveloperDefectsService,
     DeveloperGuidesService,

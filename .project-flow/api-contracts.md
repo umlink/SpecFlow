@@ -331,3 +331,16 @@ MCP侧十工具（list/get_test_case、get_test_run、create/claim/heartbeat/rep
 | `/fix`     | developerDefectFixInput：项目/缺陷/version/key及result/summaryMd/checks/可选提交证据 | defectResponse；fix_available须1～20项全部passed，最多更新已修复（ready_for_retest）；not_fixed不推进状态 |
 
 写入复用既有缺陷服务，事务内按现有project→idempotency→defect锁顺序校验当前负责人，原请求重放也校验；哈希绑定原PAT身份而非短期JWT。返回原提交快照，客户端必须回读当前状态。修复摘要保存“已修复；AI测试通过（客户端自报），等待测试人员人工复测，尚未关闭”及真实检查，未提供链接仍展示摘要。个人令牌关闭在业务服务拒绝，旧MCP update_my_defect_work输入不再接受closed；普通网页人工权限不变。状态码值不变，仅中文显示改为已修复。实际DTO/生成契约及验证见[变更](changes/specflow-defect-workflow.md)。
+
+
+## SpecFlow 需求创作增量（2026-11-09）
+
+沿用开发者专用 JWT、POST JSON/标准外壳和 `Cache-Control: private, no-store`，新增三个操作：
+
+| 路径后缀 | 输入 | 输出/约束 |
+| --- | --- | --- |
+| `/requirements` | `createRequirementInput`：projectId/title/descriptionMd?/acceptanceCriteriaMd?/priority?/iterationId?/idempotencyKey | `requirementResponse`；创建草稿需求，复用原创建事务、业务编码、审计和项目写入资格 |
+| `/requirements/resource-uploads?projectId=&requirementId=&category=` | multipart 单文件；category 为 prd/prototype | `attachmentSchema`；临时附件，PRD 为 ≤1MiB `.md`，交互稿为 ≤5MiB `.html`，用途由路由决定 |
+| `/requirements/resources` | `createResourceInput`：projectId/requirementId/category/name/attachmentId/treeVersion/idempotencyKey | `resourceMutation`；复用需求资料创建，校验附件用途、当前 treeVersion、单类别上限和作者权限 |
+
+`specflow` 新增 `specFlow-author`：对话生成需求字段、一份 PRD Markdown 和一个自包含 HTML，预览确认后创建需求并逐个挂载。单份 PRD/单个 HTML 只约束本次 AI 产出，平台仍允许手工保存多份资料。实际验证见[变更](changes/requirement-authoring-skill.md)。

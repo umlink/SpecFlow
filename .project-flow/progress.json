@@ -323,6 +323,40 @@
       "Browser checks used Mock API; manual closure semantics separately tested through real Fastify/MySQL"
     ]
   },
+  "specFlowAuthoring": {
+    "date": "2026-11-09",
+    "status": "implemented_pending_host_acceptance",
+    "source": "changes/requirement-authoring-skill.md",
+    "scope": "Dialogue to one requirement with one PRD Markdown and one self-contained HTML interaction draft through developer REST and the specflow skill",
+    "developmentComplete": true,
+    "runtimeVerified": false,
+    "endpoints": [
+      "POST /api/developer/requirements",
+      "POST /api/developer/requirements/resource-uploads",
+      "POST /api/developer/requirements/resources"
+    ],
+    "skillInstruction": "specFlow-author",
+    "singlePrototypeIsAiOutputOnly": true,
+    "checks": {
+      "serverTypecheck": true,
+      "changedSourceLintAndFormat": true,
+      "serverUnitPassed": 93,
+      "authoringIntegrationPassed": 3,
+      "openapiExportAndCheck": true,
+      "webApiGenerateAndCheck": true,
+      "scriptHttpStubPassed": 17,
+      "scriptHttpStubPlatformFailures": 2,
+      "webTypecheckAndScriptLint": true
+    },
+    "limitations": [
+      "Real Qiniu upload and real host dialogue not verified",
+      "Server does not enforce HTML self-containment; skill instruction only",
+      "Upload retries may create new temporary attachments",
+      "Full server lint blocked by pre-existing dist.old artifacts"
+    ],
+    "committed": false,
+    "deployed": false
+  },
   "specFlowSkillRest": {
     "date": "2026-11-02",
     "status": "implemented_pending_host_acceptance",
@@ -337,6 +371,7 @@
       "specFlow-init",
       "specFlow-plan",
       "specFlow-import",
+      "specFlow-author",
       "specFlow-apply",
       "specFlow-verify",
       "specFlow-finish",

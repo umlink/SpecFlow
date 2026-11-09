@@ -228,7 +228,11 @@ export function RequirementResourcesPanel({
     [name, setName] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<ResourceNode | null>(null),
     [replace, setReplace] = useState<ResourceNode | null>(null);
-  const files = (query.data?.items ?? []).filter((n) => n.nodeType === 'file'),
+  // Keep a flat list, but keep legacy siblings adjacent: the server only reorders
+  // within the original parent. Stable sorting preserves server order per parent.
+  const files = (query.data?.items ?? [])
+      .filter((n) => n.nodeType === 'file')
+      .sort((a, b) => (a.parentId ?? '').localeCompare(b.parentId ?? '')),
     selected = files.find((n) => n.id === params.get('resourceId')) ?? files[0];
   const choose = (node: ResourceNode) =>
     setParams(
@@ -450,20 +454,22 @@ export function RequirementResourcesPanel({
                     const siblings = files;
                     const index = siblings.findIndex((n) => n.id === selected.id);
                     const target = siblings[index + direction];
+                    const sibling = target?.parentId === selected.parentId ? target : undefined;
                     return (
                       <Button
                         key={label}
                         variant="ghost"
                         size="icon-sm"
                         aria-label={label}
-                        disabled={archived || mutation.isPending || !target}
+                        title={target && !sibling ? '仅支持在原目录内调整顺序' : label}
+                        disabled={archived || mutation.isPending || !sibling}
                         onClick={() => {
-                          if (target)
+                          if (sibling)
                             run(() =>
                               patchResource(scope, selected.id, {
                                 version: selected.version,
                                 treeVersion: query.data.treeVersion,
-                                sortOrder: target.sortOrder,
+                                sortOrder: sibling.sortOrder,
                               }),
                             );
                         }}

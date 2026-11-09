@@ -348,3 +348,9 @@ Web 全量 44 文件 214 项、真实 HTTP/MySQL 相关 3 文件 21 项、Chrome
 按用户反馈，任务行高从 68px 统一为需求默认的 44px，标题/子任务/标签单行排列。通用表格新增可选 `bordered`（默认关闭）和 `stickyLastColumn`（默认关闭），与原 `stickyFirstColumn` 独立；任务启用边框和首尾固定，需求保持原样。显隐后按当前可见边缘重新固定。修复末列拖动手柄额外撑出 4px 横滚宽度的问题。
 
 定向单元 3 文件 21/21、最终 Chrome Mock 三档及任务/需求交互 12/12、相关 Lint/格式、Web 类型/构建和 diff 检查通过。无 API/后端/依赖/迁移变化，未提交、推送或部署；真实 API、触屏、生产容量未由本轮替代。共享文档同步 design、progress、原任务交付后续链接、[本说明](table-compact-borders.md)、本入口与 [验证记录](../evidence/table-compact-validation.json)。
+
+## 2026-11-09 SpecFlow 对话生成需求与资料
+
+新增开发者 REST 三个写操作与 `specFlow-author`：对话生成需求字段、单份 PRD Markdown、单个 HTML 交互稿，预览确认后创建草稿需求并挂载资料。单文件仅约束本次 AI 产出，平台手工多份能力不变；普通附件仍拒绝 HTML。
+
+验证：Server typecheck、改动文件 ESLint/Prettier、单元 93/93、新增专用 MySQL + FakeStorage 集成 3/3、OpenAPI 导出/检查、Web 生成类型检查、Web typecheck 与脚本 lint 通过；脚本 HTTP 桩 17/19，2 项为 Windows 上既有 POSIX 权限断言差异。真实七牛上传、真实宿主多轮对话、外部模型生成质量与部署未验收。未提交、推送或部署。详见[变更](requirement-authoring-skill.md)。

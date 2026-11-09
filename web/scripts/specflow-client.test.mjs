@@ -29,7 +29,10 @@ before(async () => {
   server = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
-    const body = JSON.parse(Buffer.concat(chunks).toString());
+    const raw = Buffer.concat(chunks);
+    const body = String(req.headers['content-type'] ?? '').startsWith('multipart/form-data')
+      ? { multipart: raw.toString('utf8') }
+      : JSON.parse(raw.toString());
     received.push({ path: req.url, body, auth: req.headers.authorization });
     const answer = await handler(req, body);
     if (answer.disconnect) {
@@ -373,4 +376,104 @@ test('defect fix recovery keeps version/key/check evidence and only targets fix 
     ['/api/developer/defects/fix', '/api/developer/defects/fix'],
   );
   assert.deepEqual(received[0].body, received[1].body);
+});
+
+test('authoring previews reject incomplete fields and bind uploads to file content', async () => {
+  const base = { projectId: 'project', idempotencyKey: 'author-key' };
+  assert.throws(() => preview('requirement-create', { ...base, title: '' }), /INVALID_REQUIREMENT/);
+  assert.throws(
+    () => preview('requirement-create', { ...base, title: '需求', priority: 'P9' }),
+    /INVALID_REQUIREMENT/,
+  );
+  assert.ok(preview('requirement-create', { ...base, title: '需求', priority: 'P2' }).approval);
+  const resource = {
+    ...base,
+    requirementId: 'req',
+    category: 'prototype',
+    name: '交互稿.html',
+    attachmentId: 'att',
+    treeVersion: 0,
+  };
+  assert.throws(() => preview('resource', { ...resource, name: '交互稿.md' }), /INVALID_RESOURCE/);
+  assert.ok(preview('resource', resource).approval);
+  const directory = await mkdtemp(join(tmpdir(), 'specflow-author-'));
+  try {
+    const file = join(directory, 'prd.md');
+    await writeFile(file, '# PRD\n');
+    const payload = {
+      ...base,
+      requirementId: 'req',
+      category: 'prd',
+      name: 'prd.md',
+      filePath: file,
+    };
+    const first = preview('resource-upload', payload);
+    await writeFile(file, '# Changed\n');
+    const second = preview('resource-upload', payload);
+    assert.notEqual(first.approval, second.approval);
+    assert.notEqual(first.payload.fileSha256, second.payload.fileSha256);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('authoring writes target dedicated endpoints and never bypass approval', async () => {
+  await client.login(origin, pat);
+  received = [];
+  handler = async () => ({ body: envelope({ id: 'created', version: 0, title: '需求' }) });
+  const payload = {
+    projectId: 'project',
+    title: '需求',
+    priority: 'P2',
+    idempotencyKey: 'requirement-key',
+  };
+  const approval = preview('requirement-create', payload).approval;
+  await assert.rejects(client.call('requirement-create', payload), /REVIEW_APPROVAL_REQUIRED/);
+  const created = await client.call('requirement-create', payload, approval);
+  assert.equal(created.data.id, 'created');
+  assert.equal(received[0].path, '/api/developer/requirements');
+  const resource = {
+    projectId: 'project',
+    requirementId: 'req',
+    category: 'prd',
+    name: 'a.md',
+    attachmentId: 'att',
+    treeVersion: 0,
+    idempotencyKey: 'resource-key',
+  };
+  const resourceApproval = preview('resource', resource).approval;
+  await assert.rejects(client.call('resource', resource), /REVIEW_APPROVAL_REQUIRED/);
+  await client.call('resource', resource, resourceApproval);
+  assert.equal(received[1].path, '/api/developer/requirements/resources');
+});
+
+test('resource upload sends one approved file and replays the recorded result', async () => {
+  await client.login(origin, pat);
+  received = [];
+  handler = async () => ({ body: envelope({ id: 'attachment', originalName: 'prd.md' }) });
+  const directory = await mkdtemp(join(tmpdir(), 'specflow-upload-'));
+  try {
+    const file = join(directory, 'prd.md');
+    await writeFile(file, '# PRD\n');
+    const payload = {
+      projectId: 'project',
+      requirementId: 'req',
+      category: 'prd',
+      name: 'prd.md',
+      filePath: file,
+      idempotencyKey: 'upload-key',
+    };
+    const approval = preview('resource-upload', payload).approval;
+    await assert.rejects(client.uploadResource(payload), /REVIEW_APPROVAL_REQUIRED/);
+    const first = await client.uploadResource(payload, approval);
+    assert.equal(first.data.id, 'attachment');
+    assert.equal(received.length, 1);
+    assert.ok(received[0].path.startsWith('/api/developer/requirements/resource-uploads?'));
+    assert.ok(received[0].body.multipart.includes('# PRD'));
+    const replay = await client.uploadResource(payload, approval);
+    assert.equal(replay.replayed, true);
+    assert.equal(received.length, 1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, lstat, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -19,10 +20,21 @@ const routes = Object.freeze({
   comments: '/comments/query',
   history: '/status-history/query',
   import: '/requirements/tasks',
+  'requirement-create': '/requirements',
+  resource: '/requirements/resources',
   state: '/tasks/state',
   complete: '/tasks/complete',
 });
-const writes = new Set(['import', 'state', 'complete', 'defect-state', 'defect-fix']);
+const writes = new Set([
+  'import',
+  'requirement-create',
+  'resource',
+  'resource-upload',
+  'state',
+  'complete',
+  'defect-state',
+  'defect-fix',
+]);
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const encode = (value) => JSON.stringify(value);
@@ -126,8 +138,73 @@ export function preview(operation, payload) {
     )
       fail('PASSED_CHECKS_REQUIRED');
   }
-  if (Buffer.byteLength(encode(payload)) > 100 * 1024) fail('INPUT_TOO_LARGE');
-  return { operation, payload, approval: hash(encode({ operation, payload })) };
+  if (operation === 'requirement-create') {
+    if (
+      typeof payload.title !== 'string' ||
+      !payload.title.trim() ||
+      payload.title.length > 200 ||
+      (payload.descriptionMd != null && typeof payload.descriptionMd !== 'string') ||
+      (payload.acceptanceCriteriaMd != null && typeof payload.acceptanceCriteriaMd !== 'string') ||
+      (payload.priority != null && !['P0', 'P1', 'P2', 'P3'].includes(payload.priority))
+    )
+      fail('INVALID_REQUIREMENT');
+  }
+  if (operation === 'resource') {
+    if (
+      !['prd', 'prototype'].includes(payload.category) ||
+      typeof payload.name !== 'string' ||
+      !payload.name.trim() ||
+      typeof payload.attachmentId !== 'string' ||
+      !Number.isInteger(payload.treeVersion) ||
+      payload.treeVersion < 0 ||
+      (payload.category === 'prd' && !payload.name.toLowerCase().endsWith('.md')) ||
+      (payload.category === 'prototype' && !payload.name.toLowerCase().endsWith('.html'))
+    )
+      fail('INVALID_RESOURCE');
+  }
+  let uploadMeta;
+  if (operation === 'resource-upload') {
+    if (
+      !['prd', 'prototype'].includes(payload.category) ||
+      typeof payload.name !== 'string' ||
+      !payload.name.trim() ||
+      typeof payload.requirementId !== 'string' ||
+      typeof payload.filePath !== 'string' ||
+      (payload.category === 'prd' && !payload.name.toLowerCase().endsWith('.md')) ||
+      (payload.category === 'prototype' && !payload.name.toLowerCase().endsWith('.html')) ||
+      (payload.category === 'prd' && !payload.filePath.toLowerCase().endsWith('.md')) ||
+      (payload.category === 'prototype' && !payload.filePath.toLowerCase().endsWith('.html'))
+    )
+      fail('INVALID_RESOURCE_UPLOAD');
+    let info;
+    try {
+      info = statSync(payload.filePath);
+      if (!info.isFile()) fail('INVALID_RESOURCE_UPLOAD');
+      uploadMeta = { fileSha256: hash(readFileSync(payload.filePath)), sizeBytes: info.size };
+    } catch (error) {
+      if (error.message === 'INVALID_RESOURCE_UPLOAD') throw error;
+      fail('FILE_UNREADABLE');
+    }
+    const limit = payload.category === 'prd' ? 1024 * 1024 : 5 * 1024 * 1024;
+    if (uploadMeta.sizeBytes <= 0 || uploadMeta.sizeBytes > limit) fail('FILE_TOO_LARGE');
+  }
+  if (Buffer.byteLength(encode(payload)) > (operation === 'requirement-create' ? 512 : 100) * 1024)
+    fail('INPUT_TOO_LARGE');
+  const approvalPayload = uploadMeta
+    ? {
+        projectId: payload.projectId,
+        requirementId: payload.requirementId,
+        category: payload.category,
+        name: payload.name,
+        idempotencyKey: payload.idempotencyKey,
+        ...uploadMeta,
+      }
+    : payload;
+  return {
+    operation,
+    payload: uploadMeta ? { ...payload, ...uploadMeta } : payload,
+    approval: hash(encode({ operation, payload: approvalPayload })),
+  };
 }
 async function privateDirectory(path) {
   await mkdir(path, { recursive: true, mode: 0o700 });
@@ -185,6 +262,9 @@ export class Client {
     } catch {
       fail('NETWORK_RESULT_UNKNOWN');
     }
+    return this.parse(response);
+  }
+  async parse(response) {
     // Bound the stream rather than trusting Content-Length from a proxy.
     const chunks = [];
     let size = 0;
@@ -210,6 +290,21 @@ export class Client {
       throw error;
     }
     return value.data;
+  }
+  async wireUpload(origin, path, bearer, body) {
+    let response;
+    try {
+      response = await this.fetch(platformOrigin(origin) + '/api/developer' + path, {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(35000),
+        headers: { authorization: 'Bearer ' + bearer, accept: 'application/json' },
+        body,
+      });
+    } catch {
+      fail('NETWORK_RESULT_UNKNOWN');
+    }
+    return this.parse(response);
   }
   async exchange(origin, pat) {
     const data = await this.wire(origin, '/token', pat, {});
@@ -272,9 +367,94 @@ export class Client {
       return this.wire(renewed.origin, routes[operation], renewed.accessToken, payload);
     }
   }
+  async authorizedUpload(payload, saved) {
+    const send = async (session) => {
+      let content;
+      try {
+        content = readFileSync(payload.filePath);
+      } catch {
+        fail('FILE_UNREADABLE');
+      }
+      // The approval binds the previewed bytes, not just the path.
+      if (hash(content) !== payload.fileSha256) fail('FILE_CHANGED');
+      const form = new FormData();
+      form.append(
+        'file',
+        new Blob([content], {
+          type: payload.category === 'prd' ? 'text/markdown' : 'text/html',
+        }),
+        payload.name,
+      );
+      const query = new URLSearchParams({
+        projectId: payload.projectId,
+        requirementId: payload.requirementId,
+        category: payload.category,
+      });
+      return this.wireUpload(
+        session.origin,
+        '/requirements/resource-uploads?' + query.toString(),
+        session.accessToken,
+        form,
+      );
+    };
+    try {
+      return await send(saved);
+    } catch (error) {
+      // Numeric AUTH_EXPIRED only; never renew on invalid PAT, 403, conflicts or unknown results.
+      if (error.status !== 401 || error.code !== 1002) throw error;
+      return send(await this.renew(saved));
+    }
+  }
+  async uploadResource(payload = {}, approval) {
+    if (!object(payload)) fail('INVALID_INPUT');
+    const checked = preview('resource-upload', payload);
+    if (approval !== checked.approval) fail('REVIEW_APPROVAL_REQUIRED');
+    const saved = await this.session();
+    const journal = join(this.home, 'requests', hash(payload.idempotencyKey) + '.json');
+    let record = {
+      ...checked,
+      origin: saved.origin,
+      personalTokenId: saved.personalTokenId,
+      createdAt: new Date().toISOString(),
+      outcome: 'unknown',
+    };
+    await privateDirectory(dirname(journal));
+    try {
+      await writeFile(journal, encode(record), { flag: 'wx', mode: 0o600 });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const previous = await privateRead(journal);
+      if (
+        previous.origin !== record.origin ||
+        previous.personalTokenId !== record.personalTokenId ||
+        previous.approval !== checked.approval
+      )
+        fail('LOCAL_IDEMPOTENCY_CONFLICT');
+      if (
+        !Number.isFinite(Date.parse(previous.createdAt)) ||
+        Date.now() - Date.parse(previous.createdAt) > 7 * 86400000
+      )
+        fail('REPLAY_WINDOW_EXCEEDED');
+      if (previous.outcome === 'acknowledged' && previous.result)
+        return { data: previous.result, request: journal, replayed: true };
+      record = previous;
+    }
+    try {
+      const data = await this.authorizedUpload(checked.payload, saved);
+      await save(journal, { ...record, outcome: 'acknowledged', result: data });
+      return { data, request: journal };
+    } catch (error) {
+      error.request = journal;
+      throw error;
+    }
+  }
   async call(operation, payload = {}, approval) {
     if (!Object.hasOwn(routes, operation) || !object(payload)) fail('UNKNOWN_OPERATION');
-    if (Buffer.byteLength(encode(payload)) > 100 * 1024) fail('INPUT_TOO_LARGE');
+    if (
+      Buffer.byteLength(encode(payload)) >
+      (operation === 'requirement-create' ? 512 : 100) * 1024
+    )
+      fail('INPUT_TOO_LARGE');
     let checked;
     if (writes.has(operation)) {
       checked = preview(operation, payload);
@@ -326,6 +506,8 @@ export class Client {
     const location = resolve(path);
     if (dirname(location) !== join(this.home, 'requests')) fail('INVALID_REQUEST_PATH');
     const record = await privateRead(location);
+    if (record.operation === 'resource-upload')
+      return this.uploadResource(record.payload, approval);
     return this.call(record.operation, record.payload, approval);
   }
   async all(operation, payload) {
@@ -438,7 +620,8 @@ const help = {
     'login --url https://your-platform',
     'logout',
     ...Object.keys(routes),
-    'preview <import|state|complete|defect-state|defect-fix> --file input.json',
+    'resource-upload --file input.json --approve sha256',
+    'preview <import|requirement-create|resource|resource-upload|state|complete|defect-state|defect-fix> --file input.json',
     'resume --request local-request.json --approve sha256',
   ],
   credentials:
@@ -478,7 +661,9 @@ export async function main(argv = process.argv.slice(2)) {
           ? ['--file']
           : command === 'resume'
             ? ['--request', '--approve']
-            : ['--file', '--all', '--approve'];
+            : command === 'resource-upload'
+              ? ['--file', '--approve']
+              : ['--file', '--all', '--approve'];
   if (Object.keys(flags).some((key) => !allowed.includes(key))) fail('INVALID_ARGUMENTS');
   const client = new Client();
   if (command === 'login') {
@@ -493,7 +678,8 @@ export async function main(argv = process.argv.slice(2)) {
   let payload = {};
   if (flags['--file']) {
     const raw = await readFile(flags['--file']);
-    if (raw.length > 100 * 1024) fail('INPUT_TOO_LARGE');
+    if (raw.length > ((action ?? command) === 'requirement-create' ? 512 : 100) * 1024)
+      fail('INPUT_TOO_LARGE');
     try {
       payload = JSON.parse(raw.toString('utf8'));
     } catch {
@@ -502,6 +688,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   if (!object(payload)) fail('INVALID_JSON_INPUT');
   if (command === 'preview') return preview(action, payload);
+  if (command === 'resource-upload') return client.uploadResource(payload, flags['--approve']);
   if (flags['--all']) {
     if (flags['--approve']) fail('INVALID_ARGUMENTS');
     return client.all(command, payload);

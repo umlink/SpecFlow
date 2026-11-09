@@ -4,7 +4,7 @@
 
 ## SpecFlow 内置 REST Skill
 
-SpecFlow 是独立的非MCP接入方式，提供 `specFlow-login/logout/init/plan/import/apply/verify/finish/status` 九个流程指令。把 [SKILL.md](../public/skills/specflow/SKILL.md) 与 [scripts/aiflow.mjs](../public/skills/specflow/scripts/aiflow.mjs) 按原相对路径一起保存到用户的 `specflow/` Skill目录（如 `~/.codex/skills/specflow/` 或 `~/.claude/skills/specflow/`）。发布下载路径分别为 `/skills/specflow/SKILL.md` 和 `/skills/specflow/scripts/aiflow.mjs`；只安装正文不包含调用能力。无需MCP配置、全局CLI或额外npm依赖。宿主支持时以 `$specflow` / `/specflow` 调用，再说明所需流程。
+SpecFlow 是独立的非MCP接入方式，提供 `specFlow-login/logout/init/plan/import/author/apply/verify/finish/status` 十个流程指令。把 [SKILL.md](../public/skills/specflow/SKILL.md) 与 [scripts/aiflow.mjs](../public/skills/specflow/scripts/aiflow.mjs) 按原相对路径一起保存到用户的 `specflow/` Skill目录（如 `~/.codex/skills/specflow/` 或 `~/.claude/skills/specflow/`）。发布下载路径分别为 `/skills/specflow/SKILL.md` 和 `/skills/specflow/scripts/aiflow.mjs`；只安装正文不包含调用能力。无需MCP配置、全局CLI或额外npm依赖。宿主支持时以 `$specflow` / `/specflow` 调用，再说明所需流程。
 
 服务端需发布配套 `/api/developer/*` 实现；没有接口时脚本明确失败，不借网页JWT、数据库或现有MCP代办。组织仍须开启编码助手接入，使用同一组织级PAT。用户在自己可操作的终端运行：
 
@@ -22,6 +22,12 @@ PAT只在终端隐藏输入，不发送给模型、不通过参数/环境变量/
 “我的缺陷/处理我的缺陷”由SpecFlow先调用内置 `my-defects --all`，跨当前组织可读活动项目分页读取当前分配给本人的待处理项，无需先选项目。选定或明确授权范围后，`defect`读取最新详情，`defect-state`开始处理，`defect-fix`提交实际检查与修复说明；新REST及重放都实时检查当前负责人。
 
 界面主流程为“待处理→处理中→已修复”。已修复沿用ready_for_retest值，表示开发修复完成，等待人工复测；AI结果标注客户端自报，不代表测试验收。fix_available必须有实际检查且全部passed，失败/跳过/未知/缺检查不推进已修复。测试人员在平台人工复测后手动关闭，网页仍保留报告人、负责人或项目管理者的现有权限；脚本、开发者REST及旧MCP个人令牌均禁止closed。具体字段、版本冲突和原键恢复见Skill正文与[实施记录](../../.project-flow/changes/specflow-defect-workflow.md)。
+
+### 对话生成需求与资料
+
+`specFlow-author` 先通过对话整理需求目标、范围和验收，再由宿主模型生成一份 PRD Markdown 和一个自包含 HTML 交互稿。Skill 展示需求字段、文件大小/SHA256 和本地预览路径，用户明确确认这份清单后，脚本依次调用 `requirement-create`、两次 `resource-upload` 和两次 `resource`，把资料挂到新需求下并回读。创建的是草稿需求，不自动创建任务、完成需求或标记验收。
+
+“只生成一个 HTML”是本次 AI 产出的约束；平台仍允许用户在网页为一个需求保存多份 PRD 和交互稿。上传的 PRD 使用 `.md`（≤1 MiB），交互稿使用 `.html`（≤5 MiB，专用入口，普通附件仍拒绝 HTML）；两类文件都经现有附件临时态、用途校验和资料树挂载，未挂载的临时附件按原过期清理。具体接口与验证见[变更](../../.project-flow/changes/requirement-authoring-skill.md)。
 
 ## 开启与创建令牌
 

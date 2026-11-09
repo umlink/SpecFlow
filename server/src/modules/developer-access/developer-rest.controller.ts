@@ -7,8 +7,9 @@ import {
   developerDefectFixInput,
 } from './developer-defects.dto.js';
 import { defectResponse } from '../defects/dto/defects.dto.js';
-import { Body, Controller, Header, Headers, Post, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Header, Headers, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
@@ -36,6 +37,15 @@ import { DeveloperPlanningService } from './developer-planning.service.js';
 import { createRequirementTasksInput, planningCommit } from './developer-planning.dto.js';
 import { DeveloperTasksService } from './developer-tasks.service.js';
 import { updateMyTaskInput, completeMyTaskInput } from './developer-task.dto.js';
+import { DeveloperAuthoringService } from './developer-authoring.service.js';
+import {
+  createRequirementInput,
+  createRequirementResponse,
+  resourceUploadQuery,
+  resourceUploadResponse,
+  createResourceInput,
+  createResourceResponse,
+} from './developer-authoring.dto.js';
 import * as dto from './developer-rest.dto.js';
 
 @ApiTags('developer-rest')
@@ -74,6 +84,7 @@ export class DeveloperRestController {
     private readonly planning: DeveloperPlanningService,
     private readonly tasks: DeveloperTasksService,
     private readonly defects: DeveloperDefectsService,
+    private readonly authoring: DeveloperAuthoringService,
   ) {}
   private async read<T>(actor: Actor, projectId: string | null, action: () => Promise<T>) {
     if (!actor.tenantId) throw new BusinessError(401, 'AUTH_REQUIRED');
@@ -131,6 +142,68 @@ export class DeveloperRestController {
     return this.read(actor, input.projectId, () =>
       this.context.requirement(actor, input, AbortSignal.timeout(30000)),
     );
+  }
+  @Post('requirements')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerCreateRequirement',
+    status: 200,
+    response: createRequirementResponse,
+  })
+  createRequirement(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: createRequirementInput }) input: z.infer<typeof createRequirementInput>,
+  ) {
+    return this.authoring.createRequirement(actor, input);
+  }
+  @Post('requirements/resources')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerCreateRequirementResource',
+    status: 200,
+    response: createResourceResponse,
+  })
+  createResource(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: createResourceInput }) input: z.infer<typeof createResourceInput>,
+  ) {
+    return this.authoring.createResource(actor, input);
+  }
+  @Post('requirements/resource-uploads')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @ApiEndpoint({
+    operationId: 'developerUploadRequirementResource',
+    status: 200,
+    response: resourceUploadResponse,
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      additionalProperties: false,
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  async uploadResource(
+    @CurrentActor() actor: Actor,
+    @Query({ schema: resourceUploadQuery }) query: z.infer<typeof resourceUploadQuery>,
+    @Req() request: FastifyRequest,
+  ) {
+    if (!request.isMultipart()) throw new BusinessError(400, 'INVALID_MULTIPART');
+    const cancel = new AbortController();
+    request.raw.once('aborted', () => cancel.abort());
+    const timer = setTimeout(
+      () => request.raw.destroy(new Error('Upload receive timeout')),
+      30_000,
+    );
+    timer.unref();
+    try {
+      return await this.authoring.uploadResource(actor, query, request.parts(), cancel.signal);
+    } finally {
+      clearTimeout(timer);
+    }
   }
   @Post('tasks/context')
   @Header('Cache-Control', 'private, no-store')

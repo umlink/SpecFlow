@@ -407,5 +407,36 @@ describe('task list page', () => {
     harness(`/organizations/${tenantA}/projects/${projectA}/tasks?requirement=not-a-uuid`);
     expect(await screen.findByText('需求筛选参数无效')).toBeInTheDocument();
     expect(api.listTasks).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '清除需求筛选' }));
+    expect(await screen.findByText('实现登录表单校验')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).not.toHaveTextContent('requirement');
   });
+  it.each([
+    { parameter: 'requirement', status: 404 },
+    { parameter: 'requirementId', status: 403 },
+  ])(
+    'clears an unavailable $parameter without discarding other filters',
+    async ({ parameter, status }) => {
+      vi.mocked(requirementApi.getRequirement).mockRejectedValue(
+        new ApiError(status, serverErrorCodes.FORBIDDEN, 'Unavailable'),
+      );
+      harness(
+        `/organizations/${tenantA}/projects/${projectA}/tasks?${parameter}=${requirementA}&status=todo`,
+      );
+      await screen.findByText('所选需求不可用');
+      expect(api.listTasks).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: '清除需求筛选' }));
+      await screen.findByText('实现登录表单校验');
+      expect(screen.getByTestId('location')).not.toHaveTextContent('requirement');
+      expect(screen.getByTestId('location')).toHaveTextContent('status=todo');
+      expect(api.listTasks).toHaveBeenLastCalledWith(
+        tenantA,
+        projectA,
+        { status: 'todo' },
+        null,
+        30,
+        expect.any(AbortSignal),
+      );
+    },
+  );
 });

@@ -148,7 +148,11 @@ function RequirementDetailPageBody() {
   const location = useLocation();
   const ai = useQuery(aiAvailabilityQuery(tenantId));
   const canBreakdown = !ai.isError && featureAvailability(ai.data, 'breakdown').available;
-  const overview = !params.get('tab') || params.get('tab') === 'overview';
+  const relatedTasks =
+    params.get('tab') === 'tasks' ||
+    (location.hash === '#related-tasks' &&
+      (!params.get('tab') || params.get('tab') === 'overview'));
+  const overview = !relatedTasks && (!params.get('tab') || params.get('tab') === 'overview');
   const summary = useQuery({
     ...requirementTaskSummaryQuery(tenantId, projectId, requirementId),
     enabled: Boolean(query.data) && !query.isError,
@@ -157,9 +161,9 @@ function RequirementDetailPageBody() {
   useEffect(() => {
     if (overview && location.hash === '#detail-iteration')
       document.getElementById('detail-iteration')?.focus();
-    if (overview && location.hash === '#related-tasks')
+    if (relatedTasks && location.hash === '#related-tasks')
       document.getElementById('related-tasks')?.scrollIntoView({ block: 'start' });
-  }, [overview, location.hash, query.data?.id]);
+  }, [overview, relatedTasks, location.hash, query.data?.id]);
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
@@ -760,6 +764,38 @@ function RequirementDetailPageBody() {
         scope={{ tenantId, projectId, requirementId }}
         version={requirement.version}
         archived={archived}
+        tasks={
+          <RequirementTasksCard
+            tenantId={tenantId}
+            projectId={projectId}
+            requirementId={requirementId}
+            enabled={relatedTasks}
+            canCreate={!archived && requirement.status !== 'cancelled'}
+          />
+        }
+        attachments={
+          <DocumentAttachmentsCard
+            tenantId={tenantId}
+            projectId={projectId}
+            documentType="requirement"
+            documentId={requirementId}
+            entityLabel="需求"
+            version={requirement.version}
+            onChanged={() =>
+              invalidateRequirementScope(queryClient, tenantId, projectId, requirementId)
+            }
+            disabled={archived || acting || saving}
+            onAttach={(mountIds) =>
+              attachRequirementFiles(
+                tenantId,
+                projectId,
+                requirementId,
+                mountIds,
+                requirement.version,
+              )
+            }
+          />
+        }
       >
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-6">
@@ -855,40 +891,13 @@ function RequirementDetailPageBody() {
                 )}
               </CardContent>
             </Card>
-            <RequirementTasksCard
-              tenantId={tenantId}
-              projectId={projectId}
-              requirementId={requirementId}
-              enabled={overview}
-              canCreate={!archived && requirement.status !== 'cancelled'}
-            />
+
             <DocumentCommentsCard
               tenantId={tenantId}
               projectId={projectId}
               documentType="requirement"
               documentId={requirementId}
               readOnly={archived}
-            />
-            <DocumentAttachmentsCard
-              tenantId={tenantId}
-              projectId={projectId}
-              documentType="requirement"
-              documentId={requirementId}
-              entityLabel="需求"
-              version={requirement.version}
-              onChanged={() =>
-                invalidateRequirementScope(queryClient, tenantId, projectId, requirementId)
-              }
-              disabled={archived || acting || saving}
-              onAttach={(mountIds) =>
-                attachRequirementFiles(
-                  tenantId,
-                  projectId,
-                  requirementId,
-                  mountIds,
-                  requirement.version,
-                )
-              }
             />
           </div>
           <div className="flex min-w-0 flex-col gap-6">

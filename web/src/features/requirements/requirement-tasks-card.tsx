@@ -53,7 +53,7 @@ export function RequirementTasksCard({
   });
   const counts = summary.data?.counts;
   const effective = counts ? counts.todo + counts.in_progress + counts.blocked + counts.done : 0;
-  const source = `${paths.requirement(tenantId, projectId, requirementId)}?tab=overview#related-tasks`;
+  const source = `${paths.requirement(tenantId, projectId, requirementId)}?tab=tasks#related-tasks`;
   return (
     <Card id="related-tasks" className="scroll-mt-6">
       <CardHeader>

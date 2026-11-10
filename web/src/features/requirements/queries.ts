@@ -1,3 +1,4 @@
+import { invalidateTaskPlans } from '@/features/tasks';
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
 import {
@@ -79,6 +80,7 @@ export function invalidateRequirementScope(
   requirementId: string,
 ): Promise<void> {
   return Promise.all([
+    invalidateTaskPlans(queryClient, tenantId, projectId),
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'iterations'],
     }),

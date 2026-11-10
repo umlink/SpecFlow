@@ -161,7 +161,12 @@ function harness() {
 describe('task detail page', () => {
   it('copies only the selected task locator and excludes saved and unsaved display content', async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    vi.stubGlobal('navigator', {
+      platform: navigator.platform,
+      userAgent: navigator.userAgent,
+      maxTouchPoints: navigator.maxTouchPoints,
+      clipboard: { writeText },
+    });
     try {
       harness();
       await screen.findByText('实现登录表单校验');

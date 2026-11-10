@@ -39,8 +39,8 @@ export function TaskDetailSkeleton() {
         </div>
       </div>
       <div aria-hidden="true" className="flex min-h-[360px] flex-col gap-4">
-        <div className="flex w-fit max-w-full gap-1 rounded-lg bg-muted p-1">
-          {[0, 1, 2, 3, 4].map((index) => (
+        <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1">
+          {[0, 1, 2, 3, 4, 5].map((index) => (
             <Skeleton key={index} className="h-6 w-20" />
           ))}
         </div>

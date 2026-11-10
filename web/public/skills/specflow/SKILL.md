@@ -5,6 +5,8 @@ description: 在 AIFlow/KRFlow 中通过对话生成需求、单份 PRD 和单�
 
 # SpecFlow
 
+当前项目仅分发本 Skill，MCP 服务已禁用。任务/缺陷操作通过开发者 REST；原 MCP 独有的 AI 测试用例执行和测试批次回写当前不可用，不能通过其他凭据或接口绕过。网页人工测试仍可使用。
+
 使用本目录的 `scripts/aiflow.mjs` 与平台交互，宿主负责模型分析和本地开发。要求 Node.js 22.22.3+ 及终端/网络能力。定位已安装 Skill 的绝对目录，以下 `<skill>` 指该目录；不猜测脚本在目标仓库内。先运行：
 
 ```sh
@@ -100,6 +102,19 @@ node <skill>/scripts/aiflow.mjs resource --file /tmp/specflow-author-resource.js
 5. 上传成功后用返回的附件 `id` 调 `resource` 挂载；每次挂载前重新读取需求上下文取当前 `prds.treeVersion`，两次挂载分别使用新幂等键。全部挂载后再次读取需求上下文，报告需求编码/ID、PRD 与交互稿节点 ID、`treeVersion` 及未完成项。
 6. 部分失败如实报告：需求已创建则复用该需求 ID 和原幂等键，不重复创建；上传成功但挂载失败可复用未过期附件；附件已过期或结果未知时先回读资料树，再说明是否重新上传。不要用新身份或新键绕过冲突。
 7. 本流程只创建草稿需求并挂载资料；不创建任务、不完成需求、不标记验收、不提交代码、不推送或部署。需求状态与其他业务写入仍由用户在平台操作。
+
+## 任务执行前的技术方案（必做）
+
+每个任务各有一份独立技术方案，需求页只汇总关联任务的方案；不能把多个任务合并成一份，也不能用需求拆解草稿替代技术方案。方案由宿主结合本地代码生成，平台不代读仓库。
+
+1. specFlow-apply 选定本人任务后，先执行 task-plan 记录生成前 contextHash，再读取 task、关联 requirement 的描述/验收及采用的 PRD 正文，核对实际仓库、AGENTS.md、现有代码与可执行检查。未读取的文件和资料不得声称已核对。
+2. 执行 task-plan（输入 {projectId,taskId}），取得 taskVersion、contextHash 和当前方案。missing/stale 必须重新设计；ready 也须核对实际代码，若实现条件已变则更新。已有 in_progress 任务同样遵守，不能跳过。
+3. 按任务生成单份 bodyMd（Markdown，最多100KiB，无独立摘要或其他业务字段），明确目标/边界、现有代码及复用点、受影响模块/文件、实施步骤、数据/API/兼容、验证方式、风险与待确认。不要编造路径、验证通过或接口。纯调研任务说明产出与验证，不编造代码修改。
+4. 生成后再次 task-plan，确认 contextHash 与读取业务资料前一致；不一致必须重读资料重新设计，不将旧方案绑定新指纹。保存输入 {projectId,taskId,version:taskVersion,contextHash,bodyMd,idempotencyKey} 到私有临时 JSON。preview save-task-plan 后提交同份内容；用户已授权执行该任务时，生成和保存方案属于执行前必需步骤，无需额外审批。真正影响行为的未决问题仍先澄清。
+5. 成功后重新 task-plan 回读，确认 status=ready 和实际正文，再读取 task 的最新版本，用于 state。保存方案会递增任务版本。此后才能置 in_progress 并修改代码；开发者 REST 会拒绝没有当前方案的开始动作。
+6. 409 保留方案草稿，重新核对需求/任务/PRD及代码后修订，不仅刷新版本和指纹强行覆盖。网络结果未知复用原键和恢复日志，不重新生成请求键。任务状态、负责人变化不使方案自动失效；正文、需求验收或PRD变化会提示 stale。
+
+命令：task-plan --file /tmp/task-plan-query.json；preview save-task-plan --file /tmp/task-plan-save.json；save-task-plan --file /tmp/task-plan-save.json --approve <approval>。方案无附件上传入口，不使用内部附件引用。完成任务仍遵守原先的结果展示和用户确认规则。
 
 ## 本人缺陷：待处理 → 处理中 → 已修复 → 测试人员手动关闭
 

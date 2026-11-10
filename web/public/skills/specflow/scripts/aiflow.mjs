@@ -12,6 +12,8 @@ const routes = Object.freeze({
   requirements: '/requirements/query',
   requirement: '/requirements/context',
   task: '/tasks/context',
+  'task-plan': '/tasks/technical-plan/query',
+  'save-task-plan': '/tasks/technical-plan',
   'my-tasks': '/tasks/query',
   'my-defects': '/defects/query',
   defect: '/defects/context',
@@ -26,6 +28,7 @@ const routes = Object.freeze({
   complete: '/tasks/complete',
 });
 const writes = new Set([
+  'save-task-plan',
   'import',
   'requirement-create',
   'resource',
@@ -79,6 +82,15 @@ export function preview(operation, payload) {
     (typeof payload.taskId !== 'string' || !Number.isInteger(payload.expectedVersion))
   )
     fail('INVALID_TASK_WRITE');
+  if (
+    operation === 'save-task-plan' &&
+    (typeof payload.taskId !== 'string' ||
+      !Number.isInteger(payload.version) ||
+      !/^[a-f0-9]{64}$/.test(payload.contextHash ?? '') ||
+      typeof payload.bodyMd !== 'string' ||
+      !payload.bodyMd.trim())
+  )
+    fail('INVALID_TECHNICAL_PLAN');
   if (operation === 'state' && !['todo', 'in_progress', 'blocked'].includes(payload.to))
     fail('INVALID_TASK_STATE');
   if (operation === 'complete' && (typeof payload.summary !== 'string' || !payload.summary.trim()))
@@ -188,7 +200,10 @@ export function preview(operation, payload) {
     const limit = payload.category === 'prd' ? 1024 * 1024 : 5 * 1024 * 1024;
     if (uploadMeta.sizeBytes <= 0 || uploadMeta.sizeBytes > limit) fail('FILE_TOO_LARGE');
   }
-  if (Buffer.byteLength(encode(payload)) > (operation === 'requirement-create' ? 512 : 100) * 1024)
+  if (
+    Buffer.byteLength(encode(payload)) >
+    (operation === 'requirement-create' ? 512 : operation === 'save-task-plan' ? 128 : 100) * 1024
+  )
     fail('INPUT_TOO_LARGE');
   const approvalPayload = uploadMeta
     ? {
@@ -452,7 +467,7 @@ export class Client {
     if (!Object.hasOwn(routes, operation) || !object(payload)) fail('UNKNOWN_OPERATION');
     if (
       Buffer.byteLength(encode(payload)) >
-      (operation === 'requirement-create' ? 512 : 100) * 1024
+      (operation === 'requirement-create' ? 512 : operation === 'save-task-plan' ? 128 : 100) * 1024
     )
       fail('INPUT_TOO_LARGE');
     let checked;
@@ -617,11 +632,12 @@ async function hiddenPat() {
 const help = {
   usage: 'node <skill>/scripts/aiflow.mjs <command> [--file input.json] [--all] [--approve sha256]',
   commands: [
+    'task-plan --file input.json; save-task-plan --file input.json --approve hash',
     'login --url https://your-platform',
     'logout',
     ...Object.keys(routes),
     'resource-upload --file input.json --approve sha256',
-    'preview <import|requirement-create|resource|resource-upload|state|complete|defect-state|defect-fix> --file input.json',
+    'preview <import|requirement-create|resource|resource-upload|save-task-plan|state|complete|defect-state|defect-fix> --file input.json',
     'resume --request local-request.json --approve sha256',
   ],
   credentials:

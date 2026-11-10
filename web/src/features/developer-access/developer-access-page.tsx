@@ -80,26 +80,15 @@ function DeveloperAccessContent({
     onError: failure,
   });
   const busy = create.isPending || revoke.isPending;
-  // The token lives in the client MCP config (user directory), never in the repository.
+  // SpecFlow login accepts the PAT through hidden terminal input.
   const usableTokens = query.data?.items.filter(
     (item) => !item.revokedAt && new Date(item.expiresAt).getTime() > query.dataUpdatedAt,
   );
   const activeToken = usableTokens?.find((item) => item.token)?.token ?? null;
   const hasLegacyToken = usableTokens?.some((item) => item.token === null) ?? false;
-  const shownToken = activeToken ?? 'afp_你的令牌';
-  const mcpUrl = window.location.origin + '/api/mcp';
-  const clientConfigs = [
-    {
-      id: 'claude',
-      label: 'Claude Code（用户级，~/.claude.json）',
-      value: `claude mcp add-json --scope user aiflow '{"type":"http","url":"${mcpUrl}","headers":{"Authorization":"Bearer ${shownToken}"}}'`,
-    },
-    {
-      id: 'codex',
-      label: 'Codex（用户级，~/.codex/config.toml）',
-      value: `[mcp_servers.aiflow]\nurl = "${mcpUrl}"\nhttp_headers = { Authorization = "Bearer ${shownToken}" }`,
-    },
-  ];
+  const loginCommand =
+    'node ~/.codex/skills/specflow/scripts/aiflow.mjs login --url ' +
+    JSON.stringify(window.location.origin);
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -115,7 +104,9 @@ function DeveloperAccessContent({
         description="令牌请求仍在处理中，离开后新令牌的明文可能无法查看。请等待操作完成。"
       />
       <header className="flex flex-col gap-2">
-        <h1 className="text-[18px] leading-8 font-semibold tracking-tight">编码助手接入</h1>
+        <h1 className="text-[18px] leading-8 font-semibold tracking-tight">
+          SpecFlow Skill 接入教程
+        </h1>
         <p className="text-sm text-muted-foreground">
           {tenantName} · 个人组织令牌。可读取项目上下文、更新本人任务；完成任务须先明确确认。
         </p>
@@ -125,6 +116,14 @@ function DeveloperAccessContent({
           {message}
         </p>
       )}
+      <Card id="developer-client-setup">
+        <CardHeader>
+          <CardTitle>安装与客户端教程</CardTitle>
+        </CardHeader>
+        <CardContent className="min-w-0">
+          <DeveloperClientSetup tenantId={tenantId} token={activeToken} />
+        </CardContent>
+      </Card>
       <Card variant="section">
         <CardHeader>
           <CardTitle>个人组织令牌</CardTitle>
@@ -134,7 +133,8 @@ function DeveloperAccessContent({
             <KeyRound />
             <AlertTitle>一个组织令牌，多个有权项目</AlertTitle>
             <AlertDescription>
-              令牌30天后到期；仓库配置指定当前项目，每次调用仍验证你的项目成员资格。项目资料会交给你使用的编码助手处理。
+              令牌30天后到期；项目由 SpecFlow
+              查询并选择，每次调用仍验证你的项目成员资格。项目资料会交给你使用的编码助手处理。
             </AlertDescription>
           </Alert>
           {query.isPending ? (
@@ -159,7 +159,7 @@ function DeveloperAccessContent({
                 <Alert>
                   <AlertTitle>组织尚未开启接入</AlertTitle>
                   <AlertDescription>
-                    请组织 Owner 或 Admin 在系统设置开启“允许编码助手接入”；已有令牌仍可撤销。
+                    请组织 Owner 或 Admin 在系统设置开启“允许 SpecFlow 接入”；已有令牌仍可撤销。
                   </AlertDescription>
                 </Alert>
               )}
@@ -191,11 +191,14 @@ function DeveloperAccessContent({
                           checked={field.value}
                           onCheckedChange={field.onChange}
                           onBlur={field.onBlur}
-                          disabled={busy}
+                          disabled
+                          title="MCP 已禁用，SpecFlow 暂不提供 AI 测试批次回写"
                         />
                       )}
                     />
-                    <FieldLabel htmlFor="allow-test-execution">允许 AI 测试批次回写</FieldLabel>
+                    <FieldLabel htmlFor="allow-test-execution">
+                      AI 测试批次回写（当前停用）
+                    </FieldLabel>
                   </Field>
                   <Button type="submit" disabled={busy || !query.data.enabled}>
                     {create.isPending ? <Spinner /> : <KeyRound data-icon="inline-start" />}
@@ -229,7 +232,7 @@ function DeveloperAccessContent({
                             : '尚未使用'}
                         </span>
                         {item.allowTestExecution && (
-                          <Badge variant="secondary">含 AI 测试权限</Badge>
+                          <Badge variant="secondary">历史 AI 测试权限（当前停用）</Badge>
                         )}
                       </div>
                       <div className="flex items-center gap-2">
@@ -285,59 +288,35 @@ function DeveloperAccessContent({
           )}
         </CardContent>
       </Card>
-      <Card id="developer-client-setup">
-        <CardHeader>
-          <CardTitle>客户端配置与 Skill</CardTitle>
-        </CardHeader>
-        <CardContent className="min-w-0">
-          <DeveloperClientSetup tenantId={tenantId} token={activeToken} />
-        </CardContent>
-      </Card>
       <Card variant="section">
         <CardHeader>
-          <CardTitle>客户端 MCP 配置</CardTitle>
+          <CardTitle>SpecFlow REST 登录</CardTitle>
         </CardHeader>
         <CardContent className="min-w-0">
           <FieldGroup>
-            <p className="text-sm text-muted-foreground">
-              每台机器配置一次，所有仓库通用。不需要创建
-              .aiflow.json；仓库绑定可选，仅用于锁定组织。
-            </p>
-            {!activeToken &&
-              (hasLegacyToken ? (
-                <Alert>
-                  <AlertTitle>已有令牌，但明文不可回读</AlertTitle>
-                  <AlertDescription>
-                    本轮之前创建的令牌只保存了哈希。重建一个即可自动填入下面的配置与教程，旧的撤销即可。
-                  </AlertDescription>
-                </Alert>
-              ) : (
-                <Alert>
-                  <AlertTitle>还没有可用令牌</AlertTitle>
-                  <AlertDescription>
-                    先在上方创建令牌，配置与教程会自动带上你的令牌；未创建时显示 afp_你的令牌 占位。
-                  </AlertDescription>
-                </Alert>
-              ))}
-            {clientConfigs.map((config) => (
-              <Field key={config.id}>
-                <FieldLabel htmlFor={`developer-mcp-${config.id}`}>{config.label}</FieldLabel>
-                <Textarea
-                  id={`developer-mcp-${config.id}`}
-                  readOnly
-                  rows={config.id === 'codex' ? 4 : 3}
-                  value={config.value}
-                />
-                <Button
-                  variant="secondary"
-                  className="w-fit"
-                  onClick={() => void copy(config.value)}
-                >
-                  <Copy data-icon="inline-start" />
-                  复制 {config.id === 'claude' ? 'Claude' : 'Codex'} 配置
-                </Button>
-              </Field>
-            ))}
+            <Alert>
+              <AlertTitle>MCP 服务已禁用</AlertTitle>
+              <AlertDescription>
+                当前仅支持 SpecFlow REST Skill。无需编辑 MCP 配置；安装完整 Skill
+                后，在自己的终端运行登录命令，按提示隐藏输入组织令牌。
+              </AlertDescription>
+            </Alert>
+            {!activeToken && (
+              <Alert>
+                <AlertTitle>
+                  {hasLegacyToken ? '已有令牌，但明文不可回读' : '还没有可用令牌'}
+                </AlertTitle>
+                <AlertDescription>请在上方创建或复制有效令牌，登录时在终端输入。</AlertDescription>
+              </Alert>
+            )}
+            <Field>
+              <FieldLabel htmlFor="specflow-login">SpecFlow 登录命令</FieldLabel>
+              <Textarea id="specflow-login" readOnly rows={3} value={loginCommand} />
+              <Button variant="secondary" className="w-fit" onClick={() => void copy(loginCommand)}>
+                <Copy data-icon="inline-start" />
+                复制登录命令
+              </Button>
+            </Field>
             <a
               className="w-fit text-sm underline underline-offset-4"
               href="#developer-client-setup"

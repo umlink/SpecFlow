@@ -1,3 +1,4 @@
+import { TaskTechnicalPlanPanel } from './task-technical-plan-panel';
 import type { RichDocuments } from '@/lib/rich-text';
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
@@ -15,6 +16,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import {
   ArrowLeft,
   Clock,
+  FileCode2,
   Eye,
   History,
   ListTree,
@@ -203,17 +205,19 @@ function TaskDetailPageBody({
     documents?: RichDocuments;
   }>({ title: '', descriptionMd: '', version: 0 });
   const [commentDirty, setCommentDirty] = useState(false);
+  const [planDirty, setPlanDirty] = useState(false);
   // `null` falls back to the server value, so the input follows refreshes until edited.
   const [estimateInput, setEstimateInput] = useState<string | null>(null);
   useEffect(() => {
     onDirtyChange?.(
-      commentDirty ||
+      planDirty ||
+        commentDirty ||
         ((editing || titleEditing) &&
           (form.title !== original.title ||
             form.descriptionMd !== original.descriptionMd ||
             JSON.stringify(form.documents) !== JSON.stringify(original.documents))),
     );
-  }, [editing, titleEditing, form, original, commentDirty, onDirtyChange]);
+  }, [editing, titleEditing, form, original, commentDirty, planDirty, onDirtyChange]);
   useEffect(() => {
     if (titleEditing) titleInputRef.current?.focus();
   }, [titleEditing]);
@@ -808,6 +812,7 @@ function TaskDetailPageBody({
           archived={archived}
           acting={acting}
           onCommentDirty={setCommentDirty}
+          onPlanDirty={setPlanDirty}
           onAttachmentsChanged={() => invalidateTaskScope(queryClient, tenantId, projectId, taskId)}
           onAttach={(mountIds) =>
             attachTaskFiles(tenantId, projectId, taskId, mountIds, task.version)
@@ -985,6 +990,7 @@ function TaskDetailTabs({
   archived,
   acting,
   onCommentDirty,
+  onPlanDirty,
   onAttachmentsChanged,
   onAttach,
 }: {
@@ -994,6 +1000,7 @@ function TaskDetailTabs({
   archived: boolean;
   acting: boolean;
   onCommentDirty: (dirty: boolean) => void;
+  onPlanDirty: (dirty: boolean) => void;
   onAttachmentsChanged: () => Promise<unknown>;
   onAttach: (mountIds: string[]) => Promise<unknown>;
 }) {
@@ -1020,7 +1027,11 @@ function TaskDetailTabs({
     value === undefined ? null : <span className="text-xs text-muted-foreground">({value})</span>;
   return (
     <Tabs defaultValue="comments" className="gap-4">
-      <TabsList className="w-fit">
+      <TabsList className="w-fit max-w-full flex-wrap h-auto">
+        <TabsTrigger value="technical-plan">
+          <FileCode2 data-icon="inline-start" />
+          技术方案
+        </TabsTrigger>
         <TabsTrigger value="comments">
           <MessageSquare data-icon="inline-start" />
           评论 {count(comments.data?.pages[0]?.total)}
@@ -1042,6 +1053,15 @@ function TaskDetailTabs({
           变更记录 {count(history.data?.pages[0]?.total)}
         </TabsTrigger>
       </TabsList>
+      <TabsContent value="technical-plan" keepMounted className="min-h-[360px]">
+        <TaskTechnicalPlanPanel
+          tenantId={tenantId}
+          projectId={projectId}
+          taskId={task.id}
+          readOnly={archived || acting || task.status === 'done' || task.status === 'cancelled'}
+          onDirtyChange={onPlanDirty}
+        />
+      </TabsContent>
       <TabsContent value="comments" keepMounted className="min-h-[360px]">
         <DocumentCommentsCard
           tenantId={tenantId}

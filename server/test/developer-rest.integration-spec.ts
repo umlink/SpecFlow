@@ -9,6 +9,7 @@ import { newId } from '../src/common/utils/id.js';
 import { fixtureCode } from './support/business-code.js';
 import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
 import { AuthService } from '../src/modules/identity/auth.service.js';
+import { technicalPlanResponse } from '../src/modules/tasks/dto/task-technical-plans.dto.js';
 import {
   sessionResponse,
   requirementContextResponse,
@@ -230,10 +231,24 @@ describe('SpecFlow dedicated developer REST', () => {
     expect(
       z.object({ data: taskContextResponse }).parse(rawJson<unknown>(task)).data.availableActions,
     ).toContain('complete_my_task');
+    const planRead = await post('tasks/technical-plan/query', {
+      projectId: f.projectId,
+      taskId: id,
+    });
+    const plan = z.object({ data: technicalPlanResponse }).parse(rawJson<unknown>(planRead)).data;
+    const savedPlan = await post('tasks/technical-plan', {
+      projectId: f.projectId,
+      taskId: id,
+      version: plan.taskVersion,
+      contextHash: plan.contextHash,
+      bodyMd: '# Technical execution plan\n\nImplement and verify persistence.',
+      idempotencyKey: newId(),
+    });
+    expect(savedPlan.statusCode, savedPlan.body).toBe(200);
     const state = {
       projectId: f.projectId,
       taskId: id,
-      expectedVersion: 0,
+      expectedVersion: 1,
       requirementVersion: 0,
       idempotencyKey: newId(),
       to: 'in_progress',
@@ -243,7 +258,7 @@ describe('SpecFlow dedicated developer REST', () => {
     const complete = {
       projectId: f.projectId,
       taskId: id,
-      expectedVersion: 1,
+      expectedVersion: 2,
       requirementVersion: 0,
       idempotencyKey: newId(),
       summary: 'Implemented and checked',

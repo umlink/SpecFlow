@@ -14,8 +14,8 @@ import { DeveloperTokensService } from '../src/modules/developer-access/develope
 
 let f: ScopedFixture, other: ScopedFixture;
 beforeAll(async () => {
-  f = await scopedFixture(new FakeStorage());
-  other = await scopedFixture();
+  f = await scopedFixture(new FakeStorage(), { legacyMcp: true });
+  other = await scopedFixture(undefined, { legacyMcp: true });
 });
 afterAll(async () => {
   if (f) {

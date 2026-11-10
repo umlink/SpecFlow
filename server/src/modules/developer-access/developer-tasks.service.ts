@@ -15,6 +15,7 @@ import { CommentsService } from '../comments/comments.service.js';
 import { developerTaskCommit } from './developer-task.dto.js';
 import type { UpdateMyTaskInput, CompleteMyTaskInput } from './developer-task.dto.js';
 import { completionRecord } from './completion-record.js';
+import { TaskTechnicalPlansService } from '../tasks/task-technical-plans.service.js';
 
 const sourceRows = z.array(
   z.object({
@@ -30,6 +31,7 @@ export class DeveloperTasksService {
     private readonly commands: WorkItemCommandsService,
     private readonly tasks: TasksService,
     private readonly comments: CommentsService,
+    private readonly plans: TaskTechnicalPlansService,
   ) {}
 
   private async versions(
@@ -77,8 +79,8 @@ export class DeveloperTasksService {
         'A selected PRD was changed, deleted or is outside this requirement. Read and confirm again.',
       );
   }
-  update(actor: Actor, input: UpdateMyTaskInput) {
-    return this.write(actor, input, null);
+  update(actor: Actor, input: UpdateMyTaskInput, requirePlan = false) {
+    return this.write(actor, input, null, requirePlan);
   }
   complete(actor: Actor, input: CompleteMyTaskInput) {
     return this.write(actor, input, completionRecord(input));
@@ -88,83 +90,101 @@ export class DeveloperTasksService {
     actor: Actor,
     input: UpdateMyTaskInput | CompleteMyTaskInput,
     record: string | null,
+    requirePlan = false,
   ) {
     const tenantId = actor.tenantId,
       tokenId = actor.personalTokenId;
     if (!tenantId || !tokenId) throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     const isCompletion = 'summary' in input;
     const operation = isCompletion ? 'complete_my_task' : 'update_my_task_state';
-    return dbTransaction(this.db, async (tx) => {
-      // Shared credential/scope protection is retained until this business transaction commits.
-      await this.access.project(actor, tenantId, input.projectId, { tx, write: true });
-      const locked = await this.commands.lockTaskState(tx, tenantId, input.projectId, input.taskId);
-      if (locked.row.assigneeId !== actor.userId)
-        throw new BusinessError(
-          403,
-          commonErrorCodes.FORBIDDEN,
-          'Only the current task assignee can write through this connection.',
-        );
-      let replayed = true;
-      const committed = await idempotent(
-        tx,
-        {
+    return dbTransaction(
+      this.db,
+      async (tx) => {
+        // Shared credential/scope protection is retained until this business transaction commits.
+        await this.access.project(actor, tenantId, input.projectId, { tx, write: true });
+        const locked = await this.commands.lockTaskState(
+          tx,
           tenantId,
-          userId: actor.userId,
-          scope: isCompletion ? 'developer.task.complete' : 'developer.task.state',
-          key: input.idempotencyKey,
-          method: 'POST',
-          path: `/mcp/projects/${input.projectId}/tasks/${input.taskId}/${operation}`,
-          body: { connectionTokenId: tokenId, input },
-        },
-        developerTaskCommit,
-        async () => {
-          replayed = false;
-          await this.versions(tx, tenantId, locked, input);
-          const task = await this.commands.taskStateInTransaction(
-            tx,
-            actor,
-            tenantId,
-            input.projectId,
-            input.taskId,
-            locked,
-            'transition',
-            {
-              version: input.expectedVersion,
-              to: 'summary' in input ? 'done' : input.to,
-              ...('blockedReason' in input && input.blockedReason
-                ? { blockedReason: input.blockedReason }
-                : {}),
-            },
+          input.projectId,
+          input.taskId,
+        );
+        if (locked.row.assigneeId !== actor.userId)
+          throw new BusinessError(
+            403,
+            commonErrorCodes.FORBIDDEN,
+            'Only the current task assignee can write through this connection.',
           );
-          let commentId: string | null = null;
-          if (record !== null) {
-            const comment = await this.comments.createInTransaction(
+        let replayed = true;
+        const committed = await idempotent(
+          tx,
+          {
+            tenantId,
+            userId: actor.userId,
+            scope: isCompletion ? 'developer.task.complete' : 'developer.task.state',
+            key: input.idempotencyKey,
+            method: 'POST',
+            path: `/mcp/projects/${input.projectId}/tasks/${input.taskId}/${operation}`,
+            body: { connectionTokenId: tokenId, input },
+          },
+          developerTaskCommit,
+          async () => {
+            replayed = false;
+            await this.versions(tx, tenantId, locked, input);
+            if (requirePlan && 'to' in input && input.to === 'in_progress')
+              await this.plans.assertReady(tx, tenantId, input.projectId, input.taskId);
+            const task = await this.commands.taskStateInTransaction(
               tx,
               actor,
               tenantId,
               input.projectId,
+              input.taskId,
+              locked,
+              'transition',
               {
-                documentType: 'task',
-                documentId: input.taskId,
-                bodyMd: record,
-                mentions: [],
-                attachments: { mountIds: [] },
+                version: input.expectedVersion,
+                to: 'summary' in input ? 'done' : input.to,
+                ...('blockedReason' in input && input.blockedReason
+                  ? { blockedReason: input.blockedReason }
+                  : {}),
               },
             );
-            commentId = comment.id;
-          }
-          return { task, commentId };
-        },
-      );
-      const task = replayed
-        ? await this.tasks.responseInTransaction(tx, actor, tenantId, input.projectId, input.taskId)
-        : committed.task;
-      return {
-        task,
-        appliedVersion: committed.task.version,
-        commentId: committed.commentId,
-        replayed,
-      };
-    });
+            let commentId: string | null = null;
+            if (record !== null) {
+              const comment = await this.comments.createInTransaction(
+                tx,
+                actor,
+                tenantId,
+                input.projectId,
+                {
+                  documentType: 'task',
+                  documentId: input.taskId,
+                  bodyMd: record,
+                  mentions: [],
+                  attachments: { mountIds: [] },
+                },
+              );
+              commentId = comment.id;
+            }
+            return { task, commentId };
+          },
+        );
+        const task = replayed
+          ? await this.tasks.responseInTransaction(
+              tx,
+              actor,
+              tenantId,
+              input.projectId,
+              input.taskId,
+            )
+          : committed.task;
+        return {
+          task,
+          appliedVersion: committed.task.version,
+          commentId: committed.commentId,
+          replayed,
+        };
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
   }
 }

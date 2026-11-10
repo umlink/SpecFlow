@@ -477,3 +477,34 @@ test('resource upload sends one approved file and replays the recorded result', 
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('task plan reads and saves a single Markdown through dedicated REST', async () => {
+  await client.login(origin, pat);
+  await client.call('task-plan', { projectId: 'project', taskId: 'task' });
+  assert.equal(received.at(-1).path, '/api/developer/tasks/technical-plan/query');
+  const payload = {
+    projectId: 'project',
+    taskId: 'task',
+    version: 0,
+    contextHash: 'a'.repeat(64),
+    bodyMd: '# Task-specific plan',
+    idempotencyKey: 'task-plan-save',
+  };
+  const approved = preview('save-task-plan', payload);
+  await client.call('save-task-plan', payload, approved.approval);
+  assert.equal(received.at(-1).path, '/api/developer/tasks/technical-plan');
+  assert.equal(received.at(-1).body.bodyMd, '# Task-specific plan');
+  assert.throws(
+    () => preview('save-task-plan', { ...payload, bodyMd: '' }),
+    /INVALID_TECHNICAL_PLAN/,
+  );
+});
+
+test('distributes only the complete SpecFlow Skill package', async () => {
+  const { readdir } = await import('node:fs/promises');
+  assert.deepEqual((await readdir(new URL('../public/skills/', import.meta.url))).sort(), [
+    'specflow',
+  ]);
+  for (const file of ['SKILL.md', 'scripts/aiflow.mjs'])
+    assert.ok((await stat(new URL('../public/skills/specflow/' + file, import.meta.url))).isFile());
+});

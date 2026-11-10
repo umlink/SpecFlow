@@ -1,4 +1,4 @@
-import { FolderKanban, LayoutDashboard, Clock3, KeyRound } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Clock3, BookOpen } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { paths } from '@/lib/paths';
 
@@ -14,8 +14,8 @@ export const projectsRoute = {
 };
 export const developerAccessRoute = {
   path: '/organizations/:tenantId/developer-access',
-  title: '编码助手接入',
-  icon: KeyRound,
+  title: 'SpecFlow Skill 接入教程',
+  icon: BookOpen,
   to: paths.developerAccess,
 };
 export type WorkspaceNavItem = {

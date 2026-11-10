@@ -1,8 +1,10 @@
 import { richDocumentSchema, type RichDocument } from '@/lib/rich-text';
 export function guideContext(tenantId: string, token: string | null) {
   return {
-    mcpUrl: window.location.origin + '/api/mcp',
-    skillDownloadUrl: window.location.origin + '/skills/aiflow-development/SKILL.md',
+    platformUrl: window.location.origin,
+    mcpUrl: 'MCP 已禁用，请使用 SpecFlow REST',
+    skillDownloadUrl: window.location.origin + '/skills/specflow/SKILL.md',
+    skillScriptDownloadUrl: window.location.origin + '/skills/specflow/scripts/aiflow.mjs',
     tenantId,
     // Rendered in this browser for the owner only; the stored guide body never holds a token.
     token: token ?? 'afp_你的令牌',
@@ -15,6 +17,10 @@ export function renderGuideTemplate(
 ): string {
   return source.replace(/\{\{([^{}]*)\}\}/g, (original: string, key: string) => {
     switch (key.trim()) {
+      case 'platformUrl':
+        return context.platformUrl;
+      case 'skillScriptDownloadUrl':
+        return context.skillScriptDownloadUrl;
       case 'mcpUrl':
         return context.mcpUrl;
       case 'skillDownloadUrl':

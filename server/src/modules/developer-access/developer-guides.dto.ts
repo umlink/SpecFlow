@@ -1,7 +1,14 @@
 import { documentFieldsSchema, documentResponseSchema } from '../../common/rich-text/rich-text.js';
 import { z } from 'zod';
 
-export const guideVariables = ['mcpUrl', 'skillDownloadUrl', 'tenantId', 'token'] as const;
+export const guideVariables = [
+  'platformUrl',
+  'skillDownloadUrl',
+  'skillScriptDownloadUrl',
+  'tenantId',
+  'token',
+  'mcpUrl',
+] as const;
 export const guideBody = z.strictObject({
   documents: documentFieldsSchema(['markdown']),
   type: z

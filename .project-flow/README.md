@@ -1,5 +1,7 @@
 # 项目文档阅读入口
 
+当前编码助手仅支持 SpecFlow REST Skill，MCP 已禁用；旧 Skill/协议记录保留为历史，见[当前接入变更](changes/specflow-only-access.md)。
+
 这份目录同时保存当前规则、实现变更和验证证据。默认只按下面的顺序读取，不遍历整个目录。
 
 ## 默认入口

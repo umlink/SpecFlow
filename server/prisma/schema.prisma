@@ -452,6 +452,7 @@ model RequirementStatusHistory {
 }
 
 model Tasks {
+  technicalPlan TaskTechnicalPlans?
   documents Json? @map("documents_json")
   parentTaskId String? @map("parent_task_id") @db.Char(36)
   parentTask   Tasks?  @relation("task_children", fields: [tenantId, projectId, parentTaskId], references: [tenantId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -499,6 +500,22 @@ model Tasks {
   @@index([tenantId, requirementId, projectId, status], map: "idx_tasks_requirement")
   @@fulltext([title, descriptionMd], map: "ft_task_text")
   @@map("tasks")
+}
+
+model TaskTechnicalPlans {
+  taskId String @id @map("task_id") @db.Char(36)
+  tenantId String @map("tenant_id") @db.Char(36)
+  projectId String @map("project_id") @db.Char(36)
+  bodyMd String @map("body_md") @db.MediumText
+  sourceHash String @map("source_hash") @db.Char(64)
+  revision Int @default(1) @db.UnsignedInt
+  updatedBy String @map("updated_by") @db.Char(36)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  task Tasks @relation(fields: [tenantId, projectId, taskId], references: [tenantId, projectId, id], onDelete: Cascade, onUpdate: Restrict, map: "task_technical_plans_task_fkey")
+
+  @@index([tenantId, projectId], map: "idx_task_plans_scope")
+  @@unique([tenantId, projectId, taskId], map: "uk_task_plans_scope")
+  @@map("task_technical_plans")
 }
 
 model TaskStatusHistory {

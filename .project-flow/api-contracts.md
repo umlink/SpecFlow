@@ -1,5 +1,7 @@
 # AIFlow API 实现契约
 
+2026-11-10 当前接入调整：/api/mcp 固定返回 HTTP 410 / MCP_DISABLED，仅 SpecFlow 的 /api/developer/* 继续可用。下方历史 MCP 合约不表示已启用，见[本轮说明](changes/specflow-only-access.md)。
+
 - 修订：api-contracts r7；基线 spec r15 / design r7 / [architecture r6](architecture.md) / data-model r6；上一版见 [r6](history/api-contracts-r6.md)。本文件说明v1行为与已落实的具体传输约定；实际接口以Controller/Zod生成的OpenAPI为准，全集静态核对见[接口清单](evidence/api-inventory.json)。接口存在不代表所有验收、浏览器或部署/真实云联调已通过。
 - 前缀 `/api`；生产同源 HTTPS。表中 `T=/tenants/{tenantId}`，`P=T/projects/{projectId}`，`id` 均在所属资源路径下。T 必须与 access 当前作用域一致；不能凭路径切组织。
 - 业务状态与权限采用 B-01/B-05/B-09/B-10/B-11；下表缩写 PM=项目负责人或已加入项目的组织 Owner/Admin，OA=组织 Owner/Admin。组织管理权不自动给项目内容权。

@@ -160,8 +160,8 @@ async function seedDiscussion(
   return { projectId, documentType, documentId, commentIds, historyIds };
 }
 beforeAll(async () => {
-  f = await scopedFixture(storage);
-  other = await scopedFixture();
+  f = await scopedFixture(storage, { legacyMcp: true });
+  other = await scopedFixture(undefined, { legacyMcp: true });
   await f.db.tenantSettings.update({
     where: { tenantId: f.tenantId },
     data: { developerAccessEnabled: true },

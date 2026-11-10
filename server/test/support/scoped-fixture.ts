@@ -9,14 +9,20 @@ import type { Actor } from '../../src/modules/identity/actor.js';
 import { newId } from '../../src/common/utils/id.js';
 import { testDatabase } from './database.js';
 import { StorageProvider } from '../../src/infrastructure/storage/storage.provider.js';
+import { LEGACY_MCP_TRANSPORT } from '../../src/modules/developer-access/mcp.controller.js';
 
 // Real DB fixtures and real AuthGuard. No business service is replaced.
-export async function scopedFixture(storage?: StorageProvider) {
+export async function scopedFixture(
+  storage?: StorageProvider,
+  { legacyMcp = false }: { legacyMcp?: boolean } = {},
+) {
   const db = testDatabase(),
     tenantId = newId(),
     projectId = newId(),
     users: string[] = [];
   const builder = Test.createTestingModule({ imports: [AppModule] });
+  // Explicit compatibility harness only; default fixtures use the disabled production setting.
+  if (legacyMcp) builder.overrideProvider(LEGACY_MCP_TRANSPORT).useValue(true);
   if (storage) builder.overrideProvider(StorageProvider).useValue(storage);
   const module = await builder.compile();
   const app = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {

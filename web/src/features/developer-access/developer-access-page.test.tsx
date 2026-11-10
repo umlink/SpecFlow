@@ -127,20 +127,21 @@ it('clears the form and drops the token when the organization route changes', as
   expect(await screen.findByText(/组织 B · 个人组织令牌/)).toBeInTheDocument();
   expect(await screen.findByLabelText('令牌名称')).toHaveValue('');
   // org-b has no tokens, so the previous organization's token must not reach the config.
-  expect(configValue('Claude Code（用户级，~/.claude.json）')).not.toContain(secret);
-  expect(configValue('Claude Code（用户级，~/.claude.json）')).toContain('afp_你的令牌');
+  expect(configValue('SpecFlow 登录命令')).not.toContain(secret);
+  expect(screen.queryByText(secret)).not.toBeInTheDocument();
 });
 
-it('builds the client configuration with the token, and with a placeholder before it exists', async () => {
+it('offers only SpecFlow REST login without embedding a PAT', async () => {
   harness();
-  await screen.findByLabelText('Claude Code（用户级，~/.claude.json）');
-  expect(configValue('Claude Code（用户级，~/.claude.json）')).toContain('afp_你的令牌');
-  expect(configValue('Claude Code（用户级，~/.claude.json）')).toContain('/api/mcp');
+  await screen.findByLabelText('SpecFlow 登录命令');
+  const before = configValue('SpecFlow 登录命令');
+  expect(before).toContain('/skills/specflow/scripts/aiflow.mjs login --url');
+  expect(before).not.toContain('/api/mcp');
+  expect(screen.getByText('MCP 服务已禁用')).toBeInTheDocument();
+  expect(screen.queryByText('客户端 MCP 配置')).not.toBeInTheDocument();
   await createToken();
-  expect(configValue('Claude Code（用户级，~/.claude.json）')).toContain(secret);
-  expect(configValue('Claude Code（用户级，~/.claude.json）')).not.toContain('afp_你的令牌');
-  expect(configValue('Codex（用户级，~/.codex/config.toml）')).toContain('[mcp_servers.aiflow]');
-  expect(configValue('Codex（用户级，~/.codex/config.toml）')).toContain(secret);
+  expect(configValue('SpecFlow 登录命令')).toBe(before);
+  expect(configValue('SpecFlow 登录命令')).not.toContain(secret);
 });
 
 it('does not offer token creation when reading the token list is forbidden', async () => {
@@ -151,19 +152,11 @@ it('does not offer token creation when reading the token list is forbidden', asy
   expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument();
 });
 
-it('submits the checked AI test grant and resets it after creation', async () => {
+it('disables the legacy AI test grant and creates a normal REST token', async () => {
   harness();
-  fireEvent.click(await screen.findByRole('checkbox', { name: '允许 AI 测试批次回写' }));
-  await createToken();
-  expect(api.createDeveloperToken).toHaveBeenCalledWith('org-a', '开发电脑', true);
-  expect(screen.getByRole('checkbox', { name: '允许 AI 测试批次回写' })).not.toBeChecked();
-});
-
-it('submits false after the test grant is unchecked', async () => {
-  harness();
-  const checkbox = await screen.findByRole('checkbox', { name: '允许 AI 测试批次回写' });
-  fireEvent.click(checkbox);
-  fireEvent.click(checkbox);
+  expect(
+    await screen.findByRole('checkbox', { name: 'AI 测试批次回写（当前停用）' }),
+  ).toHaveAttribute('aria-disabled', 'true');
   await createToken();
   expect(api.createDeveloperToken).toHaveBeenCalledWith('org-a', '开发电脑', false);
 });
@@ -184,11 +177,8 @@ it('skips expired and revoked tokens when filling client configurations', async 
   });
   harness();
   await screen.findByText('已到期');
-  for (const name of [
-    'Claude Code（用户级，~/.claude.json）',
-    'Codex（用户级，~/.codex/config.toml）',
-  ]) {
-    expect(configValue(name)).toContain(secret);
+  for (const name of ['SpecFlow 登录命令']) {
+    expect(configValue(name)).not.toContain(secret);
     expect(configValue(name)).not.toContain(expired);
     expect(configValue(name)).not.toContain(revoked);
   }
@@ -207,7 +197,7 @@ it('uses a placeholder when every token is expired, including legacy tokens', as
   });
   harness();
   await screen.findByText('还没有可用令牌');
-  expect(configValue('Codex（用户级，~/.codex/config.toml）')).toContain('afp_你的令牌');
-  expect(configValue('Codex（用户级，~/.codex/config.toml）')).not.toContain(secret);
+  expect(configValue('SpecFlow 登录命令')).toContain('login --url');
+  expect(configValue('SpecFlow 登录命令')).not.toContain(secret);
   expect(screen.queryByText('已有令牌，但明文不可回读')).not.toBeInTheDocument();
 });

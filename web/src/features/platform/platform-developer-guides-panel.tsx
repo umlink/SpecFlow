@@ -120,7 +120,8 @@ function GuideEditor({
             </Field>
           </div>
           <p className="text-sm text-muted-foreground">
-            可用变量：{'{{mcpUrl}}'}、{'{{skillDownloadUrl}}'}、{'{{tenantId}}'}、{'{{token}}'}。
+            可用变量：{'{{platformUrl}}'}、{'{{skillDownloadUrl}}'}、{'{{skillScriptDownloadUrl}}'}
+            、{'{{tenantId}}'}、{'{{token}}'}。MCP 已禁用，旧 mcpUrl 仅显示停用说明。
             {'{{token}}'}{' '}
             在成员浏览时替换为该成员本人的令牌，正文不要填写真实令牌。保存会更新当前内容，不保留版本历史。
           </p>
@@ -227,7 +228,7 @@ export function PlatformDeveloperGuidesPanel() {
     <Card variant="section">
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <CardTitle>编码助手接入教程</CardTitle>
+          <CardTitle>SpecFlow Skill 接入教程</CardTitle>
           <p className="mt-2 text-sm text-muted-foreground">
             统一维护公共教程，组织成员仅能读取已启用内容。
           </p>

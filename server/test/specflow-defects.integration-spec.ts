@@ -76,8 +76,8 @@ function fix(id: string, extra: object = {}) {
   };
 }
 beforeAll(async () => {
-  f = await scopedFixture();
-  other = await scopedFixture();
+  f = await scopedFixture(undefined, { legacyMcp: true });
+  other = await scopedFixture(undefined, { legacyMcp: true });
   await f.db.tenantSettings.update({
     where: { tenantId: f.tenantId },
     data: { developerAccessEnabled: true },

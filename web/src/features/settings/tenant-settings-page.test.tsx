@@ -68,7 +68,7 @@ describe('tenant settings page', () => {
   });
   it('saves the independent developer access switch', async () => {
     harness();
-    const toggle = await screen.findByRole('checkbox', { name: '允许编码助手接入' });
+    const toggle = await screen.findByRole('checkbox', { name: '允许 SpecFlow 接入' });
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
     fireEvent.click(screen.getByRole('button', { name: /保存设置/ }));

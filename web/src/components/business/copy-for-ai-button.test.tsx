@@ -69,3 +69,13 @@ it('offers manual copy when the clipboard API is unavailable', async () => {
   fireEvent.click(screen.getByRole('button', { name: '复制给 AI' }));
   expect(await screen.findByRole('textbox', { name: 'AI 执行指令' })).toHaveAttribute('readonly');
 });
+it('disables the legacy test execution locator after MCP is retired', () => {
+  const writeText = vi.fn();
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  render(<CopyForAiButton reference={{ ...reference, type: 'test_case' }} />);
+  const button = screen.getByRole('button', { name: '复制给 AI' });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('title', expect.stringContaining('MCP 已禁用'));
+  fireEvent.click(button);
+  expect(writeText).not.toHaveBeenCalled();
+});

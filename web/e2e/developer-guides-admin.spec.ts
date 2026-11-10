@@ -106,19 +106,17 @@ for (const width of [1440, 1280, 1024]) {
     await page.getByLabel('类型标识', { exact: true }).fill('deepseek-harness');
     await page.getByLabel('显示名称', { exact: true }).fill('DeepSeek Harness');
     await page.getByLabel('排序（越小越靠前）', { exact: true }).fill('7');
-    const markdown =
-      '# 快速接入\n\n```sh\necho {{mcpUrl}}\n```\n\n组织：{{tenantId}}\n\n令牌：`${AIFLOW_TOKEN}`';
+    const markdown = '快速接入平台：{{platformUrl}}。组织：{{tenantId}}。令牌在终端隐藏输入。';
     await page.getByLabel('接入教程 Markdown 正文', { exact: true }).fill(markdown);
     const preview = page.getByRole('region', { name: '接入教程展示预览', exact: true });
-    await expect(preview).toContainText(new URL('/api/mcp', page.url()).href);
-    await expect(preview.getByRole('button', { name: '复制代码', exact: true })).toBeVisible();
+    await expect(preview).toContainText(new URL(page.url()).origin);
     await page.getByRole('button', { name: '保存教程', exact: true }).click();
     await expect(page.getByText('更新时间：', { exact: false })).toBeVisible();
-    await expect(page.getByLabel('接入教程 Markdown 正文', { exact: true })).toHaveValue(markdown);
+    await expect(page.getByLabel('接入教程 Markdown 正文', { exact: true })).toHaveText(markdown);
     await page.getByRole('checkbox', { name: '启用教程', exact: true }).uncheck();
     await page.getByRole('button', { name: '保存教程', exact: true }).click();
     await expect(page.getByText('教程保存暂时失败', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('接入教程 Markdown 正文', { exact: true })).toHaveValue(markdown);
+    await expect(page.getByLabel('接入教程 Markdown 正文', { exact: true })).toHaveText(markdown);
     await page.getByRole('button', { name: '保存教程', exact: true }).click();
     await expect.poll(() => writes).toBe(2);
     await expect(page.getByRole('button', { name: '保存教程', exact: true })).toBeDisabled();

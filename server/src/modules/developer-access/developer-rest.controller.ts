@@ -47,6 +47,12 @@ import {
   createResourceResponse,
 } from './developer-authoring.dto.js';
 import * as dto from './developer-rest.dto.js';
+import { TaskTechnicalPlansService } from '../tasks/task-technical-plans.service.js';
+import {
+  developerPlanQuery,
+  developerPlanSave,
+  technicalPlanResponse,
+} from '../tasks/dto/task-technical-plans.dto.js';
 
 @ApiTags('developer-rest')
 @ApiBearerAuth()
@@ -85,6 +91,7 @@ export class DeveloperRestController {
     private readonly tasks: DeveloperTasksService,
     private readonly defects: DeveloperDefectsService,
     private readonly authoring: DeveloperAuthoringService,
+    private readonly plans: TaskTechnicalPlansService,
   ) {}
   private async read<T>(actor: Actor, projectId: string | null, action: () => Promise<T>) {
     if (!actor.tenantId) throw new BusinessError(401, 'AUTH_REQUIRED');
@@ -316,7 +323,44 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: updateMyTaskInput }) input: z.infer<typeof updateMyTaskInput>,
   ) {
-    return this.tasks.update(actor, input);
+    return this.tasks.update(actor, input, true);
+  }
+  @Post('tasks/technical-plan/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerTaskTechnicalPlan',
+    status: 200,
+    response: technicalPlanResponse,
+  })
+  plan(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: developerPlanQuery }) input: z.infer<typeof developerPlanQuery>,
+  ) {
+    return this.read(actor, input.projectId, () =>
+      this.plans.get(actor, actor.tenantId ?? '', input.projectId, input.taskId),
+    );
+  }
+  @Post('tasks/technical-plan')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerSaveTaskTechnicalPlan',
+    status: 200,
+    response: technicalPlanResponse,
+  })
+  savePlan(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: developerPlanSave }) input: z.infer<typeof developerPlanSave>,
+  ) {
+    const { projectId, taskId, idempotencyKey, ...body } = input;
+    return this.plans.save(
+      actor,
+      actor.tenantId ?? '',
+      projectId,
+      taskId,
+      body,
+      idempotencyKey,
+      true,
+    );
   }
   @Post('tasks/complete')
   @Header('Cache-Control', 'private, no-store')

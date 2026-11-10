@@ -16,7 +16,7 @@ let tokenId: string;
 const requirementId = newId();
 const taskIds = Array.from({ length: 20 }, () => newId());
 beforeAll(async () => {
-  f = await scopedFixture();
+  f = await scopedFixture(undefined, { legacyMcp: true });
   await f.db.tenantSettings.update({
     where: { tenantId: f.tenantId },
     data: { developerAccessEnabled: true },

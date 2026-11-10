@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, writeFile, rm, copyFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm, cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -41,16 +41,17 @@ describe.skipIf(!native)('native MCP host smoke (dedicated test database)', () =
     for (const directory of [
       'codex',
       'claude',
-      '.agents/skills/aiflow-development',
-      '.claude/skills/aiflow-development',
+      '.agents/skills/specflow',
+      '.claude/skills/specflow',
     ])
       await mkdir(join(root, directory), { recursive: true });
     for (const directory of ['.agents', '.claude'])
-      await copyFile(
-        new URL('../../web/public/skills/aiflow-development/SKILL.md', import.meta.url),
-        join(root, directory, 'skills/aiflow-development/SKILL.md'),
+      await cp(
+        new URL('../../web/public/skills/specflow/', import.meta.url),
+        join(root, directory, 'skills/specflow'),
+        { recursive: true },
       );
-    f = await scopedFixture();
+    f = await scopedFixture(undefined, { legacyMcp: true });
     await f.db.tenantSettings.update({
       where: { tenantId: f.tenantId },
       data: { developerAccessEnabled: true },
@@ -85,11 +86,11 @@ describe.skipIf(!native)('native MCP host smoke (dedicated test database)', () =
   });
 
   it('Codex CLI parses the private configuration; app-server discovers Skill and reads/writes through real HTTP', async () => {
-      await writeFile(
-        join(root, 'codex/config.toml'),
-        // Compatibility path: the documented default carries the token in http_headers.
-        `[mcp_servers.aiflow]\nurl = ${JSON.stringify(url)}\nbearer_token_env_var = "AIFLOW_TOKEN"\n`,
-      );
+    await writeFile(
+      join(root, 'codex/config.toml'),
+      // Compatibility path: the documented default carries the token in http_headers.
+      `[mcp_servers.aiflow]\nurl = ${JSON.stringify(url)}\nbearer_token_env_var = "AIFLOW_TOKEN"\n`,
+    );
     const env = { ...process.env, CODEX_HOME: join(root, 'codex'), AIFLOW_TOKEN: token };
     const configured = JSON.parse(
       (await run('codex', ['mcp', 'get', 'aiflow', '--json'], { cwd: root, env })).stdout,
@@ -166,7 +167,7 @@ describe.skipIf(!native)('native MCP host smoke (dedicated test database)', () =
       expect(
         skills.data
           .flatMap((item) => item.skills)
-          .some((item) => item.name === 'aiflow-development' && item.enabled),
+          .some((item) => item.name === 'specflow' && item.enabled),
       ).toBe(true);
       const started = z.object({ thread: z.object({ id: z.string() }) }).parse(
         await request('thread/start', {
@@ -279,15 +280,9 @@ describe.skipIf(!native)('native MCP host smoke (dedicated test database)', () =
     const listed = await run('claude', ['mcp', 'list'], { cwd: root, env, timeout: 30000 });
     // Keep client output private: errors can include expanded headers. Only assert known status.
     expect(/aiflow[^\n]*Connected/i.test(listed.stdout)).toBe(true);
-    const installed = await readFile(
-      join(root, '.claude/skills/aiflow-development/SKILL.md'),
-      'utf8',
-    );
+    const installed = await readFile(join(root, '.claude/skills/specflow/SKILL.md'), 'utf8');
     expect(installed).toBe(
-      await readFile(
-        new URL('../../web/public/skills/aiflow-development/SKILL.md', import.meta.url),
-        'utf8',
-      ),
+      await readFile(new URL('../../web/public/skills/specflow/SKILL.md', import.meta.url), 'utf8'),
     );
     report.claude = {
       environmentHeaderResolved: true,

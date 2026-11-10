@@ -13,10 +13,10 @@
 | 迭代与工时 | 迭代计划、燃尽与速度图、工时周视图、项目统计与估算偏差             |
 | 测试与缺陷 | 测试用例、人工 / AI 双通道结果、澄清记录、缺陷修复与人工关闭       |
 | AI 辅助    | 资料分析、任务拆解、测试建议、项目周报、风险建议、模型与提示词配置 |
-| 编码助手   | SpecFlow 内置 REST Skill、MCP 上下文读取、本人工作与测试结果回写   |
+| 编码助手   | SpecFlow REST Skill、需求规划、任务方案与本人工作回写              |
 | 协作与治理 | 评论与 @、通知、搜索、私有附件、审计日志、Excel 导出               |
 
-组织与项目访问由服务端实时校验，AI 生成的任务和用例建议经人工确认后写入正式数据。SpecFlow 支持规划、确认导入、开发、验证与交付回写；缺陷标记为“已修复”后，由人工复测并关闭。接入方式见[编码助手说明](web/docs/developer-access.md)。
+组织与项目访问由服务端实时校验，AI 生成的任务和用例建议经人工确认后写入正式数据。SpecFlow 支持规划、确认导入、开发、验证与交付回写；缺陷标记为“已修复”后，由人工复测并关闭。当前只保留 SpecFlow，MCP 服务已禁用（HTTP 410）；接入方式见[编码助手说明](web/docs/developer-access.md)。
 
 当前实现、剩余工作和验收边界统一见[交付状态](.project-flow/changes/delivery-status-sync.md)与[进度记录](.project-flow/progress.json)。云服务联调、生产 MySQL 8.4、多副本、恢复与容量验收单独记录。
 
@@ -118,7 +118,7 @@ pnpm --dir web api:check
 | 产品、设计、架构与技术基线   | [项目文档索引](.project-flow/README.md)                                                             |
 | 前端开发                     | [Web README](web/README.md) · [前端规范](web/docs/development.md)                                   |
 | 后端开发                     | [Server README](server/README.md) · [后端规范](server/docs/development.md)                          |
-| 编码助手接入                 | [SpecFlow、MCP、令牌与客户端配置](web/docs/developer-access.md)                                     |
+| 编码助手接入                 | [SpecFlow REST、令牌与客户端配置](web/docs/developer-access.md)                                     |
 | 部署与运维                   | [Compose、HTTPS、探针与备份恢复](deploy/README.md)                                                  |
 
 ## 许可

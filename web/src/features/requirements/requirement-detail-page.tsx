@@ -775,6 +775,7 @@ function RequirementDetailPageBody() {
         }
         attachments={
           <DocumentAttachmentsCard
+            variant="section"
             tenantId={tenantId}
             projectId={projectId}
             documentType="requirement"

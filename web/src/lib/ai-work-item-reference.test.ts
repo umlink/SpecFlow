@@ -24,19 +24,19 @@ describe('structured AI work item request', () => {
   it.each([
     { type: 'task', action: '执行此任务' },
     { type: 'defect', action: '复现并修复此缺陷' },
-    { type: 'test_case', action: '执行此测试用例' },
+    { type: 'test_case', action: '当前不支持 AI 测试执行' },
   ] as const)(
     'routes $type by explicit IDs and action without requiring parent metadata',
     ({ type, action }) => {
       const selected = { ...item, type };
       const text = buildAiWorkItemRequest(selected);
       expect(reference(text)).toEqual(selected);
-      expect(text).toContain('aiflow-development Skill');
+      expect(text).toContain('SpecFlow Skill');
       expect(text).toContain(action);
       expect(text).not.toContain('http');
       expect(text).not.toContain('requirementId');
       expect(text).not.toContain('AIFlow 引用');
-      expect(text.length).toBeLessThan(320);
+      expect(text.length).toBeLessThan(360);
     },
   );
   it('uses the actual target project and keeps distinct objects distinct', () => {

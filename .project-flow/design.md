@@ -1,5 +1,7 @@
 # AIFlow UI 与交互设计
 
+2026-11-10 当前接入页面调整：导航/标题统一为“SpecFlow Skill 接入教程”，安装与使用教程优先展示，令牌管理继续服务 REST 登录；不提供 MCP 配置，旧 MCP 教程显示停用提示。下方历史接入说明按当时状态保留，以[当前变更](changes/specflow-only-access.md)为准。
+
 - 修订号：design r7
 - applicable：true
 - 输入规格：[spec r15](spec.md)（2026-10-28）；B-01～B-11、状态转换表与 AI 设置清单为准，SHA-256 见 progress.json

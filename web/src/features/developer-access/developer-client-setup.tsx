@@ -1,3 +1,5 @@
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { specflowSetupMarkdown, isLegacyMcpGuide } from './specflow-setup';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -5,13 +7,7 @@ import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { tenantGuidesQuery, tenantGuideQuery } from './guides-api';
 import { guideContext, renderGuideTemplate, renderGuideDocument } from './guide-template';
 
-export function DeveloperClientSetup({
-  tenantId,
-  token,
-}: {
-  tenantId: string;
-  token: string | null;
-}) {
+function ClientGuides({ tenantId, token }: { tenantId: string; token: string | null }) {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState('');
   const list = useQuery(tenantGuidesQuery(tenantId, page));
@@ -85,15 +81,39 @@ export function DeveloperClientSetup({
           <p className="mb-4 text-xs text-muted-foreground">
             更新于 {new Date(detail.data.updatedAt).toLocaleString()}
           </p>
-          <MarkdownPreview
-            document={renderGuideDocument(
-              detail.data.documents?.markdown,
-              guideContext(tenantId, token),
-            )}
-            source={renderGuideTemplate(detail.data.markdown, guideContext(tenantId, token))}
-          />
+          {isLegacyMcpGuide(detail.data.markdown + JSON.stringify(detail.data.documents ?? {})) ? (
+            <Alert>
+              <AlertTitle>此旧 MCP 教程已停用</AlertTitle>
+              <AlertDescription>
+                请使用上方的 SpecFlow 安装与登录说明。平台管理员可更新该客户端教程。
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <MarkdownPreview
+              document={renderGuideDocument(
+                detail.data.documents?.markdown,
+                guideContext(tenantId, token),
+              )}
+              source={renderGuideTemplate(detail.data.markdown, guideContext(tenantId, token))}
+            />
+          )}
         </article>
       )}
+    </div>
+  );
+}
+
+export function DeveloperClientSetup({
+  tenantId,
+  token,
+}: {
+  tenantId: string;
+  token: string | null;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <MarkdownPreview source={specflowSetupMarkdown(guideContext(tenantId, null))} />
+      <ClientGuides tenantId={tenantId} token={token} />
     </div>
   );
 }

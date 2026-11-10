@@ -166,6 +166,12 @@ for (const width of [1440, 1280, 1024]) {
           await page.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth'),
         ).toBe(true);
       }
+      if (scenario.kind === 'test_case') {
+        await expect(copy).toBeDisabled();
+        await expect(copy).toHaveAttribute('title', /MCP 已禁用/);
+        expect(writes).toEqual([]);
+        continue;
+      }
       await copy.click();
       if (scenario.kind === 'task') {
         await expect(page.getByRole('button', { name: '已复制', exact: true })).toBeVisible();
@@ -179,6 +185,7 @@ for (const width of [1440, 1280, 1024]) {
       if (typeof text !== 'string') throw new Error('clipboard request missing');
       expect(text).not.toContain(scenario.code);
       expect(text).toContain(scenario.action);
+      expect(text).toContain('SpecFlow Skill');
       expect(text).not.toContain('协作平台');
       expect(text).toContain(scenario.id);
       expect(text).not.toContain('afp_');
@@ -207,6 +214,8 @@ for (const width of [1440, 1280, 1024]) {
       expect(writes).toEqual([]);
     }
     if (width === 1024) {
+      await page.goto(`${base}/defects/${defectId}`);
+      await expect(page.getByRole('button', { name: '复制给 AI', exact: true })).toBeEnabled();
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', {
           configurable: true,
@@ -216,7 +225,7 @@ for (const width of [1440, 1280, 1024]) {
       await page.getByRole('button', { name: '复制给 AI', exact: true }).click();
       const fallback = page.getByRole('dialog', { name: '手动复制给 AI' });
       await expect(fallback).toBeVisible();
-      await expect(fallback.getByRole('textbox', { name: 'AI 执行指令' })).toContainText(caseId);
+      await expect(fallback.getByRole('textbox', { name: 'AI 执行指令' })).toContainText(defectId);
       await page.screenshot({ path: info.outputPath('manual-copy-1024.png'), fullPage: false });
       await fallback.getByRole('button', { name: '关闭', exact: true }).click();
       await expect(fallback).not.toBeVisible();

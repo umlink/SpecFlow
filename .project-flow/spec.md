@@ -839,3 +839,13 @@ V11-16-AC-01/09/10/12 的客户端指引由平台公共配置提供：平台管�
 ## 2026-11-07 共享编辑器 Mermaid 补充
 
 沿用已交付的 [TipTap 迁移与版本化 JSON 正文](changes/markdown-editor-tiptap.md)，旧版编辑器选型描述保留为历史。AC-066 / NFR-014 的共享编辑器补充 Mermaid 工具栏入口与块内源码/预览切换；复用 `codeBlock` 的 `language: mermaid`，保持 JSON 正文与 Markdown 投影兼容，显示模式不持久化。语法错误保留源码并可修正，阅读态复用既有安全渲染器。验收及实际验证见 [Mermaid 编辑](changes/markdown-mermaid-editing.md)。
+
+
+## 2026-11-10 任务技术执行方案增量
+
+沿 REQ-003/004、AC-009/080/092/104 及 B-01/B-05/B-09/B-10，每个任务独立保存一份当前 Markdown 技术方案；需求页通过关联任务集中查看，不合并或重复存储。技术方案无独立摘要等业务字段。SpecFlow 在执行任务前结合实际代码和需求资料生成、保存并回读；开发者 REST 开始任务前检查方案存在且来源仍匹配。任务/需求正文、验收标准、需求关联或 PRD 修订变化提示需更新；负责人、状态、排期等元数据变化不触发。本地代码变化由宿主核对，平台不推断。人工任务状态规则保持兼容，不新增审批或自主执行。数据、冲突及验证见 [技术方案](changes/task-technical-plans.md)。
+
+
+## 2026-11-10 仅保留 SpecFlow，禁用 MCP
+
+用户明确调整 V11-16：项目仅分发 SpecFlow REST Skill，删除 aiflow-development/aiflow-planning，服务端 /api/mcp 固定禁用并返回 HTTP 410。PAT 与组织接入开关继续用于开发者 REST，不能启用 MCP；业务权限、状态、版本和幂等不变。接入页和默认教程仅指导完整 SpecFlow 包，不再提供 MCP 配置；历史记录保留为历史，不代表现状。具体范围与验证见[实施说明](changes/specflow-only-access.md)。

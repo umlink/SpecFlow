@@ -1,3 +1,4 @@
+import { invalidateTaskPlans } from '@/features/tasks';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
@@ -65,9 +66,9 @@ function PrdReader({ scope, node }: { scope: ResourceScope; node: ResourceNode }
       </Alert>
     );
   return (
-    <div className="flex flex-col gap-5 p-5 lg:p-7">
+    <div className="flex flex-col gap-5 py-5">
       {query.data.headings.length > 0 && (
-        <details className="rounded-lg border px-3 py-2">
+        <details className="border-b pb-3">
           <summary className="cursor-pointer text-xs text-muted-foreground">
             文档大纲 · {query.data.headings.length} 个章节
           </summary>
@@ -146,7 +147,7 @@ function PrototypeReader({
     return <p className="p-6 text-sm text-muted-foreground">登录后可预览交互稿。</p>;
   return (
     <div ref={container} className="flex min-h-[560px] flex-col bg-background">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b py-3">
         <span className="text-xs text-muted-foreground">
           隔离运行脚本 · 仅支持资源内嵌的单文件 HTML
         </span>
@@ -247,7 +248,10 @@ export function RequirementResourcesPanel({
   const mutation = useMutation({
     mutationFn: async (action: () => Promise<unknown>) => action(),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: resourceKeys(scope) });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: resourceKeys(scope) }),
+        invalidateTaskPlans(client, scope.tenantId, scope.projectId),
+      ]);
     },
     onError: (cause) => {
       if (!isAbortError(cause))
@@ -373,8 +377,11 @@ export function RequirementResourcesPanel({
           />
         </div>
       </div>
-      <div className="grid min-h-[600px] min-w-0 overflow-hidden rounded-xl border lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside aria-label="资料列表" className="min-w-0 border-b p-3 lg:border-r lg:border-b-0">
+      <div className="grid min-h-[600px] min-w-0 gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside
+          aria-label="资料列表"
+          className="min-w-0 border-b pb-4 lg:border-r lg:border-b-0 lg:pr-5"
+        >
           <ul className="space-y-1">
             {files.map((node) => (
               <li key={node.id}>
@@ -397,7 +404,7 @@ export function RequirementResourcesPanel({
         <div className="min-w-0">
           {selected ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-medium">{selected.name}</h3>
                   <p className="text-xs text-muted-foreground">

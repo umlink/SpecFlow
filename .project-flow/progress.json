@@ -1,4 +1,90 @@
 {
+  "specflowOnlyAccess20261110": {
+    "date": "2026-11-10",
+    "status": "implemented_with_verification_limits",
+    "source": "changes/specflow-only-access.md",
+    "scope": "Distribute only SpecFlow; disable MCP; tutorial-first access page; REST unchanged",
+    "checks": {
+      "serverUnit": {
+        "files": 24,
+        "passed": 95
+      },
+      "mysqlIntegration": {
+        "files": 4,
+        "passed": 21
+      },
+      "webTargeted": {
+        "files": 6,
+        "passed": 29
+      },
+      "script": {
+        "passed": 21
+      },
+      "browserMock": {
+        "files": 3,
+        "passed": 9,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ]
+      },
+      "liveMcpProbe": {
+        "status": 410,
+        "code": "MCP_DISABLED"
+      }
+    },
+    "unverified": [
+      "Default guide migration not applied to shared development or production DB",
+      "Native hosts/model full workflow not rerun"
+    ],
+    "limits": [
+      "Full web suite: 442/444 passed; workbench failed; breakdown failed in full run then passed 12/12 isolated",
+      "Full format retains historical files"
+    ]
+  },
+  "taskTechnicalPlans20261110": {
+    "date": "2026-11-10",
+    "status": "implemented_with_verification_limits",
+    "source": "changes/task-technical-plans.md",
+    "scope": "One Markdown per task; requirement aggregation; SpecFlow REST save and pre-execution check",
+    "checks": {
+      "serverUnit": {
+        "files": 24,
+        "passed": 95
+      },
+      "mysqlIntegration": {
+        "files": 3,
+        "passed": 18
+      },
+      "webTargeted": {
+        "files": 6,
+        "passed": 36
+      },
+      "webFull": {
+        "passed": 441,
+        "failed": 1,
+        "note": "Existing workbench pagination test failed; not a full pass"
+      },
+      "specflowClient": {
+        "passed": 20
+      },
+      "browserMock": {
+        "files": 2,
+        "passed": 4,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ]
+      }
+    },
+    "unverified": [
+      "Shared development/production migration",
+      "Real host/model task execution",
+      "Real browser-backend integration"
+    ]
+  },
   "markdownUsageUnification20261109": {
     "date": "2026-11-09",
     "status": "implemented_with_scoped_verification",

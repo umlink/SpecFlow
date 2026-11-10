@@ -35,7 +35,7 @@ async function bench(name: string, args: object, rounds = 15) {
   );
 }
 beforeAll(async () => {
-  f = await scopedFixture(new FakeStorage());
+  f = await scopedFixture(new FakeStorage(), { legacyMcp: true });
   await f.db.tenantSettings.update({
     where: { tenantId: f.tenantId },
     data: { developerAccessEnabled: true },

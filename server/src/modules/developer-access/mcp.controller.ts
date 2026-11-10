@@ -2,7 +2,7 @@ import { DeveloperTasksService } from './developer-tasks.service.js';
 import { DeveloperPlanningService } from './developer-planning.service.js';
 import { createRequirementTasksInput } from './developer-planning.dto.js';
 import { updateMyTaskInput, completeMyTaskInput } from './developer-task.dto.js';
-import { All, Controller, Req, Res } from '@nestjs/common';
+import { All, Controller, Inject, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { FastifyRequest, FastifyReply } from 'fastify';
@@ -48,6 +48,9 @@ import {
   markMyTestCaseUnclearInput,
 } from './developer-testing.dto.js';
 
+/** Disabled in the application. Only isolated legacy protocol tests override this provider. */
+export const LEGACY_MCP_TRANSPORT = Symbol('LEGACY_MCP_TRANSPORT');
+
 @ApiExcludeController()
 @Controller('mcp')
 export class McpController {
@@ -59,11 +62,18 @@ export class McpController {
     private readonly planning: DeveloperPlanningService,
     private readonly testing: DeveloperTestingService,
     private readonly defects: DeveloperDefectsService,
+    @Inject(LEGACY_MCP_TRANSPORT) private readonly legacyTransportEnabled: boolean,
   ) {}
   @All()
   @Public() // Separate organization PAT authentication below; never an anonymous business endpoint.
   @RawResponse()
   async handle(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    if (!this.legacyTransportEnabled) {
+      return reply.code(410).header('Cache-Control', 'no-store').send({
+        code: 'MCP_DISABLED',
+        message: 'MCP service is disabled. Use the SpecFlow REST Skill.',
+      });
+    }
     const appOrigin = this.config.get<string>('APP_ORIGIN') ?? 'http://127.0.0.1:5173';
     const allowedHost = new URL(appOrigin).hostname;
     let host: string;

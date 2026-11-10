@@ -59,7 +59,7 @@ function formFrom(settings: TenantSettings): TenantSettingsForm {
   };
 }
 const settingsLabels: Record<keyof TenantSettingsForm, string> = {
-  developerAccessEnabled: '允许编码助手接入',
+  developerAccessEnabled: '允许 SpecFlow 接入',
   name: '组织名称',
   timezone: '时区',
   riskOverloadTaskCount: '过载任务数阈值',
@@ -347,7 +347,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
       </Card>
       <Card variant="section">
         <CardHeader>
-          <CardTitle>编码助手接入</CardTitle>
+          <CardTitle>SpecFlow 接入</CardTitle>
           <CardDescription>
             独立于 AI
             模型开关；开启后，成员可创建个人组织令牌，在编码工具中读取有权项目的资料。关闭后阻止后续接入。
@@ -362,7 +362,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
                 form.setValue('developerAccessEnabled', checked === true, { shouldDirty: true })
               }
             />
-            <FieldLabel htmlFor="developer-access-enabled">允许编码助手接入</FieldLabel>
+            <FieldLabel htmlFor="developer-access-enabled">允许 SpecFlow 接入</FieldLabel>
           </Field>
         </CardContent>
       </Card>

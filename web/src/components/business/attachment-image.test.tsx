@@ -55,16 +55,16 @@ describe('inline attachment images', () => {
     expect(await screen.findByText(/内嵌图片无法加载/)).toBeInTheDocument();
   });
 
-  it('survives the sanitizer and renders through the loader in Markdown', async () => {
+  it('preserves the protected attachment reference through Markdown and renders through the loader', async () => {
     loader.mockResolvedValue(URL);
     harness(<MarkdownPreview source={`描述正文\n\n![看板截图](${REF})`} />);
     expect(await screen.findByRole('img', { name: '看板截图' })).toBeInTheDocument();
   });
 });
 
-it('renders a named file link that opens an independently authorized page in a new tab', () => {
+it('renders a named file link that opens an independently authorized page in a new tab', async () => {
   harness(<MarkdownPreview source={`[需求文档.pdf](${REF})`} />);
-  const link = screen.getByRole('link', { name: '需求文档.pdf' });
+  const link = await screen.findByRole('link', { name: '需求文档.pdf' });
   expect(link).toHaveAttribute(
     'href',
     fileHref('01a18000-0000-7000-8000-0000000000a1', '需求文档.pdf'),

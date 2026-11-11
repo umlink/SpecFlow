@@ -1027,14 +1027,14 @@ function TaskDetailTabs({
     value === undefined ? null : <span className="text-xs text-muted-foreground">({value})</span>;
   return (
     <Tabs defaultValue="comments" className="gap-4">
-      <TabsList className="w-fit max-w-full flex-wrap h-auto">
-        <TabsTrigger value="technical-plan">
-          <FileCode2 data-icon="inline-start" />
-          技术方案
-        </TabsTrigger>
+      <TabsList variant="line" className="h-auto w-fit max-w-full flex-wrap">
         <TabsTrigger value="comments">
           <MessageSquare data-icon="inline-start" />
           评论 {count(comments.data?.pages[0]?.total)}
+        </TabsTrigger>
+        <TabsTrigger value="technical-plan">
+          <FileCode2 data-icon="inline-start" />
+          技术方案
         </TabsTrigger>
         <TabsTrigger value="subtasks">
           <ListTree data-icon="inline-start" />

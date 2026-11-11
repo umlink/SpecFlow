@@ -51,6 +51,10 @@ describe('assistant reply playback', () => {
     });
     expect(screen.getByText('预览字符继续显示，这是最终内容。')).toBeVisible();
     unmount();
+    // TipTap defers destruction by 1ms for StrictMode remounts; playback ticks are 20ms.
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(vi.getTimerCount()).toBe(0);
   });
   it('reveals a burst gradually, accepts appended chunks and keeps pace through final handoff', () => {
@@ -112,6 +116,10 @@ describe('assistant reply playback', () => {
     });
     expect(screen.getByText('新的回答')).toBeVisible();
     unmount();
+    // TipTap defers destruction by 1ms for StrictMode remounts; playback ticks are 20ms.
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(vi.getTimerCount()).toBe(0);
   });
 });

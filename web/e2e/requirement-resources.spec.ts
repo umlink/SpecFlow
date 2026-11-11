@@ -444,3 +444,42 @@ test('deleting a saved session clears the selected session and unsent input', as
   await expect(page.getByRole('button', { name: '历史会话', exact: true })).toContainText('新会话');
   await expect(page.getByRole('dialog', { name: '放弃未保存的修改？' })).toHaveCount(0);
 });
+
+for (const width of [1440, 1280, 1024])
+  test(`PRD TipTap reading preserves rich Markdown at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await setup(page);
+    await page.route('**/resources/*/markdown', (route) =>
+      route.fulfill({
+        json: envelope({
+          resourceId,
+          contentRevision: 1,
+          sha256: 'reading-fixture',
+          markdown:
+            '# 兼容阅读\n\n段落之间保持舒适的间距。\n\n#### 四级标题\n\n##### 五级标题\n\n###### 六级标题\n\n公式 $E=mc^2$。脚注[^note]。\n\n| 范围 | 状态 |\n| :--- | ---: |\n| TipTap | 统一阅读 |\n\n- [x] 阅读兼容\n- [ ] 实际开发\n\n```json\n{"safe":true}\n```\n\n```mermaid\nflowchart LR\n  A[Markdown] --> B[TipTap]\n```\n\n[^note]: 支持脚注正文与返回引用。',
+          headings: [
+            { id: 'line-1', title: '兼容阅读', level: 1 },
+            { id: 'line-11', title: '六级标题', level: 6 },
+          ],
+        }),
+      }),
+    );
+    await page.getByRole('button', { name: 'PRD 文档', exact: true }).click();
+    const body = page
+      .locator('.tiptap')
+      .filter({ has: page.getByRole('heading', { name: '兼容阅读' }) });
+    await expect(body).toHaveAttribute('contenteditable', 'false');
+    await expect(body.getByRole('heading', { level: 6 })).toHaveText('六级标题');
+    await expect(body.locator('.katex')).toHaveCount(1);
+    await expect(body.getByRole('region', { name: '脚注' })).toBeVisible();
+    await expect(body.getByRole('columnheader', { name: '状态' })).toHaveCSS('text-align', 'right');
+    await expect(body.getByRole('button', { name: '复制代码' })).toHaveCount(1);
+    await expect(body.locator('svg[id^="aiflow-mermaid-"]')).toBeVisible();
+    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(
+      true,
+    );
+    await page.screenshot({
+      path: testInfo.outputPath(`tiptap-reading-${width}.png`),
+      fullPage: true,
+    });
+  });

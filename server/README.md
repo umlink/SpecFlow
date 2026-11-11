@@ -68,3 +68,5 @@ OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前�
 `/api/mcp` 固定返回 HTTP 410 / MCP_DISABLED，旧 aiflow-development 与 aiflow-planning 不再分发；原 MCP 的 AI 测试执行入口已停用。隔离测试中的历史协议兼容实现不代表发布服务开放 MCP。
 
 源码、契约导出或局部测试通过不代表生产验收。真实模型/七牛、MySQL 8.4、多副本、备份恢复和容量须在相应环境验证。
+
+SpecFlow 个人组织 Token：每名成员在一个组织内最多一个未撤销且未过期的 Token，创建按成员锁保护并使用 ReadCommitted 避免等待后的旧快照；不同成员、组织独立。列表仅返回可用 Token。DELETE 软撤销并清除明文，保留审计及历史关联，父 Token 校验使既有开发者 JWT 立即不能继续调用。过期或删除后允许重建；已有历史多 Token 不自动撤销。

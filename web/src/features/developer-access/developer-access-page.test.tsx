@@ -65,7 +65,12 @@ beforeEach(() => {
       created = true;
       return Promise.resolve({ token: secret, item });
     });
-  vi.mocked(api.revokeDeveloperToken).mockReset().mockResolvedValue(undefined);
+  vi.mocked(api.revokeDeveloperToken)
+    .mockReset()
+    .mockImplementation(() => {
+      created = false;
+      return Promise.resolve();
+    });
 });
 
 function harness() {
@@ -99,12 +104,12 @@ function harness() {
 async function createToken() {
   fireEvent.change(await screen.findByLabelText('令牌名称'), { target: { value: '开发电脑' } });
   fireEvent.click(screen.getByRole('button', { name: '创建组织令牌' }));
-  // The value is stored server-side; the refetched list is what surfaces it.
   expect(await screen.findByText(secret)).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole('button', { name: '创建组织令牌' })).toBeEnabled());
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument(),
+  );
 }
-
-it('shows the stored token after leaving and returning', async () => {
+it('shows one stored token after leaving and returning', async () => {
   harness();
   await createToken();
   fireEvent.click(screen.getByRole('link', { name: '离开接入页' }));
@@ -112,96 +117,59 @@ it('shows the stored token after leaving and returning', async () => {
   expect(await screen.findByText('开发电脑', { exact: true })).toBeInTheDocument();
   expect(await screen.findByText(secret)).toBeInTheDocument();
 });
-
-/** Typed lookup: the config blocks are textareas, and assertions read their values. */
-function configValue(name: string) {
-  const element = screen.getByLabelText(name);
-  if (!(element instanceof HTMLTextAreaElement)) throw new Error(`${name} is not a textarea`);
-  return element.value;
-}
-
-it('clears the form and drops the token when the organization route changes', async () => {
+it('clears form and token when the organization route changes', async () => {
   harness();
   await createToken();
   fireEvent.click(screen.getByRole('link', { name: '切换组织' }));
-  expect(await screen.findByText(/组织 B · 个人组织令牌/)).toBeInTheDocument();
+  expect(await screen.findByText('组织 B', { exact: true })).toBeInTheDocument();
   expect(await screen.findByLabelText('令牌名称')).toHaveValue('');
-  // org-b has no tokens, so the previous organization's token must not reach the config.
-  expect(configValue('SpecFlow 接入信息')).not.toContain(secret);
   expect(screen.queryByText(secret)).not.toBeInTheDocument();
 });
-
-it('offers only SpecFlow REST login without embedding a PAT', async () => {
+it('keeps only setup essentials and does not put the token into instructions', async () => {
   harness();
-  await screen.findByLabelText('SpecFlow 接入信息');
-  const before = configValue('SpecFlow 接入信息');
-  expect(before).toContain(window.location.origin);
-  expect(before).toContain('specflow-login');
-  expect(before).toContain('.specflow/accessToken.txt');
-  expect(before).toContain('.gitignore');
-  expect(before).not.toContain('aiflow.mjs');
-  expect(before).not.toContain('/api/mcp');
-  expect(screen.getByText('MCP 服务已禁用')).toBeInTheDocument();
-  expect(screen.queryByText('客户端 MCP 配置')).not.toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: '下载完整 SpecFlow 文档包' })).toHaveAttribute(
+    'href',
+    window.location.origin + '/skills/specflow.zip',
+  );
+  expect(screen.getByRole('document', { name: '正文预览' })).toHaveTextContent('specflow-login');
+  expect(screen.getByRole('document', { name: '正文预览' })).toHaveTextContent(
+    '.specflow/accessToken.txt',
+  );
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('SpecFlow 接入信息')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('编码助手客户端')).not.toBeInTheDocument();
+  expect(screen.queryByText('MCP 服务已禁用')).not.toBeInTheDocument();
   await createToken();
-  expect(configValue('SpecFlow 接入信息')).toBe(before);
-  expect(configValue('SpecFlow 接入信息')).not.toContain(secret);
-});
-
-it('does not offer token creation when reading the token list is forbidden', async () => {
-  vi.mocked(api.listDeveloperTokens).mockRejectedValue(new ApiError(403, 1003, 'denied'));
-  harness();
-  expect(await screen.findByText('令牌列表加载失败')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument();
-});
-
-it('disables the legacy AI test grant and creates a normal REST token', async () => {
-  harness();
-  expect(
-    await screen.findByRole('checkbox', { name: 'AI 测试批次回写（当前停用）' }),
-  ).toHaveAttribute('aria-disabled', 'true');
-  await createToken();
+  expect(screen.getByRole('document', { name: '正文预览' })).not.toHaveTextContent(secret);
   expect(api.createDeveloperToken).toHaveBeenCalledWith('org-a', '开发电脑', false);
 });
-
-it('skips expired and revoked tokens when filling client configurations', async () => {
-  const expired = 'afp_' + 'e'.repeat(43);
-  const revoked = 'afp_' + 'r'.repeat(43);
-  vi.mocked(api.listDeveloperTokens).mockResolvedValue({
-    enabled: true,
-    items: [
-      { ...item, id: 'expired', token: expired, expiresAt: '2000-01-01T00:00:00Z' },
-      { ...item, id: 'revoked', token: revoked, revokedAt: '2026-01-01T00:00:00Z' },
-      { ...item, expiresAt: '2099-01-01T00:00:00Z' },
-    ],
-    total: 3,
-    offset: 0,
-    limit: 20,
-  });
+it('does not offer creation when list access is forbidden', async () => {
+  vi.mocked(api.listDeveloperTokens).mockRejectedValue(new ApiError(403, 1003, 'denied'));
   harness();
-  await screen.findByText('已到期');
-  for (const name of ['SpecFlow 接入信息']) {
-    expect(configValue(name)).not.toContain(secret);
-    expect(configValue(name)).not.toContain(expired);
-    expect(configValue(name)).not.toContain(revoked);
-  }
+  await screen.findByText('令牌列表加载失败');
+  expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument();
 });
-
-it('uses a placeholder when every token is expired, including legacy tokens', async () => {
-  vi.mocked(api.listDeveloperTokens).mockResolvedValue({
-    enabled: true,
-    items: [
-      { ...item, expiresAt: '2000-01-01T00:00:00Z' },
-      { ...item, id: 'legacy', token: null, expiresAt: '2000-01-01T00:00:00Z' },
-    ],
-    total: 2,
-    offset: 0,
-    limit: 20,
-  });
+it('confirms deletion, removes the token and permits creating its replacement', async () => {
   harness();
-  await screen.findByText('还没有可用令牌');
-  expect(configValue('SpecFlow 接入信息')).toContain('specflow-login');
-  expect(configValue('SpecFlow 接入信息')).not.toContain(secret);
-  expect(screen.queryByText('已有令牌，但明文不可回读')).not.toBeInTheDocument();
+  await createToken();
+  fireEvent.click(screen.getByRole('button', { name: '删除' }));
+  expect(api.revokeDeveloperToken).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(api.revokeDeveloperToken).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '删除' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+  await screen.findByLabelText('令牌名称');
+  expect(api.revokeDeveloperToken).toHaveBeenCalledWith('org-a', 'token-a');
+  expect(screen.queryByText(secret)).not.toBeInTheDocument();
+  await createToken();
+});
+it('keeps token and delete dialog on deletion failure', async () => {
+  vi.mocked(api.revokeDeveloperToken).mockRejectedValue(new ApiError(503, 1006, '暂时不可用'));
+  harness();
+  await createToken();
+  fireEvent.click(screen.getByRole('button', { name: '删除' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('暂时不可用');
+  expect(screen.getByText(secret)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument();
 });

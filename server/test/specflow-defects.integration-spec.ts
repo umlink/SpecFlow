@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -85,9 +86,23 @@ beforeAll(async () => {
   const tokens = f.app.get(DeveloperTokensService);
   pat = (await tokens.create(f.member, f.tenantId, { name: 'SpecFlow bugs' })).token;
   token = await exchange(pat);
-  second = await exchange(
-    (await tokens.create(f.member, f.tenantId, { name: 'Another connection' })).token,
-  );
+  // Historical installations can already have multiple PATs. Keep that fixture
+  // to verify identity isolation without bypassing the new creation limit.
+  const legacy = 'afp_' + randomBytes(32).toString('base64url');
+  const original = await f.db.personalAccessTokens.findFirstOrThrow({
+    where: { tenantId: f.tenantId, userId: f.member.userId },
+  });
+  await f.db.personalAccessTokens.create({
+    data: {
+      ...original,
+      id: newId(),
+      name: 'Legacy connection',
+      tokenHash: createHash('sha256').update(legacy).digest('hex'),
+      tokenValue: legacy,
+      tokenPrefix: legacy.slice(0, 12),
+    },
+  });
+  second = await exchange(legacy);
   project2 = newId();
   await f.db.projects.create({
     data: {

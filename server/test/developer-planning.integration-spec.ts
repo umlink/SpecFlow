@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -114,8 +115,21 @@ beforeAll(async () => {
   });
   const tokens = f.app.get(DeveloperTokensService);
   token = (await tokens.create(f.member, f.tenantId, { name: 'planner' })).token;
-  secondToken = (await tokens.create(f.member, f.tenantId, { name: 'other planner connection' }))
-    .token;
+  // Seed an existing second PAT to retain coverage for historical installations.
+  secondToken = 'afp_' + randomBytes(32).toString('base64url');
+  const original = await f.db.personalAccessTokens.findFirstOrThrow({
+    where: { tenantId: f.tenantId, userId: f.member.userId },
+  });
+  await f.db.personalAccessTokens.create({
+    data: {
+      ...original,
+      id: newId(),
+      name: 'Legacy planner',
+      tokenHash: createHash('sha256').update(secondToken).digest('hex'),
+      tokenValue: secondToken,
+      tokenPrefix: secondToken.slice(0, 12),
+    },
+  });
 });
 afterEach(() => vi.restoreAllMocks());
 afterAll(async () => {

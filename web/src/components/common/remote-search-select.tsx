@@ -46,6 +46,7 @@ export type RemoteSearchSelectProps = SelectionProps & {
   maxVisibleTags?: number;
   searchMaxLength?: number;
   disabled?: boolean;
+  clearable?: boolean;
   className?: string;
 };
 
@@ -62,6 +63,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
     maxVisibleTags = 2,
     searchMaxLength = 100,
     disabled = false,
+    clearable = true,
     className,
   } = props;
   const queryClient = useQueryClient();
@@ -246,34 +248,38 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
                 </Button>
               </div>
             )}
-            <div className="flex items-center justify-between gap-2 border-t px-2 py-1">
-              <Button
-                size="xs"
-                variant="ghost"
-                disabled={!selected.length}
-                onClick={() => {
-                  if (props.multiple) props.onChange([]);
-                  else {
-                    props.onChange(null);
-                    setOpen(false);
-                    setInput('');
-                    setSearch('');
-                  }
-                }}
-              >
-                清空
-              </Button>
-              {query.hasNextPage && !waiting && !query.isFetchNextPageError && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  disabled={query.isFetching}
-                  onClick={() => void query.fetchNextPage()}
-                >
-                  {query.isFetchingNextPage ? '正在加载…' : '加载更多'}
-                </Button>
-              )}
-            </div>
+            {(clearable || (query.hasNextPage && !waiting && !query.isFetchNextPageError)) && (
+              <div className="flex items-center justify-between gap-2 border-t px-2 py-1">
+                {clearable && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={!selected.length}
+                    onClick={() => {
+                      if (props.multiple) props.onChange([]);
+                      else {
+                        props.onChange(null);
+                        setOpen(false);
+                        setInput('');
+                        setSearch('');
+                      }
+                    }}
+                  >
+                    清空
+                  </Button>
+                )}
+                {query.hasNextPage && !waiting && !query.isFetchNextPageError && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={query.isFetching}
+                    onClick={() => void query.fetchNextPage()}
+                  >
+                    {query.isFetchingNextPage ? '正在加载…' : '加载更多'}
+                  </Button>
+                )}
+              </div>
+            )}
           </Combobox.Popup>
         </Combobox.Positioner>
       </Combobox.Portal>

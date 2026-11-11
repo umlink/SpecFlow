@@ -45,6 +45,38 @@ let handler: Handler = async (_call, progress) => {
   return answer;
 };
 let modelCalls = 0;
+/** Model callbacks now enqueue; permission/source checks publish independently.
+ * Change fixtures only after the client has actually received the first preview.
+ */
+function previewBarrier() {
+  let release: (() => void) | undefined;
+  const received = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const read = async (response: Response) => {
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('Missing stream');
+    const decoder = new TextDecoder();
+    let text = '';
+    try {
+      while (!text.includes('"type":"preview"')) {
+        const part = await reader.read();
+        if (part.done) throw new Error('Closed before preview');
+        text += decoder.decode(part.value, { stream: true });
+      }
+      release?.();
+      while (true) {
+        const part = await reader.read();
+        if (part.done) return text;
+        text += decoder.decode(part.value, { stream: true });
+      }
+    } finally {
+      release?.();
+      reader.releaseLock();
+    }
+  };
+  return { received, read };
+}
 beforeAll(async () => {
   f = await scopedFixture();
   const config = f.app.get(ConfigService);
@@ -187,9 +219,11 @@ describe('breakdown streaming with real HTTP/MySQL and model stub', () => {
   });
   it('invalidates streamed task drafts when source changes and rejects confirmation', async () => {
     const s = await breakdownScenario();
+    const barrier = previewBarrier();
     let requestId = '';
     handler = async (_call, progress) => {
       await progress?.('{"answerMd":"暂时草稿');
+      await barrier.received;
       const row = await f.db.aiRequests.findFirstOrThrow({
         where: { tenantId: f.tenantId, requestKey: s.key },
       });
@@ -197,7 +231,7 @@ describe('breakdown streaming with real HTTP/MySQL and model stub', () => {
       await f.db.requirements.update({ where: { id: s.rid }, data: { version: { increment: 1 } } });
       return { ...answer, content: JSON.stringify(taskOutput) };
     };
-    const text = await (await s.stream()).text();
+    const text = await barrier.read(await s.stream());
     expect(text).toContain('"type":"preview"');
     expect(text).toContain('"type":"error"');
     expect(text).not.toContain('"type":"completed"');
@@ -478,6 +512,91 @@ describe('persistent requirement assistant', () => {
 });
 
 describe('real HTTP SSE and dedicated MySQL lifecycle (model stub)', () => {
+  it('publishes a discussion preview without waiting for a concurrent requirement write lock', async () => {
+    const s = await scenario();
+    const barrier = previewBarrier();
+    let start: (() => void) | undefined;
+    let finish: (() => void) | undefined;
+    let ready: (() => void) | undefined;
+    let unlock: (() => void) | undefined;
+    let locked: (() => void) | undefined;
+    const started = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const sourceLocked = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const send = new Promise<void>((resolve) => {
+      start = resolve;
+    });
+    const complete = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const hold = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
+    handler = async (_call, progress) => {
+      ready?.();
+      await send;
+      await progress?.('{"answerMd":"锁内仍可读取的预览');
+      await complete;
+      return answer;
+    };
+    const response = await s.stream();
+    await started;
+    const lock = f.db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM requirements WHERE id=${s.rid} FOR UPDATE`;
+        locked?.();
+        await hold;
+      },
+      { timeout: 12000 },
+    );
+    await sourceLocked;
+    start?.();
+    const text = barrier.read(response);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let delivered: boolean;
+    try {
+      delivered = await Promise.race([
+        barrier.received.then(() => true),
+        new Promise<false>((resolve) => {
+          timeout = setTimeout(() => resolve(false), 3000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeout);
+      unlock?.();
+      await lock;
+      finish?.();
+    }
+    const frames = events(await text);
+    expect(delivered, 'Preview must not acquire a requirement write lock').toBe(true);
+    expect(
+      frames.map((frame) => frame.type),
+      JSON.stringify(frames),
+    ).toEqual(['started', 'preview', 'completed']);
+    expect(await assistant(s.conv.id)).toMatchObject({
+      status: 'completed',
+      contentMd: '正式回答',
+    });
+  });
+  it('flushes a burst after an empty JSON prefix before the completed frame', async () => {
+    const s = await scenario();
+    handler = async (_call, progress) => {
+      await progress?.('{');
+      await progress?.('{"answerMd":"正');
+      await progress?.('{"answerMd":"正式回答');
+      return answer;
+    };
+    const frames = events(await (await s.stream()).text());
+    expect(frames.map((frame) => frame.type)).toEqual(['started', 'preview', 'completed']);
+    expect(frames[1]).toMatchObject({ type: 'preview', text: '正式回答' });
+    expect(await assistant(s.conv.id)).toMatchObject({
+      status: 'completed',
+      contentMd: '正式回答',
+    });
+  });
   it('delivers preview before commit; completes once and replays without a second model call', async () => {
     const s = await scenario();
     const before = modelCalls;
@@ -526,17 +645,19 @@ describe('real HTTP SSE and dedicated MySQL lifecycle (model stub)', () => {
   });
   it('rejects a non-owner before streaming and invalidates a changed source after a preview', async () => {
     const s = await scenario();
+    const barrier = previewBarrier();
     const forbidden = await f.request(f.member, 'POST', s.messages + '/stream', s.body);
     expect(forbidden.statusCode).toBe(404);
     expect(forbidden.headers['content-type']).toContain('application/json');
     handler = async (_call, progress) => {
       await progress?.('{"answerMd":"已发送的预览');
+      await barrier.received;
       await f.db.requirements.update({ where: { id: s.rid }, data: { version: { increment: 1 } } });
       await delay(260);
       await progress?.('{"answerMd":"不得继续输出的内容');
       return answer;
     };
-    const frames = events(await (await s.stream()).text());
+    const frames = events(await barrier.read(await s.stream()));
     expect(frames.map((e) => e.type)).toEqual(['started', 'preview', 'error']);
     expect(JSON.stringify(frames)).not.toContain('不得继续输出');
     expect(await assistant(s.conv.id)).toMatchObject({ status: 'invalid', contentMd: '' });
@@ -573,11 +694,13 @@ describe('real HTTP SSE and dedicated MySQL lifecycle (model stub)', () => {
     'stops new preview and rejects commit after %s',
     async (change) => {
       const s = await scenario();
+      const barrier = previewBarrier();
       const membership = await f.db.projectMembers.findFirstOrThrow({
         where: { projectId: f.projectId, userId: f.leader.userId },
       });
       handler = async (_call, progress) => {
         await progress?.('{"answerMd":"允许时的预览');
+        await barrier.received;
         if (change === 'archive')
           await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
         else if (change === 'disable-feature')
@@ -591,7 +714,7 @@ describe('real HTTP SSE and dedicated MySQL lifecycle (model stub)', () => {
         return answer;
       };
       try {
-        const frames = events(await (await s.stream()).text());
+        const frames = events(await barrier.read(await s.stream()));
         expect(frames.map((e) => e.type)).toEqual(['started', 'preview', 'error']);
         expect(JSON.stringify(frames)).not.toContain('MUST_NOT_LEAK');
         expect(await assistant(s.conv.id)).toMatchObject({ status: 'invalid', contentMd: '' });

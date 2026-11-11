@@ -58,8 +58,22 @@ export const projectsQuery = (
 export const projectPickerQuery = (tenantId: string, enabled: boolean) =>
   queryOptions({
     queryKey: projectKeys.picker(tenantId),
-    queryFn: ({ signal }) =>
-      listProjects(tenantId, { status: 'active', offset: 0, limit: 100 }, signal),
+    queryFn: async ({ signal }) => {
+      const first = await listProjects(
+        tenantId,
+        { status: 'active', offset: 0, limit: 100 },
+        signal,
+      );
+      const items = [...first.items];
+      // The list API has no search parameter. Read all permitted pages before filtering locally.
+      for (let offset = first.items.length; offset < first.total;) {
+        const page = await listProjects(tenantId, { status: 'active', offset, limit: 100 }, signal);
+        if (!page.items.length) break;
+        items.push(...page.items);
+        offset += page.items.length;
+      }
+      return { ...first, items: [...new Map(items.map((item) => [item.id, item])).values()] };
+    },
     enabled,
     staleTime: 30000,
     retry: retryReadFailure,

@@ -515,19 +515,6 @@ function RequirementDetailPageBody() {
           {requirement.status === 'in_progress' && !requirement.iterationId && (
             <p className="text-xs text-destructive">待重新排期：当前实现中但未排入迭代。</p>
           )}
-          {!editing && (
-            <BreakdownButton
-              tenantId={tenantId}
-              projectId={projectId}
-              requirementId={requirement.id}
-              primary={
-                requirement.status === 'confirmed' &&
-                Boolean(taskCounts) &&
-                totalTasks === 0 &&
-                canBreakdown
-              }
-            />
-          )}
           {!editing && !archived && (
             <>
               <Button
@@ -740,163 +727,42 @@ function RequirementDetailPageBody() {
           saving ? '请等待保存结果后再离开。' : '离开会丢失尚未保存的标题、描述和验收标准。'
         }
       />
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() =>
-            void navigate(
-              `${paths.testCases(tenantId, projectId)}?requirementId=${encodeURIComponent(requirementId)}`,
-            )
-          }
-        >
-          <TestTube2 data-icon="inline-start" />
-          当前需求测试用例
-        </Button>
-      </div>
       <RequirementWorkspace
         key={requirementId}
         scope={{ tenantId, projectId, requirementId }}
         version={requirement.version}
         archived={archived}
-        tasks={
-          <RequirementTasksCard
-            tenantId={tenantId}
-            projectId={projectId}
-            requirementId={requirementId}
-            enabled={relatedTasks}
-            canCreate={!archived && requirement.status !== 'cancelled'}
-          />
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                void navigate(
+                  `${paths.testCases(tenantId, projectId)}?requirementId=${encodeURIComponent(requirementId)}`,
+                )
+              }
+            >
+              <TestTube2 data-icon="inline-start" />
+              测试用例
+            </Button>
+            {!editing && (
+              <BreakdownButton
+                tenantId={tenantId}
+                projectId={projectId}
+                requirementId={requirement.id}
+                primary={
+                  requirement.status === 'confirmed' &&
+                  Boolean(taskCounts) &&
+                  totalTasks === 0 &&
+                  canBreakdown
+                }
+              />
+            )}
+          </>
         }
-        attachments={
-          <DocumentAttachmentsCard
-            variant="section"
-            tenantId={tenantId}
-            projectId={projectId}
-            documentType="requirement"
-            documentId={requirementId}
-            entityLabel="需求"
-            version={requirement.version}
-            onChanged={() =>
-              invalidateRequirementScope(queryClient, tenantId, projectId, requirementId)
-            }
-            disabled={archived || acting || saving}
-            onAttach={(mountIds) =>
-              attachRequirementFiles(
-                tenantId,
-                projectId,
-                requirementId,
-                mountIds,
-                requirement.version,
-              )
-            }
-          />
-        }
-      >
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex min-w-0 flex-col gap-6">
-            <Card variant="section">
-              <CardHeader>
-                <div className="flex items-center justify-between gap-3">
-                  <CardTitle>描述</CardTitle>
-                  {editing && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={preview}
-                      onClick={() => setPreview((value) => !value)}
-                    >
-                      <Eye data-icon="inline-start" />
-                      {preview ? '继续编辑' : '预览'}
-                    </Button>
-                  )}
-                </div>
-                <CardDescription>Markdown 格式；脚本与原始 HTML 会被转义。</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {editing ? (
-                  preview ? (
-                    <MarkdownPreview
-                      document={form.documents?.descriptionMd}
-                      source={form.descriptionMd}
-                    />
-                  ) : (
-                    <MarkdownEditor
-                      value={form.descriptionMd}
-                      document={form.documents?.descriptionMd}
-                      disabled={saving}
-                      onChange={(next, document) =>
-                        setForm((previous) => ({
-                          ...previous,
-                          descriptionMd: next,
-                          documents: { ...previous.documents, descriptionMd: document },
-                        }))
-                      }
-                      ariaLabel="需求描述"
-                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={320}
-                    />
-                  )
-                ) : requirement.descriptionMd?.trim() ? (
-                  <MarkdownPreview
-                    document={requirement.documents?.descriptionMd}
-                    source={requirement.descriptionMd}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground">暂无描述。</p>
-                )}
-              </CardContent>
-            </Card>
-            <Card variant="section">
-              <CardHeader>
-                <CardTitle>验收标准</CardTitle>
-                <CardDescription>描述期望结果、边界条件与可验证的完成条件。</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {editing ? (
-                  preview ? (
-                    <MarkdownPreview
-                      document={form.documents?.acceptanceCriteriaMd}
-                      source={form.acceptanceCriteriaMd}
-                    />
-                  ) : (
-                    <MarkdownEditor
-                      value={form.acceptanceCriteriaMd}
-                      document={form.documents?.acceptanceCriteriaMd}
-                      disabled={saving}
-                      onChange={(next, document) =>
-                        setForm((previous) => ({
-                          ...previous,
-                          acceptanceCriteriaMd: next,
-                          documents: { ...previous.documents, acceptanceCriteriaMd: document },
-                        }))
-                      }
-                      ariaLabel="需求验收标准"
-                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={260}
-                    />
-                  )
-                ) : requirement.acceptanceCriteriaMd?.trim() ? (
-                  <MarkdownPreview
-                    document={requirement.documents?.acceptanceCriteriaMd}
-                    source={requirement.acceptanceCriteriaMd}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground">暂未填写验收标准。</p>
-                )}
-              </CardContent>
-            </Card>
-
-            <DocumentCommentsCard
-              tenantId={tenantId}
-              projectId={projectId}
-              documentType="requirement"
-              documentId={requirementId}
-              readOnly={archived}
-            />
-          </div>
+        timeline={
           <div className="flex min-w-0 flex-col gap-6">
             <Card variant="section">
               <CardHeader>
@@ -955,6 +821,141 @@ function RequirementDetailPageBody() {
               </CardContent>
             </Card>
           </div>
+        }
+        tasks={
+          <RequirementTasksCard
+            tenantId={tenantId}
+            projectId={projectId}
+            requirementId={requirementId}
+            enabled={relatedTasks}
+            canCreate={!archived && requirement.status !== 'cancelled'}
+          />
+        }
+        attachments={
+          <DocumentAttachmentsCard
+            variant="section"
+            tenantId={tenantId}
+            projectId={projectId}
+            documentType="requirement"
+            documentId={requirementId}
+            entityLabel="需求"
+            version={requirement.version}
+            onChanged={() =>
+              invalidateRequirementScope(queryClient, tenantId, projectId, requirementId)
+            }
+            disabled={archived || acting || saving}
+            onAttach={(mountIds) =>
+              attachRequirementFiles(
+                tenantId,
+                projectId,
+                requirementId,
+                mountIds,
+                requirement.version,
+              )
+            }
+          />
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card variant="section">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle>需求概述</CardTitle>
+                {editing && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={preview}
+                    onClick={() => setPreview((value) => !value)}
+                  >
+                    <Eye data-icon="inline-start" />
+                    {preview ? '继续编辑' : '预览'}
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {editing ? (
+                preview ? (
+                  <MarkdownPreview
+                    document={form.documents?.descriptionMd}
+                    source={form.descriptionMd}
+                  />
+                ) : (
+                  <MarkdownEditor
+                    value={form.descriptionMd}
+                    document={form.documents?.descriptionMd}
+                    disabled={saving}
+                    onChange={(next, document) =>
+                      setForm((previous) => ({
+                        ...previous,
+                        descriptionMd: next,
+                        documents: { ...previous.documents, descriptionMd: document },
+                      }))
+                    }
+                    ariaLabel="需求描述"
+                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                    height={320}
+                  />
+                )
+              ) : requirement.descriptionMd?.trim() ? (
+                <MarkdownPreview
+                  document={requirement.documents?.descriptionMd}
+                  source={requirement.descriptionMd}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">暂无描述。</p>
+              )}
+            </CardContent>
+          </Card>
+          <Card variant="section">
+            <CardHeader>
+              <CardTitle>验收标准</CardTitle>
+              <CardDescription>描述期望结果、边界条件与可验证的完成条件。</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {editing ? (
+                preview ? (
+                  <MarkdownPreview
+                    document={form.documents?.acceptanceCriteriaMd}
+                    source={form.acceptanceCriteriaMd}
+                  />
+                ) : (
+                  <MarkdownEditor
+                    value={form.acceptanceCriteriaMd}
+                    document={form.documents?.acceptanceCriteriaMd}
+                    disabled={saving}
+                    onChange={(next, document) =>
+                      setForm((previous) => ({
+                        ...previous,
+                        acceptanceCriteriaMd: next,
+                        documents: { ...previous.documents, acceptanceCriteriaMd: document },
+                      }))
+                    }
+                    ariaLabel="需求验收标准"
+                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                    height={260}
+                  />
+                )
+              ) : requirement.acceptanceCriteriaMd?.trim() ? (
+                <MarkdownPreview
+                  document={requirement.documents?.acceptanceCriteriaMd}
+                  source={requirement.acceptanceCriteriaMd}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">暂未填写验收标准。</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <DocumentCommentsCard
+            tenantId={tenantId}
+            projectId={projectId}
+            documentType="requirement"
+            documentId={requirementId}
+            readOnly={archived}
+          />
         </div>
       </RequirementWorkspace>
       {/* 完成确认：存在未完成任务时服务端返回 CONFIRMATION_REQUIRED。 */}

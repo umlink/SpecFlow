@@ -21,6 +21,7 @@ import { AiSettingsService } from './ai-settings.service.js';
 import { builtInTemplates, modelInput, constraintsFor, templateVariables } from './templates.js';
 import type { AiFeature } from './templates.js';
 import type { connectionTestSchema } from './dto/ai.dto.js';
+import { streamProgress } from './ai-stream-progress.js';
 
 export type AiRequestView = {
   requestId: string;
@@ -42,6 +43,7 @@ export type AiGenerateOptions<T> = {
   sourceVersion?: number;
   usesTimeAggregation?: boolean;
   validateSource?: (tx: Prisma.TransactionClient) => Promise<void>;
+  validatePreview?: (tx: Prisma.TransactionClient) => Promise<void>;
   prepare?: (tx: Prisma.TransactionClient, requestId: string) => Promise<void>;
   commit?: (
     tx: Prisma.TransactionClient,
@@ -53,6 +55,7 @@ export type AiGenerationStream = {
   signal: AbortSignal;
   started: (requestId: string) => Promise<void>;
   content: (content: string) => Promise<void>;
+  hasPreview?: (content: string) => boolean;
   reset: () => Promise<void>;
 };
 export type AiGeneration<T> =
@@ -62,6 +65,15 @@ type FrozenCall = Omit<ProviderCall, 'signal'> & { providerName: string | null }
 type Prepared = { request: AiRequests; attempt: AiAttempts; call: FrozenCall };
 const uint = z.number().int().nonnegative().max(4294967295);
 const usageSchema = z.object({ promptTokens: uint, completionTokens: uint, totalTokens: uint });
+const previewFlag = z.union([z.boolean(), z.number(), z.bigint()]).transform(Boolean);
+const previewState = z.object({
+  aiEnabled: previewFlag,
+  allowTimeAggregationExternal: previewFlag,
+  featureEnabled: previewFlag.nullable(),
+  providerEnabled: previewFlag.nullable(),
+  status: z.string(),
+  deadlineAt: z.date(),
+});
 
 @Injectable()
 export class AiService {
@@ -330,6 +342,50 @@ export class AiService {
     if (validateSource) await validateSource(tx);
     return settings.timezone;
   }
+  /** Previews only read current state; commit retains the protected validation above. */
+  private async validPreview(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    request: AiRequests,
+    validateSource?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ) {
+    if (!request.projectId) {
+      await this.valid(tx, actor, request, validateSource);
+      const state = await tx.aiRequests.findUniqueOrThrow({ where: { id: request.id } });
+      if (
+        state.status !== aiRequestStatusValues.processing ||
+        state.deadlineAt.getTime() <= Date.now()
+      )
+        throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+      return;
+    }
+    const scope = await this.access.project(actor, request.tenantId, request.projectId, { tx });
+    if (scope.project.status !== 'active') throw new BusinessError(409, 'PROJECT_ARCHIVED');
+    const [state] = z.array(previewState).parse(
+      await tx.$queryRaw`
+      SELECT s.ai_enabled AS aiEnabled, s.allow_time_aggregation_external AS allowTimeAggregationExternal,
+        f.enabled AS featureEnabled, p.enabled AS providerEnabled, r.status, r.deadline_at AS deadlineAt
+      FROM tenant_settings s
+      JOIN ai_requests r ON r.id=${request.id} AND r.tenant_id=s.tenant_id AND r.user_id=${actor.userId}
+        AND r.project_id=${request.projectId}
+      LEFT JOIN ai_feature_configs f ON f.id=${request.featureConfigId ?? ''} AND f.tenant_id=s.tenant_id
+      LEFT JOIN ai_providers p ON p.id=${request.providerId ?? ''} AND p.tenant_id=s.tenant_id
+      WHERE s.tenant_id=${request.tenantId}`,
+    );
+    if (!state) throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+    if (!state.aiEnabled) throw new BusinessError(409, 'AI_DISABLED');
+    if (request.usesTimeAggregation && !state.allowTimeAggregationExternal)
+      throw new BusinessError(409, 'AI_TIME_EXTERNAL_DISABLED');
+    if (!state.featureEnabled) throw new BusinessError(409, 'AI_FEATURE_DISABLED');
+    if (request.providerId && !state.providerEnabled)
+      throw new BusinessError(409, 'AI_PROVIDER_DISABLED');
+    if (
+      state.status !== aiRequestStatusValues.processing ||
+      state.deadlineAt.getTime() <= Date.now()
+    )
+      throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+    if (validateSource) await validateSource(tx);
+  }
   async generate<T>(
     actor: Actor,
     tenantId: string,
@@ -509,6 +565,7 @@ export class AiService {
         options.validateSource,
         options.commit,
         options.stream,
+        options.validatePreview,
       );
       return {
         requestId: prepared.request.id,
@@ -580,6 +637,7 @@ export class AiService {
     validateSource?: (tx: Prisma.TransactionClient) => Promise<void>,
     commit?: AiGenerateOptions<T>['commit'],
     stream?: AiGenerationStream,
+    validatePreview?: AiGenerateOptions<T>['validatePreview'],
   ): Promise<T> {
     let attempt = prepared.attempt;
     for (let number = 1; number <= 2; number++) {
@@ -592,41 +650,38 @@ export class AiService {
         else await stream?.reset();
         const remaining = prepared.request.deadlineAt.getTime() - Date.now();
         if (remaining <= 0) throw new AiProviderError('AI_TIMEOUT', false);
-        let lastPreview = 0;
-        result = await this.provider.complete(
-          {
-            ...prepared.call,
-            timeoutMs: Math.min(prepared.call.timeoutMs, remaining),
-            signal: AbortSignal.any([
-              AbortSignal.timeout(Math.min(prepared.call.timeoutMs, remaining)),
-              ...(stream ? [stream.signal] : []),
-              ...(this.cancellations.get(prepared.request.id)
-                ? [this.cancellations.get(prepared.request.id)?.signal].filter(
-                    (signal): signal is AbortSignal => Boolean(signal),
-                  )
-                : []),
-            ]),
-          },
-          stream
-            ? async (content) => {
-                stream.signal.throwIfAborted();
-                if (Date.now() - lastPreview < 250) return;
-                await this.settings.transaction(async (tx) => {
-                  await this.valid(tx, actor, prepared.request, validateSource);
-                  const row = await tx.aiRequests.findUniqueOrThrow({
-                    where: { id: prepared.request.id },
-                  });
-                  if (
-                    row.status !== aiRequestStatusValues.processing ||
-                    row.deadlineAt.getTime() <= Date.now()
-                  )
-                    throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
-                });
-                await stream.content(content);
-                lastPreview = Date.now();
-              }
-            : undefined,
-        );
+        const progress = stream
+          ? streamProgress(stream, async () => {
+              await this.settings.transaction(async (tx) => {
+                await this.validPreview(
+                  tx,
+                  actor,
+                  prepared.request,
+                  validatePreview ?? validateSource,
+                );
+              });
+            })
+          : undefined;
+        try {
+          result = await this.provider.complete(
+            {
+              ...prepared.call,
+              timeoutMs: Math.min(prepared.call.timeoutMs, remaining),
+              signal: AbortSignal.any([
+                AbortSignal.timeout(Math.min(prepared.call.timeoutMs, remaining)),
+                ...(stream ? [stream.signal] : []),
+                ...(this.cancellations.get(prepared.request.id)
+                  ? [this.cancellations.get(prepared.request.id)?.signal].filter(
+                      (signal): signal is AbortSignal => Boolean(signal),
+                    )
+                  : []),
+              ]),
+            },
+            progress?.content,
+          );
+        } finally {
+          await progress?.flush();
+        }
         stream?.signal.throwIfAborted();
         let json: unknown;
         try {

@@ -29,6 +29,35 @@ beforeEach(() => {
   });
 });
 describe('authenticated POST SSE reader', () => {
+  it('delivers incremental events while the HTTP body remains open', async () => {
+    let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const received: string[] = [];
+    const body = new ReadableStream<Uint8Array>({
+      start: (c) => {
+        streamController = c;
+      },
+    });
+    const done = streamWriteApi(
+      () =>
+        Promise.resolve({
+          response: new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+        }),
+      event,
+      new AbortController().signal,
+      (value) => {
+        received.push(value.text);
+        return Boolean(value.done);
+      },
+    );
+    streamController?.enqueue(encoder.encode('data: {"text":"first"}\n\n'));
+    await vi.waitFor(() => expect(received).toEqual(['first']));
+    streamController?.enqueue(encoder.encode('data: {"text":"first second"}\n\n'));
+    await vi.waitFor(() => expect(received).toEqual(['first', 'first second']));
+    streamController?.enqueue(encoder.encode('data: {"text":"done","done":true}\n\n'));
+    streamController?.close();
+    await done;
+    expect(received).toEqual(['first', 'first second', 'done']);
+  });
   it('decodes split UTF-8 and CRLF frames and ignores heartbeat comments', async () => {
     const bytes = encoder.encode(
       ': heartbeat\r\n\r\ndata: {"text":"你好"}\r\n\r\ndata: {"text":"done","done":true}\r\n\r\n',

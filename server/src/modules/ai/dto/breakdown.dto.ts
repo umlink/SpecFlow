@@ -49,8 +49,8 @@ export const breakdownSource = z.object({
   contentRevision: versionSchema,
 });
 /**
- * answerMd must stay the first field so the SSE preview can decode it without
- * waiting for the rest of the JSON object.
+ * Prefer answerMd first for early SSE previews. The decoder also accepts other
+ * top-level field orders without exposing nested fields or raw JSON.
  */
 export const breakdownOutput = z.strictObject({
   answerMd: z.string().trim().min(1).max(65536),

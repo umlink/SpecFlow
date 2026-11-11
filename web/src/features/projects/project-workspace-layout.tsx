@@ -1,116 +1,113 @@
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useProjectAccess } from './use-project-access';
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Link, Outlet, useNavigate, useParams } from 'react-router';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
-import { Check, ChevronDown, FolderKanban } from 'lucide-react';
+import { ArrowLeft, FolderKanban } from 'lucide-react';
 import { projectTabPath, projectTabs } from '@/app/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+  RemoteSearchSelect,
+  type SearchSelectRequest,
+} from '@/components/common/remote-search-select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { paths } from '@/lib/paths';
-import { projectDates, projectStatusLabels } from './format';
+import { projectStatusLabels } from './format';
 import { ProjectEmpty, ProjectError } from './project-feedback';
 import { projectPickerQuery, projectQuery } from './queries';
+import type { Project } from './schemas';
 
-function ProjectSwitcher({ tenantId, projectId }: { tenantId: string; projectId: string }) {
-  const [open, setOpen] = useState(false);
+function ProjectSwitcher({ tenantId, project }: { tenantId: string; project: Project }) {
   const navigate = useNavigate();
-  const query = useQuery(projectPickerQuery(tenantId, open));
+  const client = useQueryClient();
+  const loadOptions = useCallback(
+    async ({ search, offset, limit, signal }: SearchSelectRequest) => {
+      const page = await client.fetchQuery(projectPickerQuery(tenantId, true));
+      signal.throwIfAborted();
+      const keyword = search.toLocaleLowerCase();
+      const matches = page.items.filter((item) =>
+        `${item.name} ${item.key}`.toLocaleLowerCase().includes(keyword),
+      );
+      return {
+        items: matches
+          .slice(offset, offset + limit)
+          .map((item) => ({ value: item.id, label: item.name })),
+        total: matches.length,
+      };
+    },
+    [client, tenantId],
+  );
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger
-        render={<Button type="button" variant="secondary" size="sm" />}
-        aria-label="切换项目"
-      >
-        <FolderKanban data-icon="inline-start" />
-        切换项目
-        <ChevronDown data-icon="inline-end" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-72" align="end">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>进行中的项目</DropdownMenuLabel>
-          {query.isPending ? (
-            <DropdownMenuItem disabled>正在加载项目…</DropdownMenuItem>
-          ) : query.isError ? (
-            <DropdownMenuItem disabled>项目列表加载失败，请稍后再试</DropdownMenuItem>
-          ) : (
-            query.data.items.map((item) => (
-              <DropdownMenuItem
-                key={item.id}
-                disabled={item.id === projectId}
-                onClick={() => {
-                  setOpen(false);
-                  void navigate(paths.project(tenantId, item.id));
-                }}
-              >
-                <FolderKanban />
-                <span className="flex-1 truncate">{item.name}</span>
-                {item.id === projectId && <Check />}
-              </DropdownMenuItem>
-            ))
-          )}
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem
-            render={<Link to={paths.projects(tenantId)} />}
-            onClick={() => setOpen(false)}
-          >
-            全部项目
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <RemoteSearchSelect
+      label="切换项目"
+      searchPlaceholder="搜索项目名称或标识"
+      value={{ value: project.id, label: project.name }}
+      clearable={false}
+      queryKey={['tenant', tenantId, 'project-switcher']}
+      loadOptions={loadOptions}
+      onChange={(next) => {
+        if (next && next.value !== project.id) void navigate(paths.project(tenantId, next.value));
+      }}
+      className="h-8 w-full min-w-0 max-w-none bg-transparent px-1 text-[18px] font-semibold tracking-tight hover:bg-muted aria-expanded:bg-muted"
+    />
   );
 }
-function ProjectTabNav({ tenantId, projectId }: { tenantId: string; projectId: string }) {
-  const { canManage } = useProjectAccess(tenantId, projectId);
+function ProjectTabNav({
+  tenantId,
+  projectId,
+  canManage,
+}: {
+  tenantId: string;
+  projectId: string;
+  canManage: boolean;
+}) {
+  const location = useLocation();
   const base = paths.project(tenantId, projectId);
   const rest = location.pathname.startsWith(base) ? location.pathname.slice(base.length) : '';
   const activeId = rest.replace(/^\//, '').split('/')[0] || 'overview';
   return (
-    <nav aria-label="项目页签" className="flex gap-1 overflow-x-auto border-b">
-      {projectTabs
-        .filter((tab) => tab.id !== 'settings' || canManage)
-        .map((tab) => (
-          <Link
-            key={tab.id}
-            to={projectTabPath(tenantId, projectId, tab.path)}
-            aria-current={activeId === tab.id ? 'page' : undefined}
-            className={cn(
-              'relative shrink-0 px-3 py-2 text-sm whitespace-nowrap transition-colors',
-              'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent',
-              activeId === tab.id
-                ? 'font-medium text-foreground after:bg-primary'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {tab.label}
-          </Link>
-        ))}
-    </nav>
+    <ScrollArea
+      orientation="horizontal"
+      className="min-w-0 lg:flex-1 lg:self-stretch"
+      contentClassName="flex h-full items-end"
+    >
+      <nav aria-label="项目页签" className="flex w-max min-w-full items-center gap-1">
+        {projectTabs
+          .filter((tab) => tab.id !== 'settings' || canManage)
+          .map((tab) => (
+            <Link
+              key={tab.id}
+              to={projectTabPath(tenantId, projectId, tab.path)}
+              aria-current={activeId === tab.id ? 'page' : undefined}
+              className={cn(
+                'relative inline-flex shrink-0 items-center rounded-sm px-2 py-2 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent',
+                activeId === tab.id
+                  ? 'font-bold text-foreground after:bg-primary'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {tab.label}
+            </Link>
+          ))}
+      </nav>
+    </ScrollArea>
   );
 }
 function ProjectHeaderSkeleton() {
   return (
-    <div role="status" aria-label="正在加载项目" className="flex flex-col gap-4">
-      <Skeleton className="h-4 w-40" />
-      <Skeleton className="h-8 w-64" />
-      <Skeleton className="h-4 w-80" />
+    <div
+      role="status"
+      aria-label="正在加载项目"
+      className="flex h-16 shrink-0 items-center gap-6 border-b px-4 md:px-6"
+    >
+      <Skeleton className="h-8 w-80" />
+      <Skeleton className="h-8 w-96 max-w-[40%]" />
       <span className="sr-only">正在加载项目</span>
     </div>
   );
@@ -153,42 +150,58 @@ export function ProjectWorkspaceLayout() {
     );
   const project = query.data;
   return (
-    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
-      <header className="flex shrink-0 flex-col bg-background">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 pt-4 md:px-6 md:pt-6">
-          <nav
-            aria-label="面包屑"
-            className="flex items-center gap-2 text-xs text-muted-foreground"
-          >
-            <Link to={paths.projects(tenantId)} className="hover:text-foreground">
-              项目
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="truncate">{project.name}</span>
-          </nav>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="break-words text-[18px] leading-8 font-semibold tracking-tight [overflow-wrap:anywhere]">
-                  {project.name}
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden">
+      <header aria-label="项目导航" className="shrink-0 border-b bg-background">
+        <div className="flex w-full flex-col gap-1 px-4 py-2 md:px-6 lg:h-[63px] lg:flex-row lg:items-stretch lg:gap-5 lg:py-0">
+          <div className="flex min-w-0 items-center gap-2 lg:w-[26rem] lg:max-w-[45%] lg:shrink-0">
+            <Tooltip>
+              <TooltipTrigger
+                role="link"
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    nativeButton={false}
+                    render={<Link to={paths.projects(tenantId)} />}
+                    aria-label="返回项目列表"
+                  />
+                }
+              >
+                <ArrowLeft />
+              </TooltipTrigger>
+              <TooltipContent>返回项目列表</TooltipContent>
+            </Tooltip>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <h1 className="min-w-0 flex-1" title={project.name}>
+                  <ProjectSwitcher key={tenantId} tenantId={tenantId} project={project} />
                 </h1>
                 <Badge variant="secondary" className="font-mono">
                   {project.key}
                 </Badge>
                 <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />
               </div>
-              <p className="text-sm text-muted-foreground">
-                负责人 {project.leader.displayName} ·{' '}
-                {projectDates(project.startDate, project.endDate)}
-              </p>
-              {project.description && (
-                <p className="line-clamp-3 max-w-3xl text-sm text-muted-foreground">
-                  {project.description}
-                </p>
-              )}
             </div>
-            <ProjectSwitcher tenantId={tenantId} projectId={projectId} />
           </div>
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            className="hidden w-px shrink-0 self-stretch bg-border lg:block"
+          />
+          <ProjectTabNav
+            tenantId={tenantId}
+            projectId={projectId}
+            canManage={project.canManage === true}
+          />
+        </div>
+      </header>
+      <ScrollArea
+        className="min-h-0 flex-1"
+        scrollbarVisibility="scroll"
+        contentClassName="h-full"
+        viewportProps={{ 'aria-label': '项目内容' }}
+      >
+        <div className="flex h-full min-h-0 w-full flex-col gap-4 px-4 py-4 md:px-6 md:py-6">
           {project.status === 'archived' && (
             <Alert>
               <FolderKanban />
@@ -198,17 +211,9 @@ export function ProjectWorkspaceLayout() {
               </AlertDescription>
             </Alert>
           )}
-          <ProjectTabNav tenantId={tenantId} projectId={projectId} />
-        </div>
-      </header>
-      <ScrollArea className="min-h-0 flex-1" contentClassName="h-full">
-        <div
-          className={cn(
-            'mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-col px-4 pt-6 md:px-6',
-            'pb-4 md:pb-6',
-          )}
-        >
-          <Outlet />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <Outlet />
+          </div>
         </div>
       </ScrollArea>
     </div>

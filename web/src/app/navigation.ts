@@ -52,14 +52,14 @@ export const workspaceNavigation: WorkspaceNavItem[] = [
 export const projectTabs = [
   { id: 'overview', label: '概览', path: 'overview' },
   { id: 'requirements', label: '需求', path: 'requirements' },
-  { id: 'tasks', label: '任务', path: 'tasks' },
   { id: 'iterations', label: '迭代', path: 'iterations' },
-  { id: 'risks', label: '风险', path: 'risks' },
-  { id: 'test-cases', label: '测试', path: 'test-cases' },
+  { id: 'tasks', label: '任务', path: 'tasks' },
+  { id: 'test-cases', label: '测试用例', path: 'test-cases' },
   { id: 'defects', label: '缺陷', path: 'defects' },
-  { id: 'reports', label: '周报', path: 'reports' },
+  { id: 'risks', label: '风险', path: 'risks' },
   { id: 'time', label: '工时', path: 'time' },
-  { id: 'settings', label: '设置', path: 'settings' },
+  { id: 'reports', label: '周报', path: 'reports' },
+  { id: 'settings', label: '项目设置', path: 'settings' },
 ] as const;
 export function projectTabPath(tenantId: string, projectId: string, path: string): string {
   return paths.project(tenantId, projectId) + (path === 'overview' ? '' : '/' + path);

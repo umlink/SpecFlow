@@ -33,6 +33,11 @@ export function aiStreamResponse<T>(
     }
   });
   let requestId: string | null = null;
+  let lastPreview = '';
+  const previewEvent = (content: string) => {
+    const event = preview(content);
+    return event === null || JSON.stringify(event) === lastPreview ? null : event;
+  };
   const emit = async (event: unknown) => {
     controller.signal.throwIfAborted();
     if (disconnected.signal.aborted) return;
@@ -55,10 +60,17 @@ export function aiStreamResponse<T>(
       await emit({ type: 'started', requestId: id });
     },
     content: async (content) => {
-      const event = preview(content);
-      if (event !== null) await emit(event);
+      const event = previewEvent(content);
+      if (event !== null) {
+        await emit(event);
+        lastPreview = JSON.stringify(event);
+      }
     },
-    reset: () => emit({ type: 'reset' }),
+    hasPreview: (content) => previewEvent(content) !== null,
+    reset: () => {
+      lastPreview = '';
+      return emit({ type: 'reset' });
+    },
   })
     .then((result) => emit({ type: 'completed', result }))
     .catch(async (error: unknown) => {

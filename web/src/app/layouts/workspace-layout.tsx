@@ -79,7 +79,7 @@ function WorkspaceSidebar() {
   const location = useLocation();
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="border-b border-sidebar-border px-4 py-3 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
+      <SidebarHeader className="h-16 shrink-0 justify-center border-b border-sidebar-border px-4 py-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
         <Link to={paths.workbench(tenantId)} aria-label="AIFlow 工作台">
           <Brand compact={state === 'collapsed' && !isMobile} />
         </Link>
@@ -357,6 +357,12 @@ export function WorkspaceLayout() {
   const isProjectWorkspace = /^\/organizations\/[^/]+\/projects\/[^/]+(?:\/|$)/.test(
     location.pathname,
   );
+  const content = (
+    <>
+      <ConnectionNotice />
+      <Outlet />
+    </>
+  );
   return (
     <UnsavedNavigationProvider>
       <SidebarProvider
@@ -372,20 +378,25 @@ export function WorkspaceLayout() {
             <SidebarTrigger aria-label="打开侧边栏" />
           </header>
           <div id="main-content" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <ScrollArea className="min-h-0 flex-1" contentClassName="h-full">
-              <div
-                className={cn(
-                  'mx-auto flex min-h-full w-full flex-col',
-                  isProjectWorkspace
-                    ? 'h-full max-w-none gap-0 p-0'
-                    : 'max-w-[1440px] gap-4 p-4 md:p-6',
-                )}
+            {isProjectWorkspace ? (
+              content
+            ) : (
+              <ScrollArea
+                className="min-h-0 flex-1"
+                contentClassName="h-full"
+                scrollbarVisibility="scroll"
               >
-                <ConnectionNotice />
-                <Outlet />
-                <TaskDetailDialogHost />
-              </div>
-            </ScrollArea>
+                <div
+                  className={cn(
+                    'mx-auto flex min-h-full w-full flex-col',
+                    'max-w-[1440px] gap-4 p-4 md:p-6',
+                  )}
+                >
+                  {content}
+                </div>
+              </ScrollArea>
+            )}
+            <TaskDetailDialogHost />
           </div>
         </SidebarInset>
       </SidebarProvider>

@@ -97,6 +97,7 @@ import {
   cancelAnalysisRequest,
 } from './requirement-assistant-api';
 import { AssistantDraftEditor } from './requirement-assistant-drafts';
+import { createAssistantTextPlayback, AssistantStreamingMarkdown } from './assistant-text-playback';
 import type { ResourceScope, AnalysisInput, AnalysisMessage } from './resource-schemas';
 
 const suggestions = [
@@ -183,6 +184,11 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
   }
   const conversation = messages.data?.pages[0]?.conversation;
   const [question, setQuestion] = useState('');
+  const [submission, setSubmission] = useState<{
+    question: string;
+    requestId: string | null;
+  } | null>(null);
+  const submittedQuestion = useRef('');
   type Selection = {
     mode: 'all' | 'selected';
     selected: string[];
@@ -212,6 +218,8 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
   const setIncludePrototypes = (includePrototypes: boolean) =>
     setSelection({ ...currentSelection, includePrototypes });
   const [preview, setPreview] = useState('');
+  const [playback] = useState(createAssistantTextPlayback);
+  const [animatedRequestId, setAnimatedRequestId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [dirtyDraft, setDirtyDraft] = useState(false);
   const onDirty = useCallback((dirty: boolean) => setDirtyDraft(dirty), []);
@@ -248,11 +256,13 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
           new AbortController().signal,
         );
         setLocalRequest(result.status === 'processing' ? result.requestId : null);
+        setSubmission((old) => (old ? { ...old, requestId: result.requestId } : old));
         setUncertain(false);
         if (result.status === 'success' || result.status === 'processing') setQuestion('');
         if (result.status === 'failed' || result.status === 'invalid')
           setError(requestFailureText(result.errorCode));
         await refresh();
+        if (result.status !== 'processing') setSubmission(null);
         return;
       }
       if (dirtyDraft) throw new Error('请先保存任务草稿，再讨论或生成。');
@@ -262,6 +272,15 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
           setError('再次生成会替换当前草稿；请点击“确认重新生成”。');
           return;
         }
+        const sentQuestion =
+          question.trim() ||
+          (intent === 'breakdown' ? '请基于当前需求、讨论和已保存草稿生成完整任务草稿。' : '');
+        submittedQuestion.current = sentQuestion;
+        playback.reset();
+        setAnimatedRequestId(null);
+        operation.current = null;
+        setSubmission({ question: sentQuestion, requestId: null });
+        setQuestion('');
         let current = conversation;
         let activeCid = cid;
         if (!activeCid) {
@@ -277,9 +296,7 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
             intent,
             conversationVersion: current.version,
             draftVersion: draftQuery.data?.draftVersion ?? current.draftVersion,
-            question:
-              question.trim() ||
-              (intent === 'breakdown' ? '请基于当前需求、讨论和已保存草稿生成完整任务草稿。' : ''),
+            question: sentQuestion,
             context: {
               mode,
               requirementVersion: requirement.data.version,
@@ -299,6 +316,14 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
       }
       const attempt = operation.current;
       if (!attempt) return;
+      if (intent === 'retry') playback.reset();
+      if (intent === 'retry' && !submission) {
+        playback.reset();
+        setAnimatedRequestId(null);
+        submittedQuestion.current = attempt.body.question;
+        setSubmission({ question: attempt.body.question, requestId: null });
+        setQuestion('');
+      }
       const abort = new AbortController();
       controller.current = abort;
       setPreview('');
@@ -311,21 +336,29 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
         abort.signal,
         (event) => {
           if (event.type === 'started') {
+            setAnimatedRequestId(event.requestId);
             setLocalRequest(event.requestId);
+            setSubmission((old) => (old ? { ...old, requestId: event.requestId } : old));
             setQuestion('');
             void refresh();
           } else if (event.type === 'preview') setPreview(event.text);
-          else setPreview('');
+          else {
+            playback.reset();
+            setPreview('');
+          }
         },
       );
       setLocalRequest(result.status === 'processing' ? result.requestId : null);
-      setPreview('');
       setQuestion('');
       if (result.status === 'failed' || result.status === 'invalid')
         setError(requestFailureText(result.errorCode));
       await refresh();
+      setPreview('');
+      if (result.status !== 'processing') setSubmission(null);
     },
     onError: (failure, intent) => {
+      playback.reset();
+      setAnimatedRequestId(null);
       if (isAbortError(failure)) return;
       setPreview('');
       const unknown =
@@ -333,7 +366,12 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
         failure.status === null ||
         failure.status >= 500 ||
         (intent === 'recover' && failure.status === 404);
-      setUncertain(Boolean(operation.current) && unknown);
+      const recoverable = Boolean(operation.current) && unknown;
+      setUncertain(recoverable);
+      if (!recoverable) {
+        setQuestion((current) => current || submittedQuestion.current);
+        setSubmission(null);
+      }
       setError(failure instanceof Error ? failure.message : '请求失败，请回查原操作。');
       void refresh();
     },
@@ -358,6 +396,8 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
         setCreatedCid('');
         if (requestedCid) setDeletedCid(cid);
       } else if (action === 'stop' && pending) {
+        playback.reset();
+        setAnimatedRequestId(null);
         await cancelAnalysisRequest(scope, cid, pending);
         setLocalRequest(null);
         controller.current?.abort();
@@ -385,6 +425,14 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
   const readFailure =
     messages.isError || documents.isError || draftQuery.isError || conversations.isError;
   const busy = mutation.isPending || manage.isPending || Boolean(pending);
+  const activeRequestId = submission?.requestId ?? localRequest;
+  const replyFinished =
+    Boolean(activeRequestId) &&
+    rows.some(
+      (row) =>
+        row.role === 'assistant' && row.status !== 'pending' && row.aiRequestId === activeRequestId,
+    );
+  const waitingForReply = (mutation.isPending || Boolean(pending)) && !replyFinished;
   const forbidden = [
     requirement.error,
     project.error,
@@ -474,7 +522,7 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
     !featureAvailability(availability.data, 'requirement_analysis').available
   );
   const sources = (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3 text-foreground">
       <p className="text-xs text-muted-foreground">
         需求描述与验收标准始终采用。资料与会话补充将发送至组织配置的模型。
       </p>
@@ -529,75 +577,72 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
     </section>
   );
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-4xl flex-col gap-4">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <Button
             variant="ghost"
-            size="sm"
+            size="icon-sm"
+            aria-label="返回需求"
             nativeButton={false}
             role="link"
             render={<Link to={returnTo} />}
           >
-            <ArrowLeft data-icon="inline-start" />
-            返回需求
+            <ArrowLeft />
           </Button>
-          <div className="min-w-0">
-            <h1 className="truncate text-lg font-semibold">AI 助手</h1>
-            <p className="truncate text-sm text-muted-foreground">
-              {requirement.data.code} · {requirement.data.title}
-            </p>
+          <div className="flex items-baseline gap-1">
+            <h1 className="text-lg font-semibold">AI 助手</h1>
+            <span className="text-sm text-muted-foreground">：{requirement.data.code}</span>
           </div>
         </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Select
-          value={cid || null}
-          disabled={manage.isPending}
-          onValueChange={(id) => {
-            if (id)
-              setParams((old) => {
-                const next = new URLSearchParams(old);
-                next.set('conversationId', id);
-                return next;
-              });
-          }}
-        >
-          <SelectTrigger aria-label="历史会话">
-            <SelectValue placeholder="新会话" />
-          </SelectTrigger>
-          <SelectContent>
-            {list.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.title} · {new Date(c.updatedAt).toLocaleString()}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {conversations.hasNextPage && (
-          <Button size="sm" variant="ghost" onClick={() => void conversations.fetchNextPage()}>
-            更多历史
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          <Select
+            value={cid || null}
+            disabled={manage.isPending}
+            onValueChange={(id) => {
+              if (id)
+                setParams((old) => {
+                  const next = new URLSearchParams(old);
+                  next.set('conversationId', id);
+                  return next;
+                });
+            }}
+          >
+            <SelectTrigger aria-label="历史会话" className="max-w-60">
+              <SelectValue placeholder="新会话" />
+            </SelectTrigger>
+            <SelectContent>
+              {list.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.title} · {new Date(c.updatedAt).toLocaleString()}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {conversations.hasNextPage && (
+            <Button size="sm" variant="ghost" onClick={() => void conversations.fetchNextPage()}>
+              更多历史
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={archived || manage.isPending}
+            onClick={() => manage.mutate('new')}
+          >
+            <Plus data-icon="inline-start" />
+            新会话
           </Button>
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={archived || manage.isPending}
-          onClick={() => manage.mutate('new')}
-        >
-          <Plus data-icon="inline-start" />
-          新会话
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="删除当前会话"
-          disabled={!conversation || archived || busy}
-          onClick={() => setDeleteOpen(true)}
-        >
-          <Trash2 />
-        </Button>
-        <Badge variant="secondary">仅本人可见 · 自动保存已发送对话</Badge>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="删除当前会话"
+            disabled={!conversation || archived || busy}
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2 />
+          </Button>
+        </div>
       </div>
       {readFailure && (
         <Alert variant="destructive">
@@ -636,12 +681,12 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-muted/20 p-4">
+      <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
           <MessageScrollerProvider defaultScrollPosition="end">
             <MessageScroller className="min-h-32 flex-1">
               <MessageScrollerViewport preserveScrollOnPrepend>
-                <MessageScrollerContent className="px-1 py-4">
+                <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-8 px-1 py-6 md:py-8">
                   {messages.hasNextPage && (
                     <Button size="sm" variant="ghost" onClick={() => void messages.fetchNextPage()}>
                       加载更早消息
@@ -707,6 +752,13 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
                         </MessageScrollerItem>
                       );
                     const row = entry.row;
+                    if (
+                      row.role === 'assistant' &&
+                      row.status === 'pending' &&
+                      waitingForReply &&
+                      row.aiRequestId === pending
+                    )
+                      return null;
                     return (
                       <MessageScrollerItem
                         key={`message-${row.id}`}
@@ -715,20 +767,32 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
                       >
                         <Message align={row.role === 'user' ? 'end' : 'start'}>
                           <MessageContent>
-                            <MessageHeader>
+                            <MessageHeader className="sr-only">
                               {row.role === 'user' ? '你' : 'AI 助手'}
                               {row.intent === 'breakdown' && ' · 任务评估'}
                             </MessageHeader>
                             <Bubble
-                              variant={row.role === 'user' ? 'muted' : 'outline'}
+                              variant={row.role === 'user' ? 'tinted' : 'ghost'}
                               className={cn(row.role === 'assistant' && 'w-full max-w-full')}
                             >
                               <BubbleContent
                                 className={cn(
-                                  row.role === 'assistant' && 'flex w-full flex-col gap-4',
+                                  row.role === 'assistant'
+                                    ? 'flex w-full flex-col gap-4'
+                                    : 'rounded-3xl px-4 py-2.5',
                                 )}
                               >
-                                {row.contentMd && <MarkdownPreview source={row.contentMd} />}
+                                {row.contentMd &&
+                                  (animatedRequestId &&
+                                  row.role === 'assistant' &&
+                                  row.aiRequestId === animatedRequestId ? (
+                                    <AssistantStreamingMarkdown
+                                      playback={playback}
+                                      source={row.contentMd}
+                                    />
+                                  ) : (
+                                    <MarkdownPreview source={row.contentMd} />
+                                  ))}
                                 {statuses[row.status] && (
                                   <p role="status" className="text-xs text-muted-foreground">
                                     {statuses[row.status]}
@@ -900,14 +964,54 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
                       </MessageScrollerItem>
                     );
                   })}
-                  {preview && (
-                    <MessageScrollerItem messageId="stream-preview" aria-label="流式回答预览">
+                  {submission &&
+                    !(
+                      submission.requestId &&
+                      rows.some(
+                        (row) => row.role === 'user' && row.aiRequestId === submission.requestId,
+                      )
+                    ) && (
+                      <MessageScrollerItem messageId="submitted-question" scrollAnchor>
+                        <Message align="end">
+                          <MessageContent>
+                            <MessageHeader className="sr-only">你</MessageHeader>
+                            <Bubble variant="tinted">
+                              <BubbleContent className="rounded-3xl px-4 py-2.5">
+                                <MarkdownPreview source={submission.question} />
+                              </BubbleContent>
+                            </Bubble>
+                          </MessageContent>
+                        </Message>
+                      </MessageScrollerItem>
+                    )}
+                  {(waitingForReply ||
+                    (preview && !replyFinished) ||
+                    (submission && uncertain)) && (
+                    <MessageScrollerItem
+                      messageId="stream-preview"
+                      aria-label={preview ? '流式回答预览' : '助手正在回复'}
+                    >
                       <Message>
                         <MessageContent>
-                          <MessageHeader>正在生成 · 临时预览</MessageHeader>
-                          <Bubble variant="outline" className="w-full max-w-full">
-                            <BubbleContent className="w-full">
-                              <MarkdownPreview source={preview} />
+                          <MessageHeader className="sr-only">AI 助手</MessageHeader>
+                          <Bubble variant="ghost" className="w-full max-w-full">
+                            <BubbleContent className="flex w-full flex-col gap-3">
+                              <p
+                                role="status"
+                                aria-label="助手回复状态"
+                                className="text-sm text-muted-foreground"
+                              >
+                                {uncertain
+                                  ? '发送结果待确认'
+                                  : preview
+                                    ? '正在回答…'
+                                    : pending
+                                      ? '正在思考…'
+                                      : '正在发送…'}
+                              </p>
+                              {preview && (
+                                <AssistantStreamingMarkdown playback={playback} source={preview} />
+                              )}
                             </BubbleContent>
                           </Bubble>
                         </MessageContent>
@@ -919,7 +1023,7 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
               <MessageScrollerButton aria-label="滚动到最新消息" />
             </MessageScroller>
           </MessageScrollerProvider>
-          <div className="flex flex-col gap-2">
+          <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-2 px-1">
             {archived ? (
               <p className="text-sm text-muted-foreground">项目已归档，仅可阅读历史。</p>
             ) : (
@@ -947,65 +1051,47 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
                 if (canSend) mutation.mutate('discussion');
               }}
             >
-              <InputGroup className="bg-transparent! shadow-xs">
-                <InputGroupAddon align="block-start">
-                  <Trace>
-                    <TraceCollapsible>
-                      <TraceCollapsibleTrigger aria-label="参考资料">
-                        <TraceLine>
-                          <TraceIcon>
-                            <FileText />
-                          </TraceIcon>
-                          <TraceTitle>参考资料</TraceTitle>
-                          <TraceDescription>
-                            {mode === 'all' ? '全部 PRD' : `${selected.length} 份 PRD`}
-                            {includeTasks ? ' · 已有任务' : ''}
-                            {includePrototypes ? ' · 交互稿' : ''}
-                          </TraceDescription>
-                        </TraceLine>
-                      </TraceCollapsibleTrigger>
-                      <TraceCollapsibleContent className="max-h-44 overflow-y-auto">
-                        {sources}
-                      </TraceCollapsibleContent>
-                    </TraceCollapsible>
-                  </Trace>
-                </InputGroupAddon>
-                <InputGroupTextarea
-                  aria-label="需求讨论问题"
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  maxLength={8000}
-                  className="p-3"
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === 'Enter' &&
-                      !event.shiftKey &&
-                      !event.nativeEvent.isComposing
-                    ) {
-                      event.preventDefault();
-                      promptForm.current?.requestSubmit();
-                    }
-                  }}
-                  placeholder="讨论需求细节、补充边界，或询问任务方案…"
-                  disabled={archived || busy || uncertain || !documents.data || !sessionReady}
-                />
-                <InputGroupAddon align="block-end">
-                  <InputGroupText>{question.length}/8000</InputGroupText>
-                  <div className="ml-auto flex gap-2">
-                    {pending && (
-                      <InputGroupButton
-                        aria-label="停止生成"
-                        size="icon-sm"
-                        variant="outline"
-                        className="rounded-full"
-                        onClick={() => manage.mutate('stop')}
-                        disabled={manage.isPending}
-                      >
-                        <Square />
-                      </InputGroupButton>
-                    )}
+              <TraceCollapsible>
+                <InputGroup className="rounded-3xl bg-background! shadow-sm has-disabled:opacity-100">
+                  <InputGroupAddon align="block-start" className="p-0">
+                    <TraceCollapsibleContent className="mx-3 max-h-44 overflow-y-auto border-l-0 px-1">
+                      {sources}
+                    </TraceCollapsibleContent>
+                  </InputGroupAddon>
+                  <InputGroupTextarea
+                    aria-label="需求讨论问题"
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    maxLength={8000}
+                    className="max-h-40 min-h-16 px-4 py-3 md:text-base"
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === 'Enter' &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        promptForm.current?.requestSubmit();
+                      }
+                    }}
+                    placeholder="讨论需求细节、补充边界，或询问任务方案…"
+                    disabled={archived || busy || uncertain || !documents.data || !sessionReady}
+                  />
+                  <InputGroupAddon align="block-end" className="flex-wrap gap-2 px-3 pb-3">
+                    <TraceCollapsibleTrigger
+                      aria-label="参考资料"
+                      className="rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1.5 text-primary"
+                    >
+                      <FileText className="size-3.5" aria-hidden="true" />
+                      <span className="text-xs">
+                        参考资料 · {mode === 'all' ? '全部 PRD' : `${selected.length} 份 PRD`}
+                        {includeTasks ? ' · 已有任务' : ''}
+                        {includePrototypes ? ' · 交互稿' : ''}
+                      </span>
+                    </TraceCollapsibleTrigger>
                     <InputGroupButton
-                      variant="secondary"
+                      variant="ghost"
+                      className="h-8 rounded-full border border-primary/20 bg-primary/5 px-2.5 text-primary hover:bg-primary/10"
                       disabled={
                         archived ||
                         requirement.data.status === 'cancelled' ||
@@ -1024,22 +1110,37 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
                       <Sparkles data-icon="inline-start" />
                       生成任务草稿
                     </InputGroupButton>
-                    <InputGroupButton
-                      type="submit"
-                      size="icon-sm"
-                      variant="default"
-                      className="rounded-full"
-                      aria-label="发送"
-                      disabled={!canSend}
-                    >
-                      <ArrowUp />
-                    </InputGroupButton>
-                  </div>
-                </InputGroupAddon>
-              </InputGroup>
+                    <div className="ml-auto flex items-center gap-2">
+                      <InputGroupText className="text-xs">{question.length}/8000</InputGroupText>
+                      {pending && (
+                        <InputGroupButton
+                          aria-label="停止生成"
+                          size="icon-sm"
+                          variant="outline"
+                          className="rounded-full"
+                          onClick={() => manage.mutate('stop')}
+                          disabled={manage.isPending}
+                        >
+                          <Square />
+                        </InputGroupButton>
+                      )}
+                      <InputGroupButton
+                        type="submit"
+                        size="icon-sm"
+                        variant="default"
+                        className="rounded-full"
+                        aria-label="发送"
+                        disabled={!canSend}
+                      >
+                        <ArrowUp />
+                      </InputGroupButton>
+                    </div>
+                  </InputGroupAddon>
+                </InputGroup>
+              </TraceCollapsible>
             </form>
-            <p className="text-xs text-muted-foreground">
-              对话自动保存；任务草稿的人工编辑需保存或确认创建。普通发送不会创建任务。
+            <p className="text-center text-xs text-muted-foreground">
+              仅本人可见 · 对话自动保存；草稿编辑需保存或确认创建，普通发送不会创建任务。
             </p>
           </div>
         </div>

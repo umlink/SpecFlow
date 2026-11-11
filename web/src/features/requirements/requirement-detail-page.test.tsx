@@ -1,7 +1,7 @@
 import type { RichDocument } from '@/lib/rich-text';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { requirementKeys } from './queries';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -120,7 +120,7 @@ beforeEach(() => {
   vi.mocked(api.updateRequirement).mockReset();
   vi.mocked(workItems.createComment).mockReset();
 });
-function harness() {
+function harness(search = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const router = createMemoryRouter(
     [
@@ -131,7 +131,7 @@ function harness() {
     ],
     {
       initialEntries: [
-        `/organizations/${tenantA}/projects/${projectA}/requirements/${requirementA}`,
+        `/organizations/${tenantA}/projects/${projectA}/requirements/${requirementA}${search}`,
       ],
     },
   );
@@ -143,6 +143,51 @@ function harness() {
   return { ...view, client, router };
 }
 describe('requirement detail page', () => {
+  it('groups the test cases and assistant beside the tabs and moves history into the final tab', async () => {
+    const { router } = harness();
+    await screen.findByText('统一登录体验');
+    const nav = screen.getByRole('navigation', { name: '需求内容' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['概览', 'PRD 文档', '交互稿', '关联任务', '附件', '状态时间线']);
+    expect(screen.getByText('需求概述')).toBeVisible();
+    expect(screen.queryByText('Markdown 格式；脚本与原始 HTML 会被转义。')).not.toBeInTheDocument();
+    expect(screen.queryByText('暂无状态变化记录。')).not.toBeVisible();
+    const row = nav.parentElement;
+    expect(row).toContainElement(screen.getByRole('button', { name: '测试用例' }));
+    expect(row).toContainElement(screen.getByRole('link', { name: 'AI 助手' }));
+    expect(screen.queryByRole('button', { name: '当前需求测试用例' })).not.toBeInTheDocument();
+    fireEvent.click(within(nav).getByRole('button', { name: '状态时间线' }));
+    await screen.findByText('暂无状态变化记录。');
+    expect(router.state.location.search).toBe('?tab=timeline');
+    expect(screen.getByText('暂无状态变化记录。')).toBeVisible();
+    expect(screen.getByText('需求概述')).not.toBeVisible();
+    expect(screen.getByRole('link', { name: 'AI 助手' }).getAttribute('href')).toContain(
+      encodeURIComponent('?tab=timeline'),
+    );
+    fireEvent.click(within(nav).getByRole('button', { name: '概览' }));
+    expect(screen.getByText('需求概述')).toBeVisible();
+    expect(screen.getByText('暂无状态变化记录。')).not.toBeVisible();
+  });
+  it('restores the timeline tab from the URL and preserves its failure retry', async () => {
+    vi.mocked(api.listRequirementHistory).mockRejectedValue(new Error('unavailable'));
+    harness('?tab=timeline');
+    const retry = await screen.findByRole('button', { name: '重新加载需求时间线' });
+    expect(screen.getByRole('button', { name: '状态时间线' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByText('需求概述')).not.toBeVisible();
+    vi.mocked(api.listRequirementHistory).mockResolvedValue({
+      items: [],
+      total: 0,
+      pageInfo: { nextCursor: null, hasMore: false },
+    });
+    fireEvent.click(retry);
+    expect(await screen.findByText('暂无状态变化记录。')).toBeVisible();
+  });
   it('does not render the label picker on the requirement detail page', async () => {
     harness();
     await screen.findByText('统一登录体验');

@@ -9,15 +9,17 @@ type ScrollAreaProps = ComponentProps<'div'> & {
     [attribute: `data-${string}`]: string | number | boolean | undefined;
   };
   orientation?: 'vertical' | 'horizontal' | 'both';
+  scrollbarVisibility?: 'hover' | 'scroll';
 };
 
-/** Overlay scrollbars appear on hover, focus or scrolling without changing content width. */
+/** Overlay scrollbars never reserve width; page content can opt into scroll-only visibility. */
 export function ScrollArea({
   className,
   viewportClassName,
   contentClassName,
   viewportProps,
   orientation = 'vertical',
+  scrollbarVisibility = 'hover',
   children,
   ...props
 }: ScrollAreaProps) {
@@ -47,23 +49,31 @@ export function ScrollArea({
         </ScrollAreaPrimitive.Content>
       </ScrollAreaPrimitive.Viewport>
       {(orientation === 'vertical' || orientation === 'both') && (
-        <ScrollBar orientation="vertical" />
+        <ScrollBar orientation="vertical" visibility={scrollbarVisibility} />
       )}
       {(orientation === 'horizontal' || orientation === 'both') && (
-        <ScrollBar orientation="horizontal" />
+        <ScrollBar orientation="horizontal" visibility={scrollbarVisibility} />
       )}
       {orientation === 'both' && <ScrollAreaPrimitive.Corner />}
     </ScrollAreaPrimitive.Root>
   );
 }
 
-function ScrollBar({ orientation }: { orientation: 'vertical' | 'horizontal' }) {
+function ScrollBar({
+  orientation,
+  visibility,
+}: {
+  orientation: 'vertical' | 'horizontal';
+  visibility: 'hover' | 'scroll';
+}) {
   return (
     <ScrollAreaPrimitive.Scrollbar
       data-slot="scroll-area-scrollbar"
       orientation={orientation}
       className={cn(
-        'pointer-events-none z-10 flex touch-none select-none p-0.5 opacity-0 transition-opacity duration-150 data-hovering:pointer-events-auto data-hovering:opacity-100 peer-focus-within/scroll-area-viewport:pointer-events-auto peer-focus-within/scroll-area-viewport:opacity-100 data-scrolling:pointer-events-auto data-scrolling:opacity-100 motion-reduce:transition-none',
+        'pointer-events-none z-10 flex touch-none select-none p-0.5 opacity-0 transition-opacity duration-150 data-scrolling:pointer-events-auto data-scrolling:opacity-100 data-scrolling:duration-0 motion-reduce:transition-none',
+        visibility === 'hover' &&
+          'data-hovering:pointer-events-auto data-hovering:opacity-100 peer-focus-within/scroll-area-viewport:pointer-events-auto peer-focus-within/scroll-area-viewport:opacity-100',
         orientation === 'vertical' ? 'w-2.5 justify-center' : 'h-2.5 items-center',
       )}
     >

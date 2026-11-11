@@ -274,6 +274,95 @@ async function ready() {
   await waitFor(() => expect(assistantApi.getAssistantDrafts).toHaveBeenCalled());
 }
 describe('unified persistent requirement assistant', () => {
+  it('shows the sent question and a waiting reply before the server acknowledges the stream', async () => {
+    vi.mocked(assistantApi.streamAnalysisMessage).mockImplementation(() => new Promise(() => {}));
+    harness();
+    await ready();
+    fireEvent.change(screen.getByRole('textbox', { name: '需求讨论问题' }), {
+      target: { value: '即时发送回显问题' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    await waitFor(() => expect(assistantApi.streamAnalysisMessage).toHaveBeenCalled());
+    expect(screen.getByText('即时发送回显问题', { selector: 'p' })).toBeVisible();
+    expect(screen.getByRole('textbox', { name: '需求讨论问题' })).toHaveValue('');
+    expect(screen.getByRole('status', { name: '助手回复状态' })).toHaveTextContent('正在发送');
+  });
+  it('renders growing previews before completion and reconciles local/server messages once', async () => {
+    let emit: Parameters<typeof assistantApi.streamAnalysisMessage>[5] | undefined;
+    let finish: (() => void) | undefined;
+    const message = (
+      role: 'user' | 'assistant',
+      status: 'pending' | 'completed',
+      contentMd: string,
+    ): AnalysisMessage => ({
+      id: role === 'user' ? fileId : requestId,
+      sequence: role === 'user' ? 1 : 2,
+      role,
+      intent: 'discussion',
+      status,
+      contentMd,
+      payload: null,
+      aiRequestId: requestId,
+      contextHash: 'hash',
+      sourceManifest: null,
+      createdAt: '2026-11-11T00:00:00Z',
+    });
+    vi.mocked(assistantApi.streamAnalysisMessage).mockImplementation(
+      (_scope, _cid, _body, _key, _signal, progress) => {
+        emit = progress;
+        return new Promise((resolve) => {
+          finish = () => {
+            rows = [
+              message('user', 'completed', '分片回显测试'),
+              message('assistant', 'completed', '第一段，第二段。'),
+            ];
+            resolve(request());
+          };
+        });
+      },
+    );
+    const { client } = harness();
+    await ready();
+    fireEvent.change(screen.getByRole('textbox', { name: '需求讨论问题' }), {
+      target: { value: '分片回显测试' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    await waitFor(() => expect(emit).toBeDefined());
+    await act(async () => {
+      emit?.({ type: 'started', requestId });
+      rows = [message('user', 'completed', '分片回显测试'), message('assistant', 'pending', '')];
+      await client.invalidateQueries();
+    });
+    expect(screen.getAllByText('分片回显测试', { selector: 'p' })).toHaveLength(1);
+    expect(screen.getByRole('status', { name: '助手回复状态' })).toHaveTextContent('正在思考');
+    act(() => emit?.({ type: 'preview', text: '第一段' }));
+    expect(await screen.findByText('第一段', { selector: 'p' })).toBeVisible();
+    act(() => emit?.({ type: 'preview', text: '第一段，第二段。' }));
+    expect(await screen.findByText('第一段，第二段。', { selector: 'p' })).toBeVisible();
+    await act(async () => {
+      finish?.();
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: '助手回复状态' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getAllByText('分片回显测试', { selector: 'p' })).toHaveLength(1);
+    expect(screen.getAllByText('第一段，第二段。', { selector: 'p' })).toHaveLength(1);
+  });
+  it('restores the question when the server definitively rejects the send', async () => {
+    vi.mocked(assistantApi.streamAnalysisMessage).mockRejectedValue(
+      new ApiError(409, 1007, '版本冲突，请核对'),
+    );
+    harness();
+    await ready();
+    fireEvent.change(screen.getByRole('textbox', { name: '需求讨论问题' }), {
+      target: { value: '保留被拒绝的问题' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    await screen.findByText('版本冲突，请核对');
+    expect(screen.getByRole('textbox', { name: '需求讨论问题' })).toHaveValue('保留被拒绝的问题');
+    expect(screen.queryByText('保留被拒绝的问题', { selector: 'p' })).not.toBeInTheDocument();
+  });
   it('restores personal history without generating automatically', async () => {
     rows = [
       {

@@ -525,6 +525,33 @@ export class RequirementAnalysisService {
           throw new BusinessError(409, 'SOURCE_CHANGED');
       }
     };
+    const validatePreview = facts.extra
+      ? validate
+      : async (tx: Sql) => {
+          // AccessService has already checked this project. Read only the two source
+          // versions and conversation ownership, without repeating auth or locking the requirement.
+          const [current] = z
+            .array(
+              z.object({
+                version: z.union([z.number(), z.bigint()]).transform(Number),
+                prdVersion: z.union([z.number(), z.bigint()]).transform(Number),
+              }),
+            )
+            .parse(
+              await tx.$queryRaw`
+          SELECT r.version, r.prd_version AS prdVersion
+          FROM requirements r
+          JOIN requirement_ai_conversations c ON c.requirement_id=r.id AND c.tenant_id=r.tenant_id
+            AND c.project_id=r.project_id AND c.id=${cid} AND c.owner_id=${actor.userId} AND c.deleted_at IS NULL
+          WHERE r.id=${scope.requirementId} AND r.tenant_id=${scope.tenantId} AND r.project_id=${scope.projectId}`,
+            );
+          if (!current) throw new BusinessError(404, 'NOT_FOUND');
+          if (
+            current.version !== body.context.requirementVersion ||
+            current.prdVersion !== body.context.prdVersion
+          )
+            throw new BusinessError(409, 'SOURCE_CHANGED');
+        };
     try {
       const generated = await this.ai.generate(actor, scope.tenantId, {
         feature: body.intent === 'breakdown' ? 'breakdown' : 'requirement_analysis',
@@ -571,6 +598,7 @@ export class RequirementAnalysisService {
             ? 'Return JSON with answerMd FIRST, questions (up to 20), drafts (COMPLETE set of 0 to 8, each with title, descriptionMd, priority, estimateHours and sourceIds), assessment (requirement,coverage covered|partial|uncovered|uncertain,taskIds,sourceIds,explanation), citations (sourceId,optional headingId). Generate the complete incremental draft set based on discussion and saved current_drafts; 0 is valid if clarification is needed or covered. Only supplied source/task IDs; no assignee, tools or automatic writes. Draft titles must not duplicate active tasks. Separate acceptanceCriteriaMd is required context, not proof of acceptance.'
             : 'Return JSON with answerMd FIRST and citations [{sourceId,headingId?}]. Explain the requirement and saved task drafts, answer follow-up questions, distinguish source facts, user conversation supplements, suggestions and unresolved questions. Do not return task drafts, execute tools, write documents or invent sources.',
         validateSource: validate,
+        validatePreview,
         prepare: async (tx, rid) => {
           const conversation = await this.reconcile(
             tx,

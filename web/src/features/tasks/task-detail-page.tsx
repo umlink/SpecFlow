@@ -1027,32 +1027,37 @@ function TaskDetailTabs({
     value === undefined ? null : <span className="text-xs text-muted-foreground">({value})</span>;
   return (
     <Tabs defaultValue="comments" className="gap-4">
-      <TabsList variant="line" className="h-auto w-fit max-w-full flex-wrap">
-        <TabsTrigger value="comments">
-          <MessageSquare data-icon="inline-start" />
-          评论 {count(comments.data?.pages[0]?.total)}
-        </TabsTrigger>
-        <TabsTrigger value="technical-plan">
-          <FileCode2 data-icon="inline-start" />
-          技术方案
-        </TabsTrigger>
-        <TabsTrigger value="subtasks">
-          <ListTree data-icon="inline-start" />
-          子任务 {count(task.parentTaskId ? undefined : subtasks.data?.total)}
-        </TabsTrigger>
-        <TabsTrigger value="time">
-          <Clock data-icon="inline-start" />
-          工时明细 {count(timeEntries.data?.pages[0]?.total)}
-        </TabsTrigger>
-        <TabsTrigger value="attachments">
-          <Paperclip data-icon="inline-start" />
-          附件 {count(attachments.data?.items.length)}
-        </TabsTrigger>
-        <TabsTrigger value="history">
-          <History data-icon="inline-start" />
-          变更记录 {count(history.data?.pages[0]?.total)}
-        </TabsTrigger>
-      </TabsList>
+      <div className="border-b border-border">
+        <TabsList
+          variant="line"
+          className="h-auto! w-fit max-w-full flex-wrap p-0 [&_[data-slot=tabs-trigger]]:h-9 [&_[data-slot=tabs-trigger]]:rounded-none [&_[data-slot=tabs-trigger]]:after:-bottom-px!"
+        >
+          <TabsTrigger value="comments">
+            <MessageSquare data-icon="inline-start" />
+            评论 {count(comments.data?.pages[0]?.total)}
+          </TabsTrigger>
+          <TabsTrigger value="technical-plan">
+            <FileCode2 data-icon="inline-start" />
+            技术方案
+          </TabsTrigger>
+          <TabsTrigger value="subtasks">
+            <ListTree data-icon="inline-start" />
+            子任务 {count(task.parentTaskId ? undefined : subtasks.data?.total)}
+          </TabsTrigger>
+          <TabsTrigger value="time">
+            <Clock data-icon="inline-start" />
+            工时明细 {count(timeEntries.data?.pages[0]?.total)}
+          </TabsTrigger>
+          <TabsTrigger value="attachments">
+            <Paperclip data-icon="inline-start" />
+            附件 {count(attachments.data?.items.length)}
+          </TabsTrigger>
+          <TabsTrigger value="history">
+            <History data-icon="inline-start" />
+            变更记录 {count(history.data?.pages[0]?.total)}
+          </TabsTrigger>
+        </TabsList>
+      </div>
       <TabsContent value="technical-plan" keepMounted className="min-h-[360px]">
         <TaskTechnicalPlanPanel
           tenantId={tenantId}

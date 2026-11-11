@@ -22,7 +22,6 @@ import {
   reportResponseSchema,
   reportListResponse,
 } from '../src/modules/reports/dto/reports.dto.js';
-import { AiBreakdownModule } from '../src/modules/ai/ai-breakdown.module.js';
 import {
   breakdownResponse,
   confirmBreakdownResponse,
@@ -313,7 +312,7 @@ beforeAll(async () => {
     AI_ENCRYPTION_KEY_VERSION: 1,
   });
   const module = await Test.createTestingModule({
-    imports: [AppModule, AiModule, AiBreakdownModule, AiWeeklyReportsModule, AiRiskAdviceModule],
+    imports: [AppModule, AiModule, AiWeeklyReportsModule, AiRiskAdviceModule],
   })
     .overrideProvider(ConfigService)
     .useValue(config)

@@ -1,33 +1,41 @@
 import { z } from 'zod';
+import { assistantPayload } from './requirement-assistant-drafts.dto.js';
 import { aiRequestStatus } from '../ai-request-status.js';
 
 const version = z.number().int().nonnegative().max(4294967295);
 export const analysisCreate = z.strictObject({
-  title: z.string().trim().min(1).max(200).default('需求分析'),
+  title: z.string().trim().min(1).max(200).default('AI 助手'),
 });
 export const analysisQuery = z.strictObject({
   cursor: z.uuidv7().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 export const analysisDelete = z.strictObject({ version: z.coerce.number().int().nonnegative() });
-export const analysisInput = z.strictObject({
-  conversationVersion: version,
-  question: z.string().trim().min(1).max(8000),
-  context: z
-    .strictObject({
-      mode: z.enum(['all', 'selected']),
-      requirementVersion: version,
-      prdVersion: version,
-      documents: z
-        .array(z.strictObject({ resourceId: z.uuidv7(), contentRevision: version }))
-        .min(1)
-        .max(50)
-        .optional(),
-    })
-    .refine((c) =>
-      c.mode === 'selected' ? Boolean(c.documents?.length) : c.documents === undefined,
-    ),
-});
+export const analysisInput = z
+  .strictObject({
+    intent: z.enum(['discussion', 'breakdown']).default('discussion'),
+    draftVersion: version.optional(),
+    conversationVersion: version,
+    question: z.string().trim().min(1).max(8000),
+    context: z
+      .strictObject({
+        mode: z.enum(['all', 'selected']),
+        includeLinkedTasks: z.boolean().optional(),
+        includePrototypes: z.boolean().optional(),
+        requirementVersion: version,
+        prdVersion: version,
+        documents: z
+          .array(z.strictObject({ resourceId: z.uuidv7(), contentRevision: version }))
+          .max(50)
+          .optional(),
+      })
+      .refine((c) =>
+        c.mode === 'selected' ? c.documents !== undefined : c.documents === undefined,
+      ),
+  })
+  .refine((b) => b.intent !== 'breakdown' || b.draftVersion !== undefined, {
+    message: 'Breakdown requires draftVersion',
+  });
 export const analysisCitation = z.object({
   sourceId: z.string(),
   headingId: z.string().optional(),
@@ -38,6 +46,8 @@ export const analysisOutput = z.object({
 });
 export const analysisSource = z.object({
   sourceId: z.string(),
+  category: z.enum(['brief', 'prd', 'prototype', 'task']).optional(),
+  taskId: z.string().optional(),
   resourceId: z.uuidv7().nullable(),
   name: z.string(),
   contentRevision: version,
@@ -46,6 +56,7 @@ export const analysisSource = z.object({
   headings: z.array(z.object({ id: z.string(), title: z.string(), level: z.number() })),
 });
 export const analysisManifest = z.object({
+  historyBasisHash: z.string().optional(),
   requirementVersion: version,
   prdVersion: version,
   mode: z.enum(['all', 'selected']),
@@ -57,6 +68,7 @@ export const analysisConversation = z.object({
   title: z.string(),
   version,
   nextSequence: version,
+  draftVersion: version.default(0),
   inFlightRequestId: z.uuidv7().nullable(),
   updatedAt: z.iso.datetime(),
 });
@@ -68,6 +80,8 @@ export const analysisMessage = z.object({
   id: z.uuidv7(),
   sequence: version,
   role: z.enum(['user', 'assistant']),
+  intent: z.enum(['discussion', 'breakdown']).default('discussion'),
+  payload: assistantPayload.nullable().default(null),
   contentMd: z.string(),
   aiRequestId: z.uuidv7().nullable(),
   status: z.enum(['pending', 'completed', 'failed', 'cancelled', 'invalid']),
@@ -81,6 +95,9 @@ export const analysisMessageList = z.object({
   nextCursor: z.uuidv7().nullable(),
 });
 export const analysisRequest = z.object({
+  intent: z.enum(['discussion', 'breakdown']),
+  conversationVersion: version,
+  draftVersion: version,
   requestId: z.uuidv7(),
   status: aiRequestStatus,
   messageId: z.uuidv7().nullable(),

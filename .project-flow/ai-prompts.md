@@ -151,3 +151,8 @@ r2：生成输入纳入未澄清标注（带case/step/版本和来源），作�
 ## 对话式需求拆解（2026-11-02）
 
 需求拆解改为独立页面的多轮对话：每次调用携带同一资料范围内的用户消息与AI历史回答，最新用户消息作为 `question`，历史作为 `history`，两者都是只读业务资料。固定输出增加首字段 `answerMd`（Markdown回答）以及可选 questions/drafts/assessment；模型仅在本轮改变任务计划时返回完整的0–8条新草稿集合，仅回答问题时可为空。历史与问题只进入模型输入与 `historyHash` 幂等参数，不写入 `requestParamsJson` 正文；确认仍以最近一次含草稿的请求 `requestId` 和源快照为准，人工选中1–8条后原子创建。模板变量、只读边界与虚拟预览同步更新；系统权限、来源白名单、输出校验和人工确认不受业务模板影响。见[变更](changes/requirement-breakdown-conversation.md)。
+
+
+## 2026-11-11 统一需求助手上下文
+
+保留 requirement_analysis / breakdown 两能力和组织自定义模板。讨论增加显式选择的 project/linked_tasks/静态交互稿资料与 current_drafts；拆解也增加 current_drafts，指向本人本会话最后成功保存的待确认草稿。两类操作复用同一资料基准的已完成对话及原生成快照，current_drafts 的人工保存内容优先于历史候选；资料变化分段、任务集合变化使草稿失效但不抹除聊天。模板遗漏必要变量由服务端补齐，虚拟预览同步；总输入含历史/草稿经过 512KiB 和模型预算检查，不默删必要轮次。讨论固定 answerMd/citations；生成固定首字段 answerMd，完整 0–8 drafts/questions/assessment，合法来源/任务引用及重复任务校验保留；不自主调用工具、写 PRD、创建任务或生成声称已核实仓库的技术方案。详见[实施说明](changes/requirement-ai-entry-unification.md)。

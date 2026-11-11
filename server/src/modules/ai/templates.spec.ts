@@ -5,6 +5,7 @@ const variables = {
   project: 'project-unique',
   linked_tasks: 'task-unique',
   documents: 'documents-unique',
+  current_drafts: 'drafts-unique',
   history: 'history-unique',
   question: 'question-unique',
 };
@@ -12,11 +13,11 @@ describe('required model context', () => {
   it('does not duplicate already-expanded business facts', () => {
     const input = modelInput(
       'breakdown',
-      '{{requirement}} {{project}} {{linked_tasks}} {{documents}} {{history}} {{question}}',
+      '{{requirement}} {{project}} {{linked_tasks}} {{documents}} {{current_drafts}} {{history}} {{question}}',
       variables,
     );
     expect(input).toBe(
-      'source-unique project-unique task-unique documents-unique history-unique question-unique',
+      'source-unique project-unique task-unique documents-unique drafts-unique history-unique question-unique',
     );
   });
   it('injects omitted required context when a custom template references fewer variables', () => {
@@ -25,6 +26,7 @@ describe('required model context', () => {
     expect(input).toContain('project-unique');
     expect(input).toContain('task-unique');
     expect(input).toContain('history-unique');
+    expect(input).toContain('drafts-unique');
     expect(input).toContain('question-unique');
   });
 });

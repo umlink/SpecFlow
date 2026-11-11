@@ -8,7 +8,6 @@ import { AiRiskAdviceModule } from './modules/ai/ai-risk-advice.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { ExportsModule } from './modules/exports/exports.module.js';
 import { CommentsModule } from './modules/comments/comments.module.js';
-import { AiBreakdownModule } from './modules/ai/ai-breakdown.module.js';
 import { WorkItemsModule } from './modules/work-items/work-items.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
 import { TasksModule } from './modules/tasks/tasks.module.js';
@@ -77,7 +76,6 @@ import { HealthModule } from './modules/health/health.module.js';
     WorkItemsModule,
     CommentsModule,
     AiModule,
-    AiBreakdownModule,
     AiWeeklyReportsModule,
     AiRiskAdviceModule,
     TimesheetsModule,

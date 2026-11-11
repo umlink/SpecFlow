@@ -28,6 +28,17 @@ export const breakdownSnapshot = z.object({
   contextHash: z.string().length(64),
   selectedPrds: z.array(selectedPrd).max(50),
 });
+export const contextOptions = {
+  includeLinkedTasks: true,
+  includePrototypes: true,
+  discussion: false,
+};
+type ContextOptions = {
+  includeLinkedTasks: boolean;
+  includePrototypes: boolean;
+  discussion?: boolean;
+  readOnly?: boolean;
+};
 const normalizedTitle = (title: string) => title.normalize('NFKC').trim().toLocaleLowerCase();
 
 @Injectable()
@@ -44,15 +55,20 @@ export class BreakdownContextService {
     scope: ResourceScope,
     sourceVersion: number,
     selected: z.infer<typeof selectedPrd>[],
+    options: ContextOptions = contextOptions,
   ) {
-    await this.access.project(actor, scope.tenantId, scope.projectId, { tx, write: true });
+    await this.access.project(actor, scope.tenantId, scope.projectId, {
+      tx,
+      write: !options.readOnly,
+    });
     const parent = await this.resources.parent(tx, actor, scope);
     if (parent.version !== sourceVersion) throw new BusinessError(409, 'SOURCE_CHANGED');
     const requirement = await tx.requirements.findFirstOrThrow({
       where: { tenantId: scope.tenantId, projectId: scope.projectId, id: scope.requirementId },
       select: { status: true, priority: true },
     });
-    if (requirement.status === 'cancelled') throw new BusinessError(409, 'STATE_CONFLICT');
+    if (!options.discussion && requirement.status === 'cancelled')
+      throw new BusinessError(409, 'STATE_CONFLICT');
     const project = await tx.projects.findFirstOrThrow({
       where: { id: scope.projectId, tenantId: scope.tenantId },
       select: { name: true, description: true, version: true },
@@ -63,7 +79,10 @@ export class BreakdownContextService {
       where: {
         ...scope,
         nodeType: 'file',
-        OR: [{ category: 'prototype' }, { category: 'prd', id: { in: ids } }],
+        OR: [
+          ...(options.includePrototypes ? [{ category: 'prototype' }] : []),
+          { category: 'prd', id: { in: ids } },
+        ],
       },
       orderBy: { id: 'asc' },
     });
@@ -79,11 +98,13 @@ export class BreakdownContextService {
       )
     )
       throw new BusinessError(409, 'SOURCE_CHANGED');
-    const tasks = z.array(linkedTask).parse(
-      await tx.$queryRaw`
+    const tasks = options.includeLinkedTasks
+      ? z.array(linkedTask).parse(
+          await tx.$queryRaw`
       SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,code,title,description_md AS descriptionMd,status,priority,version,CAST(estimate_hours AS CHAR) AS estimateHours
       FROM tasks WHERE tenant_id=${scope.tenantId} AND project_id=${scope.projectId} AND requirement_id=${scope.requirementId} ORDER BY id LIMIT 1001`,
-    );
+        )
+      : [];
     if (tasks.length > 1000) throw new BusinessError(400, 'AI_INPUT_TOO_LARGE');
     const contextHash = requestHash({
       parent: {
@@ -123,10 +144,11 @@ export class BreakdownContextService {
     version: number,
     selected: z.infer<typeof selectedPrd>[],
     messages: z.infer<typeof breakdownMessage>[] = [],
+    options: ContextOptions = contextOptions,
   ) {
     const selectedPrds = [...selected].sort((a, b) => a.resourceId.localeCompare(b.resourceId));
     const seed = await this.db.$transaction((tx) =>
-      this.capture(tx, actor, scope, version, selectedPrds),
+      this.capture(tx, actor, scope, version, selectedPrds, options),
     );
     // The latest message is the current question; earlier turns are reference-only context.
     const question = modelMarkdown(messages.at(-1)?.contentMd ?? '');
@@ -173,12 +195,14 @@ export class BreakdownContextService {
     };
     let bytes = Buffer.byteLength(JSON.stringify(variables), 'utf8');
     if (bytes > 512 * 1024) throw new BusinessError(400, 'AI_INPUT_TOO_LARGE');
+    const prdTexts = new Map<string, Awaited<ReturnType<RequirementResourcesService['text']>>>();
     const signal = AbortSignal.timeout(30000);
     for (const node of seed.nodes) {
       const category = node.category === 'prd' ? 'prd' : 'prototype';
       const text = await this.resources.text(actor, scope, node.id, category, signal);
       if (text.contentRevision !== node.contentRevision)
         throw new BusinessError(409, 'SOURCE_CHANGED');
+      if (category === 'prd') prdTexts.set(node.id, text);
       let content: string;
       try {
         content =
@@ -205,6 +229,7 @@ export class BreakdownContextService {
     });
     return {
       ...seed,
+      prdTexts,
       variables,
       sources,
       snapshot: { contextHash: seed.contextHash, selectedPrds },

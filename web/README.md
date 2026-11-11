@@ -1,6 +1,6 @@
 # AIFlow Web
 
-React 19 / Vite 8 / React Router 7，沿用 shadcn Base UI / neutral 主题。项目、需求、虚拟任务列表、迭代、工时、风险/周报、组织/平台管理及需求资料/AI 分析等业务页面已实现；正式任务看板等剩余项与各阶段验收边界见[当前交付状态](../.project-flow/changes/delivery-status-sync.md)。
+React 19 / Vite 8 / React Router 7，沿用 shadcn Base UI / neutral 主题。项目、需求、虚拟任务列表、迭代、工时、风险/周报、组织/平台管理及需求资料/AI 助手等业务页面已实现；正式任务看板等剩余项与各阶段验收边界见[当前交付状态](../.project-flow/changes/delivery-status-sync.md)。
 
 ## 启动
 
@@ -57,7 +57,7 @@ pnpm api:check
 
 access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认证写串行，广播只含退出/凭据变化。401的可重放读取最多刷新/重放一次；写操作不盲重试。403取消旧范围请求、清受限数据并显示权限错误，不退出全局账号。
 
-当前通用 Markdown 编辑器为 TipTap 3.33.0（`@tiptap/react` + `@tiptap/markdown`），正文以版本化 Tiptap JSON 保存，后端派生 Markdown 供 AI、导出与检索使用；旧 Markdown 正文兼容读取，PRD 与 AI 流式回答继续复用安全 Markdown 渲染组件。需求详情提供 MD 目录、专用 HTML 隔离预览和个人 AI 分析；AI 拆解支持手选 PRD、覆盖评估和增量草稿。工作台按需只读详情仍保留自身的简要说明展示，不等同于完整需求详情。开发规范见 [docs/development.md](docs/development.md)。
+当前通用 Markdown 编辑器为 TipTap 3.33.0（`@tiptap/react` + `@tiptap/markdown`），正文以版本化 Tiptap JSON 保存，后端派生 Markdown 供 AI、导出与检索使用；旧 Markdown 正文兼容读取，PRD 与 AI 流式回答继续复用安全 Markdown 渲染组件。需求详情提供 MD 资料、专用 HTML 隔离预览和统一 AI 助手入口；原拆解独立页面支持持久个人会话、需求澄清、手选 PRD、覆盖评估、草稿保存与人工确认创建。交互采用 shadcn 官方 AI Elements Base UI 组合，正文沿用安全 Markdown。工作台按需只读详情仍保留自身的简要说明展示，不等同于完整需求详情。开发规范见 [docs/development.md](docs/development.md)。
 
 工时录入/汇总及 Excel 入口已实现，录入参数在组织设置维护。最新工时与工作台布局已有针对性 Mock 浏览器/只读真实页面记录；最终 UI 微调按用户要求未追加验证，见[工时记录](../.project-flow/changes/frontend-timesheets.md)、[工作台记录](../.project-flow/changes/frontend-login-workbench.md)及[概览记录](../.project-flow/changes/project-overview-redesign.md)。
 

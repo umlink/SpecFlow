@@ -348,6 +348,8 @@ export class AiService {
             'sourceRequirementId',
             'sourceVersion',
             'conversationId',
+            'inputHash',
+            'sourceSnapshot',
             'questionHash',
             'contextHash',
             'conversationVersion',
@@ -360,6 +362,11 @@ export class AiService {
               'confirmCompletedRequirement',
               'sourceSnapshot',
               'historyHash',
+              'inputHash',
+              'conversationId',
+              'conversationVersion',
+              'questionHash',
+              'contextHash',
             ]
           : options.feature === 'test_case_generation'
             ? [

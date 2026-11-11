@@ -451,3 +451,10 @@ r2：项目“测试”包含用例与执行记录；执行记录区分人工/AI
 ## 2026-11-07 Mermaid 块编辑补充
 
 共享正文编辑沿用已交付的 TipTap（旧 MDXEditor 描述保留为历史），工具栏增加「Mermaid 图表」；Mermaid 代码块顶部以紧凑 Tabs 提供「源码 / 预览」，初始显示源码，阅读态直接显示图表。沿用主题 token 和统一安全渲染链路，语法错误可返回源码修正。数据仍为已有 `codeBlock`，详见 [变更与验收](changes/markdown-mermaid-editing.md)及 [UI 规范](../web/docs/ui-design.md#正文上传与独立附件)。
+
+
+## 2026-11-11 统一需求 AI 助手页面
+
+本增量替代上文对话式拆解的临时聊天与个人分析侧栏布局。需求详情仅有“AI 助手”，沿用原 /breakdown 路由；历史会话/新会话/删除在页头，对话为主区，1440/1280 桌面右侧 360px 资料/草稿辅助区，1024 收为 Sheet。整套聊天、输入、来源、草稿概览与创建确认采用 shadcn 官方 AI Elements Base UI 模式（Message Scroller、Message、Bubble、InputGroup、Trace、HoverCard、Item）。正式 Markdown 复用安全渲染，临时流式预览明确标识、不可确认。
+
+“发送”持续讨论需求、验收与已保存草稿；“生成任务草稿”才产生候选，重新生成先提示替换。源变化、未保存、保存中、已保存、已创建分别如实显示；dirty 表单不被回读覆盖，409 保留编辑，确认前显示选中任务。已发送会话与已保存草稿刷新恢复；未发送输入/未保存编辑由统一提醒保护。断开订阅与主动停止分开，未知结果回查原键；返回需求保留页签/资料定位。具体接口与验收见[实施说明](changes/requirement-ai-entry-unification.md)。

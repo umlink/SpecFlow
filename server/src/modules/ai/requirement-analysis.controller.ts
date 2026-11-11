@@ -1,7 +1,20 @@
+import { RequirementAssistantDraftsService } from './requirement-assistant-drafts.service.js';
+import * as draftDto from './dto/requirement-assistant-drafts.dto.js';
 import { ApiEndpoint, ApiRawEndpoint } from '../../common/decorators/api-endpoint.js';
 import { requirementScopeParams, uuidV7PathSchema } from '../../common/dto/project-params.dto.js';
 import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
-import { Body, Controller, Delete, Get, Header, Headers, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Headers,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { SchemaObject } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -22,7 +35,10 @@ const conversationRequestParams = requirementScopeParams.extend({
   'tenants/:tenantId/projects/:projectId/requirements/:requirementId/analysis-conversations',
 )
 export class RequirementAnalysisController {
-  constructor(private readonly analysis: RequirementAnalysisService) {}
+  constructor(
+    private readonly analysis: RequirementAnalysisService,
+    private readonly drafts: RequirementAssistantDraftsService,
+  ) {}
   @Get('')
   @Header('Cache-Control', 'private, no-store')
   @ApiEndpoint({
@@ -117,6 +133,69 @@ export class RequirementAnalysisController {
     @Headers('idempotency-key') key: string,
   ) {
     return this.analysis.stream(actor, { tenantId, projectId, requirementId }, cid, body, key);
+  }
+  @Get(':cid/requests')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'getRequirementAssistantRequestByKey',
+    status: 200,
+    response: dto.analysisRequest,
+  })
+  async requestByKey(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: conversationParams }) params: z.infer<typeof conversationParams>,
+    @Query({ schema: z.object({ key: z.string().min(1).max(64) }) }) query: { key: string },
+  ) {
+    const { cid, ...scope } = params;
+    return this.analysis.requestByKey(actor, scope, cid, query.key);
+  }
+  @Get(':cid/draft-set')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'getRequirementAssistantDrafts',
+    status: 200,
+    response: draftDto.assistantDraftResponse,
+  })
+  async getDrafts(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: conversationParams }) params: z.infer<typeof conversationParams>,
+  ) {
+    const { cid, ...scope } = params;
+    return this.drafts.get(actor, scope, cid);
+  }
+  @Patch(':cid/draft-set')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'saveRequirementAssistantDrafts',
+    status: 200,
+    response: draftDto.assistantDraftResponse,
+  })
+  async saveDrafts(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: conversationParams }) params: z.infer<typeof conversationParams>,
+    @Body({ schema: draftDto.assistantDraftSave })
+    body: z.infer<typeof draftDto.assistantDraftSave>,
+  ) {
+    const { cid, ...scope } = params;
+    return this.drafts.save(actor, scope, cid, body);
+  }
+  @Post(':cid/draft-set/confirm')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'confirmRequirementAssistantDrafts',
+    status: 200,
+    response: draftDto.assistantConfirmResponse,
+  })
+  @ApiIdempotencyHeader()
+  async confirmDrafts(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: conversationParams }) params: z.infer<typeof conversationParams>,
+    @Body({ schema: draftDto.assistantDraftConfirm })
+    body: z.infer<typeof draftDto.assistantDraftConfirm>,
+    @Headers('idempotency-key') key: string,
+  ) {
+    const { cid, ...scope } = params;
+    return this.drafts.confirm(actor, scope, cid, body, key);
   }
   @Get(':cid/requests/:rid')
   @Header('Cache-Control', 'private, no-store')

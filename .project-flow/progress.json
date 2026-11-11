@@ -1,4 +1,58 @@
 {
+  "requirementAiAssistant20261111": {
+    "date": "2026-11-11",
+    "status": "implemented_with_verification_limits",
+    "source": "changes/requirement-ai-entry-unification.md",
+    "scope": "One requirement AI assistant on the existing breakdown route; durable private discussions and task drafts; official shadcn Base UI AI Elements",
+    "checks": {
+      "serverUnit": {
+        "files": 24,
+        "passed": 95
+      },
+      "mysqlSeparateRuns": [
+        {
+          "file": "ai-streaming.integration-spec.ts",
+          "passed": 19
+        },
+        {
+          "file": "requirement-resources.integration-spec.ts",
+          "passed": 16
+        }
+      ],
+      "webFull": {
+        "files": 74,
+        "passed": 436,
+        "failed": 1,
+        "existingFailure": "workbench page-size menu assertion"
+      },
+      "webAssistant": {
+        "passed": 10
+      },
+      "browserMock": {
+        "files": 2,
+        "passed": 11,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ]
+      },
+      "typecheckLintBuild": {
+        "web": "passed",
+        "server": "passed"
+      },
+      "openapiAndGeneratedTypes": "passed",
+      "migration": "20261111100000_requirement_ai_assistant applied to krflow_test only"
+    },
+    "limits": [
+      "Combined MySQL run: 34/35, one PRD-upload fixture returned 503; isolated case and full resources file rerun passed",
+      "Full web suite retains the existing workbench pagination assertion failure",
+      "Global format retains untouched historical migration guides and globals.css",
+      "Real model quality, shared development/production migration, cloud/proxy/multiple replicas and deployment not verified"
+    ],
+    "deployed": false,
+    "gitDelivery": "Commit and push authorized on 2026-11-11; actual delivery is tracked in Git history."
+  },
   "specflowOnlyAccess20261110": {
     "date": "2026-11-10",
     "status": "implemented_with_verification_limits",

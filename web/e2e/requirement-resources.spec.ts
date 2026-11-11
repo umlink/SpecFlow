@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -15,10 +16,55 @@ function envelope(data: unknown) {
 }
 async function setup(page: Page) {
   await mockApi(page);
-  let done = false;
+  const rows: unknown[] = [];
+  let deleted = false;
+  type Candidate = {
+    draftId: string;
+    title: string;
+    descriptionMd: string | null;
+    priority: 'P0' | 'P1' | 'P2' | 'P3';
+    estimateHours: string | null;
+    assigneeId: string | null;
+    sourceIds: string[];
+  };
+  const candidate: Candidate = {
+    draftId: '01900000-0000-7000-8000-000000000099',
+    title: '补充异常反馈',
+    descriptionMd: '处理登录失败和权限不足。',
+    priority: 'P1' as const,
+    estimateHours: null,
+    assigneeId: null,
+    sourceIds: ['brief'],
+  };
+  const makeDrafts = () => ({
+    schemaVersion: 1 as const,
+    sourceRequestId: requestId,
+    sourceMessageId: requestId,
+    sourceVersion: 0,
+    sourceSnapshot: {
+      contextHash: 'a'.repeat(64),
+      selectedPrds: [{ resourceId, contentRevision: 1 }],
+    },
+    state: 'pending' as 'pending' | 'confirmed',
+    drafts: [candidate],
+    selectedDraftIds: [candidate.draftId],
+    confirmation: null as null | {
+      confirmedAt: string;
+      createdTasks: Array<{ draftId: string; id: string; code: string }>;
+    },
+  });
+  let currentDraft: ReturnType<typeof makeDrafts> | null = null;
+  let draftVersion = 0;
+  const draftResponse = () => ({
+    draftVersion,
+    draftSet: currentDraft,
+    sourceState: 'current',
+    changedReasons: [],
+  });
   const conversation = {
     id: cid,
-    title: '需求分析',
+    title: 'AI 助手',
+    draftVersion: 0,
     version: 1,
     nextSequence: 1,
     inFlightRequestId: null,
@@ -102,58 +148,139 @@ async function setup(page: Page) {
   await page.route(
     '**/api/tenants/*/projects/*/requirements/*/analysis-conversations**',
     async (route) => {
-      const url = new URL(route.request().url());
-      if (url.pathname.endsWith('/messages/stream')) {
-        done = true;
-        return route.fulfill({
-          status: 200,
-          contentType: 'text/event-stream',
-          body: [
-            `data: ${JSON.stringify({ type: 'started', requestId })}\n\n`,
-            `data: ${JSON.stringify({ type: 'completed', result: { requestId, status: 'success', messageId: otherId, errorCode: null } })}\n\n`,
-          ].join(''),
-        });
+      const path = new URL(route.request().url()).pathname;
+      const method = route.request().method();
+      if (method === 'DELETE') {
+        deleted = true;
+        rows.splice(0);
+        currentDraft = null;
+        return route.fulfill({ status: 204, body: '' });
       }
-      if (url.pathname.endsWith('/messages')) {
-        if (route.request().method() === 'POST') {
-          done = true;
-          return route.fulfill({
-            status: 201,
-            json: envelope({ requestId, status: 'success', messageId: otherId, errorCode: null }),
-          });
-        }
-        return route.fulfill({
-          json: envelope({
-            conversation,
-            items: done
-              ? [
-                  {
-                    id: otherId,
-                    sequence: 2,
-                    role: 'assistant',
-                    contentMd: '此需求围绕团队协作展开，建议补充异常分支。',
-                    aiRequestId: requestId,
-                    status: 'completed',
-                    sourceManifest: {
-                      requirementVersion: 0,
-                      prdVersion: 2,
-                      mode: 'all',
-                      sources: [],
-                      citations: [],
-                    },
-                    contextHash: 'fixture',
-                    createdAt: now,
-                  },
-                ]
-              : [],
-            nextCursor: null,
+
+      const edit = z.object({
+        draftVersion: z.number(),
+        drafts: z.array(
+          z.object({
+            draftId: z.string(),
+            title: z.string(),
+            descriptionMd: z.string().nullable().optional(),
+            priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+            assigneeId: z.string().nullable().optional(),
+            estimateHours: z.string().nullable().optional(),
           }),
+        ),
+        selectedDraftIds: z.array(z.string()),
+      });
+      if (path.endsWith('/draft-set/confirm')) {
+        const body = edit.parse(route.request().postDataJSON());
+        expect(body.drafts[0]?.title).toBe('人工修改后的登录异常反馈');
+        if (!currentDraft) throw new Error('Missing current draft');
+        currentDraft.state = 'confirmed';
+        currentDraft.confirmation = {
+          confirmedAt: now,
+          createdTasks: [{ draftId: candidate.draftId, id: otherId, code: 'FLOW-T-9' }],
+        };
+        draftVersion++;
+        return route.fulfill({
+          json: envelope({ draftVersion, confirmation: currentDraft.confirmation }),
         });
       }
+      if (path.endsWith('/draft-set')) {
+        if (method === 'PATCH') {
+          const body = edit.parse(route.request().postDataJSON());
+          if (currentDraft)
+            currentDraft = {
+              ...currentDraft,
+              drafts: body.drafts.map((d) => ({ ...candidate, ...d })),
+              selectedDraftIds: body.selectedDraftIds,
+            };
+          draftVersion++;
+        }
+        return route.fulfill({ json: envelope(draftResponse()) });
+      }
+      if (path.endsWith('/messages/stream')) {
+        const body = z
+          .object({
+            intent: z.enum(['discussion', 'breakdown']),
+            question: z.string(),
+            context: z.object({
+              mode: z.string(),
+              documents: z
+                .array(z.object({ resourceId: z.string(), contentRevision: z.number() }))
+                .optional(),
+            }),
+          })
+          .parse(route.request().postDataJSON());
+        if (body.intent === 'breakdown') {
+          expect(body.context).toMatchObject({
+            mode: 'selected',
+            documents: [{ resourceId, contentRevision: 1 }],
+          });
+          currentDraft = makeDrafts();
+          draftVersion++;
+        }
+        const answerMd =
+          body.intent === 'breakdown'
+            ? '建议补充登录异常反馈。'
+            : '此需求围绕团队协作展开，建议补充异常分支。';
+        rows.push({
+          id: crypto.randomUUID(),
+          sequence: rows.length + 1,
+          role: 'user',
+          contentMd: body.question,
+          intent: body.intent,
+          payload: null,
+          status: 'completed',
+          aiRequestId: requestId,
+          sourceManifest: null,
+          contextHash: 'fixture',
+          createdAt: now,
+        });
+        rows.push({
+          id: crypto.randomUUID(),
+          sequence: rows.length + 1,
+          role: 'assistant',
+          contentMd: answerMd,
+          intent: body.intent,
+          status: 'completed',
+          aiRequestId: requestId,
+          sourceManifest: {
+            requirementVersion: 0,
+            prdVersion: 2,
+            mode: body.context.mode,
+            sources: [],
+            citations: [],
+          },
+          contextHash: 'fixture',
+          createdAt: now,
+          payload: {
+            schemaVersion: 1,
+            intent: body.intent,
+            output: {
+              answerMd,
+              questions: [],
+              drafts: currentDraft?.drafts ?? [],
+              assessment: [],
+              citations: [],
+            },
+            confirmation: null,
+          },
+        });
+        conversation.version += 2;
+        conversation.nextSequence += 2;
+        conversation.draftVersion = draftVersion;
+        return route.fulfill({
+          contentType: 'text/event-stream',
+          body: `data: ${JSON.stringify({ type: 'started', requestId })}\n\ndata: ${JSON.stringify({ type: 'preview', text: '正在分析需求…' })}\n\ndata: ${JSON.stringify({ type: 'completed', result: { requestId, status: 'success', messageId: requestId, errorCode: null, intent: body.intent, conversationVersion: conversation.version, draftVersion } })}\n\n`,
+        });
+      }
+      if (path.endsWith('/messages'))
+        return route.fulfill({ json: envelope({ conversation, items: rows, nextCursor: null }) });
       return route.fulfill({
-        status: route.request().method() === 'POST' ? 201 : 200,
         json: envelope(
-          route.request().method() === 'POST' ? conversation : { items: [], nextCursor: null },
+          method === 'POST'
+            ? conversation
+            : { items: deleted ? [] : [conversation], nextCursor: null },
         ),
       });
     },
@@ -225,103 +352,63 @@ test('deployment CSP permits only the configured preview origin and its ticket f
   await expect(page.frameLocator('iframe').getByText('隔离来源预览成功')).toBeVisible();
   expect(csp.replaceAll('${REQUIREMENT_PREVIEW_ORIGIN}', origin)).not.toContain('frame-src *');
 });
-test('AI analysis sends an explicit question and renders the stored response', async ({ page }) => {
+test('unified assistant restores its stored discussion after refresh', async ({ page }) => {
   await setup(page);
-  await page.getByRole('button', { name: 'AI 分析', exact: true }).click();
-  await page.getByLabel('需求分析问题').fill('请检查需求遗漏');
+  await expect(page.getByRole('button', { name: 'AI 分析', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'AI 助手', exact: true }).click();
+  await expect(page).toHaveURL(/breakdown/);
+  await page.getByRole('textbox', { name: '需求讨论问题' }).fill('请检查需求遗漏');
   await page.getByRole('button', { name: '发送', exact: true }).click();
   await expect(page.getByText('此需求围绕团队协作展开，建议补充异常分支。')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('此需求围绕团队协作展开，建议补充异常分支。')).toBeVisible();
 });
-
-test('incremental breakdown selects PRD, explains coverage and confirms edited tasks', async ({
-  page,
-}, testInfo) => {
-  await setup(page);
-  await page.route('**/requirements/*/breakdown-requests/stream', async (route) => {
-    const body: unknown = route.request().postDataJSON();
-    expect(body).toMatchObject({
-      sourceVersion: 0,
-      selectedPrds: [{ resourceId, contentRevision: 1 }],
-      messages: [{ role: 'user', contentMd: '请拆解该需求' }],
-    });
-    const result = {
-      requestId,
-      sourceVersion: 0,
-      status: 'success',
-      answerMd: '现有任务未覆盖权限异常处理，建议补充可验收任务。',
-      contextHash: 'a'.repeat(64),
-      staticPrototypeOnly: true,
-      sources: [
-        {
-          sourceId: 'brief',
-          name: '需求简要说明',
-          category: 'brief',
-          resourceId: null,
-          contentRevision: 0,
-        },
-        {
-          sourceId: resourceId,
-          name: '用户流程.md',
-          category: 'prd',
-          resourceId,
-          contentRevision: 1,
-        },
-      ],
-      assessment: [
-        {
-          requirement: '权限异常处理',
-          coverage: 'uncovered',
-          taskIds: [],
-          sourceIds: [resourceId],
-          explanation: '尚缺少异常反馈，建议补充可验收任务。',
-        },
-      ],
-      questions: ['错误提示文案是否已有约定？'],
-      drafts: [
-        {
-          title: '补充权限异常反馈',
-          descriptionMd: '根据用户流程补齐错误分支与验收。',
-          priority: 'P2',
-          estimateHours: null,
-          sourceIds: [resourceId],
-        },
-      ],
-    };
-    return route.fulfill({
-      status: 200,
-      contentType: 'text/event-stream',
-      body: [
-        `data: ${JSON.stringify({ type: 'started', requestId })}\n\n`,
-        `data: ${JSON.stringify({ type: 'preview', text: '正在核对覆盖与待确认问题…' })}\n\n`,
-        `data: ${JSON.stringify({ type: 'completed', result })}\n\n`,
-      ].join(''),
-    });
-  });
-  await page.route('**/requirements/*/confirm-breakdown', async (route) => {
-    const body: unknown = route.request().postDataJSON();
-    expect(body).toMatchObject({
-      requestId,
-      sourceVersion: 0,
-      tasks: [{ title: '补充登录与权限异常反馈', priority: 'P2', estimateHours: null }],
-    });
-    expect(JSON.stringify(body)).not.toContain('sourceIds');
-    return route.fulfill({ json: envelope({ requestId, createdTasks: [{ id: otherId }] }) });
-  });
-  await page.getByRole('link', { name: 'AI 拆解', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'AI 需求拆解', exact: true })).toBeVisible();
-  await page.getByRole('checkbox', { name: '用户流程.md', exact: true }).check();
-  await page.getByLabel('输入拆解对话消息').fill('请拆解该需求');
-  await page.getByRole('button', { name: '发送', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '覆盖评估', exact: true })).toBeVisible();
-  await expect(page.getByText('错误提示文案是否已有约定？')).toBeVisible();
-  await page.getByLabel('草稿 1 标题').fill('补充登录与权限异常反馈');
-  for (const width of [1440, 1280, 1024]) {
+for (const width of [1440, 1280, 1024])
+  test(`assistant drafts persist and confirm at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
-    expect(await page.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth')).toBe(
-      true,
+    await setup(page);
+    await page.getByRole('button', { name: 'PRD 文档', exact: true }).click();
+    await expect(page).toHaveURL(/tab=prd/);
+    await expect(page.getByRole('link', { name: 'AI 助手', exact: true })).toHaveAttribute(
+      'href',
+      /tab%3Dprd/,
     );
-    await page.screenshot({ path: testInfo.outputPath(`breakdown-${width}.png`), fullPage: true });
-  }
-  await page.getByRole('button', { name: '确认创建 1 个任务' }).click();
-  await expect(page.getByText('已创建 1 个任务')).toBeVisible();
+    await page.getByRole('link', { name: 'AI 助手', exact: true }).click();
+    await expect(page).toHaveURL(/breakdown/);
+    if (width < 1280) await page.getByRole('button', { name: '资料与草稿', exact: true }).click();
+    await page.getByRole('checkbox', { name: '采用全部 PRD', exact: true }).uncheck();
+    await page.getByRole('checkbox', { name: '用户流程.md · r1', exact: true }).check();
+    if (width < 1280) await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: '生成任务草稿', exact: true }).click();
+    await expect(page.getByText('建议补充登录异常反馈。', { exact: true })).toBeVisible();
+    if (width < 1280) await page.getByRole('button', { name: '资料与草稿', exact: true }).click();
+    await page.getByLabel('标题', { exact: true }).fill('人工修改后的登录异常反馈');
+    await page.getByRole('button', { name: '保存草稿', exact: true }).click();
+    await expect(page.getByRole('button', { name: '保存草稿', exact: true })).toBeDisabled();
+    await page.reload();
+    if (width < 1280) await page.getByRole('button', { name: '资料与草稿', exact: true }).click();
+    await expect(page.getByLabel('标题', { exact: true })).toHaveValue('人工修改后的登录异常反馈');
+    expect(
+      await page.evaluate<boolean>('document.documentElement.scrollWidth <= window.innerWidth'),
+    ).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`assistant-${width}.png`), fullPage: true });
+    await page.getByRole('button', { name: '确认创建', exact: true }).click();
+    await page.getByRole('button', { name: '确认创建任务', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'FLOW-T-9', exact: true })).toBeVisible();
+    if (width < 1280) await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: '返回需求', exact: true }).click();
+    await expect(page).toHaveURL(/tab=prd/);
+  });
+
+test('deleting a saved session clears the selected session and unsent input', async ({ page }) => {
+  await setup(page);
+  await page.getByRole('link', { name: 'AI 助手', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'AI 助手', exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: '需求讨论问题' }).fill('本地待放弃的补充');
+  await page.getByRole('button', { name: '删除当前会话', exact: true }).click();
+  await page.getByRole('button', { name: '确认删除', exact: true }).click();
+  await expect(page.getByText('先把需求聊清楚', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: '需求讨论问题' })).toHaveValue('');
+  await expect(page.getByRole('button', { name: '历史会话', exact: true })).toContainText('新会话');
+  await expect(page.getByRole('dialog', { name: '放弃未保存的修改？' })).toHaveCount(0);
 });

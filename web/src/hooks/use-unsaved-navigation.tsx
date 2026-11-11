@@ -1,6 +1,15 @@
 import { useBlocker, useBeforeUnload, useLocation } from 'react-router';
 import type { Location } from 'react-router';
-import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+  useRef,
+  useLayoutEffect,
+} from 'react';
 import type { ReactNode } from 'react';
 import { withoutTaskDialog } from '@/lib/task-navigation';
 import { Button } from '@/components/ui/button';
@@ -77,8 +86,16 @@ function leavesSurface(entry: Registration, current: Location, next: Location): 
 function NavigationConfirmation({ entries }: { entries: Registration[] }) {
   const location = useLocation();
   const dirty = entries.some((entry) => entry.dirty);
+  // Router callbacks may still reference the preceding render during a save/delete redirect.
+  // Read the registrations committed in this layout pass, never a stale dirty snapshot.
+  const committedEntries = useRef(entries);
+  useLayoutEffect(() => {
+    committedEntries.current = entries;
+  }, [entries]);
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    entries.some((entry) => entry.dirty && leavesSurface(entry, currentLocation, nextLocation)),
+    committedEntries.current.some(
+      (entry) => entry.dirty && leavesSurface(entry, currentLocation, nextLocation),
+    ),
   );
   const affected = entries.filter(
     (entry) =>

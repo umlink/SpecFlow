@@ -10,9 +10,11 @@ export function aiStreamResponse<T>(
   schema: z.ZodType,
   run: (stream: AiGenerationStream) => Promise<T>,
   preview: (content: string) => unknown,
+  options: { durable?: boolean } = {},
 ) {
   const output = new PassThrough({ highWaterMark: 32768 });
   const controller = new AbortController();
+  const disconnected = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 140000);
   const heartbeat = setInterval(() => {
     if (!controller.signal.aborted && output.writableLength < 32768)
@@ -23,14 +25,27 @@ export function aiStreamResponse<T>(
     clearInterval(heartbeat);
   };
   output.once('close', () => {
-    clear();
-    if (!output.writableEnded) controller.abort();
+    disconnected.abort();
+    clearInterval(heartbeat);
+    if (!options.durable) {
+      clearTimeout(timeout);
+      if (!output.writableEnded) controller.abort();
+    }
   });
   let requestId: string | null = null;
   const emit = async (event: unknown) => {
     controller.signal.throwIfAborted();
-    if (!output.write('data: ' + JSON.stringify(schema.parse(event)) + '\n\n'))
-      await once(output, 'drain', { signal: controller.signal });
+    if (disconnected.signal.aborted) return;
+    if (!output.write('data: ' + JSON.stringify(schema.parse(event)) + '\n\n')) {
+      try {
+        await once(output, 'drain', {
+          signal: AbortSignal.any([controller.signal, disconnected.signal]),
+        });
+      } catch (error) {
+        if (!options.durable || !disconnected.signal.aborted || controller.signal.aborted)
+          throw error;
+      }
+    }
   };
   output.write(': connected\n\n');
   void run({

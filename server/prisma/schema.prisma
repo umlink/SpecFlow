@@ -1133,6 +1133,8 @@ model RequirementAiConversations {
   ownerId           String                  @map("owner_id") @db.Char(36)
   title             String                  @db.VarChar(200)
   version           Int                     @default(1) @db.UnsignedInt
+  currentDraftJson  Json?                   @map("current_draft_json")
+  draftVersion      Int                     @default(0) @map("draft_version") @db.UnsignedInt
   nextSequence      Int                     @default(1) @map("next_sequence") @db.UnsignedInt
   inFlightRequestId String?                 @unique(map: "uq_conversation_request") @map("in_flight_request_id") @db.Char(36)
   createdAt         DateTime                @default(now()) @map("created_at") @db.DateTime(3)
@@ -1152,6 +1154,8 @@ model RequirementAiMessages {
   projectId          String                     @map("project_id") @db.Char(36)
   sequence           Int                        @db.UnsignedInt
   role               String                     @db.VarChar(16)
+  intent             String                     @default("discussion") @db.VarChar(16)
+  payloadJson        Json?                      @map("payload_json")
   contentMd          String                     @map("content_md") @db.MediumText
   aiRequestId        String?                    @map("ai_request_id") @db.Char(36)
   replyToId          String?                    @map("reply_to_id") @db.Char(36)

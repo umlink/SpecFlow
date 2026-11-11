@@ -6,7 +6,6 @@ import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availabi
 import { useEffect, useRef } from 'react';
 import { useLocation, useSearchParams, useNavigate } from 'react-router';
 import { detailReturnPath, requirementTasksPath } from '@/lib/detail-navigation';
-import { AiAvailabilityNotice } from '@/features/ai/availability-notice';
 import { RequirementTasksCard } from './requirement-tasks-card';
 import { requirementTaskSummaryQuery } from './queries';
 import {
@@ -516,6 +515,19 @@ function RequirementDetailPageBody() {
           {requirement.status === 'in_progress' && !requirement.iterationId && (
             <p className="text-xs text-destructive">待重新排期：当前实现中但未排入迭代。</p>
           )}
+          {!editing && (
+            <BreakdownButton
+              tenantId={tenantId}
+              projectId={projectId}
+              requirementId={requirement.id}
+              primary={
+                requirement.status === 'confirmed' &&
+                Boolean(taskCounts) &&
+                totalTasks === 0 &&
+                canBreakdown
+              }
+            />
+          )}
           {!editing && !archived && (
             <>
               <Button
@@ -538,19 +550,6 @@ function RequirementDetailPageBody() {
                 <Pencil data-icon="inline-start" />
                 编辑需求
               </Button>
-              {requirement.status !== 'cancelled' && (
-                <BreakdownButton
-                  tenantId={tenantId}
-                  projectId={projectId}
-                  requirementId={requirement.id}
-                  primary={
-                    requirement.status === 'confirmed' &&
-                    Boolean(taskCounts) &&
-                    totalTasks === 0 &&
-                    canBreakdown
-                  }
-                />
-              )}
               {(canConfirm || canStart || canComplete) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger
@@ -726,9 +725,6 @@ function RequirementDetailPageBody() {
               取消编辑
             </Button>
           </div>
-        )}
-        {!archived && !editing && requirement.status !== 'cancelled' && (
-          <AiAvailabilityNotice tenantId={tenantId} feature="breakdown" />
         )}
         {error && (
           <Alert variant="destructive">

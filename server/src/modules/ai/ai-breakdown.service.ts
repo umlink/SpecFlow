@@ -230,151 +230,168 @@ export class AiBreakdownService {
     body: z.infer<typeof confirmBreakdownBody>,
     key: string,
   ) {
-    return this.settings.transaction(async (tx) => {
-      // Serialize only this short confirmation against project writes so the task-set check and creation are atomic.
-      await this.access.project(actor, tenantId, projectId, {
-        tx,
-        write: true,
-        exclusiveProject: true,
-      });
-      const settings = await this.settings.lockSettings(tx, tenantId);
-      if (!settings.aiEnabled) throw new BusinessError(409, 'AI_DISABLED');
-      const hint = await tx.requirements.findFirst({
-        where: { tenantId, projectId, id },
-        select: { iterationId: true },
-      });
-      if (!hint) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      await openIteration(tx, tenantId, projectId, hint.iterationId);
-      const source = await this.source(tx, tenantId, projectId, id, body.sourceVersion, true);
-      if (source.iterationId !== hint.iterationId) throw new BusinessError(409, 'SOURCE_CHANGED');
-      if (source.status === 'done' && !body.confirmCompletedRequirement)
-        throw new BusinessError(409, 'CONFIRMATION_REQUIRED');
-      const request = await tx.aiRequests.findFirst({
-        where: {
-          id: body.requestId,
-          tenantId,
-          projectId,
-          userId: actor.userId,
-          feature: 'breakdown',
-          sourceRequirementId: id,
+    return this.settings.transaction((tx) =>
+      this.confirmInTransaction(tx, actor, tenantId, projectId, id, body, key),
+    );
+  }
+  async confirmInTransaction(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    body: z.infer<typeof confirmBreakdownBody>,
+    key: string,
+    conversationId?: string,
+  ) {
+    // Serialize only this short confirmation against project writes so the task-set check and creation are atomic.
+    await this.access.project(actor, tenantId, projectId, {
+      tx,
+      write: true,
+      exclusiveProject: true,
+    });
+    const settings = await this.settings.lockSettings(tx, tenantId);
+    if (!settings.aiEnabled) throw new BusinessError(409, 'AI_DISABLED');
+    const hint = await tx.requirements.findFirst({
+      where: { tenantId, projectId, id },
+      select: { iterationId: true },
+    });
+    if (!hint) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    await openIteration(tx, tenantId, projectId, hint.iterationId);
+    const source = await this.source(tx, tenantId, projectId, id, body.sourceVersion, true);
+    if (source.iterationId !== hint.iterationId) throw new BusinessError(409, 'SOURCE_CHANGED');
+    if (source.status === 'done' && !body.confirmCompletedRequirement)
+      throw new BusinessError(409, 'CONFIRMATION_REQUIRED');
+    const request = await tx.aiRequests.findFirst({
+      where: {
+        id: body.requestId,
+        tenantId,
+        projectId,
+        userId: actor.userId,
+        feature: 'breakdown',
+        sourceRequirementId: id,
+      },
+    });
+    if (!request) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    const binding = z
+      .object({ conversationId: z.string().optional() })
+      .parse(request.requestParamsJson);
+    if (binding.conversationId && binding.conversationId !== conversationId)
+      throw new BusinessError(409, 'STATE_CONFLICT', '请通过会话中的当前草稿确认创建。');
+    if (request.sourceVersion !== body.sourceVersion)
+      throw new BusinessError(409, 'SOURCE_CHANGED');
+    const feature = await tx.aiFeatureConfigs.findFirst({
+      where: { id: request.featureConfigId ?? '', tenantId, enabled: true },
+    });
+    const provider = await tx.aiProviders.findFirst({
+      where: { id: request.providerId ?? '', tenantId, enabled: true },
+    });
+    if (!feature || !provider) throw new BusinessError(409, 'AI_NOT_CONFIGURED');
+    return idempotent(
+      tx,
+      {
+        tenantId,
+        userId: actor.userId,
+        scope: 'ai.breakdown.confirm',
+        upgradeReplay: async (value) => {
+          const result = z
+            .object({ createdTasks: z.array(z.unknown()) })
+            .passthrough()
+            .parse(value);
+          return {
+            ...result,
+            createdTasks: await Promise.all(
+              result.createdTasks.map(businessCodeReplay(tx, tenantId, projectId, 'T')),
+            ),
+          };
         },
-      });
-      if (!request) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      if (request.sourceVersion !== body.sourceVersion)
-        throw new BusinessError(409, 'SOURCE_CHANGED');
-      const feature = await tx.aiFeatureConfigs.findFirst({
-        where: { id: request.featureConfigId ?? '', tenantId, enabled: true },
-      });
-      const provider = await tx.aiProviders.findFirst({
-        where: { id: request.providerId ?? '', tenantId, enabled: true },
-      });
-      if (!feature || !provider) throw new BusinessError(409, 'AI_NOT_CONFIGURED');
-      return idempotent(
-        tx,
-        {
-          tenantId,
-          userId: actor.userId,
-          scope: 'ai.breakdown.confirm',
-          upgradeReplay: async (value) => {
-            const result = z
-              .object({ createdTasks: z.array(z.unknown()) })
-              .passthrough()
-              .parse(value);
-            return {
-              ...result,
-              createdTasks: await Promise.all(
-                result.createdTasks.map(businessCodeReplay(tx, tenantId, projectId, 'T')),
-              ),
-            };
-          },
-          key,
-          method: 'POST',
-          path: `/tenants/${tenantId}/projects/${projectId}/requirements/${id}/confirm-breakdown`,
-          body: { ...body, confirmCompletedRequirement: body.confirmCompletedRequirement ?? false },
-          validateReplay: async (result) => {
-            const count = await tx.tasks.count({
-              where: {
-                tenantId,
-                projectId,
-                id: { in: result.createdTasks.map((task) => task.id) },
-              },
-            });
-            if (count !== result.createdTasks.length)
-              throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-          },
+        key,
+        method: 'POST',
+        path: `/tenants/${tenantId}/projects/${projectId}/requirements/${id}/confirm-breakdown`,
+        body: { ...body, confirmCompletedRequirement: body.confirmCompletedRequirement ?? false },
+        validateReplay: async (result) => {
+          const count = await tx.tasks.count({
+            where: {
+              tenantId,
+              projectId,
+              id: { in: result.createdTasks.map((task) => task.id) },
+            },
+          });
+          if (count !== result.createdTasks.length)
+            throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
         },
-        confirmBreakdownResponse,
-        async () => {
-          if (request.confirmedAt) throw new BusinessError(409, 'ALREADY_CONFIRMED');
-          if (request.status !== 'success') throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
-          if (!request.generatedDraftCount || body.tasks.length > request.generatedDraftCount)
+      },
+      confirmBreakdownResponse,
+      async () => {
+        if (request.confirmedAt) throw new BusinessError(409, 'ALREADY_CONFIRMED');
+        if (request.status !== 'success') throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+        if (!request.generatedDraftCount || body.tasks.length > request.generatedDraftCount)
+          throw new BusinessError(
+            409,
+            'STATE_CONFLICT',
+            '本次评估没有可创建草稿，或所选数量超出本次生成结果。',
+          );
+        const parsed = z
+          .object({ sourceSnapshot: breakdownSnapshot })
+          .safeParse(request.requestParamsJson);
+        if (!parsed.success) throw new BusinessError(409, 'SOURCE_CHANGED');
+        const current = await this.context.validate(
+          tx,
+          actor,
+          { tenantId, projectId, requirementId: id },
+          body.sourceVersion,
+          parsed.data.sourceSnapshot,
+        );
+        const titles = new Set(
+          current.tasks
+            .filter((t) => t.status !== 'cancelled')
+            .map((t) => t.title.normalize('NFKC').trim().toLocaleLowerCase()),
+        );
+        for (const task of body.tasks) {
+          const title = task.title.normalize('NFKC').trim().toLocaleLowerCase();
+          if (titles.has(title))
             throw new BusinessError(
               409,
               'STATE_CONFLICT',
-              '本次评估没有可创建草稿，或所选数量超出本次生成结果。',
+              '任务标题与已有任务或所选草稿重复，请核对。',
             );
-          const parsed = z
-            .object({ sourceSnapshot: breakdownSnapshot })
-            .safeParse(request.requestParamsJson);
-          if (!parsed.success) throw new BusinessError(409, 'SOURCE_CHANGED');
-          const current = await this.context.validate(
-            tx,
-            actor,
-            { tenantId, projectId, requirementId: id },
-            body.sourceVersion,
-            parsed.data.sourceSnapshot,
+          titles.add(title);
+        }
+        const created = [];
+        for (const input of body.tasks) {
+          if (input.requirementId !== undefined && input.requirementId !== id)
+            throw new BusinessError(400, 'TASK_REQUIREMENT_MISMATCH');
+          if (input.iterationId !== undefined && input.iterationId !== source.iterationId)
+            throw new BusinessError(400, 'TASK_ITERATION_MISMATCH');
+          created.push(
+            await this.tasks.createInTransaction(tx, actor, tenantId, projectId, {
+              ...input,
+              requirementId: id,
+              iterationId: source.iterationId,
+              confirmCompletedRequirement: body.confirmCompletedRequirement ?? false,
+            }),
           );
-          const titles = new Set(
-            current.tasks
-              .filter((t) => t.status !== 'cancelled')
-              .map((t) => t.title.normalize('NFKC').trim().toLocaleLowerCase()),
-          );
-          for (const task of body.tasks) {
-            const title = task.title.normalize('NFKC').trim().toLocaleLowerCase();
-            if (titles.has(title))
-              throw new BusinessError(
-                409,
-                'STATE_CONFLICT',
-                '任务标题与已有任务或所选草稿重复，请核对。',
-              );
-            titles.add(title);
-          }
-          const created = [];
-          for (const input of body.tasks) {
-            if (input.requirementId !== undefined && input.requirementId !== id)
-              throw new BusinessError(400, 'TASK_REQUIREMENT_MISMATCH');
-            if (input.iterationId !== undefined && input.iterationId !== source.iterationId)
-              throw new BusinessError(400, 'TASK_ITERATION_MISMATCH');
-            created.push(
-              await this.tasks.createInTransaction(tx, actor, tenantId, projectId, {
-                ...input,
-                requirementId: id,
-                iterationId: source.iterationId,
-                confirmCompletedRequirement: body.confirmCompletedRequirement ?? false,
-              }),
-            );
-          }
-          const changed = await tx.aiRequests.updateMany({
-            where: {
-              id: request.id,
-              status: aiRequestStatusValues.success,
-              confirmedAt: null,
-              sourceVersion: body.sourceVersion,
-            },
-            data: { confirmedAt: new Date() },
-          });
-          if (changed.count !== 1) throw new BusinessError(409, 'ALREADY_CONFIRMED');
-          await writeAudit(tx, {
-            tenantId,
-            actorUserId: actor.userId,
-            action: 'ai.breakdown.confirm',
-            objectType: 'ai_request',
-            objectId: request.id,
-            metadata: { createdTaskIds: created.map((task) => task.id) },
-          });
-          return { requestId: request.id, createdTasks: created };
-        },
-      );
-    });
+        }
+        const changed = await tx.aiRequests.updateMany({
+          where: {
+            id: request.id,
+            status: aiRequestStatusValues.success,
+            confirmedAt: null,
+            sourceVersion: body.sourceVersion,
+          },
+          data: { confirmedAt: new Date() },
+        });
+        if (changed.count !== 1) throw new BusinessError(409, 'ALREADY_CONFIRMED');
+        await writeAudit(tx, {
+          tenantId,
+          actorUserId: actor.userId,
+          action: 'ai.breakdown.confirm',
+          objectType: 'ai_request',
+          objectId: request.id,
+          metadata: { createdTaskIds: created.map((task) => task.id) },
+        });
+        return { requestId: request.id, createdTasks: created };
+      },
+    );
   }
 }

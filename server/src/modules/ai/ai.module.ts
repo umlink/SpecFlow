@@ -1,3 +1,8 @@
+import { TasksModule } from '../tasks/tasks.module.js';
+import { AiBreakdownController } from './ai-breakdown.controller.js';
+import { AiBreakdownService } from './ai-breakdown.service.js';
+import { BreakdownContextService } from './breakdown-context.service.js';
+import { RequirementAssistantDraftsService } from './requirement-assistant-drafts.service.js';
 import { RequirementsModule } from '../requirements/requirements.module.js';
 import { RequirementAnalysisController } from './requirement-analysis.controller.js';
 import { RequirementAnalysisService } from './requirement-analysis.service.js';
@@ -12,9 +17,18 @@ import { AiSettingsService } from './ai-settings.service.js';
 import { AiService } from './ai.service.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, AccessModule, RequirementsModule],
-  controllers: [AiController, RequirementAnalysisController],
-  providers: [AiRuntime, AiProvider, AiSettingsService, AiService, RequirementAnalysisService],
+  imports: [ConfigModule, DatabaseModule, AccessModule, RequirementsModule, TasksModule],
+  controllers: [AiController, RequirementAnalysisController, AiBreakdownController],
+  providers: [
+    AiRuntime,
+    AiProvider,
+    AiSettingsService,
+    AiService,
+    RequirementAnalysisService,
+    AiBreakdownService,
+    BreakdownContextService,
+    RequirementAssistantDraftsService,
+  ],
   exports: [AiService, AiSettingsService],
 })
 export class AiModule {}

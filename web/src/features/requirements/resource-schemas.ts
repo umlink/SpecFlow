@@ -1,3 +1,4 @@
+import { payloadSchema } from './requirement-assistant-schemas';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
@@ -64,6 +65,7 @@ export const analysisConversationSchema = z.object({
   title: z.string(),
   version,
   nextSequence: version,
+  draftVersion: version.default(0),
   inFlightRequestId: z.uuid().nullable(),
   updatedAt: z.string(),
 });
@@ -76,6 +78,8 @@ export const analysisMessageSchema = z.object({
   id: z.uuid(),
   sequence: version,
   role: z.enum(['user', 'assistant']),
+  intent: z.enum(['discussion', 'breakdown']).default('discussion'),
+  payload: payloadSchema.nullable().default(null),
   contentMd: z.string(),
   aiRequestId: z.uuid().nullable(),
   status: z.enum(['pending', 'completed', 'failed', 'cancelled', 'invalid']),
@@ -83,12 +87,15 @@ export const analysisMessageSchema = z.object({
   createdAt: z.string(),
   sourceManifest: z
     .object({
+      historyBasisHash: z.string().optional(),
       requirementVersion: version,
       prdVersion: version,
       mode: z.enum(['all', 'selected']),
       sources: z.array(
         z.object({
           sourceId: z.string(),
+          category: z.enum(['brief', 'prd', 'prototype', 'task']).optional(),
+          taskId: z.string().optional(),
           resourceId: z.uuid().nullable(),
           name: z.string(),
           contentRevision: version,
@@ -107,6 +114,9 @@ export const analysisMessagesSchema = z.object({
   nextCursor: z.uuid().nullable(),
 });
 export const analysisRequestSchema = z.object({
+  intent: z.enum(['discussion', 'breakdown']),
+  conversationVersion: version,
+  draftVersion: version,
   requestId: z.uuid(),
   status: z.enum(['processing', 'success', 'failed', 'invalid']),
   messageId: z.uuid().nullable(),

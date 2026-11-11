@@ -1,4 +1,9 @@
 import {
+  assistantDraftResponse,
+  assistantDraftSave,
+  assistantConfirmResponse,
+} from '../src/modules/ai/dto/requirement-assistant-drafts.dto.js';
+import {
   reportStreamEvent,
   riskAdviceStreamEvent,
 } from '../src/modules/ai/dto/generation-stream.dto.js';
@@ -280,6 +285,198 @@ async function assistant(cid: string) {
   });
 }
 
+async function persistentDraftScenario() {
+  const s = await scenario();
+  handler = () => Promise.resolve({ ...answer, content: JSON.stringify(taskOutput) });
+  const body = { ...s.body, intent: 'breakdown', draftVersion: 0 };
+  const generated = await f.request(f.leader, 'POST', s.messages, body);
+  expect(generated.statusCode, generated.body).toBe(200);
+  const path = s.messages.replace(/\/messages$/, '/draft-set');
+  const read = await f.request(f.leader, 'GET', path);
+  expect(read.statusCode, read.body).toBe(200);
+  return { ...s, path, saved: assistantDraftResponse.parse(read.json()) };
+}
+function editable(data: z.infer<typeof assistantDraftResponse>) {
+  return assistantDraftSave.parse({
+    draftVersion: data.draftVersion,
+    drafts: data.draftSet?.drafts.map(({ sourceIds: _sources, ...draft }) => draft) ?? [],
+    selectedDraftIds: data.draftSet?.selectedDraftIds ?? [],
+  });
+}
+describe('persistent requirement assistant', () => {
+  it('keeps discussion history across breakdown, persists manual edits, and confirms exactly once', async () => {
+    const s = await scenario();
+    handler = () => Promise.resolve(answer);
+    expect((await f.request(f.leader, 'POST', s.messages, s.body)).statusCode).toBe(200);
+    const current = await f.db.requirementAiConversations.findUniqueOrThrow({
+      where: { id: s.conv.id },
+    });
+    handler = (call) => {
+      expect(call.input).toContain('正式回答');
+      expect(call.input).toContain('分析');
+      return Promise.resolve({ ...answer, content: JSON.stringify(taskOutput) });
+    };
+    const generated = await f.request(f.leader, 'POST', s.messages, {
+      ...s.body,
+      intent: 'breakdown',
+      draftVersion: 0,
+      conversationVersion: current.version,
+      question: '请生成任务草稿',
+    });
+    expect(generated.statusCode, generated.body).toBe(200);
+    const path = s.messages.replace(/\/messages$/, '/draft-set');
+    const data = assistantDraftResponse.parse((await f.request(f.leader, 'GET', path)).json());
+    const input = editable(data);
+    const first = input.drafts[0];
+    if (!first || !data.draftSet) throw new Error('Missing draft');
+    first.title = '人工保存的登录校验方案';
+    const save = await f.request(f.leader, 'PATCH', path, input);
+    expect(save.statusCode, save.body).toBe(200);
+    const saved = assistantDraftResponse.parse(save.json());
+    expect(saved.draftVersion).toBe(data.draftVersion + 1);
+    expect((await f.request(f.leader, 'PATCH', path, input)).statusCode).toBe(409);
+    handler = (call) => {
+      expect(call.input).toContain('人工保存的登录校验方案');
+      return Promise.resolve(answer);
+    };
+    const latest = await f.db.requirementAiConversations.findUniqueOrThrow({
+      where: { id: s.conv.id },
+    });
+    expect(
+      (
+        await f.request(f.leader, 'POST', s.messages, {
+          ...s.body,
+          conversationVersion: latest.version,
+          question: '解释这项任务',
+        })
+      ).statusCode,
+    ).toBe(200);
+    const reread = assistantDraftResponse.parse((await f.request(f.leader, 'GET', path)).json());
+    expect(reread.draftVersion).toBe(saved.draftVersion);
+    expect(reread.draftSet?.drafts[0]?.title).toBe(first.title);
+    const body = { ...editable(reread), sourceRequestId: data.draftSet.sourceRequestId };
+    const bypass = await f.request(f.leader, 'POST', `/requirements/${s.rid}/confirm-breakdown`, {
+      requestId: body.sourceRequestId,
+      sourceVersion: 0,
+      tasks: [{ title: first.title, priority: 'P1' }],
+    });
+    expect(bypass.statusCode, bypass.body).toBe(409);
+    const key = newId();
+    const confirmed = await f.request(f.leader, 'POST', path + '/confirm', body, key);
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    const result = assistantConfirmResponse.parse(confirmed.json());
+    expect(result.confirmation.createdTasks).toHaveLength(1);
+    const replay = await f.request(f.leader, 'POST', path + '/confirm', body, key);
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(replay.json()).toEqual(result);
+    expect((await f.request(f.leader, 'POST', path + '/confirm', body)).statusCode).toBe(409);
+    expect(await f.db.tasks.count({ where: { requirementId: s.rid } })).toBe(1);
+    const message = await f.db.requirementAiMessages.findUniqueOrThrow({
+      where: { id: data.draftSet.sourceMessageId },
+    });
+    expect(message.payloadJson).toMatchObject({
+      confirmation: { createdTasks: result.confirmation.createdTasks },
+    });
+  });
+  it('rejects cross-owner access, stale sources and forged draft identifiers', async () => {
+    const s = await persistentDraftScenario();
+    const body = editable(s.saved);
+    expect((await f.request(f.member, 'GET', s.path)).statusCode).toBe(404);
+    expect((await f.request(f.member, 'PATCH', s.path, body)).statusCode).toBe(404);
+    const forged = {
+      ...body,
+      drafts: body.drafts.map((d) => ({ ...d, draftId: newId() })),
+      selectedDraftIds: [],
+    };
+    expect((await f.request(f.leader, 'PATCH', s.path, forged)).statusCode).toBe(409);
+    await f.db.requirements.update({ where: { id: s.rid }, data: { version: { increment: 1 } } });
+    const read = assistantDraftResponse.parse((await f.request(f.leader, 'GET', s.path)).json());
+    expect(read.sourceState).toBe('changed');
+    expect(
+      (
+        await f.request(f.leader, 'POST', s.path + '/confirm', {
+          ...body,
+          sourceRequestId: s.saved.draftSet?.sourceRequestId,
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect(await f.db.tasks.count({ where: { requirementId: s.rid } })).toBe(0);
+  });
+  it('serializes competing confirmations and preserves the previous batch after failed regeneration', async () => {
+    const s = await persistentDraftScenario();
+    const row = await f.db.requirementAiConversations.findUniqueOrThrow({
+      where: { id: s.conv.id },
+    });
+    handler = () => Promise.reject(new AiProviderError('UPSTREAM_ERROR', false, 502));
+    const failed = await f.request(f.leader, 'POST', s.messages, {
+      ...s.body,
+      intent: 'breakdown',
+      draftVersion: s.saved.draftVersion,
+      conversationVersion: row.version,
+    });
+    expect(failed.statusCode).toBe(502);
+    const preserved = assistantDraftResponse.parse(
+      (await f.request(f.leader, 'GET', s.path)).json(),
+    );
+    expect(preserved.draftSet).toEqual(s.saved.draftSet);
+    expect(preserved.draftVersion).toBe(s.saved.draftVersion);
+    const body = { ...editable(preserved), sourceRequestId: preserved.draftSet?.sourceRequestId };
+    const responses = await Promise.all([
+      f.request(f.leader, 'POST', s.path + '/confirm', body),
+      f.request(f.leader, 'POST', s.path + '/confirm', body),
+    ]);
+    expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(await f.db.tasks.count({ where: { requirementId: s.rid } })).toBe(1);
+  });
+  it('shares one request key namespace across discussion and breakdown', async () => {
+    const s = await scenario();
+    const key = newId();
+    const before = modelCalls;
+    handler = () => Promise.resolve(answer);
+    expect((await f.request(f.leader, 'POST', s.messages, s.body, key)).statusCode).toBe(200);
+    expect((await f.request(f.leader, 'POST', s.messages, s.body, key)).statusCode).toBe(200);
+    const conflicting = await f.request(
+      f.leader,
+      'POST',
+      s.messages,
+      { ...s.body, intent: 'breakdown', draftVersion: 0 },
+      key,
+    );
+    expect(conflicting.statusCode, conflicting.body).toBe(409);
+    expect(modelCalls - before).toBe(1);
+  });
+  it('persists zero candidates without permitting confirmation', async () => {
+    const s = await scenario();
+    handler = () =>
+      Promise.resolve({
+        ...answer,
+        content: JSON.stringify({
+          answerMd: '请先确认访客范围',
+          questions: ['访客可否提交？'],
+          drafts: [],
+          assessment: [],
+        }),
+      });
+    const result = await f.request(f.leader, 'POST', s.messages, {
+      ...s.body,
+      intent: 'breakdown',
+      draftVersion: 0,
+    });
+    expect(result.statusCode, result.body).toBe(200);
+    const path = s.messages.replace(/\/messages$/, '/draft-set');
+    const read = assistantDraftResponse.parse((await f.request(f.leader, 'GET', path)).json());
+    expect(read.draftSet?.drafts).toEqual([]);
+    expect(
+      (
+        await f.request(f.leader, 'POST', path + '/confirm', {
+          ...editable(read),
+          sourceRequestId: read.draftSet?.sourceRequestId,
+        })
+      ).statusCode,
+    ).toBe(400);
+  });
+});
+
 describe('real HTTP SSE and dedicated MySQL lifecycle (model stub)', () => {
   it('delivers preview before commit; completes once and replays without a second model call', async () => {
     const s = await scenario();
@@ -410,39 +607,52 @@ describe('real HTTP SSE and dedicated MySQL lifecycle (model stub)', () => {
       }
     },
   );
-  it('aborts the model and records cancellation when the client disconnects', async () => {
+  it('continues a bounded generation after disconnect and recovers it by the original key', async () => {
     const s = await scenario();
+    const before = modelCalls;
     const controller = new AbortController();
+    let finish: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     handler = async (call, progress) => {
       await progress?.('{"answerMd":"临时');
-      await new Promise<void>((resolve) => {
-        if (call.signal.aborted) resolve();
-        else call.signal.addEventListener('abort', () => resolve(), { once: true });
-      });
-      throw new AiProviderError('AI_TIMEOUT', true);
+      await gate;
+      expect(call.signal.aborted).toBe(false);
+      return answer;
     };
     const response = await s.stream(controller.signal);
     const reader = response.body?.getReader();
     if (!reader) throw new Error('No stream');
     let text = '';
-    while (!text.includes('preview')) {
-      const part = await reader.read();
-      if (part.done) throw new Error('No preview');
-      text += new TextDecoder().decode(part.value);
+    try {
+      while (!text.includes('preview')) {
+        const part = await reader.read();
+        if (part.done) throw new Error('No preview');
+        text += new TextDecoder().decode(part.value);
+      }
+      controller.abort();
+      await reader.cancel().catch(() => undefined);
+    } finally {
+      finish?.();
     }
-    controller.abort();
-    await reader.cancel().catch(() => undefined);
     await vi.waitFor(
       async () => {
-        expect(await assistant(s.conv.id)).toMatchObject({ status: 'cancelled', contentMd: '' });
+        expect(await assistant(s.conv.id)).toMatchObject({
+          status: 'completed',
+          contentMd: '正式回答',
+        });
       },
       { timeout: 10000 },
     );
-    expect(
-      await f.db.aiRequests.findFirstOrThrow({
-        where: { requestKey: s.key, tenantId: f.tenantId },
-      }),
-    ).toMatchObject({ status: 'invalid', errorCode: 'AI_CANCELLED' });
+    const recovered = await f.request(
+      f.leader,
+      'GET',
+      `/requirements/${s.rid}/analysis-conversations/${s.conv.id}/requests?key=${s.key}`,
+    );
+    expect(recovered.statusCode, recovered.body).toBe(200);
+    expect(recovered.json()).toMatchObject({ status: 'success' });
+    expect(modelCalls - before).toBe(1);
   });
   it('clears preview before a bounded retry and rejects invalid final citations', async () => {
     const s = await scenario();

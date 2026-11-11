@@ -163,3 +163,8 @@
 r2仅更新设计，沿当前package/lockfile栈，目标新增运行时npm依赖0。用现有Table/Sheet/Virtual及自有字段比较；新增只读思维导图采用React/CSS/原生SVG连接线与HTML节点，不新增收费或许可不明导图库，不使用Mermaid/elkjs作为该视图实现。双通道/标注用现有Nest/Prisma持久化，无新框架。
 
 实际版本、许可/NOTICE义务及官方依据见[选型](changes/requirement-testing.md#6-技术选型与商用准入)和[本地检查](evidence/requirement-testing-license-inventory.json)。r2没有改变包/锁文件，原清单保留其核对时间。现有buffers0.1.1许可缺口、elkjs EPL-2.0义务、MySQL闭源组合分发和外部服务合同仍未认定通过；不能因导图零新增依赖就宣称全产品闭源分发无条件通过。
+
+
+## 2026-11-11 需求助手 AI Elements
+
+需求助手采用 shadcn 官方 AI Elements 的 Base UI 组合，保持现有 base-nova / React 19 / Tailwind 4 / @base-ui/react 主版本。按 registry 添加 Message Scroller、Message、Bubble、Trace、Item、Collapsible 与 HoverCard，保留项目原 Button/Separator/InputGroup；新增 @shadcn/react 0.3.1 并维护 Web 锁文件。不引入第二个 Markdown 渲染器、Vercel AI SDK 请求层或新 Agent 框架，继续复用服务端 REST/SSE。详见[实施说明](changes/requirement-ai-entry-unification.md)。

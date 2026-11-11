@@ -1,4 +1,35 @@
 {
+  "requirementAiSingleChat20261111": {
+    "date": "2026-11-11",
+    "status": "implemented_with_verification_limits",
+    "source": "changes/requirement-ai-entry-unification.md",
+    "scope": "Single conversation column; official AI Elements composition; outline reply and draft cards; composer sources; inline confirmation",
+    "checks": {
+      "webAssistantUnit": {
+        "passed": 11
+      },
+      "browserMock": {
+        "passed": 8,
+        "viewports": [
+          1440,
+          1280,
+          1024
+        ]
+      },
+      "intermediateCardBrowserSeparateRun": {
+        "passed": 3
+      },
+      "webTypecheck": "passed",
+      "changedFileLint": "passed"
+    },
+    "limits": [
+      "Full tests and production build not rerun for this UI-only followup",
+      "Browser uses mocked API; real model integration not verified"
+    ],
+    "baseCommit": "3d692c6",
+    "gitDelivery": "Commit and push authorized for UI followup; actual delivery is tracked in Git history.",
+    "deployed": false
+  },
   "requirementAiAssistant20261111": {
     "date": "2026-11-11",
     "status": "implemented_with_verification_limits",

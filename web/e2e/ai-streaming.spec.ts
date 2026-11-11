@@ -153,7 +153,7 @@ for (const width of [1440, 1280, 1024])
         drafts = {
           schemaVersion: 1,
           sourceRequestId: rid,
-          sourceMessageId: mid,
+          sourceMessageId: rid,
           sourceVersion: 0,
           sourceSnapshot: { contextHash: 'a'.repeat(64), selectedPrds: [] },
           state: 'confirmed',
@@ -183,7 +183,7 @@ for (const width of [1440, 1280, 1024])
         drafts = {
           schemaVersion: 1,
           sourceRequestId: rid,
-          sourceMessageId: mid,
+          sourceMessageId: rid,
           sourceVersion: 0,
           sourceSnapshot: { contextHash: 'a'.repeat(64), selectedPrds: [] },
           state: 'pending',
@@ -239,14 +239,14 @@ for (const width of [1440, 1280, 1024])
       await expect(
         page.getByText('已检查现有任务，登录输入边界尚未覆盖。', { exact: true }),
       ).toBeVisible();
-      if (width < 1280) await page.getByRole('button', { name: '资料与草稿', exact: true }).click();
+
       await page.getByLabel('标题', { exact: true }).fill('编辑后的登录输入校验');
-      if (width < 1280) await page.keyboard.press('Escape');
+
       await page.getByRole('link', { name: '返回需求', exact: true }).click();
       await expect(page.getByRole('dialog', { name: '放弃未保存的修改？' })).toBeVisible();
       await page.getByRole('button', { name: '继续编辑', exact: true }).click();
       await expect(page.getByRole('dialog', { name: '放弃未保存的修改？' })).toBeHidden();
-      if (width < 1280) await page.getByRole('button', { name: '资料与草稿', exact: true }).click();
+
       await expect(page.getByLabel('标题', { exact: true })).toHaveValue('编辑后的登录输入校验');
       await page.screenshot({
         path: test.info().outputPath(`assistant-stream-${width}.png`),

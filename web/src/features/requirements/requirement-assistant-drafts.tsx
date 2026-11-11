@@ -1,5 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,18 +10,15 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldGroup, FieldLabel, FieldError } from '@/components/ui/field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Separator } from '@/components/ui/separator';
 import { Trace, TraceLine, TraceTitle, TraceDescription } from '@/components/ui/trace';
-import { Item, ItemContent, ItemTitle, ItemActions } from '@/components/ui/item';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
+  Item,
+  ItemContent,
+  ItemTitle,
+  ItemDescription,
+  ItemActions,
+  ItemGroup,
+} from '@/components/ui/item';
 import {
   Select,
   SelectTrigger,
@@ -63,12 +59,6 @@ const formSchema = z.object({
   selectedDraftIds: z.array(z.string()).max(8),
 });
 type Values = z.infer<typeof formSchema>;
-const media = '(min-width: 1280px)';
-function subscribe(listener: () => void) {
-  const m = window.matchMedia(media);
-  m.addEventListener('change', listener);
-  return () => m.removeEventListener('change', listener);
-}
 const values = (data: AssistantDraftResponse): Values => ({
   drafts:
     data.draftSet?.drafts.map((draft) => ({
@@ -81,7 +71,7 @@ const values = (data: AssistantDraftResponse): Values => ({
     })) ?? [],
   selectedDraftIds: data.draftSet?.selectedDraftIds ?? [],
 });
-export function AssistantDraftPanel({
+export function AssistantDraftEditor({
   scope,
   cid,
   data,
@@ -90,9 +80,6 @@ export function AssistantDraftPanel({
   discarding = false,
   onRefresh,
   onDirty,
-  open,
-  onOpenChange,
-  sources,
 }: {
   scope: ResourceScope;
   cid: string;
@@ -102,18 +89,14 @@ export function AssistantDraftPanel({
   discarding?: boolean;
   onRefresh: () => Promise<unknown>;
   onDirty: (dirty: boolean) => void;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  sources: ReactNode;
 }) {
-  const desktop = useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(media).matches,
-    () => true,
-  );
   const [base, setBase] = useState(data);
   const [error, setError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirmation = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (confirmOpen) confirmation.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [confirmOpen]);
   const [keepCompleted, setKeepCompleted] = useState(false);
   const [attempt, setAttempt] = useState<{ key: string; body: DraftConfirm } | null>(null);
   const client = useQueryClient();
@@ -124,15 +107,16 @@ export function AssistantDraftPanel({
   const { fields, remove } = useFieldArray({ control: form.control, name: 'drafts' });
   const dirty = form.formState.isDirty;
   useEffect(() => {
-    onDirty(dirty && !discarding);
+    onDirty((dirty || confirmOpen || Boolean(attempt)) && !discarding);
     return () => onDirty(false);
-  }, [dirty, discarding, onDirty]);
-  if (!dirty && data && base !== data) setBase(data);
+  }, [dirty, confirmOpen, attempt, discarding, onDirty]);
+  const editable = !dirty && !confirmOpen && !attempt;
+  if (editable && data && base !== data) setBase(data);
   useEffect(() => {
-    if (!dirty && data) {
+    if (editable && data) {
       form.reset(values(data));
     }
-  }, [data, dirty, form]);
+  }, [data, editable, form]);
   const selected = useWatch({ control: form.control, name: 'selectedDraftIds' });
   const mutation = useMutation({
     mutationFn: async (action: 'save' | 'confirm') => {
@@ -177,12 +161,14 @@ export function AssistantDraftPanel({
     },
   });
   const locked =
-    disabled || mutation.isPending || base?.draftSet?.state === 'confirmed' || Boolean(attempt);
-  const conflicts = dirty && data?.draftVersion !== base?.draftVersion;
+    disabled ||
+    mutation.isPending ||
+    confirmOpen ||
+    base?.draftSet?.state === 'confirmed' ||
+    Boolean(attempt);
+  const conflicts = !editable && data?.draftVersion !== base?.draftVersion;
   const content = (
-    <div className="flex min-h-0 min-w-0 flex-col gap-5">
-      {sources}
-      <Separator />
+    <section aria-label="当前任务草稿" className="flex min-w-0 flex-col gap-5">
       <Trace aria-label="任务草稿概览">
         <TraceLine>
           <TraceTitle>当前任务草稿</TraceTitle>
@@ -410,7 +396,7 @@ export function AssistantDraftPanel({
           )}
         </>
       )}
-    </div>
+    </section>
   );
   return (
     <>
@@ -419,79 +405,64 @@ export function AssistantDraftPanel({
         saving={mutation.isPending}
         description="任务草稿还有未保存修改或创建结果待恢复，离开会丢失本地操作记录。"
       />
-      <>
-        {desktop ? (
-          <aside
-            className="min-h-0 min-w-0 overflow-y-auto border-l pl-5"
-            aria-label="参考资料与任务草稿"
-          >
-            {content}
-          </aside>
-        ) : (
-          <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-              <SheetHeader>
-                <SheetTitle>参考资料与任务草稿</SheetTitle>
-              </SheetHeader>
-              <div className="px-4 pb-5">{content}</div>
-            </SheetContent>
-          </Sheet>
-        )}
-      </>
-      <Dialog
-        open={confirmOpen}
-        onOpenChange={(v) => {
-          if (!mutation.isPending && !attempt) setConfirmOpen(v);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>创建选中的 {selected.length} 项任务？</DialogTitle>
-            <DialogDescription>
-              本次编辑与任务创建将一起保存，任务继承需求当前迭代。
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-2">
-            {form
-              .getValues('drafts')
-              .filter((d) => selected.includes(d.draftId))
-              .map((d) => (
-                <Item key={d.draftId}>
-                  <ItemContent>
-                    <ItemTitle>{d.title}</ItemTitle>
-                  </ItemContent>
-                </Item>
-              ))}
-          </div>
-          {completedRequirement && (
-            <Field orientation="horizontal">
-              <Checkbox
-                checked={keepCompleted}
-                onCheckedChange={(v) => setKeepCompleted(v === true)}
-                id="assistant-keep-completed"
-              />
-              <FieldLabel htmlFor="assistant-keep-completed">
-                确认新增任务，并保留需求已完成状态
-              </FieldLabel>
-            </Field>
-          )}
-          <DialogFooter>
-            <Button
-              variant="secondary"
-              disabled={mutation.isPending || Boolean(attempt)}
-              onClick={() => setConfirmOpen(false)}
-            >
-              取消
-            </Button>
-            <Button
-              disabled={mutation.isPending || (completedRequirement && !keepCompleted)}
-              onClick={() => mutation.mutate('confirm')}
-            >
-              {mutation.isPending ? '正在创建…' : '确认创建任务'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {content}
+      {confirmOpen && (
+        <section ref={confirmation} aria-label="任务创建确认" className="flex flex-col gap-4">
+          <Item variant="outline" size="sm">
+            <ItemContent>
+              <ItemTitle>创建选中的 {selected.length} 项任务？</ItemTitle>
+              <ItemDescription>
+                本次编辑与任务创建将一起保存，任务继承需求当前迭代。确认或取消后可继续讨论。
+              </ItemDescription>
+              <ItemGroup className="gap-1">
+                {form
+                  .getValues('drafts')
+                  .filter((d) => selected.includes(d.draftId))
+                  .map((d) => (
+                    <Item key={d.draftId}>
+                      <ItemContent>
+                        <ItemTitle>{d.title}</ItemTitle>
+                      </ItemContent>
+                    </Item>
+                  ))}
+              </ItemGroup>
+              {completedRequirement && (
+                <Field orientation="horizontal">
+                  <Checkbox
+                    checked={keepCompleted}
+                    onCheckedChange={(v) => setKeepCompleted(v === true)}
+                    id="assistant-keep-completed"
+                  />
+                  <FieldLabel htmlFor="assistant-keep-completed">
+                    确认新增任务，并保留需求已完成状态
+                  </FieldLabel>
+                </Field>
+              )}
+            </ItemContent>
+            <ItemActions className="justify-end">
+              <Button
+                variant="secondary"
+                disabled={mutation.isPending || Boolean(attempt)}
+                onClick={() => setConfirmOpen(false)}
+              >
+                取消
+              </Button>
+              <Button
+                disabled={
+                  disabled ||
+                  mutation.isPending ||
+                  conflicts ||
+                  data?.sourceState === 'changed' ||
+                  (completedRequirement && !keepCompleted)
+                }
+                onClick={() => mutation.mutate('confirm')}
+              >
+                {mutation.isPending ? '正在创建…' : '确认创建任务'}
+              </Button>
+            </ItemActions>
+          </Item>
+        </section>
+      )}
     </>
   );
 }

@@ -190,4 +190,6 @@
 
 ## 2026-11-11 需求助手
 
-需求只保留“AI 助手”，跳转原拆解独立页面；移除原 AI 分析侧栏。采用 shadcn 官方 AI Elements 的 Base UI 组合，保持既有扁平风格、统一安全 Markdown。桌面为对话和资料/草稿两区，1024 用 Sheet；不再常驻第三列。会话/生成草稿服务端保存，人工编辑显式保存，普通讨论不创建任务；返回原页签、未保存提醒与 409 保留沿用项目规范。详见[实施说明](../../.project-flow/changes/requirement-ai-entry-unification.md)。
+需求只保留“AI 助手”，跳转原拆解独立页面；移除原 AI 分析侧栏。采用 shadcn 官方 AI Elements 的 Base UI 组合，保持既有扁平风格、统一安全 Markdown。1440/1280/1024 均采用居中的单列对话，无右栏和资料 Sheet；资料选择放入 InputGroup 顶部的 Trace 折叠区。AI 回答/临时预览用 Bubble outline 卡片，Header 标示角色、Footer + Tooltip 承载复制；来源按 Sources 的 Trace 折叠链接呈现。当前草稿在来源回复后以卡片编辑，创建确认采用官方 Item outline + Button 在卡片内展开。组件颜色、边框、圆角和内边距沿用默认变体，仅调整容器排版；输入区采用官方圆形图标发送/停止按钮，Enter 发送、Shift+Enter 换行，输入法组合状态不提交。会话/生成草稿服务端保存，人工编辑显式保存，普通讨论不创建任务；返回原页签、未保存提醒与 409 保留沿用项目规范。详见[实施说明](../../.project-flow/changes/requirement-ai-entry-unification.md)。
+
+需求助手对话面板使用统一 `bg-muted/20` 浅背景、`rounded-xl` 圆角和主题边框，包住消息与输入区。输入区沿用 InputGroup 边框并使用 `shadow-xs`，内部保持透明（包括禁用与暗色状态），不叠加底色；这是用户确认的页面局部样式，不修改通用组件。

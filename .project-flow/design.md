@@ -455,6 +455,6 @@ r2：项目“测试”包含用例与执行记录；执行记录区分人工/AI
 
 ## 2026-11-11 统一需求 AI 助手页面
 
-本增量替代上文对话式拆解的临时聊天与个人分析侧栏布局。需求详情仅有“AI 助手”，沿用原 /breakdown 路由；历史会话/新会话/删除在页头，对话为主区，1440/1280 桌面右侧 360px 资料/草稿辅助区，1024 收为 Sheet。整套聊天、输入、来源、草稿概览与创建确认采用 shadcn 官方 AI Elements Base UI 模式（Message Scroller、Message、Bubble、InputGroup、Trace、HoverCard、Item）。正式 Markdown 复用安全渲染，临时流式预览明确标识、不可确认。
+本增量替代上文对话式拆解的临时聊天与个人分析侧栏布局。需求详情仅有“AI 助手”，沿用原 /breakdown 路由；历史会话/新会话/删除在页头，1440/1280/1024 均为单列对话；资料选择收进输入区的折叠入口，任务草稿和创建确认放在来源回复后的卡片中，不设右栏和资料 Sheet。AI 回答及临时预览使用官方 Bubble outline 卡片变体，沿用默认颜色、边框、圆角与内边距，复制操作放在 MessageFooter + Tooltip。整套聊天、输入、来源、草稿概览与创建确认采用 shadcn 官方 AI Elements Base UI 模式（Message Scroller、Message、Bubble、InputGroup、Trace、HoverCard、Item）。正式 Markdown 复用安全渲染，临时流式预览明确标识、不可确认。
 
-“发送”持续讨论需求、验收与已保存草稿；“生成任务草稿”才产生候选，重新生成先提示替换。源变化、未保存、保存中、已保存、已创建分别如实显示；dirty 表单不被回读覆盖，409 保留编辑，确认前显示选中任务。已发送会话与已保存草稿刷新恢复；未发送输入/未保存编辑由统一提醒保护。断开订阅与主动停止分开，未知结果回查原键；返回需求保留页签/资料定位。具体接口与验收见[实施说明](changes/requirement-ai-entry-unification.md)。
+“发送”持续讨论需求、验收与已保存草稿；“生成任务草稿”才产生候选，重新生成先提示替换。源变化、未保存、保存中、已保存、已创建分别如实显示；dirty 表单不被回读覆盖，409 保留编辑，确认前用 Item outline + Button 在卡片内显示选中任务，审阅期间锁定编辑。Prompt Input 使用圆形图标发送/停止按钮；Enter 发送，Shift+Enter 换行，输入法组合状态不提交。Sources 使用 Trace 可折叠来源链接，标明新标签页打开。已发送会话与已保存草稿刷新恢复；未发送输入/未保存编辑由统一提醒保护。断开订阅与主动停止分开，未知结果回查原键；返回需求保留页签/资料定位。具体接口与验收见[实施说明](changes/requirement-ai-entry-unification.md)。

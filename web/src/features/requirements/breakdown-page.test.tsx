@@ -351,6 +351,7 @@ describe('unified persistent requirement assistant', () => {
     );
     harness();
     await ready();
+    fireEvent.click(screen.getByRole('button', { name: '参考资料' }));
     fireEvent.click(screen.getByRole('checkbox', { name: '采用全部 PRD' }));
     fireEvent.click(screen.getByRole('checkbox', { name: /业务规则.md/ }));
     fireEvent.click(screen.getByRole('button', { name: '生成任务草稿' }));
@@ -379,6 +380,10 @@ describe('unified persistent requirement assistant', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: '保存草稿' })).toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: '确认创建' }));
     expect(assistantApi.confirmAssistantDrafts).not.toHaveBeenCalled();
+    expect(screen.getByRole('region', { name: '任务创建确认' })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('人工修改的校验任务')).toBeDisabled();
+    expect(screen.getByRole('button', { name: '生成任务草稿' })).toBeDisabled();
+    expect(screen.queryByRole('dialog', { name: /创建选中的/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '确认创建任务' }));
     await waitFor(() => expect(assistantApi.confirmAssistantDrafts).toHaveBeenCalled());
     expect(vi.mocked(assistantApi.confirmAssistantDrafts).mock.calls[0]?.[2]).toMatchObject({
@@ -466,6 +471,41 @@ describe('unified persistent requirement assistant', () => {
     await waitFor(() => expect(assistantApi.deleteAnalysisConversation).toHaveBeenCalled());
     await waitFor(() => expect(router.state.location.search).not.toContain('conversationId'));
     expect(screen.queryByRole('dialog', { name: '放弃未保存的修改？' })).not.toBeInTheDocument();
+  });
+  it('keeps draft edits when loading the original reply moves them within the conversation', async () => {
+    data = pendingDrafts();
+    const message = (id: string, sequence: number, contentMd: string): AnalysisMessage => ({
+      id,
+      sequence,
+      role: 'assistant',
+      intent: 'discussion',
+      payload: null,
+      contentMd,
+      aiRequestId: id,
+      status: 'completed',
+      sourceManifest: null,
+      contextHash: 'hash',
+      createdAt: '2026-11-11T00:00:00Z',
+    });
+    vi.mocked(resourceApi.getAnalysisMessages).mockImplementation((_scope, _cid, _signal, cursor) =>
+      Promise.resolve({
+        conversation,
+        items: cursor
+          ? [message(requestId, 2, '原始生成回复')]
+          : [message(fileId, 4, '后续讨论回复')],
+        nextCursor: cursor ? null : requestId,
+      }),
+    );
+    harness();
+    await ready();
+    fireEvent.change(await screen.findByDisplayValue('实现登录校验'), {
+      target: { value: '保留对话内的人工编辑' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '加载更早消息' }));
+    expect(await screen.findByText('原始生成回复')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('保留对话内的人工编辑')).toBeInTheDocument();
+    expect(screen.getAllByRole('region', { name: '当前任务草稿' })).toHaveLength(1);
+    expect(assistantApi.saveAssistantDrafts).not.toHaveBeenCalled();
   });
   it('allows saved history reading when both model capabilities are unavailable', async () => {
     available = false;

@@ -237,7 +237,7 @@ async function setup(page: Page) {
           createdAt: now,
         });
         rows.push({
-          id: crypto.randomUUID(),
+          id: requestId,
           sequence: rows.length + 1,
           role: 'assistant',
           contentMd: answerMd,
@@ -357,8 +357,11 @@ test('unified assistant restores its stored discussion after refresh', async ({ 
   await expect(page.getByRole('button', { name: 'AI 分析', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'AI 助手', exact: true }).click();
   await expect(page).toHaveURL(/breakdown/);
-  await page.getByRole('textbox', { name: '需求讨论问题' }).fill('请检查需求遗漏');
-  await page.getByRole('button', { name: '发送', exact: true }).click();
+  const prompt = page.getByRole('textbox', { name: '需求讨论问题' });
+  await prompt.fill('请检查需求遗漏');
+  await prompt.press('Shift+Enter');
+  await expect(prompt).toHaveValue('请检查需求遗漏\n');
+  await prompt.press('Enter');
   await expect(page.getByText('此需求围绕团队协作展开，建议补充异常分支。')).toBeVisible();
   await page.reload();
   await expect(page.getByText('此需求围绕团队协作展开，建议补充异常分支。')).toBeVisible();
@@ -375,27 +378,56 @@ for (const width of [1440, 1280, 1024])
     );
     await page.getByRole('link', { name: 'AI 助手', exact: true }).click();
     await expect(page).toHaveURL(/breakdown/);
-    if (width < 1280) await page.getByRole('button', { name: '资料与草稿', exact: true }).click();
+
+    await page.getByRole('button', { name: '参考资料', exact: true }).click();
     await page.getByRole('checkbox', { name: '采用全部 PRD', exact: true }).uncheck();
     await page.getByRole('checkbox', { name: '用户流程.md · r1', exact: true }).check();
-    if (width < 1280) await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: '参考资料', exact: true }).click();
+
     await page.getByRole('button', { name: '生成任务草稿', exact: true }).click();
     await expect(page.getByText('建议补充登录异常反馈。', { exact: true })).toBeVisible();
-    if (width < 1280) await page.getByRole('button', { name: '资料与草稿', exact: true }).click();
+    await expect(
+      page.locator('[data-slot="bubble"][data-variant="outline"]').filter({
+        hasText: '建议补充登录异常反馈。',
+      }),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-slot="bubble"][data-variant="outline"]').filter({
+        has: page.getByRole('region', { name: '当前任务草稿' }),
+      }),
+    ).toBeVisible();
+
     await page.getByLabel('标题', { exact: true }).fill('人工修改后的登录异常反馈');
+    await expect(page.getByRole('complementary', { name: '参考资料与任务草稿' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '资料与草稿', exact: true })).toHaveCount(0);
+    await expect(
+      page
+        .locator('[data-slot="message-scroller-content"]')
+        .getByRole('region', { name: '当前任务草稿' }),
+    ).toBeVisible();
     await page.getByRole('button', { name: '保存草稿', exact: true }).click();
     await expect(page.getByRole('button', { name: '保存草稿', exact: true })).toBeDisabled();
     await page.reload();
-    if (width < 1280) await page.getByRole('button', { name: '资料与草稿', exact: true }).click();
+
     await expect(page.getByLabel('标题', { exact: true })).toHaveValue('人工修改后的登录异常反馈');
     expect(
       await page.evaluate<boolean>('document.documentElement.scrollWidth <= window.innerWidth'),
     ).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`assistant-${width}.png`), fullPage: true });
     await page.getByRole('button', { name: '确认创建', exact: true }).click();
+    await expect(
+      page
+        .locator('[data-slot="message-scroller-content"]')
+        .getByRole('region', { name: '任务创建确认' }),
+    ).toBeVisible();
+    await expect(page.getByRole('dialog', { name: /创建选中的/ })).toHaveCount(0);
+    await page.screenshot({
+      path: testInfo.outputPath(`assistant-confirmation-${width}.png`),
+      fullPage: true,
+    });
     await page.getByRole('button', { name: '确认创建任务', exact: true }).click();
     await expect(page.getByRole('link', { name: 'FLOW-T-9', exact: true })).toBeVisible();
-    if (width < 1280) await page.keyboard.press('Escape');
+
     await page.getByRole('link', { name: '返回需求', exact: true }).click();
     await expect(page).toHaveURL(/tab=prd/);
   });

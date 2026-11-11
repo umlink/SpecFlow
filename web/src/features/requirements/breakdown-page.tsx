@@ -7,7 +7,17 @@ import {
   useQueryClient,
   queryOptions,
 } from '@tanstack/react-query';
-import { ArrowLeft, Copy, FileText, Plus, Send, Sparkles, Square, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowUp,
+  ArrowUpRight,
+  Copy,
+  FileText,
+  Plus,
+  Sparkles,
+  Square,
+  Trash2,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -39,8 +49,10 @@ import {
   TraceCollapsibleContent,
   TraceLine,
   TraceTitle,
+  TraceIcon,
   TraceDescription,
 } from '@/components/ui/trace';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/components/ui/hover-card';
 import {
   Dialog,
@@ -63,6 +75,7 @@ import { useSession } from '@/lib/auth/session';
 import { paths } from '@/lib/paths';
 import { detailReturnPath } from '@/lib/detail-navigation';
 import { ApiError, isAbortError, retryReadFailure } from '@/lib/api/client';
+import { cn } from '@/lib/utils';
 import { projectQuery } from '@/features/projects';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import { AiAvailabilityNotice, aiFailureMessage } from '@/features/ai/availability-notice';
@@ -83,7 +96,7 @@ import {
   getAnalysisRequest,
   cancelAnalysisRequest,
 } from './requirement-assistant-api';
-import { AssistantDraftPanel } from './requirement-assistant-drafts';
+import { AssistantDraftEditor } from './requirement-assistant-drafts';
 import type { ResourceScope, AnalysisInput, AnalysisMessage } from './resource-schemas';
 
 const suggestions = [
@@ -159,6 +172,15 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
       .slice()
       .reverse()
       .flatMap((p) => p.items) ?? [];
+  type ConversationEntry = { kind: 'message'; row: AnalysisMessage } | { kind: 'drafts' };
+  const draftSet = draftQuery.data?.draftSet;
+  const conversationEntries = rows.flatMap<ConversationEntry>((row) => [
+    { kind: 'message', row },
+    ...(draftSet?.sourceMessageId === row.id ? [{ kind: 'drafts' as const }] : []),
+  ]);
+  if (draftSet && !rows.some((row) => row.id === draftSet.sourceMessageId)) {
+    conversationEntries.push({ kind: 'drafts' });
+  }
   const conversation = messages.data?.pages[0]?.conversation;
   const [question, setQuestion] = useState('');
   type Selection = {
@@ -193,13 +215,13 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
   const [error, setError] = useState('');
   const [dirtyDraft, setDirtyDraft] = useState(false);
   const onDirty = useCallback((dirty: boolean) => setDirtyDraft(dirty), []);
-  const [panelOpen, setPanelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletedCid, setDeletedCid] = useState('');
   const [localRequest, setLocalRequest] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const operation = useRef<{ cid: string; body: AnalysisInput; key: string } | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const promptForm = useRef<HTMLFormElement>(null);
   const localCompleted = rows.some(
     (row) =>
       row.aiRequestId === localRequest && row.role === 'assistant' && row.status !== 'pending',
@@ -405,36 +427,54 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
       : source.resourceId
         ? `${paths.requirement(tenantId, projectId, requirementId)}?${query}`
         : paths.requirement(tenantId, projectId, requirementId);
+    const unavailable = Boolean(source.resourceId) && !valid;
     return (
       <HoverCard key={source.sourceId}>
         <HoverCardTrigger
           render={
-            <Button
-              variant="link"
-              size="sm"
-              disabled={Boolean(source.resourceId) && !valid}
-              nativeButton={false}
-              role="link"
-              render={<Link to={target} />}
-            />
+            unavailable ? (
+              <span aria-disabled="true" />
+            ) : (
+              <Link to={target} target="_blank" rel="noreferrer" />
+            )
           }
         >
-          {source.name}
+          <TraceLine status={unavailable ? 'error' : undefined}>
+            <TraceIcon>
+              <FileText />
+            </TraceIcon>
+            <TraceTitle>
+              {source.name}
+              <span className="sr-only">（在新标签页打开）</span>
+            </TraceTitle>
+            <TraceIcon>
+              <ArrowUpRight />
+            </TraceIcon>
+          </TraceLine>
         </HoverCardTrigger>
         <HoverCardContent>
           <p>
             {source.name} · 修订 {source.contentRevision}
           </p>
           <p className="text-sm text-muted-foreground">
-            {valid || !source.resourceId ? '来源定位将重新检查当前权限。' : '来源已更新或不可用。'}
+            {unavailable ? '来源已更新或不可用。' : '来源定位将重新检查当前权限。'}
           </p>
         </HoverCardContent>
       </HoverCard>
     );
   };
+  const canSend = !(
+    archived ||
+    busy ||
+    uncertain ||
+    dirtyDraft ||
+    !question.trim() ||
+    !documents.data ||
+    !sessionReady ||
+    !featureAvailability(availability.data, 'requirement_analysis').available
+  );
   const sources = (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium">参考资料</h2>
       <p className="text-xs text-muted-foreground">
         需求描述与验收标准始终采用。资料与会话补充将发送至组织配置的模型。
       </p>
@@ -489,7 +529,7 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
     </section>
   );
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-4">
+    <div className="mx-auto flex h-full min-h-0 w-full min-w-0 max-w-4xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <Button
@@ -509,15 +549,6 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
             </p>
           </div>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="xl:hidden"
-          onClick={() => setPanelOpen(true)}
-        >
-          <FileText data-icon="inline-start" />
-          资料与草稿
-        </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Select
@@ -605,10 +636,10 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
           </AlertDescription>
         </Alert>
       )}
-      <div className="grid min-h-0 flex-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex min-h-0 min-w-0 flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-muted/20 p-4">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
           <MessageScrollerProvider defaultScrollPosition="end">
-            <MessageScroller className="min-h-64 flex-1">
+            <MessageScroller className="min-h-32 flex-1">
               <MessageScrollerViewport preserveScrollOnPrepend>
                 <MessageScrollerContent className="px-1 py-4">
                   {messages.hasNextPage && (
@@ -642,179 +673,240 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
                       </div>
                     </Empty>
                   )}
-                  {rows.map((row) => (
-                    <MessageScrollerItem
-                      key={row.id}
-                      messageId={row.id}
-                      scrollAnchor={row.role === 'user'}
-                    >
-                      <Message align={row.role === 'user' ? 'end' : 'start'}>
-                        <MessageContent>
-                          <MessageHeader>
-                            {row.role === 'user' ? '你' : 'AI 助手'}
-                            {row.intent === 'breakdown' && ' · 任务评估'}
-                          </MessageHeader>
-                          <Bubble variant={row.role === 'user' ? 'muted' : 'ghost'}>
-                            <BubbleContent>
-                              {row.contentMd && <MarkdownPreview source={row.contentMd} />}
-                              <p role="status" className="text-xs text-muted-foreground">
-                                {statuses[row.status]}
-                              </p>
-                              {(row.status === 'failed' || row.status === 'invalid') &&
-                                row.aiRequestId && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                      if (row.aiRequestId)
-                                        void getAnalysisRequest(
-                                          scope,
-                                          cid,
-                                          row.aiRequestId,
-                                          new AbortController().signal,
-                                        )
-                                          .then((result) =>
-                                            setError(requestFailureText(result.errorCode)),
-                                          )
-                                          .catch((failure) => setError(aiFailureMessage(failure)));
-                                    }}
-                                  >
-                                    查看失败原因
-                                  </Button>
+                  {conversationEntries.map((entry) => {
+                    if (entry.kind === 'drafts')
+                      return (
+                        <MessageScrollerItem
+                          key="current-drafts"
+                          messageId={`drafts-${draftSet?.sourceRequestId ?? cid}`}
+                        >
+                          <Message>
+                            <MessageContent>
+                              <MessageHeader>AI 助手 · 任务草稿</MessageHeader>
+                              <Bubble variant="outline" className="w-full max-w-full">
+                                <BubbleContent className="flex w-full flex-col gap-4">
+                                  <AssistantDraftEditor
+                                    scope={scope}
+                                    cid={cid}
+                                    data={draftQuery.data}
+                                    disabled={
+                                      archived || busy || requirement.data.status === 'cancelled'
+                                    }
+                                    discarding={
+                                      Boolean(deletedCid) ||
+                                      (manage.isPending && manage.variables === 'delete')
+                                    }
+                                    completedRequirement={requirement.data.status === 'done'}
+                                    onRefresh={refresh}
+                                    onDirty={onDirty}
+                                  />
+                                </BubbleContent>
+                              </Bubble>
+                            </MessageContent>
+                          </Message>
+                        </MessageScrollerItem>
+                      );
+                    const row = entry.row;
+                    return (
+                      <MessageScrollerItem
+                        key={`message-${row.id}`}
+                        messageId={row.id}
+                        scrollAnchor={row.role === 'user'}
+                      >
+                        <Message align={row.role === 'user' ? 'end' : 'start'}>
+                          <MessageContent>
+                            <MessageHeader>
+                              {row.role === 'user' ? '你' : 'AI 助手'}
+                              {row.intent === 'breakdown' && ' · 任务评估'}
+                            </MessageHeader>
+                            <Bubble
+                              variant={row.role === 'user' ? 'muted' : 'outline'}
+                              className={cn(row.role === 'assistant' && 'w-full max-w-full')}
+                            >
+                              <BubbleContent
+                                className={cn(
+                                  row.role === 'assistant' && 'flex w-full flex-col gap-4',
                                 )}
-                            </BubbleContent>
-                          </Bubble>
-                          {row.role === 'assistant' && row.sourceManifest && (
-                            <Trace>
-                              <TraceCollapsible>
-                                <TraceCollapsibleTrigger>
-                                  <TraceLine>
-                                    <TraceTitle>参考来源</TraceTitle>
-                                    <TraceDescription>
-                                      {row.sourceManifest.sources.length} 项
-                                    </TraceDescription>
-                                  </TraceLine>
-                                </TraceCollapsibleTrigger>
-                                <TraceCollapsibleContent>
-                                  <div className="flex flex-wrap gap-1">
-                                    {row.sourceManifest.sources.map((s) => sourceLink(row, s))}
-                                  </div>
-                                </TraceCollapsibleContent>
-                              </TraceCollapsible>
-                            </Trace>
-                          )}
-                          {row.payload?.output.assessment.length ? (
-                            <Trace>
-                              <TraceCollapsible>
-                                <TraceCollapsibleTrigger>
-                                  <TraceLine>
-                                    <TraceTitle>任务覆盖评估</TraceTitle>
-                                  </TraceLine>
-                                </TraceCollapsibleTrigger>
-                                <TraceCollapsibleContent>
-                                  <div className="flex flex-col gap-3">
-                                    {row.payload.output.assessment.map((a, i) => (
-                                      <div key={i}>
-                                        <Badge variant="outline">{coverage[a.coverage]}</Badge>
-                                        <p className="text-sm">{a.requirement}</p>
-                                        <MarkdownPreview source={a.explanation} />
-                                      </div>
-                                    ))}
-                                  </div>
-                                </TraceCollapsibleContent>
-                              </TraceCollapsible>
-                            </Trace>
-                          ) : null}
-                          {Boolean(row.payload?.output.questions.length) && (
-                            <Trace>
-                              <TraceCollapsible>
-                                <TraceCollapsibleTrigger>
-                                  <TraceLine>
-                                    <TraceTitle>待澄清问题</TraceTitle>
-                                    <TraceDescription>
-                                      {row.payload?.output.questions.length} 项
-                                    </TraceDescription>
-                                  </TraceLine>
-                                </TraceCollapsibleTrigger>
-                                <TraceCollapsibleContent>
-                                  <div className="flex flex-col gap-2">
-                                    {row.payload?.output.questions.map((question, index) => (
-                                      <MarkdownPreview key={index} source={question} />
-                                    ))}
-                                  </div>
-                                </TraceCollapsibleContent>
-                              </TraceCollapsible>
-                            </Trace>
-                          )}
-                          {Boolean(row.payload?.output.drafts.length) && (
-                            <Trace>
-                              <TraceCollapsible>
-                                <TraceCollapsibleTrigger>
-                                  <TraceLine>
-                                    <TraceTitle>本轮生成草稿</TraceTitle>
-                                    <TraceDescription>
-                                      {row.payload?.output.drafts.length} 项
-                                    </TraceDescription>
-                                  </TraceLine>
-                                </TraceCollapsibleTrigger>
-                                <TraceCollapsibleContent>
-                                  <div className="flex flex-col gap-3">
-                                    {row.payload?.output.drafts.map((draft, index) => (
-                                      <div key={index}>
-                                        <p className="text-sm font-medium">
-                                          {draft.title} · {draft.priority}
-                                        </p>
-                                        <MarkdownPreview source={draft.descriptionMd ?? ''} />
-                                      </div>
-                                    ))}
-                                  </div>
-                                </TraceCollapsibleContent>
-                              </TraceCollapsible>
-                            </Trace>
-                          )}
-                          {row.payload?.confirmation && (
-                            <div className="flex flex-wrap gap-2">
-                              {row.payload.confirmation.createdTasks.map((t) => (
-                                <Button
-                                  key={t.id}
-                                  variant="link"
-                                  size="sm"
-                                  nativeButton={false}
-                                  role="link"
-                                  render={<Link to={paths.task(tenantId, projectId, t.id)} />}
-                                >
-                                  {t.code}
-                                </Button>
-                              ))}
-                            </div>
-                          )}
-                          {row.role === 'assistant' && row.contentMd && (
-                            <MessageFooter>
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label="复制回答"
-                                onClick={() =>
-                                  void navigator.clipboard
-                                    .writeText(row.contentMd)
-                                    .catch(() => setError('复制失败，请选择文字复制。'))
-                                }
                               >
-                                <Copy />
-                              </Button>
-                            </MessageFooter>
-                          )}
-                        </MessageContent>
-                      </Message>
-                    </MessageScrollerItem>
-                  ))}
+                                {row.contentMd && <MarkdownPreview source={row.contentMd} />}
+                                {statuses[row.status] && (
+                                  <p role="status" className="text-xs text-muted-foreground">
+                                    {statuses[row.status]}
+                                  </p>
+                                )}
+                                {(row.status === 'failed' || row.status === 'invalid') &&
+                                  row.aiRequestId && (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        if (row.aiRequestId)
+                                          void getAnalysisRequest(
+                                            scope,
+                                            cid,
+                                            row.aiRequestId,
+                                            new AbortController().signal,
+                                          )
+                                            .then((result) =>
+                                              setError(requestFailureText(result.errorCode)),
+                                            )
+                                            .catch((failure) =>
+                                              setError(aiFailureMessage(failure)),
+                                            );
+                                      }}
+                                    >
+                                      查看失败原因
+                                    </Button>
+                                  )}
+                                {row.role === 'assistant' && row.sourceManifest && (
+                                  <Trace>
+                                    <TraceCollapsible>
+                                      <TraceCollapsibleTrigger>
+                                        <TraceLine>
+                                          <TraceIcon>
+                                            <FileText />
+                                          </TraceIcon>
+                                          <TraceTitle>参考来源</TraceTitle>
+                                          <TraceDescription>
+                                            {row.sourceManifest.sources.length} 项
+                                          </TraceDescription>
+                                        </TraceLine>
+                                      </TraceCollapsibleTrigger>
+                                      <TraceCollapsibleContent>
+                                        <Trace>
+                                          {row.sourceManifest.sources.map((s) =>
+                                            sourceLink(row, s),
+                                          )}
+                                        </Trace>
+                                      </TraceCollapsibleContent>
+                                    </TraceCollapsible>
+                                  </Trace>
+                                )}
+                                {row.payload?.output.assessment.length ? (
+                                  <Trace>
+                                    <TraceCollapsible>
+                                      <TraceCollapsibleTrigger>
+                                        <TraceLine>
+                                          <TraceTitle>任务覆盖评估</TraceTitle>
+                                        </TraceLine>
+                                      </TraceCollapsibleTrigger>
+                                      <TraceCollapsibleContent>
+                                        <div className="flex flex-col gap-3">
+                                          {row.payload.output.assessment.map((a, i) => (
+                                            <div key={i}>
+                                              <Badge variant="outline">
+                                                {coverage[a.coverage]}
+                                              </Badge>
+                                              <p className="text-sm">{a.requirement}</p>
+                                              <MarkdownPreview source={a.explanation} />
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </TraceCollapsibleContent>
+                                    </TraceCollapsible>
+                                  </Trace>
+                                ) : null}
+                                {Boolean(row.payload?.output.questions.length) && (
+                                  <Trace>
+                                    <TraceCollapsible>
+                                      <TraceCollapsibleTrigger>
+                                        <TraceLine>
+                                          <TraceTitle>待澄清问题</TraceTitle>
+                                          <TraceDescription>
+                                            {row.payload?.output.questions.length} 项
+                                          </TraceDescription>
+                                        </TraceLine>
+                                      </TraceCollapsibleTrigger>
+                                      <TraceCollapsibleContent>
+                                        <div className="flex flex-col gap-2">
+                                          {row.payload?.output.questions.map((question, index) => (
+                                            <MarkdownPreview key={index} source={question} />
+                                          ))}
+                                        </div>
+                                      </TraceCollapsibleContent>
+                                    </TraceCollapsible>
+                                  </Trace>
+                                )}
+                                {Boolean(row.payload?.output.drafts.length) &&
+                                  row.id !== draftSet?.sourceMessageId && (
+                                    <Trace>
+                                      <TraceCollapsible>
+                                        <TraceCollapsibleTrigger>
+                                          <TraceLine>
+                                            <TraceTitle>本轮生成草稿</TraceTitle>
+                                            <TraceDescription>
+                                              {row.payload?.output.drafts.length} 项
+                                            </TraceDescription>
+                                          </TraceLine>
+                                        </TraceCollapsibleTrigger>
+                                        <TraceCollapsibleContent>
+                                          <div className="flex flex-col gap-3">
+                                            {row.payload?.output.drafts.map((draft, index) => (
+                                              <div key={index}>
+                                                <p className="text-sm font-medium">
+                                                  {draft.title} · {draft.priority}
+                                                </p>
+                                                <MarkdownPreview
+                                                  source={draft.descriptionMd ?? ''}
+                                                />
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </TraceCollapsibleContent>
+                                      </TraceCollapsible>
+                                    </Trace>
+                                  )}
+                                {row.payload?.confirmation &&
+                                  row.id !== draftSet?.sourceMessageId && (
+                                    <div className="flex flex-wrap gap-2">
+                                      {row.payload.confirmation.createdTasks.map((t) => (
+                                        <Button
+                                          key={t.id}
+                                          variant="link"
+                                          size="sm"
+                                          nativeButton={false}
+                                          role="link"
+                                          render={
+                                            <Link to={paths.task(tenantId, projectId, t.id)} />
+                                          }
+                                        >
+                                          {t.code}
+                                        </Button>
+                                      ))}
+                                    </div>
+                                  )}
+                              </BubbleContent>
+                            </Bubble>
+                            {row.role === 'assistant' && row.contentMd && (
+                              <MessageFooter>
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={<Button variant="ghost" size="icon-sm" />}
+                                    aria-label="复制回答"
+                                    onClick={() =>
+                                      void navigator.clipboard
+                                        .writeText(row.contentMd)
+                                        .catch(() => setError('复制失败，请选择文字复制。'))
+                                    }
+                                  >
+                                    <Copy />
+                                  </TooltipTrigger>
+                                  <TooltipContent>复制回答</TooltipContent>
+                                </Tooltip>
+                              </MessageFooter>
+                            )}
+                          </MessageContent>
+                        </Message>
+                      </MessageScrollerItem>
+                    );
+                  })}
                   {preview && (
                     <MessageScrollerItem messageId="stream-preview" aria-label="流式回答预览">
                       <Message>
                         <MessageContent>
                           <MessageHeader>正在生成 · 临时预览</MessageHeader>
-                          <Bubble variant="ghost">
-                            <BubbleContent>
+                          <Bubble variant="outline" className="w-full max-w-full">
+                            <BubbleContent className="w-full">
                               <MarkdownPreview source={preview} />
                             </BubbleContent>
                           </Bubble>
@@ -848,87 +940,109 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
                 )}
               </>
             )}
-            <InputGroup>
-              <InputGroupTextarea
-                aria-label="需求讨论问题"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                maxLength={8000}
-                placeholder="讨论需求细节、补充边界，或询问任务方案…"
-                disabled={archived || busy || uncertain || !documents.data || !sessionReady}
-              />
-              <InputGroupAddon align="block-end">
-                <InputGroupText>{question.length}/8000</InputGroupText>
-                <div className="ml-auto flex gap-2">
-                  {pending && (
+            <form
+              ref={promptForm}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (canSend) mutation.mutate('discussion');
+              }}
+            >
+              <InputGroup className="bg-transparent! shadow-xs">
+                <InputGroupAddon align="block-start">
+                  <Trace>
+                    <TraceCollapsible>
+                      <TraceCollapsibleTrigger aria-label="参考资料">
+                        <TraceLine>
+                          <TraceIcon>
+                            <FileText />
+                          </TraceIcon>
+                          <TraceTitle>参考资料</TraceTitle>
+                          <TraceDescription>
+                            {mode === 'all' ? '全部 PRD' : `${selected.length} 份 PRD`}
+                            {includeTasks ? ' · 已有任务' : ''}
+                            {includePrototypes ? ' · 交互稿' : ''}
+                          </TraceDescription>
+                        </TraceLine>
+                      </TraceCollapsibleTrigger>
+                      <TraceCollapsibleContent className="max-h-44 overflow-y-auto">
+                        {sources}
+                      </TraceCollapsibleContent>
+                    </TraceCollapsible>
+                  </Trace>
+                </InputGroupAddon>
+                <InputGroupTextarea
+                  aria-label="需求讨论问题"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  maxLength={8000}
+                  className="p-3"
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      promptForm.current?.requestSubmit();
+                    }
+                  }}
+                  placeholder="讨论需求细节、补充边界，或询问任务方案…"
+                  disabled={archived || busy || uncertain || !documents.data || !sessionReady}
+                />
+                <InputGroupAddon align="block-end">
+                  <InputGroupText>{question.length}/8000</InputGroupText>
+                  <div className="ml-auto flex gap-2">
+                    {pending && (
+                      <InputGroupButton
+                        aria-label="停止生成"
+                        size="icon-sm"
+                        variant="outline"
+                        className="rounded-full"
+                        onClick={() => manage.mutate('stop')}
+                        disabled={manage.isPending}
+                      >
+                        <Square />
+                      </InputGroupButton>
+                    )}
                     <InputGroupButton
-                      aria-label="停止生成"
-                      onClick={() => manage.mutate('stop')}
-                      disabled={manage.isPending}
+                      variant="secondary"
+                      disabled={
+                        archived ||
+                        requirement.data.status === 'cancelled' ||
+                        busy ||
+                        uncertain ||
+                        dirtyDraft ||
+                        !documents.data ||
+                        !sessionReady ||
+                        !featureAvailability(availability.data, 'breakdown').available
+                      }
+                      onClick={() => {
+                        if (draftQuery.data?.draftSet?.state === 'pending') setRegenerate(true);
+                        else mutation.mutate('breakdown');
+                      }}
                     >
-                      <Square />
-                      停止
+                      <Sparkles data-icon="inline-start" />
+                      生成任务草稿
                     </InputGroupButton>
-                  )}
-                  <InputGroupButton
-                    variant="secondary"
-                    disabled={
-                      archived ||
-                      requirement.data.status === 'cancelled' ||
-                      busy ||
-                      uncertain ||
-                      dirtyDraft ||
-                      !documents.data ||
-                      !sessionReady ||
-                      !featureAvailability(availability.data, 'breakdown').available
-                    }
-                    onClick={() => {
-                      if (draftQuery.data?.draftSet?.state === 'pending') setRegenerate(true);
-                      else mutation.mutate('breakdown');
-                    }}
-                  >
-                    <Sparkles data-icon="inline-start" />
-                    生成任务草稿
-                  </InputGroupButton>
-                  <InputGroupButton
-                    variant="default"
-                    disabled={
-                      archived ||
-                      busy ||
-                      uncertain ||
-                      dirtyDraft ||
-                      !question.trim() ||
-                      !documents.data ||
-                      !sessionReady ||
-                      !featureAvailability(availability.data, 'requirement_analysis').available
-                    }
-                    onClick={() => mutation.mutate('discussion')}
-                  >
-                    <Send data-icon="inline-start" />
-                    发送
-                  </InputGroupButton>
-                </div>
-              </InputGroupAddon>
-            </InputGroup>
+                    <InputGroupButton
+                      type="submit"
+                      size="icon-sm"
+                      variant="default"
+                      className="rounded-full"
+                      aria-label="发送"
+                      disabled={!canSend}
+                    >
+                      <ArrowUp />
+                    </InputGroupButton>
+                  </div>
+                </InputGroupAddon>
+              </InputGroup>
+            </form>
             <p className="text-xs text-muted-foreground">
               对话自动保存；任务草稿的人工编辑需保存或确认创建。普通发送不会创建任务。
             </p>
           </div>
         </div>
-        <AssistantDraftPanel
-          key={cid}
-          scope={scope}
-          cid={cid}
-          data={draftQuery.data}
-          disabled={archived || busy || requirement.data.status === 'cancelled'}
-          discarding={Boolean(deletedCid) || (manage.isPending && manage.variables === 'delete')}
-          completedRequirement={requirement.data.status === 'done'}
-          onRefresh={refresh}
-          onDirty={onDirty}
-          open={panelOpen}
-          onOpenChange={setPanelOpen}
-          sources={sources}
-        />
       </div>
       <UnsavedNavigation
         dirty={

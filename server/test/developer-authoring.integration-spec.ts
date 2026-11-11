@@ -117,6 +117,10 @@ describe('developer requirement authoring', () => {
     const created = requirementEnvelope.parse(first.json<unknown>());
     expect(created.status).toBe('draft');
     expect(created.title).toBe('对话生成的需求');
+    expect(created.assignee?.id).toBe(f.member.userId);
+    expect(
+      (await f.db.requirements.findUniqueOrThrow({ where: { id: created.id } })).assigneeId,
+    ).toBe(f.member.userId);
     expect(created.acceptanceCriteriaMd).toBe('创建后重新读取可见，资料树包含 PRD 与交互稿。');
 
     const replay = await createRequirement({ idempotencyKey: key });
@@ -131,6 +135,7 @@ describe('developer requirement authoring', () => {
     const read = await context(created.id);
     expect(read.requirement.id).toBe(created.id);
     expect(read.requirement.descriptionMd).toBe('成员可以创建需求并上传资料。');
+    expect(read.requirement.assignee?.id).toBe(f.member.userId);
     expect(read.prds.items).toEqual([]);
     expect(read.prototypes.items).toEqual([]);
   });
@@ -138,6 +143,47 @@ describe('developer requirement authoring', () => {
   it('rejects a tenant member who does not belong to the project', async () => {
     const response = await createRequirement({}, outsider);
     expect([403, 404]).toContain(response.statusCode);
+  });
+
+  it('rejects assignee override and archived writes while keeping the default local to developer creation', async () => {
+    expect((await createRequirement({ assigneeId: f.leader.userId })).statusCode).toBe(400);
+    const web = await f.request(f.member, 'POST', '/requirements', {
+      title: 'Web creation keeps its existing assignment behavior',
+      priority: 'P2',
+    });
+    expect(web.statusCode, web.body).toBe(200);
+    expect(requirementEnvelope.parse(web.json<unknown>()).assignee).toBeNull();
+
+    await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
+    try {
+      expect((await createRequirement()).statusCode).toBe(409);
+    } finally {
+      await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'active' } });
+    }
+  });
+
+  it('assigns the creator in an open iteration and rejects an iteration closed after selection', async () => {
+    const iterationId = newId();
+    await f.db.iterations.create({
+      data: {
+        id: iterationId,
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        code: 'SCOPED-I-901',
+        name: 'Selected iteration',
+        createdBy: f.leader.userId,
+        plannedStartDate: new Date('2026-11-01'),
+        plannedEndDate: new Date('2026-11-30'),
+      },
+    });
+    const response = await createRequirement({ iterationId });
+    expect(response.statusCode, response.body).toBe(200);
+    const created = requirementEnvelope.parse(response.json<unknown>());
+    expect(created.assignee?.id).toBe(f.member.userId);
+    expect(created.iterationId).toBe(iterationId);
+    await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'completed' } });
+    expect((await createRequirement({ iterationId })).statusCode).toBe(409);
+    expect((await createRequirement({ iterationId: newId() })).statusCode).toBe(404);
   });
 
   it('uploads one PRD and one HTML prototype and mounts them under the requirement', async () => {

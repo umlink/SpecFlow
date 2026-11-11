@@ -12,6 +12,8 @@ coverage/
 !.env.example
 # MCP 本地连接配置，含访问 token
 .aiflow.json
+# SpecFlow 项目本地授权 Token、草稿及未决请求
+/.specflow/
 
 # 编辑器与系统
 .idea/

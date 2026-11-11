@@ -8,7 +8,7 @@
 
 ## 调用前
 
-用户在宿主安全输入处配置 PAT；Authorization 由工具侧注入 PAT，不能用网页 accessToken。组织由 PAT 决定，不在 body 传 tenantId。
+按 [本地认证](../local-auth.md) 读取当前项目 `.specflow/accessToken.txt` 中用户授权 PAT；Authorization 在工具内部构造且不回显，不能用网页 accessToken。组织由 PAT 决定，不在 body 传 tenantId。
 
 ## 请求字段
 
@@ -42,4 +42,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 错误凭据/失权停止；短期会话过期仅在父 PAT 有效时最多重新兑换一次。兑换请求不能用来恢复业务写入结果；续期核对同一身份，输出不含 Token。
 
-<!-- contract-operation: exchangeDeveloperToken; sha256: 67c13a03d91198553cc15e0eb8c42852cfb768ec5cc8e090a3443c850a35f313; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: exchangeDeveloperToken; sha256: 4caaeecfb35b0ed39b26947ad35450489b9260466c2dfed1192a22e0707e01bb; source: server/openapi.json; checked: 2026-11-11 -->

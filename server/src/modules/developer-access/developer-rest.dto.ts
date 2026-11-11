@@ -3,6 +3,7 @@ import { requirementResponse } from '../requirements/dto/requirements.dto.js';
 import { taskResponse, taskList } from '../tasks/dto/tasks.dto.js';
 import { resourceNode, resourceMarkdown } from '../requirements/dto/requirement-resources.dto.js';
 import { developerTaskCommit } from './developer-task.dto.js';
+import { iterationStatus } from '../iterations/iteration-status.js';
 
 export const sessionResponse = z.strictObject({
   accessToken: z.string(),
@@ -54,6 +55,22 @@ const iteration = z
     version: z.number().int(),
   })
   .nullable();
+export const availableIterationsResponse = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      code: z.string(),
+      name: z.string(),
+      status: iterationStatus.exclude(['completed']),
+      version: z.number().int().nonnegative(),
+      plannedStartDate: z.string(),
+      plannedEndDate: z.string(),
+    }),
+  ),
+  total: z.number().int().nonnegative(),
+  pageInfo,
+  readOnly: z.boolean(),
+});
 const readableNode = resourceNode.extend({ contentRead: z.boolean() });
 export const requirementContextResponse = z.strictObject({
   requirement: requirementResponse,

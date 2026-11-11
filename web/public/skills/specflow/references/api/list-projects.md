@@ -46,4 +46,4 @@ data.items 是项目候选，含 id/key/name/status/version/role/openTaskCount�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerProjects; sha256: 00639810b60c39d0cb9e8df043d6475e78d3d99c1c0642b456ccc47a8ede7600; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerProjects; sha256: 7fa5ce7038346cffcb7f7d23e32fd49d9eab9f7ed49c76a9684426ffdf90bd97; source: server/openapi.json; checked: 2026-11-11 -->

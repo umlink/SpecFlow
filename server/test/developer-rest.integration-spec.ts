@@ -14,6 +14,7 @@ import {
   sessionResponse,
   requirementContextResponse,
   taskContextResponse,
+  availableIterationsResponse,
 } from '../src/modules/developer-access/developer-rest.dto.js';
 
 let f: ScopedFixture, other: ScopedFixture, pat: string, patId: string, access: string;
@@ -82,6 +83,88 @@ afterAll(async () => {
 });
 
 describe('SpecFlow dedicated developer REST', () => {
+  it('pages only selectable iterations with stable scoped cursors and blocks foreign projects', async () => {
+    const plannedId = newId(),
+      activeId = newId();
+    const updatedAt = new Date('2026-11-11T00:00:00Z');
+    for (const [id, status, index] of [
+      [plannedId, 'planned', 1],
+      [activeId, 'active', 2],
+      [newId(), 'completed', 3],
+    ] as const) {
+      await f.db.iterations.create({
+        data: {
+          id,
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          code: 'SCOPED-I-' + index,
+          name: status + ' iteration',
+          createdBy: f.leader.userId,
+          status,
+          plannedStartDate: new Date('2026-11-01'),
+          plannedEndDate: new Date('2026-11-30'),
+          updatedAt,
+        },
+      });
+    }
+    const first = await post('iterations/query', { projectId: f.projectId, limit: 1 });
+    expect(first.statusCode, first.body).toBe(200);
+    expect(first.headers['cache-control']).toContain('no-store');
+    const page = availableIterationsResponse.parse(first.json<unknown>());
+    expect(page.total).toBe(2);
+    expect(page.items).toHaveLength(1);
+    expect(page.pageInfo.hasMore).toBe(true);
+    expect(page.pageInfo.nextCursor).toBeTypeOf('string');
+    expect(page.readOnly).toBe(false);
+    const second = await post('iterations/query', {
+      projectId: f.projectId,
+      limit: 1,
+      cursor: page.pageInfo.nextCursor,
+    });
+    expect(second.statusCode, second.body).toBe(200);
+    const next = availableIterationsResponse.parse(second.json<unknown>());
+    expect(next.pageInfo).toEqual({ hasMore: false, nextCursor: null });
+    expect(new Set([...page.items, ...next.items].map((row) => row.id))).toEqual(
+      new Set([plannedId, activeId]),
+    );
+    expect(page.items[0]?.plannedStartDate).toBe('2026-11-01');
+    expect((await post('iterations/query', { projectId: f.projectId, limit: 0 })).statusCode).toBe(
+      400,
+    );
+    expect(
+      (await post('iterations/query', { projectId: f.projectId, status: 'completed' })).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await post('iterations/query', {
+          projectId: f.projectId,
+          limit: 2,
+          cursor: page.pageInfo.nextCursor,
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect((await post('iterations/query', { projectId: other.projectId })).statusCode).toBe(404);
+  });
+
+  it('rechecks iteration project access on every page and marks archived projects read-only', async () => {
+    const outsider = await f.app
+      .get(DeveloperTokensService)
+      .create(f.outsider, f.tenantId, { name: 'No project access' });
+    const outsiderSession = (await exchange(outsider.token)).accessToken;
+    expect(
+      (await post('iterations/query', { projectId: f.projectId }, outsiderSession)).statusCode,
+    ).toBe(404);
+    await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
+    const archived = await post('iterations/query', { projectId: f.projectId });
+    expect(archived.statusCode, archived.body).toBe(200);
+    expect(availableIterationsResponse.parse(archived.json<unknown>()).readOnly).toBe(true);
+    await f.db.projectMembers.updateMany({
+      where: { projectId: f.projectId, userId: f.member.userId },
+      data: { status: 'removed' },
+    });
+    expect((await post('iterations/query', { projectId: f.projectId })).statusCode).toBe(404);
+  });
+
   it('exchanges PAT for a short-lived, no-store developer JWT and rejects credential crossover', async () => {
     const issued = await exchange();
     expect(issued.expiresIn).toBeGreaterThan(880);

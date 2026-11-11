@@ -86,7 +86,7 @@ for (const width of [1440, 1280, 1024]) {
     await page.goto(`/organizations/${tenantA}/developer-access`);
     await expect(page.getByText('MCP 服务已禁用', { exact: true })).toBeVisible();
     await expect(page.getByLabel('SpecFlow 接入信息')).toContainText(
-      'specFlow-login / specFlow-init',
+      'specflow-init / specflow-login',
     );
     await expect(page.getByRole('link', { name: '查看 SKILL.md', exact: true })).toHaveAttribute(
       'href',

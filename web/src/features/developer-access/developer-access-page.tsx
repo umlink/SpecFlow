@@ -80,7 +80,7 @@ function DeveloperAccessContent({
     onError: failure,
   });
   const busy = create.isPending || revoke.isPending;
-  // Credentials are configured through the host secure input, never embedded in connection text.
+  // Connection instructions contain paths and commands, never the token itself.
   const usableTokens = query.data?.items.filter(
     (item) => !item.revokedAt && new Date(item.expiresAt).getTime() > query.dataUpdatedAt,
   );
@@ -89,7 +89,7 @@ function DeveloperAccessContent({
   const connectionInfo =
     '平台地址：' +
     window.location.origin +
-    '\n安装完整 SpecFlow 文档包后执行 specFlow-login / specFlow-init。\n由宿主安全凭据输入配置 PAT，按 exchange-token.md 兑换会话；不要把令牌发送到聊天。';
+    '\n安装全部 specflow* 目录，在项目目录执行 specflow-init / specflow-login。\n输入授权 Token 后保存到 .specflow/accessToken.txt，自动加入 .gitignore；登录不扫描工程，Token 不回显。';
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -299,7 +299,8 @@ function DeveloperAccessContent({
               <AlertTitle>MCP 服务已禁用</AlertTitle>
               <AlertDescription>
                 当前仅支持 SpecFlow REST Skill。无需编辑 MCP 配置；安装完整 Skill 文档包
-                后，使用宿主 HTTP 能力，并在安全凭据输入处配置组织令牌。
+                的全部同级目录后，在项目目录使用 specflow-init / specflow-login 输入组织令牌。 Token
+                保存在 .specflow/accessToken.txt，自动加入 .gitignore，输入与登录不回显令牌。
               </AlertDescription>
             </Alert>
             {!activeToken && (
@@ -308,7 +309,7 @@ function DeveloperAccessContent({
                   {hasLegacyToken ? '已有令牌，但明文不可回读' : '还没有可用令牌'}
                 </AlertTitle>
                 <AlertDescription>
-                  请在上方创建或复制有效令牌，在宿主安全凭据输入处配置。
+                  请在上方创建或复制有效令牌，再使用 specflow-login 输入并保存到当前项目。
                 </AlertDescription>
               </Alert>
             )}

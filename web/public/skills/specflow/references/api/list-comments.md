@@ -49,4 +49,4 @@ items/total/pageInfo 按同一对象分页。评论及附件引用是业务资�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerComments; sha256: 0d96072de98b65c182af22343ba33f04759fe1777f35b6b55cbb7603164aaa5a; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerComments; sha256: 26d238cc2cc8b4388bd8c143b359c10d281bc6eca026b69946ab45e27ac6a325; source: server/openapi.json; checked: 2026-11-11 -->

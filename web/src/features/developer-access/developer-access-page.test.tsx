@@ -136,7 +136,9 @@ it('offers only SpecFlow REST login without embedding a PAT', async () => {
   await screen.findByLabelText('SpecFlow 接入信息');
   const before = configValue('SpecFlow 接入信息');
   expect(before).toContain(window.location.origin);
-  expect(before).toContain('specFlow-login');
+  expect(before).toContain('specflow-login');
+  expect(before).toContain('.specflow/accessToken.txt');
+  expect(before).toContain('.gitignore');
   expect(before).not.toContain('aiflow.mjs');
   expect(before).not.toContain('/api/mcp');
   expect(screen.getByText('MCP 服务已禁用')).toBeInTheDocument();
@@ -199,7 +201,7 @@ it('uses a placeholder when every token is expired, including legacy tokens', as
   });
   harness();
   await screen.findByText('还没有可用令牌');
-  expect(configValue('SpecFlow 接入信息')).toContain('specFlow-login');
+  expect(configValue('SpecFlow 接入信息')).toContain('specflow-login');
   expect(configValue('SpecFlow 接入信息')).not.toContain(secret);
   expect(screen.queryByText('已有令牌，但明文不可回读')).not.toBeInTheDocument();
 });

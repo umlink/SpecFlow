@@ -8,7 +8,7 @@
 
 ## 调用前
 
-查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md ≤1 MiB，prototype 使用自包含 .html ≤5 MiB；这是本 Skill author 的文件范围约束，服务器仍独立验证实际文件。文件内容/大小必须与用户确认一致。
+查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md ≤1 MiB，prototype 使用自包含 .html ≤5 MiB；这是`specflow-prd` 的文件范围约束，服务器仍独立验证实际文件。文件内容/大小必须与用户确认一致。
 
 ## 请求字段
 
@@ -50,10 +50,10 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `contentPath`     | string                    |
 | `stableReference` | string                    |
 
-返回临时附件 id、sha256、sizeBytes、expiresAt 等元信息，立即私有记录，再 attach-resource 显式挂载并回读。该接口无业务 idempotencyKey，普通请求日志或文件摘要不构成服务端防重。超时/断流/5xx 后不自动重传；已知附件 ID 时可尝试合法挂载与资料树核对，无 ID 且无法判定时停在结果未知并交由用户核对。不要调用未开放的上传查询接口。
+返回临时附件 id、sizeBytes、expiresAt 等元信息（本地文件摘要另行记录，不假设响应包含 sha256），立即私有记录，再 attach-resource 显式挂载并回读。该接口无业务 idempotencyKey，普通请求日志或文件摘要不构成服务端防重。超时/断流/5xx 后不自动重传；已知附件 ID 时可尝试合法挂载与资料树核对，无 ID 且无法判定时停在结果未知并交由用户核对。不要调用未开放的上传查询接口。
 
 ## 失败与恢复
 
 **不支持业务幂等，不自动重传。** 输入、身份或文件错误先修正；网络/超时/5xx 可能在上传成功后发生，记录结果未知；详情查不到不能证明未上传。已确认成功则保存附件 ID，挂载失败复用仍有效附件。
 
-<!-- contract-operation: developerUploadRequirementResource; sha256: 7fcf6bd26fef7acbb0dff8a003b0d1ac2ae7a6587c740dd427061fba40a4a7f9; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerUploadRequirementResource; sha256: 7962a6cb075cb7d14b475f9f2ef6c46216cdaeac8c76f4e3d64bcf5b12a8e13c; source: server/openapi.json; checked: 2026-11-11 -->

@@ -27,6 +27,7 @@ import {
   DeveloperContextService,
   tenantInput,
   projectListInput,
+  availableIterationsInput,
   requirementsInput,
   requirementInput,
   taskInput,
@@ -126,6 +127,21 @@ export class DeveloperRestController {
   ) {
     return this.read(actor, null, () => this.context.listMyProjects(actor, input));
   }
+  @Post('iterations/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerAvailableIterations',
+    status: 200,
+    response: dto.availableIterationsResponse,
+    description:
+      'List planned and active iterations visible in the current project for requirement creation.',
+  })
+  iterations(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: availableIterationsInput }) input: z.infer<typeof availableIterationsInput>,
+  ) {
+    return this.read(actor, input.projectId, () => this.context.availableIterations(actor, input));
+  }
   @Post('requirements/query')
   @Header('Cache-Control', 'private, no-store')
   @ApiEndpoint({ operationId: 'developerRequirements', status: 200, response: requirementList })
@@ -156,6 +172,7 @@ export class DeveloperRestController {
     operationId: 'developerCreateRequirement',
     status: 200,
     response: createRequirementResponse,
+    description: 'Create a draft requirement assigned to the current user.',
   })
   createRequirement(
     @CurrentActor() actor: Actor,

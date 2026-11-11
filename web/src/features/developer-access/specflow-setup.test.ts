@@ -9,6 +9,11 @@ it('offers the complete document package without runtime scripts or embedded cre
   expect(text).toContain('https://example.test/skills/specflow.zip');
   expect(text).toContain('/skills/specflow/SKILL.md');
   expect(text).toContain('references/');
+  expect(text).toContain('specflow-init/');
+  expect(text).toContain('specflow-login/');
+  expect(text).toContain('specflow-prd/');
+  expect(text).toContain('.specflow/accessToken.txt');
+  expect(text).toContain('.gitignore');
   expect(text).not.toContain('aiflow.mjs');
   expect(text).not.toContain('node ');
   expect(text).not.toContain('afp_private_fixture');

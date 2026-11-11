@@ -57,4 +57,4 @@ data.requirement 包含正文/验收/版本；prds.items 只是目录，prds.doc
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerRequirementContext; sha256: ba0f6f233d357886a4fa92bb76e448290f1dcbc99bed43e78ba7227711ea88c6; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerRequirementContext; sha256: 605b4fa13da5229c3cabac9be7ed7b9a43e82a3ff2eb2535fb0d5b3095c7c808; source: server/openapi.json; checked: 2026-11-11 -->

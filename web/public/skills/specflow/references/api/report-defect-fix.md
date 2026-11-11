@@ -98,4 +98,4 @@ fix_available 进入 ready_for_retest 并记录客户端自报，not_fixed 保�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerDefectFix; sha256: d610329003f879275cea12a446dcca7b00690e4bd7e1914c2ccecf073af100b8; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerDefectFix; sha256: 7170f7ace351f931bbe7360f0ce71fa9a14ad24674a48fe1c05b68dc41d52167; source: server/openapi.json; checked: 2026-11-11 -->

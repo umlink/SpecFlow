@@ -1,68 +1,95 @@
-# 编码助手接入：SpecFlow REST Skill
+# 编码助手接入：SpecFlow REST Skills
 
-当前仅提供 SpecFlow，使用宿主 HTTP 能力直接调用现有开发者 REST，无专用运行脚本、Node.js、MCP 或全局 CLI 依赖。`/api/mcp` 固定 HTTP 410；原 AI 测试执行与批次回写不在开放能力中。
+SpecFlow 使用宿主 HTTP 能力直接调用开发者 REST，无专用运行脚本、Node.js、MCP 或全局 CLI 依赖。`/api/mcp` 固定 HTTP 410；原 AI 测试执行与批次回写不在开放能力中。
 
-## 安装完整文档包
+## 安装全部独立入口
 
-下载 [SpecFlow 完整文档包](../public/skills/specflow.zip)，把包内 `specflow/` 文件夹放到宿主 Skills 目录：Codex 为 `~/.codex/skills/`，Claude Code 为 `~/.claude/skills/`。更新时替换旧目录；当前包不包含运行脚本。宿主中的私有凭据与未决请求应保存在 Skill 目录之外，升级时保留。
+下载 [SpecFlow 完整文档包](../public/skills/specflow.zip)，把包内**全部同级目录**放到同一个宿主 Skills 目录：Codex 为 `~/.codex/skills/`，Claude Code 为 `~/.claude/skills/`。更新时替换这些目录，保留目标项目的 `.specflow/` 本地状态；包不包含运行脚本或用户凭据。
 
 ```text
-specflow/
-├── SKILL.md
-└── references/
-    ├── protocol.md
-    ├── markdown.md
-    └── api/
-        ├── index.md
-        └── 每个接口一份 Markdown
+<宿主 Skills 目录>/
+├── specflow/
+│   ├── SKILL.md                  # 总入口、状态及退出
+│   └── references/
+│       ├── local-auth.md         # 本地 Token、Git 忽略与最小登录
+│       ├── protocol.md           # HTTP、幂等、错误与恢复
+│       ├── markdown.md           # Markdown / Mermaid
+│       └── api/                  # 索引及每接口一份文件
+├── specflow-init/SKILL.md
+├── specflow-login/SKILL.md
+├── specflow-prd/SKILL.md
+├── specflow-plan/SKILL.md
+├── specflow-task/SKILL.md
+└── specflow-defect/SKILL.md
 ```
 
-只下载 [SKILL.md](../public/skills/specflow/SKILL.md) 会缺少引用文件。重新加载 Skill 后可用 `$specflow` / `/specflow`（宿主支持时）或 `specFlow-*` 自然语言意图。按当前步骤读取接口文档，已读且未变化的说明可复用，不一次加载所有文件。
+[查看主 SKILL.md](../public/skills/specflow/SKILL.md) 只供阅读，单独下载会缺少其他入口和引用文件。入口通过相对路径共享 `specflow/references/`；安装后重新加载 Skills。宿主支持时使用 `$specflow-prd`、`/specflow-prd` 等名称，也可直接描述目标；不是安装一个 CLI。
 
-## HTTP 能力与登录
+## 初始化与登录
 
-需要宿主原生 HTTP 工具，或可用的 curl/PowerShell，支持自定义请求头、JSON、multipart、真实状态与完整响应，以及工具侧安全凭据注入/存储。只会读取网页的工具不能完成全部操作。
+组织 Owner/Admin 开启“允许 SpecFlow 接入”，成员在接入页创建个人组织授权 Token（PAT）。在当前项目目录调用以下入口：
 
-1. 组织 Owner/Admin 开启“允许 SpecFlow 接入”，成员在接入页创建个人组织 PAT。
-2. 用户在宿主安全凭据输入处或自己的私有终端配置 PAT，指定可信平台 origin；不发送到聊天、可见命令/日志、仓库或业务参数文件。
-3. 按 [会话兑换](../public/skills/specflow/references/api/exchange-token.md) 使用 PAT 兑换开发者 accessToken。响应 Token 在工具侧保存，模型只接收脱敏身份及期限；普通业务请求使用开发者 accessToken。
-4. 按 [本人上下文](../public/skills/specflow/references/api/get-context.md) 和 [项目列表](../public/skills/specflow/references/api/list-projects.md) 核对真实组织及项目，再核对本地仓库。
+| 入口                                                       | 行为                                                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [specflow-init](../public/skills/specflow-init/SKILL.md)   | 创建/复用 `.specflow/`，自动忽略该目录，提示输入并保存 Token；不联网。                  |
+| [specflow-login](../public/skills/specflow-login/SKILL.md) | 自动准备上述目录和忽略规则，输入新 Token 或复用已保存 Token，只兑换短期会话并核对本人。 |
 
-PAT 当前有效期30天，开发者 accessToken 默认最多15分钟且不超过 PAT 剩余期限，无 refreshToken；每次调用实时重验父 PAT、账号、组织开关、成员和项目资格。仅明确短期过期时重新兑换并重发一次，失权不循环登录。无安全凭据能力时由用户在其私有 HTTP 客户端操作，不能声称已登录。
+```text
+<项目目录>/
+├── .gitignore                    # 自动追加 /.specflow/，保留原规则
+└── .specflow/
+    └── accessToken.txt           # 用户授权 PAT，纯文本，不是短期会话 Token
+```
 
-`specFlow-logout` 清理当前平台的宿主本地凭据，不撤销远端 PAT，也不删除未决记录。立即失效请在网页撤销 PAT。教程中的旧 `{{token}}` 变量只显示安全输入说明，令牌列表仍可显式复制本人令牌。
+目录存在则跳过创建；已有非空 Token 且用户没有输入新值时复用。Token 优先通过隐藏输入接收，也可由用户自行编辑文件；只保存值，不加 `Bearer ` 或 JSON，不回显、不放进可见命令/日志、生成资料或业务参数。已提供新 Token 即授权替换；取消或空输入不覆盖。先写 Git 忽略再保存 Token，忽略失败则停止落盘。`.gitignore` 不能撤销已有跟踪记录；不要将 `.specflow/` 强制加入 Git。
 
-## 流程与接口导航
+平台地址复用本轮可信地址或 `.specflow/config.json` 的已确认 origin，仅缺失时询问。`login` 使用文件中的 PAT 调用 [会话兑换](../public/skills/specflow/references/api/exchange-token.md) 和 [本人上下文](../public/skills/specflow/references/api/get-context.md)，短期 accessToken 留在工具会话内，不覆盖 PAT 文件。两个响应成功才报告登录成功；只存文件时报告“已保存，尚未验证”。
 
-| 意图                  | 行为                                                                      |
-| --------------------- | ------------------------------------------------------------------------- |
-| login / logout / init | 配置凭据、核对身份/组织/项目/仓库或清理本地凭据                           |
-| plan / import         | 读取需求、验收、采用 PRD 和完整关联任务，分析覆盖；确认具体增量清单后导入 |
-| author                | 对话形成需求、一份 PRD Markdown 和一个 HTML；确认后分步创建、上传、挂载   |
-| apply                 | 执行选定本人任务或缺陷；任务先生成、保存并回读独立技术方案，再开始        |
-| verify / finish       | 记录真实检查和未验证项；确认后完成本人任务或提交缺陷修复结果              |
-| status                | 只读核对对象及未决结果，不自动重放                                        |
+初始化和登录只操作指定的本地文件，**不扫描项目代码、父目录、Git 历史、环境变量或全局凭据，不查询项目/需求/任务/迭代**。项目选择发生在业务命令需要时；完整规则见 [本地认证](../public/skills/specflow/references/local-auth.md)。
 
-完整前缀为 `specFlow-`。主流程见 [Skill](../public/skills/specflow/SKILL.md)，字段与每个接口的前置/后续规则见 [接口索引](../public/skills/specflow/references/api/index.md)，正文与图表见 [Markdown/Mermaid 规范](../public/skills/specflow/references/markdown.md)。
+PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 PAT 剩余期限，无 refreshToken。每次调用实时重验父 PAT、账号、组织开关、成员及项目资格；明确短期过期最多重新兑换一次，失权停止。工具需支持文件、请求头、JSON、multipart 及敏感响应脱敏，纯网页读取工具不足以完成写入。
+
+`specflow logout` 清理当前项目 PAT 与短期会话，保留配置、草稿和未决记录；远端立即失效由用户在网页撤销 PAT，不清理其他项目。
+
+## 按工作场景使用
+
+| 入口                                                         | 行为                                                                                |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| [specflow-prd](../public/skills/specflow-prd/SKILL.md)       | 创建需求 → 自动生成 PRD → 确认上传挂载 → 按 UI 参考生成单文件 HTML → 确认上传挂载。 |
+| [specflow-plan](../public/skills/specflow-plan/SKILL.md)     | 读取需求、验收、采用 PRD 和完整关联任务，展示增量任务；确认后每批 1～8 项导入。     |
+| [specflow-task](../public/skills/specflow-task/SKILL.md)     | 本人任务的方案保存、开始、代码实现、验证和确认交付连续执行。                        |
+| [specflow-defect](../public/skills/specflow-defect/SKILL.md) | 本人缺陷查询、复现、处理、验证和确认修复回写，等待人工复测。                        |
+| [specflow](../public/skills/specflow/SKILL.md)               | 总入口；也支持 `status` 只读查状态与 `logout` 退出。                                |
+
+原 `specFlow-author` 转到 `specflow-prd`，`plan/import` 转到规划，`apply/verify/finish` 按任务/缺陷转到对应入口；仅分析/仅验证的范围保留。用户不必逐条记忆旧流程意图。
+
+### 需求创建向导
+
+按顺序一次询问一个缺失字段：**需求名（必填）→ 优先级（必填）→ 需求概述（必填）→ 验收标准（可跳过，由 AI 分析）→ 迭代（可跳过）**。已有明确输入不重复问；必填项不静默采用默认值。负责人为当前登录用户，由开发者创建接口在服务端设置，网页创建规则保持原状。
+
+用户要选迭代时才调用 [可选迭代接口](../public/skills/specflow/references/api/list-iterations.md)，分页展示当前项目 planned/active 迭代；跳过直接传 null，无需查询。创建时重新校验迭代可用性，不因列表曾出现而允许挂到已关闭迭代。
+
+基本字段确认后立即创建需求并回读，**先创建需求，再生成资料**。PRD 初稿自动生成，用户确认实际 `.md` 内容后上传并挂载同一需求。PRD 成功后提示提供当前产品 UI 截图或文字风格说明，生成单一自包含、高保真 `.html`；界面按范围可交互，只保留交互说明，不重复需求背景、概述、范围或验收文档。确认具体 HTML 后上传挂载，无需重复确认同一次挂载。
+
+PRD 为 UTF-8 `.md` ≤1 MiB，HTML ≤5 MiB，CSS/JS 内联，不依赖网络或后端接口。生成文件及分阶段记录放在已忽略的项目 `.specflow/`，保留真实需求/附件/节点 ID，失败继续缺失步骤；不重新创建已成功需求，不自动创建任务或推进需求状态。Markdown 与 Mermaid 支持范围见 [规范](../public/skills/specflow/references/markdown.md)。
 
 ## 确认、幂等与恢复
 
-写入前保存原平台/身份标识、方法/路径、完整原始请求、稳定幂等键、来源版本及用户确认内容到宿主私有状态；不记录凭据，不写入目标仓库。确认具体内容后提交，成功响应与当前状态回读分开记录。已有具体授权不重复询问，用户已授权执行任务时方案保存不增加审批。
+业务写入前保存原平台/身份、方法/路径、完整参数、稳定幂等键、来源版本及已确认内容到已忽略的 `.specflow/` 或宿主私有状态；记录不含凭据。已有同份具体授权不重复确认；已授权任务的方案保存不增加审批。
 
-当前服务端没有独立 preview、approval、resume 或请求结果查询接口。旧脚本的命令及本地哈希不属于服务端协议，不能在新 Skill 中虚构对应接口。
+- 当前没有服务端 preview、approval、resume 或请求结果查询接口，不虚构能力。
+- 只读请求有界重试；分页中断、重复游标或来源变化不是完整读取。
+- 有效七天窗口内的幂等未知写入，仅在原身份/完整参数/原键/原授权齐备时最多一次原请求恢复；持续未知、过期或记录不全则停止，不换键重提。
+- 409 按业务码处理版本、来源、状态和幂等冲突，不只更新版本或换键强推。
+- 上传无业务幂等，结果未知不自动重传；创建、上传、挂载及各批导入独立，分别说明成功与待处理步骤，不承诺跨步骤原子性。
+- 成功响应可能是原快照；按 ID 回读当前状态，回读失败不重复创建。详情相符或列表查不到不能证明原请求成功/未执行。
 
-- 只读请求可有界重试；分页中断、重复游标或来源变化不能视为完整读取。
-- 有效七天窗口内，支持幂等的未知写入仅在原身份/完整参数/原键齐备且原授权适用时，最多一次原请求重发以取回幂等结果；持续未知则停止。过期或记录不全不自动重放。
-- 409 按业务码分别处理版本、来源、状态与幂等冲突；不能只更新版本或更换键强行提交。
-- 上传不支持业务幂等，未知结果不自动重传。创建需求、上传、挂载及多批导入是独立步骤，分别报告成功与未完成内容。
-- 创建响应和幂等结果可能是原快照；按返回 ID 读取当前状态。详情相符或列表查不到都不是原请求成功/未执行的充分证明。
+完整规则见 [通用协议](../public/skills/specflow/references/protocol.md)。完成任务不完成需求/迭代；缺陷仅报告修复，网页人工复测关闭。代码提交、推送、部署和补记工时需要对应授权。
 
-完整处理规则见 [通用协议](../public/skills/specflow/references/protocol.md)。完成任务不完成需求/迭代；缺陷仅报告已修复并等待网页人工复测关闭。未经当轮授权不提交/推送代码、部署或补记工时。
+## 维护与验证边界
 
-## 既有教程与维护
+数据库中的旧 MCP/脚本教程继续显示停用提示，不改历史迁移。前端当前接入说明与模板占位只提供命令及路径，不插入实际 Token。
 
-本次不修改服务端或历史迁移。数据库中旧 MCP/脚本教程在成员页显示停用提示，保留原文供平台管理员更新；前端不再生成旧脚本下载地址。服务端仍接受历史教程变量，客户端仅作兼容停用显示，不把它解释为开放能力。
+每个接口文件依据 Controller/Zod 和 [OpenAPI](../../server/openapi.json) 核对 operationId 与契约指纹。接口变化时同步前端快照/类型及相关接口说明；七个 Skill 共用同一份协议与接口文档。重新生成 `specflow.zip`，只包含七个目录下的 Markdown，校验解包文件与源码逐字节一致，不包含 `.specflow/`、脚本或凭据。
 
-Skill 的21个接口文件依据当前 Controller/Zod 与 [OpenAPI](../../server/openapi.json) 核对，每份记录 operationId 和契约指纹。接口变化后维护对应文档，重新核对字段/示例/恢复规则及链接，再重新打包 `specflow.zip`。压缩包只包含 `specflow/SKILL.md`、`specflow/references/**/*.md`，不包含脚本、凭据或本地记录；校验包内文件与源码逐字节一致。
-
-以上是源码与交付说明；真实身份、宿主凭据工具、上传和线上部署需在实际环境单独验收。
+Skill、结构校验、HTTP 桩/测试库及真实宿主执行分别验证；源码与文档不代表已用用户真实 Token 完成初始化、登录、上传或线上验收。

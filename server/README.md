@@ -63,7 +63,7 @@ OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前�
 
 个人需求分析、任务拆解、周报及风险建议提供认证 POST SSE，沿用请求幂等、来源/权限重验、取消与用量记录，保留原 JSON 接口。应用发送 `X-Accel-Buffering: no` 和 15 秒心跳；反向代理须支持逐块转发并按实际请求预算配置读取超时，实际 HTTPS 链路需单独验证，见 [部署说明](../deploy/README.md)。
 
-编码助手仅提供 SpecFlow REST Skill：PAT 兑换短期开发者 JWT，组织开关、当前成员资格及项目权限实时校验。支持需求上下文、技术方案、确认导入、本人任务回写及本人缺陷修复；版本与幂等机制保留，缺陷标记已修复后由网页人工复测关闭。安装与操作边界见 [接入说明](../web/docs/developer-access.md)。
+编码助手仅提供 SpecFlow REST Skill：PAT 兑换短期开发者 JWT，组织开关、当前成员资格及项目权限实时校验。支持需求上下文、当前项目可选迭代查询、创建本人负责的需求及 PRD/HTML 资料、技术方案、确认导入、本人任务回写及本人缺陷修复；版本与幂等机制保留，缺陷标记已修复后由网页人工复测关闭。安装与操作边界见 [接入说明](../web/docs/developer-access.md)。
 
 `/api/mcp` 固定返回 HTTP 410 / MCP_DISABLED，旧 aiflow-development 与 aiflow-planning 不再分发；原 MCP 的 AI 测试执行入口已停用。隔离测试中的历史协议兼容实现不代表发布服务开放 MCP。
 

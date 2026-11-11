@@ -49,4 +49,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerTaskTechnicalPlan; sha256: de621fc7be460ec585b7f262c0c0082174ba922b7824141c7cf184ce168670c8; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerTaskTechnicalPlan; sha256: b0151ebc8b24a7a30798cba5ab8e0d37dab006a3fb4798d24a38ef507ceb6125; source: server/openapi.json; checked: 2026-11-11 -->

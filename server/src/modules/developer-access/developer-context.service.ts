@@ -61,6 +61,10 @@ export const projectListInput = z.strictObject({
   limit: z.number().int().min(1).max(50).default(20),
   cursor: z.string().max(2048).optional(),
 });
+export const availableIterationsInput = projectInput.extend({
+  limit: z.number().int().min(1).max(50).default(20),
+  cursor: z.string().max(2048).optional(),
+});
 
 @Injectable()
 export class DeveloperContextService {
@@ -202,6 +206,74 @@ export class DeveloperContextService {
             hasMore && last ? encodeCursor({ at: last.updatedAt, id: last.id }, binding) : null,
         },
         readOnly: input.status === 'archived',
+      };
+    });
+  }
+  async availableIterations(actor: Actor, input: z.infer<typeof availableIterationsInput>) {
+    const tenantId = this.tenant(actor);
+    return this.db.$transaction(async (tx) => {
+      const scope = await this.access.project(actor, tenantId, input.projectId, { tx });
+      const binding = {
+        ...input,
+        cursor: null,
+        tenantId,
+        userId: actor.userId,
+        resource: 'developer-available-iterations',
+      };
+      const cursor = decodeCursor(input.cursor, binding);
+      const where: Prisma.IterationsWhereInput = {
+        tenantId,
+        projectId: input.projectId,
+        status: { in: ['planned', 'active'] },
+      };
+      const [rows, total] = await Promise.all([
+        tx.iterations.findMany({
+          where: {
+            AND: [
+              where,
+              ...(cursor
+                ? [
+                    {
+                      OR: [
+                        { updatedAt: { lt: cursor.at } },
+                        { updatedAt: cursor.at, id: { lt: cursor.id } },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          take: input.limit + 1,
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            status: true,
+            version: true,
+            plannedStartDate: true,
+            plannedEndDate: true,
+            updatedAt: true,
+          },
+        }),
+        tx.iterations.count({ where }),
+      ]);
+      const items = rows.slice(0, input.limit);
+      const last = items.at(-1);
+      const hasMore = rows.length > input.limit;
+      return {
+        items: items.map(({ updatedAt: _updatedAt, ...row }) => ({
+          ...row,
+          plannedStartDate: row.plannedStartDate.toISOString().slice(0, 10),
+          plannedEndDate: row.plannedEndDate.toISOString().slice(0, 10),
+        })),
+        total,
+        pageInfo: {
+          hasMore,
+          nextCursor:
+            hasMore && last ? encodeCursor({ at: last.updatedAt, id: last.id }, binding) : null,
+        },
+        readOnly: scope.project.status !== 'active',
       };
     });
   }

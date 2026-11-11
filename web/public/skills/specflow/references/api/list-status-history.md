@@ -49,4 +49,4 @@ items/total/pageInfo 是状态迁移历史，不等于正文版本历史或通�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerStatusHistory; sha256: ee7ee68b5a287cdddbf904ae02e48af816dc2f16d9245404762bb0999fa93d61; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerStatusHistory; sha256: 96545ea87ac55e34e52e0f5f18a698d4dd757dbf3a4dd51365d92ed46591cf6f; source: server/openapi.json; checked: 2026-11-11 -->

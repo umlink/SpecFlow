@@ -8,7 +8,7 @@
 
 ## 调用前
 
-author 已完成澄清，展示需求字段和拟创建资料取得具体确认；描述/验收各不超过 100 KiB，状态由服务端创建为草案。不得额外提交 status/documents/attachments。
+按 `specflow-prd` 顺序收集并确认需求字段后立即创建；不等待 PRD 或 HTML 生成。描述/验收各不超过 100 KiB，状态由服务端创建为草案，负责人由服务端指定为当前登录用户。请求不接受 assigneeId/status/documents/attachments。Skill 要求显式选择优先级，即使接口有 P2 默认值也不能替用户跳过。迭代可为 null，需要选择时先读 [可选迭代](list-iterations.md)。
 
 ## 请求字段
 
@@ -61,10 +61,10 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `descriptionMd`        | string / null                            |
 | `acceptanceCriteriaMd` | string / null                            |
 
-返回新需求 id/code/version。先记录 ID，再 get-requirement 回读，之后才分别上传/挂载资料。超时未知只能按通用协议同身份同参同键恢复；不要因列表没看到就换键创建。创建不完成需求，也不创建任务。
+返回新需求 id/code/version。先记录 ID，再 get-requirement 回读正文、assignee.id 与实际迭代；应核对 assignee.id 与当前登录 userId 一致，部署差异须说明，不能声称未分配即本人负责。之后自动生成 PRD 初稿，确认后再分别上传/挂载资料。超时未知只能按通用协议同身份同参同键恢复；不要因列表没看到就换键创建。创建不完成需求，也不创建任务。
 
 ## 失败与恢复
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerCreateRequirement; sha256: d76a834dcb3337149d4ded91321b91027c2eb06404f2d3df1f79cd496884c134; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerCreateRequirement; sha256: 600e3a2a806a8d70aac1bb8dce787c3dc5034c8ba16561e3293ce3528ed402c5; source: server/openapi.json; checked: 2026-11-11 -->

@@ -7,6 +7,7 @@
 | [兑换开发者会话](exchange-token.md)             | `/api/developer/token`                         | 认证           |
 | [核对本人和组织](get-context.md)                | `/api/developer/context`                       | 只读           |
 | [查询本人有权项目](list-projects.md)            | `/api/developer/projects/query`                | 只读           |
+| [查询项目可选迭代](list-iterations.md)          | `/api/developer/iterations/query`              | 只读           |
 | [查询项目需求](list-requirements.md)            | `/api/developer/requirements/query`            | 只读           |
 | [读取需求、PRD 和关联任务](get-requirement.md)  | `/api/developer/requirements/context`          | 只读           |
 | [创建草案需求](create-requirement.md)           | `/api/developer/requirements`                  | 幂等业务写入   |
@@ -27,3 +28,5 @@
 | [确认后完成本人任务](complete-task.md)          | `/api/developer/tasks/complete`                | 幂等业务写入   |
 
 本目录与现有 Controller/Zod/OpenAPI 核对。字段表未表达的跨字段、字节、真实来源及权限条件写在各接口调用前/后续规则中；JSON Schema 不替代业务校验。修改契约时同步更新对应文件及其末尾指纹，不能只修改指纹跳过内容核对。
+
+契约指纹计算：取导出 OpenAPI 中该 operation，与大写 `method`、完整 `path` 组成 `{method,path,operation}`；JSON 对象键递归排序，UTF-8、不转义 Unicode、无多余空白，计算 SHA256。它只用于核对接口快照，不替代上面的业务规则校验。

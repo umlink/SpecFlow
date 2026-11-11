@@ -29,6 +29,7 @@ export class DeveloperAuthoringService {
       descriptionMd: input.descriptionMd ?? null,
       acceptanceCriteriaMd: input.acceptanceCriteriaMd ?? null,
       priority: input.priority,
+      assigneeId: actor.userId,
       iterationId: input.iterationId ?? null,
       attachments: { mountIds: [] },
     });

@@ -6,6 +6,41 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/tasks/complete",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "taskId": "{{taskId}}",
+    "expectedVersion": "{{taskVersion}}",
+    "requirementVersion": "{{requirementVersion}}",
+    "sources": "{{sources}}",
+    "idempotencyKey": "{{idempotencyKey}}",
+    "summary": "{{summary}}",
+    "checks": "{{checks}}",
+    "unverified": "{{unverified}}",
+    "links": "{{links}}",
+    "clientName": "SpecFlow"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                                  | 固定取值来源与缺失处理                                                                                                                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| taskVersion                           | 最新 get-task 的 data.task.version。                                                                                                                                                      |
+| requirementVersion / sources          | 有关联需求时，取 data.requirement.requirement.version 和已实际读取采用的 PRD resourceId/contentRevision 数组；无关联才 requirementVersion=null、sources=[]，未采用 PRD 的空来源须已明确。 |
+| summary / checks / unverified / links | 用户已确认的实际交付及证据；数组保持本接口嵌套形状，真实无项才用 []，未知不能默认通过。                                                                                                   |
+| clientName                            | 固定为 SpecFlow，除非本次明确了其他真实客户端名。                                                                                                                                         |
+
 ## 调用前
 
 先读当前任务、关联需求和采用 PRD。仅当前负责人、执行态与有效项目可写；expectedVersion/requirementVersion/sources 规则同 update-task-state。展示具体交付、检查与未验证项取得确认；检查通过不自动授权完成，失败/未运行由用户判断是否满足边界。
@@ -31,32 +66,6 @@
 | unverified                | 否   | array<string>       | 最多项 20；默认 `[]`                   |
 | links                     | 否   | array<string (uri)> | 最多项 5；默认 `[]`                    |
 | clientName                | 否   | string              | 最少字符 1；最多字符 100               |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "taskId": "01900000-0000-7000-8000-000000000003",
-  "expectedVersion": 7,
-  "requirementVersion": null,
-  "sources": [],
-  "summary": "示例交付摘要，提交前替换",
-  "checks": [
-    {
-      "name": "类型检查",
-      "status": "not_run",
-      "result": "未执行，不能视为通过"
-    }
-  ],
-  "unverified": ["示例：真实环境未验收"],
-  "links": [],
-  "clientName": "SpecFlow",
-  "idempotencyKey": "replace-with-stable-uuid"
-}
-```
 
 ## 成功数据与后续操作
 

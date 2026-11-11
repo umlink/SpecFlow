@@ -7,6 +7,8 @@ description: 在目标仓库执行本人 AIFlow 任务，保存独立技术方�
 
 先读 [执行边界](../specflow/references/execution.md)；只执行当前入口和当前步骤允许的必要动作。
 
+需要 HTTP 时使用 [固定请求构造](../specflow/references/request-building.md)；当前会话复用一种传输方式，只填当前接口模板，不重新设计请求。
+
 先读 [通用协议](../specflow/references/protocol.md)，缺少认证时读 [本地认证](../specflow/references/local-auth.md)，编写方案前读 [Markdown/Mermaid 规范](../specflow/references/markdown.md)。接口说明和共享规范在同级 `specflow/references/`。
 
 1. 明确任务时直接读取；未选任务时才按需 [查询项目](../specflow/references/api/list-projects.md) 与 [本人任务](../specflow/references/api/list-my-tasks.md)。仅查询不授权执行，现成授权不覆盖全部候选，不自动轮询新任务。

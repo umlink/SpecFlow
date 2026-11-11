@@ -6,6 +6,36 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/requirements/context",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "requirementId": "{{requirementId}}",
+    "resourceId": "{{resourceId}}",
+    "contentRevision": "{{contentRevision}}",
+    "taskLimit": "{{taskLimit}}",
+    "taskCursor": "{{taskCursor}}",
+    "includeRelatedTasks": "{{includeRelatedTasks}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                         | 固定取值来源与缺失处理                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| resourceId / contentRevision | 所选真实文件节点的 id/contentRevision，成对替换；不读文件时成对删除。                                                         |
+| includeRelatedTasks          | 任务规划/导入核对取原生 true；创建回读、挂载、普通正文读取取 false。                                                          |
+| taskLimit / taskCursor       | includeRelatedTasks=true 时 taskLimit=100，首页删除 taskCursor，续页取 data.tasks.pageInfo.nextCursor；false 时两字段都删除。 |
+
 ## 调用前
 
 resourceId 与 contentRevision 必须同时提供或同时省略；includeRelatedTasks=false 时不能再传 taskLimit/taskCursor。PRD 正文需明确选择真实文件修订。
@@ -21,18 +51,6 @@ resourceId 与 contentRevision 必须同时提供或同时省略；includeRelate
 | taskLimit           | 否   | integer       | 最小 1；最大 100   |
 | taskCursor          | 否   | string        | 最多字符 2048      |
 | includeRelatedTasks | 否   | boolean       | 见业务规则         |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "requirementId": "01900000-0000-7000-8000-000000000002",
-  "taskLimit": 100
-}
-```
 
 ## 成功数据与后续操作
 

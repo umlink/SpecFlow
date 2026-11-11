@@ -6,6 +6,30 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/tasks/context",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "taskId": "{{taskId}}",
+    "includeRelatedTasks": false
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                | 固定取值来源与缺失处理                                                                  |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| includeRelatedTasks | 默认 false；需要全量规划时改走 get-requirement 的任务分页，避免单任务读取加载无关任务。 |
+
 ## 调用前
 
 taskId 来自真实任务，读取不限于本人但写入仅本人负责人。需要完整规划时改读关联 get-requirement 并续齐任务页。
@@ -17,18 +41,6 @@ taskId 来自真实任务，读取不限于本人但写入仅本人负责人。�
 | projectId           | 是   | string (uuid) | 见业务规则 |
 | taskId              | 是   | string (uuid) | 见业务规则 |
 | includeRelatedTasks | 否   | boolean       | 见业务规则 |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "taskId": "01900000-0000-7000-8000-000000000003",
-  "includeRelatedTasks": false
-}
-```
 
 ## 成功数据与后续操作
 

@@ -6,6 +6,36 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/requirements/resources",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "requirementId": "{{requirementId}}",
+    "category": "{{category}}",
+    "name": "{{name}}",
+    "attachmentId": "{{attachmentId}}",
+    "treeVersion": "{{treeVersion}}",
+    "idempotencyKey": "{{idempotencyKey}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量            | 固定取值来源与缺失处理                                                   |
+| --------------- | ------------------------------------------------------------------------ |
+| category / name | 当前已确认 PRD 或 HTML 阶段及其挂载显示名称；category 仅 prd/prototype。 |
+| attachmentId    | 本次已验证上传响应 data.id；未知上传结果不能编造 ID。                    |
+| treeVersion     | 挂载前 get-requirement 返回的 data.prds.treeVersion（原生整数）。        |
+
 ## 调用前
 
 先完成 upload-resource 并保存真实 attachmentId；必须重读 get-requirement 取最新 prds.treeVersion。只能挂载本需求、同组织/项目、尚有效的相应用途附件；category=prd 或 prototype。当前挂载接口创建根目录文件节点，无 parentId 参数。
@@ -21,22 +51,6 @@
 | attachmentId   | 是   | string (uuid) | 见业务规则                 |
 | treeVersion    | 是   | integer       | 最小 0；最大 4294967295    |
 | idempotencyKey | 是   | string        | 正则 `^[\x21-\x7e]{1,64}$` |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "requirementId": "01900000-0000-7000-8000-000000000002",
-  "category": "prd",
-  "name": "需求说明.md",
-  "attachmentId": "01900000-0000-7000-8000-000000000003",
-  "treeVersion": 7,
-  "idempotencyKey": "replace-with-stable-uuid"
-}
-```
 
 ## 成功数据与后续操作
 

@@ -6,6 +6,42 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/defects/fix",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "version": "{{defectVersion}}",
+    "result": "{{result}}",
+    "summaryMd": "{{summaryMd}}",
+    "commitSha": "{{commitSha}}",
+    "branch": "{{branch}}",
+    "pullRequestUrl": "{{pullRequestUrl}}",
+    "ciRunUrl": "{{ciRunUrl}}",
+    "clientName": "{{clientName}}",
+    "checks": "{{checks}}",
+    "projectId": "{{projectId}}",
+    "defectId": "{{defectId}}",
+    "idempotencyKey": "{{idempotencyKey}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                                                        | 固定取值来源与缺失处理                                                                                                 |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| defectVersion                                               | 最新 get-defect 的 data.version，不取 task.version。                                                                   |
+| result                                                      | 有实际检查且 checks 非空、全部 passed 才为 fix_available，否则 not_fixed；基于已确认交付而非默认猜测。                 |
+| summaryMd / checks                                          | 用户已确认的真实修复摘要及本接口 passed/failed/skipped/unknown 检查数组；真实无检查可用 []，但不能报告 fix_available。 |
+| commitSha / branch / pullRequestUrl / ciRunUrl / clientName | 仅本次已有的真实交付元信息；未提供则删除字段，不为填它们扫描 Git/CI 或提交代码。                                       |
+
 ## 调用前
 
 先展示改动、真实检查和未验证项，经确认才回写。fix_available 仅实际执行且 checks 非空、全部 passed；否则 not_fixed。允许处理状态由当前缺陷校验，不能跳过处理过程；禁止 closed。
@@ -29,28 +65,6 @@
 | projectId        | 是   | string (uuid)       | 见业务规则                                    |
 | defectId         | 是   | string (uuid)       | 见业务规则                                    |
 | idempotencyKey   | 是   | string              | 最少字符 1；最多字符 64                       |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "defectId": "01900000-0000-7000-8000-000000000004",
-  "version": 7,
-  "result": "not_fixed",
-  "summaryMd": "示例：检查未全部完成，保留处理中",
-  "checks": [
-    {
-      "name": "回归检查",
-      "status": "skipped",
-      "details": "未执行"
-    }
-  ],
-  "idempotencyKey": "replace-with-stable-uuid"
-}
-```
 
 ## 成功数据与后续操作
 

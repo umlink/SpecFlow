@@ -6,6 +6,33 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/tasks/query",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "iterationId": "{{iterationId}}",
+    "requirementId": "{{requirementId}}",
+    "status": "{{status}}",
+    "limit": 20,
+    "cursor": "{{cursor}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                                 | 固定取值来源与缺失处理                                          |
+| ------------------------------------ | --------------------------------------------------------------- |
+| status / iterationId / requirementId | 本次已明确过滤，未指定分别删除；status 是单一字符串，不是数组。 |
+
 ## 调用前
 
 仅本人；status 是单个状态值，不是数组。默认列表是推荐工作集，不能称为本人全部状态任务。
@@ -20,17 +47,6 @@
 | status        | 否   | string        | 枚举 "todo", "in_progress", "blocked", "done", "cancelled" |
 | limit         | 否   | integer       | 最小 1；最大 100；默认 `20`                                |
 | cursor        | 否   | string        | 最多字符 2048                                              |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "limit": 20
-}
-```
 
 ## 成功数据与后续操作
 

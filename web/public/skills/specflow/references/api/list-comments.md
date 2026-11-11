@@ -6,6 +6,32 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/comments/query",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "documentType": "{{documentType}}",
+    "documentId": "{{documentId}}",
+    "limit": 20,
+    "cursor": "{{cursor}}",
+    "projectId": "{{projectId}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                      | 固定取值来源与缺失处理                                                       |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| documentType / documentId | 已选 requirement/task/defect 类型和对应真实对象 ID，必填；项目来自同一对象。 |
+
 ## 调用前
 
 documentType 仅 requirement/task/defect，ID 与项目来自选定对象。仅需要讨论时读取。
@@ -19,19 +45,6 @@ documentType 仅 requirement/task/defect，ID 与项目来自选定对象。仅�
 | limit        | 否   | integer       | 最小 1；最大 100；默认 `20`          |
 | cursor       | 否   | string        | 最多字符 2048                        |
 | projectId    | 是   | string (uuid) | 见业务规则                           |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "documentType": "task",
-  "documentId": "01900000-0000-7000-8000-000000000003",
-  "limit": 20
-}
-```
 
 ## 成功数据与后续操作
 

@@ -6,6 +6,40 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/requirements/query",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "limit": 20,
+    "cursor": "{{cursor}}",
+    "q": "{{q}}",
+    "labelId": "{{labelId}}",
+    "code": "{{code}}",
+    "status": "{{status}}",
+    "priority": "{{priority}}",
+    "assigneeId": "{{assigneeId}}",
+    "unassigned": "{{unassigned}}",
+    "iterationId": "{{iterationId}}",
+    "unplanned": "{{unplanned}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                                                              | 固定取值来源与缺失处理                                                                                                           |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| q / code / labelId / status / priority / assigneeId / iterationId | 本次用户已明确筛选，未指定各自删除；code 是业务编码，其他 ID 不从名称猜测。                                                      |
+| unassigned / unplanned                                            | 此接口需要字符串 "true"/"false"，不是 JSON 布尔。unassigned 与 assigneeId、unplanned 与 iterationId 不能同时启用；无过滤时删除。 |
+
 ## 调用前
 
 projectId 来自真实候选；业务编码 code 先精确查询解析为 UUID。过滤组合按现有 schema 发送，不从仓库名推断项目。
@@ -26,17 +60,6 @@ projectId 来自真实候选；业务编码 code 先精确查询解析为 UUID�
 | unassigned  | 否   | string        | 枚举 "true", "false"                                                      |
 | iterationId | 否   | string (uuid) | 见业务规则                                                                |
 | unplanned   | 否   | string        | 枚举 "true", "false"                                                      |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "limit": 20
-}
-```
 
 ## 成功数据与后续操作
 

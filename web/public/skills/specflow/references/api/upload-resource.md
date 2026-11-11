@@ -6,6 +6,36 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/requirements/resource-uploads",
+  "auth": "developer",
+  "format": "multipart",
+  "query": {
+    "projectId": "{{projectId}}",
+    "requirementId": "{{requirementId}}",
+    "category": "{{category}}"
+  },
+  "file": {
+    "field": "file",
+    "path": "{{filePath}}",
+    "mimeType": "{{fileMime}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                                 | 固定取值来源与缺失处理                                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| projectId / requirementId / category | 已经成功创建的需求及当前已确认的 prd/prototype 阶段；category 显式传入 query。                       |
+| filePath / fileMime                  | 用户已确认实际文件的绝对路径与 text/markdown 或 text/html；检查实际文件字节，不能读 Token 文件充数。 |
+
 ## 调用前
 
 查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md ≤1 MiB，prototype 使用自包含 .html ≤5 MiB；这是`specflow-prd` 的文件范围约束，服务器仍独立验证实际文件。文件内容/大小必须与用户确认一致。
@@ -25,13 +55,6 @@ multipart body：
 | 字段 | 必填 | 类型            | 限制/默认  |
 | ---- | ---- | --------------- | ---------- |
 | file | 是   | string (binary) | 见业务规则 |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-查询参数：`projectId=<真实项目ID>&requirementId=<真实需求ID>&category=prd`。
-文件字段：`file`，实际二进制文件；不要把本地路径字符串当作文件内容。
 
 ## 成功数据与后续操作
 

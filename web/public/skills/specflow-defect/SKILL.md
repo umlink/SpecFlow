@@ -7,6 +7,8 @@ description: 查询和修复本人 AIFlow 缺陷，读取复现资料、更新�
 
 先读 [执行边界](../specflow/references/execution.md)；只执行当前入口和当前步骤允许的必要动作。
 
+需要 HTTP 时使用 [固定请求构造](../specflow/references/request-building.md)；当前会话复用一种传输方式，只填当前接口模板，不重新设计请求。
+
 先读 [通用协议](../specflow/references/protocol.md)，缺少认证时读 [本地认证](../specflow/references/local-auth.md)。正文生成使用 [Markdown 规范](../specflow/references/markdown.md)，接口按需读取同级 `specflow/references/api/`。
 
 1. 明确对象则 [直接读取详情](../specflow/references/api/get-defect.md)；问“我的待修缺陷”而未选对象时，直接 [跨本人有权活动项目查询](../specflow/references/api/list-my-defects.md)，不用先选项目。tenantId 如有须与本人组织一致；查询不授权自动处理全部候选。

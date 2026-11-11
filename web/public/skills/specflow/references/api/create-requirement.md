@@ -6,6 +6,36 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/requirements",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "title": "{{title}}",
+    "descriptionMd": "{{descriptionMd}}",
+    "acceptanceCriteriaMd": "{{acceptanceCriteriaMd}}",
+    "priority": "{{priority}}",
+    "iterationId": "{{iterationId}}",
+    "idempotencyKey": "{{idempotencyKey}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                             | 固定取值来源与缺失处理                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------- |
+| title / priority / descriptionMd | 向导已确认的名称、显式优先级、非空需求概述；必填流程缺失即等待输入，不采用示例值或 P2 猜测。 |
+| acceptanceCriteriaMd             | 用户输入或其确认的 AI 生成验收；不能把尚未分析当作已跳过。                                   |
+| iterationId                      | 本次已选择迭代的真实 ID；用户明确跳过时替换为 JSON null，不是字符串。                        |
+
 ## 调用前
 
 按 `specflow-prd` 顺序收集并确认需求字段后立即创建；不等待 PRD 或 HTML 生成。描述/验收各不超过 100 KiB，状态由服务端创建为草案，负责人由服务端指定为当前登录用户。请求不接受 assigneeId/status/documents/attachments。Skill 要求显式选择优先级，即使接口有 P2 默认值也不能替用户跳过。迭代可为 null，需要选择时先读 [可选迭代](list-iterations.md)。
@@ -21,21 +51,6 @@
 | priority             | 否   | string               | 枚举 "P0", "P1", "P2", "P3"；默认 `"P2"` |
 | iterationId          | 否   | string / null (uuid) | 见业务规则                               |
 | idempotencyKey       | 是   | string               | 正则 `^[\x21-\x7e]{1,64}$`               |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "title": "示例需求，提交前替换为已确认内容",
-  "descriptionMd": "业务目标",
-  "acceptanceCriteriaMd": "可观察验收",
-  "priority": "P2",
-  "idempotencyKey": "replace-with-stable-uuid"
-}
-```
 
 ## 成功数据与后续操作
 

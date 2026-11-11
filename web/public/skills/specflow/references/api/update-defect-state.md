@@ -6,6 +6,36 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/defects/state",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "version": "{{defectVersion}}",
+    "to": "{{to}}",
+    "resolution": "{{resolution}}",
+    "reasonMd": "{{reasonMd}}",
+    "projectId": "{{projectId}}",
+    "defectId": "{{defectId}}",
+    "idempotencyKey": "{{idempotencyKey}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                  | 固定取值来源与缺失处理                                                              |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| defectVersion         | 最新 get-defect 的 data.version。                                                   |
+| to                    | 本次明确开始为 in_progress；已有明确产品决定需要等待设计时才为 waiting_design。     |
+| resolution / reasonMd | waiting_design 时必须 design_change_required 和真实非空原因；其他分支未提供时删除。 |
+
 ## 调用前
 
 仅报告人或负责人且有项目写资格，自动执行仍按当前负责人授权。to 仅 in_progress 或 waiting_design；待设计必须 resolution=design_change_required 且 reasonMd 非空。不能重开或关闭。
@@ -21,20 +51,6 @@
 | projectId      | 是   | string (uuid) | 见业务规则                           |
 | defectId       | 是   | string (uuid) | 见业务规则                           |
 | idempotencyKey | 是   | string        | 最少字符 1；最多字符 64              |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "defectId": "01900000-0000-7000-8000-000000000004",
-  "version": 7,
-  "to": "in_progress",
-  "idempotencyKey": "replace-with-stable-uuid"
-}
-```
 
 ## 成功数据与后续操作
 

@@ -7,6 +7,8 @@ description: AIFlow SpecFlow 总入口，选择初始化、登录、创建需求
 
 先读 [执行边界](references/execution.md)；只执行当前入口和当前步骤允许的必要动作。
 
+需要 HTTP 时使用 [固定请求构造](references/request-building.md)；当前会话复用一种传输方式，只填当前接口模板，不重新设计请求。
+
 平台维护需求、任务和业务状态，目标仓库提供代码与工程约定，宿主负责分析、代码修改和实际验证。安装完整包内所有同级 `specflow*` 目录；共享协议、Markdown 与每接口一文件的结构保留在 `specflow/references/`，按当前步骤读取，不一次加载全部接口。
 
 ## 独立入口

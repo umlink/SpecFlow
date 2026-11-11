@@ -7,6 +7,8 @@ description: 使用用户提供或当前项目保存的 AIFlow 授权 Token 登�
 
 先读 [执行边界](../specflow/references/execution.md)；只执行当前入口和当前步骤允许的必要动作。
 
+需要 HTTP 时使用 [固定请求构造](../specflow/references/request-building.md)；当前会话复用一种传输方式，只填当前接口模板，不重新设计请求。
+
 按 [项目本地认证](../specflow/references/local-auth.md) 顺序执行，HTTP 规则见 [通用协议](../specflow/references/protocol.md)。引用路径相对于本 Skill 目录，安装时保留同级 `specflow/`。
 
 1. 创建或复用当前项目 `.specflow/`，确保根 `.gitignore` 包含 `/.specflow/`。

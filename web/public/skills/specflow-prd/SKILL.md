@@ -7,6 +7,8 @@ description: 分步创建 AIFlow 需求，依次收集名称、优先级、概�
 
 先读 [执行边界](../specflow/references/execution.md)；只执行当前入口和当前步骤允许的必要动作。
 
+需要 HTTP 时使用 [固定请求构造](../specflow/references/request-building.md)；当前会话复用一种传输方式，只填当前接口模板，不重新设计请求。
+
 共享文档位于同级 `specflow/references/`。开始 HTTP 操作前读 [通用协议](../specflow/references/protocol.md)，认证缺失时按 [本地认证](../specflow/references/local-auth.md) 登录；编写正文前读 [Markdown/Mermaid 规范](../specflow/references/markdown.md)。这是分阶段向导，不要求用户一次提供全部字段或自己整理接口 JSON。
 
 ## 项目定位

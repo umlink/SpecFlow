@@ -13,6 +13,9 @@ SpecFlow 使用宿主 HTTP 能力直接调用开发者 REST，无专用运行脚
 │   └── references/
 │       ├── local-auth.md         # 本地 Token、Git 忽略与最小登录
 │       ├── protocol.md           # HTTP、幂等、错误与恢复
+│       ├── request-building.md   # 固定模板填值与工具选择
+│       ├── http-curl.md          # curl：Windows / macOS / Linux
+│       ├── http-powershell.md    # Windows PowerShell 5.1 / PowerShell 7
 │       ├── markdown.md           # Markdown / Mermaid
 │       └── api/                  # 索引及每接口一份文件
 ├── specflow-init/SKILL.md
@@ -72,6 +75,16 @@ PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 
 基本字段确认后立即创建需求并回读，**先创建需求，再生成资料**。PRD 初稿自动生成，用户确认实际 `.md` 内容后上传并挂载同一需求。PRD 成功后提示提供当前产品 UI 截图或文字风格说明，生成单一自包含、高保真 `.html`；界面按范围可交互，只保留交互说明，不重复需求背景、概述、范围或验收文档。确认具体 HTML 后上传挂载，无需重复确认同一次挂载。
 
 PRD 为 UTF-8 `.md` ≤1 MiB，HTML ≤5 MiB，CSS/JS 内联，不依赖网络或后端接口。生成文件及分阶段记录放在已忽略的项目 `.specflow/`，保留真实需求/附件/节点 ID，失败继续缺失步骤；不重新创建已成功需求，不自动创建任务或推进需求状态。Markdown 与 Mermaid 支持范围见 [规范](../public/skills/specflow/references/markdown.md)。
+
+## 固定请求模板与跨平台调用
+
+22 个接口文件各提供唯一固定请求模板，包含方法、路径、凭据种类、JSON body 或 multipart query/file，以及变量的确切来源和缺失处理。AI 按已确认输入和上一接口结果填值，保留整数、布尔、null 和数组类型，不重新设计请求；必填/条件必填缺失时只补当前缺口。可选未提供的字段删除，业务值不会被当作 shell 代码或再次展开的模板。
+
+当前会话优先复用宿主原生 HTTP 工具；需要终端时，Windows 使用 `curl.exe` 或已有 PowerShell，macOS/Linux 使用已有 curl 或 PowerShell 7。每个会话只选择一次工具，只读当前平台分支，不批量探测、不自动安装依赖、不生成专用客户端脚本。JSON 使用序列化器和 UTF-8，curl 从文件发送正文，PowerShell 使用原生对象和明确 JSON 深度；上传只发送已确认单文件，由客户端生成 multipart boundary。
+
+登录的两个请求可在一次宿主执行中顺序完成，前一步确认成功后才发下一步；有效短期会话复用，不为每个业务请求重新登录。协议/模板在当前上下文已读且未变化时复用，正常路径不扫描源码/OpenAPI、不重新计算契约指纹。版本/来源要求的读取、具体内容确认、幂等记录及最终回读仍然保留；失败不切换工具盲目重发。
+
+完整规则见 [请求构造](../public/skills/specflow/references/request-building.md)，终端示例见 [curl](../public/skills/specflow/references/http-curl.md) 与 [PowerShell HTTP](../public/skills/specflow/references/http-powershell.md)。这些规范降低请求组装的重复判断与工具往返，不承诺降低服务端、网络或模型本身的耗时。
 
 ## 确认、幂等与恢复
 

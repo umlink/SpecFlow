@@ -7,6 +7,8 @@ description: 分析 AIFlow 需求与 PRD 的任务覆盖，规划增量任务，
 
 先读 [执行边界](../specflow/references/execution.md)；只执行当前入口和当前步骤允许的必要动作。
 
+需要 HTTP 时使用 [固定请求构造](../specflow/references/request-building.md)；当前会话复用一种传输方式，只填当前接口模板，不重新设计请求。
+
 先读 [通用协议](../specflow/references/protocol.md)，认证缺失时按 [本地认证](../specflow/references/local-auth.md) 登录；写 Markdown 前读 [输出规范](../specflow/references/markdown.md)。各接口按当前步骤读取；同级 `specflow/references/` 为共享来源。
 
 1. 使用已确认的项目与需求；缺少项目时才 [查询项目](../specflow/references/api/list-projects.md)，缺少需求时才 [查询需求](../specflow/references/api/list-requirements.md)，多候选请用户选择，不猜 ID。

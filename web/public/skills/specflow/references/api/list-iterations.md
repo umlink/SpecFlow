@@ -5,6 +5,30 @@
 - 性质：只读；Content-Type：`application/json`。
 - 鉴权：开发者 accessToken，实时校验当前组织及项目成员资格。公共规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/iterations/query",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "limit": 20,
+    "cursor": "{{cursor}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量               | 固定取值来源与缺失处理                                                                   |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| projectId / cursor | 只在用户要选迭代时查询；跳过不发请求。首页省略 cursor，加载更多按同项目及同 limit 续页。 |
+
 ## 调用前
 
 `specflow-prd` 已确认项目，用户希望选择迭代时才调用；明确跳过则不查询并传 `iterationId=null`。只返回 `planned` 和 `active`，已完成迭代不可选择；本接口不是初始化/登录的步骤。
@@ -17,14 +41,7 @@
 | limit     | 否   | integer       | 1～50，默认 20                         |
 | cursor    | 否   | string        | 最多 2048 字符，仅使用同查询上页返回值 |
 
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "limit": 20
-}
-```
-
-示例 ID 须替换。组织来自 Token，不传 tenantId/status；游标绑定身份、项目和页大小，不自造或跨条件复用。
+组织来自 Token，不传 tenantId/status；游标绑定身份、项目和页大小，不自造或跨条件复用。
 
 ## 成功数据与后续
 

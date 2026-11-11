@@ -6,6 +6,37 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/tasks/state",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "taskId": "{{taskId}}",
+    "expectedVersion": "{{taskVersion}}",
+    "requirementVersion": "{{requirementVersion}}",
+    "sources": "{{sources}}",
+    "idempotencyKey": "{{idempotencyKey}}",
+    "to": "{{to}}",
+    "blockedReason": "{{blockedReason}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                         | 固定取值来源与缺失处理                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| taskVersion                  | 最新 get-task 的 data.task.version，保存方案后须重读再取。                                       |
+| requirementVersion / sources | 关联需求当前版本与已实际采用 PRD 修订数组；无关联才 null 与 []，不以省略绕过来源校验。           |
+| to / blockedReason           | 已授权动作仅 todo/in_progress/blocked；blocked 必须有实际非空原因，其他动作 blockedReason=null。 |
+
 ## 调用前
 
 当前任务负责人且可写；expectedVersion 来自最新 task.version；有关联需求时必须 requirementVersion=当前需求版本，不能省略为null；无关联才null且sources为空。开始 in_progress 前独立方案必须 ready。to 仅 todo/in_progress/blocked，阻塞需原因。
@@ -24,22 +55,6 @@
 | idempotencyKey            | 是   | string         | 正则 `^[\x21-\x7e]{1,64}$`              |
 | to                        | 是   | string         | 枚举 "todo", "in_progress", "blocked"   |
 | blockedReason             | 否   | string / null  | 最少字符 1；最多字符 10000；默认 `null` |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "taskId": "01900000-0000-7000-8000-000000000003",
-  "expectedVersion": 7,
-  "requirementVersion": null,
-  "sources": [],
-  "to": "in_progress",
-  "idempotencyKey": "replace-with-stable-uuid"
-}
-```
 
 ## 成功数据与后续操作
 

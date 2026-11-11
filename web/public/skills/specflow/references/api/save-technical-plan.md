@@ -6,6 +6,34 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/tasks/technical-plan",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "version": "{{planTaskVersion}}",
+    "contextHash": "{{contextHash}}",
+    "bodyMd": "{{bodyMd}}",
+    "projectId": "{{projectId}}",
+    "taskId": "{{taskId}}",
+    "idempotencyKey": "{{idempotencyKey}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                          | 固定取值来源与缺失处理                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| planTaskVersion / contextHash | 最新 get-technical-plan 返回 data.taskVersion / data.contextHash，且来源读取前后指纹一致；version 是原生整数，不用示例 0。 |
+| bodyMd                        | 该任务已生成的完整非空 Markdown 方案，不是摘要或文件路径；保留实际换行。                                                   |
+
 ## 调用前
 
 version 取方案查询的 taskVersion；contextHash 必须来自读取来源前后均一致的当前值，示例零串不得提交。当前负责人且任务非终态；每任务一份 bodyMd≤100 KiB、非空，无内部附件引用。用户已授权执行任务时保存方案不增加审批。
@@ -20,21 +48,6 @@ version 取方案查询的 taskVersion；contextHash 必须来自读取来源前
 | projectId      | 是   | string (uuid) | 见业务规则                 |
 | taskId         | 是   | string (uuid) | 见业务规则                 |
 | idempotencyKey | 是   | string        | 正则 `^[\x21-\x7e]{1,64}$` |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "taskId": "01900000-0000-7000-8000-000000000003",
-  "version": 7,
-  "contextHash": "0000000000000000000000000000000000000000000000000000000000000000",
-  "bodyMd": "示例：实际目标、代码依据、步骤和验证",
-  "idempotencyKey": "replace-with-stable-uuid"
-}
-```
 
 ## 成功数据与后续操作
 

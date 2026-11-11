@@ -1,0 +1,66 @@
+# PowerShell HTTP 固定调用模板
+
+仅当前会话选择 PowerShell HTTP 时读取。使用 `System.Net.Http.HttpClient`，兼容 Windows PowerShell 5.1/.NET Framework 及 Windows/macOS/Linux 已有的 PowerShell 7；不依赖 `Invoke-WebRequest -Form`、`-SkipHttpErrorCheck` 等版本差异参数，不自动安装 PowerShell。
+
+本页是宿主内存中的代码示例，不保存客户端脚本。输入变量由宿主在工具内部提供：`$sfUrl` 为可信目标，`$sfToken` 为该接口所需凭据，`$sfBody` 为接口模板替换后的原生对象；上传另有 `$sfUploadFile` 和 `$sfMime`，分别为已确认文件绝对路径和 `text/markdown` 或 `text/html`。不把秘密或用户正文展开为可见代码。
+
+## 当前会话创建客户端一次
+
+```powershell
+Add-Type -AssemblyName System.Net.Http
+$sfHandler = [System.Net.Http.HttpClientHandler]::new()
+$sfHandler.AllowAutoRedirect = $false
+$sfClient = [System.Net.Http.HttpClient]::new($sfHandler)
+$sfClient.Timeout = [TimeSpan]::FromSeconds(35)
+$sfClient.MaxResponseContentBufferSize = 1048576
+```
+
+不配置自动重试或取消证书校验。普通 JSON 调用复用当前客户端；上传另建相同配置、120 秒超时的客户端，不对已发送请求的客户端反复设置属性。
+
+## JSON 请求：固定构造，不拼正文
+
+```powershell
+$sfRequest = $null
+$sfResponse = $null
+$sfHttpStatus = $null
+$sfEnvelope = $null
+try {
+  $sfRequest = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, $sfUrl)
+  $sfRequest.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $sfToken)
+  $sfRequest.Headers.Accept.ParseAdd('application/json')
+  $sfJson = ConvertTo-Json -InputObject $sfBody -Depth 100 -Compress
+  $sfRequest.Content = [System.Net.Http.StringContent]::new($sfJson, [System.Text.Encoding]::UTF8, 'application/json')
+  $sfResponse = $sfClient.SendAsync($sfRequest).GetAwaiter().GetResult()
+  $sfHttpStatus = [int]$sfResponse.StatusCode
+  $sfRaw = $sfResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+  $sfEnvelope = ConvertFrom-Json -InputObject $sfRaw -ErrorAction Stop
+  # 在工具内部按协议校验状态与外壳；认证时保存短期 Token，仅返回脱敏身份。
+} finally {
+  if ($null -ne $sfResponse) { $sfResponse.Dispose() }
+  if ($null -ne $sfRequest) { $sfRequest.Dispose() }
+}
+```
+
+`$sfBody` 用普通哈希表/原生对象、整型、布尔、null 和数组，不用字符串拼 JSON。`ConvertTo-Json` 明确 `-Depth 100`，防止嵌套任务、检查或来源对象被默认深度截断；序列化后确认没有深度警告。请求体需要落盘时，用 `[IO.File]::WriteAllText($sfBodyFile, $sfJson, [Text.UTF8Encoding]::new($false))`，不要依赖不同 PowerShell 版本的 `Out-File` 默认编码。
+
+## 上传：替换 Content，保留发送与清理
+
+用相同请求头和 120 秒客户端，在 try 内将 JSON 序列化与 StringContent 两行替换为以下内容。`$sfUrl` 中 query 用 `[Uri]::EscapeDataString` 分别编码各个值，只包含 projectId/requirementId/category：
+
+```powershell
+$sfMultipart = [System.Net.Http.MultipartFormDataContent]::new()
+$sfRequest.Content = $sfMultipart
+$sfFilePart = [System.Net.Http.StreamContent]::new([IO.File]::OpenRead($sfUploadFile))
+$sfFilePart.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::new($sfMime)
+$sfMultipart.Add($sfFilePart, 'file', [IO.Path]::GetFileName($sfUploadFile))
+```
+
+只添加一个 file，让 HttpClient 生成 multipart boundary。构造失败时同样 Dispose 已建的请求/文件内容，释放文件句柄；发送后 Dispose 请求会清理关联 multipart 和文件流。实际字节来自已确认文件，不发送路径字符串、额外附件或凭据文件。
+
+## 固定结果处理
+
+不调用 `EnsureSuccessStatusCode()` 直接丢失错误正文。先依据 `$sfHttpStatus` 和已解析外壳判断；3xx/非 JSON/响应超限/传输异常均按公共协议处理，不能输出原始认证响应或异常中可能含有的业务正文。只读失败有界处理，写入异常标为结果未知，上传不自动重传；不因异常改用 curl 再发。
+
+认证响应在工具内存读取 `data.accessToken`，不输出 `$sfRaw` 或整个 `$sfEnvelope`；普通业务请求返回所需 `data` 与 requestId。工作结束清理内存中的原始认证响应并 Dispose 客户端；PAT 文件继续保留，不将短期 Token 写回该文件。
+
+依据：[HttpClient 重定向配置](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclienthandler.allowautoredirect)、[PowerShell JSON 序列化深度](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertto-json?view=powershell-5.1)。

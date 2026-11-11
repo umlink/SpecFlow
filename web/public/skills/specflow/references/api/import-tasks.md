@@ -6,6 +6,39 @@
 - 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
 - 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
 
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/requirements/tasks",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "requirementId": "{{requirementId}}",
+    "sourceVersion": "{{sourceVersion}}",
+    "sources": "{{sources}}",
+    "expectedTasks": "{{expectedTasks}}",
+    "tasks": "{{tasks}}",
+    "confirmCompletedRequirement": "{{confirmCompletedRequirement}}",
+    "idempotencyKey": "{{idempotencyKey}}"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                        | 固定取值来源与缺失处理                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| sourceVersion               | 同一次完整 get-requirement 读取的 data.requirement.version；跨页保持一致。                  |
+| sources                     | 已实际读取采用的 PRD 修订数组 [{resourceId,contentRevision}]，去重；明确未采用文件才为 []。 |
+| expectedTasks               | 完整关联任务（含取消）的实际 [{id,version}] 数组，只有全量结果确实为空才为 []。             |
+| tasks                       | 当前批次已确认的 1～8 项任务原生数组，嵌套字段用下方字段表；不能使用其他批次内容。          |
+| confirmCompletedRequirement | 普通需求为 false；已完成需求仅在说明影响且用户明确同意后为 true。                           |
+
 ## 调用前
 
 先 get-requirement 完整读取需求、采用 PRD 及所有关联任务（含取消），expectedTasks 精确包含各 id/version；只有真实空集合才传 []。sources 只记录已读 PRD 修订且不得重复。确认具体增量清单；取消需求拒绝，已完成需求需说明影响后明确同意才设 confirmCompletedRequirement=true。
@@ -31,30 +64,6 @@
 | tasks[].assignment          | 否   | string        | 枚举 "unassigned", "me"；默认 `"unassigned"`        |
 | confirmCompletedRequirement | 否   | boolean       | 默认 `false`                                        |
 | idempotencyKey              | 是   | string        | 正则 `^[\x21-\x7e]{1,64}$`                          |
-
-## 请求示例
-
-示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
-
-```json
-{
-  "projectId": "01900000-0000-7000-8000-000000000001",
-  "requirementId": "01900000-0000-7000-8000-000000000002",
-  "sourceVersion": 7,
-  "sources": [],
-  "expectedTasks": [],
-  "tasks": [
-    {
-      "title": "示例任务，提交前替换",
-      "descriptionMd": "明确范围及验收",
-      "priority": "P2",
-      "estimateHours": null,
-      "assignment": "unassigned"
-    }
-  ],
-  "idempotencyKey": "replace-with-stable-uuid"
-}
-```
 
 ## 成功数据与后续操作
 

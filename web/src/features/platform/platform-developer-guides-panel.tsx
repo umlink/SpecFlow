@@ -120,10 +120,11 @@ function GuideEditor({
             </Field>
           </div>
           <p className="text-sm text-muted-foreground">
-            可用变量：{'{{platformUrl}}'}、{'{{skillDownloadUrl}}'}、{'{{skillScriptDownloadUrl}}'}
-            、{'{{tenantId}}'}、{'{{token}}'}。MCP 已禁用，旧 mcpUrl 仅显示停用说明。
+            可用变量：{'{{platformUrl}}'}、{'{{skillDownloadUrl}}'}、{'{{tenantId}}'}、{'{{token}}'}
+            。 MCP 与专用脚本接入已停用，旧变量仅显示停用说明；旧教程请改为完整文档包和通用 HTTP
+            接入。
             {'{{token}}'}{' '}
-            在成员浏览时替换为该成员本人的令牌，正文不要填写真实令牌。保存会更新当前内容，不保留版本历史。
+            在接入教程中仅显示占位说明，实际令牌通过安全凭据输入配置，正文不要填写真实令牌。保存会更新当前内容，不保留版本历史。
           </p>
           <Field>
             <FieldLabel>Markdown 正文</FieldLabel>
@@ -152,11 +153,11 @@ function GuideEditor({
             <MarkdownPreview
               document={renderGuideDocument(
                 documents?.markdown,
-                guideContext('00000000-0000-4000-8000-000000000001', null),
+                guideContext('00000000-0000-4000-8000-000000000001'),
               )}
               source={renderGuideTemplate(
                 markdown,
-                guideContext('00000000-0000-4000-8000-000000000001', null),
+                guideContext('00000000-0000-4000-8000-000000000001'),
               )}
             />
           </section>

@@ -127,21 +127,23 @@ it('clears the form and drops the token when the organization route changes', as
   expect(await screen.findByText(/组织 B · 个人组织令牌/)).toBeInTheDocument();
   expect(await screen.findByLabelText('令牌名称')).toHaveValue('');
   // org-b has no tokens, so the previous organization's token must not reach the config.
-  expect(configValue('SpecFlow 登录命令')).not.toContain(secret);
+  expect(configValue('SpecFlow 接入信息')).not.toContain(secret);
   expect(screen.queryByText(secret)).not.toBeInTheDocument();
 });
 
 it('offers only SpecFlow REST login without embedding a PAT', async () => {
   harness();
-  await screen.findByLabelText('SpecFlow 登录命令');
-  const before = configValue('SpecFlow 登录命令');
-  expect(before).toContain('/skills/specflow/scripts/aiflow.mjs login --url');
+  await screen.findByLabelText('SpecFlow 接入信息');
+  const before = configValue('SpecFlow 接入信息');
+  expect(before).toContain(window.location.origin);
+  expect(before).toContain('specFlow-login');
+  expect(before).not.toContain('aiflow.mjs');
   expect(before).not.toContain('/api/mcp');
   expect(screen.getByText('MCP 服务已禁用')).toBeInTheDocument();
   expect(screen.queryByText('客户端 MCP 配置')).not.toBeInTheDocument();
   await createToken();
-  expect(configValue('SpecFlow 登录命令')).toBe(before);
-  expect(configValue('SpecFlow 登录命令')).not.toContain(secret);
+  expect(configValue('SpecFlow 接入信息')).toBe(before);
+  expect(configValue('SpecFlow 接入信息')).not.toContain(secret);
 });
 
 it('does not offer token creation when reading the token list is forbidden', async () => {
@@ -177,7 +179,7 @@ it('skips expired and revoked tokens when filling client configurations', async 
   });
   harness();
   await screen.findByText('已到期');
-  for (const name of ['SpecFlow 登录命令']) {
+  for (const name of ['SpecFlow 接入信息']) {
     expect(configValue(name)).not.toContain(secret);
     expect(configValue(name)).not.toContain(expired);
     expect(configValue(name)).not.toContain(revoked);
@@ -197,7 +199,7 @@ it('uses a placeholder when every token is expired, including legacy tokens', as
   });
   harness();
   await screen.findByText('还没有可用令牌');
-  expect(configValue('SpecFlow 登录命令')).toContain('login --url');
-  expect(configValue('SpecFlow 登录命令')).not.toContain(secret);
+  expect(configValue('SpecFlow 接入信息')).toContain('specFlow-login');
+  expect(configValue('SpecFlow 接入信息')).not.toContain(secret);
   expect(screen.queryByText('已有令牌，但明文不可回读')).not.toBeInTheDocument();
 });

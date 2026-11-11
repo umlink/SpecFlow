@@ -59,7 +59,7 @@ prisma/
 
 全部REST入口已推广薄组合声明：普通JSON/204用`ApiEndpoint`统一operationId、实际HTTP状态、ApiResponse与SerializeOptions，普通JSON成功只声明200并提供schema，204不配置输出schema；全局响应拦截器只兜底把遗漏的POST 201归一为200，不改显式202/204、错误或原生响应。顶层数组响应如`/me/tenants`须用`serialize`显式保留逐项schema；动态202仍由handler设置并额外声明ApiResponse。SSE、Excel、附件、HTML用`ApiRawEndpoint`只组合操作/状态/文档，不配置JSON序列化；保持原Header、Public、CookieWrite、RawResponse及Req/Res适配。MCP的原生PAT入口不套用JSON声明。这些帮助函数不负责权限、事务或幂等。
 
-`ApiIdempotencyHeader`仅复用小写头的契约声明，真实幂等继续在Service事务中执行。多个路径参数优先原生`Param({ schema })`和共享作用域schema，保留不同入口原UUID版本、大小写与Nil/Max范围；不能把旧通用UUID入口统一收紧为v7。原feature/key/schema约束复用，迭代关闭序号保留ParseIntPipe。新迁移的非法UUID统一FIELD_VALIDATION(1005)，HTTP仍400。详见[全量改造](../../.project-flow/changes/controller-declarations-rollout.md)及[试点历史](../../.project-flow/changes/task-controller-simplification.md)。
+`ApiIdempotencyHeader`仅复用小写头的契约声明，真实幂等继续在Service事务中执行。多个路径参数优先原生`Param({ schema })`和共享作用域schema，保留不同入口原UUID版本、大小写与Nil/Max范围；不能把旧通用UUID入口统一收紧为v7。原feature/key/schema约束复用，迭代关闭序号保留ParseIntPipe。参数校验失败统一FIELD_VALIDATION(1005)，HTTP仍400；具体输入规则核对对应 Controller/schema 与 [OpenAPI](../openapi.json)。
 
 公共错误定义仍只有problemSchema；OpenAPI通过Standard Schema转换钩子将其导出为Problem组件及$ref，保留各接口原有错误状态、media type和响应头。不要手写另一份错误schema，也不从Swagger元数据反向驱动运行时授权/序列化。类级认证/标签/错误声明暂不全站替换。
 
@@ -68,21 +68,21 @@ prisma/
 - ActorContext 来自验证后的身份；token 的 tenantId 是作用域线索，当前租户状态、成员资格和项目访问必须实时查询/校验，不能信任旧 JWT 角色或客户端传的 tenantId。
 - 所有对象读写、列表、count、聚合、搜索、导出、附件、AI 输入与结果都带作用域；读 ID 时在查询中绑定 tenant/project，不先按全局 ID 取内容再交前端过滤。
 - 对象授权和状态条件在 Service 中统一，后台任务/模块间调用也走同一规则。成员筛选/聚合维度是一项授权，不只限制备注字段；平台身份不获得业务读取权。
-- 按产品状态表显式实现动作；归档业务只读但允许安全权限管理/交接；闭迭代任务重开清空当前归属、历史快照不变。这些产品规则从有效 spec 读取，不在本文复制状态枚举。
+- 按现有状态规则显式实现动作；归档业务只读但允许安全权限管理/交接；闭迭代任务重开清空当前归属、历史快照不变。具体允许动作核对相关 Service、策略与测试；改变规则须有明确需求并同步验证。
 - 更新带版本条件，冲突返回 409 并保留已成功数据。状态/归属/快照/必要审计及通知事件一起原子提交；幂等标识绑定租户、操作者、操作与输入，同标识不同输入冲突，不能复用他人结果。
 - 操作提交时重验权限与归档/源状态，通过短事务、条件更新/必要锁保证竞态一致；仅在 Controller 事先查一次不满足要求。同状态或同请求重放不制造新事件、不回滚后续状态。
 
 ## 4. 数据、外部服务与配置
 
 - 生产变更使用 Prisma migrations；已应用迁移不可改写，修正用新迁移；部署单独执行迁移而非各副本竞争启动迁移。db push/reset/清库只用于明确可丢弃环境，演示 seed 独立且幂等。
-- 列表有上限与稳定排序，组合索引依据真实 tenant/project 查询，关键统计在数据库聚合；避免 N+1/全表加载。工时用精确表示计算，日期/时间和序列化按跨仓契约。
+- 列表有上限与稳定排序，组合索引依据真实 tenant/project 查询，关键统计在数据库聚合；避免 N+1/全表加载。工时用精确表示计算，日期/时间和序列化按现有接口 schema 与前后端契约。
 - 事务只包短数据库操作；不在事务内等待模型或七牛。云操作成功但本地提交失败登记补偿，删除先逻辑不可读再幂等物理清理；多实例任务用已选 MySQL 协调，不把锁或会话仅存在进程内。
 - Fastify 5 上传沿已选 @fastify/multipart，明确文件/请求/反向代理大小限额，实际字节类型检查及取消清理；不要照抄 Express/Multer 上传代码或 Nest 新版本特有 multipart API。七牛 SDK 仅存取流/对象，业务访问仍在附件服务，浏览器不获存储签名地址。
 - 模型协议放基础适配，输入白名单、模板默认/覆盖、额度、请求回查及输出校验放业务模块。内置默认模板是随构建发布的只读资源，构建须包含并可加载；不让组织自定义改内置值。
 - ConfigModule/ConfigService 统一配置入口，环境在启动时校验；DB/JWT/主密钥等核心必需配置错误则失败。七牛/AI 尚未配置是产品允许状态，文本业务仍能启动，相关能力明确不可用；启用后再校验完整配置。
 - 日志用 pino，记录 requestId、必要 actor/tenant、动作、耗时和结果；密码/token/Key/签名 URL/业务正文脱敏。审计与调试日志分开，异常保留可定位信息而不向用户泄露细节。
 
-性能实施按 [架构 §4.4](../../.project-flow/architecture.md#44-必须落实的性能边界src-026)：资格保护和状态变更区分共享/排他锁，不把所有业务写入串到tenant/project排他锁；修改父级不变量的命令直接取所需排他锁，避免锁升级。迭代关闭/移动/撤权使用同一事务内的集合SQL，不逐任务查工时/历史或分批提交。列表摘要与精确count按同一授权/过滤及读视图查询；显式设置DB/事务预算与资源上限，查询超时不能伪装空结果。数字是首批验证起点，不代表已配置或达标。
+性能与并发沿用现有实现边界：资格保护和状态变更区分共享/排他锁，不把所有业务写入串到tenant/project排他锁；修改父级不变量的命令直接取所需排他锁，避免锁升级。迭代关闭/移动/撤权使用同一事务内的集合SQL，不逐任务查工时/历史或分批提交。列表摘要与精确count按同一授权/过滤及读视图查询；显式设置DB/事务预算与资源上限，查询超时不能伪装空结果。容量和性能是否达标须通过目标环境实测。
 
 ## 5. 测试与质量
 
@@ -90,7 +90,7 @@ prisma/
 - Fastify HTTP 测试复用 setupApp、初始化 Fastify 并在结束 close；对测试工具的适配按实际依赖验证，能用原生 inject 就优先用；若用 Supertest 也必须走真实 Fastify 生命周期。
 - 权限、状态、工时、幂等改动覆盖成功/拒绝路径；对同版本双写、日上限并发、归档/失权与提交竞争补针对性集成测试。文件/模型用桩测失败边界，真实联调另报结果。
 - ESLint 10 flat config + typescript-eslint 类型检查规则，TS strict，异步不能悬空；Prettier 管格式。ESM 测试沿最新 CLI 使用 Vitest，保留 Node 22 LTS 支持。核心契约/数据库不变量的测试优先于生成无意义覆盖率。
-- Swagger 导出与前端生成类型同批同步；请求/响应 schema 有契约验证。命令与 SDD 见 [共享约定](../../.project-flow/development.md)；实际脚本与初始化范围见 package.json、README.md。
+- Swagger 导出与前端生成类型同批同步；请求/响应 schema 有契约验证。实际脚本和执行条件见 [package.json](../package.json)、[Server README](../README.md)，按改动选择验证范围见 [根约定](../../AGENTS.md#验证范围)。
 
 ## 官方依据与项目裁剪
 
@@ -101,7 +101,7 @@ prisma/
 
 核对日期：2026-10-28。Repository 提取门槛、租户隔离、响应错误契约、幂等事务和七牛链路是本项目决定，Nest 官方不替项目规定这些业务细节。
 
-数据约束沿当前模型：单active迭代动作共用项目行锁并锁定当前读；任务删除先锁任务，检查has_close_snapshot与现存工时，工时FK为RESTRICT；幂等scope固定操作码，摘要含真实对象路径/参数/版本，key大小写敏感。登录标识统一按spec B-02规范化；不在页面/Controller另写一套判定。当前具体定义见 [数据模型](../../.project-flow/data-model.md) 和 [API契约](../../.project-flow/api-contracts.md)。
+数据约束沿当前模型：单active迭代动作共用项目行锁并锁定当前读；任务删除先锁任务，检查has_close_snapshot与现存工时，工时FK为RESTRICT；幂等scope固定操作码，摘要含真实对象路径/参数/版本，key大小写敏感。登录标识复用 identity 模块的规范化逻辑，不在页面/Controller另写一套判定。具体定义核对 [Prisma schema](../prisma/schema.prisma)、[迁移](../prisma/migrations)、对应 Service 与 [OpenAPI](../openapi.json)。
 
 ## 富文本正文
 

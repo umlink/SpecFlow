@@ -1,10 +1,10 @@
 # AIFlow Server
 
-NestJS 12 / Fastify 5 / Prisma 6 / MySQL。TypeScript strict、ESM、Zod 4及Vitest；版本以package.json和锁文件为准。业务接口按模块实现和真实测试，完整交付状态见[后端计划](../.project-flow/backend-plan.md)，不从工程构建通过推导所有验收已通过。
+NestJS 12 / Fastify 5 / Prisma 6 / MySQL，使用 TypeScript strict、ESM、Zod 4 和 Vitest；版本以 package.json 和锁文件为准。业务按模块组织，覆盖身份与多租户授权、项目协作、需求/任务/迭代、测试/缺陷、工时、AI、附件与 SpecFlow REST。开发遵循 [根约定](../AGENTS.md) 与 [后端约定](AGENTS.md)。
 
 ## 本地启动
 
-本应用 `.nvmrc` 固定 Node 22.23.4，pnpm 10.33.4；兼容范围以 `package.json` 为准，历史运行版本见对应验证记录。
+本应用 `.nvmrc` 固定 Node 22.23.4，pnpm 10.33.4；兼容范围以 `package.json` 为准。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -36,11 +36,11 @@ pnpm seed:demo
 
 平台初始化/恢复从环境读取凭据，不在启动时覆盖账号。`seed:demo`仅新增固定演示组织`aiflow-demo`，重复执行不重置密码、角色、项目状态或用户编辑内容；与已有身份/标识冲突时失败，不覆盖真实记录。
 
-当前 Prisma schema 为 40 个映射模型，迁移目录 8 个；这是源码盘点，不表示目标库均已应用。迁移保留历史，使用`migrate deploy`发布，不对共享环境reset/db push。生产迁移单独使用DDL账号、运行服务使用DML账号。数据库连接池示例每副本10；副本总连接另计迁移和运维余量，以目标环境实际配置为准。
+数据结构以 [Prisma schema](prisma/schema.prisma) 和 [迁移目录](prisma/migrations) 为准；目标库是否已应用须通过 `db:migrate:status` 核对。迁移保留历史，使用 `migrate deploy` 发布，不对共享环境 reset/db push。生产迁移单独使用 DDL 账号，运行服务使用 DML 账号。数据库连接池示例每副本 10；副本总连接另计迁移和运维余量，以目标环境实际配置为准。
 
-需求资料、个人分析与综合拆解增量已实现，包含 `generated_draft_count` 新迁移和 parse5 静态 HTML 解析。当前契约、真实检查范围和未验收项见[交付状态](../.project-flow/changes/delivery-status-sync.md)。已有通用附件真实七牛记录与新增需求资料用途的完整验收分别核对。
+启动新版本前应用待执行迁移，包括需求资料、验收标准、标签/子任务、富文本及编码助手等相关增量；不根据源码存在推断目标库已就绪。HTML 交互稿使用 parse5 静态解析与独立来源隔离预览，配置见 [部署说明](../deploy/README.md)。
 
-集成测试只允许显式TEST_DATABASE_URL指向`krflow_test`或`krflow_test_*`，测试只清理各自fixture。当前真实测试库为CynosDB MySQL8.0.30，不能代替生产MySQL8.4验证。
+集成测试只允许显式 `TEST_DATABASE_URL` 指向 `krflow_test` 或 `krflow_test_*`，测试只清理各自 fixture。开发/测试库检查与生产 MySQL 8.4 兼容性验证分别执行。
 
 ## 验证与契约
 
@@ -59,12 +59,12 @@ OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前�
 
 [Compose、HTTPS、备份恢复和退出流程](../deploy/README.md) · [开发规范](docs/development.md)
 
-编码助手仅保留 SpecFlow REST Skill，组织级个人令牌和接入开关继续使用；`/api/mcp` 已固定禁用，返回 HTTP 410 / MCP_DISABLED。aiflow-development 与 aiflow-planning 已撤下。开发者 REST、任务技术方案、版本/幂等与权限校验保留。当前行为与默认教程迁移见[实施说明](../.project-flow/changes/specflow-only-access.md)及[接入说明](../web/docs/developer-access.md)。
+## AI 与编码助手
 
-编码助手完整开发交付、原生客户端检查与尚未执行的验收见[收尾记录](../.project-flow/changes/developer-assistant-completion.md)。
+个人需求分析、任务拆解、周报及风险建议提供认证 POST SSE，沿用请求幂等、来源/权限重验、取消与用量记录，保留原 JSON 接口。应用发送 `X-Accel-Buffering: no` 和 15 秒心跳；反向代理须支持逐块转发并按实际请求预算配置读取超时，实际 HTTPS 链路需单独验证，见 [部署说明](../deploy/README.md)。
 
-需求验收标准字段已接入现有读写、AI及MCP链路，使用前目标数据库须应用新增迁移；实际验证见[交付记录](../.project-flow/changes/requirement-acceptance-criteria.md)。
+编码助手仅提供 SpecFlow REST Skill：PAT 兑换短期开发者 JWT，组织开关、当前成员资格及项目权限实时校验。支持需求上下文、技术方案、确认导入、本人任务回写及本人缺陷修复；版本与幂等机制保留，缺陷标记已修复后由网页人工复测关闭。安装与操作边界见 [接入说明](../web/docs/developer-access.md)。
 
-个人需求分析、需求任务拆解、周报及风险建议均提供认证 POST SSE，沿用请求幂等、来源/权限重验、取消与用量记录，原 JSON 接口兼容。反向代理须允许逐块转发并将读取超时配置为高于140秒，不缓存/缓冲该路径。应用发送 `X-Accel-Buffering: no` 和15秒心跳，实际 HTTPS 代理仍须部署验收；见[流式交付](../.project-flow/changes/ai-streaming.md)。项目标签、单层子任务、最新关闭快照速度查询已接入；两份新迁移只应用 krflow_test，其他库运行新服务前需迁移，见[本轮交付](../.project-flow/changes/v11-remaining-development.md)。
+`/api/mcp` 固定返回 HTTP 410 / MCP_DISABLED，旧 aiflow-development 与 aiflow-planning 不再分发；原 MCP 的 AI 测试执行入口已停用。隔离测试中的历史协议兼容实现不代表发布服务开放 MCP。
 
-SpecFlow 提供独立开发者REST与内置脚本Skill：PAT兑换短期开发者JWT，复用需求上下文、确认导入、本人任务回写及本人缺陷修复用例；缺陷标记已修复后由网页人工关闭，不依赖MCP。安装及验证边界见[接入说明](../web/docs/developer-access.md)与[实施记录](../.project-flow/changes/specflow-skill-implementation.md)。
+源码、契约导出或局部测试通过不代表生产验收。真实模型/七牛、MySQL 8.4、多副本、备份恢复和容量须在相应环境验证。

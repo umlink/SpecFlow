@@ -78,7 +78,7 @@ src/
 - 先做页面局部组件；至少两个真实上下文具有相同责任/交互时再抽共享组件。共享组件通过明确 props/回调传数据，不自行读取项目 store 或调用具体 feature 请求。
 - shadcn 原子组件放 ui；通用反馈/布局放 common；可复用状态展示、Markdown、安全图片等放 business。表单业务字段与规则留在 feature，不为减少几行 JSX 制作万能配置引擎。
 - 使用函数组件和 Hooks；派生值渲染时计算，用户动作进事件处理器。Effect 只同步外部系统，依赖完整并清理请求/订阅；业务写入不放挂载 Effect，StrictMode 下不能重复提交。
-- 稳定业务 ID 作列表 key；避免原地修改 state/缓存。正式任务表格与看板列必须使用 TanStack Virtual 3（按 [架构 §4.4](../../.project-flow/architecture.md#44-必须落实的性能边界src-026)）；其他列表按实际规模决定，memo 按测量使用；语义化控件、Label、键盘和焦点按组件能力实现。
+- 稳定业务 ID 作列表 key；避免原地修改 state/缓存。正式任务表格与看板列沿用 TanStack Virtual 3；其他列表按实际规模决定，memo 按测量使用；语义化控件、Label、键盘和焦点按组件能力实现。
 
 ## 5. 样式、安全与验证
 
@@ -88,7 +88,7 @@ src/
 - UI Mock 放开发/测试边界，遵循契约且生产默认关闭；不把静态数据伪装真实持久化。
 - ESLint 9 flat config 至少落实 typescript-eslint 推荐/类型检查规则、react-hooks 推荐和基础 a11y；unsafe Promise/any 等按项目边界约束，格式交 Prettier；用 no-restricted-imports 等轻量规则约束公共层反向导入，例外局部记录原因。
 - 单元/组件测试邻近 feature，公共 setup 放 src/test，E2E 放 e2e；重点验证保存冲突/保留草稿、权限反馈、上下文切换与关键用户流程，不为简单透传组件写镜像测试。
-- 实际命令见 package.json，SDD 验证要求见 [共享约定](../../.project-flow/development.md)。最小工程已初始化，业务 feature 仍按用例建立；命令执行结果见 [初始化记录](../../.project-flow/changes/framework-bootstrap.md)。
+- 实际命令见 [package.json](../package.json)，检查方式见 [Web README](../README.md#验证)，按改动选择验证范围见 [根约定](../../AGENTS.md#验证范围)。业务 feature 按用例维护，报告实际执行结果和未验证项。
 
 ## 依据及裁剪
 

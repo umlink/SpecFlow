@@ -1,24 +1,38 @@
 import { expect, it } from 'vitest';
-import { isLegacyMcpGuide, specflowSetupMarkdown } from './specflow-setup';
-import { guideContext } from './guide-template';
-it('installs both SpecFlow files and never embeds the current PAT in shell commands', () => {
-  const text = specflowSetupMarkdown(guideContext('org', 'afp_private_fixture'));
+import { isLegacySpecflowGuide, specflowSetupMarkdown } from './specflow-setup';
+import { guideContext, renderGuideTemplate } from './guide-template';
+
+it('offers the complete document package without runtime scripts or embedded credentials', () => {
+  const context = guideContext('org');
+  context.skillDownloadUrl = 'https://example.test/skills/specflow/SKILL.md';
+  const text = specflowSetupMarkdown(context);
+  expect(text).toContain('https://example.test/skills/specflow.zip');
   expect(text).toContain('/skills/specflow/SKILL.md');
-  expect(text).toContain('/skills/specflow/scripts/aiflow.mjs');
-  expect(text).toContain('login --url');
+  expect(text).toContain('references/');
+  expect(text).not.toContain('aiflow.mjs');
+  expect(text).not.toContain('node ');
   expect(text).not.toContain('afp_private_fixture');
   expect(text).not.toContain('/api/mcp');
-  expect(text).not.toContain('aiflow-development');
 });
-it('identifies legacy MCP instructions without blocking REST guides that mention the disabled service', () => {
+
+it('suppresses old script and MCP guides while allowing current HTTP instructions', () => {
   for (const text of [
     '{{mcpUrl}}',
     'https://example.test/api/mcp',
     '[mcp_servers.aiflow]',
     'claude mcp add-json',
     'aiflow-planning',
+    '{{ skillScriptDownloadUrl }}',
+    'node ~/.codex/skills/specflow/scripts/aiflow.mjs login',
+    JSON.stringify({ text: '下载 aiflow.mjs' }),
   ])
-    expect(isLegacyMcpGuide(text)).toBe(true);
-  expect(isLegacyMcpGuide('MCP 已禁用，请通过 SpecFlow REST 登录')).toBe(false);
-  expect(guideContext('org', null).mcpUrl).toBe('MCP 已禁用，请使用 SpecFlow REST');
+    expect(isLegacySpecflowGuide(text)).toBe(true);
+  expect(isLegacySpecflowGuide('MCP 已禁用，安装完整文档包后通过 HTTP 接入')).toBe(false);
+});
+
+it('does not resolve historical script or credential variables to usable secrets or deleted downloads', () => {
+  const text = renderGuideTemplate('{{skillScriptDownloadUrl}} / {{token}}', guideContext('org'));
+  expect(text).not.toContain('afp_private_fixture');
+  expect(text).not.toContain('/scripts/');
+  expect(text).toContain('已停用');
 });

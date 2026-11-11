@@ -85,29 +85,28 @@ for (const width of [1440, 1280, 1024]) {
     });
     await page.goto(`/organizations/${tenantA}/developer-access`);
     await expect(page.getByText('MCP 服务已禁用', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('SpecFlow 登录命令')).toContainText(
-      'specflow/scripts/aiflow.mjs login --url',
+    await expect(page.getByLabel('SpecFlow 接入信息')).toContainText(
+      'specFlow-login / specFlow-init',
     );
-    await expect(page.getByRole('link', { name: '下载 SKILL.md', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: '查看 SKILL.md', exact: true })).toHaveAttribute(
       'href',
       /\/skills\/specflow\/SKILL.md$/,
     );
-    await expect(page.getByRole('link', { name: '下载 aiflow.mjs', exact: true })).toHaveAttribute(
-      'href',
-      /\/skills\/specflow\/scripts\/aiflow.mjs$/,
-    );
+    await expect(
+      page.getByRole('link', { name: '下载完整 SpecFlow 文档包', exact: true }),
+    ).toHaveAttribute('href', /\/skills\/specflow.zip$/);
     await page.getByLabel('令牌名称').fill('开发电脑');
     await page.getByRole('button', { name: '创建组织令牌', exact: true }).click();
     await expect(page.getByText(secret, { exact: true })).toBeVisible();
-    await expect(page.getByLabel('SpecFlow 登录命令')).not.toContainText(secret);
+    await expect(page.getByLabel('SpecFlow 接入信息')).not.toContainText(secret);
     await page.getByLabel('编码助手客户端', { exact: true }).selectOption(legacy.id);
-    await expect(page.getByText('此旧 MCP 教程已停用', { exact: true })).toBeVisible();
+    await expect(page.getByText('此旧接入教程已停用', { exact: true })).toBeVisible();
     await expect(page.getByText('claude mcp add-json', { exact: false })).toHaveCount(0);
     await page.getByLabel('编码助手客户端', { exact: true }).selectOption(guide.id);
     const article = page.getByRole('article', { name: 'Codex App接入教程', exact: true });
-    await expect(article).toContainText('SpecFlow 接入');
+    await expect(article).toContainText('此旧接入教程已停用');
     await expect(article).not.toContainText(secret);
-    for (const file of ['SKILL.md', 'scripts/aiflow.mjs']) {
+    for (const file of ['SKILL.md', 'references/protocol.md', 'references/api/complete-task.md']) {
       const response = await page.request.get('/skills/specflow/' + file);
       expect(response.ok()).toBe(true);
       expect(await response.text()).toBe(

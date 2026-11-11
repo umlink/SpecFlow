@@ -1,0 +1,29 @@
+# 开发者 REST 接口索引
+
+全部使用可信 origin，POST；除兑换外使用开发者 accessToken。先读 [通用协议](../protocol.md)。查询虽为 POST 仍是只读语义；上传非幂等，业务写入的恢复条件分别见接口文件。
+
+| 接口                                            | 路径                                           | 性质           |
+| ----------------------------------------------- | ---------------------------------------------- | -------------- |
+| [兑换开发者会话](exchange-token.md)             | `/api/developer/token`                         | 认证           |
+| [核对本人和组织](get-context.md)                | `/api/developer/context`                       | 只读           |
+| [查询本人有权项目](list-projects.md)            | `/api/developer/projects/query`                | 只读           |
+| [查询项目需求](list-requirements.md)            | `/api/developer/requirements/query`            | 只读           |
+| [读取需求、PRD 和关联任务](get-requirement.md)  | `/api/developer/requirements/context`          | 只读           |
+| [创建草案需求](create-requirement.md)           | `/api/developer/requirements`                  | 幂等业务写入   |
+| [挂载已上传的需求资料](attach-resource.md)      | `/api/developer/requirements/resources`        | 幂等业务写入   |
+| [上传需求 PRD 或 HTML 资料](upload-resource.md) | `/api/developer/requirements/resource-uploads` | 非幂等文件上传 |
+| [读取任务上下文](get-task.md)                   | `/api/developer/tasks/context`                 | 只读           |
+| [查询本人项目任务](list-my-tasks.md)            | `/api/developer/tasks/query`                   | 只读           |
+| [按对象读取评论](list-comments.md)              | `/api/developer/comments/query`                | 只读           |
+| [按对象读取状态历史](list-status-history.md)    | `/api/developer/status-history/query`          | 只读           |
+| [跨项目查询本人待处理缺陷](list-my-defects.md)  | `/api/developer/defects/query`                 | 只读           |
+| [读取缺陷上下文](get-defect.md)                 | `/api/developer/defects/context`               | 只读           |
+| [更新本人缺陷处理状态](update-defect-state.md)  | `/api/developer/defects/state`                 | 幂等业务写入   |
+| [报告缺陷修复与检查证据](report-defect-fix.md)  | `/api/developer/defects/fix`                   | 幂等业务写入   |
+| [确认后批量导入增量任务](import-tasks.md)       | `/api/developer/requirements/tasks`            | 幂等业务写入   |
+| [更新选定本人任务状态](update-task-state.md)    | `/api/developer/tasks/state`                   | 幂等业务写入   |
+| [读取任务独立技术方案](get-technical-plan.md)   | `/api/developer/tasks/technical-plan/query`    | 只读           |
+| [保存本人任务技术方案](save-technical-plan.md)  | `/api/developer/tasks/technical-plan`          | 幂等业务写入   |
+| [确认后完成本人任务](complete-task.md)          | `/api/developer/tasks/complete`                | 幂等业务写入   |
+
+本目录与现有 Controller/Zod/OpenAPI 核对。字段表未表达的跨字段、字节、真实来源及权限条件写在各接口调用前/后续规则中；JSON Schema 不替代业务校验。修改契约时同步更新对应文件及其末尾指纹，不能只修改指纹跳过内容核对。

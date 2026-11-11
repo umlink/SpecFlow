@@ -1,0 +1,53 @@
+# 查询本人项目任务
+
+- 方法与路径：`POST /api/developer/tasks/query`
+- operationId：`developerMyTasks`
+- 性质：只读；Content-Type：`application/json`。
+- 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
+- 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
+
+## 调用前
+
+仅本人；status 是单个状态值，不是数组。默认列表是推荐工作集，不能称为本人全部状态任务。
+
+## 请求字段
+
+| 字段          | 必填 | 类型          | 限制/默认                                                  |
+| ------------- | ---- | ------------- | ---------------------------------------------------------- |
+| projectId     | 是   | string (uuid) | 见业务规则                                                 |
+| iterationId   | 否   | string (uuid) | 见业务规则                                                 |
+| requirementId | 否   | string (uuid) | 见业务规则                                                 |
+| status        | 否   | string        | 枚举 "todo", "in_progress", "blocked", "done", "cancelled" |
+| limit         | 否   | integer       | 最小 1；最大 100；默认 `20`                                |
+| cursor        | 否   | string        | 最多字符 2048                                              |
+
+## 请求示例
+
+示例仅说明结构，ID、版本、指纹及键必须替换为真实读取/生成值；不得原样提交。
+
+```json
+{
+  "projectId": "01900000-0000-7000-8000-000000000001",
+  "limit": 20
+}
+```
+
+## 成功数据与后续操作
+
+HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
+
+| data 字段  | 结构                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `items`    | array<object>；元素字段：id, code, title, status, priority, iterationId, requirementId, version, updatedAt, needsClarification |
+| `total`    | integer                                                                                                                        |
+| `pageInfo` | object；字段：hasMore, nextCursor                                                                                              |
+| `groupBy`  | string                                                                                                                         |
+| `readOnly` | boolean                                                                                                                        |
+
+按 items/pageInfo 读取。needsClarification 表示关联需求需要澄清，不能据此擅自推进。选择任务后读 get-task/get-technical-plan。
+
+## 失败与恢复
+
+只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
+
+<!-- contract-operation: developerMyTasks; sha256: 248ae5cacc0b3dfb6bcf588c963f1fe3911fe4f4f8e616735ccb00a758500a8a; source: server/openapi.json; checked: 2026-11-11 -->

@@ -80,15 +80,16 @@ function DeveloperAccessContent({
     onError: failure,
   });
   const busy = create.isPending || revoke.isPending;
-  // SpecFlow login accepts the PAT through hidden terminal input.
+  // Credentials are configured through the host secure input, never embedded in connection text.
   const usableTokens = query.data?.items.filter(
     (item) => !item.revokedAt && new Date(item.expiresAt).getTime() > query.dataUpdatedAt,
   );
   const activeToken = usableTokens?.find((item) => item.token)?.token ?? null;
   const hasLegacyToken = usableTokens?.some((item) => item.token === null) ?? false;
-  const loginCommand =
-    'node ~/.codex/skills/specflow/scripts/aiflow.mjs login --url ' +
-    JSON.stringify(window.location.origin);
+  const connectionInfo =
+    '平台地址：' +
+    window.location.origin +
+    '\n安装完整 SpecFlow 文档包后执行 specFlow-login / specFlow-init。\n由宿主安全凭据输入配置 PAT，按 exchange-token.md 兑换会话；不要把令牌发送到聊天。';
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -121,7 +122,7 @@ function DeveloperAccessContent({
           <CardTitle>安装与客户端教程</CardTitle>
         </CardHeader>
         <CardContent className="min-w-0">
-          <DeveloperClientSetup tenantId={tenantId} token={activeToken} />
+          <DeveloperClientSetup tenantId={tenantId} />
         </CardContent>
       </Card>
       <Card variant="section">
@@ -297,8 +298,8 @@ function DeveloperAccessContent({
             <Alert>
               <AlertTitle>MCP 服务已禁用</AlertTitle>
               <AlertDescription>
-                当前仅支持 SpecFlow REST Skill。无需编辑 MCP 配置；安装完整 Skill
-                后，在自己的终端运行登录命令，按提示隐藏输入组织令牌。
+                当前仅支持 SpecFlow REST Skill。无需编辑 MCP 配置；安装完整 Skill 文档包
+                后，使用宿主 HTTP 能力，并在安全凭据输入处配置组织令牌。
               </AlertDescription>
             </Alert>
             {!activeToken && (
@@ -306,15 +307,21 @@ function DeveloperAccessContent({
                 <AlertTitle>
                   {hasLegacyToken ? '已有令牌，但明文不可回读' : '还没有可用令牌'}
                 </AlertTitle>
-                <AlertDescription>请在上方创建或复制有效令牌，登录时在终端输入。</AlertDescription>
+                <AlertDescription>
+                  请在上方创建或复制有效令牌，在宿主安全凭据输入处配置。
+                </AlertDescription>
               </Alert>
             )}
             <Field>
-              <FieldLabel htmlFor="specflow-login">SpecFlow 登录命令</FieldLabel>
-              <Textarea id="specflow-login" readOnly rows={3} value={loginCommand} />
-              <Button variant="secondary" className="w-fit" onClick={() => void copy(loginCommand)}>
+              <FieldLabel htmlFor="specflow-login">SpecFlow 接入信息</FieldLabel>
+              <Textarea id="specflow-login" readOnly rows={3} value={connectionInfo} />
+              <Button
+                variant="secondary"
+                className="w-fit"
+                onClick={() => void copy(connectionInfo)}
+              >
                 <Copy data-icon="inline-start" />
-                复制登录命令
+                复制接入信息
               </Button>
             </Field>
             <a

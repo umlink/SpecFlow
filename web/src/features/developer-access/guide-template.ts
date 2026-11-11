@@ -1,13 +1,14 @@
 import { richDocumentSchema, type RichDocument } from '@/lib/rich-text';
-export function guideContext(tenantId: string, token: string | null) {
+export function guideContext(tenantId: string) {
   return {
     platformUrl: window.location.origin,
     mcpUrl: 'MCP 已禁用，请使用 SpecFlow REST',
     skillDownloadUrl: window.location.origin + '/skills/specflow/SKILL.md',
-    skillScriptDownloadUrl: window.location.origin + '/skills/specflow/scripts/aiflow.mjs',
+    // Historical server templates still accept this variable; never emit a deleted script URL.
+    skillScriptDownloadUrl: '旧脚本接入已停用，请使用完整 Skill 文档包',
     tenantId,
-    // Rendered in this browser for the owner only; the stored guide body never holds a token.
-    token: token ?? 'afp_你的令牌',
+    // Tutorials never materialize credentials; only the explicit token list offers copying.
+    token: '在宿主安全凭据输入处配置 PAT',
   };
 }
 /** Deliberately one-pass and allowlisted; shell ${VARS} and Markdown remain plain text. */

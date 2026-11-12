@@ -15,14 +15,14 @@ description: AIFlow SpecFlow 总入口，选择初始化、登录、创建需求
 
 每项都有独立 `SKILL.md`，宿主支持时可用 `$specflow-init` 或 `/specflow-init` 等入口，亦可直接描述目标。路径相对于本 Skill 目录；已明确目标时直接读取对应入口并遵循流程，不要求用户先运行总入口。宿主命令菜单的显示方式由宿主决定，这些不是全局 CLI。
 
-| 入口                                           | 行为                                                                                          |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [specflow-init](../specflow-init/SKILL.md)     | 当前项目创建/复用 `.specflow/`，自动 Git 忽略，输入并保存授权 Token；不联网、不扫描。         |
-| [specflow-login](../specflow-login/SKILL.md)   | 输入或复用 `.specflow/accessToken.txt` 中 PAT，兑换短期会话并核对本人；不查询项目和业务对象。 |
-| [specflow-prd](../specflow-prd/SKILL.md)       | 逐项收集需求字段，确认即创建；随后生成并分别确认上传 PRD 与单文件高保真 HTML。                |
-| [specflow-plan](../specflow-plan/SKILL.md)     | 读取需求/PRD/完整关联任务，规划增量任务，确认清单后分批导入。                                 |
-| [specflow-task](../specflow-task/SKILL.md)     | 本人任务的方案、开始、本地执行、验证和确认交付连续完成。                                      |
-| [specflow-defect](../specflow-defect/SKILL.md) | 本人缺陷查询、复现、修复、验证和确认回写，等待网页人工复测。                                  |
+| 入口                                           | 行为                                                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [specflow-init](../specflow-init/SKILL.md)     | 当前项目接收网页 origin/token JSON，保存 `.specflow/config.json` 并自动 Git 忽略；不联网。 |
+| [specflow-login](../specflow-login/SKILL.md)   | 输入完整 JSON 或复用 `.specflow/config.json`，兑换短期会话并核对本人；不查询业务对象。     |
+| [specflow-prd](../specflow-prd/SKILL.md)       | 逐项收集需求字段，确认即创建；随后生成并分别确认上传 PRD 与单文件高保真 HTML。             |
+| [specflow-plan](../specflow-plan/SKILL.md)     | 读取需求/PRD/完整关联任务，规划增量任务，确认清单后分批导入。                              |
+| [specflow-task](../specflow-task/SKILL.md)     | 本人任务的方案、开始、本地执行、验证和确认交付连续完成。                                   |
+| [specflow-defect](../specflow-defect/SKILL.md) | 本人缺陷查询、复现、修复、验证和确认回写，等待网页人工复测。                               |
 
 旧 `specFlow-author` 对应 `specflow-prd`；`plan/import` 对应 `specflow-plan`；`apply/verify/finish` 按目标为任务或缺陷读取相应入口，保留“仅分析/仅验证”的原范围。原 `specFlow-init/login` 采用新的本地文件流程。
 

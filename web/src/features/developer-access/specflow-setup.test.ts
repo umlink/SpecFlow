@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
-import { isLegacySpecflowGuide, specflowSetupMarkdown } from './specflow-setup';
+import { isLegacySpecflowGuide, specflowSetupMarkdown, specflowConfigJson } from './specflow-setup';
 import { guideContext, renderGuideTemplate } from './guide-template';
+
+it('serializes the platform and PAT together as a directly copyable JSON object', () => {
+  const token = 'synthetic-"quoted"-token';
+  const raw: unknown = JSON.parse(specflowConfigJson('https://example.test:8443', token));
+  expect(raw).toEqual({ origin: 'https://example.test:8443', token });
+});
 
 it('offers the complete document package without runtime scripts or embedded credentials', () => {
   const context = guideContext('org');
@@ -10,7 +16,7 @@ it('offers the complete document package without runtime scripts or embedded cre
   expect(text).toContain('specflow-init');
   expect(text).toContain('specflow-login');
   expect(text).toContain('specflow-prd');
-  expect(text).toContain('.specflow/accessToken.txt');
+  expect(text).toContain('.specflow/config.json');
   expect(text).toContain('.gitignore');
   expect(text).toContain('### 人工接入');
   expect(text).toContain('~/.claude/skills/');

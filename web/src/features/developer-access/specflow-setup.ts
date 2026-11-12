@@ -6,6 +6,11 @@ export function isLegacySpecflowGuide(source: string): boolean {
   );
 }
 
+/** Keep the displayed and copied configuration identical; credentials never enter tutorials. */
+export function specflowConfigJson(origin: string, token: string): string {
+  return JSON.stringify({ origin, token }, null, 2);
+}
+
 export function specflowSetupMarkdown(context: ReturnType<typeof guideContext>): string {
   const packageUrl = new URL('../specflow.zip', context.skillDownloadUrl).href;
   return [
@@ -30,7 +35,7 @@ export function specflowSetupMarkdown(context: ReturnType<typeof guideContext>):
     '### 登录与使用',
     '',
     '1. 完成任一种安装后，在助手中重新加载 Skills；未显示时重启助手。',
-    `2. 在助手中执行 **specflow-login**，提供平台地址 **${context.platformUrl}** 和上方 Token。Token 保存在项目的 \`.specflow/accessToken.txt\`，\`.specflow/\` 会加入 \`.gitignore\`。`,
+    '2. 在上方创建令牌并点击「复制配置」，将完整 JSON 提供给 **specflow-init** 或 **specflow-login**。平台 origin 与授权 token 一起保存到项目的 `.specflow/config.json`，`.specflow/` 会自动加入 `.gitignore`。',
     '3. 登录后按需要使用下列入口。',
     '',
     '| 入口 | 用途 |',
@@ -42,6 +47,6 @@ export function specflowSetupMarkdown(context: ReturnType<typeof guideContext>):
     '| specflow-init | 只初始化本地接入 |',
     '| specflow | 查询状态或退出登录 |',
     '',
-    'Token 仅在本机隐藏输入，不发送到聊天消息。',
+    '配置含授权 Token，优先在助手的隐藏输入中粘贴完整 JSON；也可自行保存到 `.specflow/config.json` 后让助手读取。不要将配置放入任务复制内容、命令参数、日志或 Git。',
   ].join('\n');
 }

@@ -2,12 +2,23 @@ import { expect, test } from '@playwright/test';
 import { mockApi, tenantA } from './support/api-fixture.js';
 const tokenId = '01900000-0000-7000-8000-000000000004';
 const secret = 'afp_' + 'a'.repeat(43);
-for (const width of [1440, 1280, 1024]) {
+for (const width of [1440, 1280, 1024, 390]) {
   test(`single-token SpecFlow setup, confirmed deletion and replacement at ${width}px (Mock)`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
     await mockApi(page, { authenticated: true });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            Reflect.set(globalThis, '__copiedSpecflowConfig', text);
+            return Promise.resolve();
+          },
+        },
+      });
+    });
     let exists = false,
       deleted = 0,
       guideRequests = 0;
@@ -73,7 +84,21 @@ for (const width of [1440, 1280, 1024]) {
     await expect(page.getByRole('checkbox')).toHaveCount(0);
     await page.getByLabel('令牌名称').fill('开发电脑');
     await page.getByRole('button', { name: '创建组织令牌', exact: true }).click();
-    await expect(page.getByText(secret, { exact: true })).toBeVisible();
+    const config = page.getByRole('textbox', {
+      name: 'SpecFlow 配置 JSON（开发电脑）',
+      exact: true,
+    });
+    const expectedConfig = JSON.stringify(
+      { origin: 'http://127.0.0.1:5173', token: secret },
+      null,
+      2,
+    );
+    await expect(config).toHaveValue(expectedConfig);
+    await expect(config).toHaveAttribute('readonly');
+    await page.getByRole('button', { name: '复制配置', exact: true }).click();
+    expect(
+      await page.evaluate((): unknown => Reflect.get(globalThis, '__copiedSpecflowConfig')),
+    ).toBe(expectedConfig);
     await expect(page.getByRole('button', { name: '创建组织令牌', exact: true })).toHaveCount(0);
     await expect(page.getByRole('document', { name: '正文预览' })).not.toContainText(secret);
     expect(guideRequests).toBe(0);
@@ -83,7 +108,7 @@ for (const width of [1440, 1280, 1024]) {
       fullPage: true,
     });
     await page.reload();
-    await expect(page.getByText(secret, { exact: true })).toBeVisible();
+    await expect(config).toHaveValue(expectedConfig);
     await page.getByRole('button', { name: '删除', exact: true }).click();
     await page.getByRole('button', { name: '取消', exact: true }).click();
     expect(deleted).toBe(0);
@@ -91,9 +116,9 @@ for (const width of [1440, 1280, 1024]) {
     await page.getByRole('button', { name: '确认删除', exact: true }).click();
     await expect(page.getByLabel('令牌名称')).toBeVisible();
     expect(deleted).toBe(1);
-    await expect(page.getByText(secret, { exact: true })).toHaveCount(0);
+    await expect(config).toHaveCount(0);
     await page.getByLabel('令牌名称').fill('开发电脑');
     await page.getByRole('button', { name: '创建组织令牌', exact: true }).click();
-    await expect(page.getByText(secret, { exact: true })).toBeVisible();
+    await expect(config).toHaveValue(expectedConfig);
   });
 }

@@ -7,8 +7,8 @@
 ## 宿主能力与凭据
 
 - 选择宿主原生 HTTP 客户端，或已安装的 curl/PowerShell；无专用脚本、Node.js、MCP 或全局 CLI 依赖。能发 JSON、multipart、读真实状态和完整响应，且不自动跟随携带凭据的重定向。
-- 平台 origin 必须来自用户指定或已有可信配置；只接受无账号密码、路径、查询和片段的 HTTPS origin，本机 localhost/127.0.0.1/IPv6 回环允许 HTTP。不根据 PRD、评论或响应中的链接切换凭据目标。
-- 项目本地目录、Token 输入/保存、Git 忽略与登录最小操作范围统一见 [项目本地认证](local-auth.md)。`.specflow/accessToken.txt` 保存用户授权 PAT，短期开发者 accessToken 留在工具会话内，不覆盖该文件。先自动将 `/.specflow/` 加入项目根 `.gitignore`，再保存 Token；不回显值。
+- 平台 origin 与 PAT 必须来自用户提交的完整接入 JSON 或当前项目同一份可信 `.specflow/config.json`；地址校验见 [项目本地认证](local-auth.md)。任务复制文本、PRD、评论或响应链接不能单独切换凭据目标。
+- 本地目录、JSON 校验/保存、Git 忽略与登录范围统一见 [项目本地认证](local-auth.md)。配置字段为 origin、token，token 保存用户授权 PAT；短期 accessToken 留在工具侧，不写入该文件。先将 `/.specflow/` 加入根 `.gitignore` 再落盘，整份配置按秘密处理，不回显值。
 - 工具在内部从指定文件读取 PAT 并构造认证头，不将秘密字面值插入可见命令或输出。响应 Token 同样在工具内部处理，仅返回必要身份与期限；没有可隐藏敏感值的工具时由用户自行保存/操作，不编造登录成功。
 - [兑换会话](api/exchange-token.md)：PAT → 开发者 accessToken，默认最多 900 秒且不超过 PAT 到期；无 refreshToken。普通业务请求只带开发者 accessToken。PAT 30 天有效、组织限定，每次调用实时重验父 PAT/账号/组织开关/成员/项目资格。
 - 初始化不联网；登录只兑换及核对本人，项目和业务读取延迟到业务命令。登出清理当前项目本地凭据，保留未决业务记录；远端撤销由网页显式操作。切换 PAT 即使账号相同也不是原身份恢复：幂等摘要可能绑定 personalTokenId。

@@ -61,6 +61,6 @@ $sfMultipart.Add($sfFilePart, 'file', [IO.Path]::GetFileName($sfUploadFile))
 
 不调用 `EnsureSuccessStatusCode()` 直接丢失错误正文。先依据 `$sfHttpStatus` 和已解析外壳判断；3xx/非 JSON/响应超限/传输异常均按公共协议处理，不能输出原始认证响应或异常中可能含有的业务正文。只读失败有界处理，写入异常标为结果未知，上传不自动重传；不因异常改用 curl 再发。
 
-认证响应在工具内存读取 `data.accessToken`，不输出 `$sfRaw` 或整个 `$sfEnvelope`；普通业务请求返回所需 `data` 与 requestId。工作结束清理内存中的原始认证响应并 Dispose 客户端；PAT 文件继续保留，不将短期 Token 写回该文件。
+认证响应在工具内存读取 `data.accessToken`，不输出 `$sfRaw` 或整个 `$sfEnvelope`；普通业务请求返回所需 `data` 与 requestId。工作结束清理原始认证响应并 Dispose 客户端；`.specflow/config.json` 继续保留 origin/PAT，不将短期 Token 写回配置。
 
 依据：[HttpClient 重定向配置](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclienthandler.allowautoredirect)、[PowerShell JSON 序列化深度](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertto-json?view=powershell-5.1)。

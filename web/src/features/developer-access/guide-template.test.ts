@@ -8,10 +8,10 @@ it('only expands the allowlist once and preserves shell variables and unknown te
     renderGuideTemplate('{{platformUrl}} / {{ tenantId }} / ${AIFLOW_TOKEN} / {{evil}}', context),
   ).toBe('https://example.test / org / ${AIFLOW_TOKEN} / {{evil}}');
   expect(renderGuideTemplate('Bearer {{token}}', context)).toBe(
-    'Bearer 运行 specflow-login 输入授权 Token，保存到项目 .specflow/accessToken.txt',
+    'Bearer 运行 specflow-login 粘贴网页接入配置 JSON，保存到项目 .specflow/config.json',
   );
   expect(renderGuideTemplate('Bearer {{token}}', guideContext('org'))).toBe(
-    'Bearer 运行 specflow-login 输入授权 Token，保存到项目 .specflow/accessToken.txt',
+    'Bearer 运行 specflow-login 粘贴网页接入配置 JSON，保存到项目 .specflow/config.json',
   );
 });
 

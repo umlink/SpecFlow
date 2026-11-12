@@ -246,11 +246,13 @@ SpecFlow 由主 Skill、通用协议、Markdown 规范和每接口独立文档�
 
 #### 5.12.2 安装、鉴权与项目定位
 
-安装完整文档包内七个同级 `specflow*` 目录，共享规范保留在 `specflow/references/`。组织管理者开启接入，成员创建 PAT；`specflow-init` 在当前项目创建/复用 `.specflow/`，自动将 `/.specflow/` 加入根 `.gitignore`，再提示输入并保存授权 Token 到 `accessToken.txt`。该文件存 PAT，输入和落盘不回显秘密；也可由用户自行编辑。
+安装完整文档包内七个同级 `specflow*` 目录，共享规范保留在 `specflow/references/`。成员创建 PAT 后，网页展示包含 origin 与 token 的 JSON，点击「复制配置」即可一次输入到 specflow-init 或 specflow-login。唯一认证文件为当前项目 `.specflow/config.json`，先将 `/.specflow/` 加入 Git 忽略，再以 UTF-8 无 BOM 原子保存；取消或无效输入保留原配置。
 
-`specflow-login` 输入新 Token 或复用当前项目文件，只兑换开发者 accessToken 并核对本人/组织；短期 Token 留在工具会话内，不覆盖 PAT 文件。平台地址缺失才询问。初始化不联网，登录不扫描工程或查询业务对象；实际业务命令需要时才选择项目与读取对象。
+init 只保存/复用完整配置，不联网；login 从同一配置取 origin 与 PAT，兑换短期会话并核对本人/组织。短期 accessToken 留在工具侧，不覆盖长期 PAT。配置缺失时接收整份 JSON，不分开询问地址和 Token，不读取旧的分离凭据文件。有效会话复用；业务入口已有完整配置时可直接认证并处理指定对象，不扫描工程或提前遍历候选。
 
-PAT 当前 30 天有效，短期 Token 最多 15 分钟且不超过父 PAT 期限，无 refreshToken；每次请求仍校验当前资格。明确短期过期最多重新兑换一次。logout 只清当前项目凭据与短期会话，远端失效由网页撤销；配置、草稿及未决记录保留且不提交 Git。实际初始化/登录范围和文件规则统一见 [本地认证](../web/public/skills/specflow/references/local-auth.md)。
+需求、任务、缺陷分别复制为 specflow-plan、specflow-task、specflow-defect 指令。需求先规划任务，确认后才导入；任务执行和缺陷修复保留交付确认边界。所有入口只传 tenantId、projectId、type、id，不携带平台地址或凭据。JSON 配置只在授权接入页展示，不嵌入安装教程、业务正文或日志。用户更换完整配置后隔离旧身份会话和未决记录，不自动以新身份重放。
+
+PAT 当前 30 天有效，短期 Token 最多 15 分钟且不超过父 PAT 期限；每次请求重验实时资格。logout 从当前配置移除 token 并清理短期会话，保留 origin、草稿与未决记录；远端撤销由网页执行。具体文件校验与恢复规则见 [本地认证](../web/public/skills/specflow/references/local-auth.md)。
 
 #### 5.12.3 交互时序
 

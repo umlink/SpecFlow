@@ -18,12 +18,14 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, retryReadFailure } from '@/lib/api/client';
 import { useSession } from '@/lib/auth/session';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { DeveloperClientSetup } from './developer-client-setup';
+import { specflowConfigJson } from './specflow-setup';
 import {
   createDeveloperToken,
   listDeveloperTokens,
@@ -111,7 +113,8 @@ function DeveloperAccessContent({
         <CardHeader>
           <CardTitle>访问 Token</CardTitle>
           <CardDescription>
-            每人在当前组织最多一个有效 Token，有效期 30 天；删除或到期后可重新创建。
+            每人在当前组织最多一个有效 Token，有效期 30 天；删除或到期后可重新创建。 复制下方 JSON
+            配置，在助手中通过 specflow-init 或 specflow-login 一次设置平台与令牌。
           </CardDescription>
         </CardHeader>
         <CardContent className="flex min-w-0 flex-col gap-4">
@@ -143,7 +146,19 @@ function DeveloperAccessContent({
                 >
                   <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <span className="font-medium">{item.name}</span>
-                    <code className="break-all text-xs">{item.token ?? `${item.prefix}…`}</code>
+                    {item.token !== null ? (
+                      <Textarea
+                        aria-label={`SpecFlow 配置 JSON（${item.name}）`}
+                        readOnly
+                        spellCheck={false}
+                        rows={4}
+                        value={specflowConfigJson(window.location.origin, item.token)}
+                        className="min-h-28 resize-none font-mono text-xs"
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                    ) : (
+                      <code className="break-all text-xs">{item.prefix}…</code>
+                    )}
                     <span className="text-xs text-muted-foreground">
                       到期 {new Date(item.expiresAt).toLocaleDateString()}
                     </span>
@@ -154,10 +169,13 @@ function DeveloperAccessContent({
                         size="sm"
                         variant="secondary"
                         disabled={busy}
-                        onClick={() => void copy(item.token ?? '')}
+                        onClick={() => {
+                          if (item.token !== null)
+                            void copy(specflowConfigJson(window.location.origin, item.token));
+                        }}
                       >
                         <Copy data-icon="inline-start" />
-                        复制 Token
+                        复制配置
                       </Button>
                     )}
                     <Button

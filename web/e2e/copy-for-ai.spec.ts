@@ -80,7 +80,7 @@ const defect = {
 };
 
 for (const width of [1440, 1280, 1024]) {
-  test(`three structured object copy actions at ${width}px (Mock API)`, async ({ page }, info) => {
+  test(`four structured object copy actions at ${width}px (Mock API)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     await mockApi(page, { authenticated: true });
     await page.addInitScript(() => {
@@ -98,7 +98,10 @@ for (const width of [1440, 1280, 1024]) {
     await page.route('**/api/**', async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
-      if (request.method() !== 'GET' && /\/(tasks|defects|test-cases|test-runs)(\/|$)/.test(path))
+      if (
+        request.method() !== 'GET' &&
+        /\/(requirements|tasks|defects|test-cases|test-runs)(\/|$)/.test(path)
+      )
         writes.push(path);
       const json = (data: unknown) =>
         route.fulfill({
@@ -125,6 +128,13 @@ for (const width of [1440, 1280, 1024]) {
       return route.fallback();
     });
     const scenarios = [
+      {
+        path: `${base}/requirements/${requirementId}`,
+        code: 'FLOW-R-1',
+        action: '规划增量任务',
+        id: requirementId,
+        kind: 'requirement',
+      },
       {
         path: `${base}/tasks?taskId=${fixtureTaskId}&taskProjectId=${projectId}`,
         code: 'FLOW-T-1',
@@ -173,7 +183,7 @@ for (const width of [1440, 1280, 1024]) {
         continue;
       }
       await copy.click();
-      if (scenario.kind === 'task') {
+      if (scenario.kind === 'task' || scenario.kind === 'requirement') {
         await expect(page.getByRole('button', { name: '已复制', exact: true })).toBeVisible();
         await expect(page.getByText('已复制，可粘贴到编码助手')).toHaveCount(0);
       } else {
@@ -185,7 +195,9 @@ for (const width of [1440, 1280, 1024]) {
       if (typeof text !== 'string') throw new Error('clipboard request missing');
       expect(text).not.toContain(scenario.code);
       expect(text).toContain(scenario.action);
-      expect(text).toContain('SpecFlow Skill');
+      expect(text).toContain(
+        `specflow-${scenario.kind === 'requirement' ? 'plan' : scenario.kind} Skill`,
+      );
       expect(text).not.toContain('协作平台');
       expect(text).toContain(scenario.id);
       expect(text).not.toContain('afp_');
@@ -195,7 +207,7 @@ for (const width of [1440, 1280, 1024]) {
         .strictObject({
           tenantId: z.uuid(),
           projectId: z.uuid(),
-          type: z.enum(['task', 'defect', 'test_case']),
+          type: z.enum(['requirement', 'task', 'defect', 'test_case']),
           id: z.uuid(),
         })
         .parse(raw);

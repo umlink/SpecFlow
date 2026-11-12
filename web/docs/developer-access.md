@@ -46,31 +46,44 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill "
 
 ## 初始化与登录
 
-组织 Owner/Admin 开启“允许 SpecFlow 接入”，成员在接入页创建个人组织授权 Token（PAT）。在当前项目目录调用以下入口：
+组织 Owner/Admin 开启“允许 SpecFlow 接入”，成员在接入页创建个人组织授权 Token（PAT）。页面展示 JSON 配置，点击「复制配置」一次取得平台 origin 与授权 token：
 
-| 入口                                                       | 行为                                                                                    |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [specflow-init](../public/skills/specflow-init/SKILL.md)   | 创建/复用 `.specflow/`，自动忽略该目录，提示输入并保存 Token；不联网。                  |
-| [specflow-login](../public/skills/specflow-login/SKILL.md) | 自动准备上述目录和忽略规则，输入新 Token 或复用已保存 Token，只兑换短期会话并核对本人。 |
+```json
+{
+  "origin": "https://aiflow.example.com",
+  "token": "<网页生成的组织授权 Token>"
+}
+```
+
+在目标项目调用 **specflow-init** 或 **specflow-login**，在提示输入时粘贴完整 JSON；已有完整配置且没有新输入时直接复用，不分别输入平台地址和 Token。
+
+| 入口                                                       | 行为                                                                        |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [specflow-init](../public/skills/specflow-init/SKILL.md)   | 校验并保存完整配置，自动准备目录和 Git 忽略；不联网。                       |
+| [specflow-login](../public/skills/specflow-login/SKILL.md) | 保存或复用配置，顺序兑换短期会话并核对本人/组织，不扫描代码或查询业务对象。 |
 
 ```text
 <项目目录>/
 ├── .gitignore                    # 自动追加 /.specflow/，保留原规则
 └── .specflow/
-    └── accessToken.txt           # 用户授权 PAT，纯文本，不是短期会话 Token
+    └── config.json               # origin 与长期授权 PAT token，UTF-8 JSON
 ```
 
-目录存在则跳过创建；已有非空 Token 且用户没有输入新值时复用。Token 优先通过隐藏输入接收，也可由用户自行编辑文件；只保存值，不加 `Bearer ` 或 JSON，不回显、不放进可见命令/日志、生成资料或业务参数。已提供新 Token 即授权替换；取消或空输入不覆盖。先写 Git 忽略再保存 Token，忽略失败则停止落盘。`.gitignore` 不能撤销已有跟踪记录；不要将 `.specflow/` 强制加入 Git。
+配置缺失、字段不完整或 JSON 无效时，只提示重新复制完整 JSON，不覆盖原有效文件、不发认证请求，也不回退读取旧的分离凭据文件。用户提交新的完整配置即授权成对替换；取消、空输入或保存失败时保留旧配置。先确认 Git 忽略可写，再以 UTF-8 无 BOM 原子保存。`.gitignore` 不会撤销已有跟踪记录，不要强制将 `.specflow/` 加入 Git。
 
-平台地址复用本轮可信地址或 `.specflow/config.json` 的已确认 origin，仅缺失时询问。`login` 使用文件中的 PAT 调用 [会话兑换](../public/skills/specflow/references/api/exchange-token.md) 和 [本人上下文](../public/skills/specflow/references/api/get-context.md)，短期 accessToken 留在工具会话内，不覆盖 PAT 文件。两个响应成功才报告登录成功；只存文件时报告“已保存，尚未验证”。
+整份配置含秘密，优先通过助手隐藏输入粘贴；宿主不支持时可自行编辑 `.specflow/config.json` 后让工具内部读取。不要把配置放入可见命令参数、日志、公共教程、生成文档或任务复制内容；助手处理用户主动提供的 JSON 时不复述秘密。
 
-初始化和登录只操作指定的本地文件，**不扫描项目代码、父目录、Git 历史、环境变量或全局凭据，不查询项目/需求/任务/迭代**。项目选择发生在业务命令需要时；完整规则见 [本地认证](../public/skills/specflow/references/local-auth.md)。
+origin 与 token 只从同一份配置成对使用。仅接受无账号密码、业务路径、查询和片段的 HTTPS origin，本机回环地址允许 HTTP；业务资料或响应链接不能改变认证目标。`login` 调用 [会话兑换](../public/skills/specflow/references/api/exchange-token.md) 与 [本人上下文](../public/skills/specflow/references/api/get-context.md)，短期 accessToken 留在工具会话内，不写入配置或覆盖 PAT。两个响应都成功才报告登录成功，初始化只报告本地配置就绪。
 
-每名成员在同一组织最多新建一个未删除且未过期的 Token，服务端按成员串行校验，其他成员与组织独立。接入页只列可用 Token；删除沿用 DELETE 撤销接口，在事务内撤销并清除明文，保留审计记录，已兑换的开发者会话下次调用即被拒绝。删除或到期后可以重新创建；历史已有多个有效 Token 不自动撤销，由本人按需删除。页面保留安装、平台地址、登录入口和 Token 管理，旧客户端教程及停用功能不再显示，平台教程管理接口保持原状。
+需求、任务或缺陷引用只包含 tenantId、projectId、type、id；不带 origin、Token 或旧版本快照，分别指向 specflow-plan / specflow-task / specflow-defect。需求入口先分析任务覆盖和增量方案，确认后再导入，不自动执行代码。有效会话直接复用；配置完整但缺会话时，业务入口完成必要认证后直接读取指定对象，无需先手动登录、选择项目或遍历任务。引用组织须与当前身份一致。
 
-PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 PAT 剩余期限，无 refreshToken。每次调用实时重验父 PAT、账号、组织开关、成员及项目资格；明确短期过期最多重新兑换一次，失权停止。工具需支持文件、请求头、JSON、multipart 及敏感响应脱敏，纯网页读取工具不足以完成写入。
+初始化和登录只操作上述指定文件，不扫描项目、父目录、Git 历史、环境变量或全局凭据，不提前查询项目/需求/任务/迭代。完整规则见 [本地认证](../public/skills/specflow/references/local-auth.md)。
 
-`specflow logout` 清理当前项目 PAT 与短期会话，保留配置、草稿和未决记录；远端立即失效由用户在网页撤销 PAT，不清理其他项目。
+每名成员在同一组织最多新建一个未删除且未过期的 Token，其他成员与组织独立。页面只列可用 Token；删除在事务内撤销并清除明文，保留审计记录，既有开发者会话下次调用即被拒绝。过期或删除后允许重建，历史多个有效 Token 不自动撤销。完整令牌不可用的历史项不生成伪配置。
+
+PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 PAT 剩余期限，无 refreshToken。每次请求重验父 PAT、账号、组织及项目资格；明确短期过期最多重新兑换一次，失权停止。工具须支持文件、请求头、JSON、multipart 和秘密脱敏，纯网页读取工具不足以完成写入。
+
+`specflow logout` 从当前项目配置移除 token 并清除短期会话，保留 origin、草稿和未决记录；下次登录需完整 JSON。远端立即失效需在网页撤销，不清理其他项目。
 
 ## 按工作场景使用
 

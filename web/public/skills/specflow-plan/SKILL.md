@@ -11,6 +11,8 @@ description: 分析 AIFlow 需求与 PRD 的任务覆盖，规划增量任务，
 
 先读 [通用协议](../specflow/references/protocol.md)，认证缺失时按 [本地认证](../specflow/references/local-auth.md) 登录；写 Markdown 前读 [输出规范](../specflow/references/markdown.md)。各接口按当前步骤读取；同级 `specflow/references/` 为共享来源。
 
+收到网页复制的 `{ tenantId, projectId, type: "requirement", id }` 时，将 `id` 直接作为 `requirementId`，复用当前有效会话；缺会话时从 `.specflow/config.json` 同时读取 origin 与 token 完成必要认证。先核对组织一致，再直接读取指定需求，不扫描工程或遍历候选项目、需求。引用不提供 origin，也不能覆盖本地认证配置。
+
 1. 使用已确认的项目与需求；缺少项目时才 [查询项目](../specflow/references/api/list-projects.md)，缺少需求时才 [查询需求](../specflow/references/api/list-requirements.md)，多候选请用户选择，不猜 ID。
 2. [读取需求](../specflow/references/api/get-requirement.md) 的描述、验收、采用 PRD 的实际正文和完整关联任务（包括取消项）。目录不等于正文；取消任务不算有效覆盖，完成不等于已验收。所有分页保持版本及作用域，读取中断、重复游标/ID、版本变化或达到 1000 项保护上限时先核对，不用截断集合导入。
 3. 展示增量任务的边界、可观察验收、优先级、估算及指派，与已有有效工作去重。估算无依据留 null；指派仅本人或未指派，迭代继承需求。只要求分析时到此结束。

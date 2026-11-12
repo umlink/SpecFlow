@@ -1,16 +1,14 @@
 ---
 name: specflow-init
-description: 在当前项目初始化 SpecFlow 本地目录并保存用户授权 Token。用于首次接入和初始化 .specflow；只准备本地文件，不登录、不扫描工程。
+description: 在当前项目初始化 SpecFlow，接收网页复制的 origin/token JSON，保存 .specflow/config.json 并配置 Git 忽略。只准备本地配置，不登录、不扫描工程。
 ---
 
 # SpecFlow 初始化
 
-先读 [执行边界](../specflow/references/execution.md)；只执行当前入口和当前步骤允许的必要动作。
+先读 [执行边界](../specflow/references/execution.md) 和 [项目本地认证](../specflow/references/local-auth.md) 的“唯一认证配置”“校验、目录与保存”；只执行当前步骤。
 
-先读 [项目本地认证](../specflow/references/local-auth.md)，只执行其中“目录与忽略规则”和“输入与保存授权 Token”。引用路径相对于本 Skill 目录，安装时保留同级 `specflow/`。
+1. 使用当前或用户指定项目目录。已有完整 `.specflow/config.json` 且没有新输入时复用；否则提示粘贴网页「复制配置」得到的完整 JSON，同时接收 origin 与 token。
+2. 按本地认证规则校验，准备 `.specflow/` 和根 `.gitignore` 的 `/.specflow/` 忽略规则，再原子保存配置。新 JSON 成对替换，取消、无效或写入失败保留原配置。
+3. 报告文件就绪结果；保存不代表登录成功。可继续调用 specflow-login，也可由业务入口在需要时认证。
 
-1. 以用户明确指定的项目目录或当前工作目录为根，创建或复用 `.specflow/`，自动将 `/.specflow/` 加入根 `.gitignore`，已有规则保持不变。
-2. 提示用户输入授权 Token，再将实际 Token 保存到 `.specflow/accessToken.txt`；也可提示用户自行保存。已提供则直接保存，已有非空文件且没有新输入则复用。
-3. 简短报告本地目录与文件是否就绪；仅保存 Token 不代表登录成功。提示可继续使用 `specflow-login` 验证登录，或开始业务命令。
-
-初始化不发网络请求、不列项目、不探测宿主/仓库/工具版本、不创建业务对象。用户取消时停止后续步骤；创建过的目录与忽略规则可以保留。
+不联网、不查询业务对象、不扫描工程、不创建客户端脚本。安装时保留同级 `specflow/` 与共享引用文件。

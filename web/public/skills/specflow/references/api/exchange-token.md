@@ -22,13 +22,13 @@
 
 projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
 
-| 变量        | 固定取值来源与缺失处理                                                         |
-| ----------- | ------------------------------------------------------------------------------ |
-| auth / body | auth=pat：工具内部读取 .specflow/accessToken.txt；body 始终是 {}，无模板变量。 |
+| 变量        | 固定取值来源与缺失处理                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| auth / body | auth=pat：工具内部读取 .specflow/config.json 的 token，并使用同一配置的 origin；body 始终是 {}。 |
 
 ## 调用前
 
-按 [本地认证](../local-auth.md) 读取当前项目 `.specflow/accessToken.txt` 中用户授权 PAT；Authorization 在工具内部构造且不回显，不能用网页 accessToken。组织由 PAT 决定，不在 body 传 tenantId。
+按 [本地认证](../local-auth.md) 在工具内部读取当前项目 `.specflow/config.json`，取 token 中用户授权 PAT，目标取同一配置的 origin。Authorization 不回显，不能用网页 accessToken。组织由 PAT 决定，不在 body 传 tenantId。
 
 ## 请求字段
 

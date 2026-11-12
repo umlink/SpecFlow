@@ -1,5 +1,6 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router';
 import { ApiError } from '@/lib/api/client';
@@ -33,6 +34,7 @@ vi.mock('./guides-api', async (importOriginal) => {
 
 const entry = '/organizations/org-a/developer-access';
 const secret = 'afp_' + 'a'.repeat(43);
+const connectionJson = JSON.stringify({ origin: window.location.origin, token: secret }, null, 2);
 const item = {
   id: 'token-a',
   tenantId: 'org-a',
@@ -45,6 +47,8 @@ const item = {
   lastUsedAt: null,
   allowTestExecution: false,
 };
+
+afterEach(() => vi.restoreAllMocks());
 
 beforeEach(() => {
   let created = false;
@@ -104,7 +108,9 @@ function harness() {
 async function createToken() {
   fireEvent.change(await screen.findByLabelText('令牌名称'), { target: { value: '开发电脑' } });
   fireEvent.click(screen.getByRole('button', { name: '创建组织令牌' }));
-  expect(await screen.findByText(secret)).toBeInTheDocument();
+  expect(await screen.findByRole('textbox', { name: /SpecFlow 配置 JSON/ })).toHaveValue(
+    connectionJson,
+  );
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument(),
   );
@@ -115,7 +121,36 @@ it('shows one stored token after leaving and returning', async () => {
   fireEvent.click(screen.getByRole('link', { name: '离开接入页' }));
   fireEvent.click(await screen.findByRole('link', { name: '返回接入页' }));
   expect(await screen.findByText('开发电脑', { exact: true })).toBeInTheDocument();
-  expect(await screen.findByText(secret)).toBeInTheDocument();
+  expect(await screen.findByRole('textbox', { name: /SpecFlow 配置 JSON/ })).toHaveValue(
+    connectionJson,
+  );
+});
+it('copies the complete origin/token configuration and keeps tutorial text free of credentials', async () => {
+  const user = userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  harness();
+  await createToken();
+  const config = screen.getByRole('textbox', { name: 'SpecFlow 配置 JSON（开发电脑）' });
+  expect(config).toHaveAttribute('readonly');
+  expect(config).toHaveValue(connectionJson);
+  await user.click(screen.getByRole('button', { name: '复制配置' }));
+  await screen.findByText('已复制。');
+  expect(writeText).toHaveBeenCalledWith(connectionJson);
+  expect(screen.getByRole('document', { name: '正文预览' })).not.toHaveTextContent(secret);
+  expect(screen.queryByRole('button', { name: '复制 Token' })).not.toBeInTheDocument();
+});
+it('does not invent a configuration for an unavailable full token', async () => {
+  vi.mocked(api.listDeveloperTokens).mockResolvedValue({
+    enabled: true,
+    items: [{ ...item, token: null }],
+    total: 1,
+    offset: 0,
+    limit: 20,
+  });
+  harness();
+  await screen.findByText('开发电脑', { exact: true });
+  expect(screen.queryByRole('textbox', { name: /SpecFlow 配置 JSON/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '复制配置' })).not.toBeInTheDocument();
 });
 it('clears form and token when the organization route changes', async () => {
   harness();
@@ -123,7 +158,7 @@ it('clears form and token when the organization route changes', async () => {
   fireEvent.click(screen.getByRole('link', { name: '切换组织' }));
   expect(await screen.findByText('组织 B', { exact: true })).toBeInTheDocument();
   expect(await screen.findByLabelText('令牌名称')).toHaveValue('');
-  expect(screen.queryByText(secret)).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: /SpecFlow 配置 JSON/ })).not.toBeInTheDocument();
 });
 it('keeps only setup essentials and does not put the token into instructions', async () => {
   harness();
@@ -133,7 +168,7 @@ it('keeps only setup essentials and does not put the token into instructions', a
   );
   expect(screen.getByRole('document', { name: '正文预览' })).toHaveTextContent('specflow-login');
   expect(screen.getByRole('document', { name: '正文预览' })).toHaveTextContent(
-    '.specflow/accessToken.txt',
+    '.specflow/config.json',
   );
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('SpecFlow 接入信息')).not.toBeInTheDocument();
@@ -160,7 +195,7 @@ it('confirms deletion, removes the token and permits creating its replacement', 
   fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
   await screen.findByLabelText('令牌名称');
   expect(api.revokeDeveloperToken).toHaveBeenCalledWith('org-a', 'token-a');
-  expect(screen.queryByText(secret)).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: /SpecFlow 配置 JSON/ })).not.toBeInTheDocument();
   await createToken();
 });
 it('keeps token and delete dialog on deletion failure', async () => {
@@ -170,6 +205,6 @@ it('keeps token and delete dialog on deletion failure', async () => {
   fireEvent.click(screen.getByRole('button', { name: '删除' }));
   fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('暂时不可用');
-  expect(screen.getByText(secret)).toBeInTheDocument();
+  expect(screen.getByLabelText('SpecFlow 配置 JSON（开发电脑）')).toHaveValue(connectionJson);
   expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument();
 });

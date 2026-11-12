@@ -8,7 +8,7 @@ export function guideContext(tenantId: string) {
     skillScriptDownloadUrl: '旧脚本接入已停用，请使用完整 Skill 文档包',
     tenantId,
     // Tutorials never materialize credentials; only the explicit token list offers copying.
-    token: '运行 specflow-login 输入授权 Token，保存到项目 .specflow/accessToken.txt',
+    token: '运行 specflow-login 粘贴网页接入配置 JSON，保存到项目 .specflow/config.json',
   };
 }
 /** Deliberately one-pass and allowlisted; shell ${VARS} and Markdown remain plain text. */

@@ -11,6 +11,8 @@ description: 查询和修复本人 AIFlow 缺陷，读取复现资料、更新�
 
 先读 [通用协议](../specflow/references/protocol.md)，缺少认证时读 [本地认证](../specflow/references/local-auth.md)。正文生成使用 [Markdown 规范](../specflow/references/markdown.md)，接口按需读取同级 `specflow/references/api/`。
 
+网页“复制给 AI”的 `{ tenantId, projectId, type: "defect", id }` 直接映射 `id → defectId`；origin 与 PAT 只取当前项目 `.specflow/config.json`。复用有效会话，配置完整但缺会话时按本地认证执行两个请求，核对引用组织；目标完整时不再查询项目候选，配置缺失/无效才提示粘贴整份接入 JSON。
+
 1. 明确对象则 [直接读取详情](../specflow/references/api/get-defect.md)；问“我的待修缺陷”而未选对象时，直接 [跨本人有权活动项目查询](../specflow/references/api/list-my-defects.md)，不用先选项目。tenantId 如有须与本人组织一致；查询不授权自动处理全部候选。
 2. 核对当前仍分配本人、仓库关系、描述/复现/预期/实际/环境、关联需求任务、来源失败快照及最新修复证据。只处理已授权的有限范围；未读取或未复现部分如实说明。
 3. reported/reopened 明确开始后按 [更新状态](../specflow/references/api/update-defect-state.md) 置处理中，已处理中不重复写。待设计先有真实产品决定。

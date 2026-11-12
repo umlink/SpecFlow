@@ -1,3 +1,4 @@
+import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import type { RichDocuments } from '@/lib/rich-text';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { useProjectAccess } from '@/features/projects';
@@ -669,6 +670,10 @@ function RequirementDetailPageBody() {
           {requirement.status === 'in_progress' && !requirement.iterationId && (
             <p className="text-xs text-destructive">待重新排期：当前实现中但未排入迭代。</p>
           )}
+          <CopyForAiButton
+            reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
+            successFeedback="button"
+          />
           {(!editing || editing === 'title') && !archived && (
             <>
               <Button

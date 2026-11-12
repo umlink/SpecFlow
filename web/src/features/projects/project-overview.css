@@ -347,6 +347,14 @@
   align-items: center;
   gap: 8px;
 }
+.po-list-grid .po-pagination {
+  border-top: 0;
+  margin-top: 12px;
+  padding-top: 0;
+}
+.po-list-grid table tbody > tr:last-child > td {
+  border-bottom: 0;
+}
 .po-note {
   font-size: 11px;
   line-height: 1.7;

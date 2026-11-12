@@ -113,6 +113,11 @@ test('focused overview places filters after introduction and all four modules on
     for (const name of ['每日工时', '最近更新', '规则风险', '任务状态分布'])
       await expect(page.getByRole('region', { name })).toHaveCount(0);
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
+    for (const footer of await page.locator('.po-list-grid .po-pagination').all())
+      await expect(footer).toHaveCSS('border-top-width', '0px');
+    for (const cell of await page.locator('.po-list-grid table tbody > tr:last-child > td').all())
+      await expect(cell).toHaveCSS('border-bottom-width', '0px');
+    await page.locator('#blocked-tasks').scrollIntoViewIfNeeded();
     await page.screenshot({
       path: 'test-results/project-overview-redesign/overview-' + width + '.png',
       fullPage: true,

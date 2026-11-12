@@ -172,7 +172,9 @@ export function MarkdownEditor({
   disabled,
   uploadFile,
   height = 260,
+  maxHeight,
   fill = false,
+  showToolbar = true,
   preview: previewProp = 'edit',
 }: {
   value: string;
@@ -184,7 +186,11 @@ export function MarkdownEditor({
   /** Uploads a body resource; independent attachments use their own panel. */
   uploadFile?: (file: File) => Promise<UploadedReference>;
   height?: number;
+  /** Grow with content from height up to this limit; ignored in fill/fullscreen mode. */
+  maxHeight?: number;
   fill?: boolean;
+  /** Whether to display the top formatting toolbar. */
+  showToolbar?: boolean;
   preview?: 'edit' | 'live';
 }) {
   const [fullScreen, setFullScreen] = useState(false);
@@ -289,7 +295,10 @@ export function MarkdownEditor({
       contentType: document ? 'json' : 'markdown',
       editable: !disabled,
       editorProps: {
-        attributes: { class: editorContentClass, 'aria-label': ariaLabel },
+        attributes: {
+          class: cn(editorContentClass, 'min-h-0 flex-1 px-3 py-2'),
+          'aria-label': ariaLabel,
+        },
         handlePaste: (_view, event) => {
           const files = Array.from(event.clipboardData?.files ?? []);
           if (!files.length || !uploadFileRef.current) return false;
@@ -429,201 +438,212 @@ export function MarkdownEditor({
             : 'rounded-md border border-input',
       )}
     >
-      <div
-        role="toolbar"
-        aria-label={`${ariaLabel}格式工具栏`}
-        className="flex shrink-0 flex-wrap items-center gap-0.5 border-b bg-muted/40 px-1 py-1"
-      >
-        <ToolButton
-          label="撤销"
-          disabled={!active.canUndo || disabled}
-          onClick={() => commands().undo().run()}
+      {showToolbar && (
+        <div
+          role="toolbar"
+          aria-label={`${ariaLabel}格式工具栏`}
+          className="flex shrink-0 flex-wrap items-center gap-0.5 border-b bg-muted/40 px-1 py-1"
         >
-          <Undo2 />
-        </ToolButton>
-        <ToolButton
-          label="重做"
-          disabled={!active.canRedo || disabled}
-          onClick={() => commands().redo().run()}
-        >
-          <Redo2 />
-        </ToolButton>
-        <ToolbarDivider />
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label="文本样式"
-                disabled={disabled}
-              />
-            }
+          <ToolButton
+            label="撤销"
+            disabled={!active.canUndo || disabled}
+            onClick={() => commands().undo().run()}
           >
-            <Heading2 data-icon="inline-start" />
-            {active.heading ? `标题 ${active.heading}` : '正文'}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-36">
-            <DropdownMenuItem onClick={() => commands().setParagraph().run()}>
-              正文
-            </DropdownMenuItem>
-            {([1, 2, 3] as const).map((level) => (
-              <DropdownMenuItem
-                key={level}
-                onClick={() => commands().toggleHeading({ level }).run()}
-              >
-                标题 {level}
+            <Undo2 />
+          </ToolButton>
+          <ToolButton
+            label="重做"
+            disabled={!active.canRedo || disabled}
+            onClick={() => commands().redo().run()}
+          >
+            <Redo2 />
+          </ToolButton>
+          <ToolbarDivider />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="文本样式"
+                  disabled={disabled}
+                />
+              }
+            >
+              <Heading2 data-icon="inline-start" />
+              {active.heading ? `标题 ${active.heading}` : '正文'}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-36">
+              <DropdownMenuItem onClick={() => commands().setParagraph().run()}>
+                正文
               </DropdownMenuItem>
-            ))}
-            <DropdownMenuItem onClick={() => insertSelectedCodeBlock(editor)}>
-              独立代码块
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <ToolbarDivider />
-        <ToolButton
-          label="加粗"
-          active={active.bold}
-          disabled={disabled}
-          onClick={() => commands().toggleBold().run()}
-        >
-          <Bold />
-        </ToolButton>
-        <ToolButton
-          label="斜体"
-          active={active.italic}
-          disabled={disabled}
-          onClick={() => commands().toggleItalic().run()}
-        >
-          <Italic />
-        </ToolButton>
-        <ToolButton
-          label="删除线"
-          active={active.strike}
-          disabled={disabled}
-          onClick={() => commands().toggleStrike().run()}
-        >
-          <Strikethrough />
-        </ToolButton>
-        <ToolButton
-          label="行内代码"
-          active={active.code}
-          disabled={disabled}
-          onClick={() => commands().toggleCode().run()}
-        >
-          <Code />
-        </ToolButton>
-        <ToolbarDivider />
-        <ToolButton
-          label="无序列表"
-          active={active.bulletList}
-          disabled={disabled}
-          onClick={() => commands().toggleBulletList().run()}
-        >
-          <List />
-        </ToolButton>
-        <ToolButton
-          label="有序列表"
-          active={active.orderedList}
-          disabled={disabled}
-          onClick={() => commands().toggleOrderedList().run()}
-        >
-          <ListOrdered />
-        </ToolButton>
-        <ToolButton
-          label="任务列表"
-          active={active.taskList}
-          disabled={disabled}
-          onClick={() => commands().toggleTaskList().run()}
-        >
-          <ListTodo />
-        </ToolButton>
-        <ToolButton
-          label="引用"
-          active={active.blockquote}
-          disabled={disabled}
-          onClick={() => commands().toggleBlockquote().run()}
-        >
-          <Quote />
-        </ToolButton>
-        <ToolButton
-          label="分隔线"
-          disabled={disabled}
-          onClick={() => commands().setHorizontalRule().run()}
-        >
-          <Minus />
-        </ToolButton>
-        <ToolbarDivider />
-        <ToolButton label="链接" active={active.link} disabled={disabled} onClick={openLink}>
-          <Link2 />
-        </ToolButton>
-        <MarkdownTableMenu editor={editor} disabled={disabled} />
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Mermaid 图表"
-                title="插入 Mermaid 图表"
-                disabled={disabled}
-                onMouseDown={(event) => event.preventDefault()}
-              />
-            }
-          >
-            <Workflow />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuGroup>
-              {mermaidTemplates.map((template) => (
+              {([1, 2, 3] as const).map((level) => (
                 <DropdownMenuItem
-                  key={template.label}
-                  onClick={() => insertMermaidCodeBlock(editor, template.source)}
+                  key={level}
+                  onClick={() => commands().toggleHeading({ level }).run()}
                 >
-                  {template.label}
+                  标题 {level}
                 </DropdownMenuItem>
               ))}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {uploadFile && (
-          <>
-            <ToolButton
-              label="上传图片"
-              disabled={disabled || uploading}
-              onClick={() => imageInput.current?.click()}
+              <DropdownMenuItem onClick={() => insertSelectedCodeBlock(editor)}>
+                独立代码块
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <ToolbarDivider />
+          <ToolButton
+            label="加粗"
+            active={active.bold}
+            disabled={disabled}
+            onClick={() => commands().toggleBold().run()}
+          >
+            <Bold />
+          </ToolButton>
+          <ToolButton
+            label="斜体"
+            active={active.italic}
+            disabled={disabled}
+            onClick={() => commands().toggleItalic().run()}
+          >
+            <Italic />
+          </ToolButton>
+          <ToolButton
+            label="删除线"
+            active={active.strike}
+            disabled={disabled}
+            onClick={() => commands().toggleStrike().run()}
+          >
+            <Strikethrough />
+          </ToolButton>
+          <ToolButton
+            label="行内代码"
+            active={active.code}
+            disabled={disabled}
+            onClick={() => commands().toggleCode().run()}
+          >
+            <Code />
+          </ToolButton>
+          <ToolbarDivider />
+          <ToolButton
+            label="无序列表"
+            active={active.bulletList}
+            disabled={disabled}
+            onClick={() => commands().toggleBulletList().run()}
+          >
+            <List />
+          </ToolButton>
+          <ToolButton
+            label="有序列表"
+            active={active.orderedList}
+            disabled={disabled}
+            onClick={() => commands().toggleOrderedList().run()}
+          >
+            <ListOrdered />
+          </ToolButton>
+          <ToolButton
+            label="任务列表"
+            active={active.taskList}
+            disabled={disabled}
+            onClick={() => commands().toggleTaskList().run()}
+          >
+            <ListTodo />
+          </ToolButton>
+          <ToolButton
+            label="引用"
+            active={active.blockquote}
+            disabled={disabled}
+            onClick={() => commands().toggleBlockquote().run()}
+          >
+            <Quote />
+          </ToolButton>
+          <ToolButton
+            label="分隔线"
+            disabled={disabled}
+            onClick={() => commands().setHorizontalRule().run()}
+          >
+            <Minus />
+          </ToolButton>
+          <ToolbarDivider />
+          <ToolButton label="链接" active={active.link} disabled={disabled} onClick={openLink}>
+            <Link2 />
+          </ToolButton>
+          <MarkdownTableMenu editor={editor} disabled={disabled} />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Mermaid 图表"
+                  title="插入 Mermaid 图表"
+                  disabled={disabled}
+                  onMouseDown={(event) => event.preventDefault()}
+                />
+              }
             >
-              <ImagePlus />
-            </ToolButton>
-            <ToolButton
-              label="上传附件"
-              disabled={disabled || uploading}
-              onClick={() => fileInput.current?.click()}
-            >
-              {uploading ? <Spinner className="size-3.5" /> : <Paperclip />}
-            </ToolButton>
-          </>
-        )}
-        <span className="flex-1" />
-        <ToolButton
-          label={fullScreen ? '退出全屏' : '全屏编辑'}
-          onClick={() => setFullScreen((open) => !open)}
-        >
-          {fullScreen ? <Minimize2 /> : <Maximize2 />}
-        </ToolButton>
-      </div>
+              <Workflow />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuGroup>
+                {mermaidTemplates.map((template) => (
+                  <DropdownMenuItem
+                    key={template.label}
+                    onClick={() => insertMermaidCodeBlock(editor, template.source)}
+                  >
+                    {template.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {uploadFile && (
+            <>
+              <ToolButton
+                label="上传图片"
+                disabled={disabled || uploading}
+                onClick={() => imageInput.current?.click()}
+              >
+                <ImagePlus />
+              </ToolButton>
+              <ToolButton
+                label="上传附件"
+                disabled={disabled || uploading}
+                onClick={() => fileInput.current?.click()}
+              >
+                {uploading ? <Spinner className="size-3.5" /> : <Paperclip />}
+              </ToolButton>
+            </>
+          )}
+          <span className="flex-1" />
+          <ToolButton
+            label={fullScreen ? '退出全屏' : '全屏编辑'}
+            onClick={() => setFullScreen((open) => !open)}
+          >
+            {fullScreen ? <Minimize2 /> : <Maximize2 />}
+          </ToolButton>
+        </div>
+      )}
       <div
         className={cn(
           'min-h-0 min-w-0',
           (fill || fullScreen) && 'flex-1',
           previewProp === 'live' ? 'grid grid-cols-2 divide-x' : 'flex flex-col',
         )}
-        style={fill || fullScreen ? undefined : { height }}
+        style={
+          fill || fullScreen
+            ? undefined
+            : maxHeight === undefined
+              ? { height }
+              : { minHeight: height, maxHeight: Math.max(height, maxHeight) }
+        }
       >
-        <div ref={setEditorScrollContainer} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <EditorContent editor={editor} className="min-h-full px-3 py-2" />
+        <div
+          ref={setEditorScrollContainer}
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+        >
+          <EditorContent editor={editor} className="flex grow shrink-0 flex-col" />
           {editorScrollContainer && !disabled && (
             <MarkdownTableBubbleMenu editor={editor} scrollContainer={editorScrollContainer} />
           )}

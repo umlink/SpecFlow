@@ -66,6 +66,7 @@ function mount() {
 it('does not grant another author a delete button merely because their comment has an attachment', async () => {
   mount();
   await screen.findByText('待检查评论');
+  expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '删除 其他成员 的评论' })).not.toBeInTheDocument();
 });
 it('allows a project administrator to delete an attachment-free comment only after confirmation', async () => {

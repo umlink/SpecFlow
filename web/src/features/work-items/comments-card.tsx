@@ -114,10 +114,12 @@ export function DocumentCommentsCard({
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <MarkdownEditor
+            showToolbar={false}
             disabled={readOnly || create.isPending}
             value={draft}
             onChange={(next) => setDraft(next)}
-            height={160}
+            height={100}
+            maxHeight={300}
             placeholder="写下评论，支持 Markdown（@ 提醒将在后续版本开放）"
             ariaLabel="评论内容"
           />

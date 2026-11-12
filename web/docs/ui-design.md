@@ -41,6 +41,9 @@
 
 ### 富文本存储与展示
 
+- 公共 `MarkdownEditor` 通过 `showToolbar` 控制顶部格式工具栏，默认 `true`；使用方传 `false` 时不渲染工具栏，保留正文编辑能力。需求、任务及缺陷详情的评论统一隐藏工具栏，其他正文编辑器默认显示。
+- 编辑区通过 Flex 让实际 `contenteditable` 撑满输入区域，内边距属于可编辑节点；空内容或单行内容时，下方留白同样可点击输入。长正文沿用外层单一滚动容器，兼容固定高度、`fill`、全屏和实时预览，不给外框添加强制聚焦或移动光标的点击处理。
+- 评论输入区域初始 100px，随内容自然增高至最多 300px，超过后内部滚动，清空后回到 100px。公共编辑器通过可选 `maxHeight` 启用该模式，`height` 作为最小高度；未指定时维持固定高度，`fill` 和全屏按可用空间布局。
 - 公共 `MarkdownEditor` 同时接收旧 Markdown 与可选的版本化 `document`，有 JSON 时优先使用 JSON；编辑回调同时返回 Markdown 投影和 JSON，不能只接收 Markdown 而丢弃 JSON。公共 `MarkdownPreview` 同样优先渲染 JSON；纯 Markdown 经 CommonMark/GFM/数学语法解析后在内存中转换为 TipTap 文档。所有阅读入口统一使用 TipTap 只读视图，编辑与阅读复用基础节点和正文排版。
 - 任务描述、需求描述/验收标准、缺陷五个正文字段和平台接入教程通过 `documents` 字段传递 `{ 字段名: { version: 1, content: TiptapJSON } }`。JSON 为主数据；后端统一生成原 Markdown 字段，供 AI 输入、复制、导出与检索使用。
 - AI 回答、报告、PRD 文件、评论等现有 Markdown 来源继续保存和传输 Markdown，使用统一 TipTap 只读渲染，流式输出不改为 JSON。AI 草稿确认落地后，后续人工编辑逐字段转为 JSON；不批量重写旧正文。

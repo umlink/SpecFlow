@@ -28,6 +28,23 @@ function renderEditor(ui: ReactNode) {
 }
 
 const id = '01900000-0000-7000-8000-000000000001';
+it('shows the toolbar by default and allows callers to hide it without replacing the content', async () => {
+  const change = vi.fn();
+  const view = renderEditor(<MarkdownEditor value="保留正文" onChange={change} ariaLabel="正文" />);
+  expect(await screen.findByRole('toolbar', { name: '正文格式工具栏' })).toBeInTheDocument();
+  view.rerender(
+    <MarkdownEditor value="保留正文" onChange={change} ariaLabel="正文" showToolbar={false} />,
+  );
+  expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '加粗' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('正文')).toHaveAttribute('contenteditable', 'true');
+  expect(screen.getByLabelText('正文')).toHaveTextContent('保留正文');
+  view.rerender(<MarkdownEditor value="保留正文" onChange={change} ariaLabel="正文" />);
+  expect(screen.getByRole('toolbar', { name: '正文格式工具栏' })).toBeInTheDocument();
+  expect(screen.getByLabelText('正文')).toHaveTextContent('保留正文');
+  expect(change).not.toHaveBeenCalled();
+});
+
 function choose(container: HTMLElement, files: File[], image = false) {
   const input = container.querySelector(
     image ? 'input[aria-label="选择正文图片"]' : 'input[aria-label="选择正文附件"]',

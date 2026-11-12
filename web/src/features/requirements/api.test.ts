@@ -19,6 +19,31 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe('requirements api', () => {
+  it('sends only the selected content field and its rich document on a partial update', async () => {
+    const mod = await import('@/lib/api/client');
+    const PATCH = vi.fn(mod.apiClient.PATCH).mockResolvedValue({
+      response: okResponse(),
+      data: envelope(requirementDetailFixture()),
+    } as never);
+    vi.spyOn(mod.apiClient, 'PATCH').mockImplementation(PATCH);
+    const documents = {
+      descriptionMd: { version: 1 as const, content: { type: 'doc', content: [] } },
+    };
+    await api.updateRequirementFields(
+      tenantA,
+      projectA,
+      requirementA,
+      { descriptionMd: null, documents },
+      3,
+    );
+    expect(PATCH).toHaveBeenCalledWith(
+      '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}',
+      {
+        params: { path: { tenantId: tenantA, projectId: projectA, id: requirementA } },
+        body: { version: 3, descriptionMd: null, documents },
+      },
+    );
+  });
   it('serializes the unassigned filter for both lists and Excel exports', () => {
     expect(
       api.requirementFilterQuery({

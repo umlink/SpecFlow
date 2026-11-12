@@ -154,6 +154,10 @@ export async function updateRequirementFields(
     priority?: RequirementDetail['priority'];
     assigneeId?: string | null;
     labelIds?: string[];
+    title?: string;
+    descriptionMd?: string | null;
+    acceptanceCriteriaMd?: string | null;
+    documents?: RequirementFormValues['documents'];
   },
   version: number,
 ): Promise<RequirementDetail> {
@@ -163,9 +167,7 @@ export async function updateRequirementFields(
       params: { path: { tenantId, projectId, id: requirementId } },
       body: {
         version,
-        ...(fields.labelIds !== undefined ? { labelIds: fields.labelIds } : {}),
-        ...(fields.priority ? { priority: fields.priority } : {}),
-        ...(fields.assigneeId !== undefined ? { assigneeId: fields.assigneeId } : {}),
+        ...fields,
       },
     },
   );

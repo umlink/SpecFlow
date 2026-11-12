@@ -48,6 +48,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { uploadAttachment } from '@/features/work-items/api';
@@ -80,6 +81,8 @@ import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
 import type { RequirementDetail, RequirementStatus } from './schemas';
 import { prioritySchema, requirementFormSchema } from './schemas';
+
+type EditTarget = 'all' | 'title' | 'descriptionMd' | 'acceptanceCriteriaMd';
 
 function DetailSkeleton() {
   return (
@@ -138,7 +141,7 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
 function RequirementDetailPageBody() {
   const { tenantId = '', projectId = '', requirementId = '' } = useParams();
   const queryClient = useQueryClient();
-  const { canManage, userId } = useProjectAccess(tenantId, projectId);
+  const { canManage, canWrite, userId } = useProjectAccess(tenantId, projectId);
   const navigate = useNavigate();
   const actionLock = useRef(false);
   const query = useQuery(requirementDetailQuery(tenantId, projectId, requirementId));
@@ -166,7 +169,11 @@ function RequirementDetailPageBody() {
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<EditTarget | false>(false);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (editing === 'title' || editing === 'all') titleInputRef.current?.focus();
+  }, [editing]);
   const [preview, setPreview] = useState(false);
   const [completionOpen, setCompletionOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -189,7 +196,7 @@ function RequirementDetailPageBody() {
   const [acting, setActing] = useState(false);
   const [conflict, setConflict] = useState(false);
   const dirty =
-    editing &&
+    Boolean(editing) &&
     (form.title !== original.title ||
       form.descriptionMd !== original.descriptionMd ||
       form.acceptanceCriteriaMd !== original.acceptanceCriteriaMd ||
@@ -283,7 +290,7 @@ function RequirementDetailPageBody() {
   const currentIterationName = (iterations.data?.items ?? []).find(
     (item) => item.id === requirement.iterationId,
   )?.name;
-  const attributeDisabled = archived || editing || acting || saving;
+  const attributeDisabled = archived || Boolean(editing) || acting || saving;
   const taskCounts = summary.data?.counts;
   const totalTasks = taskCounts
     ? taskCounts.todo + taskCounts.in_progress + taskCounts.blocked + taskCounts.done
@@ -302,11 +309,47 @@ function RequirementDetailPageBody() {
   const needsManualTask =
     requirement.status === 'confirmed' && Boolean(taskCounts) && totalTasks === 0 && !canBreakdown;
   const canComplete = actions.canComplete && !archived;
-  async function submitEdit(): Promise<void> {
+  const editDisabled = !canWrite || archived || Boolean(editing) || acting || saving;
+  function beginEdit(target: EditTarget): void {
+    if (editDisabled) return;
+    const initial = {
+      title: requirement.title,
+      descriptionMd: requirement.descriptionMd ?? '',
+      acceptanceCriteriaMd: requirement.acceptanceCriteriaMd ?? '',
+      documents: requirement.documents,
+      version: requirement.version,
+    };
+    setOriginal(initial);
+    setForm(initial);
+    setPreview(false);
+    setConflict(false);
+    setError(null);
+    setEditing(target);
+  }
+  function cancelEdit(): void {
     if (saving) return;
+    setEditing(false);
+    setPreview(false);
+    setConflict(false);
+    setError(null);
+  }
+  async function submitEdit(): Promise<void> {
+    if (!editing || !canWrite || archived || saving || actionLock.current) return;
+    const values =
+      editing === 'all'
+        ? form
+        : editing === 'title'
+          ? { title: form.title }
+          : {
+              [editing]: form[editing],
+              ...(form.documents?.[editing]
+                ? { documents: { [editing]: form.documents[editing] } }
+                : {}),
+            };
     const parsed = requirementFormSchema
       .pick({ title: true, descriptionMd: true, acceptanceCriteriaMd: true, documents: true })
-      .safeParse(form);
+      .partial()
+      .safeParse(values);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? '请检查需求内容。');
       return;
@@ -314,7 +357,38 @@ function RequirementDetailPageBody() {
     setSaving(true);
     try {
       const updated = await run(
-        () => updateRequirement(tenantId, projectId, requirementId, parsed.data, form.version),
+        () =>
+          editing === 'all'
+            ? updateRequirement(
+                tenantId,
+                projectId,
+                requirementId,
+                { ...form, ...parsed.data },
+                form.version,
+              )
+            : updateRequirementFields(
+                tenantId,
+                projectId,
+                requirementId,
+                {
+                  ...parsed.data,
+                  ...(parsed.data.descriptionMd !== undefined
+                    ? {
+                        descriptionMd: parsed.data.descriptionMd.trim()
+                          ? parsed.data.descriptionMd
+                          : null,
+                      }
+                    : {}),
+                  ...(parsed.data.acceptanceCriteriaMd !== undefined
+                    ? {
+                        acceptanceCriteriaMd: parsed.data.acceptanceCriteriaMd.trim()
+                          ? parsed.data.acceptanceCriteriaMd
+                          : null,
+                      }
+                    : {}),
+                },
+                form.version,
+              ),
         '保存需求未完成，请重试。',
       );
       if (updated) {
@@ -324,6 +398,44 @@ function RequirementDetailPageBody() {
     } finally {
       setSaving(false);
     }
+  }
+  const editControls = (
+    <div className="flex gap-2">
+      <Button
+        type="button"
+        size="sm"
+        disabled={saving || !canWrite || archived}
+        onClick={() => void submitEdit()}
+      >
+        <Save data-icon="inline-start" />
+        保存
+      </Button>
+      <Button type="button" variant="secondary" size="sm" disabled={saving} onClick={cancelEdit}>
+        取消编辑
+      </Button>
+    </div>
+  );
+  function fieldEditButton(target: 'descriptionMd' | 'acceptanceCriteriaMd', label: string) {
+    if (editing === 'all' || editing === target || !canWrite || archived) return null;
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={label}
+              disabled={editDisabled}
+              onClick={() => beginEdit(target)}
+            />
+          }
+        >
+          <Pencil className="size-3.5" />
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    );
   }
   return (
     <div className="flex min-w-0 w-full flex-col gap-4">
@@ -373,20 +485,62 @@ function RequirementDetailPageBody() {
         <span className="font-mono">{requirement.code}</span>
       </nav>
       <header className="flex flex-col gap-3">
-        {editing ? (
+        {editing === 'all' || editing === 'title' ? (
           <Input
+            ref={titleInputRef}
             value={form.title}
-            disabled={saving}
+            disabled={saving || !canWrite || archived}
             onChange={(event) =>
               setForm((previous) => ({ ...previous, title: event.target.value }))
             }
             aria-label="需求标题"
             className="h-8 text-[18px] font-semibold md:text-[18px]"
             maxLength={200}
+            onBlur={(event) => {
+              if (editing !== 'title' || saving || acting || conflict || !canWrite || archived)
+                return;
+              if (
+                event.relatedTarget instanceof Element &&
+                event.relatedTarget.closest('[data-unsaved-navigation-confirmation]')
+              )
+                return;
+              if (form.title.trim() === original.title) cancelEdit();
+              else void submitEdit();
+            }}
+            onKeyDown={(event) => {
+              if (editing !== 'title' || event.nativeEvent.isComposing) return;
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                void submitEdit();
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                cancelEdit();
+              }
+            }}
           />
         ) : (
-          <h1 className="break-words text-[18px] leading-8 font-semibold tracking-tight [overflow-wrap:anywhere]">
-            {requirement.title}
+          <h1
+            aria-label={requirement.title}
+            className="h-8 min-w-0 truncate text-[18px] leading-8 font-semibold tracking-tight"
+            title={requirement.title}
+          >
+            {canWrite && !archived ? (
+              <button
+                type="button"
+                aria-label="编辑需求名称"
+                disabled={editDisabled}
+                onClick={() => beginEdit('title')}
+                className="group inline-flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
+              >
+                <span className="min-w-0 truncate">{requirement.title}</span>
+                <Pencil
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                />
+              </button>
+            ) : (
+              requirement.title
+            )}
           </h1>
         )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -515,24 +669,14 @@ function RequirementDetailPageBody() {
           {requirement.status === 'in_progress' && !requirement.iterationId && (
             <p className="text-xs text-destructive">待重新排期：当前实现中但未排入迭代。</p>
           )}
-          {!editing && !archived && (
+          {(!editing || editing === 'title') && !archived && (
             <>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => {
-                  const initial = {
-                    title: requirement.title,
-                    descriptionMd: requirement.descriptionMd ?? '',
-                    documents: requirement.documents,
-                    acceptanceCriteriaMd: requirement.acceptanceCriteriaMd ?? '',
-                    version: requirement.version,
-                  };
-                  setOriginal(initial);
-                  setForm(initial);
-                  setEditing(true);
-                }}
+                disabled={editDisabled}
+                onClick={() => beginEdit('all')}
               >
                 <Pencil data-icon="inline-start" />
                 编辑需求
@@ -540,7 +684,7 @@ function RequirementDetailPageBody() {
               {(canConfirm || canStart || canComplete) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger
-                    render={<Button type="button" size="sm" disabled={acting} />}
+                    render={<Button type="button" size="sm" disabled={attributeDisabled} />}
                   >
                     <Workflow data-icon="inline-start" />
                     推进需求
@@ -647,7 +791,7 @@ function RequirementDetailPageBody() {
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
-                    <Button variant="ghost" size="sm" disabled={acting}>
+                    <Button variant="ghost" size="sm" disabled={attributeDisabled}>
                       更多操作
                     </Button>
                   }
@@ -687,32 +831,7 @@ function RequirementDetailPageBody() {
             <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
           </Alert>
         )}
-        {editing && (
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={saving || archived}
-              onClick={() => void submitEdit()}
-            >
-              <Save data-icon="inline-start" />
-              保存
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={saving}
-              onClick={() => {
-                setEditing(false);
-                setPreview(false);
-                setError(null);
-              }}
-            >
-              取消编辑
-            </Button>
-          </div>
-        )}
+        {editing === 'all' && editControls}
         {error && (
           <Alert variant="destructive">
             <AlertTitle>操作未完成</AlertTitle>
@@ -747,7 +866,7 @@ function RequirementDetailPageBody() {
               <TestTube2 data-icon="inline-start" />
               测试用例
             </Button>
-            {!editing && (
+            {(!editing || editing === 'title') && (
               <BreakdownButton
                 tenantId={tenantId}
                 projectId={projectId}
@@ -860,8 +979,11 @@ function RequirementDetailPageBody() {
           <Card variant="section">
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
-                <CardTitle>需求概述</CardTitle>
-                {editing && (
+                <div className="flex items-center gap-1">
+                  <CardTitle>需求概述</CardTitle>
+                  {fieldEditButton('descriptionMd', '编辑需求概述')}
+                </div>
+                {(editing === 'all' || editing === 'descriptionMd') && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -876,7 +998,7 @@ function RequirementDetailPageBody() {
               </div>
             </CardHeader>
             <CardContent>
-              {editing ? (
+              {editing === 'all' || editing === 'descriptionMd' ? (
                 preview ? (
                   <MarkdownPreview
                     document={form.documents?.descriptionMd}
@@ -886,7 +1008,7 @@ function RequirementDetailPageBody() {
                   <MarkdownEditor
                     value={form.descriptionMd}
                     document={form.documents?.descriptionMd}
-                    disabled={saving}
+                    disabled={saving || !canWrite || archived}
                     onChange={(next, document) =>
                       setForm((previous) => ({
                         ...previous,
@@ -907,15 +1029,19 @@ function RequirementDetailPageBody() {
               ) : (
                 <p className="text-sm text-muted-foreground">暂无描述。</p>
               )}
+              {editing === 'descriptionMd' && <div className="mt-3">{editControls}</div>}
             </CardContent>
           </Card>
           <Card variant="section">
             <CardHeader>
-              <CardTitle>验收标准</CardTitle>
+              <div className="flex items-center gap-1">
+                <CardTitle>验收标准</CardTitle>
+                {fieldEditButton('acceptanceCriteriaMd', '编辑验收标准')}
+              </div>
               <CardDescription>描述期望结果、边界条件与可验证的完成条件。</CardDescription>
             </CardHeader>
             <CardContent>
-              {editing ? (
+              {editing === 'all' || editing === 'acceptanceCriteriaMd' ? (
                 preview ? (
                   <MarkdownPreview
                     document={form.documents?.acceptanceCriteriaMd}
@@ -925,7 +1051,7 @@ function RequirementDetailPageBody() {
                   <MarkdownEditor
                     value={form.acceptanceCriteriaMd}
                     document={form.documents?.acceptanceCriteriaMd}
-                    disabled={saving}
+                    disabled={saving || !canWrite || archived}
                     onChange={(next, document) =>
                       setForm((previous) => ({
                         ...previous,
@@ -946,10 +1072,12 @@ function RequirementDetailPageBody() {
               ) : (
                 <p className="text-sm text-muted-foreground">暂未填写验收标准。</p>
               )}
+              {editing === 'acceptanceCriteriaMd' && <div className="mt-3">{editControls}</div>}
             </CardContent>
           </Card>
 
           <DocumentCommentsCard
+            hideHints
             tenantId={tenantId}
             projectId={projectId}
             documentType="requirement"

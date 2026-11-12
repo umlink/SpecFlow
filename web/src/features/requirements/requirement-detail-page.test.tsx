@@ -118,6 +118,7 @@ beforeEach(() => {
   });
   vi.mocked(api.transitionRequirement).mockReset();
   vi.mocked(api.updateRequirement).mockReset();
+  vi.mocked(api.updateRequirementFields).mockReset();
   vi.mocked(workItems.createComment).mockReset();
 });
 function harness(search = '') {
@@ -271,6 +272,146 @@ describe('requirement detail page', () => {
         0,
       );
     });
+  });
+  it('edits the title alone and submits only the title with its original version', async () => {
+    vi.mocked(api.updateRequirementFields).mockResolvedValue(
+      requirementDetailFixture({ version: 1 }),
+    );
+    harness();
+    fireEvent.click(await screen.findByRole('button', { name: '编辑需求名称' }));
+    const input = screen.getByRole('textbox', { name: '需求标题' });
+    expect(input).toHaveFocus();
+    expect(screen.queryByLabelText('需求描述')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('需求验收标准')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '取消编辑' })).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '只修改标题' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(api.updateRequirementFields).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() =>
+      expect(api.updateRequirementFields).toHaveBeenCalledWith(
+        tenantA,
+        projectA,
+        requirementA,
+        { title: '只修改标题' },
+        0,
+      ),
+    );
+  });
+  it('saves a changed title on blur and skips unchanged titles', async () => {
+    vi.mocked(api.updateRequirementFields).mockResolvedValue(
+      requirementDetailFixture({ version: 1 }),
+    );
+    harness();
+    fireEvent.click(await screen.findByRole('button', { name: '编辑需求名称' }));
+    fireEvent.blur(screen.getByLabelText('需求标题'));
+    expect(api.updateRequirementFields).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '编辑需求名称' }));
+    const input = screen.getByLabelText('需求标题');
+    fireEvent.change(input, { target: { value: '失焦保存的新标题' } });
+    fireEvent.blur(input);
+    await waitFor(() =>
+      expect(api.updateRequirementFields).toHaveBeenCalledWith(
+        tenantA,
+        projectA,
+        requirementA,
+        { title: '失焦保存的新标题' },
+        0,
+      ),
+    );
+  });
+  it('preserves the title draft after an automatic save fails', async () => {
+    vi.mocked(api.updateRequirementFields).mockRejectedValue(new Error('offline'));
+    harness();
+    fireEvent.click(await screen.findByRole('button', { name: '编辑需求名称' }));
+    const input = screen.getByLabelText('需求标题');
+    fireEvent.change(input, { target: { value: '需要保留的标题' } });
+    fireEvent.blur(input);
+    await screen.findByText(/保存需求未完成/);
+    expect(input).toHaveValue('需要保留的标题');
+    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument();
+  });
+  it.each([
+    ['descriptionMd', '编辑需求概述', '需求描述', '需求验收标准'],
+    ['acceptanceCriteriaMd', '编辑验收标准', '需求验收标准', '需求描述'],
+  ] as const)(
+    'edits %s without submitting other fields or their rich documents',
+    async (field, button, label, otherLabel) => {
+      vi.mocked(api.updateRequirementFields).mockResolvedValue(
+        requirementDetailFixture({ version: 1 }),
+      );
+      harness();
+      fireEvent.click(await screen.findByRole('button', { name: button }));
+      expect(screen.queryByLabelText('需求标题')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(otherLabel)).not.toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(label), { target: { value: '独立编辑正文' } });
+      fireEvent.click(screen.getByRole('button', { name: '保存' }));
+      await waitFor(() =>
+        expect(api.updateRequirementFields).toHaveBeenCalledWith(
+          tenantA,
+          projectA,
+          requirementA,
+          {
+            [field]: '独立编辑正文',
+            documents: {
+              [field]: {
+                version: 1,
+                content: {
+                  type: 'doc',
+                  content: [
+                    { type: 'paragraph', content: [{ type: 'text', text: '独立编辑正文' }] },
+                  ],
+                },
+              },
+            },
+          },
+          0,
+        ),
+      );
+      expect(api.updateRequirement).not.toHaveBeenCalled();
+    },
+  );
+  it('keeps a standalone draft after a version conflict and preserves the initial version', async () => {
+    vi.mocked(api.updateRequirementFields).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'stale'),
+    );
+    const { client } = harness();
+    fireEvent.click(await screen.findByRole('button', { name: '编辑验收标准' }));
+    fireEvent.change(screen.getByLabelText('需求验收标准'), { target: { value: '我的验收修改' } });
+    act(() => {
+      client.setQueryData(
+        requirementKeys.detail(tenantA, projectA, requirementA),
+        requirementDetailFixture({ title: '他人修改的标题', version: 2 }),
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await screen.findByText(/需求已被他人更新/);
+    expect(screen.getByLabelText('需求验收标准')).toHaveValue('我的验收修改');
+    expect(vi.mocked(api.updateRequirementFields).mock.calls[0]?.[3]).not.toHaveProperty('title');
+    expect(vi.mocked(api.updateRequirementFields).mock.calls[0]?.[4]).toBe(0);
+  });
+  it('cancels title editing with Escape without saving and hides comment guidance', async () => {
+    harness();
+    fireEvent.click(await screen.findByRole('button', { name: '编辑需求名称' }));
+    const input = screen.getByLabelText('需求标题');
+    fireEvent.change(input, { target: { value: '未保存标题' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByLabelText('需求标题')).not.toBeInTheDocument();
+    expect(api.updateRequirementFields).not.toHaveBeenCalled();
+    expect(screen.queryByText('支持 Markdown；按时间从新到旧排列。')).not.toBeInTheDocument();
+  });
+  it('does not expose standalone editing in an archived project', async () => {
+    const { client } = harness();
+    await screen.findByRole('button', { name: '编辑需求名称' });
+    act(() => {
+      client.setQueryData(['project', tenantA, projectA], projectShape({ status: 'archived' }));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '编辑需求名称' })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('button', { name: '编辑需求概述' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '编辑验收标准' })).not.toBeInTheDocument();
   });
   it('keeps edited criteria and the original version when background data changes and save conflicts', async () => {
     vi.mocked(api.updateRequirement).mockRejectedValue(

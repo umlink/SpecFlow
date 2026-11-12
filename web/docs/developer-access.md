@@ -1,8 +1,24 @@
 # 编码助手接入：SpecFlow REST Skills
 
-SpecFlow 使用宿主 HTTP 能力直接调用开发者 REST，无专用运行脚本、Node.js、MCP 或全局 CLI 依赖。`/api/mcp` 固定 HTTP 410；原 AI 测试执行与批次回写不在开放能力中。
+SpecFlow 使用宿主 HTTP 能力直接调用开发者 REST，运行时无专用脚本、Node.js、MCP 或全局 CLI 依赖。可选的一键安装方式使用 Node.js 与 `skills` CLI；人工安装不需要它们。`/api/mcp` 固定 HTTP 410；原 AI 测试执行与批次回写不在开放能力中。
 
 ## 安装全部独立入口
+
+### 一键接入
+
+先安装 Node.js 22.20 或更高版本，在目标项目目录打开 Windows PowerShell、macOS 或 Linux 终端。将示例域名替换为实际平台地址，执行：
+
+```bash
+npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill "*" --copy
+```
+
+按提示自行选择 Claude Code、Codex 等目标工具；不固定 `--agent`，也不使用跳过工具选择的 `--all` 或 `--yes`。`--skill "*"` 安装全部七个入口，`--copy` 使用文件复制，避免依赖符号链接。工具自动下载并解压 ZIP，再安装全部同级目录，不需要用户手动解压或在文档包中添加脚本。
+
+默认安装到执行命令的当前项目；需要用户级安装、跨项目使用时，在命令末尾追加 `--global`。页面展示的命令自动使用当前平台的下载地址，不插入 Token。终端须能直接访问 ZIP 地址，不依赖浏览器登录 Cookie；安装完成后，再按下文执行 `specflow-login`。
+
+完整参数及下载包支持见 [skills CLI 说明](https://github.com/vercel-labs/skills/blob/main/docs/commands.md)。
+
+### 人工接入
 
 下载 [SpecFlow 完整文档包](../public/skills/specflow.zip)，把包内**全部同级目录**放到同一个宿主 Skills 目录：Codex 为 `~/.codex/skills/`，Claude Code 为 `~/.claude/skills/`。更新时替换这些目录，保留目标项目的 `.specflow/` 本地状态；包不包含运行脚本或用户凭据。
 

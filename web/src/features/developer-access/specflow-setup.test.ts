@@ -12,10 +12,25 @@ it('offers the complete document package without runtime scripts or embedded cre
   expect(text).toContain('specflow-prd');
   expect(text).toContain('.specflow/accessToken.txt');
   expect(text).toContain('.gitignore');
+  expect(text).toContain('### 人工接入');
+  expect(text).toContain('~/.claude/skills/');
   expect(text).not.toContain('aiflow.mjs');
   expect(text).not.toContain('node ');
   expect(text).not.toContain('afp_private_fixture');
   expect(text).not.toContain('/api/mcp');
+});
+
+it('offers all skills through the current platform ZIP while leaving agent selection to the user', () => {
+  const context = guideContext('org');
+  context.skillDownloadUrl = 'https://example.test/skills/specflow/SKILL.md';
+  const text = specflowSetupMarkdown(context);
+  const command = text.split('\n').find((line) => line.startsWith('npx '));
+  expect(command).toBe(
+    'npx skills@latest add "https://example.test/skills/specflow.zip" --skill "*" --copy',
+  );
+  expect(command).not.toMatch(/--agent|--all|--yes|--global|--token/);
+  expect(text).toContain('默认安装到当前项目');
+  expect(text).toContain('Node.js 22.20');
 });
 
 it('suppresses old script and MCP guides while allowing current HTTP instructions', () => {

@@ -151,23 +151,6 @@ export class TestingController {
     if (body.requestId !== requestId) throw new BusinessError(409, 'SOURCE_CHANGED');
     return this.generation.confirm(actor, tenantId, projectId, id, body, key);
   }
-
-  // --- requirement-scoped: mindmap ---
-
-  @Get('requirements/:id/test-case-map')
-  @ApiEndpoint({
-    operationId: 'getTestCaseMap',
-    status: 200,
-    response: dto.testCaseMapResponse,
-  })
-  getTestCaseMap(
-    @CurrentActor() actor: Actor,
-    @Param({ schema: projectItemParams })
-    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
-    @Query({ schema: dto.testCaseMapQuery }) query: z.infer<typeof dto.testCaseMapQuery>,
-  ) {
-    return this.cases.caseMap(actor, tenantId, projectId, id, query);
-  }
 }
 
 @ApiBearerAuth()
@@ -209,6 +192,22 @@ export class TestCasesController {
     @Headers('idempotency-key') key: string,
   ) {
     return this.cases.patch(actor, tenantId, projectId, caseId, body, key);
+  }
+
+  @Post(':caseId/execution-status')
+  @ApiEndpoint({
+    operationId: 'setTestCaseExecutionStatus',
+    status: 200,
+    response: dto.testCaseResponse,
+  })
+  @ApiIdempotencyHeader()
+  setExecutionStatus(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: caseIdParams }) { tenantId, projectId, caseId }: z.infer<typeof caseIdParams>,
+    @Body({ schema: dto.testCaseExecution }) body: z.infer<typeof dto.testCaseExecution>,
+    @Headers('idempotency-key') key: string,
+  ) {
+    return this.cases.setExecutionStatus(actor, tenantId, projectId, caseId, body, key);
   }
 
   @Post(':caseId/retire')

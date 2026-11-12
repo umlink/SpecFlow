@@ -32,6 +32,10 @@ export async function bumpTestingSourceRevision(
   await tx.$executeRaw`
     UPDATE requirements SET testing_source_revision = testing_source_revision + 1
     WHERE id = ${requirementId}`;
+  await tx.testCases.updateMany({
+    where: { requirementId },
+    data: { executionStatus: 'pending', version: { increment: 1 } },
+  });
   const [row] = await tx.$queryRaw<{ testing_source_revision: number }[]>`
     SELECT testing_source_revision FROM requirements WHERE id = ${requirementId}`;
   return row?.testing_source_revision ?? null;

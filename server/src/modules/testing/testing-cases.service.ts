@@ -12,13 +12,6 @@ import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import * as dto from './dto/testing.dto.js';
-import {
-  caseResultsQuery,
-  caseResultRow,
-  caseResultView,
-  currentResultStatus,
-  disagreementPredicate,
-} from './testing-case-results.js';
 
 const ACTIVE_CASES_PER_REQUIREMENT = 200;
 const CASE_KIND = 'C';
@@ -36,9 +29,9 @@ const summarySelect = {
   priority: true,
   method: true,
   state: true,
+  executionStatus: true,
   reviewedBasisId: true,
   version: true,
-  clarityRevision: true,
   requirement: { select: { testingRevision: true } },
   createdByRelation: { select: { id: true, displayName: true } },
   createdAt: true,
@@ -85,9 +78,9 @@ function summary(row: SummaryRow): TestCaseDto {
     priority: row.priority,
     method: row.method,
     state: row.state,
+    executionStatus: row.executionStatus,
     reviewedBasisId: row.reviewedBasisId,
     version: row.version,
-    clarityRevision: row.clarityRevision,
     testingRevision: row.requirement.testingRevision,
     createdBy: row.createdByRelation,
     createdAt: row.createdAt.toISOString(),
@@ -222,85 +215,53 @@ export class TestingCasesService {
         resource: 'test-cases',
         requirementId: query.requirementId ?? null,
         state: query.state ?? null,
+        executionStatus: query.executionStatus ?? null,
         method: query.method ?? null,
         priority: query.priority ?? null,
         code: query.code ?? null,
-        hasOpenClarification: query.hasOpenClarification ?? null,
-        humanStatus: query.humanStatus ?? null,
-        aiStatus: query.aiStatus ?? null,
-        resultDisagreement: query.resultDisagreement ?? null,
         sort: 'updatedAt_desc_id_desc',
       };
       const cursor = decodeCursor(query.cursor, binding);
-      const where = Prisma.sql`tc.tenant_id=${tenantId} AND tc.project_id=${projectId}
-        ${query.requirementId ? Prisma.sql`AND tc.requirement_id=${query.requirementId}` : Prisma.empty}
-        ${query.state ? Prisma.sql`AND tc.state=${query.state}` : Prisma.empty}
-        ${query.method ? Prisma.sql`AND tc.method=${query.method}` : Prisma.empty}
-        ${query.priority ? Prisma.sql`AND tc.priority=${query.priority}` : Prisma.empty}
-        ${query.code ? Prisma.sql`AND tc.code=${query.code}` : Prisma.empty}`;
-      const resultFilters = Prisma.sql`1=1
-        ${query.hasOpenClarification === undefined ? Prisma.empty : query.hasOpenClarification ? Prisma.sql`AND openClarifications>0` : Prisma.sql`AND openClarifications=0`}
-        ${query.humanStatus ? Prisma.sql`AND ${currentResultStatus('humanResult')}=${query.humanStatus}` : Prisma.empty}
-        ${query.aiStatus ? Prisma.sql`AND ${currentResultStatus('aiResult')}=${query.aiStatus}` : Prisma.empty}
-        ${query.resultDisagreement === undefined ? Prisma.empty : Prisma.sql`AND COALESCE(${disagreementPredicate},0)=${query.resultDisagreement ? 1 : 0}`}`;
-      const position = cursor
-        ? Prisma.sql`AND (updatedAt<${cursor.at} OR (updatedAt=${cursor.at} AND id<${cursor.id}))`
-        : Prisma.empty;
-      const requiresResultsFilter = Boolean(
-        query.humanStatus ||
-        query.aiStatus ||
-        query.resultDisagreement !== undefined ||
-        query.hasOpenClarification !== undefined,
-      );
-      // The usual list computes execution summaries only for this page. Result
-      // filters still run over all matching cases before pagination and counting.
-      const projection = requiresResultsFilter
-        ? caseResultsQuery(where)
-        : caseResultsQuery(
-            Prisma.sql`1=1`,
-            Prisma.sql`(
-            SELECT tc.id,tc.tenant_id,tc.project_id,tc.updated_at FROM test_cases tc
-            WHERE ${where}
-              ${cursor ? Prisma.sql`AND (tc.updated_at<${cursor.at} OR (tc.updated_at=${cursor.at} AND tc.id<${cursor.id}))` : Prisma.empty}
-            ORDER BY tc.updated_at DESC,tc.id DESC LIMIT ${query.limit + 1}
-          )`,
-          );
-      const results = z.array(caseResultRow).parse(
-        await tx.$queryRaw`
-        SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (${projection}) results
-        WHERE ${resultFilters} ${requiresResultsFilter ? position : Prisma.empty} ORDER BY updatedAt DESC,id DESC LIMIT ${query.limit + 1}`,
-      );
-      const [count] = z
-        .array(z.object({ total: z.coerce.number() }))
-        .parse(
-          await tx.$queryRaw(
-            requiresResultsFilter
-              ? Prisma.sql`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS total FROM (${caseResultsQuery(where)}) results WHERE ${resultFilters}`
-              : Prisma.sql`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS total FROM test_cases tc WHERE ${where}`,
-          ),
-        );
-      const items = results.slice(0, query.limit);
-      const rows = items.length
-        ? await tx.testCases.findMany({
-            where: { tenantId, projectId, id: { in: items.map((item) => item.id) } },
-            select: summarySelect,
-          })
-        : [];
-      const byId = new Map(rows.map((row) => [row.id, row]));
+      const where: Prisma.TestCasesWhereInput = {
+        tenantId,
+        projectId,
+        ...(query.requirementId ? { requirementId: query.requirementId } : {}),
+        ...(query.state ? { state: query.state } : {}),
+        ...(query.executionStatus ? { executionStatus: query.executionStatus } : {}),
+        ...(query.method ? { method: query.method } : {}),
+        ...(query.priority ? { priority: query.priority } : {}),
+        ...(query.code ? { code: query.code } : {}),
+      };
+      const [rows, total] = await Promise.all([
+        tx.testCases.findMany({
+          where: {
+            ...where,
+            ...(cursor
+              ? {
+                  OR: [
+                    { updatedAt: { lt: cursor.at } },
+                    { updatedAt: cursor.at, id: { lt: cursor.id } },
+                  ],
+                }
+              : {}),
+          },
+          select: summarySelect,
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          take: query.limit + 1,
+        }),
+        tx.testCases.count({ where }),
+      ]);
+      const items = rows.slice(0, query.limit);
       const last = items.at(-1);
       return {
-        items: items.map((item) => {
-          const row = byId.get(item.id);
-          if (!row) throw CASE_NOT_FOUND();
-          return { ...summary(row), ...caseResultView(item) };
-        }),
-        total: count?.total ?? 0,
+        items: items.map(summary),
+        total,
         pageInfo: {
           nextCursor:
-            last && results.length > query.limit
+            last && rows.length > query.limit
               ? encodeCursor({ at: last.updatedAt, id: last.id }, binding)
               : null,
-          hasMore: results.length > query.limit,
+          hasMore: rows.length > query.limit,
         },
       };
     });
@@ -314,13 +275,80 @@ export class TestingCasesService {
         select: detailSelect,
       });
       if (!row) throw CASE_NOT_FOUND();
-      const [result] = z
-        .array(caseResultRow)
-        .parse(
-          await tx.$queryRaw`${caseResultsQuery(Prisma.sql`tc.id=${caseId} AND tc.tenant_id=${tenantId} AND tc.project_id=${projectId}`)}`,
-        );
-      return { ...detail(row), ...(result ? caseResultView(result) : {}) };
+      return detail(row);
     });
+  }
+
+  async setExecutionStatus(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    caseId: string,
+    body: z.infer<typeof dto.testCaseExecution>,
+    key: string,
+  ) {
+    return dbTransaction(
+      this.db,
+      (tx) =>
+        idempotent(
+          tx,
+          {
+            tenantId,
+            userId: actor.userId,
+            scope: 'testing.cases.execution',
+            key,
+            method: 'POST',
+            path: `/tenants/${tenantId}/projects/${projectId}/test-cases/${caseId}/execution-status`,
+            body,
+            validateReplay: async () => {
+              await this.access.project(actor, tenantId, projectId, { tx, write: true });
+              if (
+                !(await tx.testCases.findFirst({
+                  where: { tenantId, projectId, id: caseId },
+                  select: { id: true },
+                }))
+              )
+                throw CASE_NOT_FOUND();
+            },
+          },
+          dto.testCaseResponse,
+          async () => {
+            await this.access.project(actor, tenantId, projectId, { tx, write: true });
+            const hint = await tx.testCases.findFirst({
+              where: { tenantId, projectId, id: caseId },
+              select: { requirementId: true },
+            });
+            if (!hint) throw CASE_NOT_FOUND();
+            await TestingCasesService.lockRequirement(tx, tenantId, projectId, hint.requirementId);
+            const current = await TestingCasesService.lockCase(
+              tx,
+              tenantId,
+              projectId,
+              caseId,
+              hint.requirementId,
+            );
+            if (current.version !== body.version)
+              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+            if (current.state !== 'active')
+              throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
+            await tx.testCases.update({
+              where: { id: caseId },
+              data: {
+                executionStatus: body.status,
+                version: { increment: 1 },
+                updatedBy: actor.userId,
+              },
+            });
+            const row = await tx.testCases.findFirst({
+              where: { tenantId, projectId, id: caseId },
+              select: detailSelect,
+            });
+            if (!row) throw CASE_NOT_FOUND();
+            return detail(row);
+          },
+        ),
+      { maxWait: 200, timeout: 8000 },
+    );
   }
 
   async create(
@@ -390,7 +418,6 @@ export class TestingCasesService {
                 state: 'active',
                 reviewedBasisId: body.reviewedBasisId,
                 version: 0,
-                clarityRevision: 0,
                 createdBy: actor.userId,
                 updatedBy: actor.userId,
                 createdAt: now,
@@ -418,104 +445,6 @@ export class TestingCasesService {
         ),
       { maxWait: 200, timeout: 8000 },
     );
-  }
-
-  /** Bounded read-only mindmap summary for one requirement. One primary node
-   * per case (first basis-point reference); unmapped cases land in 待映射. */
-  async caseMap(
-    actor: Actor,
-    tenantId: string,
-    projectId: string,
-    requirementId: string,
-    query: z.infer<typeof dto.testCaseMapQuery>,
-  ) {
-    return this.db.$transaction(async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx });
-      const requirement = await tx.requirements.findFirst({
-        where: { tenantId, projectId, id: requirementId },
-        select: { id: true, testingRevision: true, currentTestBasisId: true },
-      });
-      if (!requirement) throw CASE_NOT_FOUND();
-      const [cases, snapshot, clarifications] = await Promise.all([
-        tx.testCases.findMany({
-          where: { tenantId, projectId, requirementId, state: 'active' },
-          select: { id: true, title: true, sourceRefsJson: true },
-          orderBy: { code: 'asc' },
-        }),
-        requirement.currentTestBasisId
-          ? tx.testBasisSnapshots.findFirst({
-              where: { id: requirement.currentTestBasisId },
-              select: { snapshotJson: true },
-            })
-          : Promise.resolve(null),
-        tx.testCaseClarifications.groupBy({
-          by: ['caseId'],
-          where: { tenantId, projectId, requirementId, state: 'open' },
-          _count: { _all: true },
-        }),
-      ]);
-      const points = snapshot
-        ? ((
-            snapshot.snapshotJson as {
-              points?: { pointId: string; quote?: string }[];
-            }
-          ).points ?? [])
-        : [];
-      const openByCase = new Map(clarifications.map((c) => [c.caseId, c._count._all]));
-      if (!cases.length)
-        return dto.testCaseMapResponse.parse({
-          requirementId,
-          basisId: requirement.currentTestBasisId,
-          testingRevision: requirement.testingRevision,
-          basisPoints: points.length,
-          nodes: [],
-          unmappedCount: 0,
-          coverageGaps: points.map((point) => ({
-            pointId: point.pointId,
-            quote: point.quote ?? '',
-          })),
-          truncated: false,
-        });
-      const latest = z
-        .array(caseResultRow)
-        .parse(
-          await tx.$queryRaw`${caseResultsQuery(Prisma.sql`tc.tenant_id=${tenantId} AND tc.project_id=${projectId} AND tc.requirement_id=${requirementId} AND tc.state='active'`)}`,
-        );
-      const resultByCase = new Map(latest.map((row) => [row.id, caseResultView(row)]));
-      const caseNodes = cases.map((c) => {
-        const refs = dto.caseSourceRefs.parse(c.sourceRefsJson);
-        const primary = refs.find((ref) => ref.kind === 'basis_point')?.id ?? null;
-        const results = resultByCase.get(c.id);
-        return {
-          caseId: c.id,
-          title: c.title,
-          pointId: primary,
-          humanStatus: results?.humanResult?.current ? results.humanResult.status : null,
-          aiStatus: results?.aiResult?.current ? results.aiResult.status : null,
-          openClarifications: openByCase.get(c.id) ?? 0,
-          unmapped: primary === null,
-        };
-      });
-      const mappedPointIds = new Set(
-        caseNodes
-          .map((node) => node.pointId)
-          .filter((pointId): pointId is string => pointId !== null),
-      );
-      const coverageGaps = points
-        .filter((point) => !mappedPointIds.has(point.pointId))
-        .map((point) => ({ pointId: point.pointId, quote: point.quote ?? '' }));
-      const truncated = caseNodes.length > query.limit;
-      return dto.testCaseMapResponse.parse({
-        requirementId,
-        basisId: requirement.currentTestBasisId,
-        testingRevision: requirement.testingRevision,
-        basisPoints: points.length,
-        nodes: caseNodes.slice(0, query.limit),
-        unmappedCount: caseNodes.filter((n) => n.unmapped).length,
-        coverageGaps,
-        truncated,
-      });
-    });
   }
 
   async patch(
@@ -607,8 +536,17 @@ export class TestingCasesService {
                   : {}),
                 version: { increment: 1 },
                 updatedBy: actor.userId,
-                // Editing steps changes what "unclear" meant for older revisions.
-                ...(stepsChanged ? { clarityRevision: { increment: 1 } } : {}),
+                ...(stepsChanged ||
+                [
+                  'objectiveMd',
+                  'preconditionMd',
+                  'testDataMd',
+                  'applicabilityMd',
+                  'sourceRefs',
+                  'method',
+                ].some((field) => Object.hasOwn(body, field))
+                  ? { executionStatus: 'pending' }
+                  : {}),
               },
             });
             if (changed.count !== 1)
@@ -637,8 +575,7 @@ export class TestingCasesService {
     );
   }
 
-  /** Retire keeps every execution record intact; restore is explicit and never
-   * revives old results as current passes. */
+  /** Lifecycle is independent from the current execution result. */
   async retireOrRestore(
     actor: Actor,
     tenantId: string,
@@ -715,7 +652,12 @@ export class TestingCasesService {
             }
             const changed = await tx.testCases.updateMany({
               where: { id: caseId, tenantId, projectId, version: body.version },
-              data: { state: nextState, version: { increment: 1 }, updatedBy: actor.userId },
+              data: {
+                state: nextState,
+                executionStatus: 'pending',
+                version: { increment: 1 },
+                updatedBy: actor.userId,
+              },
             });
             if (changed.count !== 1)
               throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);

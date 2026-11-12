@@ -25,12 +25,9 @@ export const defectSeveritySchema = z.enum(['critical', 'high', 'medium', 'low']
 export const defectPrioritySchema = z.enum(['P0', 'P1', 'P2', 'P3']);
 const sourceSchema = z
   .object({
-    testRunId: z.uuid().nullable(),
-    testRunItemId: z.uuid().nullable(),
     testCaseId: z.uuid().nullable(),
     caseCode: z.string().nullable(),
     caseTitle: z.string().nullable(),
-    failedStepId: z.string().nullable(),
   })
   .nullable();
 const relatedSchema = z.object({ id: z.uuid(), code: z.string(), title: z.string() }).nullable();
@@ -78,11 +75,6 @@ export const defectDetailSchema = defectSummarySchema.extend({
   reproStepsMd: z.string().nullable(),
   environmentMd: z.string().nullable(),
   resolutionReasonMd: z.string().nullable(),
-  sourceObservedMd: z.string().nullable(),
-  sourceEvidence: z
-    .object({ refs: z.array(z.string()), notesMd: z.string().nullable().optional() })
-    .nullable()
-    .optional(),
   latestFix: z
     .object({
       commitSha: z.string().nullable(),

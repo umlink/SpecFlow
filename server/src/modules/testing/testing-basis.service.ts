@@ -331,6 +331,10 @@ export class TestingBasisService {
                 testingRevision: { increment: 1 },
               },
             });
+            await tx.testCases.updateMany({
+              where: { tenantId, projectId, requirementId },
+              data: { executionStatus: 'pending', version: { increment: 1 } },
+            });
             await writeAudit(tx, {
               tenantId,
               actorUserId: actor.userId,
@@ -349,23 +353,6 @@ export class TestingBasisService {
         ),
       { maxWait: 200, timeout: 8000 },
     );
-  }
-
-  /** Loading a stored basis for run freezing; verifies it still belongs to the scope. */
-  async loadBasis(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    projectId: string,
-    requirementId: string,
-    basisId: string,
-  ): Promise<StoredSnapshot & { id: string; basisHash: string }> {
-    const row = await tx.testBasisSnapshots.findFirst({
-      where: { tenantId, projectId, requirementId, id: basisId },
-      select: snapshotSelect,
-    });
-    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    const stored = parseSnapshot(row);
-    return { ...stored, id: row.id, basisHash: row.basisHash };
   }
 }
 

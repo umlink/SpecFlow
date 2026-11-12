@@ -45,7 +45,6 @@ const item = {
   expiresAt: '2026-12-02T00:00:00Z',
   revokedAt: null,
   lastUsedAt: null,
-  allowTestExecution: false,
 };
 
 afterEach(() => vi.restoreAllMocks());

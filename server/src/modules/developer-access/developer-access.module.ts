@@ -10,7 +10,6 @@ import { CommentsModule } from '../comments/comments.module.js';
 import { DeveloperTasksService } from './developer-tasks.service.js';
 import { DeveloperPlanningService } from './developer-planning.service.js';
 import { DeveloperAuthoringService } from './developer-authoring.service.js';
-import { DeveloperTestingService } from './developer-testing.service.js';
 import { TestingModule } from '../testing/testing.module.js';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module.js';
@@ -59,7 +58,6 @@ import {
     DeveloperTasksService,
     DeveloperPlanningService,
     DeveloperAuthoringService,
-    DeveloperTestingService,
     DeveloperDefectsService,
     DeveloperGuidesService,
   ],

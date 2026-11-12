@@ -42,12 +42,9 @@ const summarySelect = {
   iterationId: true,
   iterationCodeSnapshot: true,
   iterationNameSnapshot: true,
-  sourceTestRunId: true,
-  sourceTestRunItemId: true,
   sourceTestCaseId: true,
   sourceCaseCodeSnapshot: true,
   sourceCaseTitleSnapshot: true,
-  sourceFailedStepId: true,
   relatedTaskId: true,
   version: true,
   reporterIdRelation: { select: { id: true, displayName: true } },
@@ -68,8 +65,6 @@ const detailSelect = {
   reproStepsMd: true,
   environmentMd: true,
   resolutionReasonMd: true,
-  sourceObservedMd: true,
-  sourceEvidenceJson: true,
   latestCommitSha: true,
   latestBranch: true,
   latestPullRequestUrl: true,
@@ -106,17 +101,6 @@ export function defectReferenceMarkdown(row: {
   return [...ids].map((id) => `${images.has(id) ? '!' : ''}[](aiflow-attachment:${id})`).join('\n');
 }
 
-const evidenceSchema = z.strictObject({
-  refs: z.array(z.string()).max(10),
-  notesMd: z.string().nullable(),
-});
-
-function evidence(value: Prisma.JsonValue | null): z.infer<typeof evidenceSchema> | null {
-  if (value === null) return null;
-  const parsed = evidenceSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
-
 function summary(row: SummaryRow): z.infer<typeof dto.defectSummary> {
   return dto.defectSummary.parse({
     id: row.id,
@@ -139,17 +123,13 @@ function summary(row: SummaryRow): z.infer<typeof dto.defectSummary> {
       row.iterationCodeSnapshot || row.iterationNameSnapshot
         ? { code: row.iterationCodeSnapshot, name: row.iterationNameSnapshot }
         : null,
-    source:
-      row.sourceTestRunId || row.sourceTestRunItemId || row.sourceTestCaseId
-        ? {
-            testRunId: row.sourceTestRunId,
-            testRunItemId: row.sourceTestRunItemId,
-            testCaseId: row.sourceTestCaseId,
-            caseCode: row.sourceCaseCodeSnapshot,
-            caseTitle: row.sourceCaseTitleSnapshot,
-            failedStepId: row.sourceFailedStepId,
-          }
-        : null,
+    source: row.sourceTestCaseId
+      ? {
+          testCaseId: row.sourceTestCaseId,
+          caseCode: row.sourceCaseCodeSnapshot,
+          caseTitle: row.sourceCaseTitleSnapshot,
+        }
+      : null,
     relatedTaskId: row.relatedTaskId,
     version: row.version,
     createdBy: row.createdByRelation,
@@ -168,8 +148,6 @@ function detail(row: DetailRow): z.infer<typeof dto.defectResponse> {
     reproStepsMd: row.reproStepsMd,
     environmentMd: row.environmentMd,
     resolutionReasonMd: row.resolutionReasonMd,
-    sourceObservedMd: row.sourceObservedMd,
-    sourceEvidence: evidence(row.sourceEvidenceJson),
     latestFix:
       row.latestCiReportedAt ||
       row.latestCiSummaryMd ||
@@ -286,46 +264,19 @@ export class DefectsService {
     return row;
   }
 
-  private async sourceItem(
+  private async sourceCase(
     tx: Tx,
     tenantId: string,
     projectId: string,
-    itemId: string | null | undefined,
+    caseId: string | null | undefined,
   ) {
-    if (!itemId) return null;
-    const row = await tx.testRunItems.findFirst({
-      where: { tenantId, projectId, id: itemId },
-      select: {
-        id: true,
-        runId: true,
-        caseId: true,
-        caseVersion: true,
-        caseSnapshotJson: true,
-        status: true,
-        observedMd: true,
-        failedStepId: true,
-        evidenceJson: true,
-        run: {
-          select: {
-            requirementId: true,
-            iterationId: true,
-            iterationName: true,
-            contextJson: true,
-          },
-        },
-      },
+    if (!caseId) return null;
+    const row = await tx.testCases.findFirst({
+      where: { tenantId, projectId, id: caseId },
+      select: { id: true, code: true, title: true, requirementId: true },
     });
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    if (row.status !== 'failed')
-      throw new BusinessError(
-        409,
-        commonErrorCodes.STATE_CONFLICT,
-        'Only failed test items can create defects.',
-      );
-    const snapshot = z
-      .object({ code: z.string().nullable().optional(), title: z.string().nullable().optional() })
-      .parse(row.caseSnapshotJson);
-    return { ...row, caseCode: snapshot.code ?? null, caseTitle: snapshot.title ?? null };
+    return row;
   }
 
   private canManage(
@@ -381,6 +332,7 @@ export class DefectsService {
         tenantId,
         projectId,
         ...personFilter,
+        ...(query.sourceTestCaseId ? { sourceTestCaseId: query.sourceTestCaseId } : {}),
         ...(query.requirementIds?.length ? { requirementId: { in: query.requirementIds } } : {}),
         ...(query.iterationIds?.length ? { iterationId: { in: query.iterationIds } } : {}),
         ...(query.status?.length ? { status: { in: query.status } } : {}),
@@ -443,8 +395,8 @@ export class DefectsService {
         dto.defectResponse,
         async () => {
           await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
-          const source = await this.sourceItem(tx, tenantId, projectId, body.sourceTestRunItemId);
-          const derivedRequirementId = source?.run.requirementId ?? null;
+          const source = await this.sourceCase(tx, tenantId, projectId, body.sourceTestCaseId);
+          const derivedRequirementId = source?.requirementId ?? null;
           const requirementId = body.requirementId ?? derivedRequirementId;
           const requirement = await this.requirementSnapshot(
             tx,
@@ -452,11 +404,10 @@ export class DefectsService {
             projectId,
             requirementId,
           );
-          const iterationId =
-            body.iterationId ?? source?.run.iterationId ?? requirement?.iterationId ?? null;
+          const iterationId = body.iterationId ?? requirement?.iterationId ?? null;
           const iteration = await this.iterationSnapshot(tx, tenantId, projectId, iterationId);
           await this.relatedTask(tx, tenantId, projectId, body.relatedTaskId);
-          if (source && body.requirementId && body.requirementId !== source.run.requirementId)
+          if (source && body.requirementId && body.requirementId !== source.requirementId)
             throw new BusinessError(
               400,
               commonErrorCodes.FIELD_VALIDATION,
@@ -475,21 +426,14 @@ export class DefectsService {
               requirementTitleSnapshot: requirement?.title ?? null,
               iterationId,
               iterationCodeSnapshot: iteration?.code ?? null,
-              iterationNameSnapshot: iteration?.name ?? source?.run.iterationName ?? null,
-              sourceTestRunId: source?.runId ?? null,
-              sourceTestRunItemId: source?.id ?? null,
-              sourceTestCaseId: source?.caseId ?? null,
-              sourceCaseCodeSnapshot: source?.caseCode ?? null,
-              sourceCaseTitleSnapshot: source?.caseTitle ?? null,
-              sourceCaseVersion: source?.caseVersion ?? null,
-              sourceRunContextJson: source?.run.contextJson ?? undefined,
-              sourceObservedMd: source?.observedMd ?? null,
-              sourceFailedStepId: source?.failedStepId ?? null,
-              sourceEvidenceJson: source?.evidenceJson ?? undefined,
+              iterationNameSnapshot: iteration?.name ?? null,
+              sourceTestCaseId: source?.id ?? null,
+              sourceCaseCodeSnapshot: source?.code ?? null,
+              sourceCaseTitleSnapshot: source?.title ?? null,
               title: body.title,
               descriptionMd: body.descriptionMd ?? null,
               expectedMd: body.expectedMd ?? null,
-              actualMd: body.actualMd ?? source?.observedMd ?? null,
+              actualMd: body.actualMd ?? null,
               reproStepsMd: body.reproStepsMd ?? null,
               environmentMd: body.environmentMd ?? null,
               documents: mergeDocuments(body, [
@@ -541,7 +485,7 @@ export class DefectsService {
             action: 'defect.create',
             objectType: 'defect',
             objectId: id,
-            metadata: { code: defect.code, sourceTestRunItemId: source?.id ?? null },
+            metadata: { code: defect.code, sourceTestCaseId: source?.id ?? null },
           });
           if (defect.assigneeId) {
             await this.notifications.emit(tx, {

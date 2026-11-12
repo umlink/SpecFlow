@@ -246,14 +246,6 @@ export function DefectDetailPage() {
                   <span className="text-muted-foreground">关联任务</span>
                   <p>{defect.relatedTaskId ?? '未关联'}</p>
                 </div>
-                {defect.sourceObservedMd && (
-                  <div className="md:col-span-2">
-                    <span className="text-muted-foreground">测试观察</span>
-                    <div className="mt-1">
-                      <MarkdownPreview source={defect.sourceObservedMd} />
-                    </div>
-                  </div>
-                )}
               </CardContent>
             </Card>
             {defect.latestFix && (

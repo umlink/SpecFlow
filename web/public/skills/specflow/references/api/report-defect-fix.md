@@ -86,7 +86,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `iteration`           | object / null；字段：id, code, name                                                                 |
 | `requirementSnapshot` | object / null；字段：code, title                                                                    |
 | `iterationSnapshot`   | object / null；字段：code, name                                                                     |
-| `source`              | object / null；字段：testRunId, testRunItemId, testCaseId, caseCode, caseTitle, failedStepId        |
+| `source`              | object / null；字段：testCaseId, caseCode, caseTitle                                                |
 | `relatedTaskId`       | string / null (uuid)                                                                                |
 | `version`             | integer                                                                                             |
 | `createdBy`           | object；字段：id, displayName                                                                       |
@@ -99,8 +99,6 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `reproStepsMd`        | string / null                                                                                       |
 | `environmentMd`       | string / null                                                                                       |
 | `resolutionReasonMd`  | string / null                                                                                       |
-| `sourceObservedMd`    | string / null                                                                                       |
-| `sourceEvidence`      | object / null；字段：refs, notesMd                                                                  |
 | `latestFix`           | object / null；字段：commitSha, branch, pullRequestUrl, ciRunUrl, summaryMd, clientName, reportedAt |
 | `startedAt`           | string / null (date-time)                                                                           |
 | `fixedAt`             | string / null (date-time)                                                                           |
@@ -112,4 +110,4 @@ fix_available 进入 ready_for_retest 并记录客户端自报，not_fixed 保�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerDefectFix; sha256: 7170f7ace351f931bbe7360f0ce71fa9a14ad24674a48fe1c05b68dc41d52167; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerDefectFix; sha256: 3f769348336c75235f3f95463f272774a637ec15cf49912eac856df2e62e5467; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->

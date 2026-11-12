@@ -610,17 +610,16 @@ export class WorkItemCommandsService {
                 'Remove child tasks before deleting the parent.',
               );
             if (type === 'requirement') {
-              // Testing history is retained by design: cancel the requirement instead.
-              const [cases, bases, runs] = await Promise.all([
+              // Existing cases and generation bases must be removed before the requirement.
+              const [cases, bases] = await Promise.all([
                 tx.testCases.count({ where: { tenantId, projectId, requirementId: id } }),
                 tx.testBasisSnapshots.count({ where: { tenantId, projectId, requirementId: id } }),
-                tx.testRuns.count({ where: { tenantId, projectId, requirementId: id } }),
               ]);
-              if (cases + bases + runs > 0)
+              if (cases + bases > 0)
                 throw new BusinessError(
                   409,
                   'REQUIREMENT_HAS_TESTING',
-                  'Requirement has testing history; cancel it instead of deleting.',
+                  'Requirement has test cases or testing sources.',
                 );
             }
             await this.comments.removeForDocument(tx, actor, tenantId, projectId, type, id);

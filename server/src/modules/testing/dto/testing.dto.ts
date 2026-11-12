@@ -3,7 +3,7 @@ import { commonErrorCodes } from '../../../common/errors/error-codes.js';
 import { BusinessError } from '../../../common/errors/business-error.js';
 import { prioritySchema, markdownSchema, pageQuery } from '../../work-items/work-item.dto.js';
 import { newId } from '../../../common/utils/id.js';
-import { itemStatus, runChannel } from './testing-runs.dto.js';
+export const executionStatus = z.enum(['pending', 'passed', 'failed']);
 
 // Stable per-step identifier: server-issued on create, client-preserved on edit.
 export const stepIdSchema = z
@@ -87,16 +87,14 @@ export const testCasePatch = z.strictObject({
   applicabilityMd: markdownSchema.nullish(),
 });
 
+export const testCaseExecution = z.strictObject({
+  version: z.number().int().nonnegative(),
+  status: executionStatus,
+});
+
 export const testCaseAction = z.strictObject({
   version: z.number().int().nonnegative(),
   testingRevision: z.number().int().nonnegative(),
-});
-
-export const caseExecutionResult = z.strictObject({
-  runId: z.uuid(),
-  status: itemStatus,
-  contextHash: z.string(),
-  current: z.boolean(),
 });
 
 export const testCaseQuery = z
@@ -107,16 +105,7 @@ export const testCaseQuery = z
     method: testMethod.optional(),
     priority: prioritySchema.optional(),
     code: z.string().max(32).optional(),
-    humanStatus: itemStatus.optional(),
-    aiStatus: itemStatus.optional(),
-    resultDisagreement: z
-      .enum(['true', 'false'])
-      .transform((value) => value === 'true')
-      .optional(),
-    hasOpenClarification: z
-      .enum(['true', 'false'])
-      .transform((value) => value === 'true')
-      .optional(),
+    executionStatus: executionStatus.optional(),
   })
   .refine((value) => Object.keys(value).length > 0 || true, 'Query required');
 
@@ -129,14 +118,10 @@ export const testCaseSummary = z.strictObject({
   priority: prioritySchema,
   method: testMethod,
   state: testCaseState,
+  executionStatus,
   reviewedBasisId: z.uuid().nullable(),
   version: z.number().int().nonnegative(),
-  clarityRevision: z.number().int().nonnegative(),
   testingRevision: z.number().int().nonnegative(),
-  humanResult: caseExecutionResult.nullable().default(null),
-  aiResult: caseExecutionResult.nullable().default(null),
-  openClarifications: z.number().int().nonnegative().default(0),
-  resultDisagreement: z.boolean().default(false),
   createdBy: z.strictObject({ id: z.uuid(), displayName: z.string() }),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -192,7 +177,7 @@ export const testBasisResponse = z.strictObject({
   id: z.uuid().nullable(),
   seq: z.number().int().nonnegative().nullable(),
   basisHash: z.string().length(64).nullable(),
-  origin: runChannel.nullable(),
+  origin: z.enum(['human', 'ai']).nullable(),
   createdAt: z.iso.datetime().nullable(),
   sourceRevisions: z.strictObject({
     testingSourceRevision: z.number().int().nonnegative(),
@@ -222,32 +207,4 @@ export const testBasisConfirmation = z.strictObject({
     .max(200)
     .default([]),
   requestId: z.uuid().nullish(),
-});
-
-// --- Mindmap summary (bounded) ---
-
-export const testCaseMapQuery = z.strictObject({
-  requirementId: z.uuid(),
-  limit: z.coerce.number().int().min(1).max(300).default(300),
-});
-
-export const testCaseMapResponse = z.strictObject({
-  requirementId: z.uuid(),
-  basisId: z.uuid().nullable(),
-  testingRevision: z.number().int().nonnegative(),
-  basisPoints: z.number().int().nonnegative(),
-  nodes: z.array(
-    z.strictObject({
-      caseId: z.uuid(),
-      title: z.string(),
-      pointId: z.string().max(64).nullable(),
-      humanStatus: z.string().nullable(),
-      aiStatus: z.string().nullable(),
-      openClarifications: z.number().int().nonnegative(),
-      unmapped: z.boolean(),
-    }),
-  ),
-  unmappedCount: z.number().int().nonnegative(),
-  coverageGaps: z.array(z.strictObject({ pointId: z.string(), quote: z.string() })),
-  truncated: z.boolean(),
 });

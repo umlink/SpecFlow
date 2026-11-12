@@ -97,7 +97,7 @@ export class DeveloperContextService {
       actor.personalTokenId
         ? this.db.personalAccessTokens.findUnique({
             where: { id: actor.personalTokenId },
-            select: { name: true, expiresAt: true, allowTestExecution: true },
+            select: { name: true, expiresAt: true },
           })
         : null,
       this.db.projectMembers.count({
@@ -117,7 +117,6 @@ export class DeveloperContextService {
         ? {
             name: token.name,
             expiresAt: token.expiresAt.toISOString(),
-            allowTestExecution: token.allowTestExecution,
           }
         : null,
       readableProjectCount,

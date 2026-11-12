@@ -12,7 +12,7 @@ AIFlow 面向 10–300 人研发团队，是支持私有化部署、多组织隔
 
 - 让产品和研发围绕同一份需求、验收标准与 PRD 协作，减少资料和执行任务脱节。
 - 让成员从个人工作台发现待处理工作，在项目内完成规划、执行与状态更新。
-- 将测试依据、执行结果、缺陷修复与人工复测关联起来，保留结果来源和历史。
+- 将测试依据、当前测试状态、缺陷修复与人工复测关联起来。
 - 用工时、迭代快照、风险和周报支持过程管理，明确统计范围和时间口径。
 - 让 AI 提供分析与建议，由用户确认正式写入及交付结果，保留授权与审计边界。
 
@@ -110,7 +110,7 @@ flowchart TD
 
 ### 4.4 测试与缺陷闭环
 
-围绕需求及资料形成测试依据，维护或人工确认 AI 生成的用例建议，创建人工测试批次并记录观察。发现问题后登记关联缺陷，保存复现、环境、预期和实际结果。修复后进入待复测阶段，由网页人工复测关闭；失败时重开。
+围绕需求及资料形成测试依据，维护或人工确认 AI 生成的用例建议，逐条标记待执行、测试通过或测试失败。发现问题后登记关联缺陷，保存复现、环境、预期和实际结果。修复后进入待复测阶段，由网页人工复测关闭；失败时重开。
 
 ### 4.5 迭代复盘
 
@@ -182,12 +182,11 @@ PRD 支持 Markdown 阅读；HTML 交互稿通过独立来源隔离预览，不�
 
 ### 5.6 测试管理
 
-- 以需求、验收标准和资料为测试依据，保留依据快照、来源引用和用例审核关系。
-- 用例维护标题、前置条件、步骤/预期、优先级及执行方式，支持启用、停用、覆盖查看和澄清。
-- AI 可生成用例与覆盖建议，人工审阅后决定新增、更新、复用或停用正式用例。
-- 人工批次绑定依据及用例版本，逐项记录通过、失败、阻塞、跳过等结果和观察证据。
-- 来源或用例发生变化时区分当前、过期与未知结果；历史通过不能直接代表最新需求已验证。
-- 人工与历史 AI 客户端自报结果分开显示。当前 SpecFlow 没有 AI 测试执行/批次回写入口，旧 MCP 入口固定停用；保留历史展示和内部兼容代码不代表该能力对用户开放。
+- 以需求、验收标准和 PRD 为测试依据，支持 AI 用例增量建议、人工确认和用例维护。
+- 单条用例直接保存当前测试状态：待执行、测试通过、测试失败；有效/停用作为独立生命周期。只保存当前结果，不提供批次、执行历史或人工/AI 双结果。
+- 实质修改步骤、预期或采用的依据后恢复待执行；修改名称、优先级保留结果。
+- 标记失败后自动打开新建缺陷弹窗，取消仍保持失败；详情也提供新建缺陷。一条用例可关联多个 Bug，默认未分配，不自动关闭。问题说明通过缺陷 Markdown 展示。
+- 用例详情采用半屏右侧抽屉，桌面宽度限制 600～1000px，小屏铺满；支持名称、属性、正文与步骤的快捷编辑。
 
 ### 5.7 缺陷管理
 
@@ -332,18 +331,18 @@ sequenceDiagram
 
 ### 6.1 核心对象关系
 
-| 对象                       | 关系与责任                                                 |
-| -------------------------- | ---------------------------------------------------------- |
-| 账号、组织成员、项目成员   | 全局身份与组织/项目授权分别维护                            |
-| 项目                       | 承载需求、任务、迭代、测试、缺陷、报告和工时               |
-| 需求                       | 聚合业务描述、验收标准、资料和任务；维护自身状态与迭代归属 |
-| 任务                       | 可关联需求和迭代，支持一层子任务、工时及独立技术方案       |
-| 迭代                       | 管理计划与执行范围，保留范围事件及每次关闭快照             |
-| 测试依据、用例、批次、澄清 | 关联来源版本、审核关系、执行观察及结果有效性               |
-| 缺陷                       | 关联需求/迭代/任务/测试来源，独立记录修复与复测历史        |
-| 工时                       | 绑定成员、日期和项目，可关联任务；独立于任务当前负责人     |
-| 资料、附件                 | 资料树引用私有附件，内容版本与访问权限持续校验             |
-| AI 会话、请求、草稿        | 区分个人讨论、临时结果和经确认落地的正式业务数据           |
+| 对象                     | 关系与责任                                                 |
+| ------------------------ | ---------------------------------------------------------- |
+| 账号、组织成员、项目成员 | 全局身份与组织/项目授权分别维护                            |
+| 项目                     | 承载需求、任务、迭代、测试、缺陷、报告和工时               |
+| 需求                     | 聚合业务描述、验收标准、资料和任务；维护自身状态与迭代归属 |
+| 任务                     | 可关联需求和迭代，支持一层子任务、工时及独立技术方案       |
+| 迭代                     | 管理计划与执行范围，保留范围事件及每次关闭快照             |
+| 测试依据、用例与缺陷     | 关联来源版本、当前测试状态及多个缺陷                       |
+| 缺陷                     | 关联需求/迭代/任务/测试来源，独立记录修复与复测历史        |
+| 工时                     | 绑定成员、日期和项目，可关联任务；独立于任务当前负责人     |
+| 资料、附件               | 资料树引用私有附件，内容版本与访问权限持续校验             |
+| AI 会话、请求、草稿      | 区分个人讨论、临时结果和经确认落地的正式业务数据           |
 
 ### 6.2 生命周期
 
@@ -353,7 +352,7 @@ sequenceDiagram
 | 需求 | 草案 `draft`、已确认 `confirmed`、进行中 `in_progress`、已完成 `done`、已取消 `cancelled`                                                | 未终态间显式调整；进入进行中需归属未关闭迭代；终态使用重开动作 |
 | 任务 | 待办 `todo`、进行中 `in_progress`、阻塞 `blocked`、已完成 `done`、已取消 `cancelled`                                                     | 执行态可显式推进或取消；阻塞必须有原因；终态重开回待办         |
 | 迭代 | 计划中 `planned`、进行中 `active`、已完成 `completed`                                                                                    | 启动、关闭、重开；同项目最多一个进行中；关闭保留快照           |
-| 用例 | 启用 `active`、停用 `retired`                                                                                                            | 保留历史；进入批次时校验当前测试依据与审核关系                 |
+| 用例 | 启用 `active`、停用 `retired`                                                                                                            | 只保存当前测试状态；依据变化后恢复待执行                       |
 | 缺陷 | 待处理 `reported`、处理中 `in_progress`、待设计 `waiting_design`、已修复/待复测 `ready_for_retest`、已关闭 `closed`、重新打开 `reopened` | 按明确允许路径流转，状态与结论分别校验，修复后由人工复测关闭   |
 
 补充边界：
@@ -416,7 +415,7 @@ sequenceDiagram
 | 需求/任务状态  | [工作项状态](../server/src/modules/work-items/work-item-status.ts)、[状态命令](../server/src/modules/work-items/work-item-commands.service.ts)、[看板策略](../web/src/features/tasks/board-policy.ts)                                                                                                                                                                      |
 | 资料与 AI 会话 | [资料契约](../server/src/modules/requirements/dto/requirement-resources.dto.ts)、[前端会话与资源定义](../web/src/features/requirements/resource-schemas.ts)                                                                                                                                                                                                                |
 | 迭代           | [执行与快照](../server/src/modules/iterations/iteration-execution.service.ts)、[统计定义](../web/src/features/iterations/schemas.ts)                                                                                                                                                                                                                                       |
-| 测试与缺陷     | [测试批次](../server/src/modules/testing/testing-runs.service.ts)、[测试界面](../web/src/features/testing/test-cases-page.tsx)、[缺陷服务](../server/src/modules/defects/defects.service.ts)                                                                                                                                                                               |
+| 测试与缺陷     | [测试用例](../server/src/modules/testing/testing-cases.service.ts)、[测试界面](../web/src/features/testing/test-cases-page.tsx)、[缺陷服务](../server/src/modules/defects/defects.service.ts)                                                                                                                                                                              |
 | 工时与风险     | [工时服务](../server/src/modules/timesheets/timesheets.service.ts)、[工时契约](../server/src/modules/timesheets/dto/timesheets.dto.ts)、[风险页面](../web/src/features/risks/risk-list-page.tsx)                                                                                                                                                                           |
 | AI 与 SpecFlow | [AI 能力定义](../web/src/features/ai/schemas.ts)、[接入说明](../web/docs/developer-access.md)                                                                                                                                                                                                                                                                              |
 | Skill 交互协议 | [分发 Skill](../web/public/skills/specflow/SKILL.md)、[通用协议](../web/public/skills/specflow/references/protocol.md)、[开发者 REST](../server/src/modules/developer-access/developer-rest.controller.ts)、[令牌会话](../server/src/modules/developer-access/developer-session.service.ts)、[任务回写](../server/src/modules/developer-access/developer-tasks.service.ts) |

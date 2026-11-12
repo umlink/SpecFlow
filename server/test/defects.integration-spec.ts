@@ -73,43 +73,7 @@ async function failedTestItem() {
       updatedBy: f.member.userId,
     },
   });
-  const runId = newId();
-  await f.db.testRuns.create({
-    data: {
-      id: runId,
-      tenantId: f.tenantId,
-      projectId: f.projectId,
-      requirementId,
-      basisId,
-      channel: 'human',
-      origin: 'web',
-      ownerId: f.member.userId,
-      contextJson: { environmentId: 'staging' },
-      contextHash: 'b'.repeat(64),
-      status: 'finished',
-      version: 1,
-      createdBy: f.member.userId,
-    },
-  });
-  const itemId = newId();
-  await f.db.testRunItems.create({
-    data: {
-      id: itemId,
-      tenantId: f.tenantId,
-      projectId: f.projectId,
-      runId,
-      caseId,
-      caseVersion: 0,
-      clarityRevision: 0,
-      caseSnapshotJson: { code: 'FIXTURE-C-9001', title: '失败用例', steps: [] },
-      status: 'failed',
-      version: 1,
-      observedMd: '点击后无响应',
-      failedStepId: 's1',
-      evidenceJson: { refs: [], notesMd: '测试观察' },
-    },
-  });
-  return itemId;
+  return caseId;
 }
 
 describe('defects lifecycle', () => {
@@ -137,18 +101,18 @@ describe('defects lifecycle', () => {
     expect(selected.items.every((item) => item.assignee?.id === f.leader.userId)).toBe(true);
   });
 
-  it('creates from a failed test item and preserves its source snapshot', async () => {
+  it('creates directly from a test case and preserves its source snapshot', async () => {
     const itemId = await failedTestItem();
     const response = await f.request(f.member, 'POST', '/defects', {
       title: '测试发现的缺陷',
-      sourceTestRunItemId: itemId,
+      sourceTestCaseId: itemId,
     });
     expect(response.statusCode, response.body).toBe(200);
     const defect = dto.defectResponse.parse(response.json<unknown>());
     expect(defect.status).toBe('reported');
-    expect(defect.source?.testRunItemId).toBe(itemId);
+    expect(defect.source?.testCaseId).toBe(itemId);
     expect(defect.source?.caseCode).toContain('FIXTURE-C-');
-    expect(defect.actualMd).toBe('点击后无响应');
+    expect(defect.actualMd).toBeNull();
   });
 
   it('enforces fixed transitions, reasons, version and idempotent replay', async () => {

@@ -25,12 +25,6 @@ export const defectResolution = z.enum([
 export const defectSeverity = z.enum(['critical', 'high', 'medium', 'low']);
 export const defectPersonScope = z.enum(['assigned_to_me', 'reported_by_me', 'all', 'selected']);
 export const defectPersonField = z.enum(['assignee', 'reporter']);
-const sourceTestEvidence = z
-  .strictObject({
-    refs: z.array(z.string().max(500)).max(10).default([]),
-    notesMd: markdownSchema.nullish(),
-  })
-  .optional();
 const queryArray = <T extends z.ZodType>(item: T) =>
   z.preprocess(
     (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
@@ -40,6 +34,7 @@ const queryArray = <T extends z.ZodType>(item: T) =>
 export const defectQuery = z
   .strictObject({
     ...pageQuery,
+    sourceTestCaseId: z.uuid().optional(),
     personScope: defectPersonScope.default('assigned_to_me'),
     personField: defectPersonField.optional(),
     personIds: queryArray(z.uuid()),
@@ -89,7 +84,7 @@ export const defectCreate = z.strictObject({
   iterationId: z.uuid().nullable().optional(),
   assigneeId: z.uuid().nullable().optional(),
   relatedTaskId: z.uuid().nullable().optional(),
-  sourceTestRunItemId: z.uuid().nullable().optional(),
+  sourceTestCaseId: z.uuid().nullable().optional(),
 });
 
 export const defectPatch = z.strictObject({
@@ -169,12 +164,9 @@ export const defectSummary = z.strictObject({
     .nullable(),
   source: z
     .strictObject({
-      testRunId: z.uuid().nullable(),
-      testRunItemId: z.uuid().nullable(),
       testCaseId: z.uuid().nullable(),
       caseCode: z.string().nullable(),
       caseTitle: z.string().nullable(),
-      failedStepId: z.string().nullable(),
     })
     .nullable(),
   relatedTaskId: z.uuid().nullable(),
@@ -192,8 +184,6 @@ export const defectResponse = defectSummary.extend({
   reproStepsMd: z.string().nullable(),
   environmentMd: z.string().nullable(),
   resolutionReasonMd: z.string().nullable(),
-  sourceObservedMd: z.string().nullable(),
-  sourceEvidence: sourceTestEvidence.nullable(),
   latestFix: z
     .strictObject({
       commitSha: z.string().nullable(),
@@ -233,7 +223,7 @@ export const defectHistory = z.strictObject({
 });
 
 export const defectCreateFromTest = defectCreate.extend({
-  sourceTestRunItemId: z.uuid(),
+  sourceTestCaseId: z.uuid(),
 });
 
 export type DefectQuery = z.infer<typeof defectQuery>;

@@ -308,8 +308,8 @@ export function TestAnalysisPanel({
     }
   }
   return (
-    <div className="flex flex-col gap-4">
-      <Card variant="section">
+    <div className="flex shrink-0 flex-col gap-6">
+      <Card variant="section" className="border-b-0 py-0">
         <CardHeader>
           <CardTitle className="text-base">测试依据</CardTitle>
           <CardDescription>
@@ -424,7 +424,7 @@ export function TestAnalysisPanel({
           )}
         </CardContent>
       </Card>
-      <Card variant="section">
+      <Card variant="section" className="border-b-0 py-0">
         <CardHeader>
           <CardTitle className="flex items-center justify-between gap-3 text-base">
             <span>AI 增量分析</span>

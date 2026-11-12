@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useEffect, useRef } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -213,258 +214,264 @@ export function TestCaseEditorDialog({
           onOpenChange(next);
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
+        <DialogContent className="flex h-[85dvh] max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+          <DialogHeader className="shrink-0 border-b p-4 pr-14">
             <DialogTitle>{testCase ? '编辑测试用例' : '新建测试用例'}</DialogTitle>
             <DialogDescription>
               保存前请确保每一步都有可判定的预期结果。旧执行结果不会因编辑而复活。
             </DialogDescription>
           </DialogHeader>
           <form
-            className="flex flex-col gap-5"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
             onSubmit={(event) => {
               void form.handleSubmit(submit)(event);
             }}
             noValidate
           >
-            <FieldGroup>
-              {!testCase && (
-                <Field data-invalid={Boolean(form.formState.errors.requirementId)}>
-                  <FieldLabel>关联需求 / PRD</FieldLabel>
-                  <Select
-                    value={selectedRequirementId}
-                    onValueChange={(value) =>
-                      value && form.setValue('requirementId', value, { shouldValidate: true })
-                    }
-                    disabled={mutation.isPending || requirements.isPending}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="选择需求，使用该需求已确认的 PRD 依据" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(requirements.data?.items ?? [])
-                        .filter((item) => item.status !== 'cancelled')
-                        .map((item) => (
-                          <SelectItem key={item.id} value={item.id}>
-                            {item.code} · {item.title}
+            <ScrollArea
+              className="min-h-0 flex-1"
+              scrollbarVisibility="scroll"
+              contentClassName="p-4"
+            >
+              <FieldGroup>
+                {!testCase && (
+                  <Field data-invalid={Boolean(form.formState.errors.requirementId)}>
+                    <FieldLabel>关联需求 / PRD</FieldLabel>
+                    <Select
+                      value={selectedRequirementId}
+                      onValueChange={(value) =>
+                        value && form.setValue('requirementId', value, { shouldValidate: true })
+                      }
+                      disabled={mutation.isPending || requirements.isPending}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="选择需求，使用该需求已确认的 PRD 依据" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(requirements.data?.items ?? [])
+                          .filter((item) => item.status !== 'cancelled')
+                          .map((item) => (
+                            <SelectItem key={item.id} value={item.id}>
+                              {item.code} · {item.title}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <FieldError errors={[form.formState.errors.requirementId]} />
+                    {selectedRequirementId && !selectedBasisQuery.data?.id && (
+                      <p className="text-sm text-muted-foreground">
+                        该需求尚未确认测试依据，请先在需求测试页确认 PRD 依据。
+                      </p>
+                    )}
+                    {selectedBasisQuery.data?.id && (
+                      <p className="text-sm text-muted-foreground">
+                        已关联{' '}
+                        {
+                          selectedBasisQuery.data.sourceRevisions.sources.filter(
+                            (source) => source.kind === 'document',
+                          ).length
+                        }{' '}
+                        份 PRD 依据。
+                      </p>
+                    )}
+                  </Field>
+                )}
+                <Field data-invalid={Boolean(form.formState.errors.title)}>
+                  <FieldLabel htmlFor="test-case-title">标题</FieldLabel>
+                  <Input
+                    id="test-case-title"
+                    disabled={mutation.isPending}
+                    {...form.register('title')}
+                  />
+                  <FieldError errors={[form.formState.errors.title]} />
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel>优先级</FieldLabel>
+                    <Select
+                      value={priority}
+                      onValueChange={(value) => {
+                        if (value) form.setValue('priority', value);
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {['P0', 'P1', 'P2', 'P3'].map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {value}
                           </SelectItem>
                         ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldError errors={[form.formState.errors.requirementId]} />
-                  {selectedRequirementId && !selectedBasisQuery.data?.id && (
-                    <p className="text-sm text-muted-foreground">
-                      该需求尚未确认测试依据，请先在需求测试页确认 PRD 依据。
-                    </p>
-                  )}
-                  {selectedBasisQuery.data?.id && (
-                    <p className="text-sm text-muted-foreground">
-                      已关联{' '}
-                      {
-                        selectedBasisQuery.data.sourceRevisions.sources.filter(
-                          (source) => source.kind === 'document',
-                        ).length
-                      }{' '}
-                      份 PRD 依据。
-                    </p>
-                  )}
-                </Field>
-              )}
-              <Field data-invalid={Boolean(form.formState.errors.title)}>
-                <FieldLabel htmlFor="test-case-title">标题</FieldLabel>
-                <Input
-                  id="test-case-title"
-                  disabled={mutation.isPending}
-                  {...form.register('title')}
-                />
-                <FieldError errors={[form.formState.errors.title]} />
-              </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel>优先级</FieldLabel>
-                  <Select
-                    value={priority}
-                    onValueChange={(value) => {
-                      if (value) form.setValue('priority', value);
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {['P0', 'P1', 'P2', 'P3'].map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel>测试方式</FieldLabel>
-                  <Select
-                    value={method}
-                    onValueChange={(value) => {
-                      if (value) form.setValue('method', value);
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[
-                        ['manual', '人工'],
-                        ['api', '接口'],
-                        ['browser', '浏览器'],
-                        ['script', '脚本'],
-                      ].map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </div>
-              <Field>
-                <FieldLabel>测试目的</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="objectiveMd"
-                  render={({ field }) => (
-                    <MarkdownEditor
-                      value={field.value ?? ''}
-                      onChange={field.onChange}
-                      ariaLabel="测试目的"
-                      height={160}
-                      disabled={mutation.isPending}
-                    />
-                  )}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>前置条件</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="preconditionMd"
-                  render={({ field }) => (
-                    <MarkdownEditor
-                      value={field.value ?? ''}
-                      onChange={field.onChange}
-                      ariaLabel="前置条件"
-                      height={160}
-                      disabled={mutation.isPending}
-                    />
-                  )}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>测试数据</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="testDataMd"
-                  render={({ field }) => (
-                    <MarkdownEditor
-                      value={field.value ?? ''}
-                      onChange={field.onChange}
-                      ariaLabel="测试数据"
-                      height={160}
-                      disabled={mutation.isPending}
-                    />
-                  )}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>操作步骤与预期</FieldLabel>
-                <div className="flex flex-col gap-3">
-                  {steps.fields.map((field, index) => (
-                    <div className="grid gap-2 rounded-lg border p-3 " key={field.id}>
-                      <Controller
-                        control={form.control}
-                        name={`steps.${index}.action`}
-                        render={({ field }) => (
-                          <MarkdownEditor
-                            value={field.value ?? ''}
-                            onChange={field.onChange}
-                            ariaLabel={`步骤 ${index + 1} 操作`}
-                            height={160}
-                            disabled={mutation.isPending}
-                          />
-                        )}
-                      />
-                      <Controller
-                        control={form.control}
-                        name={`steps.${index}.expected`}
-                        render={({ field }) => (
-                          <MarkdownEditor
-                            value={field.value ?? ''}
-                            onChange={field.onChange}
-                            ariaLabel={`步骤 ${index + 1} 预期`}
-                            height={160}
-                            disabled={mutation.isPending}
-                          />
-                        )}
-                      />
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`删除步骤 ${index + 1}`}
-                        disabled={steps.fields.length <= 1}
-                        onClick={() => steps.remove(index)}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </div>
-                  ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field>
+                    <FieldLabel>测试方式</FieldLabel>
+                    <Select
+                      value={method}
+                      onValueChange={(value) => {
+                        if (value) form.setValue('method', value);
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[
+                          ['manual', '人工'],
+                          ['api', '接口'],
+                          ['browser', '浏览器'],
+                          ['script', '脚本'],
+                        ].map(([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
                 </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="w-fit"
-                  onClick={() => steps.append({ action: '', expected: '' })}
-                >
-                  <Plus data-icon="inline-start" />
-                  添加步骤
-                </Button>
-                <FieldError
-                  errors={steps.fields
-                    .map((_, index) => form.formState.errors.steps?.[index]?.expected)
-                    .filter(Boolean)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="test-case-sources">依据点 ID（逗号分隔，可选）</FieldLabel>
-                <Input
-                  id="test-case-sources"
-                  placeholder="例如 P-001, P-002"
-                  {...form.register('sourceRefs')}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>适用说明</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="applicabilityMd"
-                  render={({ field }) => (
-                    <MarkdownEditor
-                      value={field.value ?? ''}
-                      onChange={field.onChange}
-                      ariaLabel="适用说明"
-                      height={160}
-                      disabled={mutation.isPending}
-                    />
-                  )}
-                />
-              </Field>
-              {form.formState.errors.root?.message && (
-                <p role="alert" className="text-sm text-destructive">
-                  {form.formState.errors.root.message}
-                </p>
-              )}
-            </FieldGroup>
-            <DialogFooter>
+                <Field>
+                  <FieldLabel>测试目的</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="objectiveMd"
+                    render={({ field }) => (
+                      <MarkdownEditor
+                        value={field.value ?? ''}
+                        onChange={field.onChange}
+                        ariaLabel="测试目的"
+                        height={160}
+                        disabled={mutation.isPending}
+                      />
+                    )}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>前置条件</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="preconditionMd"
+                    render={({ field }) => (
+                      <MarkdownEditor
+                        value={field.value ?? ''}
+                        onChange={field.onChange}
+                        ariaLabel="前置条件"
+                        height={160}
+                        disabled={mutation.isPending}
+                      />
+                    )}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>测试数据</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="testDataMd"
+                    render={({ field }) => (
+                      <MarkdownEditor
+                        value={field.value ?? ''}
+                        onChange={field.onChange}
+                        ariaLabel="测试数据"
+                        height={160}
+                        disabled={mutation.isPending}
+                      />
+                    )}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>操作步骤与预期</FieldLabel>
+                  <div className="flex flex-col gap-3">
+                    {steps.fields.map((field, index) => (
+                      <div className="grid gap-2 border-b py-3 last:border-b-0" key={field.id}>
+                        <Controller
+                          control={form.control}
+                          name={`steps.${index}.action`}
+                          render={({ field }) => (
+                            <MarkdownEditor
+                              value={field.value ?? ''}
+                              onChange={field.onChange}
+                              ariaLabel={`步骤 ${index + 1} 操作`}
+                              height={160}
+                              disabled={mutation.isPending}
+                            />
+                          )}
+                        />
+                        <Controller
+                          control={form.control}
+                          name={`steps.${index}.expected`}
+                          render={({ field }) => (
+                            <MarkdownEditor
+                              value={field.value ?? ''}
+                              onChange={field.onChange}
+                              ariaLabel={`步骤 ${index + 1} 预期`}
+                              height={160}
+                              disabled={mutation.isPending}
+                            />
+                          )}
+                        />
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`删除步骤 ${index + 1}`}
+                          disabled={steps.fields.length <= 1}
+                          onClick={() => steps.remove(index)}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="w-fit"
+                    onClick={() => steps.append({ action: '', expected: '' })}
+                  >
+                    <Plus data-icon="inline-start" />
+                    添加步骤
+                  </Button>
+                  <FieldError
+                    errors={steps.fields
+                      .map((_, index) => form.formState.errors.steps?.[index]?.expected)
+                      .filter(Boolean)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="test-case-sources">依据点 ID（逗号分隔，可选）</FieldLabel>
+                  <Input
+                    id="test-case-sources"
+                    placeholder="例如 P-001, P-002"
+                    {...form.register('sourceRefs')}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>适用说明</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="applicabilityMd"
+                    render={({ field }) => (
+                      <MarkdownEditor
+                        value={field.value ?? ''}
+                        onChange={field.onChange}
+                        ariaLabel="适用说明"
+                        height={160}
+                        disabled={mutation.isPending}
+                      />
+                    )}
+                  />
+                </Field>
+                {form.formState.errors.root?.message && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {form.formState.errors.root.message}
+                  </p>
+                )}
+              </FieldGroup>
+            </ScrollArea>
+            <DialogFooter className="mx-0 mb-0 shrink-0 border-t p-4">
               <Button
                 type="button"
                 variant="secondary"

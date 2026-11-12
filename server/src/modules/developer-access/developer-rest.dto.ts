@@ -22,7 +22,6 @@ export const tenantContextResponse = z.strictObject({
     .strictObject({
       name: z.string(),
       expiresAt: z.iso.datetime(),
-      allowTestExecution: z.boolean(),
     })
     .nullable(),
   readableProjectCount: z.number().int().nonnegative(),

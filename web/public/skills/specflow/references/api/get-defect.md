@@ -60,7 +60,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `iteration`           | object / null；字段：id, code, name                                                                 |
 | `requirementSnapshot` | object / null；字段：code, title                                                                    |
 | `iterationSnapshot`   | object / null；字段：code, name                                                                     |
-| `source`              | object / null；字段：testRunId, testRunItemId, testCaseId, caseCode, caseTitle, failedStepId        |
+| `source`              | object / null；字段：testCaseId, caseCode, caseTitle                                                |
 | `relatedTaskId`       | string / null (uuid)                                                                                |
 | `version`             | integer                                                                                             |
 | `createdBy`           | object；字段：id, displayName                                                                       |
@@ -73,8 +73,6 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `reproStepsMd`        | string / null                                                                                       |
 | `environmentMd`       | string / null                                                                                       |
 | `resolutionReasonMd`  | string / null                                                                                       |
-| `sourceObservedMd`    | string / null                                                                                       |
-| `sourceEvidence`      | object / null；字段：refs, notesMd                                                                  |
 | `latestFix`           | object / null；字段：commitSha, branch, pullRequestUrl, ciRunUrl, summaryMd, clientName, reportedAt |
 | `startedAt`           | string / null (date-time)                                                                           |
 | `fixedAt`             | string / null (date-time)                                                                           |
@@ -86,4 +84,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerDefectContext; sha256: 23aba63a4d7dac844f71f6ac0e87d031d6b06f76714d567426bd9989b5c911e7; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerDefectContext; sha256: beb20f49cbb2a8596df1f0f4eccfbdd7e33bc2f5ab656b10ec554199eaa0511b; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->

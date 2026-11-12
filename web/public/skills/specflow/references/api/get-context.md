@@ -38,18 +38,18 @@ JSON body 为 `{}`，不添加组织或其他参数。
 
 HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
 
-| data 字段              | 结构                                                     |
-| ---------------------- | -------------------------------------------------------- |
-| `tenant`               | object；字段：id, name, status                           |
-| `userId`               | string (uuid)                                            |
-| `userDisplayName`      | string / null                                            |
-| `token`                | object / null；字段：name, expiresAt, allowTestExecution |
-| `readableProjectCount` | integer                                                  |
+| data 字段              | 结构                                 |
+| ---------------------- | ------------------------------------ |
+| `tenant`               | object；字段：id, name, status       |
+| `userId`               | string (uuid)                        |
+| `userDisplayName`      | string / null                        |
+| `token`                | object / null；字段：name, expiresAt |
+| `readableProjectCount` | integer                              |
 
-读取 userId、tenant.id、token.expiresAt、readableProjectCount；核对平台、组织和本人。token.allowTestExecution 的历史字段不表示当前开放 AI 测试接口。
+读取 userId、tenant.id、token.expiresAt、readableProjectCount；核对平台、组织和本人。当前不提供 AI 测试执行接口。
 
 ## 失败与恢复
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerContext; sha256: 3d56534e907027b97dcca34800883b0b2d380b81231d678b2bb12395d587c0c7; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerContext; sha256: 2f69b3e9a795d2db60e8dc41e41a4a826cfffba64732f65e0947a912ede70609; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->

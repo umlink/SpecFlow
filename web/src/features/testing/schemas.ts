@@ -5,12 +5,7 @@ const instant = z.iso.datetime({ offset: true });
 const count = z.number().int().nonnegative();
 const priority = z.enum(['P0', 'P1', 'P2', 'P3']);
 const user = z.object({ id: z.uuid(), displayName: z.string() });
-export const executionResultSchema = z.object({
-  runId: z.uuid(),
-  status: z.enum(['not_run', 'running', 'passed', 'failed', 'blocked', 'skipped', 'interrupted']),
-  contextHash: z.string(),
-  current: z.boolean(),
-});
+export const testCaseExecutionStatusSchema = z.enum(['pending', 'passed', 'failed']);
 
 export const testCaseSummarySchema = z.object({
   id: z.uuid(),
@@ -21,14 +16,10 @@ export const testCaseSummarySchema = z.object({
   priority,
   method: z.enum(['api', 'browser', 'script', 'manual']),
   state: z.enum(['active', 'retired']),
+  executionStatus: testCaseExecutionStatusSchema,
   reviewedBasisId: z.uuid().nullable(),
   version: count,
-  clarityRevision: count,
   testingRevision: count,
-  humanResult: executionResultSchema.nullable().default(null),
-  aiResult: executionResultSchema.nullable().default(null),
-  openClarifications: count.default(0),
-  resultDisagreement: z.boolean().default(false),
   createdBy: user,
   createdAt: instant,
   updatedAt: instant,
@@ -89,89 +80,6 @@ export const basisSchema = z.object({
       pointId: z.string().nullable(),
       kind: z.enum(['unmapped_point', 'uncovered_point', 'unconfirmed_point', 'unassessed_source']),
       reason: z.string(),
-    }),
-  ),
-});
-export const mapSchema = z.object({
-  requirementId: z.uuid(),
-  basisId: z.uuid().nullable(),
-  testingRevision: count,
-  basisPoints: count,
-  nodes: z.array(
-    z.object({
-      caseId: z.uuid(),
-      title: z.string(),
-      pointId: z.string().nullable(),
-      humanStatus: z.string().nullable(),
-      aiStatus: z.string().nullable(),
-      openClarifications: count,
-      unmapped: z.boolean(),
-    }),
-  ),
-  unmappedCount: count,
-  coverageGaps: z.array(z.object({ pointId: z.string(), quote: z.string() })),
-  truncated: z.boolean(),
-});
-const runStatus = z.enum([
-  'pending',
-  'running',
-  'finished',
-  'cancelled',
-  'interrupted',
-  'invalidated',
-]);
-const runContext = z.object({
-  environmentId: z.string(),
-  environmentVersion: z.string().nullable().optional(),
-  repoRef: z.string().nullable().optional(),
-  commit: z.string().nullable().optional(),
-  artifactHash: z.string().nullable().optional(),
-  workspaceSummaryMd: z.string().nullable().optional(),
-  notesMd: z.string().nullable().optional(),
-});
-export const runSummarySchema = z.object({
-  id: z.uuid(),
-  projectId: z.uuid(),
-  requirementId: z.uuid(),
-  basisId: z.uuid().nullable(),
-  channel: z.enum(['human', 'ai']),
-  origin: z.string(),
-  ownerId: z.uuid(),
-  status: runStatus,
-  version: z.number().int().nonnegative(),
-  context: runContext,
-  itemCount: count,
-  iterationId: z.uuid().nullable(),
-  iterationName: z.string().nullable(),
-  createdAt: instant,
-  startedAt: instant.nullable(),
-  finishedAt: instant.nullable(),
-});
-export const runListSchema = z.object({
-  items: z.array(runSummarySchema),
-  total: count.nullable(),
-  pageInfo: z.object({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
-});
-export const runDetailSchema = runSummarySchema.extend({
-  validity: z.enum(['current', 'outdated', 'unknown']),
-  resultCounts: z.record(z.string(), count),
-  items: z.array(
-    z.object({
-      id: z.uuid(),
-      caseId: z.uuid(),
-      caseCode: z.string().nullable().optional(),
-      caseTitle: z.string().nullable().optional(),
-      steps: testCaseSchema.shape.steps,
-      caseVersion: count,
-      clarityRevision: count,
-      status: z.string(),
-      version: count,
-      observedMd: z.string().nullable(),
-      failedStepId: z.string().nullable(),
-      evidence: z.object({ refs: z.array(z.string()), notesMd: z.string().nullish() }).nullish(),
-      startedAt: instant.nullable(),
-      finishedAt: instant.nullable(),
-      outdated: z.boolean(),
     }),
   ),
 });
@@ -269,42 +177,9 @@ export const generationRequestSchema = z.object({
   confirmedAt: instant.nullable(),
   output: generationOutputSchema.nullable().optional(),
 });
-export const clarificationSchema = z.object({
-  id: z.uuid(),
-  caseId: z.uuid(),
-  caseVersion: count,
-  stepId: z.string().nullable(),
-  issueType: z.enum([
-    'ambiguous_step',
-    'missing_precondition',
-    'unclear_expectation',
-    'environment_unclear',
-    'other',
-  ]),
-  questionMd: z.string(),
-  observationMd: z.string().nullable(),
-  expectedMd: z.string().nullable(),
-  sourceChannel: z.enum(['human', 'ai']),
-  actorId: z.uuid(),
-  state: z.enum(['open', 'resolved']),
-  version: count,
-  resolution: z.string().nullable(),
-  resolutionReasonMd: z.string().nullable(),
-  resolvedBy: z.uuid().nullable(),
-  resolvedAt: instant.nullable(),
-  createdAt: instant,
-  updatedAt: instant,
-});
-export const clarificationListSchema = z.object({
-  items: z.array(clarificationSchema),
-  total: count,
-});
 export type TestCaseSummary = z.infer<typeof testCaseSummarySchema>;
 export type TestCase = z.infer<typeof testCaseSchema>;
 export type TestCaseList = z.infer<typeof testCaseListSchema>;
-export type TestCaseMap = z.infer<typeof mapSchema>;
-export type RunSummary = z.infer<typeof runSummarySchema>;
-export type RunDetail = z.infer<typeof runDetailSchema>;
 export type BasisPoint = {
   pointId: string;
   kind: 'acceptance' | 'scenario' | 'constraint';
@@ -320,7 +195,6 @@ export type CoverageIssue = {
 };
 export type Generation = z.infer<typeof generationSchema>;
 export type GenerationProposal = z.infer<typeof generationProposalSchema>;
-export type Clarification = z.infer<typeof clarificationSchema>;
 export type TestCaseListQuery = NonNullable<
   NonNullable<operations['listTestCases']['parameters']>['query']
 >;

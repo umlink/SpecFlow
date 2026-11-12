@@ -85,7 +85,6 @@ const created: Awaited<ReturnType<typeof createDefect>> = {
   reproStepsMd: null,
   environmentMd: null,
   resolutionReasonMd: null,
-  sourceObservedMd: null,
   latestFix: null,
   startedAt: null,
   fixedAt: null,

@@ -184,6 +184,28 @@ export class RequirementResourcesService {
         ...(contentChanged && node.category === 'prd' ? { prdVersion: { increment: 1 } } : {}),
       },
     });
+    if (contentChanged && node.category === 'prd' && parent.currentTestBasisId) {
+      const basis = await tx.testBasisSnapshots.findFirst({
+        where: { ...scope, id: parent.currentTestBasisId },
+        select: { snapshotJson: true },
+      });
+      const sources = z
+        .object({
+          sources: z.array(z.object({ kind: z.string(), documentId: z.string().nullish() })),
+        })
+        .safeParse(basis?.snapshotJson);
+      if (
+        sources.success &&
+        sources.data.sources.some(
+          (source) => source.kind === 'document' && source.documentId === node.id,
+        )
+      ) {
+        await tx.testCases.updateMany({
+          where: scope,
+          data: { executionStatus: 'pending', version: { increment: 1 } },
+        });
+      }
+    }
     await tx.requirementPreviewTickets.deleteMany({ where: { ...scope, resourceId: node.id } });
     await writeAudit(tx, {
       tenantId: scope.tenantId,

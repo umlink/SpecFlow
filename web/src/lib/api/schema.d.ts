@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 88dfb3258a43ed78c22e647a58bb0b301e3bdc9212689a193895f0fd4f9cf339
+// Generated from web/openapi.json; SHA-256: 4a2a6cc77e4b5bc11502ae9cd41933e45d1a93f9a86b4e8368a98d03e9bfd9bc
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -2954,22 +2954,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-map": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getTestCaseMap"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/tenants/{tenantId}/projects/{projectId}/test-cases": {
         parameters: {
             query?: never;
@@ -3002,6 +2986,22 @@ export interface paths {
         patch: operations["updateTestCase"];
         trace?: never;
     };
+    "/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/execution-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setTestCaseExecutionStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/retire": {
         parameters: {
             query?: never;
@@ -3028,150 +3028,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["restoreTestCase"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createTestRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/test-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listTestRuns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/test-runs/{runId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getTestRun"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/test-runs/{runId}/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["startTestRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/test-runs/{runId}/finish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["finishTestRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/test-runs/{runId}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancelTestRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/test-runs/{runId}/items/{itemId}/human-result": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["submitHumanTestResult"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/clarifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listTestCaseClarifications"];
-        put?: never;
-        post: operations["createTestCaseClarification"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/clarifications/{issueId}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["resolveTestCaseClarification"];
         delete?: never;
         options?: never;
         head?: never;
@@ -31469,6 +31325,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                sourceTestCaseId?: string;
                 personScope?: "assigned_to_me" | "reported_by_me" | "all" | "selected";
                 personField?: "assignee" | "reporter";
                 personIds?: string[];
@@ -34167,7 +34024,6 @@ export interface operations {
                                 name: string;
                                 /** Format: date-time */
                                 expiresAt: string;
-                                allowTestExecution: boolean;
                             } | null;
                             readableProjectCount: number;
                         };
@@ -36877,14 +36733,9 @@ export interface operations {
                             } | null;
                             source: {
                                 /** Format: uuid */
-                                testRunId: string | null;
-                                /** Format: uuid */
-                                testRunItemId: string | null;
-                                /** Format: uuid */
                                 testCaseId: string | null;
                                 caseCode: string | null;
                                 caseTitle: string | null;
-                                failedStepId: string | null;
                             } | null;
                             /** Format: uuid */
                             relatedTaskId: string | null;
@@ -36914,12 +36765,6 @@ export interface operations {
                             reproStepsMd: string | null;
                             environmentMd: string | null;
                             resolutionReasonMd: string | null;
-                            sourceObservedMd: string | null;
-                            sourceEvidence?: {
-                                /** @default [] */
-                                refs: string[];
-                                notesMd?: string | null;
-                            } | null;
                             latestFix: {
                                 commitSha: string | null;
                                 branch: string | null;
@@ -37136,14 +36981,9 @@ export interface operations {
                             } | null;
                             source: {
                                 /** Format: uuid */
-                                testRunId: string | null;
-                                /** Format: uuid */
-                                testRunItemId: string | null;
-                                /** Format: uuid */
                                 testCaseId: string | null;
                                 caseCode: string | null;
                                 caseTitle: string | null;
-                                failedStepId: string | null;
                             } | null;
                             /** Format: uuid */
                             relatedTaskId: string | null;
@@ -37173,12 +37013,6 @@ export interface operations {
                             reproStepsMd: string | null;
                             environmentMd: string | null;
                             resolutionReasonMd: string | null;
-                            sourceObservedMd: string | null;
-                            sourceEvidence?: {
-                                /** @default [] */
-                                refs: string[];
-                                notesMd?: string | null;
-                            } | null;
                             latestFix: {
                                 commitSha: string | null;
                                 branch: string | null;
@@ -37407,14 +37241,9 @@ export interface operations {
                             } | null;
                             source: {
                                 /** Format: uuid */
-                                testRunId: string | null;
-                                /** Format: uuid */
-                                testRunItemId: string | null;
-                                /** Format: uuid */
                                 testCaseId: string | null;
                                 caseCode: string | null;
                                 caseTitle: string | null;
-                                failedStepId: string | null;
                             } | null;
                             /** Format: uuid */
                             relatedTaskId: string | null;
@@ -37444,12 +37273,6 @@ export interface operations {
                             reproStepsMd: string | null;
                             environmentMd: string | null;
                             resolutionReasonMd: string | null;
-                            sourceObservedMd: string | null;
-                            sourceEvidence?: {
-                                /** @default [] */
-                                refs: string[];
-                                notesMd?: string | null;
-                            } | null;
                             latestFix: {
                                 commitSha: string | null;
                                 branch: string | null;
@@ -38625,7 +38448,6 @@ export interface operations {
                                 revokedAt: string | null;
                                 /** Format: date-time */
                                 lastUsedAt: string | null;
-                                allowTestExecution: boolean;
                             }[];
                             total: number;
                             offset: number;
@@ -38763,7 +38585,6 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    allowTestExecution?: boolean;
                 };
             };
         };
@@ -38794,7 +38615,6 @@ export interface operations {
                                 revokedAt: string | null;
                                 /** Format: date-time */
                                 lastUsedAt: string | null;
-                                allowTestExecution: boolean;
                             };
                         };
                         message: string;
@@ -40041,10 +39861,7 @@ export interface operations {
                 method?: "api" | "browser" | "script" | "manual";
                 priority?: "P0" | "P1" | "P2" | "P3";
                 code?: string;
-                humanStatus?: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                aiStatus?: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                resultDisagreement?: "true" | "false";
-                hasOpenClarification?: "true" | "false";
+                executionStatus?: "pending" | "passed" | "failed";
             };
             header?: never;
             path: {
@@ -40080,33 +39897,12 @@ export interface operations {
                                 method: "api" | "browser" | "script" | "manual";
                                 /** @enum {string} */
                                 state: "active" | "retired";
+                                /** @enum {string} */
+                                executionStatus: "pending" | "passed" | "failed";
                                 /** Format: uuid */
                                 reviewedBasisId: string | null;
                                 version: number;
-                                clarityRevision: number;
                                 testingRevision: number;
-                                /** @default null */
-                                humanResult: {
-                                    /** Format: uuid */
-                                    runId: string;
-                                    /** @enum {string} */
-                                    status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                    contextHash: string;
-                                    current: boolean;
-                                } | null;
-                                /** @default null */
-                                aiResult: {
-                                    /** Format: uuid */
-                                    runId: string;
-                                    /** @enum {string} */
-                                    status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                    contextHash: string;
-                                    current: boolean;
-                                } | null;
-                                /** @default 0 */
-                                openClarifications: number;
-                                /** @default false */
-                                resultDisagreement: boolean;
                                 createdBy: {
                                     /** Format: uuid */
                                     id: string;
@@ -40314,33 +40110,12 @@ export interface operations {
                             method: "api" | "browser" | "script" | "manual";
                             /** @enum {string} */
                             state: "active" | "retired";
+                            /** @enum {string} */
+                            executionStatus: "pending" | "passed" | "failed";
                             /** Format: uuid */
                             reviewedBasisId: string | null;
                             version: number;
-                            clarityRevision: number;
                             testingRevision: number;
-                            /** @default null */
-                            humanResult: {
-                                /** Format: uuid */
-                                runId: string;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default null */
-                            aiResult: {
-                                /** Format: uuid */
-                                runId: string;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default 0 */
-                            openClarifications: number;
-                            /** @default false */
-                            resultDisagreement: boolean;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -41668,173 +41443,6 @@ export interface operations {
             };
         };
     };
-    getTestCaseMap: {
-        parameters: {
-            query: {
-                requirementId: string;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                tenantId: string;
-                projectId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** Format: uuid */
-                            requirementId: string;
-                            /** Format: uuid */
-                            basisId: string | null;
-                            testingRevision: number;
-                            basisPoints: number;
-                            nodes: {
-                                /** Format: uuid */
-                                caseId: string;
-                                title: string;
-                                pointId: string | null;
-                                humanStatus: string | null;
-                                aiStatus: string | null;
-                                openClarifications: number;
-                                unmapped: boolean;
-                            }[];
-                            unmappedCount: number;
-                            coverageGaps: {
-                                pointId: string;
-                                quote: string;
-                            }[];
-                            truncated: boolean;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     listTestCases: {
         parameters: {
             query?: {
@@ -41845,10 +41453,7 @@ export interface operations {
                 method?: "api" | "browser" | "script" | "manual";
                 priority?: "P0" | "P1" | "P2" | "P3";
                 code?: string;
-                humanStatus?: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                aiStatus?: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                resultDisagreement?: "true" | "false";
-                hasOpenClarification?: "true" | "false";
+                executionStatus?: "pending" | "passed" | "failed";
             };
             header?: never;
             path: {
@@ -41883,33 +41488,12 @@ export interface operations {
                                 method: "api" | "browser" | "script" | "manual";
                                 /** @enum {string} */
                                 state: "active" | "retired";
+                                /** @enum {string} */
+                                executionStatus: "pending" | "passed" | "failed";
                                 /** Format: uuid */
                                 reviewedBasisId: string | null;
                                 version: number;
-                                clarityRevision: number;
                                 testingRevision: number;
-                                /** @default null */
-                                humanResult: {
-                                    /** Format: uuid */
-                                    runId: string;
-                                    /** @enum {string} */
-                                    status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                    contextHash: string;
-                                    current: boolean;
-                                } | null;
-                                /** @default null */
-                                aiResult: {
-                                    /** Format: uuid */
-                                    runId: string;
-                                    /** @enum {string} */
-                                    status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                    contextHash: string;
-                                    current: boolean;
-                                } | null;
-                                /** @default 0 */
-                                openClarifications: number;
-                                /** @default false */
-                                resultDisagreement: boolean;
                                 createdBy: {
                                     /** Format: uuid */
                                     id: string;
@@ -42081,33 +41665,12 @@ export interface operations {
                             method: "api" | "browser" | "script" | "manual";
                             /** @enum {string} */
                             state: "active" | "retired";
+                            /** @enum {string} */
+                            executionStatus: "pending" | "passed" | "failed";
                             /** Format: uuid */
                             reviewedBasisId: string | null;
                             version: number;
-                            clarityRevision: number;
                             testingRevision: number;
-                            /** @default null */
-                            humanResult: {
-                                /** Format: uuid */
-                                runId: string;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default null */
-                            aiResult: {
-                                /** Format: uuid */
-                                runId: string;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default 0 */
-                            openClarifications: number;
-                            /** @default false */
-                            resultDisagreement: boolean;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -42322,33 +41885,213 @@ export interface operations {
                             method: "api" | "browser" | "script" | "manual";
                             /** @enum {string} */
                             state: "active" | "retired";
+                            /** @enum {string} */
+                            executionStatus: "pending" | "passed" | "failed";
                             /** Format: uuid */
                             reviewedBasisId: string | null;
                             version: number;
-                            clarityRevision: number;
                             testingRevision: number;
-                            /** @default null */
-                            humanResult: {
+                            createdBy: {
                                 /** Format: uuid */
-                                runId: string;
+                                id: string;
+                                displayName: string;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            objectiveMd: string | null;
+                            preconditionMd: string | null;
+                            testDataMd: string | null;
+                            steps: {
+                                stepId: string;
+                                action: string;
+                                expected: string;
+                            }[];
+                            sourceRefs: {
                                 /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default null */
-                            aiResult: {
+                                kind: "basis_point" | "document";
+                                id: string;
+                                ref?: string;
+                            }[];
+                            applicabilityMd: string | null;
+                            updatedBy: {
                                 /** Format: uuid */
-                                runId: string;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default 0 */
-                            openClarifications: number;
-                            /** @default false */
-                            resultDisagreement: boolean;
+                                id: string;
+                                displayName: string;
+                            };
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setTestCaseExecutionStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                tenantId: string;
+                projectId: string;
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** @enum {string} */
+                    status: "pending" | "passed" | "failed";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            /** Format: uuid */
+                            projectId: string;
+                            /** Format: uuid */
+                            requirementId: string;
+                            title: string;
+                            /** @enum {string} */
+                            priority: "P0" | "P1" | "P2" | "P3";
+                            /** @enum {string} */
+                            method: "api" | "browser" | "script" | "manual";
+                            /** @enum {string} */
+                            state: "active" | "retired";
+                            /** @enum {string} */
+                            executionStatus: "pending" | "passed" | "failed";
+                            /** Format: uuid */
+                            reviewedBasisId: string | null;
+                            version: number;
+                            testingRevision: number;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -42543,33 +42286,12 @@ export interface operations {
                             method: "api" | "browser" | "script" | "manual";
                             /** @enum {string} */
                             state: "active" | "retired";
+                            /** @enum {string} */
+                            executionStatus: "pending" | "passed" | "failed";
                             /** Format: uuid */
                             reviewedBasisId: string | null;
                             version: number;
-                            clarityRevision: number;
                             testingRevision: number;
-                            /** @default null */
-                            humanResult: {
-                                /** Format: uuid */
-                                runId: string;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default null */
-                            aiResult: {
-                                /** Format: uuid */
-                                runId: string;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default 0 */
-                            openClarifications: number;
-                            /** @default false */
-                            resultDisagreement: boolean;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -42764,33 +42486,12 @@ export interface operations {
                             method: "api" | "browser" | "script" | "manual";
                             /** @enum {string} */
                             state: "active" | "retired";
+                            /** @enum {string} */
+                            executionStatus: "pending" | "passed" | "failed";
                             /** Format: uuid */
                             reviewedBasisId: string | null;
                             version: number;
-                            clarityRevision: number;
                             testingRevision: number;
-                            /** @default null */
-                            humanResult: {
-                                /** Format: uuid */
-                                runId: string;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default null */
-                            aiResult: {
-                                /** Format: uuid */
-                                runId: string;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                contextHash: string;
-                                current: boolean;
-                            } | null;
-                            /** @default 0 */
-                            openClarifications: number;
-                            /** @default false */
-                            resultDisagreement: boolean;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -42940,1781 +42641,12 @@ export interface operations {
             };
         };
     };
-    createTestRun: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    requirementId: string;
-                    /** Format: uuid */
-                    basisId: string;
-                    /** @enum {string} */
-                    channel: "human" | "ai";
-                    caseIds: string[];
-                    caseVersions: {
-                        [key: string]: number;
-                    };
-                    context: {
-                        environmentId: string;
-                        environmentVersion?: string | null;
-                        repoRef?: string | null;
-                        commit?: string | null;
-                        artifactHash?: string | null;
-                        workspaceSummaryMd?: string | null;
-                        notesMd?: string | null;
-                    };
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** Format: uuid */
-                            runId: string;
-                            /** @enum {string} */
-                            status: "pending" | "running" | "finished" | "cancelled" | "interrupted" | "invalidated";
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    listTestRuns: {
-        parameters: {
-            query?: {
-                limit?: number;
-                cursor?: string;
-                requirementId?: string;
-                channel?: "human" | "ai";
-                status?: "pending" | "running" | "finished" | "cancelled" | "interrupted" | "invalidated";
-                ownerId?: string;
-                iterationId?: string;
-                contextHash?: string;
-                validity?: "current" | "outdated" | "unknown";
-            };
-            header?: never;
-            path: {
-                tenantId: string;
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            items: {
-                                /** Format: uuid */
-                                id: string;
-                                /** Format: uuid */
-                                projectId: string;
-                                /** Format: uuid */
-                                requirementId: string;
-                                /** Format: uuid */
-                                basisId: string | null;
-                                /** @enum {string} */
-                                channel: "human" | "ai";
-                                origin: string;
-                                /** Format: uuid */
-                                ownerId: string;
-                                /** @enum {string} */
-                                status: "pending" | "running" | "finished" | "cancelled" | "interrupted" | "invalidated";
-                                version: number;
-                                context: {
-                                    environmentId: string;
-                                    environmentVersion?: string | null;
-                                    repoRef?: string | null;
-                                    commit?: string | null;
-                                    artifactHash?: string | null;
-                                    workspaceSummaryMd?: string | null;
-                                    notesMd?: string | null;
-                                };
-                                itemCount: number;
-                                /** Format: uuid */
-                                iterationId: string | null;
-                                iterationName: string | null;
-                                /** Format: date-time */
-                                createdAt: string;
-                                /** Format: date-time */
-                                startedAt: string | null;
-                                /** Format: date-time */
-                                finishedAt: string | null;
-                            }[];
-                            total: number | null;
-                            pageInfo: {
-                                nextCursor: string | null;
-                                hasMore: boolean;
-                            };
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getTestRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantId: string;
-                projectId: string;
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** Format: uuid */
-                            id: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            /** Format: uuid */
-                            requirementId: string;
-                            /** Format: uuid */
-                            basisId: string | null;
-                            /** @enum {string} */
-                            channel: "human" | "ai";
-                            origin: string;
-                            /** Format: uuid */
-                            ownerId: string;
-                            /** @enum {string} */
-                            status: "pending" | "running" | "finished" | "cancelled" | "interrupted" | "invalidated";
-                            version: number;
-                            context: {
-                                environmentId: string;
-                                environmentVersion?: string | null;
-                                repoRef?: string | null;
-                                commit?: string | null;
-                                artifactHash?: string | null;
-                                workspaceSummaryMd?: string | null;
-                                notesMd?: string | null;
-                            };
-                            itemCount: number;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            iterationName: string | null;
-                            /** Format: date-time */
-                            createdAt: string;
-                            /** Format: date-time */
-                            startedAt: string | null;
-                            /** Format: date-time */
-                            finishedAt: string | null;
-                            items: {
-                                /** Format: uuid */
-                                id: string;
-                                /** Format: uuid */
-                                caseId: string;
-                                caseCode?: string | null;
-                                caseTitle?: string | null;
-                                steps: {
-                                    stepId: string;
-                                    action: string;
-                                    expected: string;
-                                }[];
-                                caseVersion: number;
-                                clarityRevision: number;
-                                /** @enum {string} */
-                                status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                                version: number;
-                                observedMd: string | null;
-                                failedStepId: string | null;
-                                evidence?: {
-                                    refs: string[];
-                                    notesMd?: string | null;
-                                } | null;
-                                /** Format: date-time */
-                                startedAt: string | null;
-                                /** Format: date-time */
-                                finishedAt: string | null;
-                                outdated: boolean;
-                            }[];
-                            /** @enum {string} */
-                            validity: "current" | "outdated" | "unknown";
-                            resultCounts: {
-                                [key: string]: number;
-                            };
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    startTestRun: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    version: number;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** @enum {string} */
-                            status: "pending" | "running" | "finished" | "cancelled" | "interrupted" | "invalidated";
-                            version: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    finishTestRun: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    version: number;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** @enum {string} */
-                            status: "pending" | "running" | "finished" | "cancelled" | "interrupted" | "invalidated";
-                            version: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    cancelTestRun: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    version: number;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** @enum {string} */
-                            status: "pending" | "running" | "finished" | "cancelled" | "interrupted" | "invalidated";
-                            version: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    submitHumanTestResult: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-                runId: string;
-                itemId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    status: "passed";
-                    version: number;
-                    observedMd: string;
-                    evidence?: {
-                        /** @default [] */
-                        refs?: string[];
-                        notesMd?: string | null;
-                    };
-                } | {
-                    /** @enum {string} */
-                    status: "failed";
-                    version: number;
-                    observedMd: string;
-                    failedStepId: string;
-                    evidence?: {
-                        /** @default [] */
-                        refs?: string[];
-                        notesMd?: string | null;
-                    };
-                } | {
-                    /** @enum {string} */
-                    status: "blocked" | "skipped";
-                    version: number;
-                    observedMd: string;
-                    evidence?: {
-                        /** @default [] */
-                        refs?: string[];
-                        notesMd?: string | null;
-                    };
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** @enum {string} */
-                            status: "not_run" | "running" | "passed" | "failed" | "blocked" | "skipped" | "interrupted";
-                            version: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    listTestCaseClarifications: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantId: string;
-                projectId: string;
-                caseId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            items: {
-                                /** Format: uuid */
-                                id: string;
-                                /** Format: uuid */
-                                caseId: string;
-                                caseVersion: number;
-                                stepId: string | null;
-                                /** @enum {string} */
-                                issueType: "ambiguous_step" | "missing_precondition" | "unclear_expectation" | "environment_unclear" | "other";
-                                questionMd: string;
-                                observationMd: string | null;
-                                expectedMd: string | null;
-                                /** @enum {string} */
-                                sourceChannel: "human" | "ai";
-                                /** Format: uuid */
-                                actorId: string;
-                                /** @enum {string} */
-                                state: "open" | "resolved";
-                                version: number;
-                                resolution: string | null;
-                                resolutionReasonMd: string | null;
-                                /** Format: uuid */
-                                resolvedBy: string | null;
-                                /** Format: date-time */
-                                resolvedAt: string | null;
-                                /** Format: date-time */
-                                createdAt: string;
-                                /** Format: date-time */
-                                updatedAt: string;
-                            }[];
-                            total: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    createTestCaseClarification: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-                caseId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    caseVersion: number;
-                    stepId?: string | null;
-                    /** @enum {string} */
-                    issueType: "ambiguous_step" | "missing_precondition" | "unclear_expectation" | "environment_unclear" | "other";
-                    questionMd: string;
-                    observationMd?: string | null;
-                    expectedMd?: string | null;
-                    /** Format: uuid */
-                    runId?: string | null;
-                    /** Format: uuid */
-                    runItemId?: string | null;
-                    /** Format: uuid */
-                    claimId?: string | null;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** Format: uuid */
-                            id: string;
-                            /** Format: uuid */
-                            caseId: string;
-                            caseVersion: number;
-                            stepId: string | null;
-                            /** @enum {string} */
-                            issueType: "ambiguous_step" | "missing_precondition" | "unclear_expectation" | "environment_unclear" | "other";
-                            questionMd: string;
-                            observationMd: string | null;
-                            expectedMd: string | null;
-                            /** @enum {string} */
-                            sourceChannel: "human" | "ai";
-                            /** Format: uuid */
-                            actorId: string;
-                            /** @enum {string} */
-                            state: "open" | "resolved";
-                            version: number;
-                            resolution: string | null;
-                            resolutionReasonMd: string | null;
-                            /** Format: uuid */
-                            resolvedBy: string | null;
-                            /** Format: date-time */
-                            resolvedAt: string | null;
-                            /** Format: date-time */
-                            createdAt: string;
-                            /** Format: date-time */
-                            updatedAt: string;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    resolveTestCaseClarification: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-                caseId: string;
-                issueId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    caseVersion: number;
-                    issueVersion: number;
-                    clarityRevision: number;
-                    /** @enum {string} */
-                    resolution: "case_updated" | "no_change_needed" | "not_a_defect" | "duplicate" | "wont_fix";
-                    resolutionReasonMd: string;
-                    /** @default true */
-                    requireRetest?: boolean;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            clarification: {
-                                /** Format: uuid */
-                                id: string;
-                                /** Format: uuid */
-                                caseId: string;
-                                caseVersion: number;
-                                stepId: string | null;
-                                /** @enum {string} */
-                                issueType: "ambiguous_step" | "missing_precondition" | "unclear_expectation" | "environment_unclear" | "other";
-                                questionMd: string;
-                                observationMd: string | null;
-                                expectedMd: string | null;
-                                /** @enum {string} */
-                                sourceChannel: "human" | "ai";
-                                /** Format: uuid */
-                                actorId: string;
-                                /** @enum {string} */
-                                state: "open" | "resolved";
-                                version: number;
-                                resolution: string | null;
-                                resolutionReasonMd: string | null;
-                                /** Format: uuid */
-                                resolvedBy: string | null;
-                                /** Format: date-time */
-                                resolvedAt: string | null;
-                                /** Format: date-time */
-                                createdAt: string;
-                                /** Format: date-time */
-                                updatedAt: string;
-                            };
-                            caseClarityRevision: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     listDefects: {
         parameters: {
             query?: {
                 limit?: number;
                 cursor?: string;
+                sourceTestCaseId?: string;
                 personScope?: "assigned_to_me" | "reported_by_me" | "all" | "selected";
                 personField?: "assignee" | "reporter";
                 personIds?: string[];
@@ -44791,14 +42723,9 @@ export interface operations {
                                 } | null;
                                 source: {
                                     /** Format: uuid */
-                                    testRunId: string | null;
-                                    /** Format: uuid */
-                                    testRunItemId: string | null;
-                                    /** Format: uuid */
                                     testCaseId: string | null;
                                     caseCode: string | null;
                                     caseTitle: string | null;
-                                    failedStepId: string | null;
                                 } | null;
                                 /** Format: uuid */
                                 relatedTaskId: string | null;
@@ -44996,7 +42923,7 @@ export interface operations {
                     /** Format: uuid */
                     relatedTaskId?: string | null;
                     /** Format: uuid */
-                    sourceTestRunItemId?: string | null;
+                    sourceTestCaseId?: string | null;
                 };
             };
         };
@@ -45056,14 +42983,9 @@ export interface operations {
                             } | null;
                             source: {
                                 /** Format: uuid */
-                                testRunId: string | null;
-                                /** Format: uuid */
-                                testRunItemId: string | null;
-                                /** Format: uuid */
                                 testCaseId: string | null;
                                 caseCode: string | null;
                                 caseTitle: string | null;
-                                failedStepId: string | null;
                             } | null;
                             /** Format: uuid */
                             relatedTaskId: string | null;
@@ -45093,12 +43015,6 @@ export interface operations {
                             reproStepsMd: string | null;
                             environmentMd: string | null;
                             resolutionReasonMd: string | null;
-                            sourceObservedMd: string | null;
-                            sourceEvidence?: {
-                                /** @default [] */
-                                refs: string[];
-                                notesMd?: string | null;
-                            } | null;
                             latestFix: {
                                 commitSha: string | null;
                                 branch: string | null;
@@ -45303,14 +43219,9 @@ export interface operations {
                             } | null;
                             source: {
                                 /** Format: uuid */
-                                testRunId: string | null;
-                                /** Format: uuid */
-                                testRunItemId: string | null;
-                                /** Format: uuid */
                                 testCaseId: string | null;
                                 caseCode: string | null;
                                 caseTitle: string | null;
-                                failedStepId: string | null;
                             } | null;
                             /** Format: uuid */
                             relatedTaskId: string | null;
@@ -45340,12 +43251,6 @@ export interface operations {
                             reproStepsMd: string | null;
                             environmentMd: string | null;
                             resolutionReasonMd: string | null;
-                            sourceObservedMd: string | null;
-                            sourceEvidence?: {
-                                /** @default [] */
-                                refs: string[];
-                                notesMd?: string | null;
-                            } | null;
                             latestFix: {
                                 commitSha: string | null;
                                 branch: string | null;
@@ -45587,14 +43492,9 @@ export interface operations {
                             } | null;
                             source: {
                                 /** Format: uuid */
-                                testRunId: string | null;
-                                /** Format: uuid */
-                                testRunItemId: string | null;
-                                /** Format: uuid */
                                 testCaseId: string | null;
                                 caseCode: string | null;
                                 caseTitle: string | null;
-                                failedStepId: string | null;
                             } | null;
                             /** Format: uuid */
                             relatedTaskId: string | null;
@@ -45624,12 +43524,6 @@ export interface operations {
                             reproStepsMd: string | null;
                             environmentMd: string | null;
                             resolutionReasonMd: string | null;
-                            sourceObservedMd: string | null;
-                            sourceEvidence?: {
-                                /** @default [] */
-                                refs: string[];
-                                notesMd?: string | null;
-                            } | null;
                             latestFix: {
                                 commitSha: string | null;
                                 branch: string | null;
@@ -45847,14 +43741,9 @@ export interface operations {
                             } | null;
                             source: {
                                 /** Format: uuid */
-                                testRunId: string | null;
-                                /** Format: uuid */
-                                testRunItemId: string | null;
-                                /** Format: uuid */
                                 testCaseId: string | null;
                                 caseCode: string | null;
                                 caseTitle: string | null;
-                                failedStepId: string | null;
                             } | null;
                             /** Format: uuid */
                             relatedTaskId: string | null;
@@ -45884,12 +43773,6 @@ export interface operations {
                             reproStepsMd: string | null;
                             environmentMd: string | null;
                             resolutionReasonMd: string | null;
-                            sourceObservedMd: string | null;
-                            sourceEvidence?: {
-                                /** @default [] */
-                                refs: string[];
-                                notesMd?: string | null;
-                            } | null;
                             latestFix: {
                                 commitSha: string | null;
                                 branch: string | null;
@@ -46118,14 +44001,9 @@ export interface operations {
                             } | null;
                             source: {
                                 /** Format: uuid */
-                                testRunId: string | null;
-                                /** Format: uuid */
-                                testRunItemId: string | null;
-                                /** Format: uuid */
                                 testCaseId: string | null;
                                 caseCode: string | null;
                                 caseTitle: string | null;
-                                failedStepId: string | null;
                             } | null;
                             /** Format: uuid */
                             relatedTaskId: string | null;
@@ -46155,12 +44033,6 @@ export interface operations {
                             reproStepsMd: string | null;
                             environmentMd: string | null;
                             resolutionReasonMd: string | null;
-                            sourceObservedMd: string | null;
-                            sourceEvidence?: {
-                                /** @default [] */
-                                refs: string[];
-                                notesMd?: string | null;
-                            } | null;
                             latestFix: {
                                 commitSha: string | null;
                                 branch: string | null;

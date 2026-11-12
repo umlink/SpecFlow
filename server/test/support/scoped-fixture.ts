@@ -161,9 +161,6 @@ export async function scopedFixture(
         await tx.tasks.deleteMany({ where: { ...where, parentTaskId: { not: null } } });
         await tx.tasks.deleteMany({ where });
         await tx.requirementStatusHistory.deleteMany({ where });
-        await tx.testCaseClarifications.deleteMany({ where });
-        await tx.testRunItems.deleteMany({ where });
-        await tx.testRuns.deleteMany({ where });
         await tx.testCases.deleteMany({ where });
         await tx.testBasisSnapshots.updateMany({ where, data: { parentBasisId: null } });
         await tx.testBasisSnapshots.deleteMany({ where });

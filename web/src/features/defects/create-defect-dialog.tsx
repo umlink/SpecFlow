@@ -56,19 +56,34 @@ type FormValues = z.infer<typeof formSchema>;
 export function CreateDefectDialog({
   tenantId,
   projectId,
-  sourceTestRunItemId,
+  sourceTestCaseId,
   initialTitle = '',
+  initialRequirementId = '',
+  initialReproStepsMd = '',
+  initialExpectedMd = '',
+  open: controlledOpen,
+  onOpenChange,
   trigger,
   onCreated,
 }: {
   tenantId: string;
   projectId: string;
-  sourceTestRunItemId?: string;
+  sourceTestCaseId?: string;
   initialTitle?: string;
+  initialRequirementId?: string;
+  initialReproStepsMd?: string;
+  initialExpectedMd?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   trigger?: ReactElement;
   onCreated?: (defect: Awaited<ReturnType<typeof createDefect>>) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  const setOpen = (next: boolean) => {
+    setLocalOpen(next);
+    onOpenChange?.(next);
+  };
   const queryClient = useQueryClient();
   const request = useRef<{ key: string; body: Parameters<typeof createDefect>[2] } | null>(null);
   const [resultUnknown, setResultUnknown] = useState(false);
@@ -77,13 +92,13 @@ export function CreateDefectDialog({
     defaultValues: {
       title: initialTitle,
       descriptionMd: '',
-      expectedMd: '',
+      expectedMd: initialExpectedMd,
       actualMd: '',
-      reproStepsMd: '',
+      reproStepsMd: initialReproStepsMd,
       environmentMd: '',
       severity: 'medium',
       priority: 'P2',
-      requirementId: '',
+      requirementId: initialRequirementId,
       iterationId: '',
       assigneeId: '',
     },
@@ -111,7 +126,7 @@ export function CreateDefectDialog({
           requirementId: values.requirementId || null,
           iterationId: values.iterationId || null,
           assigneeId: values.assigneeId || null,
-          ...(sourceTestRunItemId ? { sourceTestRunItemId } : {}),
+          ...(sourceTestCaseId ? { sourceTestCaseId } : {}),
         },
       };
       return createDefect(tenantId, projectId, request.current.body, request.current.key);
@@ -135,7 +150,20 @@ export function CreateDefectDialog({
       request.current = null;
       setResultUnknown(false);
       setOpen(false);
-      form.reset({ ...values, title: '' });
+      form.reset({
+        title: initialTitle,
+        descriptionMd: '',
+        actualMd: '',
+        expectedMd: initialExpectedMd,
+        reproStepsMd: initialReproStepsMd,
+        environmentMd: '',
+        requirementId: initialRequirementId,
+        iterationId: '',
+        assigneeId: '',
+        severity: 'medium',
+        priority: 'P2',
+        documents: undefined,
+      });
       await invalidateDefectScope(queryClient, tenantId, projectId, defect.id);
       onCreated?.(defect);
     } catch (cause) {
@@ -171,7 +199,7 @@ export function CreateDefectDialog({
         />
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{sourceTestRunItemId ? '从测试失败创建缺陷' : '新建缺陷'}</DialogTitle>
+            <DialogTitle>新建缺陷</DialogTitle>
             <DialogDescription>
               缺陷提交后直接进入待处理；后续由处理人选择修复、非问题或需求设计调整等结论。
             </DialogDescription>

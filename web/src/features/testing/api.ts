@@ -3,12 +3,8 @@ import type { operations } from '@/lib/api/schema';
 import { z } from 'zod';
 import {
   basisSchema,
-  clarificationListSchema,
   generationRequestSchema,
   generationSchema,
-  mapSchema,
-  runDetailSchema,
-  runListSchema,
   testCaseListSchema,
   testCaseSchema,
 } from './schemas';
@@ -62,122 +58,6 @@ export function getTestBasis(
     basisSchema,
   );
 }
-export function getTestCaseMap(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  signal: AbortSignal,
-) {
-  return readApi(
-    () =>
-      apiClient.GET(
-        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-map',
-        {
-          params: {
-            path: { tenantId, projectId, id: requirementId },
-            query: { requirementId, limit: 300 },
-          },
-          signal,
-        },
-      ),
-    mapSchema,
-  );
-}
-export type RunQuery = NonNullable<NonNullable<operations['listTestRuns']['parameters']>['query']>;
-export function listRuns(
-  tenantId: string,
-  projectId: string,
-  query: RunQuery,
-  signal: AbortSignal,
-) {
-  return readApi(
-    () =>
-      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/test-runs', {
-        params: { path: { tenantId, projectId }, query },
-        signal,
-      }),
-    runListSchema,
-  );
-}
-export function getRun(tenantId: string, projectId: string, runId: string, signal: AbortSignal) {
-  return readApi(
-    () =>
-      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/test-runs/{runId}', {
-        params: { path: { tenantId, projectId, runId } },
-        signal,
-      }),
-    runDetailSchema,
-  );
-}
-export type CreateRunBody =
-  operations['createTestRun']['requestBody']['content']['application/json'];
-export async function createRun(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  body: CreateRunBody,
-  key: string,
-) {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-runs', {
-        params: { path: { tenantId, projectId, id: requirementId }, header: headers(key) },
-        body,
-      }),
-    z.object({ runId: z.uuid(), status: z.string() }),
-  );
-}
-export async function startRun(
-  tenantId: string,
-  projectId: string,
-  runId: string,
-  version: number,
-  key: string,
-) {
-  const result = await idempotentWriteApi(
-    () =>
-      apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/test-runs/{runId}/start', {
-        params: { path: { tenantId, projectId, runId }, header: headers(key) },
-        body: { version },
-      }),
-    z.object({ version: z.number().int(), status: z.string() }),
-  );
-  return result;
-}
-export async function finishRun(
-  tenantId: string,
-  projectId: string,
-  runId: string,
-  version: number,
-  key: string,
-) {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/test-runs/{runId}/finish', {
-        params: { path: { tenantId, projectId, runId }, header: headers(key) },
-        body: { version },
-      }),
-    z.object({ version: z.number().int(), status: z.string() }),
-  );
-}
-export async function submitHumanResult(
-  tenantId: string,
-  projectId: string,
-  runId: string,
-  itemId: string,
-  body: operations['submitHumanTestResult']['requestBody']['content']['application/json'],
-  key: string,
-) {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST(
-        '/api/tenants/{tenantId}/projects/{projectId}/test-runs/{runId}/items/{itemId}/human-result',
-        { params: { path: { tenantId, projectId, runId, itemId }, header: headers(key) }, body },
-      ),
-    z.object({ status: z.string(), version: z.number().int() }),
-  );
-}
-
 export type TestCaseCreateBody =
   operations['createTestCase']['requestBody']['content']['application/json'];
 export type TestCasePatchBody =
@@ -339,64 +219,19 @@ export async function confirmGeneration(
   );
 }
 
-export async function listClarifications(
+export function setTestCaseExecutionStatus(
   tenantId: string,
   projectId: string,
   caseId: string,
-  signal: AbortSignal,
-) {
-  return readApi(
-    () =>
-      apiClient.GET(
-        '/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/clarifications',
-        {
-          params: { path: { tenantId, projectId, caseId } },
-          signal,
-        },
-      ),
-    clarificationListSchema,
-  );
-}
-export type ClarificationCreateBody =
-  operations['createTestCaseClarification']['requestBody']['content']['application/json'];
-export async function createClarification(
-  tenantId: string,
-  projectId: string,
-  caseId: string,
-  body: ClarificationCreateBody,
+  body: { version: number; status: 'pending' | 'passed' | 'failed' },
   key: string,
 ) {
   return idempotentWriteApi(
     () =>
       apiClient.POST(
-        '/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/clarifications',
-        {
-          params: { path: { tenantId, projectId, caseId }, header: headers(key) },
-          body,
-        },
+        '/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/execution-status',
+        { params: { path: { tenantId, projectId, caseId }, header: headers(key) }, body },
       ),
-    z.object({ id: z.uuid(), caseId: z.uuid(), state: z.string() }),
-  );
-}
-export type ClarificationResolveBody =
-  operations['resolveTestCaseClarification']['requestBody']['content']['application/json'];
-export async function resolveClarification(
-  tenantId: string,
-  projectId: string,
-  caseId: string,
-  issueId: string,
-  body: ClarificationResolveBody,
-  key: string,
-) {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST(
-        '/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/clarifications/{issueId}/resolve',
-        {
-          params: { path: { tenantId, projectId, caseId, issueId }, header: headers(key) },
-          body,
-        },
-      ),
-    z.object({ caseClarityRevision: z.number().int(), clarification: z.unknown() }),
+    testCaseSchema,
   );
 }

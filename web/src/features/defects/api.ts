@@ -8,6 +8,7 @@ const idempotencyHeaders = (key: string) => ({
   'idempotency-key': key,
 });
 export type DefectFilters = {
+  sourceTestCaseId?: string;
   personScope: 'assigned_to_me' | 'reported_by_me' | 'all' | 'selected';
   personField?: 'assignee' | 'reporter';
   personIds?: string[];
@@ -23,6 +24,7 @@ type ListQuery = NonNullable<operations['listDefects']['parameters']['query']>;
 export function defectFilterQuery(filters: DefectFilters): Omit<ListQuery, 'cursor' | 'limit'> {
   return {
     personScope: filters.personScope,
+    ...(filters.sourceTestCaseId ? { sourceTestCaseId: filters.sourceTestCaseId } : {}),
     ...(filters.personField ? { personField: filters.personField } : {}),
     ...(filters.personIds?.length ? { personIds: filters.personIds } : {}),
     ...(filters.requirementIds?.length ? { requirementIds: filters.requirementIds } : {}),

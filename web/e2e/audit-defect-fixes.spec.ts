@@ -3,12 +3,7 @@ import { z } from 'zod';
 import { mockApi, tenantA } from './support/api-fixture.js';
 
 const projectId = '00000000-0000-4000-8000-000000000010';
-const requirementId = '00000000-0000-4000-8000-000000000012';
-const runId = '00000000-0000-4000-8000-000000000082';
-const itemId = '00000000-0000-4000-8000-000000000083';
-const caseId = '00000000-0000-4000-8000-000000000084';
 const defectId = '00000000-0000-4000-8000-000000000085';
-const stepId = '00000000-0000-4000-8000-000000000086';
 const actor = { id: '00000000-0000-4000-8000-000000000003', displayName: '林沐' };
 const envelope = (data: unknown) => ({
   code: 0,
@@ -38,116 +33,6 @@ async function login(page: Page) {
 }
 
 for (const width of [1440, 1280, 1024]) {
-  test(`manual failed-step selection and retained history at ${width}px (Mock)`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await mockApi(page);
-    let reported = false,
-      finished = false;
-    let submitted: unknown;
-    const evidenceRef = 'https://example.test/logs/' + 'evidence-'.repeat(25);
-    const summary = () => ({
-      id: runId,
-      projectId,
-      requirementId,
-      basisId: null,
-      channel: 'human',
-      origin: 'web',
-      ownerId: actor.id,
-      status: finished ? 'finished' : 'running',
-      version: finished ? 2 : 1,
-      context: { environmentId: 'Chrome 预发布' },
-      itemCount: 1,
-      iterationId: null,
-      iterationName: null,
-      createdAt: '2026-11-03T00:00:00Z',
-      startedAt: '2026-11-03T00:00:00Z',
-      finishedAt: finished ? '2026-11-03T01:00:00Z' : null,
-    });
-    await page.route('**/api/**', async (route) => {
-      const path = new URL(route.request().url()).pathname;
-      const json = (data: unknown) => route.fulfill({ json: envelope(data) });
-      if (path.endsWith('/test-cases'))
-        return json({ items: [], total: 0, pageInfo: { hasMore: false, nextCursor: null } });
-      if (path.endsWith('/test-runs'))
-        return json({
-          items: [summary()],
-          total: 1,
-          pageInfo: { hasMore: false, nextCursor: null },
-        });
-      if (path.endsWith(`/test-runs/${runId}`))
-        return json({
-          ...summary(),
-          validity: 'current',
-          resultCounts: reported ? { failed: 1 } : { not_run: 1 },
-          items: [
-            {
-              id: itemId,
-              caseId,
-              caseCode: 'FLOW-C-1',
-              caseTitle: '保存场景',
-              caseVersion: 0,
-              clarityRevision: 0,
-              steps: [{ stepId, action: '提交保存表单', expected: '页面显示保存成功提示' }],
-              status: reported ? 'failed' : 'not_run',
-              version: reported ? 1 : 0,
-              observedMd: reported ? '**实际观察**：没有成功提示' : null,
-              failedStepId: reported ? stepId : null,
-              evidence: reported ? { refs: [evidenceRef], notesMd: '服务端保留的证据备注' } : null,
-              startedAt: null,
-              finishedAt: null,
-              outdated: false,
-            },
-          ],
-        });
-      if (path.endsWith(`/items/${itemId}/human-result`)) {
-        submitted = route.request().postDataJSON();
-        expect(submitted).toMatchObject({
-          status: 'failed',
-          failedStepId: stepId,
-          observedMd: '**实际观察**：没有成功提示',
-        });
-        reported = true;
-        return json({ status: 'failed', version: 1 });
-      }
-      if (path.endsWith(`/test-runs/${runId}/finish`)) {
-        finished = true;
-        return json({ status: 'finished', version: 2 });
-      }
-      return route.fallback();
-    });
-    await login(page);
-    const path = `/organizations/${tenantA}/projects/${projectId}/test-cases?tab=runs`;
-    await page.goto(path);
-    await page.getByRole('button', { name: /人工 · 1 条用例/ }).click();
-    const sheet = page.getByRole('dialog', { name: '人工测试批次' });
-    await expect(sheet.getByText('预期：页面显示保存成功提示')).toBeVisible();
-    await sheet.getByLabel('保存场景 实际观察').fill('**实际观察**：没有成功提示');
-    await sheet.getByLabel('证据引用', { exact: true }).fill(evidenceRef);
-    await sheet.getByRole('button', { name: '失败步骤（标记失败时必选）' }).click();
-    await page.getByRole('menuitemradio', { name: '步骤 1：提交保存表单' }).click();
-    await sheet.getByRole('button', { name: '失败', exact: true }).click();
-    await expect.poll(() => submitted).not.toBeUndefined();
-    await expect(sheet.getByText('失败步骤：步骤 1')).toBeVisible();
-    await expect(sheet.getByText('服务端保留的证据备注')).toBeVisible();
-    await sheet.getByRole('button', { name: '结束批次' }).click();
-    await expect(sheet.getByText('finished', { exact: true })).toBeVisible();
-    await page.reload();
-    await page.getByRole('button', { name: /人工 · 1 条用例/ }).click();
-    await expect(sheet.getByRole('region', { name: '已提交的实际观察' })).toContainText(
-      '没有成功提示',
-    );
-    await expect(sheet.getByRole('link', { name: evidenceRef })).toBeVisible();
-    await expect(sheet.getByRole('textbox')).toHaveCount(0);
-    expect(await sheet.evaluate(fitsWidth)).toBe(true);
-    await page.screenshot({
-      path: test.info().outputPath(`failed-history-${width}.png`),
-      fullPage: true,
-      animations: 'disabled',
-    });
-  });
-
   test(`lost defect-create response recovers a single object at ${width}px (Mock)`, async ({
     page,
   }) => {

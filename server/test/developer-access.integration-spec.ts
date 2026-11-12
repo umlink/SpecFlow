@@ -237,116 +237,8 @@ describe('organization personal tokens and MCP', () => {
         'complete_my_task',
         'update_my_defect_work',
         'report_my_defect_fix',
-        'list_test_cases',
-        'get_test_case',
-        'get_test_run',
-        'create_my_test_run',
-        'claim_my_test_run',
-        'heartbeat_my_test_run',
-        'report_my_test_result',
-        'finish_my_test_run',
-        'cancel_my_test_run',
-        'mark_my_test_case_unclear',
       ].sort(),
     );
-  });
-  it('advertises read tools accurately and marks lease renewal as a non-idempotent write', async () => {
-    const response = await rpc('tools/list');
-    const tools = z
-      .object({
-        result: z.object({
-          tools: z.array(
-            z.object({
-              name: z.string(),
-              annotations: z.object({ readOnlyHint: z.boolean(), idempotentHint: z.boolean() }),
-            }),
-          ),
-        }),
-      })
-      .parse(response.json<unknown>()).result.tools;
-    expect(tools).toHaveLength(27);
-    expect(tools.filter((tool) => tool.annotations.readOnlyHint)).toHaveLength(15);
-    expect(tools.find((tool) => tool.name === 'heartbeat_my_test_run')?.annotations).toMatchObject({
-      readOnlyHint: false,
-      idempotentHint: false,
-    });
-    for (const name of ['list_comments', 'list_status_history'])
-      expect(tools.find((tool) => tool.name === name)?.annotations.readOnlyHint).toBe(true);
-  });
-  it('renews a real claimed lease through MCP and refuses ungranted, wrong-claim and expired writes', async () => {
-    const requirementId = newId(),
-      basisId = newId(),
-      runId = newId(),
-      claimId = newId();
-    await f.db.requirements.create({
-      data: {
-        id: requirementId,
-        code: fixtureCode('R'),
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        title: 'Heartbeat context',
-        priority: 'P2',
-        createdBy: f.member.userId,
-      },
-    });
-    await f.db.testBasisSnapshots.create({
-      data: {
-        id: basisId,
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        requirementId,
-        seq: 1,
-        basisHash: 'a'.repeat(64),
-        snapshotJson: {},
-        coverageIssuesJson: [],
-        origin: 'manual',
-        actorId: f.member.userId,
-      },
-    });
-    const originalExpiry = new Date(Date.now() + 60_000);
-    await f.db.testRuns.create({
-      data: {
-        id: runId,
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        requirementId,
-        basisId,
-        channel: 'ai',
-        origin: 'mcp',
-        ownerId: f.member.userId,
-        tokenId,
-        createdBy: f.member.userId,
-        contextJson: {},
-        contextHash: 'a'.repeat(64),
-        status: 'running',
-        claimId,
-        leaseExpiresAt: originalExpiry,
-      },
-    });
-    const args = { projectId: f.projectId, runId, claimId };
-    expect((await call('heartbeat_my_test_run', args)).body).toContain('FORBIDDEN');
-    await f.db.personalAccessTokens.update({
-      where: { id: tokenId },
-      data: { allowTestExecution: true },
-    });
-    try {
-      expect((await call('heartbeat_my_test_run', { ...args, claimId: newId() })).body).toContain(
-        'LEASE_EXPIRED',
-      );
-      const renewed = await call('heartbeat_my_test_run', args);
-      expect(renewed.body).not.toContain('"isError":true');
-      expect(toolData(renewed)).toMatchObject({ leaseSeconds: 120, version: 0 });
-      const row = await f.db.testRuns.findUniqueOrThrow({ where: { id: runId } });
-      expect(row.leaseExpiresAt?.getTime()).toBeGreaterThan(originalExpiry.getTime());
-      expect(row.status).toBe('running');
-      await f.db.testRuns.update({ where: { id: runId }, data: { leaseExpiresAt: new Date(0) } });
-      expect((await call('heartbeat_my_test_run', args)).body).toContain('LEASE_EXPIRED');
-    } finally {
-      await f.db.personalAccessTokens.update({
-        where: { id: tokenId },
-        data: { allowTestExecution: false },
-      });
-    }
   });
   it.each(discussionTypes)(
     'reads %s discussion/history on demand with stable pages and no writes',
@@ -488,14 +380,14 @@ describe('organization personal tokens and MCP', () => {
       .object({
         tenant: z.object({ id: z.string() }),
         userId: z.string(),
-        token: z.object({ name: z.string(), allowTestExecution: z.boolean() }).nullable(),
+        token: z.object({ name: z.string() }).nullable(),
         readableProjectCount: z.number().int(),
       })
       .parse(toolData(await call('get_tenant_context', {})));
     expect(scope).toMatchObject({
       tenant: { id: f.tenantId },
       userId: f.member.userId,
-      token: { name: 'integration', allowTestExecution: false },
+      token: { name: 'integration' },
       readableProjectCount: 2,
     });
 

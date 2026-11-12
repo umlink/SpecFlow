@@ -4,39 +4,10 @@ import { mockApi, tenantA, fixtureTaskId } from './support/api-fixture.js';
 
 const projectId = '00000000-0000-4000-8000-000000000010';
 const requirementId = '00000000-0000-4000-8000-000000000012';
-const caseId = '00000000-0000-4000-8000-000000000090';
 const defectId = '00000000-0000-4000-8000-000000000091';
 const base = `/organizations/${tenantA}/projects/${projectId}`;
 const user = { id: '00000000-0000-4000-8000-000000000003', displayName: '林沐' };
 const now = '2026-11-02T00:00:00Z';
-const testCase = {
-  id: caseId,
-  code: 'FLOW-C-1',
-  title: '验证复制对象',
-  projectId,
-  requirementId,
-  priority: 'P1',
-  method: 'browser',
-  state: 'active',
-  reviewedBasisId: null,
-  version: 0,
-  clarityRevision: 0,
-  testingRevision: 0,
-  humanResult: null,
-  aiResult: null,
-  openClarifications: 0,
-  resultDisagreement: false,
-  createdBy: user,
-  updatedBy: user,
-  createdAt: now,
-  updatedAt: now,
-  objectiveMd: null,
-  preconditionMd: null,
-  testDataMd: null,
-  applicabilityMd: null,
-  sourceRefs: [],
-  steps: [{ stepId: 'one', action: '复制', expected: '得到稳定引用' }],
-};
 const defect = {
   id: defectId,
   code: 'FLOW-D-1',
@@ -80,7 +51,7 @@ const defect = {
 };
 
 for (const width of [1440, 1280, 1024]) {
-  test(`four structured object copy actions at ${width}px (Mock API)`, async ({ page }, info) => {
+  test(`three structured object copy actions at ${width}px (Mock API)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 1000 });
     await mockApi(page, { authenticated: true });
     await page.addInitScript(() => {
@@ -100,7 +71,7 @@ for (const width of [1440, 1280, 1024]) {
       const path = new URL(request.url()).pathname;
       if (
         request.method() !== 'GET' &&
-        /\/(requirements|tasks|defects|test-cases|test-runs)(\/|$)/.test(path)
+        /\/(requirements|tasks|defects|test-cases)(\/|$)/.test(path)
       )
         writes.push(path);
       const json = (data: unknown) =>
@@ -117,14 +88,6 @@ for (const width of [1440, 1280, 1024]) {
       if (path.endsWith(`/defects/${defectId}`)) return json(defect);
       if (path.endsWith(`/defects/${defectId}/history`))
         return json({ items: [], total: 0, pageInfo: { hasMore: false, nextCursor: null } });
-      if (path.endsWith(`/test-cases/${caseId}`)) return json(testCase);
-      if (path.endsWith('/test-cases'))
-        return json({
-          items: [testCase],
-          total: 1,
-          pageInfo: { hasMore: false, nextCursor: null },
-        });
-      if (path.endsWith('/clarifications')) return json({ items: [], total: 0 });
       return route.fallback();
     });
     const scenarios = [
@@ -149,13 +112,6 @@ for (const width of [1440, 1280, 1024]) {
         id: defectId,
         kind: 'defect',
       },
-      {
-        path: `${base}/test-cases?caseId=${caseId}`,
-        code: 'FLOW-C-1',
-        action: '执行此测试用例',
-        id: caseId,
-        kind: 'test_case',
-      },
     ];
     for (const scenario of scenarios) {
       await page.goto(scenario.path);
@@ -175,12 +131,6 @@ for (const width of [1440, 1280, 1024]) {
         expect(
           await page.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth'),
         ).toBe(true);
-      }
-      if (scenario.kind === 'test_case') {
-        await expect(copy).toBeDisabled();
-        await expect(copy).toHaveAttribute('title', /MCP 已禁用/);
-        expect(writes).toEqual([]);
-        continue;
       }
       await copy.click();
       if (scenario.kind === 'task' || scenario.kind === 'requirement') {

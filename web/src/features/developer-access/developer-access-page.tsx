@@ -59,7 +59,7 @@ function DeveloperAccessContent({
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const form = useForm<z.infer<typeof tokenNameSchema>>({
     resolver: zodResolver(tokenNameSchema),
-    defaultValues: { name: '', allowTestExecution: false },
+    defaultValues: { name: '' },
   });
   const query = useQuery({
     queryKey: [...developerTokensKey(tenantId), offset],
@@ -70,7 +70,7 @@ function DeveloperAccessContent({
     setMessage(error instanceof ApiError ? error.message : '操作未完成，请稍后重试。');
   const create = useMutation({
     mutationFn: (values: z.infer<typeof tokenNameSchema>) =>
-      createDeveloperToken(tenantId, values.name, false),
+      createDeveloperToken(tenantId, values.name),
     onSuccess: async () => {
       form.reset();
       setMessage(null);

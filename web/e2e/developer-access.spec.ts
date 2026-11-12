@@ -46,12 +46,10 @@ for (const width of [1440, 1280, 1024, 390]) {
         expiresAt: '2099-12-01T00:00:00Z',
         revokedAt: null,
         lastUsedAt: null,
-        allowTestExecution: false,
       };
       if (method === 'POST') {
         expect(route.request().postDataJSON()).toEqual({
           name: '开发电脑',
-          allowTestExecution: false,
         });
         expect(exists).toBe(false);
         exists = true;

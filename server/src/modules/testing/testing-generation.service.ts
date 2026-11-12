@@ -99,7 +99,7 @@ export class TestingGenerationService {
       select: requirementSelect,
     });
     if (!requirement) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    const [snapshot, cases, clarifications, resources] = await Promise.all([
+    const [snapshot, cases, resources] = await Promise.all([
       requirement.currentTestBasisId
         ? tx.testBasisSnapshots.findFirst({
             where: { tenantId, projectId, requirementId, id: requirement.currentTestBasisId },
@@ -119,22 +119,16 @@ export class TestingGenerationService {
           sourceRefsJson: true,
           reviewedBasisId: true,
           version: true,
-          clarityRevision: true,
           updatedAt: true,
         },
         orderBy: { code: 'asc' },
-      }),
-      tx.testCaseClarifications.findMany({
-        where: { tenantId, projectId, requirementId, state: 'open' },
-        select: { id: true, caseId: true, issueType: true, questionMd: true },
-        orderBy: { createdAt: 'desc' },
       }),
       tx.requirementResources.findMany({
         where: { tenantId, projectId, requirementId, category: 'prd', nodeType: 'file' },
         select: { id: true, contentRevision: true },
       }),
     ]);
-    return { requirement, snapshot, cases, clarifications, resources };
+    return { requirement, snapshot, cases, resources };
   }
 
   private static currentHash(
@@ -261,7 +255,6 @@ export class TestingGenerationService {
     }
     const { hash } = TestingGenerationService.currentHash(requirement, snapshot, facts.resources);
     const activeCases = facts.cases.filter((c) => c.state === 'active');
-    const openClarifications = facts.clarifications;
     const coverageIssues = z
       .array(dto.coverageIssue)
       .parse(snapshot?.coverageIssuesJson ?? []) satisfies CoverageIssue[];
@@ -275,7 +268,6 @@ export class TestingGenerationService {
       snapshotTestingRevision === body.testingRevision &&
       activeCases.every((item) => item.reviewedBasisId === snapshot.id) &&
       hash === snapshot.basisHash &&
-      openClarifications.length === 0 &&
       coverageIssues.length === 0
     ) {
       return { kind: 'up_to_date' };
@@ -312,9 +304,6 @@ export class TestingGenerationService {
       coverageIssues,
       unmappedCases: activeCases.filter((c) => !c.reviewedBasisId).map((c) => c.id),
     });
-    const clarificationText = openClarifications.length
-      ? JSON.stringify(openClarifications)
-      : '无未澄清标注。';
     const storedSources: z.infer<typeof dto.basisSources> = snapshot
       ? storedPoints.parse(snapshot.snapshotJson).sources
       : [{ kind: 'requirement' as const }];
@@ -356,13 +345,10 @@ export class TestingGenerationService {
       documents: documentsText,
       existing_cases: caseText,
       coverage_gaps: gaps,
-      clarifications: clarificationText,
     };
     if (
-      Buffer.byteLength(
-        requirementText + baselineText + documentsText + caseText + gaps + clarificationText,
-        'utf8',
-      ) > INPUT_LIMIT
+      Buffer.byteLength(requirementText + baselineText + documentsText + caseText + gaps, 'utf8') >
+      INPUT_LIMIT
     ) {
       throw new BusinessError(
         400,
@@ -397,7 +383,6 @@ export class TestingGenerationService {
         basisHash: hash,
         sourceSnapshot: {
           points,
-          openClarifications: openClarifications.length,
           activeCases: activeCases.length,
         },
       },
@@ -773,8 +758,8 @@ export class TestingGenerationService {
                     applicabilityMd: draft.applicabilityMd,
                     reviewedBasisId: basisId,
                     state: 'active',
+                    executionStatus: 'pending',
                     version: { increment: 1 },
-                    clarityRevision: { increment: 1 },
                     updatedBy: actor.userId,
                   },
                 });

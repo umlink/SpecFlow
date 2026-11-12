@@ -339,7 +339,13 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
         ) : (
           <>
             {rows.data.rows.length ? (
-              <div className="min-w-0 overflow-hidden rounded-xl border">
+              <div
+                className={
+                  view === 'records'
+                    ? 'min-w-0 overflow-hidden rounded-xl border'
+                    : 'min-w-0 overflow-hidden'
+                }
+              >
                 {view === 'records' ? (
                   <TimeWorkList
                     rows={rows.data.rows}

@@ -258,11 +258,24 @@ export function TimeWeekTable({
           {weekdays[index]} {shortTimeDate(date)}
         </span>
       ),
-      footer: () => displayHours(data.dailyTotals[date] ?? '0.00'),
+      footer: () => {
+        const value = data.dailyTotals[date] ?? '0.00';
+        return (
+          <span className={hourUnits(value) > 0n ? 'font-semibold tabular-nums' : 'tabular-nums'}>
+            {displayHours(value)}
+          </span>
+        );
+      },
       size: 110,
       cell: ({ row }) => {
         const work = row.original.work;
         const hours = row.original.hoursByDate[date] ?? '0.00';
+        const positive = hourUnits(hours) > 0n;
+        const number = (
+          <span className={positive ? 'font-semibold tabular-nums' : 'tabular-nums'}>
+            {displayHours(hours)}
+          </span>
+        );
         return work ? (
           <Button
             variant="ghost"
@@ -271,19 +284,34 @@ export function TimeWeekTable({
             aria-label={`${work.taskTitle ?? '非任务工时'} ${date} ${hours}小时`}
             onClick={() => onDay(work, date)}
           >
-            {displayHours(hours)}
+            {number}
           </Button>
         ) : (
-          <span>{displayHours(hours)}</span>
+          number
         );
       },
     })),
     {
       id: 'total',
       header: '合计',
-      footer: () => `${displayHours(data.totalHours)}h`,
+      footer: () => (
+        <span
+          className={
+            hourUnits(data.totalHours) > 0n ? 'font-semibold tabular-nums' : 'tabular-nums'
+          }
+        >
+          {displayHours(data.totalHours)}h
+        </span>
+      ),
       size: 120,
-      cell: ({ row }) => `${displayHours(row.original.totalHours)}h`,
+      cell: ({ row }) => {
+        const value = row.original.totalHours;
+        return (
+          <span className={hourUnits(value) > 0n ? 'font-semibold tabular-nums' : 'tabular-nums'}>
+            {displayHours(value)}h
+          </span>
+        );
+      },
     },
   ];
   return (

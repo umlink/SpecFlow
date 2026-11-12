@@ -1,7 +1,7 @@
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
-import { lazy, Suspense, useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
@@ -33,9 +33,6 @@ import { iterationStatusLabels } from './format';
 import type { IterationFilters } from './api';
 import type { IterationOption } from './schemas';
 
-const VelocityChart = lazy(() =>
-  import('./velocity-chart').then((module) => ({ default: module.VelocityChart })),
-);
 const iterationStatuses = ['planned', 'active', 'completed'] as const;
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
   return options.find((option) => option === value) ?? '';
@@ -300,9 +297,6 @@ export function IterationListPage() {
           }
         />
       )}
-      <Suspense fallback={<Skeleton className="h-9 w-full shrink-0" />}>
-        <VelocityChart tenantId={tenantId} projectId={projectId} />
-      </Suspense>
     </div>
   );
 }

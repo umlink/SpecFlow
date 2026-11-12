@@ -194,18 +194,3 @@ export type CloseList = z.infer<typeof closeListSchema>;
 export type Burndown = z.infer<typeof burndownSchema>;
 export type CloseSnapshot = z.infer<typeof closeSnapshotSchema>;
 export type IterationFormValues = z.infer<typeof iterationFormSchema>;
-
-export const velocitySchema = z.object({
-  unit: z.literal('tasks'),
-  basis: z.literal('latest_close_snapshot_per_iteration'),
-  items: z.array(
-    z.object({
-      iterationId: z.uuid(),
-      code: z.string(),
-      name: z.string(),
-      closeSeq: z.number().int(),
-      closedAt: z.string(),
-      completedCount: z.number().int(),
-    }),
-  ),
-});

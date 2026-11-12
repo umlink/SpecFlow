@@ -3,7 +3,7 @@ import type { ServerResponse } from 'node:http';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { z } from 'zod';
-import { mockApi, tenantA, fixtureTaskId, fixtureIterationId } from './support/api-fixture.js';
+import { mockApi, tenantA, fixtureTaskId } from './support/api-fixture.js';
 
 const project = '00000000-0000-4000-8000-000000000010';
 const child = '00000000-0000-4000-8000-000000000082';
@@ -48,7 +48,9 @@ async function login(page: Page) {
   await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
 }
 for (const width of [1440, 1280, 1024]) {
-  test(`labels, one-level children and velocity with Mock data at ${width}px`, async ({ page }) => {
+  test(`labels, one-level children and iteration list with Mock data at ${width}px`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height: 1000 });
     await mockApi(page);
     const label = { id: labelId, name: '前端', color: 'blue', version: 0 };
@@ -114,21 +116,6 @@ for (const width of [1440, 1280, 1024]) {
           total: 1,
           pageInfo: { nextCursor: null, hasMore: false },
         });
-      if (path.endsWith('/iterations/velocity'))
-        return json({
-          unit: 'tasks',
-          basis: 'latest_close_snapshot_per_iteration',
-          items: [
-            {
-              iterationId: fixtureIterationId,
-              code: 'FLOW-I-1',
-              name: '迭代一',
-              closeSeq: 2,
-              closedAt: '2026-10-31T00:00:00Z',
-              completedCount: 5,
-            },
-          ],
-        });
       return route.fallback();
     });
     await login(page);
@@ -179,13 +166,9 @@ for (const width of [1440, 1280, 1024]) {
     await filtered;
     await expect(page).toHaveURL(new RegExp(`labelId=${labelId}`));
     await page.goto(`${prefix}/iterations`);
-    await page.getByRole('button', { name: '迭代速度', exact: true }).click();
-    const chart = page.getByRole('img', { name: '迭代速度图：每迭代完成任务数' });
-    await expect(chart).toBeVisible();
-    await chart.scrollIntoViewIfNeeded();
-    await expect(page.getByRole('table', { name: '迭代速度快照' })).toContainText('5');
+    await expect(page.getByRole('table', { name: '迭代表格' })).toBeVisible();
     await page.screenshot({
-      path: test.info().outputPath(`velocity-${width}.png`),
+      path: test.info().outputPath(`iteration-list-${width}.png`),
       fullPage: true,
     });
     expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(

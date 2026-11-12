@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { z } from 'zod';
+import { overview, overviewModule } from './project-overview-fixture.js';
 const documentMap = z.record(
   z.string(),
   z.object({ version: z.literal(1), content: z.record(z.string(), z.unknown()) }),
@@ -513,6 +514,25 @@ export async function mockApi(
         offset: Number(url.searchParams.get('offset') ?? 0),
         limit: Number(url.searchParams.get('limit') ?? 20),
       });
+    }
+    const overviewMatch =
+      /\/projects\/([^/]+)\/overview(?:\/(workload|iteration-delays|blocked-tasks|overdue-tasks))?$/.exec(
+        path,
+      );
+    if (overviewMatch) {
+      const data = overview();
+      const id = overviewMatch[1] ?? projectId;
+      const known = created.find((item) => item.id === id);
+      return fulfill(
+        overviewModule(
+          {
+            ...data,
+            projectId: id,
+            project: { ...data.project, id, name: known?.name ?? project.name },
+          },
+          overviewMatch[2],
+        ),
+      );
     }
     const dashboardMatch = /\/projects\/([^/]+)\/dashboard$/.exec(path);
     if (dashboardMatch)

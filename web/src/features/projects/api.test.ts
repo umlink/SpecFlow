@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serverErrorCodes } from '@/lib/api/error-codes';
-import { createProject, getProjectDashboard, listProjects } from './api';
-import { dashboard, project, projectA, tenantA } from './project-fixtures.test-support';
+import {
+  createProject,
+  getProjectDashboard,
+  getProjectOverview,
+  getProjectOverviewWorkload,
+  getProjectOverviewDelays,
+  getProjectOverviewTasks,
+  listProjects,
+} from './api';
+import { dashboard, overview, project, projectA, tenantA } from './project-fixtures.test-support';
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -20,6 +28,69 @@ function json(value: unknown, status = 200): Response {
   });
 }
 describe('projects HTTP boundary', () => {
+  it('uses separate module URLs and sends dates only to the delay endpoint', async () => {
+    const data = overview(),
+      filters = { period: 'month' as const, assignee: 'me' },
+      page = { offset: 10, limit: 10 },
+      signal = new AbortController().signal;
+    const cases = [
+      {
+        path: 'workload',
+        response: data.load,
+        read: () => getProjectOverviewWorkload(tenantA, projectA, filters, page, signal),
+      },
+      {
+        path: 'iteration-delays',
+        response: { ...data.iterations, dateRange: null },
+        read: () => getProjectOverviewDelays(tenantA, projectA, filters, page, signal),
+      },
+      {
+        path: 'blocked-tasks',
+        response: data.blocked,
+        read: () => getProjectOverviewTasks(tenantA, projectA, 'blocked', filters, page, signal),
+      },
+      {
+        path: 'overdue-tasks',
+        response: data.overdue,
+        read: () => getProjectOverviewTasks(tenantA, projectA, 'overdue', filters, page, signal),
+      },
+    ];
+    for (const item of cases) {
+      fetchMock.mockResolvedValueOnce(json(item.response));
+      await item.read();
+      const request = fetchMock.mock.calls.at(-1)?.[0];
+      if (!(request instanceof Request)) throw new Error('Expected Request');
+      const url = new URL(request.url);
+      expect(url.pathname).toBe(
+        '/api/tenants/' + tenantA + '/projects/' + projectA + '/overview/' + item.path,
+      );
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        assignee: 'me',
+        offset: '10',
+        limit: '10',
+        ...(item.path === 'iteration-delays' ? { period: 'month' } : {}),
+      });
+    }
+  });
+  it('reads a light summary without pagination/date fields and validates unknown totals', async () => {
+    fetchMock.mockResolvedValueOnce(json(overview()));
+    const filters = { period: 'month' as const, assignee: 'me' };
+    const signal = new AbortController().signal;
+    expect(
+      (await getProjectOverview(tenantA, projectA, filters, signal)).totals.cumulativeHours,
+    ).toBe('28.50');
+    const request = fetchMock.mock.calls[0]?.[0];
+    if (!(request instanceof Request)) throw new Error('Expected Request');
+    const url = new URL(request.url);
+    expect(url.pathname).toBe('/api/tenants/' + tenantA + '/projects/' + projectA + '/overview');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ assignee: 'me' });
+    fetchMock.mockResolvedValueOnce(
+      json({ ...overview(), totals: { ...overview().totals, tasks: -1 } }),
+    );
+    await expect(getProjectOverview(tenantA, projectA, filters, signal)).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    });
+  });
   it('uses the tenant-scoped generated path and validates unknown list bodies', async () => {
     fetchMock.mockResolvedValueOnce(json({ items: [project()], total: 1, offset: 0, limit: 12 }));
     const page = await listProjects(

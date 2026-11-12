@@ -1,15 +1,20 @@
 import { apiClient, apiError, idempotentWriteApi, readApi, expectApi } from '@/lib/api/client';
 import {
   dashboardSchema,
+  overviewSummarySchema,
+  overviewWorkloadSchema,
+  overviewDelaysSchema,
+  overviewTasksSchema,
   memberListSchema,
   memberSchema,
   projectListSchema,
   projectSchema,
   tenantMemberListSchema,
 } from './schemas';
-import type { TenantMember } from './schemas';
 import type { OverviewFilters } from './overview-filters';
 import type {
+  TenantMember,
+  ProjectOverviewSummary,
   Project,
   ProjectDashboard,
   ProjectFormValues,
@@ -18,6 +23,87 @@ import type {
   ProjectSettingsFormValues,
   ProjectStatus,
 } from './schemas';
+
+export function getProjectOverview(
+  tenantId: string,
+  projectId: string,
+  filters: OverviewFilters,
+  signal: AbortSignal,
+): Promise<ProjectOverviewSummary> {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/overview', {
+        params: {
+          path: { tenantId, projectId },
+          query: { iteration: filters.iteration, assignee: filters.assignee },
+        },
+        signal,
+      }),
+    overviewSummarySchema,
+  );
+}
+export type OverviewPage = { offset: number; limit: number };
+export function getProjectOverviewWorkload(
+  tenantId: string,
+  projectId: string,
+  filters: OverviewFilters,
+  page: OverviewPage,
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/overview/workload', {
+        params: {
+          path: { tenantId, projectId },
+          query: { iteration: filters.iteration, assignee: filters.assignee, ...page },
+        },
+        signal,
+      }),
+    overviewWorkloadSchema,
+  );
+}
+export function getProjectOverviewDelays(
+  tenantId: string,
+  projectId: string,
+  filters: OverviewFilters,
+  page: OverviewPage,
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/overview/iteration-delays', {
+        params: { path: { tenantId, projectId }, query: { ...filters, ...page } },
+        signal,
+      }),
+    overviewDelaysSchema,
+  );
+}
+export function getProjectOverviewTasks(
+  tenantId: string,
+  projectId: string,
+  kind: 'blocked' | 'overdue',
+  filters: OverviewFilters,
+  page: OverviewPage,
+  signal: AbortSignal,
+) {
+  const params = {
+    path: { tenantId, projectId },
+    query: { iteration: filters.iteration, assignee: filters.assignee, ...page },
+  };
+  return readApi(
+    () =>
+      kind === 'blocked'
+        ? apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/overview/blocked-tasks', {
+            params,
+            signal,
+          })
+        : apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/overview/overdue-tasks', {
+            params,
+            signal,
+          }),
+    overviewTasksSchema,
+  );
+}
 
 const idempotencyHeaders = (key: string) => ({
   'Idempotency-Key': key,
@@ -65,7 +151,7 @@ export function getProjectDashboard(
           query: {
             loadOffset: page.offset,
             loadLimit: page.limit,
-            period: page.period,
+            period: page.period === 'all' ? undefined : page.period,
             iteration: page.iteration,
             assignee: page.assignee,
             startDate: page.startDate,

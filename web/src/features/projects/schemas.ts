@@ -194,6 +194,86 @@ export type Project = z.infer<typeof projectSchema>;
 export type ProjectList = z.infer<typeof projectListSchema>;
 export type ProjectStatus = z.infer<typeof projectStatusSchema>;
 export type ProjectDashboard = z.infer<typeof dashboardSchema>;
+const overviewPage = <T extends z.ZodType>(item: T) =>
+  z.object({ items: z.array(item), total: count, offset: count, limit: count });
+const overviewTask = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  title: z.string(),
+  status: z.string(),
+  priority: z.string(),
+  assignee: person.nullable(),
+  iteration: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  dueDate: date.nullable(),
+  blockedReason: z.string().nullable(),
+});
+export const overviewSchema = z.object({
+  projectId: z.uuid(),
+  dataAsOf: instant,
+  timezone: z.string(),
+  project: z.object({
+    id: z.uuid(),
+    key: z.string(),
+    name: z.string(),
+    status: z.string(),
+    description: z.string().nullable(),
+    leader: person,
+    startDate: date.nullable(),
+    endDate: date.nullable(),
+  }),
+  scope: dashboardSchema.shape.scope,
+  dateRange: z.object({ startDate: date, endDate: date }).nullable(),
+  totals: z.object({
+    requirements: count,
+    iterations: count,
+    tasks: count,
+    members: count,
+    cumulativeHours: amount,
+  }),
+  load: overviewPage(
+    z.object({
+      userId: z.uuid().nullable(),
+      displayName: z.string(),
+      activeMember: z.boolean(),
+      taskCount: count,
+      inProgress: count,
+      blocked: count,
+      overdue: count,
+    }),
+  ),
+  iterations: overviewPage(
+    z.object({
+      id: z.uuid().nullable(),
+      name: z.string(),
+      status: z.string(),
+      taskCount: count,
+      done: count,
+      due: count,
+      late: count,
+      unknown: count,
+      delayRate: amount.nullable(),
+    }),
+  ),
+  blocked: overviewPage(overviewTask),
+  overdue: overviewPage(overviewTask),
+});
+export const overviewSummarySchema = overviewSchema.pick({
+  projectId: true,
+  dataAsOf: true,
+  timezone: true,
+  project: true,
+  scope: true,
+  totals: true,
+}) satisfies z.ZodType<
+  operations['getProjectOverview']['responses'][200]['content']['application/json']['data']
+>;
+export const overviewWorkloadSchema = overviewSchema.shape.load;
+export const overviewDelaysSchema = overviewSchema.shape.iterations.extend({
+  dateRange: overviewSchema.shape.dateRange,
+});
+export const overviewTasksSchema = overviewSchema.shape.blocked;
+export type ProjectOverviewSummary = z.infer<typeof overviewSummarySchema>;
+export type ProjectOverview = z.infer<typeof overviewSchema>;
 export type ProjectFormValues = z.infer<typeof projectFormSchema>;
 export type ProjectSettingsFormValues = z.infer<typeof projectSettingsFormSchema>;
 export type ProjectMember = z.infer<typeof memberSchema>;

@@ -15,6 +15,18 @@ import type { ProjectTimeRange } from '../timesheets/project-time-facts.js';
 import { taskHourTotalsSql } from '../timesheets/timesheet-queries.js';
 import { riskItemSchema, riskTypes, riskTypeSchema } from './dto/insights.dto.js';
 import type { RiskQuery, DashboardQuery } from './dto/insights.dto.js';
+import type {
+  OverviewQuery,
+  OverviewPageQuery,
+  OverviewDelayQuery,
+  OverviewSelection,
+} from './dto/project-overview.dto.js';
+import {
+  overviewSummary,
+  overviewWorkload,
+  overviewIterationDelays,
+  overviewTaskAlerts,
+} from './project-overview.js';
 import { taskExecutionStatusValues, taskStatusValues } from '../work-items/work-item-status.js';
 const n = z
   .union([z.number(), z.bigint(), z.instanceof(Prisma.Decimal)])
@@ -62,6 +74,70 @@ export class InsightsService {
     private readonly db: PrismaService,
     private readonly access: AccessService,
   ) {}
+  async overview(actor: Actor, tid: string, pid: string, query: OverviewQuery) {
+    return this.overviewRead(actor, tid, pid, query, async (tx, resolved, scope) => {
+      const settings = await this.settings(tx, tid);
+      return overviewSummary(tx, tid, pid, settings.timezone, resolved, scope);
+    });
+  }
+  async overviewWorkload(actor: Actor, tid: string, pid: string, query: OverviewPageQuery) {
+    return this.overviewRead(actor, tid, pid, query, async (tx, resolved) => {
+      const settings = await this.settings(tx, tid);
+      return overviewWorkload(tx, tid, pid, settings.timezone, resolved);
+    });
+  }
+  async overviewDelays(actor: Actor, tid: string, pid: string, query: OverviewDelayQuery) {
+    return this.overviewRead(actor, tid, pid, query, async (tx, resolved) => {
+      const settings = await this.settings(tx, tid);
+      if (resolved.endDate && resolved.endDate > todayIn(settings.timezone))
+        throw new BusinessError(
+          400,
+          commonErrorCodes.FIELD_VALIDATION,
+          '时间范围不能包含未来日期。',
+        );
+      return overviewIterationDelays(tx, tid, pid, settings.timezone, resolved);
+    });
+  }
+  async overviewTasks(
+    actor: Actor,
+    tid: string,
+    pid: string,
+    query: OverviewPageQuery,
+    kind: 'blocked' | 'overdue',
+  ) {
+    return this.overviewRead(
+      actor,
+      tid,
+      pid,
+      query,
+      async (tx, resolved) => {
+        const timezone = kind === 'overdue' ? (await this.settings(tx, tid)).timezone : undefined;
+        return overviewTaskAlerts(tx, tid, pid, resolved, kind, timezone);
+      },
+      false,
+    );
+  }
+  private async overviewRead<Q extends OverviewQuery, T>(
+    actor: Actor,
+    tid: string,
+    pid: string,
+    query: Q,
+    read: (tx: Prisma.TransactionClient, query: Q, scope: OverviewSelection) => Promise<T>,
+    heavy = true,
+  ) {
+    const action = () =>
+      this.db.$transaction(
+        async (tx) => {
+          await this.access.project(actor, tid, pid, { tx });
+          const { filter, scope } = await this.resolveScope(tx, tid, pid, actor, query);
+          return read(tx, { ...query, ...filter }, scope);
+        },
+        { timeout: 15000, isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
+    // Summary, workload and completion history share the existing heavy-query budget.
+    // Bounded task lists keep their SQL timeout and authorization without occupying those slots.
+    return heavy ? runHeavyQuery(tid, action) : action();
+  }
   private async settings(tx: Prisma.TransactionClient, tenantId: string): Promise<Settings> {
     const row = await tx.tenantSettings.findUnique({ where: { tenantId } });
     if (!row) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);

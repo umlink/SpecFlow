@@ -1,9 +1,14 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import { retryReadFailure } from '@/lib/api/client';
+import { ApiError, retryReadFailure } from '@/lib/api/client';
 import {
   listProjectMemberAddCandidates,
   getProject,
   getProjectDashboard,
+  getProjectOverview,
+  getProjectOverviewWorkload,
+  getProjectOverviewDelays,
+  getProjectOverviewTasks,
+  type OverviewPage,
   getProjectManagement,
   listProjectMemberCandidates,
   listProjectMembers,
@@ -12,10 +17,86 @@ import {
 } from './api';
 import type { ProjectStatus } from './schemas';
 import type { OverviewFilters } from './overview-filters';
-
 export const projectsScope = (tenantId: string) => ['tenant', tenantId, 'projects'] as const;
 export const projectScope = (tenantId: string, projectId: string) =>
   ['tenant', tenantId, 'project', projectId] as const;
+
+// Overview has an explicit refresh action. Focus must not fan out stale heavy reads while paging.
+const retryOverviewRead = (failureCount: number, error: unknown) =>
+  retryReadFailure(failureCount, error) ||
+  (failureCount < 2 && error instanceof ApiError && error.status === 429);
+export const projectOverviewQuery = (
+  tenantId: string,
+  projectId: string,
+  filters: OverviewFilters,
+) =>
+  queryOptions({
+    queryKey: [...projectScope(tenantId, projectId), 'overview', 'summary', filters] as const,
+    queryFn: ({ signal }) => getProjectOverview(tenantId, projectId, filters, signal),
+    staleTime: 15000,
+    refetchOnWindowFocus: false,
+    retry: retryOverviewRead,
+  });
+export const projectOverviewWorkloadQuery = (
+  tenantId: string,
+  projectId: string,
+  filters: OverviewFilters,
+  page: OverviewPage,
+) =>
+  queryOptions({
+    queryKey: [
+      ...projectScope(tenantId, projectId),
+      'overview',
+      'workload',
+      filters,
+      page,
+    ] as const,
+    queryFn: ({ signal }) => getProjectOverviewWorkload(tenantId, projectId, filters, page, signal),
+    placeholderData: (previous, previousQuery) =>
+      JSON.stringify(previousQuery?.queryKey[6]) === JSON.stringify(filters) ? previous : undefined,
+    staleTime: 15000,
+    refetchOnWindowFocus: false,
+    retry: retryOverviewRead,
+  });
+export const projectOverviewDelaysQuery = (
+  tenantId: string,
+  projectId: string,
+  filters: OverviewFilters,
+  page: OverviewPage,
+) =>
+  queryOptions({
+    queryKey: [
+      ...projectScope(tenantId, projectId),
+      'overview',
+      'iteration-delays',
+      filters,
+      page,
+    ] as const,
+    queryFn: ({ signal }) => getProjectOverviewDelays(tenantId, projectId, filters, page, signal),
+    placeholderData: (previous, previousQuery) =>
+      JSON.stringify(previousQuery?.queryKey[6]) === JSON.stringify(filters) ? previous : undefined,
+    staleTime: 15000,
+    refetchOnWindowFocus: false,
+    retry: retryOverviewRead,
+  });
+export const projectOverviewTasksQuery = (
+  tenantId: string,
+  projectId: string,
+  kind: 'blocked' | 'overdue',
+  filters: OverviewFilters,
+  page: OverviewPage,
+) =>
+  queryOptions({
+    queryKey: [...projectScope(tenantId, projectId), 'overview', kind, filters, page] as const,
+    queryFn: ({ signal }) =>
+      getProjectOverviewTasks(tenantId, projectId, kind, filters, page, signal),
+    placeholderData: (previous, previousQuery) =>
+      JSON.stringify(previousQuery?.queryKey[6]) === JSON.stringify(filters) ? previous : undefined,
+    staleTime: 15000,
+    refetchOnWindowFocus: false,
+    retry: retryOverviewRead,
+  });
+
 export const projectKeys = {
   list: (tenantId: string, status: ProjectStatus, offset: number, limit: number) =>
     [...projectsScope(tenantId), { status, offset, limit }] as const,

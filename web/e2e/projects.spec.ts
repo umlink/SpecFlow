@@ -27,17 +27,20 @@ test('projects list, archived filter and overview use real-shaped aggregates', a
   await expect(page.getByRole('link', { name: '协作平台', exact: true })).toBeVisible();
   await page.getByRole('link', { name: '进入项目 协作平台' }).click();
   await expect(page).toHaveURL(new RegExp(tenantA + '/projects/' + projectId));
-  await expect(page.getByRole('heading', { name: '协作平台', exact: true })).toBeVisible();
-  await expect(page.getByText('30%', { exact: true })).toBeVisible();
-  await expect(page.getByText('本周实际工时', { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('region', { name: '项目统计' }).getByText('18.5h', { exact: true }),
+    page
+      .getByRole('region', { name: '项目基础信息' })
+      .getByRole('heading', { name: '协作平台', exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('任务状态分布', { exact: true })).toBeVisible();
-  await expect(page.getByText('完善登录校验').first()).toBeVisible();
-  await page.getByRole('button', { name: '切换项目' }).click();
-  await expect(page.getByRole('menuitem', { name: '全部项目' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: /协作平台/ })).toBeDisabled();
+  await expect(page.getByText('25%', { exact: true })).toBeVisible();
+  await expect(page.getByText('累计投入工时', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: '项目统计' }).getByText('28.5', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: '成员负载', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /FLOW-T-1 完善登录校验/ }).first()).toBeVisible();
+  await page.getByRole('combobox', { name: '切换项目' }).click();
+  await expect(page.getByRole('option', { name: /协作平台/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: '项目列表', exact: true }).first().click();
   await page.getByRole('tab', { name: '已归档' }).click();
@@ -62,7 +65,11 @@ test('creating a project validates fields, rejects duplicate identifiers and ent
   await expect(page.getByText('该项目标识已被使用，请更换。', { exact: true })).toBeVisible();
   await page.getByLabel('项目标识', { exact: true }).fill('NEXT');
   await page.getByRole('button', { name: '创建项目' }).click();
-  await expect(page.getByRole('heading', { name: '新交付项目', exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: '项目基础信息' })
+      .getByRole('heading', { name: '新交付项目', exact: true }),
+  ).toBeVisible();
   await expect(page).toHaveURL(new RegExp(tenantA + '/projects/[0-9a-f-]{36}$'));
   expect(api.projectCreates).toBe(2);
 });
@@ -75,7 +82,7 @@ test('projects stay within 1280px', async ({ page }) => {
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 1280);
   await page.screenshot({ path: 'test-results/projects-1280.png', fullPage: true });
   await page.getByRole('link', { name: '进入项目 协作平台' }).click();
-  await expect(page.getByText('任务状态分布', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '项目统计' })).toBeVisible();
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 1280);
   const projectTabs = page.locator('nav[aria-label="项目页签"]');
   const projectTabOverflow = await projectTabs.evaluate(

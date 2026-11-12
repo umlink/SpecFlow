@@ -7,7 +7,7 @@ export {
 } from './queries';
 export { taskStatusLabels, requirementStatusLabels, priorityLabels } from './format';
 export type { ProjectMember, ProjectMemberList } from './schemas';
-export type { ProjectDashboard } from './schemas';
+export type { ProjectDashboard, ProjectOverview } from './schemas';
 export { OverviewDashboard, OverviewLoading } from './project-overview-dashboard';
 
 export { useProjectAccess } from './use-project-access';

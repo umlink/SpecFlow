@@ -11,7 +11,12 @@ import type { OverviewScenario } from '../project-overview-demo-data';
 /** 最新评审直接复用正式概览与工作台指标组件，避免两套样式漂移。 */
 export function ProjectOverviewPreviewV4() {
   const [scenario, setScenario] = useState<OverviewScenario>('team');
-  const [offset, setOffset] = useState(0);
+  const [offsets, setOffsets] = useState({
+    loadOffset: 0,
+    iterationOffset: 0,
+    blockedOffset: 0,
+    overdueOffset: 0,
+  });
   const [state, setState] = useState<'default' | 'loading' | 'error'>('default');
   const [notice, setNotice] = useState('');
   return (
@@ -33,13 +38,18 @@ export function ProjectOverviewPreviewV4() {
                 value === 'empty'
               ) {
                 setScenario(value);
-                setOffset(0);
+                setOffsets({
+                  loadOffset: 0,
+                  iterationOffset: 0,
+                  blockedOffset: 0,
+                  overdueOffset: 0,
+                });
               }
             }}
           >
-            <option value="team">15 位成员 · 240 个任务</option>
-            <option value="large">45 位成员 · 1,440 个任务</option>
-            <option value="single">1 位成员 · 20 个任务</option>
+            <option value="team">15 位成员</option>
+            <option value="large">45 位成员</option>
+            <option value="single">1 位成员</option>
             <option value="empty">空项目</option>
           </select>
         </label>
@@ -94,11 +104,10 @@ export function ProjectOverviewPreviewV4() {
         {state === 'default' ? (
           <OverviewDashboard
             tenantId="preview"
-            data={overviewDemoData(scenario, offset)}
+            data={overviewDemoData(scenario, offsets)}
             fetching={false}
             paginating={false}
-            pageSize={15}
-            onPageChange={setOffset}
+            onPageChange={(key, value) => setOffsets((previous) => ({ ...previous, [key]: value }))}
             onRefresh={() => setNotice('已展示静态示例数据，未调用真实业务接口。')}
           />
         ) : state === 'loading' ? (

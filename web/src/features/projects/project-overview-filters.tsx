@@ -2,9 +2,10 @@ import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CalendarDays, RotateCcw, UserRound } from 'lucide-react';
+import { CalendarDays, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
   SelectContent,
@@ -15,7 +16,7 @@ import {
 import { IterationSearchSelect } from '@/features/iterations';
 import { ProjectMemberSearchSelect } from './project-member-search-select';
 import type { OverviewFilters } from './overview-filters';
-import type { ProjectDashboard } from './schemas';
+import type { ProjectOverviewSummary } from './schemas';
 
 export function ProjectOverviewFilters({
   tenantId,
@@ -28,11 +29,12 @@ export function ProjectOverviewFilters({
   tenantId: string;
   projectId: string;
   filters: OverviewFilters;
-  data?: ProjectDashboard;
+  data?: ProjectOverviewSummary;
   onChange: (changes: Record<string, string | null>) => void;
   onReset: () => void;
 }) {
   const [custom, setCustom] = useState(false);
+  const mineId = useId();
   const today = data
     ? new Intl.DateTimeFormat('en-CA', {
         timeZone: data.timezone,
@@ -45,7 +47,7 @@ export function ProjectOverviewFilters({
     <section aria-label="概览筛选" className="po-filters">
       <div className="po-filter-row">
         <Select
-          value={custom ? 'custom' : (filters.period ?? 'week')}
+          value={custom ? 'custom' : (filters.period ?? 'all')}
           onValueChange={(value) => {
             if (value === 'custom') setCustom(true);
             else if (value) {
@@ -59,6 +61,9 @@ export function ProjectOverviewFilters({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="all" closeOnClick>
+              全部时间
+            </SelectItem>
             <SelectItem value="week" closeOnClick>
               本周
             </SelectItem>
@@ -87,15 +92,17 @@ export function ProjectOverviewFilters({
           selectedLabel={data?.scope.assignee?.displayName}
           onChange={(value) => onChange({ assignee: value })}
         />
-        <Button
-          size="sm"
-          variant={filters.assignee === 'me' ? 'secondary' : 'ghost'}
-          aria-pressed={filters.assignee === 'me'}
-          onClick={() => onChange({ assignee: filters.assignee === 'me' ? null : 'me' })}
+        <label
+          htmlFor={mineId}
+          className="inline-flex h-7 cursor-pointer items-center gap-2 px-2 text-[13px]"
         >
-          <UserRound />
+          <Checkbox
+            id={mineId}
+            checked={filters.assignee === 'me'}
+            onCheckedChange={(checked) => onChange({ assignee: checked ? 'me' : null })}
+          />
           仅看我的
-        </Button>
+        </label>
         <Button
           size="sm"
           variant="ghost"
@@ -112,8 +119,8 @@ export function ProjectOverviewFilters({
         <CustomRange
           key={`${filters.startDate}:${filters.endDate}`}
           today={today}
-          startDate={filters.startDate ?? data?.time.dateRange.startDate ?? ''}
-          endDate={filters.endDate ?? data?.time.dateRange.endDate ?? ''}
+          startDate={filters.startDate ?? today ?? ''}
+          endDate={filters.endDate ?? today ?? ''}
           onApply={({ startDate, endDate }) => {
             setCustom(false);
             onChange({ period: 'custom', startDate, endDate });
@@ -122,7 +129,7 @@ export function ProjectOverviewFilters({
         />
       )}
       <p className="po-filter-hint">
-        时间范围用于工时与最近更新；进度、负载和风险展示当前状态。任务工时按当前负责人归属，非任务工时按填报人归属。
+        时间范围用于延期任务的截止日期；数量、负载和问题列表展示当前状态，累计工时不受日期范围限制。取消项不计入统计。
       </p>
     </section>
   );

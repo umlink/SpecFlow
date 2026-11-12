@@ -136,7 +136,7 @@ for (const width of [1440, 1280, 1024])
       animations: 'disabled',
     });
     await page.goto(`${root}`);
-    for (const name of ['成员负载表格', '累计投入表格', '最近更新表格'])
+    for (const name of ['阻塞任务列表表格', '逾期任务列表表格'])
       await expect(page.getByRole('table', { name, exact: true })).toBeVisible();
     expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
     await page.screenshot({

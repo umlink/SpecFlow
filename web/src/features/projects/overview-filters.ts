@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const iteration = z.union([z.uuid(), z.literal('unplanned')]);
 const assignee = z.union([z.uuid(), z.literal('unassigned'), z.literal('me')]);
-export const overviewPeriod = z.enum(['week', 'month', 'last30', 'custom']);
+export const overviewPeriod = z.enum(['all', 'week', 'month', 'last30', 'custom']);
 export type OverviewFilters = {
   period?: z.infer<typeof overviewPeriod>;
   startDate?: string;

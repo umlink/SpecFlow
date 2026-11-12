@@ -1,4 +1,98 @@
-import type { Project, ProjectDashboard, ProjectMember, ProjectMemberList } from './schemas';
+import type {
+  Project,
+  ProjectDashboard,
+  ProjectOverview,
+  ProjectMember,
+  ProjectMemberList,
+} from './schemas.js';
+
+export function overview(overrides: Partial<ProjectOverview> = {}): ProjectOverview {
+  const info = project();
+  const task = {
+    id: '00000000-0000-4000-8000-000000000011',
+    code: 'FLOW-T-1',
+    title: '完善登录校验',
+    status: 'blocked',
+    priority: 'P1',
+    assignee: info.leader,
+    iteration: { id: projectB, name: '交付迭代' },
+    dueDate: '2026-10-20',
+    blockedReason: '等待接口联调',
+  };
+  return {
+    projectId: projectA,
+    dataAsOf: '2026-10-29T02:00:00Z',
+    timezone: 'Asia/Shanghai',
+    project: {
+      id: info.id,
+      key: info.key,
+      name: info.name,
+      status: info.status,
+      description: info.description,
+      leader: info.leader,
+      startDate: info.startDate,
+      endDate: info.endDate,
+    },
+    scope: { iteration: null, unplanned: false, assignee: null, unassigned: false },
+    dateRange: null,
+    totals: { requirements: 8, iterations: 2, tasks: 12, members: 2, cumulativeHours: '28.50' },
+    load: {
+      items: [
+        {
+          userId: info.leader.id,
+          displayName: '林沐',
+          activeMember: true,
+          taskCount: 4,
+          inProgress: 1,
+          blocked: 1,
+          overdue: 1,
+        },
+        {
+          userId: memberId,
+          displayName: '陈汐',
+          activeMember: true,
+          taskCount: 0,
+          inProgress: 0,
+          blocked: 0,
+          overdue: 0,
+        },
+        {
+          userId: null,
+          displayName: '未分配',
+          activeMember: false,
+          taskCount: 1,
+          inProgress: 0,
+          blocked: 0,
+          overdue: 0,
+        },
+      ],
+      total: 3,
+      offset: 0,
+      limit: 10,
+    },
+    iterations: {
+      items: [
+        {
+          id: projectB,
+          name: '交付迭代',
+          status: 'active',
+          taskCount: 12,
+          done: 7,
+          due: 8,
+          late: 2,
+          unknown: 0,
+          delayRate: '0.2500',
+        },
+      ],
+      total: 1,
+      offset: 0,
+      limit: 10,
+    },
+    blocked: { items: [task], total: 1, offset: 0, limit: 10 },
+    overdue: { items: [task], total: 1, offset: 0, limit: 10 },
+    ...overrides,
+  };
+}
 
 export const tenantA = '00000000-0000-4000-8000-000000000001';
 export const tenantB = '00000000-0000-4000-8000-000000000002';

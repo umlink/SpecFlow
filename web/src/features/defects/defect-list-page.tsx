@@ -9,7 +9,13 @@ import { TableCellEdit } from '@/components/common/table-cell-edit';
 import { useProjectAccess } from '@/features/projects';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateDefect } from './api';
-import { defectPrioritySchema, defectSeveritySchema, type DefectSummary } from './schemas';
+import {
+  defectPrioritySchema,
+  defectSeveritySchema,
+  defectSceneSchema,
+  defectSceneLabels,
+  type DefectSummary,
+} from './schemas';
 import { Search, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -82,6 +88,8 @@ export function DefectListPage() {
   const status = (params.get('status') as DefectStatus | null) ?? '';
   const resolution = (params.get('resolution') as DefectResolution | null) ?? '';
   const severity = (params.get('severity') as DefectSeverity | null) ?? '';
+  const sceneResult = defectSceneSchema.safeParse(params.get('scene'));
+  const scene = sceneResult.success ? sceneResult.data : '';
   const priority = (params.get('priority') as DefectPriority | null) ?? '';
   const requirementIds = parseIds(params.get('requirementIds'));
   const iterationIds = parseIds(params.get('iterationIds'));
@@ -94,6 +102,7 @@ export function DefectListPage() {
       ...(status ? { status: [status] } : {}),
       ...(resolution ? { resolution: [resolution] } : {}),
       ...(severity ? { severity: [severity] } : {}),
+      ...(scene ? { scene: [scene] } : {}),
       ...(priority ? { priority: [priority] } : {}),
       ...(requirementIds.length ? { requirementIds } : {}),
       ...(iterationIds.length ? { iterationIds } : {}),
@@ -109,6 +118,7 @@ export function DefectListPage() {
       requirementIds,
       resolution,
       severity,
+      scene,
       status,
     ],
   );
@@ -150,6 +160,32 @@ export function DefectListPage() {
         size: 130,
         cell: ({ row }) => (
           <StatusBadge status={row.original.status} label={statusLabels[row.original.status]} />
+        ),
+      },
+      {
+        id: 'scene',
+        header: '场景',
+        size: 110,
+        cell: ({ row }) => (
+          <TableCellEdit
+            variant="compact"
+            label={`修改缺陷 ${row.original.code} 的场景`}
+            value={row.original.scene}
+            display={defectSceneLabels[row.original.scene]}
+            options={defectSceneSchema.options.map((value) => ({
+              value,
+              label: defectSceneLabels[value],
+            }))}
+            disabled={!canWrite}
+            onRefresh={refresh}
+            onSave={async (value) => {
+              await updateDefect(tenantId, projectId, row.original.id, {
+                version: row.original.version,
+                scene: defectSceneSchema.parse(value),
+              });
+              await refresh();
+            }}
+          />
         ),
       },
       {
@@ -306,6 +342,22 @@ export function DefectListPage() {
             {Object.entries(statusLabels).map(([value, label]) => (
               <SelectItem key={value} value={value}>
                 {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={scene || 'all'}
+          onValueChange={(value) => update({ scene: value === 'all' ? null : value })}
+        >
+          <SelectTrigger className="w-32" aria-label="缺陷场景">
+            <SelectValue>{scene ? defectSceneLabels[scene] : '全部场景'}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部场景</SelectItem>
+            {defectSceneSchema.options.map((value) => (
+              <SelectItem key={value} value={value}>
+                {defectSceneLabels[value]}
               </SelectItem>
             ))}
           </SelectContent>

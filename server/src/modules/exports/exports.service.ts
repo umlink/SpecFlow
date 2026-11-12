@@ -17,6 +17,8 @@ import {
   defectExportQuery,
 } from './dto/exports.dto.js';
 import { xlsxChunks } from './xlsx.js';
+import { testCaseStep } from '../testing/dto/testing.dto.js';
+import { testCaseExportQuery } from './dto/exports.dto.js';
 type TaskQuery = z.infer<typeof taskExportQuery>;
 type RequirementQuery = z.infer<typeof requirementExportQuery>;
 type TimeQuery = z.infer<typeof timeExportQuery>;
@@ -25,7 +27,8 @@ export type ExportInput =
   | { kind: 'tasks'; query: TaskQuery }
   | { kind: 'requirements'; query: RequirementQuery }
   | { kind: 'time-entries'; query: TimeQuery }
-  | { kind: 'defects'; query: DefectQuery };
+  | { kind: 'defects'; query: DefectQuery }
+  | { kind: 'test-cases'; query: z.infer<typeof testCaseExportQuery> };
 type Row = { id: string; cells: (string | number | null)[] };
 const workRow = z.object({
   id: z.string(),
@@ -79,6 +82,84 @@ export class ExportsService {
         ...(kind === 'time-entries' ? { manage: true } : {}),
       });
       const common = Prisma.sql`x.tenant_id=${tid} AND x.project_id=${pid} AND x.created_at<=${createdBefore} ${after ? Prisma.sql`AND x.id>${after}` : Prisma.empty}`;
+      if (kind === 'test-cases') {
+        const requirement = await tx.requirements.findFirst({
+          where: { id: q.requirementId, tenantId: tid, projectId: pid },
+          select: { code: true, title: true },
+        });
+        if (!requirement) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+        const rows = await tx.testCases.findMany({
+          where: {
+            tenantId: tid,
+            projectId: pid,
+            requirementId: q.requirementId,
+            createdAt: { lte: createdBefore },
+            ...(after ? { id: { gt: after } } : {}),
+            ...(q.state ? { state: q.state } : {}),
+            ...(q.executionStatus ? { executionStatus: q.executionStatus } : {}),
+            ...(q.method ? { method: q.method } : {}),
+            ...(q.priority ? { priority: q.priority } : {}),
+            ...(q.code ? { code: q.code } : {}),
+          },
+          orderBy: { id: 'asc' },
+          take: q.limit,
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            priority: true,
+            method: true,
+            state: true,
+            executionStatus: true,
+            objectiveMd: true,
+            preconditionMd: true,
+            testDataMd: true,
+            stepsJson: true,
+            applicabilityMd: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        });
+        const methods: Record<string, string> = {
+          manual: '人工',
+          api: '接口',
+          browser: '浏览器',
+          script: '脚本',
+        };
+        const statuses: Record<string, string> = {
+          pending: '待测试',
+          passed: '通过',
+          failed: '失败',
+        };
+        return rows.map((row) => {
+          const steps = z.array(testCaseStep).parse(row.stepsJson);
+          const cells = [
+            row.code,
+            row.title,
+            requirement.code,
+            requirement.title,
+            row.priority,
+            methods[row.method] ?? row.method,
+            row.state === 'active' ? '有效' : '已停用',
+            statuses[row.executionStatus] ?? row.executionStatus,
+            row.objectiveMd,
+            row.preconditionMd,
+            row.testDataMd,
+            steps.map((step, i) => `${i + 1}. ${step.action}`).join('\n'),
+            steps.map((step, i) => `${i + 1}. ${step.expected}`).join('\n'),
+            row.applicabilityMd,
+            row.createdAt.toISOString(),
+            row.updatedAt.toISOString(),
+          ];
+          if (cells.some((cell) => cell !== null && cell.length > 32767))
+            throw new BusinessError(
+              413,
+              'EXPORT_TOO_LARGE',
+              'A test case exceeds the Excel cell text limit.',
+            );
+          return { id: row.id, cells };
+        });
+      }
       if (kind === 'defects') {
         const query = q;
         const person =
@@ -105,6 +186,7 @@ export class ExportsService {
             ...(query.status?.length ? { status: { in: query.status } } : {}),
             ...(query.resolution?.length ? { resolution: { in: query.resolution } } : {}),
             ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
+            ...(query.scene?.length ? { scene: { in: query.scene } } : {}),
             ...(query.priority?.length ? { priority: { in: query.priority } } : {}),
             ...(query.keyword
               ? {
@@ -124,6 +206,7 @@ export class ExportsService {
             status: true,
             resolution: true,
             severity: true,
+            scene: true,
             priority: true,
             reporterIdRelation: { select: { id: true, displayName: true } },
             assigneeIdRelation: { select: { id: true, displayName: true } },
@@ -154,6 +237,7 @@ export class ExportsService {
             row.status,
             row.resolution,
             row.severity,
+            row.scene === 'online' ? '线上' : '线下',
             row.priority,
             row.reporterIdRelation.id,
             row.reporterIdRelation.displayName,
@@ -271,23 +355,26 @@ export class ExportsService {
       inFlight = this.batch(actor, tid, pid, input, null, createdBefore);
       const first = await inFlight;
       const header =
-        kind === 'tasks'
+        kind === 'test-cases'
           ? [
-              'id',
-              'projectId',
-              'title',
-              'status',
-              'priority',
-              'assigneeId',
-              'assigneeName',
-              'iterationId',
-              'requirementId',
-              'estimateHours',
-              'dueDate',
-              'createdAt',
-              'updatedAt',
+              '用例编号',
+              '用例名称',
+              '需求编号',
+              '需求名称',
+              '优先级',
+              '测试方式',
+              '用例状态',
+              '测试状态',
+              '测试目标',
+              '前置条件',
+              '测试数据',
+              '操作步骤',
+              '预期结果',
+              '适用范围',
+              '创建时间',
+              '更新时间',
             ]
-          : kind === 'requirements'
+          : kind === 'tasks'
             ? [
                 'id',
                 'projectId',
@@ -297,38 +384,64 @@ export class ExportsService {
                 'assigneeId',
                 'assigneeName',
                 'iterationId',
+                'requirementId',
+                'estimateHours',
+                'dueDate',
                 'createdAt',
                 'updatedAt',
               ]
-            : kind === 'time-entries'
-              ? ['id', 'projectId', 'taskId', 'userId', 'displayName', 'workDate', 'hours', 'note']
-              : [
-                  'code',
+            : kind === 'requirements'
+              ? [
+                  'id',
+                  'projectId',
                   'title',
                   'status',
-                  'resolution',
-                  'severity',
                   'priority',
-                  'reporterId',
-                  'reporterName',
                   'assigneeId',
                   'assigneeName',
-                  'requirementCode',
-                  'requirementTitle',
-                  'iterationCode',
-                  'iterationName',
-                  'testCaseCode',
-                  'testCaseTitle',
-                  'relatedTaskId',
+                  'iterationId',
                   'createdAt',
                   'updatedAt',
-                  'fixedAt',
-                  'closedAt',
-                  'commitSha',
-                  'pullRequestUrl',
-                  'ciRunUrl',
-                  'descriptionMd',
-                ];
+                ]
+              : kind === 'time-entries'
+                ? [
+                    'id',
+                    'projectId',
+                    'taskId',
+                    'userId',
+                    'displayName',
+                    'workDate',
+                    'hours',
+                    'note',
+                  ]
+                : [
+                    'code',
+                    'title',
+                    'status',
+                    'resolution',
+                    'severity',
+                    'scene',
+                    'priority',
+                    'reporterId',
+                    'reporterName',
+                    'assigneeId',
+                    'assigneeName',
+                    'requirementCode',
+                    'requirementTitle',
+                    'iterationCode',
+                    'iterationName',
+                    'testCaseCode',
+                    'testCaseTitle',
+                    'relatedTaskId',
+                    'createdAt',
+                    'updatedAt',
+                    'fixedAt',
+                    'closedAt',
+                    'commitSha',
+                    'pullRequestUrl',
+                    'ciRunUrl',
+                    'descriptionMd',
+                  ];
       const batch = (after: string) => {
         inFlight = this.batch(actor, tid, pid, input, after, createdBefore);
         return inFlight;

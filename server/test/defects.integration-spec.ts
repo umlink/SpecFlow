@@ -3,6 +3,9 @@ import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
 import { newId } from '../src/common/utils/id.js';
 import * as dto from '../src/modules/defects/dto/defects.dto.js';
+import ExcelJS from 'exceljs';
+import { Readable } from 'node:stream';
+import { z } from 'zod';
 
 let f: ScopedFixture;
 
@@ -77,6 +80,105 @@ async function failedTestItem() {
 }
 
 describe('defects lifecycle', () => {
+  it('replays a pre-scene request and response without changing its key or creating another defect', async () => {
+    const key = newId();
+    const body = { title: '旧客户端重试', assigneeId: null };
+    const first = await f.request(f.member, 'POST', '/defects', body, key);
+    expect(first.statusCode, first.body).toBe(200);
+    const original = dto.defectResponse.parse(first.json<unknown>());
+    const legacySnapshot = z.record(z.string(), z.json()).parse(first.json<unknown>());
+    delete legacySnapshot.scene;
+    const { scene, ...legacyBody } = dto.defectCreate.parse(body);
+    expect(scene).toBeUndefined();
+    expect(legacyBody.title).toBe(body.title);
+    await f.db.idempotencyKeys.updateMany({
+      where: { tenantId: f.tenantId, userId: f.member.userId, key },
+      data: { responseJson: legacySnapshot },
+    });
+    const replay = await f.request(f.member, 'POST', '/defects', body, key);
+    expect(replay.statusCode, replay.body).toBe(200);
+    const restored = dto.defectResponse.parse(replay.json<unknown>());
+    expect(restored.id).toBe(original.id);
+    expect(restored.scene).toBe('offline');
+    expect(await f.db.defects.count({ where: { tenantId: f.tenantId, title: body.title } })).toBe(
+      1,
+    );
+    await f.db.defectStatusHistories.deleteMany({ where: { defectId: original.id } });
+    await f.db.defects.delete({ where: { id: original.id } });
+  });
+  it('persists scenes, defaults to offline, filters within scope and validates edits', async () => {
+    const legacy = await create({ assigneeId: null });
+    expect(legacy.scene).toBe('offline');
+    const online = await create({ scene: 'online', title: '线上缺陷', assigneeId: null });
+    expect((await f.db.defects.findUniqueOrThrow({ where: { id: online.id } })).scene).toBe(
+      'online',
+    );
+    const filtered = dto.defectList.parse(
+      (await f.request(f.member, 'GET', '/defects?personScope=all&scene=online')).json<unknown>(),
+    );
+    expect(filtered.items.map((item) => item.id)).toEqual([online.id]);
+    const exported = await f.request(
+      f.member,
+      'GET',
+      '/exports/defects.xlsx?personScope=all&scene=online',
+    );
+    expect(exported.statusCode, exported.body).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.read(Readable.from([exported.rawPayload]));
+    const sheet = book.getWorksheet(1);
+    if (!sheet) throw new Error('Missing worksheet');
+    const header = sheet.getRow(1).values;
+    if (!Array.isArray(header)) throw new Error('Missing column headers');
+    const sceneColumn = header.indexOf('scene');
+    expect(sceneColumn).toBeGreaterThan(0);
+    expect(sheet.rowCount).toBe(2);
+    expect(sheet.getCell(2, sceneColumn).value).toBe('线上');
+    expect(
+      (await f.request(f.member, 'POST', '/defects', { title: '无效场景', scene: 'production' }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await f.request(f.member, 'GET', '/defects?personScope=all&scene=production')).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await f.request(f.outsider, 'PATCH', `/defects/${online.id}`, {
+          version: online.version,
+          scene: 'offline',
+        })
+      ).statusCode,
+    ).not.toBe(200);
+    const changed = await f.request(f.member, 'PATCH', `/defects/${online.id}`, {
+      version: online.version,
+      scene: 'offline',
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect(dto.defectResponse.parse(changed.json<unknown>()).scene).toBe('offline');
+    expect(
+      (
+        await f.request(f.member, 'PATCH', `/defects/${online.id}`, {
+          version: online.version,
+          scene: 'online',
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect(
+      (
+        await f.request(f.member, 'PATCH', `/defects/${online.id}`, {
+          version: online.version + 1,
+          scene: 'invalid',
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect((await f.db.defects.findUniqueOrThrow({ where: { id: online.id } })).scene).toBe(
+      'offline',
+    );
+    // Keep the fixture count unchanged for the following list assertions.
+    await f.db.defectStatusHistories.deleteMany({
+      where: { defectId: { in: [legacy.id, online.id] } },
+    });
+    await f.db.defects.deleteMany({ where: { id: { in: [legacy.id, online.id] } } });
+  });
   it('creates immediately, defaults to assignee, and exposes reported-by-me filter', async () => {
     const mine = await create();
     await create({ assigneeId: f.leader.userId, title: '另一个缺陷' });

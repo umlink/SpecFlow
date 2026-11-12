@@ -27,6 +27,7 @@ import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { defectHistoryQuery, defectDetailQuery, invalidateDefectScope } from './queries';
 import { transitionDefect } from './api';
 import type { DefectResolution, DefectStatus } from './schemas';
+import { defectSceneLabels } from './schemas';
 
 const statusLabels: Record<DefectStatus, string> = {
   reported: '待处理',
@@ -160,6 +161,7 @@ export function DefectDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-sm text-muted-foreground">{defect.code}</span>
                 <StatusBadge status={defect.status} label={statusLabels[defect.status]} />
+                <Badge variant="secondary">{defectSceneLabels[defect.scene]}</Badge>
                 <Badge variant="secondary">{defect.severity}</Badge>
                 <Badge variant="secondary">{defect.priority}</Badge>
               </div>

@@ -16,6 +16,7 @@ const defect = {
   status: 'ready_for_retest',
   resolution: 'fixed',
   severity: 'medium',
+  scene: 'offline',
   priority: 'P1',
   reporter: user,
   assignee: user,

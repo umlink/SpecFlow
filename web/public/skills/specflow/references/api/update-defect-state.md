@@ -96,4 +96,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerDefectState; sha256: 612beadcf86415439e75548a703120d30ab7616d333711f6d63e985f20a035c5; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->
+<!-- contract-operation: developerDefectState; sha256: 05a8db4cb4056a8469df3a0c06d3145fc1bea028ed6399188da7fae19c93eea6; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->

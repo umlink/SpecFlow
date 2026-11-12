@@ -552,6 +552,7 @@ model Defects {
   actualMd                 String?                 @map("actual_md") @db.MediumText
   reproStepsMd             String?                 @map("repro_steps_md") @db.MediumText
   environmentMd            String?                 @map("environment_md") @db.MediumText
+  scene                    String                  @default("offline") @db.VarChar(16)
   severity                 String                  @default("medium") @db.VarChar(16)
   priority                 String                  @default("P2") @db.VarChar(8)
   status                   String                  @default("reported") @db.VarChar(24)
@@ -592,6 +593,7 @@ model Defects {
   @@index([tenantId, projectId, requirementId, status, updatedAt, id], map: "idx_defects_requirement_status")
   @@index([tenantId, projectId, iterationId, status, updatedAt, id], map: "idx_defects_iteration_status")
   @@index([tenantId, projectId, status, severity, updatedAt, id], map: "idx_defects_status_severity")
+  @@index([tenantId, projectId, scene, updatedAt, id], map: "idx_defects_scene")
   @@index([tenantId, projectId, sourceTestCaseId, updatedAt, id], map: "idx_defects_test_case")
   @@map("defects")
 }

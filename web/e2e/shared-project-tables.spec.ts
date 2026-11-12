@@ -56,6 +56,7 @@ for (const width of [1440, 1280, 1024])
       status: 'reported',
       resolution: null,
       severity: 'medium',
+      scene: 'offline',
       priority: 'P2',
       reporter: actor,
       assignee: actor,

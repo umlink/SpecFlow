@@ -30,6 +30,8 @@ import { TestCaseStatus, executionStatusLabels } from './test-case-status';
 import { TestAnalysisPanel } from './test-analysis-panel';
 import { TestCaseEditorDialog } from './test-case-editor-dialog';
 import { TestCaseDetailSheet } from './test-case-detail-sheet';
+import { ExportExcelButton } from '@/features/exports/export-excel-button';
+import type { TestCaseListQuery } from './schemas';
 
 const methodLabels = { manual: '人工', api: '接口', browser: '浏览器', script: '脚本' };
 export function TestCasesPage() {
@@ -68,20 +70,20 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       return next;
     });
   }
+  const filters: Omit<TestCaseListQuery, 'limit' | 'cursor'> = {
+    ...(requirementId ? { requirementId } : {}),
+    ...(state ? { state } : {}),
+    ...(status.success ? { executionStatus: status.data } : {}),
+    ...(method === 'manual' || method === 'api' || method === 'browser' || method === 'script'
+      ? { method }
+      : {}),
+    ...(priority === 'P0' || priority === 'P1' || priority === 'P2' || priority === 'P3'
+      ? { priority }
+      : {}),
+    ...(code.trim() ? { code: code.trim() } : {}),
+  };
   const query = useInfiniteQuery(
-    testCaseListInfiniteQuery(tenantId, projectId, {
-      limit: 50,
-      ...(requirementId ? { requirementId } : {}),
-      ...(state ? { state } : {}),
-      ...(status.success ? { executionStatus: status.data } : {}),
-      ...(method === 'manual' || method === 'api' || method === 'browser' || method === 'script'
-        ? { method }
-        : {}),
-      ...(priority === 'P0' || priority === 'P1' || priority === 'P2' || priority === 'P3'
-        ? { priority }
-        : {}),
-      ...(code.trim() ? { code: code.trim() } : {}),
-    }),
+    testCaseListInfiniteQuery(tenantId, projectId, { ...filters, limit: 50 }),
   );
   const cases = useMemo(
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
@@ -170,6 +172,32 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
         aria-label="用例筛选"
         className="flex shrink-0 flex-wrap items-center gap-2"
       >
+        <RemoteSearchSelect
+          label="需求范围"
+          placeholder="全部需求"
+          searchPlaceholder="搜索需求名称或编号"
+          className="w-60 max-w-full"
+          loadOptions={loadRequirements}
+          queryKey={['tenant', tenantId, 'project', projectId, 'testing', 'requirements']}
+          pinnedOptions={[{ value: '', label: '全部需求' }]}
+          value={
+            requirementId
+              ? {
+                  value: requirementId,
+                  label:
+                    selectedRequirement?.value === requirementId
+                      ? selectedRequirement.label
+                      : requirement.data
+                        ? `${requirement.data.code} · ${requirement.data.title}`
+                        : '所选需求',
+                }
+              : null
+          }
+          onChange={(next) => {
+            setSelectedRequirement(next);
+            update('requirementId', next?.value ?? null);
+          }}
+        />
         <Select
           value={status.success ? status.data : 'all'}
           onValueChange={(value) => update('executionStatus', value)}
@@ -232,32 +260,6 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             ))}
           </SelectContent>
         </Select>
-        <RemoteSearchSelect
-          label="需求范围"
-          placeholder="全部需求"
-          searchPlaceholder="搜索需求名称或编号"
-          className="w-60 max-w-full"
-          loadOptions={loadRequirements}
-          queryKey={['tenant', tenantId, 'project', projectId, 'testing', 'requirements']}
-          pinnedOptions={[{ value: '', label: '全部需求' }]}
-          value={
-            requirementId
-              ? {
-                  value: requirementId,
-                  label:
-                    selectedRequirement?.value === requirementId
-                      ? selectedRequirement.label
-                      : requirement.data
-                        ? `${requirement.data.code} · ${requirement.data.title}`
-                        : '所选需求',
-                }
-              : null
-          }
-          onChange={(next) => {
-            setSelectedRequirement(next);
-            update('requirementId', next?.value ?? null);
-          }}
-        />
         <Input
           aria-label="按用例编号筛选"
           placeholder="按用例编号筛选"
@@ -298,6 +300,17 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           </span>
         </h2>
         <div className="flex flex-wrap items-center gap-2">
+          {!requirementId && (
+            <span className="text-xs text-muted-foreground">导出前请选择需求</span>
+          )}
+          <ExportExcelButton
+            tenantId={tenantId}
+            projectId={projectId}
+            kind="test-cases"
+            label="导出 Excel"
+            disabled={!requirementId || requirement.isError}
+            filters={{ ...filters, requirementId: requirementId ?? '' }}
+          />
           <Button
             size="sm"
             variant="outline"

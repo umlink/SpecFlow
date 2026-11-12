@@ -1,12 +1,13 @@
 import type { operations } from '@/lib/api/schema';
 import { apiClient, apiError, assertResponseScope } from '@/lib/api/client';
 
-export type ExportKind = 'tasks' | 'requirements' | 'time-entries' | 'defects';
+export type ExportKind = 'tasks' | 'requirements' | 'time-entries' | 'defects' | 'test-cases';
 const fileNames: Record<ExportKind, string> = {
   tasks: 'tasks.xlsx',
   requirements: 'requirements.xlsx',
   'time-entries': 'time-entries.xlsx',
   defects: 'defects.xlsx',
+  'test-cases': 'test-cases.xlsx',
 };
 async function errorBody(response: Response): Promise<unknown> {
   try {
@@ -17,12 +18,14 @@ async function errorBody(response: Response): Promise<unknown> {
 }
 export type ExportRange = { startDate: string; endDate: string };
 type ExportQuery<
-  Operation extends 'exportTasksExcel' | 'exportRequirementsExcel' | 'exportDefectsExcel',
+  Operation extends
+    'exportTasksExcel' | 'exportRequirementsExcel' | 'exportDefectsExcel' | 'exportTestCasesExcel',
 > = Omit<NonNullable<operations[Operation]['parameters']['query']>, 'cursor' | 'limit'>;
 export type ExportSelection =
   | { kind: 'tasks'; filters?: ExportQuery<'exportTasksExcel'> }
   | { kind: 'requirements'; filters?: ExportQuery<'exportRequirementsExcel'> }
   | { kind: 'defects'; filters?: ExportQuery<'exportDefectsExcel'> }
+  | { kind: 'test-cases'; filters: ExportQuery<'exportTestCasesExcel'> }
   | { kind: 'time-entries'; range: ExportRange };
 function request(
   tenantId: string,
@@ -31,6 +34,12 @@ function request(
   signal?: AbortSignal,
 ) {
   const params = { path: { tenantId, projectId } };
+  if (selection.kind === 'test-cases')
+    return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/test-cases.xlsx', {
+      params: { ...params, query: selection.filters },
+      parseAs: 'blob',
+      signal,
+    });
   if (selection.kind === 'tasks')
     return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/tasks.xlsx', {
       params: { ...params, query: selection.filters },

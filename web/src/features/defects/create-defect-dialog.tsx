@@ -3,21 +3,28 @@ import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media'
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
-import { useRef, useState, type ReactElement } from 'react';
-import { Plus } from 'lucide-react';
+import { useCallback, useRef, useState, type ReactElement } from 'react';
+import { Maximize, Minimize, Plus, XIcon } from 'lucide-react';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { PriorityBadge } from '@/components/business/priority-badge';
+import {
+  RemoteSearchSelect,
+  type SearchSelectOption,
+  type SearchSelectRequest,
+} from '@/components/common/remote-search-select';
 import {
   Select,
   SelectContent,
@@ -28,13 +35,20 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
-import { projectCandidatesQuery } from '@/features/projects';
+import { ProjectMemberSearchSelect } from '@/features/projects';
 import { uploadAttachment } from '@/features/work-items/api';
-import { projectIterationsQuery } from '@/features/iterations';
-import { requirementOptionsQuery } from '@/features/requirements';
+import { listIterations } from '@/features/iterations/api';
+import { listRequirements } from '@/features/requirements/api';
+import { requirementDetailQuery } from '@/features/requirements';
+import { cn } from '@/lib/utils';
 import { createDefect } from './api';
 import { invalidateDefectScope } from './queries';
-import { defectPrioritySchema, defectSeveritySchema } from './schemas';
+import {
+  defectPrioritySchema,
+  defectSeveritySchema,
+  defectSceneSchema,
+  defectSceneLabels,
+} from './schemas';
 import { z } from 'zod';
 
 const formSchema = z.object({
@@ -46,6 +60,7 @@ const formSchema = z.object({
   reproStepsMd: z.string().max(100 * 1024),
   environmentMd: z.string().max(100 * 1024),
   severity: defectSeveritySchema,
+  scene: defectSceneSchema,
   priority: defectPrioritySchema,
   requirementId: z.string(),
   iterationId: z.string(),
@@ -79,8 +94,13 @@ export function CreateDefectDialog({
   onCreated?: (defect: Awaited<ReturnType<typeof createDefect>>) => void;
 }) {
   const [localOpen, setLocalOpen] = useState(false);
+  const [full, setFull] = useState(false);
+  const [selectedRequirement, setSelectedRequirement] = useState<SearchSelectOption | null>(null);
+  const [selectedIteration, setSelectedIteration] = useState<SearchSelectOption | null>(null);
   const open = controlledOpen ?? localOpen;
   const setOpen = (next: boolean) => {
+    if (!next && mutation.isPending) return;
+    if (!next) setFull(false);
     setLocalOpen(next);
     onOpenChange?.(next);
   };
@@ -97,6 +117,7 @@ export function CreateDefectDialog({
       reproStepsMd: initialReproStepsMd,
       environmentMd: '',
       severity: 'medium',
+      scene: 'offline',
       priority: 'P2',
       requirementId: initialRequirementId,
       iterationId: '',
@@ -104,9 +125,6 @@ export function CreateDefectDialog({
     },
   });
   const [error, setError] = useState<string | null>(null);
-  const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', open));
-  const requirements = useQuery(requirementOptionsQuery(tenantId, projectId, open));
-  const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const mutation = useMutation({
     mutationFn: (values: FormValues) => {
       // An uncertain response must replay the exact request, including its key and payload.
@@ -122,6 +140,7 @@ export function CreateDefectDialog({
           reproStepsMd: values.reproStepsMd.trim() ? values.reproStepsMd : null,
           environmentMd: values.environmentMd.trim() ? values.environmentMd : null,
           severity: values.severity,
+          scene: values.scene,
           priority: values.priority,
           requirementId: values.requirementId || null,
           iterationId: values.iterationId || null,
@@ -133,6 +152,7 @@ export function CreateDefectDialog({
     },
   });
   const severity = useWatch({ control: form.control, name: 'severity' });
+  const scene = useWatch({ control: form.control, name: 'scene' });
   const priority = useWatch({ control: form.control, name: 'priority' });
   const documents = useWatch({ control: form.control, name: 'documents' });
   const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
@@ -143,6 +163,41 @@ export function CreateDefectDialog({
   const requirementId = useWatch({ control: form.control, name: 'requirementId' });
   const iterationId = useWatch({ control: form.control, name: 'iterationId' });
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
+  const initialRequirement = useQuery({
+    ...requirementDetailQuery(tenantId, projectId, initialRequirementId),
+    enabled: open && Boolean(initialRequirementId) && requirementId === initialRequirementId,
+  });
+  const loadRequirements = useCallback(
+    async ({ search, cursor, limit, signal }: SearchSelectRequest) => {
+      const page = await listRequirements(
+        tenantId,
+        projectId,
+        { q: search },
+        cursor ?? null,
+        limit,
+        signal,
+      );
+      return {
+        items: page.items.map((item) => ({
+          value: item.id,
+          label: `${item.code} · ${item.title}`,
+        })),
+        total: page.total,
+        nextCursor: page.pageInfo.nextCursor,
+      };
+    },
+    [tenantId, projectId],
+  );
+  const loadIterations = useCallback(
+    async ({ search, offset, limit, signal }: SearchSelectRequest) => {
+      const page = await listIterations(tenantId, projectId, { q: search }, offset, limit, signal);
+      return {
+        items: page.items.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` })),
+        total: page.total,
+      };
+    },
+    [tenantId, projectId],
+  );
   async function submit(values: FormValues): Promise<void> {
     setError(null);
     try {
@@ -161,6 +216,7 @@ export function CreateDefectDialog({
         iterationId: '',
         assigneeId: '',
         severity: 'medium',
+        scene: 'offline',
         priority: 'P2',
         documents: undefined,
       });
@@ -179,6 +235,7 @@ export function CreateDefectDialog({
       setError(rejected ? message : `${message} 请重试原提交确认结果，避免重复创建。`);
     }
   }
+  const disabled = mutation.isPending || resultUnknown;
   return (
     <>
       <UnsavedNavigation
@@ -186,7 +243,16 @@ export function CreateDefectDialog({
         saving={mutation.isPending}
         description="缺陷提交结果尚未确认。请重试原提交确认结果，离开后可能无法判断是否已经创建。"
       />
-      <Dialog open={open} onOpenChange={(next) => !mutation.isPending && setOpen(next)}>
+      <Dialog
+        open={open}
+        onOpenChange={(next, details) => {
+          if (!next && full && details.reason === 'escape-key') {
+            setFull(false);
+            return;
+          }
+          setOpen(next);
+        }}
+      >
         <DialogTrigger
           render={
             trigger ?? (
@@ -197,140 +263,233 @@ export function CreateDefectDialog({
             )
           }
         />
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>新建缺陷</DialogTitle>
-            <DialogDescription>
-              缺陷提交后直接进入待处理；后续由处理人选择修复、非问题或需求设计调整等结论。
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent
+          showCloseButton={false}
+          className={cn(
+            'flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(960px,90vw)]',
+            full ? 'h-[calc(100dvh-2rem)] sm:max-w-[calc(100vw-2rem)]' : 'h-[85vh]',
+          )}
+        >
           <form
-            className="flex flex-col gap-5"
+            className="flex min-h-0 flex-1 flex-col"
             noValidate
             onSubmit={(event) => void form.handleSubmit(submit)(event)}
           >
-            <FieldSet disabled={mutation.isPending || resultUnknown}>
-              <FieldGroup>
-                <Field data-invalid={Boolean(form.formState.errors.title)}>
-                  <FieldLabel htmlFor="defect-title">标题</FieldLabel>
-                  <Input
-                    id="defect-title"
-                    placeholder="描述可复现的问题"
-                    aria-invalid={Boolean(form.formState.errors.title)}
-                    {...form.register('title')}
+            <DialogHeader className="shrink-0 gap-3 border-b p-4 pr-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <DialogTitle className="sr-only">新建缺陷</DialogTitle>
+                  <DialogDescription className="sr-only">
+                    填写缺陷名称、属性和问题信息后提交。
+                  </DialogDescription>
+                  <Field data-invalid={Boolean(form.formState.errors.title)} className="gap-1">
+                    <FieldLabel htmlFor="defect-title" className="sr-only">
+                      标题
+                    </FieldLabel>
+                    <Input
+                      id="defect-title"
+                      placeholder="输入缺陷名称"
+                      aria-invalid={Boolean(form.formState.errors.title)}
+                      maxLength={200}
+                      disabled={disabled}
+                      className="h-8 rounded-md border-transparent bg-transparent px-0 text-[18px] font-semibold shadow-none hover:bg-secondary focus-visible:bg-secondary md:text-[18px]"
+                      {...form.register('title')}
+                    />
+                    <FieldError errors={[form.formState.errors.title]} />
+                  </Field>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          aria-label={full ? '退出全屏' : '全屏查看'}
+                          onClick={() => setFull((value) => !value)}
+                        />
+                      }
+                    >
+                      {full ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
+                    </TooltipTrigger>
+                    <TooltipContent>{full ? '退出全屏' : '全屏查看'}</TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-8"
+                          aria-label="关闭"
+                          disabled={mutation.isPending}
+                          onClick={() => setOpen(false)}
+                        />
+                      }
+                    >
+                      <XIcon className="size-5" />
+                    </TooltipTrigger>
+                    <TooltipContent>关闭</TooltipContent>
+                  </Tooltip>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <ProjectMemberSearchSelect
+                  tenantId={tenantId}
+                  projectId={projectId}
+                  mode="assign"
+                  value={assigneeId}
+                  disabled={disabled}
+                  onChange={(value) =>
+                    form.setValue('assigneeId', value ?? '', { shouldDirty: true })
+                  }
+                />
+                <span className="inline-flex h-7 items-center rounded-md bg-secondary px-2.5 text-[13px] text-muted-foreground">
+                  待处理
+                </span>
+                <Select
+                  value={scene}
+                  disabled={disabled}
+                  onValueChange={(value) =>
+                    value && form.setValue('scene', value, { shouldDirty: true })
+                  }
+                >
+                  <SelectTrigger aria-label="缺陷场景">
+                    <SelectValue>场景 {defectSceneLabels[scene]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {defectSceneSchema.options.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {defectSceneLabels[value]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={severity}
+                  disabled={disabled}
+                  onValueChange={(value) =>
+                    value && form.setValue('severity', value, { shouldDirty: true })
+                  }
+                >
+                  <SelectTrigger aria-label="严重程度">
+                    <SelectValue>
+                      严重程度 {{ critical: '致命', high: '高', medium: '中', low: '低' }[severity]}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['critical', 'high', 'medium', 'low'] as const).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {{ critical: '致命', high: '高', medium: '中', low: '低' }[value]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={priority}
+                  disabled={disabled}
+                  onValueChange={(value) =>
+                    value && form.setValue('priority', value, { shouldDirty: true })
+                  }
+                >
+                  <SelectTrigger aria-label="优先级">
+                    <SelectValue>
+                      <PriorityBadge priority={priority} />
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['P0', 'P1', 'P2', 'P3'] as const).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        <PriorityBadge priority={value} />
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="flex min-w-0 max-w-full items-center gap-2">
+                  <span className="shrink-0 text-xs text-muted-foreground">关联需求</span>
+                  <RemoteSearchSelect
+                    label="关联需求"
+                    placeholder="未关联"
+                    searchPlaceholder="搜索需求名称或编号"
+                    queryKey={[
+                      'tenant',
+                      tenantId,
+                      'project',
+                      projectId,
+                      'defects',
+                      'create',
+                      'requirements',
+                    ]}
+                    loadOptions={loadRequirements}
+                    disabled={disabled}
+                    className="w-60 max-w-full"
+                    pinnedOptions={[{ value: '', label: '未关联' }]}
+                    value={
+                      requirementId
+                        ? {
+                            value: requirementId,
+                            label:
+                              selectedRequirement?.value === requirementId
+                                ? selectedRequirement.label
+                                : initialRequirement.data
+                                  ? `${initialRequirement.data.code} · ${initialRequirement.data.title}`
+                                  : '所选需求',
+                          }
+                        : null
+                    }
+                    onChange={(next) => {
+                      setSelectedRequirement(next);
+                      form.setValue('requirementId', next?.value ?? '', { shouldDirty: true });
+                    }}
                   />
-                  <FieldError errors={[form.formState.errors.title]} />
-                </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel htmlFor="defect-severity">严重程度</FieldLabel>
-                    <Select
-                      value={severity}
-                      onValueChange={(value) => value && form.setValue('severity', value)}
-                    >
-                      <SelectTrigger id="defect-severity">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(['critical', 'high', 'medium', 'low'] as const).map((value) => (
-                          <SelectItem key={value} value={value}>
-                            {{ critical: '致命', high: '高', medium: '中', low: '低' }[value]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="defect-priority">优先级</FieldLabel>
-                    <Select
-                      value={priority}
-                      onValueChange={(value) => value && form.setValue('priority', value)}
-                    >
-                      <SelectTrigger id="defect-priority">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(['P0', 'P1', 'P2', 'P3'] as const).map((value) => (
-                          <SelectItem key={value} value={value}>
-                            {value}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <Field>
-                    <FieldLabel htmlFor="defect-assignee">负责人</FieldLabel>
-                    <Select
-                      value={assigneeId || 'none'}
-                      onValueChange={(value) =>
-                        form.setValue('assigneeId', value === 'none' ? '' : (value ?? ''))
-                      }
-                    >
-                      <SelectTrigger id="defect-assignee">
-                        <SelectValue>
-                          {assigneeId
-                            ? (members.data?.items.find((item) => item.userId === assigneeId)
-                                ?.displayName ?? '已选成员')
-                            : '未分配'}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">未分配</SelectItem>
-                        {members.data?.items.map((member) => (
-                          <SelectItem key={member.userId} value={member.userId}>
-                            {member.displayName}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="defect-requirement">关联需求</FieldLabel>
-                    <Select
-                      value={requirementId || 'none'}
-                      onValueChange={(value) =>
-                        form.setValue('requirementId', value === 'none' ? '' : (value ?? ''))
-                      }
-                    >
-                      <SelectTrigger id="defect-requirement">
-                        <SelectValue>{requirementId ? '已选需求' : '未关联'}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">未关联</SelectItem>
-                        {requirements.data?.items.map((requirement) => (
-                          <SelectItem key={requirement.id} value={requirement.id}>
-                            {requirement.code} · {requirement.title}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="defect-iteration">发现迭代</FieldLabel>
-                    <Select
-                      value={iterationId || 'none'}
-                      onValueChange={(value) =>
-                        form.setValue('iterationId', value === 'none' ? '' : (value ?? ''))
-                      }
-                    >
-                      <SelectTrigger id="defect-iteration">
-                        <SelectValue>{iterationId ? '已选迭代' : '未排期'}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">未排期</SelectItem>
-                        {iterations.data?.items.map((iteration) => (
-                          <SelectItem key={iteration.id} value={iteration.id}>
-                            {iteration.code} · {iteration.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                <div className="flex min-w-0 max-w-full items-center gap-2">
+                  <span className="shrink-0 text-xs text-muted-foreground">发现迭代</span>
+                  <RemoteSearchSelect
+                    label="发现迭代"
+                    placeholder="未排期"
+                    searchPlaceholder="搜索迭代名称或编号"
+                    queryKey={[
+                      'tenant',
+                      tenantId,
+                      'project',
+                      projectId,
+                      'defects',
+                      'create',
+                      'iterations',
+                    ]}
+                    loadOptions={loadIterations}
+                    disabled={disabled}
+                    className="w-44 max-w-full"
+                    pinnedOptions={[{ value: '', label: '未排期' }]}
+                    value={
+                      iterationId
+                        ? {
+                            value: iterationId,
+                            label:
+                              selectedIteration?.value === iterationId
+                                ? selectedIteration.label
+                                : '所选迭代',
+                          }
+                        : null
+                    }
+                    onChange={(next) => {
+                      setSelectedIteration(next);
+                      form.setValue('iterationId', next?.value ?? '', { shouldDirty: true });
+                    }}
+                  />
                 </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="min-h-0 flex-1" viewportProps={{ 'aria-label': '新建缺陷正文' }}>
+              <div className="flex min-w-0 flex-col gap-6 p-4">
                 <Field data-invalid={Boolean(form.formState.errors.descriptionMd)}>
-                  <FieldLabel>问题描述（Markdown）</FieldLabel>
+                  <FieldLabel className="text-sm font-semibold">问题描述</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.descriptionMd}
@@ -347,12 +506,13 @@ export function CreateDefectDialog({
                       ariaLabel="缺陷问题描述"
                       placeholder="支持 Markdown，可粘贴或上传图片、表格和代码"
                       uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                      height={220}
                     />
                   </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.descriptionMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.expectedMd)}>
-                  <FieldLabel>期望结果（Markdown）</FieldLabel>
+                  <FieldLabel className="text-sm font-semibold">期望结果</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.expectedMd}
@@ -369,13 +529,13 @@ export function CreateDefectDialog({
                       ariaLabel="缺陷期望结果"
                       placeholder="描述正确的结果，可插入图片或代码片段"
                       uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={220}
+                      height={180}
                     />
                   </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.expectedMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.actualMd)}>
-                  <FieldLabel>实际结果（Markdown）</FieldLabel>
+                  <FieldLabel className="text-sm font-semibold">实际结果</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.actualMd}
@@ -392,13 +552,13 @@ export function CreateDefectDialog({
                       ariaLabel="缺陷实际结果"
                       placeholder="描述实际表现，可粘贴截图或日志"
                       uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={220}
+                      height={180}
                     />
                   </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.actualMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.reproStepsMd)}>
-                  <FieldLabel>复现步骤（Markdown）</FieldLabel>
+                  <FieldLabel className="text-sm font-semibold">复现步骤</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.reproStepsMd}
@@ -415,13 +575,13 @@ export function CreateDefectDialog({
                       ariaLabel="缺陷复现步骤"
                       placeholder="按执行顺序填写步骤，可使用有序列表并插入图片"
                       uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={220}
+                      height={180}
                     />
                   </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.reproStepsMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.environmentMd)}>
-                  <FieldLabel>环境信息（Markdown）</FieldLabel>
+                  <FieldLabel className="text-sm font-semibold">环境信息</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.environmentMd}
@@ -438,32 +598,34 @@ export function CreateDefectDialog({
                       ariaLabel="缺陷环境信息"
                       placeholder="填写设备、浏览器、版本等信息，可附环境截图"
                       uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={220}
+                      height={180}
                     />
                   </WorkItemAttachmentMedia>
                   <FieldError errors={[form.formState.errors.environmentMd]} />
                 </Field>
-              </FieldGroup>
-            </FieldSet>
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={mutation.isPending}
-                onClick={() => setOpen(false)}
-              >
-                取消
-              </Button>
-              <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending ? <Spinner /> : null}
-                {resultUnknown ? '重试原提交' : '提交缺陷'}
-              </Button>
-            </DialogFooter>
+              </div>
+            </ScrollArea>
+            <footer className="flex shrink-0 flex-col gap-3 border-t bg-popover p-4">
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={mutation.isPending}
+                  onClick={() => setOpen(false)}
+                >
+                  取消
+                </Button>
+                <Button type="submit" disabled={mutation.isPending}>
+                  {mutation.isPending ? <Spinner /> : null}
+                  {resultUnknown ? '重试原提交' : '提交缺陷'}
+                </Button>
+              </div>
+            </footer>
           </form>
         </DialogContent>
       </Dialog>

@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { defectCiCallback, defectQuery, defectTransition } from '../defects/dto/defects.dto.js';
+import {
+  defectCiCallback,
+  defectQuery,
+  defectTransition,
+  defectScene,
+} from '../defects/dto/defects.dto.js';
 import { defectStatus } from '../defects/defect-status.js';
 
 export const listDefectsInput = defectQuery.extend({ projectId: z.uuid() });
@@ -62,6 +67,7 @@ export const myDefectsResponse = z.strictObject({
       title: z.string(),
       status: defectStatus,
       severity: z.string(),
+      scene: defectScene,
       priority: z.string(),
       version: z.number().int(),
       updatedAt: z.iso.datetime(),

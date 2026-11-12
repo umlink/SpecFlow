@@ -22,6 +22,8 @@ export const defectResolutionSchema = z.enum([
   'design_change_required',
 ]);
 export const defectSeveritySchema = z.enum(['critical', 'high', 'medium', 'low']);
+export const defectSceneSchema = z.enum(['online', 'offline']);
+export const defectSceneLabels = { online: '线上', offline: '线下' } as const;
 export const defectPrioritySchema = z.enum(['P0', 'P1', 'P2', 'P3']);
 const sourceSchema = z
   .object({
@@ -40,6 +42,7 @@ export const defectSummarySchema = z.object({
   status: defectStatusSchema,
   resolution: defectResolutionSchema.nullable(),
   severity: defectSeveritySchema,
+  scene: defectSceneSchema,
   priority: defectPrioritySchema,
   reporter: userSummary,
   assignee: userSummary.nullable(),
@@ -111,6 +114,7 @@ export const defectHistorySchema = z.object({
 export type DefectStatus = z.infer<typeof defectStatusSchema>;
 export type DefectResolution = z.infer<typeof defectResolutionSchema>;
 export type DefectSeverity = z.infer<typeof defectSeveritySchema>;
+export type DefectScene = z.infer<typeof defectSceneSchema>;
 export type DefectPriority = z.infer<typeof defectPrioritySchema>;
 export type DefectSummary = z.infer<typeof defectSummarySchema>;
 export type DefectDetail = z.infer<typeof defectDetailSchema>;

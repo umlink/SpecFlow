@@ -13,6 +13,7 @@ import {
   requirementExportQuery,
   timeExportQuery,
   defectExportQuery,
+  testCaseExportQuery,
 } from './dto/exports.dto.js';
 
 const excel = {
@@ -26,6 +27,23 @@ const excel = {
 @Controller('tenants/:tenantId/projects/:projectId/exports')
 export class ExportsController {
   constructor(private readonly exports: ExportsService) {}
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('X-Export-Max-Bytes', '5242880')
+  @Header('X-Export-Consistency', 'live-batched')
+  @Get('test-cases.xlsx')
+  @ApiRawEndpoint({ operationId: 'exportTestCasesExcel', status: 200, response: excel })
+  async testCases(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams })
+    { tenantId: tid, projectId: pid }: z.infer<typeof projectScopeParams>,
+    @Query({ schema: testCaseExportQuery }) query: z.infer<typeof testCaseExportQuery>,
+  ) {
+    return new StreamableFile(
+      await this.exports.open(actor, tid, pid, { kind: 'test-cases', query }),
+      { type: XLSX_MIME, disposition: 'attachment; filename="test-cases.xlsx"' },
+    );
+  }
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('X-Export-Max-Bytes', '5242880')

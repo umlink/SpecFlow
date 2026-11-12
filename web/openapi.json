@@ -58171,6 +58171,276 @@
         ]
       }
     },
+    "/api/tenants/{tenantId}/projects/{projectId}/exports/test-cases.xlsx": {
+      "get": {
+        "operationId": "exportTestCasesExcel",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "requirementId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "retired"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "api",
+                "browser",
+                "script",
+                "manual"
+              ]
+            }
+          },
+          {
+            "name": "priority",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "P0",
+                "P1",
+                "P2",
+                "P3"
+              ]
+            }
+          },
+          {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "executionStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "passed",
+                "failed"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Excel workbook; limit is batch size. Live batches, maximum 5 MiB source cells and XLSX file; errors or permission loss abort the download.",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error envelope",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before explicitly retrying after a rate/capacity rejection.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
     "/api/tenants/{tenantId}/projects/{projectId}/exports/tasks.xlsx": {
       "get": {
         "operationId": "exportTasksExcel",
@@ -59233,6 +59503,22 @@
                   "high",
                   "medium",
                   "low"
+                ]
+              }
+            }
+          },
+          {
+            "name": "scene",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "online",
+                  "offline"
                 ]
               }
             }
@@ -69936,6 +70222,13 @@
                               "severity": {
                                 "type": "string"
                               },
+                              "scene": {
+                                "type": "string",
+                                "enum": [
+                                  "online",
+                                  "offline"
+                                ]
+                              },
                               "priority": {
                                 "type": "string"
                               },
@@ -69987,6 +70280,7 @@
                               "title",
                               "status",
                               "severity",
+                              "scene",
                               "priority",
                               "version",
                               "updatedAt",
@@ -70310,6 +70604,14 @@
                             "high",
                             "medium",
                             "low"
+                          ]
+                        },
+                        "scene": {
+                          "default": "offline",
+                          "type": "string",
+                          "enum": [
+                            "online",
+                            "offline"
                           ]
                         },
                         "priority": {
@@ -70694,6 +70996,7 @@
                         "status",
                         "resolution",
                         "severity",
+                        "scene",
                         "priority",
                         "reporter",
                         "assignee",
@@ -71022,6 +71325,14 @@
                             "low"
                           ]
                         },
+                        "scene": {
+                          "default": "offline",
+                          "type": "string",
+                          "enum": [
+                            "online",
+                            "offline"
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -71404,6 +71715,7 @@
                         "status",
                         "resolution",
                         "severity",
+                        "scene",
                         "priority",
                         "reporter",
                         "assignee",
@@ -71795,6 +72107,14 @@
                             "low"
                           ]
                         },
+                        "scene": {
+                          "default": "offline",
+                          "type": "string",
+                          "enum": [
+                            "online",
+                            "offline"
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -72177,6 +72497,7 @@
                         "status",
                         "resolution",
                         "severity",
+                        "scene",
                         "priority",
                         "reporter",
                         "assignee",
@@ -84263,6 +84584,22 @@
             }
           },
           {
+            "name": "scene",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "online",
+                  "offline"
+                ]
+              }
+            }
+          },
+          {
             "name": "priority",
             "required": false,
             "in": "query",
@@ -84370,6 +84707,14 @@
                                   "high",
                                   "medium",
                                   "low"
+                                ]
+                              },
+                              "scene": {
+                                "default": "offline",
+                                "type": "string",
+                                "enum": [
+                                  "online",
+                                  "offline"
                                 ]
                               },
                               "priority": {
@@ -84608,6 +84953,7 @@
                               "status",
                               "resolution",
                               "severity",
+                              "scene",
                               "priority",
                               "reporter",
                               "assignee",
@@ -84949,6 +85295,13 @@
                       "low"
                     ]
                   },
+                  "scene": {
+                    "type": "string",
+                    "enum": [
+                      "online",
+                      "offline"
+                    ]
+                  },
                   "priority": {
                     "default": "P2",
                     "type": "string",
@@ -85083,6 +85436,14 @@
                             "high",
                             "medium",
                             "low"
+                          ]
+                        },
+                        "scene": {
+                          "default": "offline",
+                          "type": "string",
+                          "enum": [
+                            "online",
+                            "offline"
                           ]
                         },
                         "priority": {
@@ -85467,6 +85828,7 @@
                         "status",
                         "resolution",
                         "severity",
+                        "scene",
                         "priority",
                         "reporter",
                         "assignee",
@@ -85763,6 +86125,14 @@
                             "low"
                           ]
                         },
+                        "scene": {
+                          "default": "offline",
+                          "type": "string",
+                          "enum": [
+                            "online",
+                            "offline"
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -86145,6 +86515,7 @@
                         "status",
                         "resolution",
                         "severity",
+                        "scene",
                         "priority",
                         "reporter",
                         "assignee",
@@ -86463,6 +86834,13 @@
                       "low"
                     ]
                   },
+                  "scene": {
+                    "type": "string",
+                    "enum": [
+                      "online",
+                      "offline"
+                    ]
+                  },
                   "priority": {
                     "type": "string",
                     "enum": [
@@ -86588,6 +86966,14 @@
                             "high",
                             "medium",
                             "low"
+                          ]
+                        },
+                        "scene": {
+                          "default": "offline",
+                          "type": "string",
+                          "enum": [
+                            "online",
+                            "offline"
                           ]
                         },
                         "priority": {
@@ -86972,6 +87358,7 @@
                         "status",
                         "resolution",
                         "severity",
+                        "scene",
                         "priority",
                         "reporter",
                         "assignee",
@@ -87333,6 +87720,14 @@
                             "low"
                           ]
                         },
+                        "scene": {
+                          "default": "offline",
+                          "type": "string",
+                          "enum": [
+                            "online",
+                            "offline"
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -87715,6 +88110,7 @@
                         "status",
                         "resolution",
                         "severity",
+                        "scene",
                         "priority",
                         "reporter",
                         "assignee",
@@ -88129,6 +88525,14 @@
                             "low"
                           ]
                         },
+                        "scene": {
+                          "default": "offline",
+                          "type": "string",
+                          "enum": [
+                            "online",
+                            "offline"
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -88511,6 +88915,7 @@
                         "status",
                         "resolution",
                         "severity",
+                        "scene",
                         "priority",
                         "reporter",
                         "assignee",

@@ -35,6 +35,7 @@ const summarySelect = {
   status: true,
   resolution: true,
   severity: true,
+  scene: true,
   priority: true,
   requirementId: true,
   requirementCodeSnapshot: true,
@@ -110,6 +111,7 @@ function summary(row: SummaryRow): z.infer<typeof dto.defectSummary> {
     status: row.status,
     resolution: row.resolution,
     severity: row.severity,
+    scene: row.scene,
     priority: row.priority,
     reporter: row.reporterIdRelation,
     assignee: row.assigneeIdRelation,
@@ -338,6 +340,7 @@ export class DefectsService {
         ...(query.status?.length ? { status: { in: query.status } } : {}),
         ...(query.resolution?.length ? { resolution: { in: query.resolution } } : {}),
         ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
+        ...(query.scene?.length ? { scene: { in: query.scene } } : {}),
         ...(query.priority?.length ? { priority: { in: query.priority } } : {}),
         ...(query.keyword
           ? { OR: [{ code: { contains: query.keyword } }, { title: { contains: query.keyword } }] }
@@ -444,6 +447,8 @@ export class DefectsService {
                 'environmentMd',
               ]),
               severity: body.severity,
+              // Preserve pre-scene request hashes; default only when persisting the new row.
+              scene: body.scene ?? 'offline',
               priority: body.priority,
               status: 'reported',
               reporterId: actor.userId,
@@ -563,6 +568,7 @@ export class DefectsService {
           ...(body.reproStepsMd !== undefined ? { reproStepsMd: body.reproStepsMd } : {}),
           ...(body.environmentMd !== undefined ? { environmentMd: body.environmentMd } : {}),
           ...(body.severity !== undefined ? { severity: body.severity } : {}),
+          ...(body.scene !== undefined ? { scene: body.scene } : {}),
           ...(body.priority !== undefined ? { priority: body.priority } : {}),
           ...(body.assigneeId !== undefined ? { assigneeId: body.assigneeId } : {}),
           ...(body.relatedTaskId !== undefined ? { relatedTaskId: body.relatedTaskId } : {}),

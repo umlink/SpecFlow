@@ -52,6 +52,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `title`               | string                                                                                              |
 | `status`              | string                                                                                              |
 | `resolution`          | string / null                                                                                       |
+| `scene`               | string；`online`（线上）/ `offline`（线下）                                                         |
 | `severity`            | string                                                                                              |
 | `priority`            | string                                                                                              |
 | `reporter`            | object；字段：id, displayName                                                                       |
@@ -84,4 +85,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerDefectContext; sha256: beb20f49cbb2a8596df1f0f4eccfbdd7e33bc2f5ab656b10ec554199eaa0511b; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->
+<!-- contract-operation: developerDefectContext; sha256: 55e9e3d48efa78b533adcb37a0e3cab187f1c6252c7c8f044e0812b89684874f; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->

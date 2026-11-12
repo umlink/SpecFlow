@@ -48,6 +48,7 @@ for (const width of [1440, 1280, 1024]) {
       status: 'reported',
       resolution: null,
       severity: 'medium',
+      scene: 'online',
       priority: 'P2',
       reporter: actor,
       assignee: null,
@@ -81,7 +82,7 @@ for (const width of [1440, 1280, 1024]) {
           const body: unknown = request.postDataJSON();
           const key = request.headers()['idempotency-key'];
           if (!key) throw new Error('Missing idempotency key');
-          z.object({ title: z.literal(defect.title) }).parse(body);
+          z.object({ title: z.literal(defect.title), scene: z.literal('online') }).parse(body);
           requests.push({ key, body });
           persisted.add(key);
           if (requests.length === 1) return route.abort('failed');
@@ -100,7 +101,39 @@ for (const width of [1440, 1280, 1024]) {
     await page.goto(`/organizations/${tenantA}/projects/${projectId}/defects`);
     await page.getByRole('button', { name: '新建缺陷', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '新建缺陷', exact: true });
+    await expect(dialog.getByRole('button', { name: '缺陷场景', exact: true })).toContainText(
+      '线下',
+    );
+    await dialog.getByRole('button', { name: '缺陷场景', exact: true }).click();
+    await page.getByRole('menuitemradio', { name: '线上', exact: true }).click();
+    if (await page.getByRole('menu').count()) await page.keyboard.press('Escape');
     await dialog.getByLabel('标题', { exact: true }).fill(defect.title);
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.width)
+      .toBeCloseTo(Math.min(960, width * 0.9), 0);
+    await dialog.getByRole('button', { name: '全屏查看', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: '退出全屏', exact: true })).toBeVisible();
+    await expect.poll(async () => (await dialog.boundingBox())?.width).toBeCloseTo(width - 32, 0);
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByRole('button', { name: '全屏查看', exact: true })).toBeVisible();
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.width)
+      .toBeCloseTo(Math.min(960, width * 0.9), 0);
+    await expect(dialog.getByLabel('标题', { exact: true })).toHaveValue(defect.title);
+    const footer = dialog.getByRole('button', { name: '提交缺陷', exact: true });
+    const footerBefore = await footer.boundingBox();
+    await dialog.locator('[aria-label="新建缺陷正文"]').evaluate((node: unknown) => {
+      if (
+        typeof node === 'object' &&
+        node !== null &&
+        'scrollHeight' in node &&
+        typeof node.scrollHeight === 'number' &&
+        'scrollTop' in node
+      )
+        node.scrollTop = node.scrollHeight;
+    });
+    await expect(dialog.getByRole('textbox', { name: '缺陷环境信息', exact: true })).toBeVisible();
+    expect((await footer.boundingBox())?.y).toBeCloseTo(footerBefore?.y ?? 0, 0);
     await dialog.getByRole('button', { name: '提交缺陷', exact: true }).click();
     await expect(dialog.getByText(/请重试原提交确认结果/)).toBeVisible();
     await expect(dialog.getByLabel('标题', { exact: true })).toBeDisabled();

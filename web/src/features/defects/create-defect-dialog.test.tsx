@@ -10,21 +10,12 @@ import { createDefect } from './api';
 
 vi.mock('./api', () => ({ createDefect: vi.fn() }));
 vi.mock('@/features/projects', () => ({
-  projectCandidatesQuery: () => ({
-    queryKey: ['members'],
-    queryFn: () => Promise.resolve({ items: [] }),
-  }),
-}));
-vi.mock('@/features/iterations', () => ({
-  projectIterationsQuery: () => ({
-    queryKey: ['iterations'],
-    queryFn: () => Promise.resolve({ items: [] }),
-  }),
+  ProjectMemberSearchSelect: () => null,
 }));
 vi.mock('@/features/requirements', () => ({
-  requirementOptionsQuery: () => ({
+  requirementDetailQuery: () => ({
     queryKey: ['requirements'],
-    queryFn: () => Promise.resolve({ items: [] }),
+    queryFn: () => Promise.resolve(null),
   }),
 }));
 vi.mock('@/components/business/markdown-editor', () => ({
@@ -66,6 +57,7 @@ const created: Awaited<ReturnType<typeof createDefect>> = {
   status: 'reported',
   resolution: null,
   severity: 'medium',
+  scene: 'offline',
   priority: 'P2',
   reporter: actor,
   assignee: null,

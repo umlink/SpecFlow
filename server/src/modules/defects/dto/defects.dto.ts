@@ -23,6 +23,7 @@ export const defectResolution = z.enum([
   'design_change_required',
 ]);
 export const defectSeverity = z.enum(['critical', 'high', 'medium', 'low']);
+export const defectScene = z.enum(['online', 'offline']);
 export const defectPersonScope = z.enum(['assigned_to_me', 'reported_by_me', 'all', 'selected']);
 export const defectPersonField = z.enum(['assignee', 'reporter']);
 const queryArray = <T extends z.ZodType>(item: T) =>
@@ -43,6 +44,7 @@ export const defectQuery = z
     status: queryArray(defectStatus),
     resolution: queryArray(defectResolution),
     severity: queryArray(defectSeverity),
+    scene: queryArray(defectScene),
     priority: queryArray(prioritySchema),
     keyword: z.string().trim().max(100).optional(),
   })
@@ -79,6 +81,7 @@ export const defectCreate = z.strictObject({
   environmentMd: markdownSchema.nullable().optional(),
   attachments: attachmentsSchema.default({ mountIds: [] }),
   severity: defectSeverity.default('medium'),
+  scene: defectScene.optional(),
   priority: prioritySchema.default('P2'),
   requirementId: z.uuid().nullable().optional(),
   iterationId: z.uuid().nullable().optional(),
@@ -104,6 +107,7 @@ export const defectPatch = z.strictObject({
   environmentMd: markdownSchema.nullable().optional(),
   attachments: attachmentsSchema.optional(),
   severity: defectSeverity.optional(),
+  scene: defectScene.optional(),
   priority: prioritySchema.optional(),
   requirementId: z.uuid().nullable().optional(),
   iterationId: z.uuid().nullable().optional(),
@@ -147,6 +151,7 @@ export const defectSummary = z.strictObject({
   status: defectStatus,
   resolution: defectResolution.nullable(),
   severity: defectSeverity,
+  scene: defectScene.default('offline'),
   priority: prioritySchema,
   reporter: userSummary,
   assignee: userSummary.nullable(),

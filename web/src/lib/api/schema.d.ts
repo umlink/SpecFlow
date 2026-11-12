@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 4a2a6cc77e4b5bc11502ae9cd41933e45d1a93f9a86b4e8368a98d03e9bfd9bc
+// Generated from web/openapi.json; SHA-256: 0d0d3f8dd56e81f0164acf7d546aefb74ef488b563fc6d1fac4bf59bb1aa274b
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -2127,6 +2127,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listTenantAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/exports/test-cases.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportTestCasesExcel"];
         put?: never;
         post?: never;
         delete?: never;
@@ -30885,6 +30901,148 @@ export interface operations {
             };
         };
     };
+    exportTestCasesExcel: {
+        parameters: {
+            query: {
+                limit?: number;
+                cursor?: string;
+                requirementId: string;
+                state?: "active" | "retired";
+                method?: "api" | "browser" | "script" | "manual";
+                priority?: "P0" | "P1" | "P2" | "P3";
+                code?: string;
+                executionStatus?: "pending" | "passed" | "failed";
+            };
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excel workbook; limit is batch size. Live batches, maximum 5 MiB source cells and XLSX file; errors or permission loss abort the download. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     exportTasksExcel: {
         parameters: {
             query?: {
@@ -31334,6 +31492,7 @@ export interface operations {
                 status?: ("reported" | "in_progress" | "waiting_design" | "ready_for_retest" | "closed" | "reopened")[];
                 resolution?: ("fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required")[];
                 severity?: ("critical" | "high" | "medium" | "low")[];
+                scene?: ("online" | "offline")[];
                 priority?: ("P0" | "P1" | "P2" | "P3")[];
                 keyword?: string;
             };
@@ -36524,6 +36683,8 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "reported" | "in_progress" | "waiting_design" | "ready_for_retest" | "closed" | "reopened";
                                 severity: string;
+                                /** @enum {string} */
+                                scene: "online" | "offline";
                                 priority: string;
                                 version: number;
                                 /** Format: date-time */
@@ -36699,6 +36860,11 @@ export interface operations {
                             resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                             /** @enum {string} */
                             severity: "critical" | "high" | "medium" | "low";
+                            /**
+                             * @default offline
+                             * @enum {string}
+                             */
+                            scene: "online" | "offline";
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -36947,6 +37113,11 @@ export interface operations {
                             resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                             /** @enum {string} */
                             severity: "critical" | "high" | "medium" | "low";
+                            /**
+                             * @default offline
+                             * @enum {string}
+                             */
+                            scene: "online" | "offline";
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -37207,6 +37378,11 @@ export interface operations {
                             resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                             /** @enum {string} */
                             severity: "critical" | "high" | "medium" | "low";
+                            /**
+                             * @default offline
+                             * @enum {string}
+                             */
+                            scene: "online" | "offline";
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -42655,6 +42831,7 @@ export interface operations {
                 status?: ("reported" | "in_progress" | "waiting_design" | "ready_for_retest" | "closed" | "reopened")[];
                 resolution?: ("fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required")[];
                 severity?: ("critical" | "high" | "medium" | "low")[];
+                scene?: ("online" | "offline")[];
                 priority?: ("P0" | "P1" | "P2" | "P3")[];
                 keyword?: string;
             };
@@ -42689,6 +42866,11 @@ export interface operations {
                                 resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                                 /** @enum {string} */
                                 severity: "critical" | "high" | "medium" | "low";
+                                /**
+                                 * @default offline
+                                 * @enum {string}
+                                 */
+                                scene: "online" | "offline";
                                 /** @enum {string} */
                                 priority: "P0" | "P1" | "P2" | "P3";
                                 reporter: {
@@ -42909,6 +43091,8 @@ export interface operations {
                      * @enum {string}
                      */
                     severity?: "critical" | "high" | "medium" | "low";
+                    /** @enum {string} */
+                    scene?: "online" | "offline";
                     /**
                      * @default P2
                      * @enum {string}
@@ -42949,6 +43133,11 @@ export interface operations {
                             resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                             /** @enum {string} */
                             severity: "critical" | "high" | "medium" | "low";
+                            /**
+                             * @default offline
+                             * @enum {string}
+                             */
+                            scene: "online" | "offline";
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -43185,6 +43374,11 @@ export interface operations {
                             resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                             /** @enum {string} */
                             severity: "critical" | "high" | "medium" | "low";
+                            /**
+                             * @default offline
+                             * @enum {string}
+                             */
+                            scene: "online" | "offline";
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -43424,6 +43618,8 @@ export interface operations {
                     /** @enum {string} */
                     severity?: "critical" | "high" | "medium" | "low";
                     /** @enum {string} */
+                    scene?: "online" | "offline";
+                    /** @enum {string} */
                     priority?: "P0" | "P1" | "P2" | "P3";
                     /** Format: uuid */
                     requirementId?: string | null;
@@ -43458,6 +43654,11 @@ export interface operations {
                             resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                             /** @enum {string} */
                             severity: "critical" | "high" | "medium" | "low";
+                            /**
+                             * @default offline
+                             * @enum {string}
+                             */
+                            scene: "online" | "offline";
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -43707,6 +43908,11 @@ export interface operations {
                             resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                             /** @enum {string} */
                             severity: "critical" | "high" | "medium" | "low";
+                            /**
+                             * @default offline
+                             * @enum {string}
+                             */
+                            scene: "online" | "offline";
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -43967,6 +44173,11 @@ export interface operations {
                             resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                             /** @enum {string} */
                             severity: "critical" | "high" | "medium" | "low";
+                            /**
+                             * @default offline
+                             * @enum {string}
+                             */
+                            scene: "online" | "offline";
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {

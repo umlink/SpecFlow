@@ -108,7 +108,7 @@ export function RequirementTasksCard({
   ];
   return (
     <>
-      <Card variant="section" id="related-tasks" className="scroll-mt-6 pt-0">
+      <Card variant="section" id="related-tasks" className="scroll-mt-6 border-b-0 pt-0">
         <CardHeader>
           <CardTitle>关联任务</CardTitle>
           <CardDescription>
@@ -194,7 +194,7 @@ export function RequirementTasksCard({
             </Empty>
           )}
         </CardContent>
-        <CardFooter className="flex flex-wrap gap-2">
+        <CardFooter className="flex flex-wrap gap-2 border-t-0">
           <Button
             variant="secondary"
             size="sm"

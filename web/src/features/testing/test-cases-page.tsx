@@ -526,7 +526,7 @@ function ScopedTestCasesPage() {
               <p>当前范围还没有测试用例。</p>
             </Empty>
           ) : (
-            <Card variant="section">
+            <Card variant="section" className="border-b-0">
               <CardHeader>
                 <CardTitle className="text-base">正式用例</CardTitle>
               </CardHeader>

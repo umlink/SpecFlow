@@ -103,7 +103,7 @@ export function TimeEntriesPanel({
     }
   }
   return (
-    <Card variant="section">
+    <Card variant="section" className="border-b-0">
       <CardHeader className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <CardTitle>工时明细</CardTitle>

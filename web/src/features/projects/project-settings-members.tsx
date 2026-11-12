@@ -387,7 +387,7 @@ export function ProjectMembersCard({
     setOffset(0);
   }
   return (
-    <Card variant="section">
+    <Card variant="section" className="border-b-0">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -520,7 +520,7 @@ export function ProjectMembersCard({
         )}
       </CardContent>
       {query.isSuccess && query.data.total > PAGE_SIZE && (
-        <CardFooter className="justify-between gap-3">
+        <CardFooter className="justify-between gap-3 border-t-0">
           <span className="text-xs text-muted-foreground" aria-live="polite">
             第 {query.data.offset + 1}–{query.data.offset + query.data.items.length} 个 · 共{' '}
             {query.data.total} 名成员

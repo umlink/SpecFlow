@@ -6,7 +6,7 @@ import { mockApi, tenantA } from './support/api-fixture.js';
 type ElementRectReader = {
   getBoundingClientRect(): { x: number; width: number; top: number; bottom: number };
 };
-async function setup(page: Page, total: number, isDenied = () => false) {
+async function setup(page: Page, total: number, isDenied = () => false, taskCount = 1) {
   await mockApi(page);
   await page.route(
     /\/overview(?:\/(?:workload|iteration-delays|blocked-tasks|overdue-tasks))?(?:\?.*)?$/,
@@ -25,6 +25,19 @@ async function setup(page: Page, total: number, isDenied = () => false) {
         });
       const url = new URL(route.request().url());
       const data = overview();
+      for (const key of ['blocked', 'overdue'] as const) {
+        const item = data[key].items[0];
+        if (item)
+          data[key] = {
+            ...data[key],
+            items: Array.from({ length: taskCount }, (_, index) => ({
+              ...item,
+              id: '00000000-0000-4000-8000-' + String(500 + index).padStart(12, '0'),
+              code: 'FLOW-T-' + (index + 1),
+            })),
+            total: taskCount,
+          };
+      }
       const offset = Number(url.searchParams.get('offset') ?? 0);
       data.load = {
         items: Array.from({ length: Math.min(10, Math.max(total - offset, 0)) }, (_, i) => ({
@@ -124,6 +137,38 @@ test('focused overview places filters after introduction and all four modules on
     });
   }
 });
+for (const taskCount of [0, 1, 3, 10]) {
+  test(`alert tables keep a single bottom boundary with ${taskCount} records (Mock)`, async ({
+    page,
+  }) => {
+    await setup(page, 15, undefined, taskCount);
+    await loginAndOpen(page);
+    for (const kind of ['blocked', 'overdue']) {
+      const panel = page.locator('#' + kind + '-tasks');
+      await panel.scrollIntoViewIfNeeded();
+      await expect(panel).toHaveCSS('border-bottom-width', '0px');
+      const table = panel.getByRole('table');
+      await expect(table).toBeVisible();
+      await expect(panel.locator('.po-pagination')).toHaveCSS('border-top-width', '0px');
+      if (!taskCount) {
+        await expect(table.getByText(/当前没有.*任务/)).toBeVisible();
+        continue;
+      }
+      const region = panel.getByRole('region', { name: /表格滚动区域/ });
+      await region.evaluate((element: { scrollTop: number; scrollHeight: number }) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      const lastRow = table.locator('tbody tr[aria-rowindex="' + (taskCount + 1) + '"]');
+      await expect(lastRow).toBeVisible();
+      for (const cell of await lastRow.locator('td').all())
+        await expect(cell).toHaveCSS('border-bottom-width', '0px');
+      if (taskCount > 1)
+        for (const cell of await lastRow.locator('xpath=preceding-sibling::tr[1]/td').all())
+          await expect(cell).toHaveCSS('border-bottom-width', '1px');
+    }
+  });
+}
+
 test('member pages remain addressable after reload and support zero workload', async ({ page }) => {
   await setup(page, 31);
   await loginAndOpen(page);

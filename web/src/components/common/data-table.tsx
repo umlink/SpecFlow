@@ -376,7 +376,8 @@ export function DataTable<TData>({
                         key={header.id}
                         scope="col"
                         className={cn(
-                          'relative border-b border-border bg-muted px-3 text-left text-sm font-bold whitespace-nowrap text-[#333]',
+                          'relative border-border bg-muted px-3 text-left text-sm font-bold whitespace-nowrap text-[#333]',
+                          (rows.length > 0 || Boolean(emptyState)) && 'border-b',
                           hasRightBorder(index) && 'border-r',
                         )}
                         style={cellStyle(index, true)}
@@ -476,7 +477,9 @@ export function DataTable<TData>({
                           key={cell.id}
                           style={cellStyle(index)}
                           className={cn(
-                            'border-b border-border bg-card px-3 py-0 group-hover:bg-muted group-focus-within:bg-muted',
+                            'border-border bg-card px-3 py-0 group-hover:bg-muted group-focus-within:bg-muted',
+                            // Use the logical row index: a virtual window's last row may not be the final record.
+                            virtualRow.index < rows.length - 1 && 'border-b',
                             hasRightBorder(index) && 'border-r',
                           )}
                         >
@@ -542,11 +545,11 @@ export function DataTable<TData>({
           </ScrollArea.Scrollbar>
           <ScrollArea.Corner />
         </ScrollArea.Root>
-        {/* Share the viewport's final border pixel instead of drawing two adjacent lines. */}
+        {/* The footer owns this divider; the final data row never draws a second one. */}
         {showFooter && (
           <div
             data-slot="data-table-footer"
-            className="relative z-10 -mt-px flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t bg-card px-3 py-1.5 text-xs text-muted-foreground"
+            className="relative z-10 flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t bg-card px-3 py-1.5 text-xs text-muted-foreground"
           >
             {pagination ? (
               <DataTablePagination

@@ -148,7 +148,7 @@ export function ProjectListPage() {
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground" aria-live="polite">
               第 {query.data.offset + 1}–{query.data.offset + query.data.items.length} 个 · 共{' '}
               {query.data.total} 个项目

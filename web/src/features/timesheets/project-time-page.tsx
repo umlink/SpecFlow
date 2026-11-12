@@ -164,8 +164,8 @@ function ReferenceCard({ data }: { data: TimeSummary }) {
 function CumulativeTable({ data }: { data: TimeSummary }) {
   const active = data.cumulative.active;
   return (
-    <section aria-labelledby="cumulative-time-title" className="rounded-xl border bg-card">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b px-5 py-4">
+    <section aria-labelledby="cumulative-time-title" className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 id="cumulative-time-title" className="text-base font-semibold">
             整个任务累计

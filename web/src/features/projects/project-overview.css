@@ -352,9 +352,6 @@
   margin-top: 12px;
   padding-top: 0;
 }
-.po-list-grid table tbody > tr:last-child > td {
-  border-bottom: 0;
-}
 .po-note {
   font-size: 11px;
   line-height: 1.7;

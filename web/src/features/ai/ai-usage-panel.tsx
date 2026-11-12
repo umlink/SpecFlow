@@ -37,7 +37,7 @@ export function AiUsagePanel({ tenantId }: { tenantId: string }) {
   const usage = query.data;
   return (
     <div className="flex flex-col gap-4">
-      <Card variant="section">
+      <Card variant="section" className="border-b-0">
         <CardHeader>
           <CardTitle>{usage.month} 用量</CardTitle>
           <CardDescription>

@@ -47,6 +47,24 @@ beforeEach(() => {
 });
 
 describe('DataTable user preferences', () => {
+  it.each([false, true])('draws separators only between records (footer: %s)', (showFooter) => {
+    const data = [
+      { id: 'R-1', name: '需求一' },
+      { id: 'R-2', name: '需求二' },
+    ];
+    const view = render(<DataTable {...props} data={data} showFooter={showFooter} />);
+    const table = screen.getByRole('table');
+    for (const cell of within(table).getAllByRole('cell').slice(0, 2))
+      expect(cell).toHaveClass('border-b');
+    for (const cell of within(table).getAllByRole('cell').slice(2))
+      expect(cell).not.toHaveClass('border-b');
+    view.rerender(<DataTable {...props} showFooter={showFooter} />);
+    for (const cell of within(table).getAllByRole('cell')) expect(cell).not.toHaveClass('border-b');
+    view.rerender(<DataTable {...props} data={[]} showFooter={showFooter} />);
+    for (const header of within(table).getAllByRole('columnheader'))
+      expect(header).not.toHaveClass('border-b');
+  });
+
   it('hides column settings by default and allows pages to opt in', async () => {
     const user = userEvent.setup();
     const view = render(<DataTable {...props} showHeading={false} />);
@@ -167,6 +185,8 @@ describe('DataTable user preferences', () => {
     expect(table.querySelectorAll('tfoot tr')).toHaveLength(1);
     expect(table).toHaveAttribute('aria-rowcount', '3');
     expect(screen.getByText('仅合计列')).toBeInTheDocument();
+    for (const cell of table.querySelectorAll('tbody td')) expect(cell).not.toHaveClass('border-b');
+    for (const cell of table.querySelectorAll('tfoot td')) expect(cell).toHaveClass('border-t');
     view.unmount();
     localStorage.setItem(
       'test.table',

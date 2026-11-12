@@ -8,10 +8,12 @@ async function expectSharedDivider(table: Locator, viewport: Locator) {
     .poll(async () => {
       const row = await lastRow.boundingBox();
       const bar = await footer.boundingBox();
-      return row && bar ? Math.abs(bar.y - (row.y + row.height - 1)) : 100;
+      return row && bar ? Math.abs(bar.y - (row.y + row.height)) : 100;
     })
     .toBeLessThan(1);
   await expect(footer).toHaveCSS('border-top-width', '1px');
+  for (const cell of await lastRow.locator('td').all())
+    await expect(cell).toHaveCSS('border-bottom-width', '0px');
 }
 
 for (const width of [1440, 1280, 1024]) {
@@ -141,6 +143,14 @@ for (const width of [1440, 1280, 1024]) {
       await expect
         .poll(() => viewport.evaluate((element: { clientHeight: number }) => element.clientHeight))
         .toBe(40 + 8 * 44);
+      if (length === 20) {
+        const windowLastRow = all.locator('tbody tr[aria-rowindex]').last();
+        await expect
+          .poll(async () => Number(await windowLastRow.getAttribute('aria-rowindex')))
+          .toBeLessThan(length + 1);
+        for (const cell of await windowLastRow.locator('td').all())
+          await expect(cell).toHaveCSS('border-bottom-width', '1px');
+      }
       await viewport.evaluate((element: { scrollTop: number; scrollHeight: number }) => {
         element.scrollTop = element.scrollHeight;
       });

@@ -59,7 +59,7 @@ PowerShell 复制快照可使用 `Copy-Item ../server/openapi.json ./openapi.jso
 
 access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认证写串行，广播只含退出/凭据变化。401的可重放读取最多刷新/重放一次；写操作不盲重试。403取消旧范围请求、清受限数据并显示权限错误，不退出全局账号。
 
-当前通用 Markdown 编辑器为 TipTap 3.33.0（`@tiptap/react` + `@tiptap/markdown`），正文以版本化 Tiptap JSON 保存，后端派生 Markdown 供 AI、导出与检索使用；旧 Markdown 正文兼容读取，PRD 与 AI 流式回答继续复用安全 Markdown 渲染组件。需求详情提供 MD 资料、专用 HTML 隔离预览和统一 AI 助手入口；原拆解独立页面支持持久个人会话、需求澄清、手选 PRD、覆盖评估、草稿保存与人工确认创建。交互采用 shadcn 官方 AI Elements Base UI 组合，正文沿用安全 Markdown。工作台按需只读详情仍保留自身的简要说明展示，不等同于完整需求详情。开发规范见 [docs/development.md](docs/development.md)。
+当前通用 Markdown 编辑器为 TipTap 3.33.0（`@tiptap/react` + `@tiptap/markdown`），正文以版本化 Tiptap JSON 保存，后端派生 Markdown 供 AI、导出与检索使用；旧 Markdown 正文、PRD、评论与 AI 流式回答统一经 TipTap 只读视图展示。阅读端保留 CommonMark/GFM、六级标题、公式、脚注、Mermaid 和受保护附件；Markdown 只在内存中转换，接口与历史数据不变。公式、脚注与四至六级标题属于阅读兼容，不扩大现有编辑保存契约。需求详情提供 MD 资料、专用 HTML 隔离预览和统一 AI 助手入口；原拆解独立页面支持持久个人会话、需求澄清、手选 PRD、覆盖评估、草稿保存与人工确认创建。交互采用 shadcn 官方 AI Elements Base UI 组合，正文沿用安全 Markdown。工作台按需只读详情仍保留自身的简要说明展示，不等同于完整需求详情。开发规范见 [docs/development.md](docs/development.md)。
 
 ## 业务交互
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import {
   NodeViewWrapper,
   NodeViewContent,
@@ -17,20 +17,24 @@ import { TableKit } from '@tiptap/extension-table';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { MarkdownPreview } from './markdown-preview';
+import { MarkdownCodeBlock } from './markdown-code-block';
+import { InlineMedia } from './markdown-media';
+import { safeBodyHref } from './markdown-read-document';
+const MermaidBlock = lazy(() => import('./mermaid-block'));
 import { InlineImage, InlineFileLink, inlineAttachmentId } from './attachment-image';
 import { imageWidthFromTitle, imageTitleWithWidth } from './markdown-image-size';
 export const editorContentClass = cn(
   'min-h-full text-sm leading-6 break-words outline-none',
-  '[&_p]:my-1.5 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold',
+  '[&_p]:my-2 [&_h1]:mt-6 [&_h1]:mb-3 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:mt-6 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-base [&_h3]:font-semibold [&_h4]:mt-4 [&_h4]:mb-2 [&_h4]:font-semibold [&_h5]:mt-4 [&_h5]:mb-2 [&_h5]:font-medium [&_h6]:mt-4 [&_h6]:mb-2 [&_h6]:font-medium [&>:first-child]:mt-0 [&>:last-child]:mb-0',
   '[&_a]:text-theme-emphasis [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground',
   '[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs',
   '[&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0',
   '[&_ul]:my-2 [&_ul_li]:ml-4 [&_ul_li]:list-disc [&_ol]:my-2 [&_ol_li]:ml-4 [&_ol_li]:list-decimal',
   '[&_ul[data-type=taskList]]:list-none [&_ul[data-type=taskList]_li]:ml-0 [&_ul[data-type=taskList]_li]:flex [&_ul[data-type=taskList]_li]:items-start [&_ul[data-type=taskList]_li]:gap-2 [&_ul[data-type=taskList]_li>label]:mt-1 [&_ul[data-type=taskList]_li>div]:min-w-0 [&_ul[data-type=taskList]_li>div]:flex-1',
+  '[&_[data-math=readBlockMath]]:my-4 [&_[data-math=readBlockMath]]:overflow-x-auto [&_[data-footnotes]]:mt-8 [&_[data-footnotes]]:border-t [&_[data-footnotes]]:border-border [&_[data-footnote-definition]]:my-3 [&_[data-footnote-ref]]:text-xs',
   '[&_hr]:my-3 [&_hr]:border-border [&_.tableWrapper]:overflow-x-auto',
   '[&_.selectedCell]:bg-primary/10 [&_td]:relative [&_th]:relative',
-  '[&_table]:table-fixed [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-border [&_th]:px-2 [&_th]:py-1 [&_th]:bg-muted',
+  '[&_table]:table-fixed [&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_table]:my-4 [&_table]:rounded-md [&_table]:overflow-hidden [&_table]:outline [&_table]:outline-1 [&_table]:outline-border [&_table]:-outline-offset-1 [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-border [&_th]:px-3 [&_th]:py-2.5 [&_th]:bg-muted/60 [&_th]:text-left [&_th]:font-medium [&_td_p]:my-0 [&_th_p]:my-0',
   '[&_p.is-editor-empty:first-child::before]:pointer-events-none [&_p.is-editor-empty:first-child::before]:float-left [&_p.is-editor-empty:first-child::before]:h-0 [&_p.is-editor-empty:first-child::before]:text-muted-foreground [&_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]',
 );
 
@@ -70,7 +74,11 @@ function AttachmentImageView({ node, selected, editor, getPos }: NodeViewProps) 
         className={cn('relative inline-flex max-w-full', selected && 'outline-2 outline-primary')}
         style={{ width }}
       >
-        <InlineImage src={src} alt={alt} width={width} preview={!editor.isEditable} />
+        {!editor.isEditable && /\.(mp4|webm|mov|m4v)$/i.test((alt ?? '').trim()) ? (
+          <InlineMedia src={src} alt={alt} />
+        ) : (
+          <InlineImage src={src} alt={alt} width={width} preview={!editor.isEditable} />
+        )}
         {selected && editor.isEditable && (
           <>
             <button
@@ -184,10 +192,18 @@ const AttachmentImage = Image.configure({ inline: true, allowBase64: false }).ex
 
 function CodeBlockView({ editor, node }: NodeViewProps) {
   const language = typeof node.attrs.language === 'string' ? node.attrs.language : '';
-  const fence = '`'.repeat(
-    Math.max(3, ...[...node.textContent.matchAll(/`+/g)].map((match) => match[0].length + 1)),
-  );
-  const source = `${fence}${language}\n${node.textContent}\n${fence}`;
+  const preview =
+    language === 'mermaid' ? (
+      <Suspense fallback={<span role="status">正在加载图表渲染器…</span>}>
+        <MermaidBlock chart={node.textContent} />
+      </Suspense>
+    ) : (
+      <MarkdownCodeBlock key={node.textContent} text={node.textContent + '\n'}>
+        <code className={language ? `language-${language}` : undefined}>
+          {node.textContent + '\n'}
+        </code>
+      </MarkdownCodeBlock>
+    );
   if (editor.isEditable) {
     if (language !== 'mermaid')
       return (
@@ -215,24 +231,33 @@ function CodeBlockView({ editor, node }: NodeViewProps) {
             </pre>
           </TabsContent>
           <TabsContent value="preview" contentEditable={false}>
-            <MarkdownPreview source={source} />
+            {preview}
           </TabsContent>
         </Tabs>
       </NodeViewWrapper>
     );
   }
+  if (language !== 'mermaid')
+    return (
+      <NodeViewWrapper>
+        <MarkdownCodeBlock key={node.textContent} text={node.textContent + '\n'}>
+          <NodeViewContent<'code'>
+            as="code"
+            className={language ? `language-${language}` : undefined}
+          />
+        </MarkdownCodeBlock>
+      </NodeViewWrapper>
+    );
   return (
     <NodeViewWrapper>
-      <div contentEditable={false}>
-        <MarkdownPreview source={source} />
-      </div>
+      <div contentEditable={false}>{preview}</div>
       {/* Without a target Tiptap appends its source DOM beside the preview. */}
       <NodeViewContent hidden aria-hidden="true" className="hidden" />
     </NodeViewWrapper>
   );
 }
 function BodyLinkView({ mark, editor }: MarkViewProps) {
-  const href = typeof mark.attrs.href === 'string' ? mark.attrs.href : '';
+  const href = safeBodyHref(typeof mark.attrs.href === 'string' ? mark.attrs.href : '');
   let name = typeof mark.attrs.title === 'string' ? mark.attrs.title : '';
   if (!inlineAttachmentId(href))
     return (
@@ -295,11 +320,11 @@ function kitWithViews() {
     },
   });
 }
-export function richTextExtensions(placeholder = '') {
+export function richTextExtensions(placeholder = '', reading = false) {
   const kit = kitWithViews();
   return [
     kit.configure({
-      heading: { levels: [1, 2, 3] },
+      heading: { levels: reading ? [1, 2, 3, 4, 5, 6] : [1, 2, 3] },
       link: {
         openOnClick: false,
         autolink: true,

@@ -80,3 +80,34 @@ describe('single Markdown technical plan', () => {
     expect(screen.queryByRole('button', { name: '编辑方案' })).not.toBeInTheDocument();
   });
 });
+
+it('places the create action below a minimal empty state and opens the Markdown editor', async () => {
+  const actual =
+    await vi.importActual<typeof import('./technical-plans.api')>('./technical-plans.api');
+  vi.mocked(taskPlanQuery).mockImplementation((t, p, id) => ({
+    ...actual.taskPlanQuery(t, p, id),
+    queryFn: () => Promise.resolve({ ...plan, status: 'missing' as const, bodyMd: null }),
+  }));
+  mount();
+  const empty = await screen.findByText('尚未生成技术方案');
+  const create = screen.getByRole('button', { name: '创建技术方案' });
+  expect(empty.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: '技术方案' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/SpecFlow 执行此任务前/)).not.toBeInTheDocument();
+  expect(screen.queryByText('未生成', { exact: true })).not.toBeInTheDocument();
+  fireEvent.click(create);
+  expect(screen.getByRole('textbox', { name: '技术方案正文' })).toHaveValue('');
+});
+it('shows stale plan content without instructional status chrome', async () => {
+  const actual =
+    await vi.importActual<typeof import('./technical-plans.api')>('./technical-plans.api');
+  vi.mocked(taskPlanQuery).mockImplementation((t, p, id) => ({
+    ...actual.taskPlanQuery(t, p, id),
+    queryFn: () => Promise.resolve({ ...plan, status: 'stale' as const }),
+  }));
+  mount();
+  await screen.findByText('原方案');
+  expect(screen.queryByText('方案来源已变化')).not.toBeInTheDocument();
+  expect(screen.queryByText('需更新')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '编辑方案' })).toBeInTheDocument();
+});

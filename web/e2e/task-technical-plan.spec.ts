@@ -3,7 +3,7 @@ import { fixtureTaskId, mockApi, tenantA } from './support/api-fixture.js';
 const projectId = '00000000-0000-4000-8000-000000000010';
 test('task edits one Markdown, keeps drafts on conflict and reads the saved plan (Mock API)', async ({
   page,
-}) => {
+}, testInfo) => {
   await mockApi(page, { authenticated: true });
   let bodyMd: string | null = null,
     revision = 0,
@@ -68,7 +68,22 @@ test('task edits one Markdown, keeps drafts on conflict and reads the saved plan
     `/organizations/${tenantA}/projects/${projectId}/tasks?taskId=${fixtureTaskId}&taskProjectId=${projectId}`,
   );
   await page.getByRole('tab', { name: '技术方案', exact: true }).click();
-  await page.getByRole('button', { name: '编写方案', exact: true }).click();
+  const panel = page.getByRole('region', { name: '任务技术方案' });
+  const tabs = page.getByRole('tab', { name: '技术方案', exact: true }).locator('..');
+  await expect(tabs).toHaveAttribute('data-variant', 'line');
+  await expect(tabs.getByRole('tab')).toHaveText([
+    /评论/,
+    '技术方案',
+    /子任务/,
+    /工时明细/,
+    /附件/,
+    /变更记录/,
+  ]);
+  await expect(panel.getByRole('heading', { name: '技术方案', exact: true })).toHaveCount(0);
+  await expect(panel.getByText(/SpecFlow 执行此任务前/)).toHaveCount(0);
+  await expect(panel.getByText('未生成', { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('technical-plan-empty.png'), fullPage: true });
+  await panel.getByRole('button', { name: '创建技术方案', exact: true }).click();
   const editor = page.getByLabel('技术方案正文', { exact: true });
   await editor.fill('实现时复用现有组件，保存后验证冲突提示。');
   await page.getByRole('button', { name: '保存方案', exact: true }).click();
@@ -81,7 +96,7 @@ test('task edits one Markdown, keeps drafts on conflict and reads the saved plan
   });
   conflict = false;
   await page.getByRole('button', { name: '保存方案', exact: true }).click();
-  await expect(page.getByText('可执行', { exact: true })).toBeVisible();
+  await expect(panel.getByText('可执行', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '编辑方案', exact: true })).toBeVisible();
   await expect(page.getByLabel('技术方案正文', { exact: true })).toHaveCount(0);
   await expect(

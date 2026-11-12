@@ -14,8 +14,8 @@ it('copies fenced source with indentation, special characters and line breaks; i
   const { rerender } = render(
     <MarkdownPreview source={'`inline`\n\n```shell\n  echo "$TOKEN"\nnext\n```'} />,
   );
-  expect(screen.getAllByRole('button', { name: '复制代码' })).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: '复制代码' }));
+  expect(await screen.findAllByRole('button', { name: '复制代码' })).toHaveLength(1);
+  fireEvent.click(await screen.findByRole('button', { name: '复制代码' }));
   await waitFor(() => expect(write).toHaveBeenCalledWith('  echo "$TOKEN"\nnext\n'));
   expect(await screen.findByText('已复制')).toBeInTheDocument();
   rerender(<MarkdownPreview source={'```shell\necho new-client\n```'} />);
@@ -24,7 +24,7 @@ it('copies fenced source with indentation, special characters and line breaks; i
 it('reports clipboard rejection and keeps the code selectable', async () => {
   clipboard(vi.fn().mockRejectedValue(new Error('denied')));
   render(<MarkdownPreview source={'```\nsource\n```'} />);
-  fireEvent.click(screen.getByRole('button', { name: '复制代码' }));
+  fireEvent.click(await screen.findByRole('button', { name: '复制代码' }));
   expect(await screen.findByText('复制失败，请选中下方代码手动复制。')).toBeInTheDocument();
   expect(screen.getByText('source')).toBeInTheDocument();
 });

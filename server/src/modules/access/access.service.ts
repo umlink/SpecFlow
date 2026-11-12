@@ -132,9 +132,17 @@ export class AccessService {
   async tenant(
     actor: Actor,
     tenantId: string,
-    options: TransactionOptions & { manage?: boolean; exclusiveTenant?: boolean } = {},
+    options: TransactionOptions & {
+      manage?: boolean;
+      exclusiveTenant?: boolean;
+      exclusiveMember?: boolean;
+    } = {},
   ): Promise<TenantContext> {
-    const protect = options.protect !== false || options.manage || options.exclusiveTenant;
+    const protect =
+      options.protect !== false ||
+      options.manage ||
+      options.exclusiveTenant ||
+      options.exclusiveMember;
     await this.account(actor, { ...options, protect: Boolean(protect) });
     if (actor.tenantId !== tenantId) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
     const sql = options.tx ?? this.db;
@@ -151,7 +159,12 @@ export class AccessService {
       );
     if (!tenant) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     if (tenant.status !== 'active') throw new BusinessError(403, 'TENANT_DISABLED');
-    const memberLock = options.tx && protect ? Prisma.sql`FOR SHARE` : Prisma.empty;
+    const memberLock =
+      options.tx && protect
+        ? options.exclusiveMember
+          ? Prisma.sql`FOR UPDATE`
+          : Prisma.sql`FOR SHARE`
+        : Prisma.empty;
     const [member] = z
       .array(memberSchema)
       .parse(

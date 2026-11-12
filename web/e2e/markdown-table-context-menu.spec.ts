@@ -13,7 +13,7 @@ for (const width of [1440, 1280, 1024]) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`/organizations/${tenantA}/projects/${project}/requirements/${requirement}`);
-    await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+    await page.getByRole('button', { name: '编辑需求概述', exact: true }).click();
     const editor = page.getByLabel('需求描述', { exact: true });
     const card = page.locator('[data-slot="card"]').filter({ has: editor });
     const bubble = page.getByRole('button', { name: '表格操作', exact: true });
@@ -85,11 +85,11 @@ for (const width of [1440, 1280, 1024]) {
     expect(body).toMatchObject({
       documents: { descriptionMd: { version: 1, content: { type: 'doc' } } },
     });
-    await expect(page.getByRole('button', { name: '编辑需求', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '编辑需求概述', exact: true })).toBeVisible();
     await page.reload();
     await expect(bubble).toHaveCount(0);
     await expect(page.locator('table').first().locator('tr')).toHaveCount(3);
-    await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+    await page.getByRole('button', { name: '编辑需求概述', exact: true }).click();
     await expect(table.locator('tr')).toHaveCount(3);
     await expect(table.locator('tr').first().locator('th,td')).toHaveCount(4);
     await marked.click();
@@ -105,7 +105,7 @@ test('table menu follows the active table, scrolling and full-screen editing (Mo
 }) => {
   await mockApi(page, { authenticated: true });
   await page.goto(`/organizations/${tenantA}/projects/${project}/requirements/${requirement}`);
-  await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+  await page.getByRole('button', { name: '编辑需求概述', exact: true }).click();
   const editor = page.getByLabel('需求描述', { exact: true });
   const card = page.locator('[data-slot="card"]').filter({ has: editor });
   const bubble = page.getByRole('button', { name: '表格操作', exact: true });

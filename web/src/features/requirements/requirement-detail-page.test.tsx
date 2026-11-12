@@ -117,7 +117,6 @@ beforeEach(() => {
     limit: 10,
   });
   vi.mocked(api.transitionRequirement).mockReset();
-  vi.mocked(api.updateRequirement).mockReset();
   vi.mocked(api.updateRequirementFields).mockReset();
   vi.mocked(workItems.createComment).mockReset();
 });
@@ -236,7 +235,10 @@ describe('requirement detail page', () => {
       .mockResolvedValueOnce(requirementDetailFixture({ status: 'done', version: 1 }));
     harness();
     await screen.findByText('统一登录体验');
-    fireEvent.click(screen.getByRole('button', { name: '推进需求' }));
+    expect(screen.queryByRole('button', { name: '编辑需求' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '推进需求' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '排入迭代' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '状态（推进或回退）' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: '标记完成' }));
     await screen.findByText('暂无有效关联任务');
     fireEvent.click(screen.getByRole('button', { name: '确认完成需求' }));
@@ -251,27 +253,6 @@ describe('requirement detail page', () => {
       0,
       expect.objectContaining({ confirmCompletion: true }),
     );
-  });
-  it('saves the edited title and description with the optimistic-lock version', async () => {
-    vi.mocked(api.updateRequirement).mockResolvedValue(
-      requirementDetailFixture({ title: '统一登录体验（修订）', version: 1 }),
-    );
-    harness();
-    await screen.findByText('统一登录体验');
-    fireEvent.click(screen.getByRole('button', { name: '编辑需求' }));
-    fireEvent.change(screen.getByLabelText('需求标题'), {
-      target: { value: '统一登录体验（修订）' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await waitFor(() => {
-      expect(api.updateRequirement).toHaveBeenCalledWith(
-        tenantA,
-        projectA,
-        requirementA,
-        expect.objectContaining({ title: '统一登录体验（修订）' }),
-        0,
-      );
-    });
   });
   it('edits the title alone and submits only the title with its original version', async () => {
     vi.mocked(api.updateRequirementFields).mockResolvedValue(
@@ -369,7 +350,6 @@ describe('requirement detail page', () => {
           0,
         ),
       );
-      expect(api.updateRequirement).not.toHaveBeenCalled();
     },
   );
   it('keeps a standalone draft after a version conflict and preserves the initial version', async () => {
@@ -414,12 +394,12 @@ describe('requirement detail page', () => {
     expect(screen.queryByRole('button', { name: '编辑验收标准' })).not.toBeInTheDocument();
   });
   it('keeps edited criteria and the original version when background data changes and save conflicts', async () => {
-    vi.mocked(api.updateRequirement).mockRejectedValue(
+    vi.mocked(api.updateRequirementFields).mockRejectedValue(
       new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'Conflict'),
     );
     const { client } = harness();
     await screen.findByText('统一登录体验');
-    fireEvent.click(screen.getByRole('button', { name: '编辑需求' }));
+    fireEvent.click(screen.getByRole('button', { name: '编辑验收标准' }));
     fireEvent.change(screen.getByLabelText('需求验收标准'), {
       target: { value: '- 我的未保存验收标准' },
     });
@@ -435,7 +415,7 @@ describe('requirement detail page', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await screen.findByText(/需求已被他人更新，请核对最新内容后重试。/);
-    expect(api.updateRequirement).toHaveBeenCalledWith(
+    expect(api.updateRequirementFields).toHaveBeenCalledWith(
       tenantA,
       projectA,
       requirementA,
@@ -459,7 +439,7 @@ describe('requirement detail page', () => {
     );
     const { router } = harness();
     await screen.findByText('FIRST_CRITERIA');
-    fireEvent.click(screen.getByRole('button', { name: '编辑需求' }));
+    fireEvent.click(screen.getByRole('button', { name: '编辑验收标准' }));
     await act(async () => {
       await router.navigate(
         `/organizations/${tenantA}/projects/${projectA}/requirements/${nextId}`,
@@ -500,21 +480,21 @@ it('prevents repeated completion requests while the first command is pending', a
   vi.mocked(api.transitionRequirement).mockImplementation(() => new Promise(() => {}));
   harness();
   await screen.findByText('统一登录体验');
-  const trigger = screen.getByRole('button', { name: '推进需求' });
+  const trigger = screen.getByRole('button', { name: '状态（推进或回退）' });
   fireEvent.click(trigger);
   fireEvent.click(await screen.findByRole('menuitem', { name: '标记完成' }));
   expect(api.transitionRequirement).toHaveBeenCalledTimes(1);
   expect(trigger).toBeDisabled();
 });
 it('loads the latest requirement for comparison without replacing its conflicting draft', async () => {
-  vi.mocked(api.updateRequirement).mockRejectedValueOnce(
+  vi.mocked(api.updateRequirementFields).mockRejectedValueOnce(
     new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'stale'),
   );
   harness();
   await screen.findByText('统一登录体验');
-  fireEvent.click(screen.getByRole('button', { name: '编辑需求' }));
+  fireEvent.click(screen.getByRole('button', { name: '编辑需求名称' }));
   fireEvent.change(screen.getByLabelText('需求标题'), { target: { value: '我的修改' } });
-  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  fireEvent.keyDown(screen.getByLabelText('需求标题'), { key: 'Enter' });
   const review = await screen.findByRole('button', { name: '查看最新内容' });
   vi.mocked(api.getRequirement).mockResolvedValue(
     requirementDetailFixture({ title: '服务器新标题', version: 2 }),
@@ -522,15 +502,15 @@ it('loads the latest requirement for comparison without replacing its conflictin
   fireEvent.click(review);
   await screen.findByDisplayValue(/服务器新标题/);
   expect(screen.getByLabelText<HTMLTextAreaElement>('本次输入').value).toContain('我的修改');
-  expect(api.updateRequirement).toHaveBeenCalledTimes(1);
+  expect(api.updateRequirementFields).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: '已核对，保留我的编辑' }));
   expect(screen.getByLabelText('需求标题')).toHaveValue('我的修改');
-  vi.mocked(api.updateRequirement).mockResolvedValue(
+  vi.mocked(api.updateRequirementFields).mockResolvedValue(
     requirementDetailFixture({ title: '我的修改', version: 3 }),
   );
-  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  fireEvent.keyDown(screen.getByLabelText('需求标题'), { key: 'Enter' });
   await waitFor(() =>
-    expect(api.updateRequirement).toHaveBeenLastCalledWith(
+    expect(api.updateRequirementFields).toHaveBeenLastCalledWith(
       tenantA,
       projectA,
       requirementA,

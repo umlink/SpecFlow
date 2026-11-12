@@ -98,11 +98,12 @@ for (const width of [1440, 1280, 1024]) {
       '交互稿',
       '关联任务',
       '附件',
+      '状态时间线',
     ]);
     await expect(page.locator('#related-tasks')).toBeHidden();
     const fileInput = page.getByLabel('选择要上传的文件', { exact: true });
     await expect(page.getByRole('button', { name: '上传附件', exact: true })).toBeHidden();
-    await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+    await page.getByRole('button', { name: '编辑需求概述', exact: true }).click();
     const description = page.getByLabel('需求描述', { exact: true });
     await description.fill('切换页签保留的草稿');
     await nav.getByRole('button', { name: '附件', exact: true }).click();

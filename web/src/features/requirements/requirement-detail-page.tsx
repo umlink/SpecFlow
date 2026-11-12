@@ -22,15 +22,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import {
   ArrowLeft,
-  Check,
   CheckCircle2,
-  ChevronDown,
-  CirclePlay,
+  Ellipsis,
   Eye,
   Pencil,
+  RotateCcw,
   Save,
   TestTube2,
-  Workflow,
 } from 'lucide-react';
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
@@ -69,7 +67,6 @@ import {
   moveRequirementIteration,
   reopenRequirement,
   transitionRequirement,
-  updateRequirement,
   updateRequirementFields,
 } from './api';
 import {
@@ -83,7 +80,7 @@ import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card'
 import type { RequirementDetail, RequirementStatus } from './schemas';
 import { prioritySchema, requirementFormSchema } from './schemas';
 
-type EditTarget = 'all' | 'title' | 'descriptionMd' | 'acceptanceCriteriaMd';
+type EditTarget = 'title' | 'descriptionMd' | 'acceptanceCriteriaMd';
 
 function DetailSkeleton() {
   return (
@@ -155,25 +152,22 @@ function RequirementDetailPageBody() {
     params.get('tab') === 'tasks' ||
     (location.hash === '#related-tasks' &&
       (!params.get('tab') || params.get('tab') === 'overview'));
-  const overview = !relatedTasks && (!params.get('tab') || params.get('tab') === 'overview');
   const summary = useQuery({
     ...requirementTaskSummaryQuery(tenantId, projectId, requirementId),
     enabled: Boolean(query.data) && !query.isError,
   });
   const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
   useEffect(() => {
-    if (overview && location.hash === '#detail-iteration')
-      document.getElementById('detail-iteration')?.focus();
     if (relatedTasks && location.hash === '#related-tasks')
       document.getElementById('related-tasks')?.scrollIntoView({ block: 'start' });
-  }, [overview, relatedTasks, location.hash, query.data?.id]);
+  }, [relatedTasks, location.hash, query.data?.id]);
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<EditTarget | false>(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (editing === 'title' || editing === 'all') titleInputRef.current?.focus();
+    if (editing === 'title') titleInputRef.current?.focus();
   }, [editing]);
   const [preview, setPreview] = useState(false);
   const [completionOpen, setCompletionOpen] = useState(false);
@@ -291,22 +285,11 @@ function RequirementDetailPageBody() {
   const currentIterationName = (iterations.data?.items ?? []).find(
     (item) => item.id === requirement.iterationId,
   )?.name;
-  const attributeDisabled = archived || Boolean(editing) || acting || saving;
+  const attributeDisabled = !canWrite || archived || Boolean(editing) || acting || saving;
   const taskCounts = summary.data?.counts;
   const totalTasks = taskCounts
     ? taskCounts.todo + taskCounts.in_progress + taskCounts.blocked + taskCounts.done
     : 0;
-  const canConfirm = requirement.status === 'draft';
-  const canStart =
-    requirement.status === 'confirmed' &&
-    Boolean(taskCounts) &&
-    totalTasks > 0 &&
-    Boolean(requirement.iterationId);
-  const needsPlanning =
-    requirement.status === 'confirmed' &&
-    Boolean(taskCounts) &&
-    totalTasks > 0 &&
-    !requirement.iterationId;
   const needsManualTask =
     requirement.status === 'confirmed' && Boolean(taskCounts) && totalTasks === 0 && !canBreakdown;
   const canComplete = actions.canComplete && !archived;
@@ -337,16 +320,14 @@ function RequirementDetailPageBody() {
   async function submitEdit(): Promise<void> {
     if (!editing || !canWrite || archived || saving || actionLock.current) return;
     const values =
-      editing === 'all'
-        ? form
-        : editing === 'title'
-          ? { title: form.title }
-          : {
-              [editing]: form[editing],
-              ...(form.documents?.[editing]
-                ? { documents: { [editing]: form.documents[editing] } }
-                : {}),
-            };
+      editing === 'title'
+        ? { title: form.title }
+        : {
+            [editing]: form[editing],
+            ...(form.documents?.[editing]
+              ? { documents: { [editing]: form.documents[editing] } }
+              : {}),
+          };
     const parsed = requirementFormSchema
       .pick({ title: true, descriptionMd: true, acceptanceCriteriaMd: true, documents: true })
       .partial()
@@ -359,37 +340,29 @@ function RequirementDetailPageBody() {
     try {
       const updated = await run(
         () =>
-          editing === 'all'
-            ? updateRequirement(
-                tenantId,
-                projectId,
-                requirementId,
-                { ...form, ...parsed.data },
-                form.version,
-              )
-            : updateRequirementFields(
-                tenantId,
-                projectId,
-                requirementId,
-                {
-                  ...parsed.data,
-                  ...(parsed.data.descriptionMd !== undefined
-                    ? {
-                        descriptionMd: parsed.data.descriptionMd.trim()
-                          ? parsed.data.descriptionMd
-                          : null,
-                      }
-                    : {}),
-                  ...(parsed.data.acceptanceCriteriaMd !== undefined
-                    ? {
-                        acceptanceCriteriaMd: parsed.data.acceptanceCriteriaMd.trim()
-                          ? parsed.data.acceptanceCriteriaMd
-                          : null,
-                      }
-                    : {}),
-                },
-                form.version,
-              ),
+          updateRequirementFields(
+            tenantId,
+            projectId,
+            requirementId,
+            {
+              ...parsed.data,
+              ...(parsed.data.descriptionMd !== undefined
+                ? {
+                    descriptionMd: parsed.data.descriptionMd.trim()
+                      ? parsed.data.descriptionMd
+                      : null,
+                  }
+                : {}),
+              ...(parsed.data.acceptanceCriteriaMd !== undefined
+                ? {
+                    acceptanceCriteriaMd: parsed.data.acceptanceCriteriaMd.trim()
+                      ? parsed.data.acceptanceCriteriaMd
+                      : null,
+                  }
+                : {}),
+            },
+            form.version,
+          ),
         '保存需求未完成，请重试。',
       );
       if (updated) {
@@ -417,7 +390,7 @@ function RequirementDetailPageBody() {
     </div>
   );
   function fieldEditButton(target: 'descriptionMd' | 'acceptanceCriteriaMd', label: string) {
-    if (editing === 'all' || editing === target || !canWrite || archived) return null;
+    if (editing === target || !canWrite || archived) return null;
     return (
       <Tooltip>
         <TooltipTrigger
@@ -486,7 +459,7 @@ function RequirementDetailPageBody() {
         <span className="font-mono">{requirement.code}</span>
       </nav>
       <header className="flex flex-col gap-3">
-        {editing === 'all' || editing === 'title' ? (
+        {editing === 'title' ? (
           <Input
             ref={titleInputRef}
             value={form.title}
@@ -607,7 +580,7 @@ function RequirementDetailPageBody() {
                 <FilterTrigger
                   type="button"
                   aria-label="状态（推进或回退）"
-                  disabled={attributeDisabled || actions.transitions.length === 0}
+                  disabled={attributeDisabled || (actions.transitions.length === 0 && !canComplete)}
                 />
               }
             >
@@ -638,6 +611,12 @@ function RequirementDetailPageBody() {
                   <StatusBadge status={value} label={requirementStatusLabels[value]} />
                 </DropdownMenuItem>
               ))}
+              {canComplete && (
+                <DropdownMenuItem onClick={() => void complete()}>
+                  <CheckCircle2 data-icon="inline-start" aria-hidden="true" />
+                  标记完成
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           <IterationSearchSelect
@@ -676,92 +655,6 @@ function RequirementDetailPageBody() {
           />
           {(!editing || editing === 'title') && !archived && (
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={editDisabled}
-                onClick={() => beginEdit('all')}
-              >
-                <Pencil data-icon="inline-start" />
-                编辑需求
-              </Button>
-              {(canConfirm || canStart || canComplete) && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={<Button type="button" size="sm" disabled={attributeDisabled} />}
-                  >
-                    <Workflow data-icon="inline-start" />
-                    推进需求
-                    <ChevronDown data-icon="inline-end" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="min-w-36">
-                    {canConfirm && (
-                      <DropdownMenuItem
-                        onClick={() =>
-                          void run(
-                            () =>
-                              transitionRequirement(
-                                tenantId,
-                                projectId,
-                                requirementId,
-                                'confirmed',
-                                requirement.version,
-                                { idempotencyKey: crypto.randomUUID() },
-                              ),
-                            '确认需求未完成。',
-                          )
-                        }
-                      >
-                        <Check data-icon="inline-start" aria-hidden="true" />
-                        确认需求
-                      </DropdownMenuItem>
-                    )}
-                    {canStart && (
-                      <DropdownMenuItem
-                        onClick={() =>
-                          void run(
-                            () =>
-                              transitionRequirement(
-                                tenantId,
-                                projectId,
-                                requirementId,
-                                'in_progress',
-                                requirement.version,
-                                { idempotencyKey: crypto.randomUUID() },
-                              ),
-                            '开始实现未完成。',
-                          )
-                        }
-                      >
-                        <CirclePlay data-icon="inline-start" aria-hidden="true" />
-                        开始实现
-                      </DropdownMenuItem>
-                    )}
-                    {canComplete && (
-                      <DropdownMenuItem onClick={() => void complete()}>
-                        <CheckCircle2 data-icon="inline-start" aria-hidden="true" />
-                        标记完成
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              {needsPlanning && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    if (!overview) {
-                      const next = new URLSearchParams(params);
-                      next.delete('tab');
-                      void navigate({ search: next.toString(), hash: '#detail-iteration' });
-                    } else document.getElementById('detail-iteration')?.focus();
-                  }}
-                >
-                  排入迭代
-                </Button>
-              )}
               {needsManualTask && (
                 <Button
                   size="sm"
@@ -786,17 +679,19 @@ function RequirementDetailPageBody() {
               {actions.reopenTargets.length > 0 && (
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   onClick={() => setReopenOpen(true)}
                 >
+                  <RotateCcw data-icon="inline-start" />
                   重开需求
                 </Button>
               )}
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
-                    <Button variant="ghost" size="sm" disabled={attributeDisabled}>
+                    <Button variant="outline" size="sm" disabled={attributeDisabled}>
+                      <Ellipsis data-icon="inline-start" />
                       更多操作
                     </Button>
                   }
@@ -836,7 +731,6 @@ function RequirementDetailPageBody() {
             <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
           </Alert>
         )}
-        {editing === 'all' && editControls}
         {error && (
           <Alert variant="destructive">
             <AlertTitle>操作未完成</AlertTitle>
@@ -988,7 +882,7 @@ function RequirementDetailPageBody() {
                   <CardTitle>需求概述</CardTitle>
                   {fieldEditButton('descriptionMd', '编辑需求概述')}
                 </div>
-                {(editing === 'all' || editing === 'descriptionMd') && (
+                {editing === 'descriptionMd' && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -1003,7 +897,7 @@ function RequirementDetailPageBody() {
               </div>
             </CardHeader>
             <CardContent>
-              {editing === 'all' || editing === 'descriptionMd' ? (
+              {editing === 'descriptionMd' ? (
                 preview ? (
                   <MarkdownPreview
                     document={form.documents?.descriptionMd}
@@ -1046,29 +940,22 @@ function RequirementDetailPageBody() {
               <CardDescription>描述期望结果、边界条件与可验证的完成条件。</CardDescription>
             </CardHeader>
             <CardContent>
-              {editing === 'all' || editing === 'acceptanceCriteriaMd' ? (
-                preview ? (
-                  <MarkdownPreview
-                    document={form.documents?.acceptanceCriteriaMd}
-                    source={form.acceptanceCriteriaMd}
-                  />
-                ) : (
-                  <MarkdownEditor
-                    value={form.acceptanceCriteriaMd}
-                    document={form.documents?.acceptanceCriteriaMd}
-                    disabled={saving || !canWrite || archived}
-                    onChange={(next, document) =>
-                      setForm((previous) => ({
-                        ...previous,
-                        acceptanceCriteriaMd: next,
-                        documents: { ...previous.documents, acceptanceCriteriaMd: document },
-                      }))
-                    }
-                    ariaLabel="需求验收标准"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                    height={260}
-                  />
-                )
+              {editing === 'acceptanceCriteriaMd' ? (
+                <MarkdownEditor
+                  value={form.acceptanceCriteriaMd}
+                  document={form.documents?.acceptanceCriteriaMd}
+                  disabled={saving || !canWrite || archived}
+                  onChange={(next, document) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      acceptanceCriteriaMd: next,
+                      documents: { ...previous.documents, acceptanceCriteriaMd: document },
+                    }))
+                  }
+                  ariaLabel="需求验收标准"
+                  uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                  height={260}
+                />
               ) : requirement.acceptanceCriteriaMd?.trim() ? (
                 <MarkdownPreview
                   document={requirement.documents?.acceptanceCriteriaMd}

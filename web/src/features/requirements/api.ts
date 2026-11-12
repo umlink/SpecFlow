@@ -119,33 +119,6 @@ export function createRequirement(
     requirementDetailSchema,
   );
 }
-export async function updateRequirement(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  values: Pick<
-    RequirementFormValues,
-    'documents' | 'title' | 'descriptionMd' | 'acceptanceCriteriaMd'
-  >,
-  version: number,
-): Promise<RequirementDetail> {
-  const result = await apiClient.PATCH(
-    '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}',
-    {
-      params: { path: { tenantId, projectId, id: requirementId } },
-      body: {
-        version,
-        title: values.title,
-        ...(values.documents ? { documents: values.documents } : {}),
-        descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
-        acceptanceCriteriaMd: values.acceptanceCriteriaMd.trim()
-          ? values.acceptanceCriteriaMd
-          : null,
-      },
-    },
-  );
-  return expectApi(result, requirementDetailSchema);
-}
 export async function updateRequirementFields(
   tenantId: string,
   projectId: string,

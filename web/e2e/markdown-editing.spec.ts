@@ -42,7 +42,7 @@ test('requirement editor preserves code selection, edits table dimensions and pe
     }),
   );
   await page.goto(`/organizations/${tenantA}/projects/${project}/requirements/${requirement}`);
-  await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+  await page.getByRole('button', { name: '编辑需求概述', exact: true }).click();
   const editor = page.getByLabel('需求描述', { exact: true });
   const card = page.locator('[data-slot="card"]').filter({ has: editor });
   await editor.fill('before selected after');
@@ -135,7 +135,7 @@ test('requirement editor preserves code selection, edits table dimensions and pe
   await preview.click();
   await expect(page.getByRole('dialog', { name: '截图.png', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+  await page.getByRole('button', { name: '编辑需求概述', exact: true }).click();
   await expect(editor.getByRole('img', { name: '截图.png' })).toHaveCSS(
     'width',
     `${centeredWidth}px`,

@@ -14,7 +14,7 @@ for (const width of [1440, 1280, 1024]) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`/organizations/${tenantA}/projects/${project}/requirements/${requirement}`);
-    await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+    await page.getByRole('button', { name: '编辑需求概述', exact: true }).click();
     const editor = page.getByLabel('需求描述', { exact: true });
     const card = page.locator('[data-slot="card"]').filter({ has: editor });
     await editor.fill('前文 后文');
@@ -93,13 +93,13 @@ for (const width of [1440, 1280, 1024]) {
         },
       },
     });
-    await expect(page.getByRole('button', { name: '编辑需求', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '编辑需求概述', exact: true })).toBeVisible();
     await page.reload();
     await expect(page.locator('svg').filter({ hasText: '修正' })).toBeVisible();
     const readOnlyBlock = page.locator('.node-codeBlock');
     await expect(readOnlyBlock.locator('[data-node-view-content]')).toBeHidden();
     expect(await readOnlyBlock.innerText()).not.toContain('flowchart LR');
-    await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+    await page.getByRole('button', { name: '编辑需求概述', exact: true }).click();
     await expect(code).toHaveText('flowchart LR\n  A[修正] --> B[完成]');
     await expect(block.getByRole('tab', { name: '源码', exact: true })).toHaveAttribute(
       'aria-selected',
@@ -112,7 +112,7 @@ for (const width of [1440, 1280, 1024]) {
 test('all Mermaid type templates render using the pinned runtime (Mock API)', async ({ page }) => {
   await mockApi(page, { authenticated: true });
   await page.goto(`/organizations/${tenantA}/projects/${project}/requirements/${requirement}`);
-  await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+  await page.getByRole('button', { name: '编辑需求概述', exact: true }).click();
   const editor = page.getByLabel('需求描述', { exact: true });
   const card = page.locator('[data-slot="card"]').filter({ has: editor });
   await card.getByRole('button', { name: '全屏编辑', exact: true }).click();

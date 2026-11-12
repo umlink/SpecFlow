@@ -65,10 +65,12 @@ for (const width of [1440, 1280, 1024]) {
     await page.getByLabel('密码', { exact: true }).fill('correct-password');
     await page.getByRole('button', { name: '登录', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/requirements/${requirement}\\?tab=prd$`));
-    await expect(page.getByRole('button', { name: '开始实现', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: '状态（推进或回退）', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: '编辑需求名称', exact: true }).click();
     await page.getByLabel('需求标题', { exact: true }).fill('我的保留修改');
-    await page.getByRole('button', { name: '保存', exact: true }).click();
+    await page.getByLabel('需求标题', { exact: true }).press('Enter');
     await page.getByRole('button', { name: '查看最新内容', exact: true }).click();
     const review = page.getByRole('dialog', { name: '核对最新内容' });
     await expect(review.getByLabel('本次输入', { exact: true })).toHaveValue(/我的保留修改/);
@@ -81,7 +83,7 @@ for (const width of [1440, 1280, 1024]) {
     });
     await review.getByRole('button', { name: '已核对，保留我的编辑' }).click();
     await expect(page.getByLabel('需求标题', { exact: true })).toHaveValue('我的保留修改');
-    await page.getByRole('button', { name: '保存', exact: true }).click();
+    await page.getByLabel('需求标题', { exact: true }).press('Enter');
     await expect(page.getByRole('heading', { name: '我的保留修改', exact: true })).toBeVisible();
     expect(versions).toEqual([0, 2]);
     await page
@@ -89,6 +91,10 @@ for (const width of [1440, 1280, 1024]) {
       .getByRole('button', { name: '概览', exact: true })
       .click();
     await expect(page.getByText('评论加载失败', { exact: true })).toBeVisible();
+    await page
+      .getByRole('navigation', { name: '需求内容' })
+      .getByRole('button', { name: '状态时间线', exact: true })
+      .click();
     await expect(page.getByText('需求时间线加载失败', { exact: true })).toBeVisible();
     await expect(page.getByText('还没有评论。', { exact: true })).toHaveCount(0);
     await page.goto(`${prefix}/settings`);

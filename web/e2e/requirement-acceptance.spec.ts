@@ -28,34 +28,31 @@ for (const width of [1440, 1280, 1024]) {
     await dialog.getByRole('button', { name: '创建需求', exact: true }).click();
     expect((await create).postDataJSON()).toMatchObject({
       descriptionMd: '独立的业务说明',
-      acceptanceCriteriaMd: '- 合法输入可以登录\n- 非法输入提示原因',
+      acceptanceCriteriaMd: '- 合法输入可以登录\n\n- 非法输入提示原因',
     });
     await expect(page.getByRole('heading', { name: '验收标准功能验证' })).toBeVisible();
-    await expect(page.getByText('合法输入可以登录', { exact: true })).toBeVisible();
+    await expect(page.getByText('- 合法输入可以登录', { exact: true })).toBeVisible();
     await expect(page.getByText('独立的业务说明', { exact: true })).toBeVisible();
-    await page.getByText('合法输入可以登录', { exact: true }).scrollIntoViewIfNeeded();
+    await page.getByText('- 合法输入可以登录', { exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({
       path: test.info().outputPath(`criteria-read-${width}.png`),
       fullPage: true,
     });
 
-    await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+    await page.getByRole('button', { name: '编辑验收标准', exact: true }).click();
     await page.getByLabel('需求验收标准', { exact: true }).fill('- 我的未保存标准');
     // Simulate a competing backend edit; the real version/rollback path is covered in MySQL.
     state.requirementVersion++;
     await page.getByRole('button', { name: '保存', exact: true }).click();
-    await expect(page.getByText('需求已被他人更新，请刷新页面后重试。')).toBeVisible();
-    await expect(page.getByLabel('需求验收标准', { exact: true })).toHaveValue('- 我的未保存标准');
-    await page
-      .getByRole('navigation', { name: '面包屑' })
-      .getByRole('link', { name: '需求', exact: true })
-      .click();
+    await expect(page.getByText(/需求已被他人更新/)).toBeVisible();
+    await expect(page.getByLabel('需求验收标准', { exact: true })).toHaveText('- 我的未保存标准');
+    await page.getByRole('navigation', { name: '面包屑' }).getByRole('link').click();
     await expect(page.getByRole('dialog', { name: '放弃未保存的修改？' })).toBeVisible();
     await page.getByRole('button', { name: '继续编辑', exact: true }).click();
-    await expect(page.getByLabel('需求验收标准', { exact: true })).toHaveValue('- 我的未保存标准');
+    await expect(page.getByLabel('需求验收标准', { exact: true })).toHaveText('- 我的未保存标准');
     await page.getByRole('button', { name: '取消编辑', exact: true }).click();
     await page.reload();
-    await page.getByRole('button', { name: '编辑需求', exact: true }).click();
+    await page.getByRole('button', { name: '编辑验收标准', exact: true }).click();
     await page.getByLabel('需求验收标准', { exact: true }).fill('');
     const cleared = page.waitForRequest(
       (request) => request.method() === 'PATCH' && request.url().includes('/requirements/'),

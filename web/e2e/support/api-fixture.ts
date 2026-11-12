@@ -520,6 +520,8 @@ export async function mockApi(
         projectId: dashboardMatch[1],
         dataAsOf: '2026-10-29T02:00:00Z',
         timezone: 'Asia/Shanghai',
+        scope: { iteration: null, unplanned: false, assignee: null, unassigned: false },
+        timeTrend: [{ date: '2026-10-29', hours: '19.50' }],
         statusDistribution: { todo: 4, in_progress: 2, blocked: 1, done: 3, cancelled: 2 },
         completion: { done: 3, effective: 10, cancelled: 2, rate: '0.3000' },
         load: {
@@ -539,7 +541,7 @@ export async function mockApi(
         },
         time: {
           dateRange: { startDate: '2026-10-26', endDate: '2026-11-01' },
-          totalHours: '18.50',
+          totalHours: '19.50',
           taskHours: '16.00',
           nonTaskHours: '2.50',
           cancelledTaskHours: '1.00',

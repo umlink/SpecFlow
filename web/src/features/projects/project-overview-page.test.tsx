@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '@/lib/api/client';
@@ -58,6 +59,98 @@ function membersPage(offset: number, total = 31): ProjectDashboard {
 }
 
 describe('project overview', () => {
+  it('restores the URL scope, resolves me for drilldowns, and resets scope and member pagination together', async () => {
+    const iteration = projectB,
+      userId = '00000000-0000-4000-8000-000000000003';
+    vi.mocked(api.getProjectDashboard).mockResolvedValue(
+      dashboard({
+        scope: {
+          iteration: { id: iteration, name: '交付迭代' },
+          unplanned: false,
+          assignee: { id: userId, displayName: '林沐' },
+          unassigned: false,
+        },
+      }),
+    );
+    harness(`?iteration=${iteration}&assignee=me&period=month&loadOffset=15&source=review`);
+    const status = await screen.findByRole('region', { name: '任务状态分布' });
+    expect(api.getProjectDashboard).toHaveBeenLastCalledWith(
+      tenantA,
+      projectA,
+      { offset: 15, limit: 15, period: 'month', iteration, assignee: 'me' },
+      expect.any(AbortSignal),
+    );
+    expect(within(status).getByRole('link', { name: /^查看阻塞任务/ })).toHaveAttribute(
+      'href',
+      `/organizations/${tenantA}/projects/${projectA}/tasks?iteration=${iteration}&assignee=${userId}&status=blocked`,
+    );
+    expect(
+      within(screen.getByRole('region', { name: '规则风险' })).getByRole('link', {
+        name: /全部风险/,
+      }),
+    ).toHaveAttribute(
+      'href',
+      `/organizations/${tenantA}/projects/${projectA}/risks?iteration=${iteration}&assignee=${userId}`,
+    );
+    expect(screen.queryByRole('link', { name: '查看工时明细' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^重置$/ }));
+    await waitFor(() =>
+      expect(api.getProjectDashboard).toHaveBeenLastCalledWith(
+        tenantA,
+        projectA,
+        { offset: 0, limit: 15 },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(screen.getByLabelText('当前地址')).toHaveTextContent('?source=review');
+  });
+  it('applies presets immediately and clears pagination without retaining old-scope statistics', async () => {
+    const user = userEvent.setup();
+    harness('?loadOffset=15');
+    await screen.findByRole('region', { name: '项目统计' });
+    let resolveNext: (value: ProjectDashboard) => void = () => {};
+    vi.mocked(api.getProjectDashboard).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveNext = resolve;
+        }),
+    );
+    await user.click(screen.getByRole('button', { name: '时间范围' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: '本月' }));
+    expect(screen.queryByRole('region', { name: '项目统计' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: '正在加载项目概览' })).toBeInTheDocument();
+    expect(screen.getByLabelText('当前地址')).toHaveTextContent('?period=month');
+    act(() => resolveNext(dashboard()));
+    await screen.findByRole('region', { name: '项目统计' });
+    fireEvent.click(screen.getByRole('button', { name: '仅看我的' }));
+    await waitFor(() =>
+      expect(api.getProjectDashboard).toHaveBeenLastCalledWith(
+        tenantA,
+        projectA,
+        { offset: 0, limit: 15, period: 'month', assignee: 'me' },
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+  it('requires a valid custom range before applying it and preserves unrelated URL parameters', async () => {
+    harness('?period=custom&startDate=2026-10-01&endDate=2026-10-20&source=review');
+    await screen.findByRole('region', { name: '项目统计' });
+    fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-09-30' } });
+    fireEvent.click(screen.getByRole('button', { name: '应用时间' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('最多 366 天');
+    expect(api.getProjectDashboard).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-10-25' } });
+    fireEvent.click(screen.getByRole('button', { name: '应用时间' }));
+    await waitFor(() =>
+      expect(api.getProjectDashboard).toHaveBeenLastCalledWith(
+        tenantA,
+        projectA,
+        { offset: 0, limit: 15, period: 'custom', startDate: '2026-10-01', endDate: '2026-10-25' },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(screen.getByLabelText('当前地址')).toHaveTextContent('source=review');
+  });
   it('keeps server completion, all five status counts, weekly and cumulative scopes', async () => {
     vi.mocked(api.getProjectDashboard).mockResolvedValue(
       dashboard({
@@ -82,8 +175,9 @@ describe('project overview', () => {
     });
     expect(chart).toBeInTheDocument();
     expect(screen.getByText('共 21,002 个任务')).toBeInTheDocument();
-    expect(screen.getByText('非独占统计，不同任务段不可相加。')).toBeInTheDocument();
-    expect(screen.getByText('不受本周区间限制')).toBeInTheDocument();
+    expect(screen.getByText(/总工时 = 任务工时/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('查看所选任务累计投入与偏差'));
+    expect(screen.getByText(/整个生命周期投入，不受时间范围限制/)).toBeInTheDocument();
     expect(screen.getByText('不适用')).toBeInTheDocument();
   });
   it('opens all five status lists including zero counts and returns to the original member page', async () => {
@@ -198,7 +292,7 @@ describe('project overview', () => {
       dashboard({ dataAsOf: '2026-10-28T16:30:00Z' }),
     );
     harness();
-    const time = await screen.findByRole('region', { name: '本周工时' });
+    const time = await screen.findByRole('region', { name: '区间工时' });
     expect(within(time).getByRole('link', { name: '查看工时明细' })).toHaveAttribute(
       'href',
       `/organizations/${tenantA}/projects/${projectA}/time?startDate=2026-10-26&endDate=2026-10-29`,
@@ -310,7 +404,7 @@ describe('project overview', () => {
     expect(within(summary).getByRole('button', { name: /任务完成率/ })).toHaveAccessibleName(
       /任务完成率.*\b0\s*%/,
     );
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /待办.*项，进行中/ })).not.toBeInTheDocument();
     expect(screen.getByText('当前没有未完成任务，成员负载为空。')).toBeInTheDocument();
     view.unmount();
     vi.mocked(api.getProjectDashboard).mockImplementation((_tenantId, _projectId, page) =>

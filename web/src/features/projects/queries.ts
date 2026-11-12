@@ -11,6 +11,7 @@ import {
   listTenantMemberDirectory,
 } from './api';
 import type { ProjectStatus } from './schemas';
+import type { OverviewFilters } from './overview-filters';
 
 export const projectsScope = (tenantId: string) => ['tenant', tenantId, 'projects'] as const;
 export const projectScope = (tenantId: string, projectId: string) =>
@@ -21,8 +22,13 @@ export const projectKeys = {
   picker: (tenantId: string) => [...projectsScope(tenantId), 'picker'] as const,
   detail: (tenantId: string, projectId: string) =>
     ['tenant', tenantId, 'project', projectId, 'detail'] as const,
-  dashboard: (tenantId: string, projectId: string, offset: number, limit: number) =>
-    ['tenant', tenantId, 'project', projectId, 'dashboard', { offset, limit }] as const,
+  dashboard: (
+    tenantId: string,
+    projectId: string,
+    offset: number,
+    limit: number,
+    filters: OverviewFilters = {},
+  ) => ['tenant', tenantId, 'project', projectId, 'dashboard', filters, { offset, limit }] as const,
   management: (tenantId: string, projectId: string) =>
     ['tenant', tenantId, 'project', projectId, 'management'] as const,
   members: (tenantId: string, projectId: string, q: string, offset: number, limit: number) =>
@@ -90,10 +96,12 @@ export const projectDashboardQuery = (
   projectId: string,
   offset: number,
   limit: number,
+  filters: OverviewFilters = {},
 ) =>
   queryOptions({
-    queryKey: projectKeys.dashboard(tenantId, projectId, offset, limit),
-    queryFn: ({ signal }) => getProjectDashboard(tenantId, projectId, { offset, limit }, signal),
+    queryKey: projectKeys.dashboard(tenantId, projectId, offset, limit, filters),
+    queryFn: ({ signal }) =>
+      getProjectDashboard(tenantId, projectId, { offset, limit, ...filters }, signal),
     staleTime: 15000,
     retry: retryReadFailure,
   });

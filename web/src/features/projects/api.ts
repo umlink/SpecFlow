@@ -8,6 +8,7 @@ import {
   tenantMemberListSchema,
 } from './schemas';
 import type { TenantMember } from './schemas';
+import type { OverviewFilters } from './overview-filters';
 import type {
   Project,
   ProjectDashboard,
@@ -53,7 +54,7 @@ export function getProject(
 export function getProjectDashboard(
   tenantId: string,
   projectId: string,
-  page: { offset: number; limit: number },
+  page: { offset: number; limit: number } & OverviewFilters,
   signal: AbortSignal,
 ): Promise<ProjectDashboard> {
   return readApi(
@@ -61,7 +62,15 @@ export function getProjectDashboard(
       apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/dashboard', {
         params: {
           path: { tenantId, projectId },
-          query: { loadOffset: page.offset, loadLimit: page.limit },
+          query: {
+            loadOffset: page.offset,
+            loadLimit: page.limit,
+            period: page.period,
+            iteration: page.iteration,
+            assignee: page.assignee,
+            startDate: page.startDate,
+            endDate: page.endDate,
+          },
         },
         signal,
       }),

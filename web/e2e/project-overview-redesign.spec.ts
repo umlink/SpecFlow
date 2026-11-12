@@ -16,12 +16,14 @@ function overviewData(offset: number, total: number) {
     projectId: projectA,
     dataAsOf: '2026-10-29T02:00:00Z',
     timezone: 'Asia/Shanghai',
+    scope: { iteration: null, unplanned: false, assignee: null, unassigned: false },
+    timeTrend: [{ date: '2026-10-29', hours: '19.50' }],
     statusDistribution: {},
     completion: { done: 0, effective: 0, cancelled: 0, rate: '0' },
     load: { basis: 'current_project_unfinished_tasks', items: [], total: 0, offset: 0, limit: 15 },
     time: {
       dateRange: { startDate: '2026-10-26', endDate: '2026-11-01' },
-      totalHours: '18.50',
+      totalHours: '19.50',
       taskHours: '16.00',
       nonTaskHours: '2.50',
       cancelledTaskHours: '1.00',
@@ -169,7 +171,7 @@ async function setup(page: Page, total: number, isDenied = () => false) {
   });
 }
 
-test('overview modules occupy full rows at three desktop widths with 15 members', async ({
+test('overview switches from two columns to stacked panels without horizontal overflow', async ({
   page,
 }) => {
   await setup(page, 15);
@@ -180,25 +182,30 @@ test('overview modules occupy full rows at three desktop widths with 15 members'
       String(element.computedStyleMap().get('background-color')),
     );
   expect(background).toMatch(/rgba\(0,\s*0,\s*0,\s*0\)|transparent/);
-  for (const width of [1440, 1280, 1024]) {
+  for (const width of [1440, 1280, 1024, 390]) {
     await page.setViewportSize({ width, height: 1100 });
     await expect(page.getByText('显示 1–15 / 15 人')).toBeVisible();
     const modules = await page
-      .locator('.project-overview > [data-slot="card"]')
+      .locator('.po-overview-grid')
+      .first()
+      .locator(':scope > *')
       .evaluateAll((elements: ElementRectReader[]) =>
         elements.map((element) => {
           const rect = element.getBoundingClientRect();
           return { x: rect.x, width: rect.width, top: rect.top, bottom: rect.bottom };
         }),
       );
-    expect(modules).toHaveLength(5);
+    expect(modules).toHaveLength(2);
     const first = modules[0];
     if (!first) throw new Error('Missing overview panels');
-    for (const [index, module] of modules.entries()) {
-      expect(Math.abs(module.x - first.x)).toBeLessThan(1);
-      expect(Math.abs(module.width - first.width)).toBeLessThan(1);
-      const previous = modules[index - 1];
-      if (previous) expect(module.top).toBeGreaterThan(previous.bottom);
+    const second = modules[1];
+    if (!second) throw new Error('Missing time panel');
+    const overview = await page.locator('.project-overview').boundingBox();
+    if (!overview) throw new Error('Missing overview');
+    if (overview.width > 760) expect(second.x).toBeGreaterThan(first.x + first.width);
+    else {
+      expect(second.top).toBeGreaterThan(first.bottom);
+      expect(Math.abs(second.width - first.width)).toBeLessThan(1);
     }
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
     await expect(page.getByText('等待最终渠道字典与历史别名对照', { exact: false })).toBeVisible();
@@ -234,6 +241,6 @@ test('empty project remains readable and a revoked read clears project statistic
   await expect(page.getByText('当前没有未完成任务，成员负载为空。')).toBeVisible();
   denied = true;
   await page.getByRole('button', { name: '刷新概览' }).click();
-  await expect(page.getByText('无法访问此项目', { exact: true })).toBeVisible();
+  await expect(page.getByText('暂时无法访问这些项目', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '项目统计' })).toHaveCount(0);
 });

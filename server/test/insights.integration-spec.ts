@@ -217,6 +217,115 @@ afterAll(async () => {
   await db.$disconnect();
 });
 describe('insights real Fastify/MySQL', () => {
+  it('filters iteration/member consistently, keeps current status independent of time, and rejects foreign filters', async () => {
+    const iteration = newId(),
+      foreignIteration = newId();
+    for (const [id, projectId] of [
+      [iteration, p1],
+      [foreignIteration, p2],
+    ] as const)
+      await db.iterations.create({
+        data: {
+          id,
+          code: fixtureCode('I'),
+          tenantId,
+          projectId,
+          name: 'Overview scope',
+          createdBy: owner,
+          plannedStartDate: calendarDate(today),
+          plannedEndDate: calendarDate(shift(7)),
+        },
+      });
+    await db.tasks.update({ where: { id: overdue }, data: { iterationId: iteration } });
+    try {
+      const selection = `iteration=${iteration}&assignee=${member}`;
+      const response = await get(`/dashboard?${selection}`);
+      expect(response.statusCode, response.body).toBe(200);
+      const current = dashboardResponseSchema.parse(response.json<unknown>());
+      expect(current.scope.iteration).toEqual({ id: iteration, name: 'Overview scope' });
+      expect(current.scope.assignee?.id).toBe(member);
+      expect(current.completion).toEqual({ done: 0, effective: 1, cancelled: 0, rate: '0.0000' });
+      expect(current.load.items).toMatchObject([{ userId: member, taskCount: 1 }]);
+      expect(current.time.totalHours).toBe('3.00');
+      expect(current.time.nonTaskHours).toBe('0.00');
+      expect(current.time.cumulative.active.actualHours).toBe('7.00');
+      expect(current.timeTrend).toEqual([{ date: today, hours: '3.00' }]);
+      expect(current.risks.counts).toMatchObject({
+        overdue: 1,
+        overtime: 1,
+        overload: 0,
+        project_due: 0,
+      });
+      const risks = riskResponseSchema.parse(
+        (await get(`/risks?${selection}&limit=5`)).json<unknown>(),
+      );
+      expect(current.risks).toEqual({
+        total: risks.total,
+        counts: risks.counts,
+        preview: risks.items,
+      });
+      const past = dashboardResponseSchema.parse(
+        (
+          await get(
+            `/dashboard?${selection}&period=custom&startDate=${shift(-30)}&endDate=${shift(-30)}`,
+          )
+        ).json<unknown>(),
+      );
+      expect(past.completion).toEqual(current.completion);
+      expect(past.time.totalHours).toBe('4.00');
+      expect(past.time.cumulative).toEqual(current.time.cumulative);
+      expect(past.recent).toEqual([]);
+      const empty = dashboardResponseSchema.parse(
+        (await get(`/dashboard?iteration=${iteration}&assignee=${owner}`)).json<unknown>(),
+      );
+      expect(empty.completion.effective).toBe(0);
+      expect(empty.time.totalHours).toBe('0.00');
+      expect(empty.risks.total).toBe(0);
+      const mine = dashboardResponseSchema.parse(
+        (await get('/dashboard?assignee=me')).json<unknown>(),
+      );
+      expect(mine.scope.assignee?.id).toBe(member);
+      const unplanned = dashboardResponseSchema.parse(
+        (await get('/dashboard?iteration=unplanned')).json<unknown>(),
+      );
+      expect(unplanned.scope.unplanned).toBe(true);
+      expect(unplanned.time.totalHours).toBe('9.00');
+      expect(unplanned.completion.effective).toBe(3);
+      for (const path of ['/dashboard', '/risks']) {
+        expect((await get(`${path}?iteration=${foreignIteration}`)).statusCode).toBe(404);
+        expect((await get(`${path}?assignee=${nonmember}`)).statusCode).toBe(404);
+      }
+      const page = riskResponseSchema.parse(
+        (await get(`/risks?${selection}&limit=1`)).json<unknown>(),
+      );
+      expect(page.pageInfo.nextCursor).not.toBeNull();
+      expect(
+        (await get(`/risks?iteration=unplanned&limit=1&cursor=${page.pageInfo.nextCursor}`))
+          .statusCode,
+      ).toBe(400);
+    } finally {
+      await db.tasks.update({ where: { id: overdue }, data: { iterationId: null } });
+      await db.iterations.deleteMany({ where: { id: { in: [iteration, foreignIteration] } } });
+    }
+  });
+  it('validates dates, preset conflicts, maximum range and future dates', async () => {
+    for (const query of [
+      'period=custom',
+      'period=custom&startDate=2026-02-30&endDate=2026-03-01',
+      'period=custom&startDate=2026-03-02&endDate=2026-03-01',
+      'period=custom&startDate=2024-01-01&endDate=2025-01-01',
+      'period=week&startDate=2026-01-01',
+      `period=custom&startDate=${today}&endDate=${shift(1)}`,
+      'iteration=not-a-uuid',
+    ])
+      expect((await get('/dashboard?' + query)).statusCode, query).toBe(400);
+    for (const period of ['month', 'last30']) {
+      const response = await get('/dashboard?period=' + period);
+      expect(response.statusCode, response.body).toBe(200);
+      const data = dashboardResponseSchema.parse(response.json<unknown>());
+      expect(data.time.dateRange.endDate).toBe(today);
+    }
+  });
   it('keeps indexed priority totals identical to Prisma for every list filter', async () => {
     const missingId = newId();
     const cases: [Record<string, unknown>, Prisma.TasksWhereInput][] = [
@@ -315,6 +424,24 @@ describe('insights real Fastify/MySQL', () => {
       expect(actual.time.taskHours).toBe(reference.interval.taskHours);
       expect(actual.time.cancelledTaskHours).toBe(reference.interval.cancelledTaskHours);
       expect(actual.time.nonTaskHours).toBe('0.50');
+      const unplanned = dashboardResponseSchema.parse(
+        (await get('/dashboard?iteration=unplanned')).json<unknown>(),
+      );
+      expect(unplanned.time.nonTaskHours).toBe('0.00');
+      expect(unplanned.time.totalHours).toBe(
+        new Prisma.Decimal(actual.time.totalHours).minus('0.50').toFixed(2),
+      );
+      const ownerScope = dashboardResponseSchema.parse(
+        (await get(`/dashboard?assignee=${owner}`)).json<unknown>(),
+      );
+      // The owner's task was logged by another member: attribution follows the current task owner.
+      expect(ownerScope.time.totalHours).toBe('1.00');
+      const unassigned = dashboardResponseSchema.parse(
+        (await get('/dashboard?assignee=unassigned')).json<unknown>(),
+      );
+      expect(unassigned.scope.unassigned).toBe(true);
+      expect(unassigned.time.totalHours).toBe('0.50');
+      expect(unassigned.time.nonTaskHours).toBe('0.00');
       const load = await db.tasks.groupBy({
         by: ['assigneeId'],
         where: { tenantId, projectId: p1, status: { in: ['todo', 'in_progress', 'blocked'] } },

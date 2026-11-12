@@ -30,6 +30,8 @@ import { RiskBadge } from './risk-badge';
 import { RiskAdviceButton } from './risk-advice-button';
 import { riskTypeSchema } from './schemas';
 import type { RiskItem, RiskThresholds, RiskType } from './schemas';
+import { IterationSearchSelect } from '@/features/iterations';
+import { ProjectMemberSearchSelect } from '@/features/projects';
 
 const riskOrder = riskTypeSchema.options;
 function parseType(value: string | null): RiskType | undefined {
@@ -154,7 +156,16 @@ export function RiskListPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const type = parseType(params.get('type'));
-  const filters = useMemo(() => (type ? { type } : {}), [type]);
+  const iteration = params.get('iteration') || undefined;
+  const assignee = params.get('assignee') || undefined;
+  const filters = useMemo(
+    () => ({
+      ...(type ? { type } : {}),
+      ...(iteration ? { iteration } : {}),
+      ...(assignee ? { assignee } : {}),
+    }),
+    [type, iteration, assignee],
+  );
   const query = useInfiniteQuery(projectRisksQuery(tenantId, projectId, filters));
   const first = query.data?.pages[0];
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
@@ -174,6 +185,48 @@ export function RiskListPage() {
           开关；修改源数据后刷新即重算。
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          <IterationSearchSelect
+            tenantId={tenantId}
+            projectId={projectId}
+            value={iteration ?? ''}
+            onChange={(value) =>
+              setParams((previous) => {
+                const next = new URLSearchParams(previous);
+                if (value) next.set('iteration', value);
+                else next.delete('iteration');
+                return next;
+              })
+            }
+          />
+          <ProjectMemberSearchSelect
+            tenantId={tenantId}
+            projectId={projectId}
+            value={assignee ?? ''}
+            onChange={(value) =>
+              setParams((previous) => {
+                const next = new URLSearchParams(previous);
+                if (value) next.set('assignee', value);
+                else next.delete('assignee');
+                return next;
+              })
+            }
+          />
+          {(iteration || assignee) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setParams((previous) => {
+                  const next = new URLSearchParams(previous);
+                  next.delete('iteration');
+                  next.delete('assignee');
+                  return next;
+                })
+              }
+            >
+              重置范围
+            </Button>
+          )}
           <Select
             value={type ?? 'all'}
             onValueChange={(value) =>

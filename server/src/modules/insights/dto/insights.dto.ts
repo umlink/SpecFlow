@@ -8,15 +8,42 @@ export const riskTypes = [
   'overtime',
 ] as const;
 export const riskTypeSchema = z.enum(riskTypes);
+const scopeFilters = {
+  iteration: z.union([z.uuid(), z.literal('unplanned')]).optional(),
+  assignee: z.union([z.uuid(), z.literal('unassigned'), z.literal('me')]).optional(),
+};
 export const riskQuerySchema = z.strictObject({
+  ...scopeFilters,
   type: riskTypeSchema.optional(),
   cursor: z.string().max(2000).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
-export const dashboardQuerySchema = z.strictObject({
-  loadOffset: z.coerce.number().int().nonnegative().default(0),
-  loadLimit: z.coerce.number().int().min(1).max(100).default(20),
-});
+export const dashboardQuerySchema = z
+  .strictObject({
+    ...scopeFilters,
+    period: z.enum(['week', 'month', 'last30', 'custom']).default('week'),
+    startDate: z.iso.date().optional(),
+    endDate: z.iso.date().optional(),
+    loadOffset: z.coerce.number().int().nonnegative().default(0),
+    loadLimit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .superRefine((value, ctx) => {
+    if (value.period === 'custom') {
+      if (
+        !value.startDate ||
+        !value.endDate ||
+        value.startDate > value.endDate ||
+        Date.parse(value.endDate) - Date.parse(value.startDate) > 365 * 86400000
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['endDate'],
+          message: '请选择有效且不超过 366 天的日期范围。',
+        });
+    } else if (value.startDate || value.endDate) {
+      ctx.addIssue({ code: 'custom', path: ['period'], message: '日期仅用于自定义时间范围。' });
+    }
+  });
 const subject = z.strictObject({
   id: z.uuid(),
   title: z.string(),
@@ -62,6 +89,13 @@ export const dashboardResponseSchema = z.strictObject({
   projectId: z.uuid(),
   dataAsOf: z.string(),
   timezone: z.string(),
+  scope: z.strictObject({
+    iteration: z.strictObject({ id: z.uuid(), name: z.string() }).nullable(),
+    unplanned: z.boolean(),
+    assignee: z.strictObject({ id: z.uuid(), displayName: z.string() }).nullable(),
+    unassigned: z.boolean(),
+  }),
+  timeTrend: z.array(z.strictObject({ date: z.iso.date(), hours: z.string() })).max(366),
   statusDistribution: z.record(z.string(), z.number().int()),
   completion: z.strictObject({
     done: z.number().int(),

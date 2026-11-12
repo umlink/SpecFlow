@@ -71,6 +71,8 @@ export function overviewDemoData(scenario: OverviewScenario, offset: number): Pr
     projectId: id(10),
     dataAsOf: '2026-10-30T05:07:00Z',
     timezone: 'Asia/Shanghai',
+    scope: { iteration: null, unplanned: false, assignee: null, unassigned: false },
+    timeTrend: empty ? [] : [{ date: '2026-10-30', hours: String(single ? 8 : 132 * factor) }],
     statusDistribution: {
       todo: empty ? 0 : single ? 7 : 83 * factor,
       in_progress: empty ? 0 : single ? 2 : 31 * factor,
@@ -88,7 +90,7 @@ export function overviewDemoData(scenario: OverviewScenario, offset: number): Pr
     },
     time: {
       dateRange: { startDate: '2026-10-26', endDate: '2026-11-01' },
-      totalHours: String(empty ? 0 : single ? 8 : 128 * factor),
+      totalHours: String(empty ? 0 : single ? 8 : 132 * factor),
       taskHours: String(empty ? 0 : single ? 8 : 112 * factor),
       nonTaskHours: String(empty || single ? 0 : 16 * factor),
       cancelledTaskHours: String(empty || single ? 0 : 4 * factor),

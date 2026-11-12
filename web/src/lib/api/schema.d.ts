@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 7d60fecfc93f87fb668c7f9fa51a94907cd756939b34dee612ec08086e494439
+// Generated from web/openapi.json; SHA-256: 7298476111ffd8cc6df98b084b205c67ef160ffd461e832830375e94c79da444
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -25153,6 +25153,11 @@ export interface operations {
     getProjectDashboard: {
         parameters: {
             query?: {
+                iteration?: string | "unplanned";
+                assignee?: string | "unassigned" | "me";
+                period?: "week" | "month" | "last30" | "custom";
+                startDate?: string;
+                endDate?: string;
                 loadOffset?: number;
                 loadLimit?: number;
             };
@@ -25178,6 +25183,25 @@ export interface operations {
                             projectId: string;
                             dataAsOf: string;
                             timezone: string;
+                            scope: {
+                                iteration: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                unplanned: boolean;
+                                assignee: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                } | null;
+                                unassigned: boolean;
+                            };
+                            timeTrend: {
+                                /** Format: date */
+                                date: string;
+                                hours: string;
+                            }[];
                             statusDistribution: {
                                 [key: string]: number;
                             };
@@ -25398,6 +25422,8 @@ export interface operations {
     listProjectRisks: {
         parameters: {
             query?: {
+                iteration?: string | "unplanned";
+                assignee?: string | "unassigned" | "me";
                 type?: "overdue" | "blocked" | "overload" | "requirement_without_tasks" | "project_due" | "overtime";
                 cursor?: string;
                 limit?: number;

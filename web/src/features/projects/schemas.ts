@@ -64,6 +64,13 @@ export const dashboardSchema = z.object({
   projectId: z.uuid(),
   dataAsOf: instant,
   timezone: z.string(),
+  scope: z.object({
+    iteration: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+    unplanned: z.boolean(),
+    assignee: person.nullable(),
+    unassigned: z.boolean(),
+  }),
+  timeTrend: z.array(z.object({ date, hours: amount })).max(366),
   statusDistribution: z.record(z.string(), count),
   completion: z.object({
     done: count,

@@ -33,6 +33,8 @@ import {
 import { DashboardEmpty } from './project-feedback';
 import type { ProjectDashboard, RiskItem } from './schemas';
 import './project-overview.css';
+import { overviewScopeParams, scopedOverviewLink } from './overview-filters';
+import { OverviewTimeTrend } from './overview-time-trend';
 
 const countFormat = new Intl.NumberFormat('zh-CN');
 const statuses = ['todo', 'in_progress', 'blocked', 'done', 'cancelled'] as const;
@@ -124,6 +126,7 @@ export function OverviewLoading() {
 
 function StatusDistribution({ data, tenantId }: ScopedDashboardProps) {
   const tasksPath = paths.tasks(tenantId, data.projectId);
+  const scope = overviewScopeParams(data.scope);
   const entries = statuses.map((status) => ({
     status,
     label: taskStatusLabels[status] ?? status,
@@ -135,11 +138,11 @@ function StatusDistribution({ data, tenantId }: ScopedDashboardProps) {
     <Panel
       id="status-distribution"
       title="任务状态分布"
-      description="按任务当前状态统计"
+      description="所选迭代、负责人下的当前状态，不按创建日期截断"
       extra={
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="po-meta">共 {countFormat.format(total)} 个任务</span>
-          <OverviewLink to={tasksPath}>全部任务</OverviewLink>
+          <OverviewLink to={scopedOverviewLink(tasksPath, scope)}>全部任务</OverviewLink>
         </div>
       }
     >
@@ -154,7 +157,7 @@ function StatusDistribution({ data, tenantId }: ScopedDashboardProps) {
           <div className="po-status-rows">
             {entries.map((entry) => (
               <Link
-                to={`${tasksPath}?status=${entry.status}`}
+                to={scopedOverviewLink(tasksPath, scope, { status: entry.status })}
                 className="po-status-row po-drill-link"
                 key={entry.status}
                 data-status={entry.status}
@@ -179,7 +182,7 @@ function StatusDistribution({ data, tenantId }: ScopedDashboardProps) {
           </div>
         </div>
       ) : (
-        <DashboardEmpty description="项目还没有任务，创建后这里会显示状态分布。" />
+        <DashboardEmpty description="当前筛选范围没有任务，可调整迭代或负责人查看。" />
       )}
       <p className="po-note">含已取消任务；取消任务不计入完成率分母。</p>
     </Panel>
@@ -206,7 +209,7 @@ function Workload({
     <Panel
       id="workload"
       title="成员负载"
-      description="仅统计当前项目未完成任务；成员负载不跨项目合并。"
+      description="所选范围内的当前未完成任务，含未分配任务"
       extra={<span className="po-meta">{countFormat.format(total)} 人</span>}
     >
       {items.length ? (
@@ -251,7 +254,11 @@ function Workload({
                 cells: [
                   <>
                     <Link
-                      to={`${paths.tasks(tenantId, data.projectId)}?${new URLSearchParams({ assignee: item.userId ?? 'unassigned' })}`}
+                      to={scopedOverviewLink(
+                        paths.tasks(tenantId, data.projectId),
+                        overviewScopeParams(data.scope),
+                        { assignee: item.userId ?? 'unassigned' },
+                      )}
                       className="po-member-name po-drill-link"
                       aria-label={`查看${name}的全部任务`}
                     >
@@ -286,8 +293,11 @@ function Workload({
             growColumnId="column1"
             bordered
             stickyLastColumn
-            rowHeight={60}
-            className="h-80 flex-none"
+            rowHeight={56}
+            showHeading={false}
+            showFooter={false}
+            maxVisibleRows={6}
+            className="flex-none"
           />
         </div>
       ) : (
@@ -360,13 +370,14 @@ function RiskLine({ item, to }: { item: RiskItem; to: string }) {
 }
 function RiskSummary({ data, tenantId }: ScopedDashboardProps) {
   const risksPath = paths.risks(tenantId, data.projectId);
+  const scope = overviewScopeParams(data.scope);
   return (
     <Panel
       id="risks"
       title="规则风险"
-      description="规则风险独立于 AI，不随 AI 开关关闭。"
+      description="所选范围内实时计算；项目临期风险仅在全项目范围展示"
       extra={
-        <OverviewLink to={risksPath}>
+        <OverviewLink to={scopedOverviewLink(risksPath, scope)}>
           全部风险（{countFormat.format(data.risks.total)}）
         </OverviewLink>
       }
@@ -375,7 +386,7 @@ function RiskSummary({ data, tenantId }: ScopedDashboardProps) {
         {riskTypes.map((type) => (
           <div key={type} data-active={(data.risks.counts[type] ?? 0) > 0}>
             <dt>
-              <Link to={`${risksPath}?type=${type}`} className="po-drill-link">
+              <Link to={scopedOverviewLink(risksPath, scope, { type })} className="po-drill-link">
                 {riskTypeLabels[type]}
               </Link>
             </dt>
@@ -394,7 +405,7 @@ function RiskSummary({ data, tenantId }: ScopedDashboardProps) {
                   ? paths.task(tenantId, data.projectId, item.subject.id)
                   : item.subject.type === 'requirement'
                     ? paths.requirement(tenantId, data.projectId, item.subject.id)
-                    : `${risksPath}?type=${item.type}`
+                    : scopedOverviewLink(risksPath, scope, { type: item.type })
               }
             />
           ))}
@@ -402,12 +413,14 @@ function RiskSummary({ data, tenantId }: ScopedDashboardProps) {
       ) : (
         <DashboardEmpty description="当前没有规则命中的风险。" />
       )}
-      <p className="po-note">显示前 {data.risks.preview.length} 条。</p>
+      {data.risks.preview.length > 0 && (
+        <p className="po-note">显示前 {data.risks.preview.length} 条。</p>
+      )}
     </Panel>
   );
 }
 
-function WeeklyTime({ data, tenantId }: ScopedDashboardProps) {
+function TimeInvestment({ data, tenantId }: ScopedDashboardProps) {
   const timePath = paths.projectTime(tenantId, data.projectId);
   const snapshotDate = new Intl.DateTimeFormat('en-CA', {
     timeZone: data.timezone,
@@ -418,13 +431,14 @@ function WeeklyTime({ data, tenantId }: ScopedDashboardProps) {
   const endDate =
     data.time.dateRange.endDate > snapshotDate ? snapshotDate : data.time.dateRange.endDate;
   const range = new URLSearchParams({ startDate: data.time.dateRange.startDate, endDate });
+  const scoped = overviewScopeParams(data.scope).size > 0;
   return (
-    <>
+    <div className="po-time-column">
       <Panel
         id="weekly-time"
-        title="本周工时"
+        title="区间工时"
         description={rangeLabel(data.time.dateRange.startDate, data.time.dateRange.endDate)}
-        extra={<OverviewLink to={`${timePath}?${range}`}>查看工时明细</OverviewLink>}
+        extra={!scoped && <OverviewLink to={`${timePath}?${range}`}>查看工时明细</OverviewLink>}
       >
         <dl className="po-weekly-summary">
           {[
@@ -442,99 +456,114 @@ function WeeklyTime({ data, tenantId }: ScopedDashboardProps) {
             </div>
           ))}
         </dl>
-        <p className="po-note">非独占统计，不同任务段不可相加。</p>
+        {Number(data.time.totalHours) > 0 ? (
+          <OverviewTimeTrend data={data} />
+        ) : (
+          <DashboardEmpty description="所选时间范围没有工时记录。" />
+        )}
+        <p className="po-note">
+          总工时 = 任务工时 + 非任务工时 + 已取消任务工时。选择迭代后不含非任务工时。
+        </p>
       </Panel>
-      <Panel
-        id="cumulative-time"
-        title="整个任务累计"
-        description="不受本周区间限制"
-        extra={
-          <OverviewLink to={`${timePath}?${range}#cumulative-time-title`}>
-            查看工时汇总
-          </OverviewLink>
-        }
-      >
-        <div className="po-table-scroll po-cumulative-wrap">
-          <DataTable
-            label="累计投入表格"
-            columns={[
-              {
-                id: 'column0',
-                enableHiding: false,
-                header: '任务集',
-                size: 170,
-                accessorFn: (row) => row.cells[0],
-                cell: DataTableValue,
-              },
-              {
-                id: 'column1',
-                header: '任务数',
-                size: 240,
-                accessorFn: (row) => row.cells[1],
-                cell: DataTableValue,
-              },
-              {
-                id: 'column2',
-                header: '估时',
-                size: 170,
-                accessorFn: (row) => row.cells[2],
-                cell: DataTableValue,
-              },
-              {
-                id: 'column3',
-                header: '实际',
-                size: 170,
-                accessorFn: (row) => row.cells[3],
-                cell: DataTableValue,
-              },
-              {
-                id: 'column4',
-                header: '偏差',
-                size: 170,
-                accessorFn: (row) => row.cells[4],
-                cell: DataTableValue,
-              },
-            ]}
-            data={cumulativeRows.map((row) => {
-              const value = data.time.cumulative[row.key];
-              return {
-                id: String(row.key),
-                cells: [
-                  <>{row.label}</>,
-                  <>{countFormat.format(value.taskCount)}</>,
-                  <>
-                    {formatHours(value.estimateHours)}
-                    <span className="po-unit">h</span>
-                  </>,
-                  <>
-                    {formatHours(value.actualHours)}
-                    <span className="po-unit">h</span>
-                  </>,
-                  <>
-                    {value.deviationApplicable ? (
-                      <>
-                        {formatHours(value.deviationHours)}
-                        <span className="po-unit">h</span>
-                      </>
-                    ) : (
-                      '不适用'
-                    )}
-                  </>,
-                ],
-              };
-            })}
-            getRowId={(row) => row.id}
-            resetKey="累计投入"
-            storageKey="krflow:table:project-overview-dashboard.tsx:1"
-            growColumnId="column1"
-            bordered
-            stickyLastColumn
-            rowHeight={44}
-            className="h-80 flex-none"
-          />
-        </div>
-      </Panel>
-    </>
+      <details className="po-cumulative-details">
+        <summary>查看所选任务累计投入与偏差</summary>
+        <Panel
+          id="cumulative-time"
+          title="整个任务累计"
+          description="所选迭代、负责人下任务的整个生命周期投入，不受时间范围限制"
+          extra={
+            !scoped && (
+              <OverviewLink to={`${timePath}?${range}#cumulative-time-title`}>
+                查看工时汇总
+              </OverviewLink>
+            )
+          }
+        >
+          <div className="po-table-scroll po-cumulative-wrap">
+            <DataTable
+              label="累计投入表格"
+              columns={[
+                {
+                  id: 'column0',
+                  enableHiding: false,
+                  header: '任务集',
+                  size: 170,
+                  accessorFn: (row) => row.cells[0],
+                  cell: DataTableValue,
+                },
+                {
+                  id: 'column1',
+                  header: '任务数',
+                  size: 240,
+                  accessorFn: (row) => row.cells[1],
+                  cell: DataTableValue,
+                },
+                {
+                  id: 'column2',
+                  header: '估时',
+                  size: 170,
+                  accessorFn: (row) => row.cells[2],
+                  cell: DataTableValue,
+                },
+                {
+                  id: 'column3',
+                  header: '实际',
+                  size: 170,
+                  accessorFn: (row) => row.cells[3],
+                  cell: DataTableValue,
+                },
+                {
+                  id: 'column4',
+                  header: '偏差',
+                  size: 170,
+                  accessorFn: (row) => row.cells[4],
+                  cell: DataTableValue,
+                },
+              ]}
+              data={cumulativeRows.map((row) => {
+                const value = data.time.cumulative[row.key];
+                return {
+                  id: String(row.key),
+                  cells: [
+                    <>{row.label}</>,
+                    <>{countFormat.format(value.taskCount)}</>,
+                    <>
+                      {formatHours(value.estimateHours)}
+                      <span className="po-unit">h</span>
+                    </>,
+                    <>
+                      {formatHours(value.actualHours)}
+                      <span className="po-unit">h</span>
+                    </>,
+                    <>
+                      {value.deviationApplicable ? (
+                        <>
+                          {formatHours(value.deviationHours)}
+                          <span className="po-unit">h</span>
+                        </>
+                      ) : (
+                        '不适用'
+                      )}
+                    </>,
+                  ],
+                };
+              })}
+              getRowId={(row) => row.id}
+              resetKey="累计投入"
+              storageKey="krflow:table:project-overview-dashboard.tsx:1"
+              growColumnId="column1"
+              bordered
+              stickyLastColumn
+              rowHeight={44}
+              showHeading={false}
+              showFooter={false}
+              maxVisibleRows={3}
+              className="flex-none"
+            />
+          </div>
+        </Panel>
+      </details>
+    </div>
   );
 }
 
@@ -543,7 +572,7 @@ function RecentUpdates({ data, tenantId }: ScopedDashboardProps) {
     <Panel
       id="recent-updates"
       title="最近更新"
-      description="当前项目最近变化的任务与需求。"
+      description="所选时间范围内最后更新的任务与需求，按当前迭代与负责人筛选，最多 10 条"
       extra={
         <div className="flex flex-wrap justify-end gap-1">
           <OverviewLink to={paths.tasks(tenantId, data.projectId)}>全部任务</OverviewLink>
@@ -635,11 +664,14 @@ function RecentUpdates({ data, tenantId }: ScopedDashboardProps) {
             bordered
             stickyLastColumn
             rowHeight={44}
-            className="h-80 flex-none"
+            showHeading={false}
+            showFooter={false}
+            maxVisibleRows={6}
+            className="flex-none"
           />
         </div>
       ) : (
-        <DashboardEmpty description="项目暂时没有可展示的更新。" />
+        <DashboardEmpty description="当前筛选范围内没有更新，可调整时间、迭代或负责人。" />
       )}
     </Panel>
   );
@@ -672,7 +704,7 @@ export function OverviewDashboard({
       target: 'status-distribution',
     },
     {
-      label: '本周实际工时',
+      label: '区间实际工时',
       value: formatHours(data.time.totalHours),
       unit: 'h',
       caption: `任务 ${formatHours(data.time.taskHours)}h · 非任务 ${formatHours(data.time.nonTaskHours)}h`,
@@ -680,10 +712,15 @@ export function OverviewDashboard({
       target: 'weekly-time',
     },
     {
-      label: '成员待办负载',
-      value: countFormat.format(data.load.total),
-      unit: '人',
-      caption: '有未完成任务的成员数',
+      label: '当前待办负载',
+      value: countFormat.format(
+        ['todo', 'in_progress', 'blocked'].reduce(
+          (sum, status) => sum + (data.statusDistribution[status] ?? 0),
+          0,
+        ),
+      ),
+      unit: '项',
+      caption: '待办、进行中与阻塞任务合计',
       icon: Users,
       target: 'workload',
     },
@@ -701,7 +738,9 @@ export function OverviewDashboard({
       <div className="po-toolbar">
         <p>
           <span aria-hidden="true" />
-          数据截至 {updateLabel(data.dataAsOf, data.timezone)} · 时区 {data.timezone}
+          {data.scope.iteration?.name ?? (data.scope.unplanned ? '未排入迭代' : '全部迭代')} ·{' '}
+          {data.scope.assignee?.displayName ?? (data.scope.unassigned ? '未分配' : '全部负责人')} ·
+          数据截至 {updateLabel(data.dataAsOf, data.timezone)} · {data.timezone}
         </p>
         <Button type="button" variant="ghost" size="sm" disabled={fetching} onClick={onRefresh}>
           <RefreshCw data-icon="inline-start" />
@@ -726,16 +765,20 @@ export function OverviewDashboard({
             }),
         }))}
       />
-      <StatusDistribution data={data} tenantId={tenantId} />
-      <Workload
-        data={data}
-        tenantId={tenantId}
-        pageSize={pageSize}
-        onPageChange={onPageChange}
-        paginating={paginating}
-      />
-      <RiskSummary data={data} tenantId={tenantId} />
-      <WeeklyTime data={data} tenantId={tenantId} />
+      <div className="po-overview-grid">
+        <StatusDistribution data={data} tenantId={tenantId} />
+        <TimeInvestment data={data} tenantId={tenantId} />
+      </div>
+      <div className="po-overview-grid po-overview-grid-load">
+        <Workload
+          data={data}
+          tenantId={tenantId}
+          pageSize={pageSize}
+          onPageChange={onPageChange}
+          paginating={paginating}
+        />
+        <RiskSummary data={data} tenantId={tenantId} />
+      </div>
       <RecentUpdates data={data} tenantId={tenantId} />
     </div>
   );

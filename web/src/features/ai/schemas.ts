@@ -8,6 +8,8 @@ export const aiFeatureSchema = z.enum([
   'risk_advice',
   'requirement_analysis',
   'test_case_generation',
+  'test_case_impact_analysis',
+  'test_case_increment_generation',
 ]);
 export const aiFeatures = aiFeatureSchema.options;
 export const aiFeatureLabels: Record<z.infer<typeof aiFeatureSchema>, string> = {
@@ -16,6 +18,8 @@ export const aiFeatureLabels: Record<z.infer<typeof aiFeatureSchema>, string> = 
   risk_advice: '风险建议',
   requirement_analysis: '需求分析',
   test_case_generation: '测试用例生成',
+  test_case_impact_analysis: '测试用例影响分析',
+  test_case_increment_generation: '测试用例增量建议',
 };
 export const aiSettingsSchema = z.object({
   aiEnabled: z.boolean(),
@@ -87,6 +91,8 @@ export const aiUsageSchema = z.object({
         'risk_advice',
         'requirement_analysis',
         'test_case_generation',
+        'test_case_impact_analysis',
+        'test_case_increment_generation',
         'connection_test',
       ]),
       callCount: z.number().int(),

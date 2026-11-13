@@ -8,6 +8,8 @@ const user = z.object({ id: z.uuid(), displayName: z.string() });
 export const testCaseExecutionStatusSchema = z.enum(['pending', 'passed', 'failed']);
 
 export const testCaseSummarySchema = z.object({
+  businessModule: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  assignee: user.nullable(),
   id: z.uuid(),
   code: z.string(),
   projectId: z.uuid(),
@@ -17,21 +19,17 @@ export const testCaseSummarySchema = z.object({
   method: z.enum(['api', 'browser', 'script', 'manual']),
   state: z.enum(['active', 'retired']),
   executionStatus: testCaseExecutionStatusSchema,
-  reviewedBasisId: z.uuid().nullable(),
   version: count,
-  testingRevision: count,
   createdBy: user,
   createdAt: instant,
   updatedAt: instant,
 });
 export const testCaseSchema = testCaseSummarySchema.extend({
-  objectiveMd: z.string().nullable(),
   preconditionMd: z.string().nullable(),
-  testDataMd: z.string().nullable(),
   steps: z.array(z.object({ stepId: z.string(), action: z.string(), expected: z.string() })),
   sourceRefs: z.array(
     z.object({
-      kind: z.enum(['basis_point', 'document']),
+      kind: z.enum(['requirement', 'prd', 'prototype']),
       id: z.string(),
       ref: z.string().optional(),
     }),
@@ -44,52 +42,18 @@ export const testCaseListSchema = z.object({
   total: count,
   pageInfo: z.object({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
 });
-export const basisSchema = z.object({
-  testingRevision: count,
-  id: z.uuid().nullable(),
-  seq: count.nullable(),
-  basisHash: z.string().nullable(),
-  origin: z.enum(['human', 'ai']).nullable(),
-  createdAt: instant.nullable(),
-  sourceRevisions: z.object({
-    testingSourceRevision: count,
-    sources: z.array(
-      z.object({
-        kind: z.enum(['requirement', 'document']),
-        documentId: z.string().nullable().optional(),
-        contentRevision: count.nullable().optional(),
-      }),
-    ),
-  }),
-  currentBasisHash: z.string(),
-  contentChanged: z.boolean(),
-  points: z
-    .array(
-      z.object({
-        pointId: z.string(),
-        kind: z.enum(['acceptance', 'scenario', 'constraint']),
-        source: z.enum(['requirement', 'document']),
-        quote: z.string(),
-        documentId: z.string().nullable().optional(),
-        location: z.string().nullable().optional(),
-      }),
-    )
-    .nullable(),
-  coverageIssues: z.array(
-    z.object({
-      pointId: z.string().nullable(),
-      kind: z.enum(['unmapped_point', 'uncovered_point', 'unconfirmed_point', 'unassessed_source']),
-      reason: z.string(),
-    }),
-  ),
+export const testCaseAiSourceRefSchema = z.object({
+  kind: z.enum(['requirement', 'prd', 'prototype']),
+  id: z.string(),
+  name: z.string(),
+  location: z.string().nullable().optional(),
 });
 export const caseDraftSchema = z.object({
+  businessModuleId: z.uuid(),
   title: z.string().trim().min(1).max(200),
-  objectiveMd: z.string().nullable().optional(),
   priority,
   method: z.enum(['api', 'browser', 'script', 'manual']),
   preconditionMd: z.string().nullable().optional(),
-  testDataMd: z.string().nullable().optional(),
   steps: z
     .array(
       z.object({
@@ -100,101 +64,108 @@ export const caseDraftSchema = z.object({
     )
     .min(1)
     .max(30),
-  sourceRefs: z
-    .array(
-      z.object({
-        kind: z.enum(['basis_point', 'document']),
-        id: z.string(),
-        ref: z.string().optional(),
-      }),
-    )
-    .optional(),
+  sourceRefs: testCaseSchema.shape.sourceRefs.optional(),
   applicabilityMd: z.string().nullable().optional(),
 });
-export const generationProposalSchema = z.object({
-  proposalId: z.string(),
-  operation: z.enum(['add', 'update', 'retire', 'reuse']),
-  targetCaseId: z.uuid().nullable().optional(),
-  expectedCaseVersion: count.nullable().optional(),
-  sourceRefs: z
-    .array(
-      z.object({
-        kind: z.enum(['basis_point', 'document']),
-        id: z.string(),
-        ref: z.string().optional(),
-      }),
-    )
-    .default([]),
-  reason: z.string(),
-  caseDraft: caseDraftSchema.nullable().optional(),
+export const beforeCaseSchema = caseDraftSchema.extend({
+  businessModuleId: z.uuid().nullable(),
 });
+export const generationProposalSchema = z
+  .object({
+    proposalId: z.string(),
+    operation: z.enum(['add', 'update', 'retire']),
+    businessModuleId: z.uuid().nullable(),
+    targetCaseId: z.uuid().nullable().optional(),
+    targetCaseTitle: z.string().nullable().optional(),
+    sourceRefs: z.array(testCaseAiSourceRefSchema).default([]),
+    reason: z.string(),
+    beforeCase: beforeCaseSchema.nullable().optional(),
+    caseDraft: caseDraftSchema.nullable().optional(),
+  })
+  .superRefine((proposal, ctx) => {
+    if (proposal.operation !== 'retire' && !proposal.businessModuleId)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['businessModuleId'],
+        message: '新增或修改建议必须归属业务模块。',
+      });
+  });
+export const generationOutputSchema = z.object({ proposals: z.array(generationProposalSchema) });
 export const generationSchema = z.object({
-  requestId: z.uuid().nullable(),
-  status: z.enum(['processing', 'success', 'up_to_date']),
-  analysisComplete: z.boolean().nullable().optional(),
-  basisPoints: z
-    .array(
-      z.object({
-        pointId: z.string(),
-        kind: z.enum(['acceptance', 'scenario', 'constraint']),
-        source: z.enum(['requirement', 'document']),
-        documentId: z.string().nullable().optional(),
-        quote: z.string(),
-        location: z.string().nullable().optional(),
-      }),
-    )
-    .nullable()
-    .optional(),
-  sourceRefs: z
-    .array(
-      z.object({
-        kind: z.enum(['basis_point', 'document']),
-        id: z.string(),
-        ref: z.string().optional(),
-      }),
-    )
-    .nullable()
-    .optional(),
-  coverage: z
-    .array(
-      z.object({
-        pointId: z.string().nullable(),
-        caseIds: z.array(z.uuid()),
-        status: z.enum(['covered', 'partial', 'uncovered', 'uncertain']),
-        reason: z.string(),
-      }),
-    )
-    .nullable()
-    .optional(),
-  questions: z.array(z.string()).nullable().optional(),
-  proposals: z.array(generationProposalSchema).nullable().optional(),
-});
-export const generationOutputSchema = generationSchema.omit({ requestId: true, status: true });
-export const generationRequestSchema = z.object({
   requestId: z.uuid(),
-  status: z.string(),
+  status: z.enum(['processing', 'success']),
+  output: generationOutputSchema.nullable().optional(),
+});
+export const impactAnalysisSchema = z.object({
+  requestId: z.uuid(),
+  status: z.enum(['processing', 'success']),
+  output: z
+    .object({
+      summary: z.string(),
+      changedSources: z.array(testCaseAiSourceRefSchema),
+      moduleImpacts: z.array(
+        z.object({
+          businessModuleId: z.uuid(),
+          reason: z.string(),
+          sourceRefs: z.array(testCaseAiSourceRefSchema),
+        }),
+      ),
+      caseIssues: z.array(
+        z.object({
+          targetCaseId: z.uuid(),
+          suggestedOperation: z.enum(['update', 'retire']),
+          reason: z.string(),
+          sourceRefs: z.array(testCaseAiSourceRefSchema),
+        }),
+      ),
+      questions: z.array(z.string()),
+    })
+    .nullable()
+    .optional(),
+});
+export const testCaseAiRequestSchema = z.object({
+  requestId: z.uuid(),
+  phase: z.enum(['initial', 'impact_analysis', 'incremental']),
+  status: z.enum(['processing', 'success', 'failed', 'invalid']),
   errorCode: z.string().nullable(),
   confirmedAt: instant.nullable(),
+  sourceWarnings: z.array(z.string()),
+  analysis: impactAnalysisSchema.shape.output.optional(),
   output: generationOutputSchema.nullable().optional(),
+});
+export const changeNoticeSchema = z
+  .object({
+    revision: count,
+    changes: z.array(
+      z.object({
+        sourceKind: z.enum(['requirement', 'prd', 'prototype']),
+        sourceName: z.string().nullable(),
+        action: z.enum(['update', 'add', 'replace', 'delete']),
+        changedFields: z.array(z.string()),
+        createdAt: instant,
+      }),
+    ),
+  })
+  .nullable();
+export const testCaseAiContextSchema = z.object({
+  hasCases: z.boolean(),
+  hasBusinessModules: z.boolean(),
+  latestChangeRevision: count,
+  changeNotice: changeNoticeSchema,
+  capabilities: z.object({
+    initial: z.boolean(),
+    impactAnalysis: z.boolean(),
+    incremental: z.boolean(),
+  }),
 });
 export type TestCaseSummary = z.infer<typeof testCaseSummarySchema>;
 export type TestCase = z.infer<typeof testCaseSchema>;
 export type TestCaseList = z.infer<typeof testCaseListSchema>;
-export type BasisPoint = {
-  pointId: string;
-  kind: 'acceptance' | 'scenario' | 'constraint';
-  source: 'requirement' | 'document';
-  quote: string;
-  documentId?: string | null;
-  location?: string | null;
-};
-export type CoverageIssue = {
-  pointId: string | null;
-  kind: 'unmapped_point' | 'uncovered_point' | 'unconfirmed_point' | 'unassessed_source';
-  reason: string;
-};
 export type Generation = z.infer<typeof generationSchema>;
 export type GenerationProposal = z.infer<typeof generationProposalSchema>;
+export type TestCaseAiContext = z.infer<typeof testCaseAiContextSchema>;
+export type TestCaseAiRequest = z.infer<typeof testCaseAiRequestSchema>;
+export type ImpactAnalysis = z.infer<typeof impactAnalysisSchema>;
 export type TestCaseListQuery = NonNullable<
   NonNullable<operations['listTestCases']['parameters']>['query']
 >;

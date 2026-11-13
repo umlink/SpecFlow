@@ -12,6 +12,8 @@ import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import * as dto from './dto/testing.dto.js';
+import { qualifiedAssignee } from '../work-items/work-item-policy.js';
+import { validateCaseModule } from './testing-module.js';
 
 const ACTIVE_CASES_PER_REQUIREMENT = 200;
 const CASE_KIND = 'C';
@@ -21,6 +23,8 @@ export const testCaseCodeSchema = z
   .regex(/^[A-Za-z][A-Za-z0-9_-]{0,15}-C-[1-9]\d{0,9}$/);
 
 const summarySelect = {
+  businessModule: { select: { id: true, name: true } },
+  assignee: { select: { id: true, displayName: true } },
   id: true,
   code: true,
   projectId: true,
@@ -30,9 +34,7 @@ const summarySelect = {
   method: true,
   state: true,
   executionStatus: true,
-  reviewedBasisId: true,
   version: true,
-  requirement: { select: { testingRevision: true } },
   createdByRelation: { select: { id: true, displayName: true } },
   createdAt: true,
   updatedAt: true,
@@ -40,9 +42,7 @@ const summarySelect = {
 
 const detailSelect = {
   ...summarySelect,
-  objectiveMd: true,
   preconditionMd: true,
-  testDataMd: true,
   stepsJson: true,
   sourceRefsJson: true,
   applicabilityMd: true,
@@ -53,23 +53,19 @@ type SummaryRow = Prisma.TestCasesGetPayload<{ select: typeof summarySelect }>;
 type DetailRow = Prisma.TestCasesGetPayload<{ select: typeof detailSelect }>;
 type TestCaseDto = z.infer<typeof dto.testCaseSummary>;
 type CaseDetailDto = z.infer<typeof dto.testCaseResponse>;
-const lockedRequirementSchema = z.object({
-  id: z.string(),
-  status: z.string(),
-  testingRevision: z.coerce.number().int().nonnegative(),
-  currentTestBasisId: z.string().nullable(),
-});
+const lockedRequirementSchema = z.object({ id: z.string(), status: z.string() });
 const lockedCaseSchema = z.object({
   id: z.string(),
   requirementId: z.string(),
   version: z.coerce.number().int().nonnegative(),
   state: dto.testCaseState,
   stepsJson: z.unknown(),
-  reviewedBasisId: z.string().nullable(),
 });
 
 function summary(row: SummaryRow): TestCaseDto {
   return dto.testCaseSummary.parse({
+    businessModule: row.businessModule,
+    assignee: row.assignee,
     id: row.id,
     code: row.code,
     projectId: row.projectId,
@@ -79,9 +75,7 @@ function summary(row: SummaryRow): TestCaseDto {
     method: row.method,
     state: row.state,
     executionStatus: row.executionStatus,
-    reviewedBasisId: row.reviewedBasisId,
     version: row.version,
-    testingRevision: row.requirement.testingRevision,
     createdBy: row.createdByRelation,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -91,9 +85,7 @@ function summary(row: SummaryRow): TestCaseDto {
 function detail(row: DetailRow): CaseDetailDto {
   return dto.testCaseResponse.parse({
     ...summary(row),
-    objectiveMd: row.objectiveMd,
     preconditionMd: row.preconditionMd,
-    testDataMd: row.testDataMd,
     steps: dto.testCaseResponse.shape.steps.parse(row.stepsJson),
     sourceRefs: dto.caseSourceRefs.parse(row.sourceRefsJson),
     applicabilityMd: row.applicabilityMd,
@@ -119,7 +111,7 @@ export class TestingCasesService {
   ) {
     const [row] = z.array(lockedRequirementSchema).parse(
       await tx.$queryRaw`
-        SELECT id,status,testing_revision AS testingRevision,current_test_basis_id AS currentTestBasisId
+        SELECT id,status
         FROM requirements
         WHERE id=${requirementId} AND tenant_id=${tenantId} AND project_id=${projectId}
         FOR UPDATE`,
@@ -140,8 +132,7 @@ export class TestingCasesService {
   ) {
     const [row] = z.array(lockedCaseSchema).parse(
       await tx.$queryRaw`
-        SELECT id,requirement_id AS requirementId,version,state,steps_json AS stepsJson,
-          reviewed_basis_id AS reviewedBasisId
+        SELECT id,requirement_id AS requirementId,version,state,steps_json AS stepsJson
         FROM test_cases
         WHERE id=${caseId} AND tenant_id=${tenantId} AND project_id=${projectId}
           AND requirement_id=${requirementId}
@@ -149,56 +140,6 @@ export class TestingCasesService {
     );
     if (!row) throw CASE_NOT_FOUND();
     return row;
-  }
-
-  private async validateSources(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    projectId: string,
-    requirementId: string,
-    reviewedBasisId: string | null,
-    refs: z.infer<typeof dto.caseSourceRefs>,
-    currentTestBasisId?: string | null,
-  ) {
-    let expectedBasisId = currentTestBasisId;
-    if (expectedBasisId === undefined) {
-      const requirement = await tx.requirements.findFirst({
-        where: { tenantId, projectId, id: requirementId },
-        select: { currentTestBasisId: true },
-      });
-      if (!requirement) throw CASE_NOT_FOUND();
-      expectedBasisId = requirement.currentTestBasisId;
-    }
-    if (reviewedBasisId && reviewedBasisId !== expectedBasisId)
-      throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
-    if (!refs.length) return;
-    if (!reviewedBasisId) throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
-    const snapshot = await tx.testBasisSnapshots.findFirst({
-      where: { tenantId, projectId, requirementId, id: reviewedBasisId },
-      select: { snapshotJson: true },
-    });
-    if (!snapshot) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    const parsed = z
-      .strictObject({ points: z.array(dto.basisPoint), sources: dto.basisSources })
-      .safeParse(snapshot.snapshotJson);
-    if (!parsed.success) throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
-    const pointIds = new Set(parsed.data.points.map((point) => point.pointId));
-    const sourceIds = new Set(
-      parsed.data.sources
-        .filter((source) => source.kind === 'document' && source.documentId)
-        .map((source) => source.documentId!),
-    );
-    const resources = await tx.requirementResources.findMany({
-      where: { tenantId, projectId, requirementId, category: 'prd', nodeType: 'file' },
-      select: { id: true, contentRevision: true },
-    });
-    const revisions = new Map(resources.map((resource) => [resource.id, resource.contentRevision]));
-    for (const ref of refs) {
-      if (ref.kind === 'basis_point' && !pointIds.has(ref.id))
-        throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION, 'Unknown basis point.');
-      if (ref.kind === 'document' && (!sourceIds.has(ref.id) || !revisions.has(ref.id)))
-        throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION, 'Unknown document source.');
-    }
   }
 
   async list(
@@ -214,6 +155,8 @@ export class TestingCasesService {
         projectId,
         resource: 'test-cases',
         requirementId: query.requirementId ?? null,
+        businessModuleId: query.businessModuleId ?? null,
+        assigneeId: query.assigneeId ?? null,
         state: query.state ?? null,
         executionStatus: query.executionStatus ?? null,
         method: query.method ?? null,
@@ -226,6 +169,8 @@ export class TestingCasesService {
         tenantId,
         projectId,
         ...(query.requirementId ? { requirementId: query.requirementId } : {}),
+        ...(query.businessModuleId ? { businessModuleId: query.businessModuleId } : {}),
+        ...(query.assigneeId ? { assigneeId: query.assigneeId } : {}),
         ...(query.state ? { state: query.state } : {}),
         ...(query.executionStatus ? { executionStatus: query.executionStatus } : {}),
         ...(query.method ? { method: query.method } : {}),
@@ -361,8 +306,9 @@ export class TestingCasesService {
   ) {
     return dbTransaction(
       this.db,
-      (tx) =>
-        idempotent(
+      async (tx) => {
+        await this.access.project(actor, tenantId, projectId, { tx, write: true });
+        return idempotent(
           tx,
           {
             tenantId,
@@ -375,22 +321,7 @@ export class TestingCasesService {
           },
           dto.testCaseResponse,
           async () => {
-            await this.access.project(actor, tenantId, projectId, { tx, write: true });
-            const requirement = await TestingCasesService.lockRequirement(
-              tx,
-              tenantId,
-              projectId,
-              requirementId,
-            );
-            await this.validateSources(
-              tx,
-              tenantId,
-              projectId,
-              requirementId,
-              body.reviewedBasisId,
-              body.sourceRefs,
-              requirement.currentTestBasisId,
-            );
+            await TestingCasesService.lockRequirement(tx, tenantId, projectId, requirementId);
             const activeCount = await tx.testCases.count({
               where: { tenantId, projectId, requirementId, state: 'active' },
             });
@@ -398,6 +329,8 @@ export class TestingCasesService {
               throw new BusinessError(409, 'TEST_CASE_LIMIT_EXCEEDED');
             }
             const code = await nextTestCaseCode(tx, tenantId, projectId);
+            await validateCaseModule(tx, tenantId, projectId, requirementId, body.businessModuleId);
+            await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId ?? actor.userId);
             const now = new Date();
             const row = await tx.testCases.create({
               data: {
@@ -407,16 +340,15 @@ export class TestingCasesService {
                 requirementId,
                 code,
                 title: body.title,
-                objectiveMd: body.objectiveMd,
+                businessModuleId: body.businessModuleId,
+                assigneeId: body.assigneeId ?? actor.userId,
                 priority: body.priority,
                 method: body.method,
                 preconditionMd: body.preconditionMd,
-                testDataMd: body.testDataMd,
                 stepsJson: dto.normalizeTestCaseSteps(body.steps),
-                sourceRefsJson: body.sourceRefs,
+                sourceRefsJson: [],
                 applicabilityMd: body.applicabilityMd,
                 state: 'active',
-                reviewedBasisId: body.reviewedBasisId,
                 version: 0,
                 createdBy: actor.userId,
                 updatedBy: actor.userId,
@@ -424,10 +356,6 @@ export class TestingCasesService {
                 updatedAt: now,
               },
               select: detailSelect,
-            });
-            await tx.requirements.update({
-              where: { id: requirementId },
-              data: { testingRevision: { increment: 1 } },
             });
             await writeAudit(tx, {
               tenantId,
@@ -437,12 +365,10 @@ export class TestingCasesService {
               objectId: row.id,
               metadata: { requirementId, code },
             });
-            return detail({
-              ...row,
-              requirement: { testingRevision: requirement.testingRevision + 1 },
-            });
+            return detail(row);
           },
-        ),
+        );
+      },
       { maxWait: 200, timeout: 8000 },
     );
   }
@@ -457,8 +383,9 @@ export class TestingCasesService {
   ) {
     return dbTransaction(
       this.db,
-      (tx) =>
-        idempotent(
+      async (tx) => {
+        await this.access.project(actor, tenantId, projectId, { tx, write: true });
+        return idempotent(
           tx,
           {
             tenantId,
@@ -478,18 +405,12 @@ export class TestingCasesService {
           },
           dto.testCaseResponse,
           async () => {
-            await this.access.project(actor, tenantId, projectId, { tx, write: true });
             const hint = await tx.testCases.findFirst({
               where: { tenantId, projectId, id: caseId },
               select: { requirementId: true },
             });
             if (!hint) throw CASE_NOT_FOUND();
-            const requirement = await TestingCasesService.lockRequirement(
-              tx,
-              tenantId,
-              projectId,
-              hint.requirementId,
-            );
+            await TestingCasesService.lockRequirement(tx, tenantId, projectId, hint.requirementId);
             const current = await TestingCasesService.lockCase(
               tx,
               tenantId,
@@ -500,61 +421,50 @@ export class TestingCasesService {
             if (current.version !== body.version) {
               throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
             }
-            if (requirement.testingRevision !== body.testingRevision) {
-              throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
-            }
-            if (body.sourceRefs !== undefined)
-              await this.validateSources(
+            const stepsChanged =
+              body.steps !== undefined &&
+              JSON.stringify(body.steps) !== JSON.stringify(current.stepsJson);
+            if (body.businessModuleId !== undefined)
+              await validateCaseModule(
                 tx,
                 tenantId,
                 projectId,
                 current.requirementId,
-                current.reviewedBasisId,
-                body.sourceRefs,
-                requirement.currentTestBasisId,
+                body.businessModuleId,
               );
-            const stepsChanged =
-              body.steps !== undefined &&
-              JSON.stringify(body.steps) !== JSON.stringify(current.stepsJson);
+            if (body.assigneeId !== undefined)
+              await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
             const changed = await tx.testCases.updateMany({
               where: { id: caseId, tenantId, projectId, version: body.version },
               data: {
                 ...(body.title !== undefined ? { title: body.title } : {}),
-                ...(body.objectiveMd !== undefined ? { objectiveMd: body.objectiveMd } : {}),
+                ...(body.businessModuleId !== undefined
+                  ? { businessModuleId: body.businessModuleId }
+                  : {}),
+                ...(body.assigneeId !== undefined ? { assigneeId: body.assigneeId } : {}),
                 ...(body.priority !== undefined ? { priority: body.priority } : {}),
                 ...(body.method !== undefined ? { method: body.method } : {}),
                 ...(body.preconditionMd !== undefined
                   ? { preconditionMd: body.preconditionMd }
                   : {}),
-                ...(body.testDataMd !== undefined ? { testDataMd: body.testDataMd } : {}),
                 ...(body.steps !== undefined
                   ? { stepsJson: dto.normalizeTestCaseSteps(body.steps) }
                   : {}),
-                ...(body.sourceRefs !== undefined ? { sourceRefsJson: body.sourceRefs } : {}),
                 ...(body.applicabilityMd !== undefined
                   ? { applicabilityMd: body.applicabilityMd }
                   : {}),
                 version: { increment: 1 },
                 updatedBy: actor.userId,
                 ...(stepsChanged ||
-                [
-                  'objectiveMd',
-                  'preconditionMd',
-                  'testDataMd',
-                  'applicabilityMd',
-                  'sourceRefs',
-                  'method',
-                ].some((field) => Object.hasOwn(body, field))
+                ['preconditionMd', 'applicabilityMd', 'method'].some((field) =>
+                  Object.hasOwn(body, field),
+                )
                   ? { executionStatus: 'pending' }
                   : {}),
               },
             });
             if (changed.count !== 1)
               throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-            await tx.requirements.update({
-              where: { id: current.requirementId },
-              data: { testingRevision: { increment: 1 } },
-            });
             const row = await tx.testCases.findFirst({
               where: { id: caseId, tenantId, projectId },
               select: detailSelect,
@@ -570,7 +480,8 @@ export class TestingCasesService {
             });
             return detail(row);
           },
-        ),
+        );
+      },
       { maxWait: 200, timeout: 8000 },
     );
   }
@@ -614,12 +525,7 @@ export class TestingCasesService {
               select: { requirementId: true },
             });
             if (!hint) throw CASE_NOT_FOUND();
-            const requirement = await TestingCasesService.lockRequirement(
-              tx,
-              tenantId,
-              projectId,
-              hint.requirementId,
-            );
+            await TestingCasesService.lockRequirement(tx, tenantId, projectId, hint.requirementId);
             const current = await TestingCasesService.lockCase(
               tx,
               tenantId,
@@ -629,9 +535,6 @@ export class TestingCasesService {
             );
             if (current.version !== body.version) {
               throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-            }
-            if (requirement.testingRevision !== body.testingRevision) {
-              throw new BusinessError(409, 'TEST_BASIS_MISMATCH');
             }
             const nextState = action === 'retire' ? 'retired' : 'active';
             if (current.state === nextState) {
@@ -661,10 +564,6 @@ export class TestingCasesService {
             });
             if (changed.count !== 1)
               throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-            await tx.requirements.update({
-              where: { id: current.requirementId },
-              data: { testingRevision: { increment: 1 } },
-            });
             const row = await tx.testCases.findFirst({
               where: { id: caseId, tenantId, projectId },
               select: detailSelect,

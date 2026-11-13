@@ -6,6 +6,7 @@ import { requirementKeys } from './queries';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/lib/api/client';
+import { UnsavedNavigationProvider } from '@/hooks/use-unsaved-navigation';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
 import * as iterations from '@/features/iterations/api';
@@ -25,6 +26,16 @@ import {
 import { project as projectShape } from '@/features/projects/project-fixtures.test-support';
 
 vi.mock('./api');
+vi.mock('./business-modules-api', () => ({
+  businessModulesQuery: (tenantId: string, projectId: string, id: string) => ({
+    queryKey: ['tenant', tenantId, 'project', projectId, 'business-modules', id],
+    queryFn: () => Promise.resolve({ items: [], version: 0 }),
+  }),
+  addBusinessModules: vi.fn(),
+  updateBusinessModule: vi.fn(),
+  deleteBusinessModule: vi.fn(),
+  generateBusinessModules: vi.fn(),
+}));
 vi.mock('@/features/iterations/api');
 vi.mock('@/features/projects/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects/api')>();
@@ -126,7 +137,11 @@ function harness(search = '') {
     [
       {
         path: '/organizations/:tenantId/projects/:projectId/requirements/:requirementId',
-        element: <RequirementDetailPage />,
+        element: (
+          <UnsavedNavigationProvider>
+            <RequirementDetailPage />
+          </UnsavedNavigationProvider>
+        ),
       },
     ],
     {

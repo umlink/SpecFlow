@@ -610,16 +610,13 @@ export class WorkItemCommandsService {
                 'Remove child tasks before deleting the parent.',
               );
             if (type === 'requirement') {
-              // Existing cases and generation bases must be removed before the requirement.
-              const [cases, bases] = await Promise.all([
-                tx.testCases.count({ where: { tenantId, projectId, requirementId: id } }),
-                tx.testBasisSnapshots.count({ where: { tenantId, projectId, requirementId: id } }),
-              ]);
-              if (cases + bases > 0)
+              // Test cases are independent records. Source snapshots belong to this
+              // requirement and are released with its internal history below.
+              if (await tx.testCases.count({ where: { tenantId, projectId, requirementId: id } }))
                 throw new BusinessError(
                   409,
                   'REQUIREMENT_HAS_TESTING',
-                  'Requirement has test cases or testing sources.',
+                  'Requirement has test cases.',
                 );
             }
             await this.comments.removeForDocument(tx, actor, tenantId, projectId, type, id);
@@ -657,6 +654,44 @@ export class WorkItemCommandsService {
               await tx.tasks.updateMany({
                 where: { tenantId, projectId, requirementId: id },
                 data: { requirementId: null, version: { increment: 1 } },
+              });
+              const snapshots = await tx.requirementSourceSnapshots.findMany({
+                where: { tenantId, projectId, requirementId: id },
+                select: { id: true },
+              });
+              const snapshotIds = snapshots.map((snapshot) => snapshot.id);
+              await tx.jobs.deleteMany({
+                where: {
+                  type: 'requirement_change_notification',
+                  dedupeKey: { startsWith: `requirement_change:${id}:` },
+                },
+              });
+              await tx.requirementChangeNotificationBuffers.deleteMany({
+                where: { tenantId, projectId, requirementId: id },
+              });
+              await tx.requirementChangeReads.deleteMany({
+                where: { tenantId, projectId, requirementId: id },
+              });
+              await tx.requirementContentChanges.deleteMany({
+                where: { tenantId, projectId, requirementId: id },
+              });
+              await tx.requirements.update({
+                where: { id },
+                data: { currentSourceSnapshotId: null, lastTestGenerationSnapshotId: null },
+              });
+              await this.attachments.removeRequirementSourceSnapshotReferences(
+                tx,
+                actor,
+                tenantId,
+                projectId,
+                snapshotIds,
+              );
+              await tx.requirementSourceSnapshots.updateMany({
+                where: { id: { in: snapshotIds } },
+                data: { parentSourceSnapshotId: null },
+              });
+              await tx.requirementSourceSnapshots.deleteMany({
+                where: { id: { in: snapshotIds } },
               });
               await this.attachments.removeRequirementResourceReferences(
                 tx,

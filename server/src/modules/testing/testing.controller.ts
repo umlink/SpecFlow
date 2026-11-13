@@ -8,12 +8,11 @@ import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nest
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
-import { BusinessError } from '../../common/errors/business-error.js';
 import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
 import { TestingCasesService } from './testing-cases.service.js';
-import { TestingBasisService } from './testing-basis.service.js';
 import { TestingGenerationService } from './testing-generation.service.js';
+import { TestingAiContextService } from './testing-ai-context.service.js';
 import * as dto from './dto/testing.dto.js';
 import * as gen from './dto/testing-generation.dto.js';
 
@@ -24,8 +23,8 @@ import * as gen from './dto/testing-generation.dto.js';
 export class TestingController {
   constructor(
     private readonly cases: TestingCasesService,
-    private readonly basis: TestingBasisService,
     private readonly generation: TestingGenerationService,
+    private readonly context: TestingAiContextService,
   ) {}
 
   // --- requirement-scoped: cases ---
@@ -54,41 +53,37 @@ export class TestingController {
     return this.cases.create(actor, tenantId, projectId, id, body, key);
   }
 
-  // --- requirement-scoped: basis ---
-
-  @Get('requirements/:id/test-basis')
-  @ApiEndpoint({ operationId: 'getTestBasis', status: 200, response: dto.testBasisResponse })
-  getTestBasis(
+  @Get('requirements/:id/test-case-ai-context')
+  @ApiEndpoint({
+    operationId: 'getTestCaseAiContext',
+    status: 200,
+    response: gen.aiContextResponse,
+  })
+  getAiContext(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams })
     { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
   ) {
-    return this.basis.get(actor, tenantId, projectId, id);
+    return this.context.overview(actor, { tenantId, projectId, requirementId: id });
   }
 
-  @Post('requirements/:id/test-basis-confirmations')
+  @Post('requirements/:id/content-change-reads')
   @ApiEndpoint({
-    operationId: 'confirmTestBasis',
+    operationId: 'markRequirementContentChangeRead',
     status: 200,
-    response: z.strictObject({
-      basisId: z.uuid(),
-      seq: z.number().int().nonnegative(),
-      basisHash: z.string().length(64),
-      testingRevision: z.number().int().nonnegative(),
-    }),
+    response: gen.contentChangeReadResponse,
   })
   @ApiIdempotencyHeader()
-  confirmTestBasis(
+  markContentChangeRead(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams })
     { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
-    @Body({ schema: dto.testBasisConfirmation }) body: z.infer<typeof dto.testBasisConfirmation>,
-    @Headers('idempotency-key') key: string,
+    @Body({ schema: gen.contentChangeRead }) body: z.infer<typeof gen.contentChangeRead>,
   ) {
-    return this.basis.confirm(actor, tenantId, projectId, id, body, key);
+    return this.context.markRead(actor, { tenantId, projectId, requirementId: id }, body.revision);
   }
 
-  // --- requirement-scoped: generation ---
+  // --- requirement-scoped: AI generation ---
 
   @Post('requirements/:id/test-case-generations')
   @ApiEndpoint({
@@ -107,20 +102,23 @@ export class TestingController {
     return this.generation.generate(actor, tenantId, projectId, id, body, key);
   }
 
-  @Post('requirements/:id/test-case-generations/stream')
-  @ApiEndpoint({ operationId: 'streamTestCaseGeneration', status: 200, response: z.unknown() })
+  @Post('requirements/:id/test-case-impact-analyses')
+  @ApiEndpoint({
+    operationId: 'startTestCaseImpactAnalysis',
+    status: 200,
+    response: gen.impactAnalysisResponse,
+  })
   @ApiIdempotencyHeader()
-  streamGeneration(
+  startImpactAnalysis(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams })
     { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
-    @Body({ schema: gen.generationStart }) body: z.infer<typeof gen.generationStart>,
     @Headers('idempotency-key') key: string,
   ) {
-    return this.generation.stream(actor, tenantId, projectId, id, body, key);
+    return this.generation.impactAnalysis(actor, tenantId, projectId, id, key);
   }
 
-  @Get('requirements/:id/test-case-generations/:requestId')
+  @Get('requirements/:id/test-case-ai-requests/:requestId')
   @ApiEndpoint({
     operationId: 'getTestCaseGeneration',
     status: 200,
@@ -148,8 +146,7 @@ export class TestingController {
     @Body({ schema: gen.generationConfirm }) body: z.infer<typeof gen.generationConfirm>,
     @Headers('idempotency-key') key: string,
   ) {
-    if (body.requestId !== requestId) throw new BusinessError(409, 'SOURCE_CHANGED');
-    return this.generation.confirm(actor, tenantId, projectId, id, body, key);
+    return this.generation.confirm(actor, tenantId, projectId, id, requestId, body, key);
   }
 }
 

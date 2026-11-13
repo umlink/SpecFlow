@@ -714,6 +714,38 @@ export class AttachmentsService implements OnModuleInit {
     await tx.requirementResources.deleteMany({ where: { tenantId, projectId, requirementId } });
   }
 
+  /** Release immutable source-history file holds when their owning requirement is deleted. */
+  async removeRequirementSourceSnapshotReferences(
+    tx: Sql,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    snapshotIds: readonly string[],
+  ) {
+    if (!snapshotIds.length) return;
+    await this.access.project(actor, tenantId, projectId, { tx, write: true });
+    const refs = await tx.attachmentReferences.findMany({
+      where: {
+        tenantId,
+        projectId,
+        documentType: 'requirement_source_snapshot',
+        documentId: { in: [...snapshotIds] },
+      },
+      select: { attachmentId: true },
+    });
+    const ids = [...new Set(refs.map((ref) => ref.attachmentId))].sort();
+    await this.lockedMany(tx, tenantId, projectId, ids);
+    await tx.attachmentReferences.deleteMany({
+      where: {
+        tenantId,
+        projectId,
+        documentType: 'requirement_source_snapshot',
+        documentId: { in: [...snapshotIds] },
+      },
+    });
+    await this.orphanMany(tx, tenantId, projectId, ids);
+  }
+
   /** Parent deletion can remove many comments atomically without one query chain per comment. */
   async removeCommentDocumentReferences(
     tx: Sql,

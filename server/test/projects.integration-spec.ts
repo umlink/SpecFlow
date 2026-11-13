@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -138,6 +139,7 @@ afterAll(async () => {
     await tx.attachments.deleteMany({ where: { projectId: { in: projects } } });
     await tx.aiRequests.deleteMany({ where: { projectId: { in: projects } } });
     await tx.tasks.deleteMany({ where: { projectId: { in: projects } } });
+    await cleanupRequirementSources(tx, { projectId: { in: projects } });
     await tx.requirements.deleteMany({ where: { projectId: { in: projects } } });
     await tx.projectMemberPeriods.deleteMany({ where: { projectId: { in: projects } } });
     await tx.projectMembers.deleteMany({ where: { projectId: { in: projects } } });

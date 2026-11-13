@@ -1,6 +1,8 @@
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { SearchSelectOption } from '@/components/common/remote-search-select';
+import { Textarea } from '@/components/ui/textarea';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -27,6 +29,9 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ApiError } from '@/lib/api/client';
+import { useSession } from '@/lib/auth/session';
+import { TestCaseAssigneeSelect } from './test-case-assignee-select';
+import { TestCaseModuleSelect } from './test-case-module-select';
 import { clientErrorCodes } from '@/lib/api/error-codes';
 import { requirementOptionsQuery } from '@/features/requirements';
 import {
@@ -35,17 +40,17 @@ import {
   type TestCaseCreateBody,
   type TestCasePatchBody,
 } from './api';
-import { testBasisQuery, testingScope } from './queries';
+import { testingScope } from './queries';
 import type { TestCase } from './schemas';
 
 const formSchema = z.object({
+  businessModuleId: z.uuid('请选择业务模块'),
+  assigneeId: z.uuid('请选择责任人'),
   requirementId: z.string().uuid('请选择关联需求'),
-  title: z.string().trim().min(1, '请输入标题').max(200, '标题不能超过 200 个字符'),
-  objectiveMd: z.string().max(10000).optional(),
+  title: z.string().trim().min(1, '请输入用例名称').max(200, '用例名称不能超过 200 个字符'),
   priority: z.enum(['P0', 'P1', 'P2', 'P3']),
   method: z.enum(['api', 'browser', 'script', 'manual']),
   preconditionMd: z.string().max(10000).optional(),
-  testDataMd: z.string().max(10000).optional(),
   steps: z
     .array(
       z.object({
@@ -56,39 +61,28 @@ const formSchema = z.object({
     )
     .min(1)
     .max(30),
-  sourceRefs: z.string().optional(),
   applicabilityMd: z.string().max(10000).optional(),
 });
 type FormValues = z.infer<typeof formSchema>;
 
 function defaultValues(testCase?: TestCase): FormValues {
   return {
+    businessModuleId: testCase?.businessModule?.id ?? '',
+    assigneeId: testCase?.assignee?.id ?? '',
     requirementId: testCase?.requirementId ?? '',
     title: testCase?.title ?? '',
-    objectiveMd: testCase?.objectiveMd ?? '',
     priority: testCase?.priority ?? 'P2',
     method: testCase?.method ?? 'manual',
     preconditionMd: testCase?.preconditionMd ?? '',
-    testDataMd: testCase?.testDataMd ?? '',
     steps: testCase?.steps.length ? testCase.steps : [{ action: '', expected: '' }],
-    sourceRefs: testCase?.sourceRefs.map((ref) => ref.id).join(', ') ?? '',
     applicabilityMd: testCase?.applicabilityMd ?? '',
   };
-}
-
-function sourceRefs(value: string): TestCaseCreateBody['sourceRefs'] {
-  return value
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .map((id) => ({ kind: 'basis_point' as const, id }));
 }
 
 export function TestCaseEditorDialog({
   tenantId,
   projectId,
   requirementId: initialRequirementId,
-  basisId,
   testCase,
   open,
   onOpenChange,
@@ -97,27 +91,28 @@ export function TestCaseEditorDialog({
   tenantId: string;
   projectId: string;
   requirementId?: string;
-  basisId: string | null;
   testCase?: TestCase;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   additionalDirty?: boolean;
 }) {
+  const session = useSession();
+  const [moduleOption, setModuleOption] = useState<SearchSelectOption | null>(null);
+  const [assigneeOption, setAssigneeOption] = useState<SearchSelectOption | null>(null);
   const queryClient = useQueryClient();
   const keyRef = useRef<string | null>(null);
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       ...defaultValues(testCase),
+      assigneeId: testCase?.assignee?.id ?? session.user?.id ?? '',
       requirementId: testCase?.requirementId ?? initialRequirementId ?? '',
     },
   });
   const selectedRequirementId = useWatch({ control: form.control, name: 'requirementId' });
+  const businessModuleId = useWatch({ control: form.control, name: 'businessModuleId' });
+  const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const requirements = useQuery(requirementOptionsQuery(tenantId, projectId, open && !testCase));
-  const selectedBasisQuery = useQuery({
-    ...testBasisQuery(tenantId, projectId, selectedRequirementId),
-    enabled: open && Boolean(selectedRequirementId),
-  });
   const steps = useFieldArray({ control: form.control, name: 'steps' });
   const priority = useWatch({ control: form.control, name: 'priority' });
   const method = useWatch({ control: form.control, name: 'method' });
@@ -125,23 +120,22 @@ export function TestCaseEditorDialog({
     if (open && !form.formState.isDirty)
       form.reset({
         ...defaultValues(testCase),
+        assigneeId: testCase?.assignee?.id ?? session.user?.id ?? '',
         requirementId: testCase?.requirementId ?? initialRequirementId ?? '',
       });
-  }, [form, open, testCase, initialRequirementId]);
+  }, [form, open, testCase, initialRequirementId, session.user?.id]);
   const mutation = useMutation({
     mutationFn: (values: FormValues) => {
       if (testCase) {
         const body: TestCasePatchBody = {
+          businessModuleId: values.businessModuleId,
+          assigneeId: values.assigneeId,
           version: testCase.version,
-          testingRevision: testCase.testingRevision,
           title: values.title,
-          objectiveMd: values.objectiveMd || null,
           priority: values.priority,
           method: values.method,
           preconditionMd: values.preconditionMd || null,
-          testDataMd: values.testDataMd || null,
           steps: values.steps,
-          sourceRefs: sourceRefs(values.sourceRefs ?? ''),
           applicabilityMd: values.applicabilityMd || null,
         };
         return updateTestCase(
@@ -153,20 +147,16 @@ export function TestCaseEditorDialog({
         );
       }
       const activeRequirementId = selectedRequirementId || initialRequirementId;
-      const activeBasisId = testCase ? basisId : (selectedBasisQuery.data?.id ?? null);
       if (!activeRequirementId) throw new Error('请选择关联需求。');
-      if (!activeBasisId) throw new Error('关联需求还没有确认测试依据（含 PRD 快照）。');
       const body: TestCaseCreateBody = {
+        businessModuleId: values.businessModuleId,
+        assigneeId: values.assigneeId,
         title: values.title,
-        objectiveMd: values.objectiveMd || null,
         priority: values.priority,
         method: values.method,
         preconditionMd: values.preconditionMd || null,
-        testDataMd: values.testDataMd || null,
         steps: values.steps,
-        sourceRefs: sourceRefs(values.sourceRefs ?? ''),
         applicabilityMd: values.applicabilityMd || null,
-        reviewedBasisId: activeBasisId,
       };
       return createTestCase(
         tenantId,
@@ -236,16 +226,22 @@ export function TestCaseEditorDialog({
               <FieldGroup>
                 {!testCase && (
                   <Field data-invalid={Boolean(form.formState.errors.requirementId)}>
-                    <FieldLabel>关联需求 / PRD</FieldLabel>
+                    <FieldLabel>关联需求</FieldLabel>
                     <Select
                       value={selectedRequirementId}
-                      onValueChange={(value) =>
-                        value && form.setValue('requirementId', value, { shouldValidate: true })
-                      }
+                      onValueChange={(value) => {
+                        if (!value) return;
+                        form.setValue('requirementId', value, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        });
+                        form.setValue('businessModuleId', '', { shouldDirty: true });
+                        setModuleOption(null);
+                      }}
                       disabled={mutation.isPending || requirements.isPending}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="选择需求，使用该需求已确认的 PRD 依据" />
+                        <SelectValue placeholder="选择需求" />
                       </SelectTrigger>
                       <SelectContent>
                         {(requirements.data?.items ?? [])
@@ -258,26 +254,10 @@ export function TestCaseEditorDialog({
                       </SelectContent>
                     </Select>
                     <FieldError errors={[form.formState.errors.requirementId]} />
-                    {selectedRequirementId && !selectedBasisQuery.data?.id && (
-                      <p className="text-sm text-muted-foreground">
-                        该需求尚未确认测试依据，请先在需求测试页确认 PRD 依据。
-                      </p>
-                    )}
-                    {selectedBasisQuery.data?.id && (
-                      <p className="text-sm text-muted-foreground">
-                        已关联{' '}
-                        {
-                          selectedBasisQuery.data.sourceRevisions.sources.filter(
-                            (source) => source.kind === 'document',
-                          ).length
-                        }{' '}
-                        份 PRD 依据。
-                      </p>
-                    )}
                   </Field>
                 )}
                 <Field data-invalid={Boolean(form.formState.errors.title)}>
-                  <FieldLabel htmlFor="test-case-title">标题</FieldLabel>
+                  <FieldLabel htmlFor="test-case-title">用例名称</FieldLabel>
                   <Input
                     id="test-case-title"
                     disabled={mutation.isPending}
@@ -285,6 +265,67 @@ export function TestCaseEditorDialog({
                   />
                   <FieldError errors={[form.formState.errors.title]} />
                 </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel>业务模块</FieldLabel>
+                    <TestCaseModuleSelect
+                      tenantId={tenantId}
+                      projectId={projectId}
+                      requirementId={selectedRequirementId}
+                      disabled={mutation.isPending}
+                      value={
+                        businessModuleId
+                          ? moduleOption?.value === businessModuleId
+                            ? moduleOption
+                            : {
+                                value: businessModuleId,
+                                label: testCase?.businessModule?.name ?? '所选业务模块',
+                              }
+                          : null
+                      }
+                      onChange={(option) => {
+                        setModuleOption(option);
+                        form.setValue('businessModuleId', option?.value ?? '', {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                      }}
+                    />
+                    <FieldError errors={[form.formState.errors.businessModuleId]} />
+                    <p className="text-xs text-muted-foreground">
+                      选项来自关联需求；缺少模块时请先在需求详情中维护。
+                    </p>
+                  </Field>
+                  <Field>
+                    <FieldLabel>责任人</FieldLabel>
+                    <TestCaseAssigneeSelect
+                      tenantId={tenantId}
+                      projectId={projectId}
+                      disabled={mutation.isPending}
+                      value={
+                        assigneeId
+                          ? assigneeOption?.value === assigneeId
+                            ? assigneeOption
+                            : {
+                                value: assigneeId,
+                                label:
+                                  testCase?.assignee?.displayName ??
+                                  session.user?.displayName ??
+                                  '所选责任人',
+                              }
+                          : null
+                      }
+                      onChange={(option) => {
+                        setAssigneeOption(option);
+                        form.setValue('assigneeId', option?.value ?? '', {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                      }}
+                    />
+                    <FieldError errors={[form.formState.errors.assigneeId]} />
+                  </Field>
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
                     <FieldLabel>优先级</FieldLabel>
@@ -333,48 +374,17 @@ export function TestCaseEditorDialog({
                   </Field>
                 </div>
                 <Field>
-                  <FieldLabel>测试目的</FieldLabel>
-                  <Controller
-                    control={form.control}
-                    name="objectiveMd"
-                    render={({ field }) => (
-                      <MarkdownEditor
-                        value={field.value ?? ''}
-                        onChange={field.onChange}
-                        ariaLabel="测试目的"
-                        height={160}
-                        disabled={mutation.isPending}
-                      />
-                    )}
-                  />
-                </Field>
-                <Field>
                   <FieldLabel>前置条件</FieldLabel>
                   <Controller
                     control={form.control}
                     name="preconditionMd"
                     render={({ field }) => (
-                      <MarkdownEditor
+                      <Textarea
                         value={field.value ?? ''}
                         onChange={field.onChange}
-                        ariaLabel="前置条件"
-                        height={160}
-                        disabled={mutation.isPending}
-                      />
-                    )}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel>测试数据</FieldLabel>
-                  <Controller
-                    control={form.control}
-                    name="testDataMd"
-                    render={({ field }) => (
-                      <MarkdownEditor
-                        value={field.value ?? ''}
-                        onChange={field.onChange}
-                        ariaLabel="测试数据"
-                        height={160}
+                        aria-label="前置条件"
+                        placeholder="可选，简要补充执行前需要满足的条件"
+                        rows={3}
                         disabled={mutation.isPending}
                       />
                     )}
@@ -438,14 +448,6 @@ export function TestCaseEditorDialog({
                     errors={steps.fields
                       .map((_, index) => form.formState.errors.steps?.[index]?.expected)
                       .filter(Boolean)}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="test-case-sources">依据点 ID（逗号分隔，可选）</FieldLabel>
-                  <Input
-                    id="test-case-sources"
-                    placeholder="例如 P-001, P-002"
-                    {...form.register('sourceRefs')}
                   />
                 </Field>
                 <Field>

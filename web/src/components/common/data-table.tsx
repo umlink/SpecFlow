@@ -29,6 +29,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { Inbox } from 'lucide-react';
+import { EmptyState } from './empty-state';
 import { readTablePreferences } from './data-table-preferences';
 import { DataTablePagination, type DataTablePaginationOptions } from './data-table-pagination';
 
@@ -103,7 +105,7 @@ export function DataTable<TData>({
   showFooter = true,
   pagination,
   showPageSizeSelector = true,
-  emptyState,
+  emptyState = '暂无数据',
   className,
   rowHeight = 44,
   maxVisibleRows,
@@ -377,7 +379,7 @@ export function DataTable<TData>({
                         scope="col"
                         className={cn(
                           'relative border-border bg-muted px-3 text-left text-sm font-bold whitespace-nowrap text-[#333]',
-                          (rows.length > 0 || Boolean(emptyState)) && 'border-b',
+                          rows.length > 0 && 'border-b',
                           hasRightBorder(index) && 'border-r',
                         )}
                         style={cellStyle(index, true)}
@@ -451,7 +453,13 @@ export function DataTable<TData>({
               <tbody>
                 {rows.length === 0 && emptyState && (
                   <tr>
-                    <td colSpan={visibleColumns.length}>{emptyState}</td>
+                    <td colSpan={visibleColumns.length} className="h-40 text-center">
+                      {typeof emptyState === 'string' ? (
+                        <EmptyState icon={Inbox} title={emptyState} className="border-0 py-8" />
+                      ) : (
+                        emptyState
+                      )}
+                    </td>
                   </tr>
                 )}
                 {paddingTop > 0 && (

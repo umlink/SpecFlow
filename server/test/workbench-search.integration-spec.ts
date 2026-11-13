@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -220,6 +221,7 @@ afterAll(async () => {
   await db.$transaction(async (tx) => {
     await tx.comments.deleteMany({ where: { tenantId } });
     await tx.tasks.deleteMany({ where: { tenantId } });
+    await cleanupRequirementSources(tx, { tenantId });
     await tx.requirements.deleteMany({ where: { tenantId } });
     await tx.projectMembers.deleteMany({ where: { tenantId } });
     await tx.projects.deleteMany({ where: { tenantId } });
@@ -374,7 +376,10 @@ describe('workbench and search real Fastify/MySQL', () => {
     expect(data.total).toBe(1);
     expect(data.items[0]?.documentId).toBe(requirement);
     expect(data.items[0]?.excerpt).not.toContain('**');
-    await db.requirements.delete({ where: { id: requirement } });
+    await db.$transaction(async (tx) => {
+      await cleanupRequirementSources(tx, { tenantId, id: requirement });
+      await tx.requirements.delete({ where: { id: requirement } });
+    });
     expect(
       searchResponseSchema.parse(
         (await get('/search?q=' + encodeURIComponent('敏捷') + '&type=comment')).json<unknown>(),

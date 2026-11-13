@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { z } from 'zod';
 import { fixtureCode } from './support/business-code.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
@@ -366,6 +367,7 @@ afterAll(async () => {
       await tx.taskStatusHistory.deleteMany({ where: { tenantId } });
       await tx.tasks.deleteMany({ where: { tenantId } });
       await tx.businessCodeCounters.deleteMany({ where: { tenantId } });
+      await cleanupRequirementSources(tx, { tenantId });
       await tx.requirements.deleteMany({ where: { tenantId } });
       await tx.projectMembers.deleteMany({ where: { tenantId } });
       await tx.projectMemberPeriods.deleteMany({ where: { tenantId } });
@@ -1078,7 +1080,10 @@ describe('attachments real Fastify/MySQL with only storage replaced', () => {
     const doc = await document(pid),
       image = await attachment(pid);
     await save(doc, [image.id]);
-    await db.requirements.delete({ where: { id: doc.documentId } });
+    await db.$transaction(async (tx) => {
+      await cleanupRequirementSources(tx, { tenantId, projectId: pid, id: doc.documentId });
+      await tx.requirements.delete({ where: { id: doc.documentId } });
+    });
     expect((await request('GET', pid, '/attachments/' + image.id + '/content')).statusCode).toBe(
       404,
     );
@@ -1103,6 +1108,7 @@ describe('attachments real Fastify/MySQL with only storage replaced', () => {
       await app.get(AccessService).project(actor(), tenantId, pid, { tx, write: true });
       await tx.$queryRaw`SELECT id FROM requirements WHERE id=${a.documentId} FOR UPDATE`;
       await app.get(AttachmentsService).removeDocumentReferences(tx, actor(), a);
+      await cleanupRequirementSources(tx, { tenantId, projectId: pid, id: a.documentId });
       await tx.requirements.delete({ where: { id: a.documentId } });
     });
     expect(await db.attachmentReferences.count({ where: { attachmentId: image.id } })).toBe(1);

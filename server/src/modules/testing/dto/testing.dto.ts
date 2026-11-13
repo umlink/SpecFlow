@@ -44,13 +44,13 @@ export function normalizeTestCaseSteps(steps: TestCaseStepInput[]) {
 
 export const testMethod = z.enum(['api', 'browser', 'script', 'manual']);
 export const testCaseState = z.enum(['active', 'retired']);
-const basisSourceKind = z.enum(['requirement', 'document']);
-
-/** Source reference into the confirmed basis: basis-point ids or selected document ids. */
+/** Source references are descriptive traceability only. They point to the
+ * immutable requirement source snapshot used by an AI request; manual cases
+ * may omit them. */
 export const caseSourceRefs = z
   .array(
     z.strictObject({
-      kind: z.enum(['basis_point', 'document']),
+      kind: z.enum(['requirement', 'prd', 'prototype']),
       id: z.string().min(1).max(128),
       ref: z.string().max(200).optional(),
     }),
@@ -60,30 +60,25 @@ export const caseSourceRefs = z
 const stepsLimit = 30;
 
 export const testCaseCreate = z.strictObject({
+  businessModuleId: z.uuid(),
+  assigneeId: z.uuid().optional(),
   title: z.string().trim().min(1).max(200),
-  objectiveMd: markdownSchema.nullish(),
   priority: prioritySchema.default('P2'),
   method: testMethod,
   preconditionMd: markdownSchema.nullish(),
-  testDataMd: markdownSchema.nullish(),
   steps: z.array(testCaseStep).min(1).max(stepsLimit),
-  sourceRefs: caseSourceRefs.default([]),
   applicabilityMd: markdownSchema.nullish(),
-  /** Current baseline the case is written against; null only before first confirmation. */
-  reviewedBasisId: z.uuid().nullable().default(null),
 });
 
 export const testCasePatch = z.strictObject({
+  businessModuleId: z.uuid().optional(),
+  assigneeId: z.uuid().optional(),
   version: z.number().int().nonnegative(),
-  testingRevision: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
-  objectiveMd: markdownSchema.nullish(),
   priority: prioritySchema.optional(),
   method: testMethod.optional(),
   preconditionMd: markdownSchema.nullish(),
-  testDataMd: markdownSchema.nullish(),
   steps: z.array(testCaseStep).min(1).max(stepsLimit).optional(),
-  sourceRefs: caseSourceRefs.optional(),
   applicabilityMd: markdownSchema.nullish(),
 });
 
@@ -94,13 +89,14 @@ export const testCaseExecution = z.strictObject({
 
 export const testCaseAction = z.strictObject({
   version: z.number().int().nonnegative(),
-  testingRevision: z.number().int().nonnegative(),
 });
 
 export const testCaseQuery = z
   .strictObject({
     ...pageQuery,
     requirementId: z.uuid().optional(),
+    businessModuleId: z.uuid().optional(),
+    assigneeId: z.uuid().optional(),
     state: testCaseState.optional(),
     method: testMethod.optional(),
     priority: prioritySchema.optional(),
@@ -110,6 +106,8 @@ export const testCaseQuery = z
   .refine((value) => Object.keys(value).length > 0 || true, 'Query required');
 
 export const testCaseSummary = z.strictObject({
+  businessModule: z.strictObject({ id: z.uuid(), name: z.string() }).nullable(),
+  assignee: z.strictObject({ id: z.uuid(), displayName: z.string() }).nullable(),
   id: z.uuid(),
   code: z.string(),
   projectId: z.uuid(),
@@ -119,18 +117,14 @@ export const testCaseSummary = z.strictObject({
   method: testMethod,
   state: testCaseState,
   executionStatus,
-  reviewedBasisId: z.uuid().nullable(),
   version: z.number().int().nonnegative(),
-  testingRevision: z.number().int().nonnegative(),
   createdBy: z.strictObject({ id: z.uuid(), displayName: z.string() }),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
 
 export const testCaseResponse = testCaseSummary.extend({
-  objectiveMd: z.string().nullable(),
   preconditionMd: z.string().nullable(),
-  testDataMd: z.string().nullable(),
   steps: z.array(z.strictObject({ stepId: z.string(), action: z.string(), expected: z.string() })),
   sourceRefs: caseSourceRefs,
   applicabilityMd: z.string().nullable(),
@@ -141,70 +135,4 @@ export const testCaseList = z.strictObject({
   items: z.array(testCaseSummary),
   total: z.number().int().nonnegative(),
   pageInfo: z.strictObject({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
-});
-
-// --- Basis ---
-
-/** One acceptance basis point captured inside a snapshot. */
-export const basisPoint = z.strictObject({
-  pointId: z.string().min(1).max(64),
-  kind: z.enum(['acceptance', 'scenario', 'constraint']),
-  source: basisSourceKind,
-  documentId: z.string().max(128).nullish(),
-  quote: z.string().max(2000),
-  location: z.string().max(200).nullish(),
-});
-
-export const coverageIssue = z.strictObject({
-  pointId: z.string().max(64).nullable(),
-  kind: z.enum(['unmapped_point', 'uncovered_point', 'unconfirmed_point', 'unassessed_source']),
-  reason: z.string().max(2000),
-});
-
-export const basisSources = z
-  .array(
-    z.strictObject({
-      kind: basisSourceKind,
-      documentId: z.string().max(128).nullish(),
-      contentRevision: z.number().int().nonnegative().nullish(),
-    }),
-  )
-  .min(1)
-  .max(10);
-
-export const testBasisResponse = z.strictObject({
-  testingRevision: z.number().int().nonnegative(),
-  id: z.uuid().nullable(),
-  seq: z.number().int().nonnegative().nullable(),
-  basisHash: z.string().length(64).nullable(),
-  origin: z.enum(['human', 'ai']).nullable(),
-  createdAt: z.iso.datetime().nullable(),
-  sourceRevisions: z.strictObject({
-    testingSourceRevision: z.number().int().nonnegative(),
-    sources: z.array(
-      z.strictObject({
-        kind: basisSourceKind,
-        documentId: z.string().max(128).nullish(),
-        contentRevision: z.number().int().nonnegative().nullish(),
-      }),
-    ),
-  }),
-  /** null means the current content was never captured: first analysis is explicit. */
-  currentBasisHash: z.string().length(64),
-  contentChanged: z.boolean(),
-  points: z.array(basisPoint).max(200).nullable(),
-  coverageIssues: z.array(coverageIssue),
-});
-
-export const testBasisConfirmation = z.strictObject({
-  testingRevision: z.number().int().nonnegative().optional(),
-  expectedBasisId: z.uuid().nullable().optional(),
-  points: z.array(basisPoint).max(200),
-  sources: basisSources,
-  coverageIssues: z.array(coverageIssue).default([]),
-  resolvedCoverageIssues: z
-    .array(coverageIssue.extend({ reason: z.string().trim().min(1).max(2000) }))
-    .max(200)
-    .default([]),
-  requestId: z.uuid().nullish(),
 });

@@ -1,0 +1,195 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { newId } from '../src/common/utils/id.js';
+import { RequirementChangesService } from '../src/modules/requirements/requirement-changes.service.js';
+import { requirementResponse } from '../src/modules/requirements/dto/requirements.dto.js';
+import { scopedFixture, type ScopedFixture } from './support/scoped-fixture.js';
+
+let f: ScopedFixture;
+beforeAll(async () => {
+  f = await scopedFixture();
+  await f.db.projectMembers.create({
+    data: {
+      id: newId(),
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      userId: f.outsider.userId,
+      role: 'member',
+      joinedAt: new Date(),
+    },
+  });
+});
+afterAll(async () => {
+  await f?.cleanup();
+});
+
+function scope(requirementId: string) {
+  return { tenantId: f.tenantId, projectId: f.projectId, requirementId };
+}
+async function create() {
+  const response = await f.request(f.member, 'POST', '/requirements', {
+    title: '通知与已看隔离验证',
+    descriptionMd: '初始业务内容',
+    assigneeId: f.leader.userId,
+  });
+  expect(response.statusCode, response.body).toBe(200);
+  return requirementResponse.parse(response.json<unknown>());
+}
+async function change(id: string, version: number, actor = f.member) {
+  const response = await f.request(actor, 'PATCH', `/requirements/${id}`, {
+    version,
+    title: `更新后的需求 ${version + 1}`,
+  });
+  expect(response.statusCode, response.body).toBe(200);
+}
+async function makeDue(id: string) {
+  await f.db.$executeRaw`UPDATE requirement_change_notification_buffers
+    SET notify_after=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND)
+    WHERE requirement_id=${id} AND tenant_id=${f.tenantId}`;
+}
+async function deliver(id: string, revision: number) {
+  const commit = await f.app
+    .get(RequirementChangesService)
+    .handler()
+    .run(
+      { ...scope(id), lastRevision: revision },
+      { id: newId(), runToken: newId(), signal: AbortSignal.timeout(10000) },
+    );
+  if (typeof commit !== 'function') throw new Error('Notification must commit transactionally');
+  await f.db.$transaction(commit);
+}
+async function notifications(id: string) {
+  return f.db.notifications.findMany({
+    where: { tenantId: f.tenantId, documentId: id, type: 'requirement_content_changed' },
+    select: { userId: true, bodySnapshot: true },
+  });
+}
+
+describe('requirement change reads and delayed notifications', () => {
+  it('keeps reads personal and monotonic and leaves later revisions visible', async () => {
+    const row = await create();
+    const service = f.app.get(RequirementChangesService);
+    expect((await service.context(f.member, scope(row.id))).changeNotice).toBeNull();
+    await change(row.id, 0);
+    await service.markRead(f.member, scope(row.id), 1);
+    expect((await service.context(f.member, scope(row.id))).changeNotice).toBeNull();
+    expect((await service.context(f.leader, scope(row.id))).changeNotice).not.toBeNull();
+    await change(row.id, 1);
+    const result = await service.markRead(f.member, scope(row.id), 1);
+    expect(result.changeNotice).not.toBeNull();
+    await service.markRead(f.member, scope(row.id), 0);
+    expect(
+      (
+        await f.db.requirementChangeReads.findUniqueOrThrow({
+          where: { requirementId_userId: { requirementId: row.id, userId: f.member.userId } },
+        })
+      ).lastSeenRevision,
+    ).toBe(1);
+    expect((await service.context(f.member, scope(row.id))).changeNotice).not.toBeNull();
+    await expect(service.markRead(f.member, scope(row.id), 99)).rejects.toThrow();
+  });
+
+  it('waits for silence, ignores stale jobs and sends only to deduplicated related recipients', async () => {
+    const row = await create();
+    const service = f.app.get(RequirementChangesService);
+    await f.db.tasks.create({
+      data: {
+        id: newId(),
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        requirementId: row.id,
+        code: 'CHANGE-T-' + row.id.slice(-8),
+        title: '关联通知任务',
+        status: 'todo',
+        priority: 'P2',
+        assigneeId: f.leader.userId,
+        createdBy: f.member.userId,
+      },
+    });
+    await change(row.id, 0);
+    await service.enqueueDue();
+    expect(await f.db.jobs.count({ where: { dedupeKey: `requirement_change:${row.id}:1` } })).toBe(
+      0,
+    );
+    await makeDue(row.id);
+    await service.enqueueDue();
+    expect(await f.db.jobs.count({ where: { dedupeKey: `requirement_change:${row.id}:1` } })).toBe(
+      1,
+    );
+    await change(row.id, 1);
+    await deliver(row.id, 1);
+    expect(await notifications(row.id)).toEqual([]);
+    expect(
+      (
+        await f.db.requirementChangeNotificationBuffers.findUniqueOrThrow({
+          where: { requirementId: row.id },
+        })
+      ).lastRevision,
+    ).toBe(2);
+    await makeDue(row.id);
+    await deliver(row.id, 2);
+    const delivered = await notifications(row.id);
+    expect(delivered.map((entry) => entry.userId)).toEqual([f.leader.userId]);
+    expect(delivered[0]?.bodySnapshot).toMatch(
+      /^变更时间：.*\(Asia\/Shanghai\) 至 .*\(Asia\/Shanghai\)。/,
+    );
+    expect(
+      await f.db.requirementChangeNotificationBuffers.count({ where: { requirementId: row.id } }),
+    ).toBe(0);
+    await deliver(row.id, 2);
+    expect(await notifications(row.id)).toHaveLength(1);
+  });
+
+  it('excludes all actors and members who lose access at delivery', async () => {
+    const row = await create();
+    await change(row.id, 0, f.member);
+    await change(row.id, 1, f.leader);
+    await makeDue(row.id);
+    await deliver(row.id, 2);
+    expect(await notifications(row.id)).toEqual([]);
+    const other = await create();
+    await change(other.id, 0);
+    await f.db.projectMembers.update({
+      where: { projectId_userId: { projectId: f.projectId, userId: f.leader.userId } },
+      data: { status: 'removed' },
+    });
+    try {
+      await makeDue(other.id);
+      await deliver(other.id, 1);
+      expect(await notifications(other.id)).toEqual([]);
+    } finally {
+      await f.db.projectMembers.update({
+        where: { projectId_userId: { projectId: f.projectId, userId: f.leader.userId } },
+        data: { status: 'active' },
+      });
+    }
+  });
+
+  it('ends an exhausted notification round and allows a later revision to notify normally', async () => {
+    const row = await create();
+    const service = f.app.get(RequirementChangesService);
+    await change(row.id, 0);
+    await makeDue(row.id);
+    await service.enqueueDue();
+    const key = `requirement_change:${row.id}:1`;
+    await f.db.jobs.update({ where: { dedupeKey: key }, data: { status: 'failed', attempts: 5 } });
+    await service.enqueueDue();
+    expect(
+      await f.db.requirementChangeNotificationBuffers.count({ where: { requirementId: row.id } }),
+    ).toBe(0);
+    expect((await f.db.jobs.findUniqueOrThrow({ where: { dedupeKey: key } })).status).toBe(
+      'failed',
+    );
+    await service.enqueueDue();
+    expect(await f.db.jobs.count({ where: { dedupeKey: key } })).toBe(1);
+    await change(row.id, 1);
+    await makeDue(row.id);
+    await service.enqueueDue();
+    expect(
+      await f.db.jobs.count({
+        where: { dedupeKey: `requirement_change:${row.id}:2`, status: 'pending' },
+      }),
+    ).toBe(1);
+    await deliver(row.id, 2);
+    expect((await notifications(row.id)).map((entry) => entry.userId)).toEqual([f.leader.userId]);
+  });
+});

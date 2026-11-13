@@ -8,7 +8,7 @@ import { testCaseQuery } from '../../testing/dto/testing.dto.js';
 const batch = { limit: z.coerce.number().int().min(1).max(100).default(100) };
 export const testCaseExportQuery = testCaseQuery
   .safeExtend({ ...batch, requirementId: z.uuid() })
-  .refine((q) => !q.cursor, 'Excel exports do not accept list cursors');
+  .refine((q) => !q.cursor, 'Exports do not accept list cursors');
 export const taskExportQuery = taskQuery
   .safeExtend(batch)
   .refine((q) => !q.cursor, 'Excel exports do not accept list cursors')

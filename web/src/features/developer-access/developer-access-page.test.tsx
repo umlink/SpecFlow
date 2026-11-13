@@ -175,7 +175,7 @@ it('keeps only setup essentials and does not put the token into instructions', a
   expect(screen.queryByText('MCP 服务已禁用')).not.toBeInTheDocument();
   await createToken();
   expect(screen.getByRole('document', { name: '正文预览' })).not.toHaveTextContent(secret);
-  expect(api.createDeveloperToken).toHaveBeenCalledWith('org-a', '开发电脑', false);
+  expect(api.createDeveloperToken).toHaveBeenCalledWith('org-a', '开发电脑');
 });
 it('does not offer creation when list access is forbidden', async () => {
   vi.mocked(api.listDeveloperTokens).mockRejectedValue(new ApiError(403, 1003, 'denied'));

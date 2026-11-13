@@ -61,6 +61,7 @@ describe('DataTable user preferences', () => {
     view.rerender(<DataTable {...props} showFooter={showFooter} />);
     for (const cell of within(table).getAllByRole('cell')) expect(cell).not.toHaveClass('border-b');
     view.rerender(<DataTable {...props} data={[]} showFooter={showFooter} />);
+    expect(within(table).getByText('暂无数据')).toBeVisible();
     for (const header of within(table).getAllByRole('columnheader'))
       expect(header).not.toHaveClass('border-b');
   });

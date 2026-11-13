@@ -15,6 +15,7 @@ export const notificationDefaultKeys = [
   'mention',
   'due_reminder',
   'weekly_report',
+  'requirement_content_changed',
 ] as const;
 export const tenantSettingsSchema = z.object({
   developerAccessEnabled: z.boolean().default(false),

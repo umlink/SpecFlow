@@ -96,7 +96,7 @@ for (const width of [1440, 1280, 1024]) {
       ],
       [
         `requirements?status=confirmed&priority=P2&assignee=${assigneeId}&iteration=unplanned&code=FLOW-R-1&labelId=${labelId}`,
-        '导出需求 Excel',
+        'Excel',
         'requirements.xlsx',
       ],
       ['time?startDate=2026-10-24&endDate=2026-10-30', '导出工时 Excel', 'time-entries.xlsx'],

@@ -134,7 +134,9 @@ describe('developer requirement authoring', () => {
 
     const read = await context(created.id);
     expect(read.requirement.id).toBe(created.id);
-    expect(read.requirement.descriptionMd).toBe('成员可以创建需求并上传资料。');
+    expect(read.requirement.descriptionMd).toContain('成员可以创建需求并上传资料。');
+    expect(read.requirement.descriptionMd).toContain('变更内容说明');
+    expect(read.requirement.descriptionMd).toContain('v1.0');
     expect(read.requirement.assignee?.id).toBe(f.member.userId);
     expect(read.prds.items).toEqual([]);
     expect(read.prototypes.items).toEqual([]);

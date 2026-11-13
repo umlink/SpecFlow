@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
@@ -117,6 +118,7 @@ afterAll(async () => {
         await tx.iterationScopeEvents.deleteMany({ where });
         await tx.tasks.deleteMany({ where });
         await tx.requirementStatusHistory.deleteMany({ where });
+        await cleanupRequirementSources(tx, where);
         await tx.requirements.deleteMany({ where });
         await tx.iterationCloseSnapshots.deleteMany({ where });
         await tx.iterations.deleteMany({ where });

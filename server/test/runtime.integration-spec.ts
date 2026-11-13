@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -50,6 +51,7 @@ afterAll(async () => {
   if (createdDemo)
     await db.$transaction(async (tx) => {
       await tx.tasks.deleteMany({ where: { tenantId: ids.tenant } });
+      await cleanupRequirementSources(tx, { tenantId: ids.tenant });
       await tx.requirements.deleteMany({ where: { tenantId: ids.tenant } });
       await tx.projectMemberPeriods.deleteMany({ where: { tenantId: ids.tenant } });
       await tx.projectMembers.deleteMany({ where: { tenantId: ids.tenant } });

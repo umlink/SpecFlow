@@ -61,6 +61,8 @@ const responseContexts = new WeakMap<
 const authPath = (url: string) => new URL(url).pathname.startsWith('/api/auth/');
 const context = (): AuthContext =>
   auth?.context() ?? { token: null, tenantId: null, scopeVersion: 0 };
+const requestTimeoutMs = 30_000;
+const streamTimeoutMs = 120_000;
 export const apiClient = createClient<paths>({
   baseUrl: window.location.origin,
   credentials: 'same-origin',
@@ -71,12 +73,10 @@ export const apiClient = createClient<paths>({
     else request.signal.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(
       () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
-      request.method === 'POST' &&
-        /\/(analysis-conversations\/[^/]+\/messages|breakdown-requests|confirm-breakdown|connection-tests)$/.test(
-          new URL(request.url).pathname,
-        )
-        ? 140000
-        : 15000,
+      request.headers.get('accept')?.includes('text/event-stream') ||
+        new URL(request.url).pathname.endsWith('/stream')
+        ? streamTimeoutMs
+        : requestTimeoutMs,
     );
     try {
       return await fetch(new Request(request, { signal: controller.signal }));
@@ -260,7 +260,7 @@ export async function streamWriteApi<T>(
   const timer = setTimeout(() => {
     timedOut = true;
     cancel();
-  }, 140000);
+  }, streamTimeoutMs);
   try {
     check();
     let result = await operation();

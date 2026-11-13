@@ -2,9 +2,10 @@ import { apiClient, idempotentWriteApi, readApi } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
 import { z } from 'zod';
 import {
-  basisSchema,
-  generationRequestSchema,
   generationSchema,
+  impactAnalysisSchema,
+  testCaseAiContextSchema,
+  testCaseAiRequestSchema,
   testCaseListSchema,
   testCaseSchema,
 } from './schemas';
@@ -43,27 +44,14 @@ export function getTestCase(
     testCaseSchema,
   );
 }
-export function getTestBasis(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  signal: AbortSignal,
-) {
-  return readApi(
-    () =>
-      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-basis', {
-        params: { path: { tenantId, projectId, id: requirementId } },
-        signal,
-      }),
-    basisSchema,
-  );
-}
 export type TestCaseCreateBody =
   operations['createTestCase']['requestBody']['content']['application/json'];
 export type TestCasePatchBody =
   operations['updateTestCase']['requestBody']['content']['application/json'];
 export type TestCaseActionBody =
   operations['retireTestCase']['requestBody']['content']['application/json'];
+export type TestCaseGenerationConfirmBody =
+  operations['confirmTestCaseGeneration']['requestBody']['content']['application/json'];
 const caseResponseSchema = testCaseSchema;
 
 export async function createTestCase(
@@ -119,42 +107,47 @@ export async function retireTestCase(
   );
 }
 
-export type BasisConfirmationBody =
-  operations['confirmTestBasis']['requestBody']['content']['application/json'];
-export async function confirmTestBasis(
+const aiContextPath =
+  '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-ai-context' as const;
+export function getTestCaseAiContext(
   tenantId: string,
   projectId: string,
   requirementId: string,
-  body: BasisConfirmationBody,
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET(aiContextPath, {
+        params: { path: { tenantId, projectId, id: requirementId } },
+        signal,
+      }),
+    testCaseAiContextSchema,
+  );
+}
+export function markTestCaseChangeRead(
+  tenantId: string,
+  projectId: string,
+  requirementId: string,
+  revision: number,
   key: string,
 ) {
   return idempotentWriteApi(
     () =>
       apiClient.POST(
-        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-basis-confirmations',
+        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/content-change-reads',
         {
           params: { path: { tenantId, projectId, id: requirementId }, header: headers(key) },
-          body,
+          body: { revision },
         },
       ),
-    z.object({
-      basisId: z.uuid(),
-      seq: z.number().int(),
-      basisHash: z.string(),
-      testingRevision: z.number().int(),
-    }),
+    testCaseAiContextSchema,
   );
 }
-
-export type GenerationStartBody =
-  operations['startTestCaseGeneration']['requestBody']['content']['application/json'];
-export type GenerationConfirmBody =
-  operations['confirmTestCaseGeneration']['requestBody']['content']['application/json'];
-export async function startGeneration(
+export function startTestCaseGeneration(
   tenantId: string,
   projectId: string,
   requirementId: string,
-  body: GenerationStartBody,
+  body: { mode: 'initial' } | { mode: 'incremental'; analysisRequestId: string },
   key: string,
 ) {
   return idempotentWriteApi(
@@ -169,7 +162,24 @@ export async function startGeneration(
     generationSchema,
   );
 }
-export async function getGeneration(
+export function startImpactAnalysis(
+  tenantId: string,
+  projectId: string,
+  requirementId: string,
+  key: string,
+) {
+  return idempotentWriteApi(
+    () =>
+      apiClient.POST(
+        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-impact-analyses',
+        {
+          params: { path: { tenantId, projectId, id: requirementId }, header: headers(key) },
+        },
+      ),
+    impactAnalysisSchema,
+  );
+}
+export function getTestCaseAiRequest(
   tenantId: string,
   projectId: string,
   requirementId: string,
@@ -179,20 +189,21 @@ export async function getGeneration(
   return readApi(
     () =>
       apiClient.GET(
-        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-generations/{requestId}',
+        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-ai-requests/{requestId}',
         {
           params: { path: { tenantId, projectId, id: requirementId, requestId } },
           signal,
         },
       ),
-    generationRequestSchema,
+    testCaseAiRequestSchema,
   );
 }
-export async function confirmGeneration(
+export function confirmTestCaseGeneration(
   tenantId: string,
   projectId: string,
   requirementId: string,
-  body: GenerationConfirmBody,
+  requestId: string,
+  body: TestCaseGenerationConfirmBody,
   key: string,
 ) {
   return idempotentWriteApi(
@@ -201,7 +212,7 @@ export async function confirmGeneration(
         '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-generations/{requestId}/confirm' as const,
         {
           params: {
-            path: { tenantId, projectId, id: requirementId, requestId: body.requestId },
+            path: { tenantId, projectId, id: requirementId, requestId },
             header: headers(key),
           },
           body,
@@ -209,12 +220,9 @@ export async function confirmGeneration(
       ),
     z.object({
       requestId: z.uuid(),
-      basisId: z.uuid(),
-      testingRevision: z.number().int(),
       addedCaseIds: z.array(z.uuid()),
       updatedCaseIds: z.array(z.uuid()),
       retiredCaseIds: z.array(z.uuid()),
-      reusedCaseIds: z.array(z.uuid()),
     }),
   );
 }

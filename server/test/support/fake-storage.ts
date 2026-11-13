@@ -24,7 +24,7 @@ export class FakeStorage extends StorageProvider {
   }
   read(key: string, _signal: AbortSignal): Promise<Readable> {
     const value = this.objects.get(key);
-    if (!value) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
+    if (!value) throw new BusinessError(404, 'ATTACHMENT_UNAVAILABLE');
     const stream = Readable.from([value]);
     if (this.failRead) queueMicrotask(() => stream.destroy(new Error('Upstream read failed')));
     return Promise.resolve(stream);

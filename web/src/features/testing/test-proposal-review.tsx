@@ -8,7 +8,6 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectTrigger,
@@ -17,29 +16,32 @@ import {
   SelectGroup,
   SelectItem,
 } from '@/components/common/option-dropdown';
+import { businessModulesQuery } from '@/features/requirements/business-modules-api';
 import { testCaseQuery } from './queries';
 import { caseDraftSchema } from './schemas';
 import type { GenerationProposal, TestCase } from './schemas';
 
-const editorSchema = caseDraftSchema
-  .omit({ sourceRefs: true })
-  .extend({ sourceRefsText: z.string() });
+const editorSchema = caseDraftSchema;
 type Draft = z.infer<typeof caseDraftSchema>;
 type Values = z.infer<typeof editorSchema>;
 
-function CasePreview({ testCase }: { testCase: TestCase }) {
+function CasePreview({
+  testCase,
+}: {
+  testCase: TestCase | Draft | NonNullable<GenerationProposal['beforeCase']>;
+}) {
+  const version = 'version' in testCase ? ` · v${testCase.version}` : '';
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p>
-        {testCase.title} · {testCase.priority} · {testCase.method} · v{testCase.version}
+        {testCase.title} · {testCase.priority} · {testCase.method}
+        {version}
       </p>
-      {(['objectiveMd', 'preconditionMd', 'testDataMd', 'applicabilityMd'] as const).map((key) => (
+      {(['preconditionMd', 'applicabilityMd'] as const).map((key) => (
         <section key={key}>
           {
             {
-              objectiveMd: '目标',
               preconditionMd: '前置条件',
-              testDataMd: '测试数据',
               applicabilityMd: '适用范围',
             }[key]
           }
@@ -56,7 +58,6 @@ function CasePreview({ testCase }: { testCase: TestCase }) {
           </li>
         ))}
       </ol>
-      <p>来源：{testCase.sourceRefs.map((ref) => `${ref.kind}:${ref.id}`).join('、') || '无'}</p>
     </div>
   );
 }
@@ -65,7 +66,13 @@ function DraftEditor({
   draft,
   onSave,
   onDirty,
+  tenantId,
+  projectId,
+  requirementId,
 }: {
+  tenantId: string;
+  projectId: string;
+  requirementId: string;
   draft: Draft;
   onSave: (draft: Draft) => void;
   onDirty: (dirty: boolean) => void;
@@ -74,9 +81,10 @@ function DraftEditor({
     resolver: zodResolver(editorSchema),
     defaultValues: {
       ...draft,
-      sourceRefsText: (draft.sourceRefs ?? []).map((ref) => `${ref.kind}:${ref.id}`).join('\n'),
     },
   });
+  const modules = useQuery(businessModulesQuery(tenantId, projectId, requirementId));
+  const businessModuleId = useWatch({ control: form.control, name: 'businessModuleId' });
   const steps = useFieldArray({ control: form.control, name: 'steps' });
   const priority = useWatch({ control: form.control, name: 'priority' });
   const method = useWatch({ control: form.control, name: 'method' });
@@ -88,19 +96,9 @@ function DraftEditor({
     <form
       onSubmit={(event) => {
         void form.handleSubmit((values) => {
-          const refs = values.sourceRefsText
-            .split('\n')
-            .map((value) => value.trim())
-            .filter(Boolean)
-            .map((value) => {
-              const colon = value.indexOf(':');
-              return { kind: value.slice(0, colon), id: value.slice(colon + 1) };
-            });
-          const parsed = caseDraftSchema.safeParse({ ...values, sourceRefs: refs });
+          const parsed = caseDraftSchema.safeParse(values);
           if (!parsed.success) {
-            form.setError('root', {
-              message: '请检查步骤、预期和来源格式（basis_point:ID 或 document:ID）。',
-            });
+            form.setError('root', { message: '请检查用例字段、步骤和预期结果。' });
             return;
           }
           onSave(parsed.data);
@@ -110,9 +108,35 @@ function DraftEditor({
       className="flex flex-col gap-4"
     >
       <FieldGroup>
+        <Field>
+          <FieldLabel>业务模块</FieldLabel>
+          <Select
+            value={businessModuleId}
+            disabled={modules.isPending || modules.isError}
+            onValueChange={(value) => {
+              if (value)
+                form.setValue('businessModuleId', value, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                });
+            }}
+          >
+            <SelectTrigger aria-label="建议业务模块">
+              <SelectValue placeholder="选择业务模块" />
+            </SelectTrigger>
+            <SelectContent>
+              {modules.data?.items.map((module) => (
+                <SelectItem key={module.id} value={module.id}>
+                  {module.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldError>{form.formState.errors.businessModuleId?.message}</FieldError>
+        </Field>
         <Field data-invalid={Boolean(form.formState.errors.title)}>
-          <FieldLabel>建议标题</FieldLabel>
-          <Input aria-label="建议标题" {...form.register('title')} />
+          <FieldLabel>用例名称</FieldLabel>
+          <Input aria-label="用例名称" {...form.register('title')} />
           <FieldError>{form.formState.errors.title?.message}</FieldError>
         </Field>
         <Field>
@@ -167,34 +191,30 @@ function DraftEditor({
             </SelectContent>
           </Select>
         </Field>
-        {(['objectiveMd', 'preconditionMd', 'testDataMd', 'applicabilityMd'] as const).map(
-          (key) => (
-            <Field key={key}>
-              <FieldLabel>
+        {(['preconditionMd', 'applicabilityMd'] as const).map((key) => (
+          <Field key={key}>
+            <FieldLabel>
+              {
                 {
-                  {
-                    objectiveMd: '目标',
-                    preconditionMd: '前置条件',
-                    testDataMd: '测试数据',
-                    applicabilityMd: '适用范围',
-                  }[key]
-                }
-              </FieldLabel>
-              <Controller
-                control={form.control}
-                name={key}
-                render={({ field }) => (
-                  <MarkdownEditor
-                    value={field.value ?? ''}
-                    onChange={field.onChange}
-                    ariaLabel={`建议${key}`}
-                    height={160}
-                  />
-                )}
-              />
-            </Field>
-          ),
-        )}
+                  preconditionMd: '前置条件',
+                  applicabilityMd: '适用范围',
+                }[key]
+              }
+            </FieldLabel>
+            <Controller
+              control={form.control}
+              name={key}
+              render={({ field }) => (
+                <MarkdownEditor
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  ariaLabel={`建议${key}`}
+                  height={160}
+                />
+              )}
+            />
+          </Field>
+        ))}
         {steps.fields.map((step, index) => (
           <FieldGroup key={step.id} className="rounded-lg border p-3">
             <Field>
@@ -247,10 +267,6 @@ function DraftEditor({
         >
           添加步骤
         </Button>
-        <Field>
-          <FieldLabel>依据引用（每行 kind:ID）</FieldLabel>
-          <Textarea aria-label="建议依据引用" {...form.register('sourceRefsText')} />
-        </Field>
       </FieldGroup>
       <FieldError>{form.formState.errors.root?.message}</FieldError>
       <Button type="submit" size="sm">
@@ -266,6 +282,7 @@ function DraftEditor({
 export function TestProposalReview({
   tenantId,
   projectId,
+  requirementId,
   proposal,
   draft,
   onDraftChange,
@@ -273,6 +290,7 @@ export function TestProposalReview({
 }: {
   tenantId: string;
   projectId: string;
+  requirementId: string;
   proposal: GenerationProposal;
   draft: Draft | null;
   onDraftChange: (draft: Draft) => void;
@@ -282,7 +300,7 @@ export function TestProposalReview({
   const [opened, setOpened] = useState(false);
   const old = useQuery({
     ...testCaseQuery(tenantId, projectId, proposal.targetCaseId ?? ''),
-    enabled: expanded && Boolean(proposal.targetCaseId),
+    enabled: expanded && Boolean(proposal.targetCaseId) && !proposal.beforeCase,
   });
   return (
     <div className="mt-3 flex flex-col gap-3">
@@ -304,16 +322,13 @@ export function TestProposalReview({
             <h4 className="mb-3 font-medium">当前正式用例</h4>
             {!proposal.targetCaseId ? (
               <p className="text-sm text-muted-foreground">新增用例，无旧内容。</p>
+            ) : proposal.beforeCase ? (
+              <CasePreview testCase={proposal.beforeCase} />
             ) : old.isPending ? (
               <p>正在读取正式用例…</p>
             ) : old.data ? (
               <>
                 <CasePreview testCase={old.data} />
-                {proposal.expectedCaseVersion !== old.data.version && (
-                  <p role="alert" className="mt-3 text-destructive">
-                    正式用例版本已变化，请重新分析；当前草稿仍保留。
-                  </p>
-                )}
               </>
             ) : (
               <p role="alert">正式用例读取失败，请重试。</p>
@@ -322,7 +337,14 @@ export function TestProposalReview({
           <section className="min-w-0 rounded-lg border p-4">
             <h4 className="mb-3 font-medium">建议用例草稿</h4>
             {draft ? (
-              <DraftEditor draft={draft} onSave={onDraftChange} onDirty={onDirtyChange} />
+              <DraftEditor
+                tenantId={tenantId}
+                projectId={projectId}
+                requirementId={requirementId}
+                draft={draft}
+                onSave={onDraftChange}
+                onDirty={onDirtyChange}
+              />
             ) : (
               <p className="text-sm text-muted-foreground">
                 本建议只变更生命周期；请核对左侧原用例和建议理由。

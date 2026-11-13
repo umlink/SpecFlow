@@ -1,4 +1,9 @@
 import { DeveloperDefectsService } from './developer-defects.service.js';
+import { BusinessModulesService } from '../requirements/business-modules.service.js';
+import {
+  businessModuleBatch,
+  businessModuleList,
+} from '../requirements/dto/business-modules.dto.js';
 import {
   myDefectsInput,
   myDefectsResponse,
@@ -48,6 +53,12 @@ import {
   createResourceResponse,
 } from './developer-authoring.dto.js';
 import * as dto from './developer-rest.dto.js';
+const modulesQueryInput = z.strictObject({ projectId: z.uuid(), requirementId: z.uuid() });
+const modulesBatchInput = businessModuleBatch.extend({
+  projectId: z.uuid(),
+  requirementId: z.uuid(),
+  idempotencyKey: z.string().regex(/^[\x21-\x7e]{1,64}$/),
+});
 import { TaskTechnicalPlansService } from '../tasks/task-technical-plans.service.js';
 import {
   developerPlanQuery,
@@ -87,6 +98,7 @@ export class DeveloperSessionController {
 @Controller('developer')
 export class DeveloperRestController {
   constructor(
+    private readonly modules: BusinessModulesService,
     private readonly context: DeveloperContextService,
     private readonly planning: DeveloperPlanningService,
     private readonly tasks: DeveloperTasksService,
@@ -179,6 +191,44 @@ export class DeveloperRestController {
     @Body({ schema: createRequirementInput }) input: z.infer<typeof createRequirementInput>,
   ) {
     return this.authoring.createRequirement(actor, input);
+  }
+  @Post('requirements/business-modules/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerRequirementBusinessModules',
+    status: 200,
+    response: businessModuleList,
+  })
+  businessModules(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: modulesQueryInput }) input: z.infer<typeof modulesQueryInput>,
+  ) {
+    if (!actor.tenantId) throw new BusinessError(401, 'AUTH_REQUIRED');
+    return this.modules.list(actor, {
+      tenantId: actor.tenantId,
+      projectId: input.projectId,
+      requirementId: input.requirementId,
+    });
+  }
+  @Post('requirements/business-modules')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerAddRequirementBusinessModules',
+    status: 200,
+    response: businessModuleList,
+  })
+  addBusinessModules(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: modulesBatchInput }) input: z.infer<typeof modulesBatchInput>,
+  ) {
+    if (!actor.tenantId) throw new BusinessError(401, 'AUTH_REQUIRED');
+    const { projectId, requirementId, idempotencyKey, ...body } = input;
+    return this.modules.batch(
+      actor,
+      { tenantId: actor.tenantId, projectId, requirementId },
+      body,
+      idempotencyKey,
+    );
   }
   @Post('requirements/resources')
   @Header('Cache-Control', 'private, no-store')

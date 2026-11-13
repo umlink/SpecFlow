@@ -21,6 +21,7 @@ export const notificationTypeLabels: Record<NotificationType, string> = {
   mention: '有人 @ 你',
   due_reminder: '到期提醒',
   weekly_report: '项目周报',
+  requirement_content_changed: '需求内容变更',
 };
 export const notificationTypeIcons: Record<NotificationType, LucideIcon> = {
   task_assigned: UserPlus,
@@ -31,6 +32,7 @@ export const notificationTypeIcons: Record<NotificationType, LucideIcon> = {
   mention: AtSign,
   due_reminder: Clock,
   weekly_report: FileText,
+  requirement_content_changed: FileText,
 };
 export const notificationTypeOptions = Object.keys(notificationTypeLabels) as NotificationType[];
 export const notificationIcon = Bell;

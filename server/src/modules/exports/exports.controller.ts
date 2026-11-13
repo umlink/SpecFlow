@@ -30,6 +30,31 @@ export class ExportsController {
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('X-Export-Max-Bytes', '5242880')
+  @Get('test-cases.xmind')
+  @ApiRawEndpoint({
+    operationId: 'exportTestCasesXmind',
+    status: 200,
+    response: {
+      description: 'XMind workbook; all matching cases across live batches, maximum 5 MiB.',
+      content: {
+        'application/octet-stream': { schema: { type: 'string' as const, format: 'binary' } },
+      },
+    },
+  })
+  async testCasesXmind(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
+    @Query({ schema: testCaseExportQuery }) query: z.infer<typeof testCaseExportQuery>,
+  ) {
+    return new StreamableFile(await this.exports.openXmind(actor, tenantId, projectId, query), {
+      type: 'application/octet-stream',
+      disposition: 'attachment; filename="test-cases.xmind"',
+    });
+  }
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('X-Export-Max-Bytes', '5242880')
   @Header('X-Export-Consistency', 'live-batched')
   @Get('test-cases.xlsx')
   @ApiRawEndpoint({ operationId: 'exportTestCasesExcel', status: 200, response: excel })

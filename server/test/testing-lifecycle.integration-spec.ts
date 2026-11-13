@@ -23,7 +23,18 @@ async function createCase() {
       createdBy: f.member.userId,
     },
   });
+  const businessModuleId = newId();
+  await f.db.requirementBusinessModules.create({
+    data: {
+      id: businessModuleId,
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      requirementId,
+      name: '功能验证',
+    },
+  });
   const response = await f.request(f.member, 'POST', `/requirements/${requirementId}/test-cases`, {
+    businessModuleId,
     title: '直接执行用例',
     method: 'manual',
     steps: [{ action: '打开页面', expected: '显示目标页面内容' }],
@@ -175,7 +186,6 @@ describe('direct case execution', () => {
       (
         await f.request(f.member, 'PATCH', `/test-cases/${row.id}`, {
           version: row.version,
-          testingRevision: row.testingRevision,
           title: '新名称',
         })
       ).json<unknown>(),
@@ -185,8 +195,7 @@ describe('direct case execution', () => {
       (
         await f.request(f.member, 'PATCH', `/test-cases/${row.id}`, {
           version: row.version,
-          testingRevision: row.testingRevision,
-          objectiveMd: '新验证目标',
+          preconditionMd: '已完成必要的账号准备',
         })
       ).json<unknown>(),
     );

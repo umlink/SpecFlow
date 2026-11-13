@@ -29,6 +29,44 @@ beforeEach(() => {
   });
 });
 describe('authenticated POST SSE reader', () => {
+  it('cancels a body still waiting for its terminal event at 120 seconds', async () => {
+    vi.useFakeTimers();
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ cancel });
+    try {
+      let settled = false;
+      const result = streamWriteApi(
+        () =>
+          Promise.resolve({
+            response: new Response(body, {
+              headers: { 'content-type': 'text/event-stream' },
+            }),
+          }),
+        event,
+        new AbortController().signal,
+        () => false,
+      ).then(
+        () => {
+          settled = true;
+          return null;
+        },
+        (error: unknown) => {
+          settled = true;
+          return error;
+        },
+      );
+      await vi.advanceTimersByTimeAsync(119_999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await result).toMatchObject({
+        code: 'NETWORK_ERROR',
+        message: '回答连接超时，请先回查原请求。',
+      });
+      expect(cancel).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('delivers incremental events while the HTTP body remains open', async () => {
     let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
     const received: string[] = [];

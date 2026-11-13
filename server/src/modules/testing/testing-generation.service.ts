@@ -1,167 +1,236 @@
-import { HttpException, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { BusinessError } from '../../common/errors/business-error.js';
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { idempotent } from '../../common/utils/idempotency.js';
-import { writeAudit } from '../../common/utils/audit.js';
 import { newId } from '../../common/utils/id.js';
-import { runHeavyQuery } from '../../common/utils/query-budget.js';
+import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
-import { AccessService } from '../access/access.service.js';
-import type { Actor } from '../identity/actor.js';
 import { AiService } from '../ai/ai.service.js';
-import type { AiGenerationStream } from '../ai/ai.service.js';
 import { aiRequestStatus, aiRequestStatusValues } from '../ai/ai-request-status.js';
 import { AiSettingsService } from '../ai/ai-settings.service.js';
-import { RequirementResourcesService } from '../requirements/requirement-resources.service.js';
-import { aiStreamResponse } from '../ai/ai-stream-response.js';
-import { basisHash, testingStrategyVersion } from './testing-source-revision.js';
-import { nextBasisSeq } from './testing-basis.service.js';
+import { templateVariables } from '../ai/templates.js';
+import { AccessService } from '../access/access.service.js';
+import type { Actor } from '../identity/actor.js';
+import { qualifiedAssignee } from '../work-items/work-item-policy.js';
 import { nextTestCaseCode } from './testing-cases.service.js';
+import {
+  TestingAiContextService,
+  testingAiCaptureSchema,
+  type TestingAiCapture,
+} from './testing-ai-context.service.js';
+import { validateCaseModule } from './testing-module.js';
 import * as dto from './dto/testing.dto.js';
 import * as gen from './dto/testing-generation.dto.js';
 
-type BasisPoint = z.infer<typeof dto.basisPoint>;
-type CoverageIssue = z.infer<typeof dto.coverageIssue>;
-type CaseRef = { id: string; version: number; state?: string };
+const activeCasesPerRequirement = 200;
+const testingFeatures = [
+  'test_case_generation',
+  'test_case_impact_analysis',
+  'test_case_increment_generation',
+] as const;
 
-const INPUT_LIMIT = 1024 * 1024;
-const ACTIVE_CASES_PER_REQUIREMENT = 200;
-const snapshotSelect = {
-  id: true,
-  seq: true,
-  basisHash: true,
-  snapshotJson: true,
-  coverageIssuesJson: true,
-  origin: true,
-  createdAt: true,
-} satisfies Prisma.TestBasisSnapshotsSelect;
-type SnapshotRow = Prisma.TestBasisSnapshotsGetPayload<{ select: typeof snapshotSelect }>;
+export function outputInstructions(schema: z.ZodType, rules: string) {
+  return [
+    '只返回一个完整 JSON 对象，不要 Markdown 代码围栏、说明文字或推理过程。',
+    rules,
+    '优先输出简洁且完整的结果；不要用长篇重复文字耗尽输出预算。beforeCase 与 targetCaseTitle 由服务端填充，不要输出。',
+    '建议的 sourceRefs 使用 name/location；caseDraft.sourceRefs 使用 ref，二者字段不可混用。',
+    '所有 sourceRefs.id 必须逐字复制合法来源映射中的 id，不得从资料正文或 HTML 属性中提取 ID，也不得改写 UUID。',
+    `输出 JSON Schema：${JSON.stringify(z.toJSONSchema(schema, { io: 'input', reused: 'ref' }))}`,
+  ].join('\n');
+}
 
-const storedPoints = z.object({
-  strategyVersion: z.number(),
-  points: z.array(dto.basisPoint),
-  sources: dto.basisSources,
-  testingRevision: z.number().int().nonnegative().optional(),
-});
-
-const requirementSelect = {
-  id: true,
-  title: true,
-  descriptionMd: true,
-  acceptanceCriteriaMd: true,
-  status: true,
-  version: true,
-  testingRevision: true,
-  testingSourceRevision: true,
-  currentTestBasisId: true,
-} satisfies Prisma.RequirementsSelect;
-type RequirementRow = Prisma.RequirementsGetPayload<{ select: typeof requirementSelect }>;
-
-/** Stream protocol: started / completed / error; no partial preview because the
- * payload is a strict JSON document. */
-export const generationStreamEvent = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('started'), requestId: z.uuid() }),
-  z.object({ type: z.literal('reset') }),
-  z.object({ type: z.literal('completed'), result: gen.generationStartResponse }),
-  z.object({
-    type: z.literal('error'),
-    status: z.number().int(),
-    code: z.number().int(),
-    requestId: z.uuid().nullable(),
+const requestParams = z.object({
+  phase: z.enum(['initial', 'impact_analysis', 'incremental']),
+  sourceSnapshot: z.object({
+    sourceSnapshotId: z.string().nullable(),
+    contentChangeRevision: z.number().int().nonnegative(),
+    capture: testingAiCaptureSchema,
   }),
-]);
-
-export type GenerationRunResult =
-  | { kind: 'up_to_date' }
-  | { kind: 'replay'; requestId: string; status: string; errorCode?: string | null }
-  | { kind: 'success'; requestId: string; output: z.infer<typeof gen.generationOutput> };
+  analysisRequestId: z.string().uuid().optional(),
+});
 
 @Injectable()
 export class TestingGenerationService {
   constructor(
     private readonly db: PrismaService,
-    private readonly access: AccessService,
     private readonly ai: AiService,
     private readonly settings: AiSettingsService,
-    private readonly resources: RequirementResourcesService,
+    private readonly context: TestingAiContextService,
+    private readonly access: AccessService,
   ) {}
 
-  private async loadContext(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    projectId: string,
-    requirementId: string,
+  private variables(
+    feature:
+      'test_case_generation' | 'test_case_impact_analysis' | 'test_case_increment_generation',
+    context: TestingAiCapture,
+    extra: Record<string, string> = {},
   ) {
-    const requirement = await tx.requirements.findFirst({
-      where: { tenantId, projectId, id: requirementId },
-      select: requirementSelect,
-    });
-    if (!requirement) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    const [snapshot, cases, resources] = await Promise.all([
-      requirement.currentTestBasisId
-        ? tx.testBasisSnapshots.findFirst({
-            where: { tenantId, projectId, requirementId, id: requirement.currentTestBasisId },
-            select: snapshotSelect,
-          })
-        : Promise.resolve(null),
-      tx.testCases.findMany({
-        where: { tenantId, projectId, requirementId },
-        select: {
-          id: true,
-          code: true,
-          title: true,
-          state: true,
-          priority: true,
-          method: true,
-          stepsJson: true,
-          sourceRefsJson: true,
-          reviewedBasisId: true,
-          version: true,
-          updatedAt: true,
-        },
-        orderBy: { code: 'asc' },
+    const values = {
+      project: JSON.stringify({
+        name: context.project.name,
+        description: context.project.description,
       }),
-      tx.requirementResources.findMany({
-        where: { tenantId, projectId, requirementId, category: 'prd', nodeType: 'file' },
-        select: { id: true, contentRevision: true },
+      requirement: JSON.stringify({
+        id: context.requirement.id,
+        title: context.requirement.title,
+        descriptionMd: context.requirement.descriptionMd,
+        acceptanceCriteriaMd: context.requirement.acceptanceCriteriaMd,
+        changeSummary: context.changeSummary,
+        sourceWarnings: context.warnings,
+        allowedSources: [
+          { kind: 'requirement', id: context.requirement.id, name: context.requirement.title },
+          ...context.documents.map(({ id, kind, name }) => ({ id, kind, name })),
+          ...context.historicalDocuments.map(({ id, kind, name }) => ({ id, kind, name })),
+        ],
       }),
+      documents: JSON.stringify(context.documents),
+      business_modules: JSON.stringify(context.modules),
+      existing_cases: JSON.stringify(context.cases),
+      historical_documents: JSON.stringify({
+        requirement: context.historicalRequirement,
+        documents: context.historicalDocuments,
+      }),
+      impact_analysis: JSON.stringify(null),
+      ...extra,
+    };
+    return Object.fromEntries(
+      templateVariables[feature].map((name) => [name, values[name as keyof typeof values]]),
+    );
+  }
+
+  private params(context: TestingAiCapture, phase: z.infer<typeof requestParams>['phase']) {
+    return {
+      phase,
+      sourceSnapshot: {
+        sourceSnapshotId: context.sourceSnapshotId,
+        contentChangeRevision: context.contentChangeRevision,
+        capture: context,
+      },
+    };
+  }
+
+  private assertSources(context: TestingAiCapture, refs: z.infer<typeof gen.sourceReference>[]) {
+    const sources = new Map<string, 'requirement' | 'prd' | 'prototype'>([
+      [context.requirement.id, 'requirement'],
+      ...context.documents.map((item) => [item.id, item.kind] as const),
+      ...context.historicalDocuments.map((item) => [item.id, item.kind] as const),
     ]);
-    return { requirement, snapshot, cases, resources };
+    for (const ref of refs) {
+      if (sources.get(ref.id) !== ref.kind)
+        throw new BusinessError(502, 'AI_OUTPUT_INVALID', 'Unknown source reference.');
+    }
   }
 
-  private static currentHash(
-    requirement: RequirementRow,
-    snapshot: SnapshotRow | null,
-    resources: { id: string; contentRevision: number }[] = [],
-  ): { hash: string; sources: unknown } {
-    const stored = snapshot
-      ? storedPoints.parse(snapshot.snapshotJson)
-      : {
-          strategyVersion: testingStrategyVersion,
-          points: [] as BasisPoint[],
-          sources: [{ kind: 'requirement' as const }],
-        };
-    const resourceRevisions = new Map(
-      resources.map((resource) => [resource.id, resource.contentRevision]),
-    );
-    const sources = stored.sources.map((source) =>
-      source.kind === 'requirement'
-        ? { kind: 'requirement', contentRevision: requirement.testingSourceRevision }
-        : {
-            kind: 'document',
-            documentId: source.documentId ?? null,
-            contentRevision:
-              source.documentId && resourceRevisions.has(source.documentId)
-                ? resourceRevisions.get(source.documentId)
-                : null,
-          },
-    );
-    return { hash: basisHash(requirement, sources), sources };
+  private assertOutput(
+    context: TestingAiCapture,
+    output: z.infer<typeof gen.generationOutput>,
+    phase: 'initial' | 'incremental',
+  ) {
+    const modules = new Set(context.modules.map((item) => item.id));
+    const cases = new Map(context.cases.map((item) => [item.id, item]));
+    for (const proposal of output.proposals) {
+      if (
+        proposal.operation !== 'retire' &&
+        (!proposal.businessModuleId || !modules.has(proposal.businessModuleId))
+      )
+        throw new BusinessError(502, 'AI_OUTPUT_INVALID', 'Unknown business module.');
+      if (phase === 'initial' && proposal.operation !== 'add')
+        throw new BusinessError(502, 'AI_OUTPUT_INVALID', 'Initial generation may only add cases.');
+      if (proposal.operation === 'add') {
+        if (proposal.targetCaseId) throw new BusinessError(502, 'AI_OUTPUT_INVALID');
+      } else if (
+        !proposal.targetCaseId ||
+        !cases.has(proposal.targetCaseId) ||
+        (proposal.operation === 'update' && cases.get(proposal.targetCaseId)?.state !== 'active')
+      ) {
+        throw new BusinessError(502, 'AI_OUTPUT_INVALID', 'Unknown target test case.');
+      }
+      this.assertSources(context, proposal.sourceRefs);
+      if (proposal.caseDraft) {
+        if (proposal.caseDraft.businessModuleId !== proposal.businessModuleId)
+          throw new BusinessError(502, 'AI_OUTPUT_INVALID', 'Draft module mismatch.');
+        this.assertDraft(context, proposal.caseDraft);
+      }
+    }
   }
 
-  /** Non-streaming entry: the same idempotency key replays the same request. */
+  private assertImpact(
+    context: TestingAiCapture,
+    output: z.infer<typeof gen.impactAnalysisOutput>,
+  ) {
+    const modules = new Set(context.modules.map((item) => item.id));
+    const cases = new Set(context.cases.map((item) => item.id));
+    for (const source of output.changedSources) this.assertSources(context, [source]);
+    for (const impact of output.moduleImpacts) {
+      if (!modules.has(impact.businessModuleId)) throw new BusinessError(502, 'AI_OUTPUT_INVALID');
+      this.assertSources(context, impact.sourceRefs);
+    }
+    for (const issue of output.caseIssues) {
+      if (!cases.has(issue.targetCaseId)) throw new BusinessError(502, 'AI_OUTPUT_INVALID');
+      this.assertSources(context, issue.sourceRefs);
+    }
+  }
+
+  private assertDraft(context: TestingAiCapture, draft: z.infer<typeof gen.caseDraft>) {
+    if (!context.modules.some((module) => module.id === draft.businessModuleId))
+      throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION, 'Invalid business module.');
+    const validSources = new Map<string, string>([
+      [context.requirement.id, 'requirement'],
+      ...context.documents.map((source) => [source.id, source.kind] as const),
+      ...context.historicalDocuments.map((source) => [source.id, source.kind] as const),
+    ]);
+    for (const ref of draft.sourceRefs) {
+      if (validSources.get(ref.id) !== ref.kind)
+        throw new BusinessError(
+          400,
+          commonErrorCodes.FIELD_VALIDATION,
+          'Invalid source reference.',
+        );
+    }
+  }
+
+  /**
+   * The model must not define the before image. It is derived from the immutable
+   * capture so proposal review remains stable after the live test case changes.
+   */
+  private normalizeOutput(context: TestingAiCapture, output: z.infer<typeof gen.generationOutput>) {
+    const cases = new Map(context.cases.map((item) => [item.id, item]));
+    return {
+      ...output,
+      proposals: output.proposals.map((proposal) => {
+        if (proposal.operation === 'retire' && proposal.targetCaseId) {
+          const target = cases.get(proposal.targetCaseId);
+          if (!target)
+            throw new BusinessError(502, 'AI_OUTPUT_INVALID', 'Unknown target test case.');
+          return {
+            ...proposal,
+            businessModuleId: target.businessModuleId,
+            targetCaseTitle: target.title,
+          };
+        }
+        if (proposal.operation !== 'update' || !proposal.targetCaseId) return proposal;
+        const captured = cases.get(proposal.targetCaseId);
+        if (!captured)
+          throw new BusinessError(502, 'AI_OUTPUT_INVALID', 'Unknown target test case.');
+        const beforeCase = gen.beforeCase.safeParse({
+          businessModuleId: captured.businessModuleId,
+          title: captured.title,
+          priority: captured.priority,
+          method: captured.method,
+          preconditionMd: captured.preconditionMd,
+          steps: captured.stepsJson,
+          sourceRefs: captured.sourceRefsJson,
+          applicabilityMd: captured.applicabilityMd,
+        });
+        if (!beforeCase.success)
+          throw new BusinessError(502, 'AI_OUTPUT_INVALID', 'Invalid captured test case.');
+        return { ...proposal, targetCaseTitle: captured.title, beforeCase: beforeCase.data };
+      }),
+    };
+  }
+
   async generate(
     actor: Actor,
     tenantId: string,
@@ -170,391 +239,163 @@ export class TestingGenerationService {
     body: z.infer<typeof gen.generationStart>,
     key: string,
   ) {
-    const result = await this.run(actor, tenantId, projectId, requirementId, body, key);
-    if (result.kind === 'up_to_date') {
-      return { requestId: null, status: 'up_to_date' as const };
-    }
-    if (result.kind === 'replay') {
-      if (result.status === aiRequestStatusValues.processing) {
-        return { requestId: result.requestId, status: aiRequestStatusValues.processing };
-      }
-      const code =
-        result.status === aiRequestStatusValues.success
-          ? 'TEMPORARY_RESULT_UNAVAILABLE'
-          : (result.errorCode ?? 'AI_REQUEST_INVALIDATED');
-      throw new HttpException(
-        { code, aiRequestId: result.requestId, detail: 'Use a new generation request.' },
-        409,
-      );
-    }
-    return { requestId: result.requestId, status: aiRequestStatusValues.success, ...result.output };
-  }
-
-  /** SSE entry: same lifecycle as breakdown streaming. */
-  stream(
-    actor: Actor,
-    tenantId: string,
-    projectId: string,
-    requirementId: string,
-    body: z.infer<typeof gen.generationStart>,
-    key: string,
-  ) {
-    return aiStreamResponse(
-      generationStreamEvent,
-      (stream) =>
-        this.run(actor, tenantId, projectId, requirementId, body, key, stream).then((result) => {
-          if (result.kind === 'up_to_date')
-            return { requestId: null, status: 'up_to_date' as const };
-          if (result.kind === 'replay') {
-            if (result.status === aiRequestStatusValues.processing) {
-              return { requestId: result.requestId, status: aiRequestStatusValues.processing };
-            }
-            const code =
-              result.status === aiRequestStatusValues.success
-                ? 'TEMPORARY_RESULT_UNAVAILABLE'
-                : (result.errorCode ?? 'AI_REQUEST_INVALIDATED');
-            throw new HttpException({ code, aiRequestId: result.requestId }, 409);
-          }
-          return {
-            requestId: result.requestId,
-            status: aiRequestStatusValues.success,
-            ...result.output,
-          };
-        }),
-      () => null,
-    );
-  }
-
-  private async run(
-    actor: Actor,
-    tenantId: string,
-    projectId: string,
-    requirementId: string,
-    body: z.infer<typeof gen.generationStart>,
-    key: string,
-    stream?: AiGenerationStream,
-  ): Promise<GenerationRunResult> {
-    const facts = await runHeavyQuery(tenantId, () =>
-      this.db.$transaction(async (tx) => {
-        await this.access.project(actor, tenantId, projectId, { tx });
-        return this.loadContext(tx, tenantId, projectId, requirementId);
-      }),
-    );
-    const { requirement, snapshot } = facts;
-    if (requirement.status === 'cancelled') {
-      throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT, 'Requirement is cancelled.');
-    }
-    if (
-      requirement.version !== body.sourceVersion ||
-      requirement.testingRevision !== body.testingRevision
-    ) {
-      throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-    }
-    if ((requirement.currentTestBasisId ?? null) !== body.expectedBasisId) {
-      throw new BusinessError(409, 'SOURCE_CHANGED');
-    }
-    const { hash } = TestingGenerationService.currentHash(requirement, snapshot, facts.resources);
-    const activeCases = facts.cases.filter((c) => c.state === 'active');
-    const coverageIssues = z
-      .array(dto.coverageIssue)
-      .parse(snapshot?.coverageIssuesJson ?? []) satisfies CoverageIssue[];
-    const snapshotTestingRevision = snapshot
-      ? storedPoints.parse(snapshot.snapshotJson).testingRevision
-      : undefined;
-    // Same content, same case set, no open questions: nothing worth a model call.
-    if (
-      !body.force &&
-      snapshot &&
-      snapshotTestingRevision === body.testingRevision &&
-      activeCases.every((item) => item.reviewedBasisId === snapshot.id) &&
-      hash === snapshot.basisHash &&
-      coverageIssues.length === 0
-    ) {
-      return { kind: 'up_to_date' };
-    }
-
-    const requirementText = [
-      `# ${requirement.title}`,
-      requirement.descriptionMd ?? '',
-      requirement.acceptanceCriteriaMd ? `## 验收标准\n${requirement.acceptanceCriteriaMd}` : '',
-    ].join('\n');
-    const baselineText = snapshot
-      ? JSON.stringify({
-          basisId: snapshot.id,
-          seq: snapshot.seq,
-          origin: snapshot.origin,
-          points: storedPoints.parse(snapshot.snapshotJson).points,
-        })
-      : '首次分析：尚无已确认基线。';
-    const caseText = JSON.stringify(
-      facts.cases.map((c) => ({
-        id: c.id,
-        code: c.code,
-        title: c.title,
-        state: c.state,
-        priority: c.priority,
-        method: c.method,
-        steps: c.stepsJson,
-        sourceRefs: c.sourceRefsJson,
-        reviewedBasisId: c.reviewedBasisId,
-        version: c.version,
-      })),
-    );
-    const gaps = JSON.stringify({
-      coverageIssues,
-      unmappedCases: activeCases.filter((c) => !c.reviewedBasisId).map((c) => c.id),
-    });
-    const storedSources: z.infer<typeof dto.basisSources> = snapshot
-      ? storedPoints.parse(snapshot.snapshotJson).sources
-      : [{ kind: 'requirement' as const }];
-    const documentSources = storedSources.filter((source) => source.kind === 'document');
-    const signal = stream?.signal ?? new AbortController().signal;
-    const documents = documentSources.length
-      ? await Promise.all(
-          documentSources.map(async (source) => {
-            if (
-              !source.documentId ||
-              source.contentRevision === null ||
-              source.contentRevision === undefined
-            )
-              throw new BusinessError(409, 'SOURCE_CHANGED');
-            const document = await this.resources.text(
-              actor,
-              { tenantId, projectId, requirementId },
-              source.documentId,
-              'prd',
-              signal,
-            );
-            if (document.contentRevision !== source.contentRevision)
-              throw new BusinessError(409, 'SOURCE_CHANGED');
-            return {
-              resourceId: document.resourceId,
-              contentRevision: document.contentRevision,
-              sha256: document.sha256,
-              markdown: document.markdown,
-            };
-          }),
-        )
-      : [];
-    const documentsText = documents.length
-      ? JSON.stringify(documents)
-      : '[未选择PRD资料：仅依据需求正文与验收标准]';
-    const variables = {
-      requirement: requirementText,
-      baseline: baselineText,
-      documents: documentsText,
-      existing_cases: caseText,
-      coverage_gaps: gaps,
-    };
-    if (
-      Buffer.byteLength(requirementText + baselineText + documentsText + caseText + gaps, 'utf8') >
-      INPUT_LIMIT
-    ) {
-      throw new BusinessError(
-        400,
-        'AI_INPUT_TOO_LARGE',
-        'Input exceeds 1MiB; narrow the selection.',
-      );
-    }
-
-    const points: BasisPoint[] = snapshot ? storedPoints.parse(snapshot.snapshotJson).points : [];
-    const outputSchema = gen.generationOutput.superRefine((candidate, ctx) => {
-      try {
-        this.assertOutputReferences(
-          candidate,
-          facts.cases.map((c) => ({ id: c.id, version: c.version, state: c.state })),
-          points,
-          storedSources,
+    if (body.mode === 'initial') {
+      const context = await this.context.capture(actor, { tenantId, projectId, requirementId });
+      if (!context.modules.length)
+        throw new BusinessError(
+          400,
+          commonErrorCodes.FIELD_VALIDATION,
+          '请先在需求详情维护业务模块。',
         );
-      } catch {
-        ctx.addIssue({ code: 'custom', message: 'Invalid proposal references' });
-      }
-    });
+      if (context.cases.length) throw new BusinessError(409, 'STATE_CONFLICT');
+      const result = await this.ai.generate(actor, tenantId, {
+        feature: 'test_case_generation',
+        projectId,
+        key,
+        params: this.params(context, 'initial'),
+        sourceRequirementId: requirementId,
+        sourceVersion: context.contentChangeRevision,
+        variables: this.variables('test_case_generation', context),
+        outputSchema: gen.generationOutput,
+        outputInstructions: outputInstructions(
+          gen.generationOutput,
+          '所有 operation 必须为 add；proposalId 自行分配且批内唯一，businessModuleId 必须同时填在建议与 caseDraft 中，且取提供的模块ID。',
+        ),
+        commit: async (tx, output, call) => {
+          const normalized = this.normalizeOutput(context, output);
+          output.proposals = normalized.proposals;
+          this.assertOutput(context, output, 'initial');
+          await tx.aiRequests.update({
+            where: { id: call.requestId },
+            data: { responseJson: output },
+          });
+        },
+      });
+      return {
+        requestId: result.requestId,
+        status: result.status === 'success' ? 'success' : 'processing',
+        ...('result' in result ? { output: result.result } : {}),
+      };
+    }
+
+    const analysis = await this.analysisFor(
+      actor,
+      tenantId,
+      projectId,
+      requirementId,
+      body.analysisRequestId,
+    );
+    const context = analysis.capture;
     const result = await this.ai.generate(actor, tenantId, {
-      feature: 'test_case_generation',
+      feature: 'test_case_increment_generation',
       projectId,
       key,
-      stream,
-      params: {
-        sourceRequirementId: requirementId,
-        sourceVersion: body.sourceVersion,
-        baselineId: requirement.currentTestBasisId,
-        testingRevision: body.testingRevision,
-        basisHash: hash,
-        sourceSnapshot: {
-          points,
-          activeCases: activeCases.length,
-        },
-      },
+      params: { ...this.params(context, 'incremental'), analysisRequestId: analysis.id },
       sourceRequirementId: requirementId,
-      sourceVersion: body.sourceVersion,
-      variables,
-      outputSchema,
-      outputInstructions:
-        '返回JSON {"analysisComplete":boolean,"basisPoints":[{"pointId":"...","kind":"acceptance|scenario|constraint","source":"requirement|document","documentId":string|null,"quote":"..."}],"sourceRefs":[{"kind":"basis_point|document","id":"...","ref":"..."}],"coverage":[{"pointId":string|null,"caseIds":["用例ID"],"status":"covered|partial|uncovered|uncertain","reason":"..."}],"questions":["..."],"proposals":[{"proposalId":"...","operation":"add|update|retire|reuse","targetCaseId":"用例ID或null","expectedCaseVersion":int|null,"sourceRefs":[...],"reason":"...","caseDraft":{"title":...,"priority":"P0-P3","method":"api|browser|script|manual","steps":[{"action":"...","expected":"可判定预期"}],"sourceRefs":[...]}}]}。basisPoints仅引用已选需求/PRD来源；仅引用服务端提供的用例ID和资料ID；最多30条建议；未分析完整时 analysisComplete=false。',
-      validateSource: async (tx) => {
-        const current = await this.loadContext(tx, tenantId, projectId, requirementId);
-        const { hash: currentHash } = TestingGenerationService.currentHash(
-          current.requirement,
-          current.snapshot,
-          current.resources,
-        );
-        if (current.requirement.version !== body.sourceVersion) {
-          throw new BusinessError(409, 'SOURCE_CHANGED');
-        }
-        if (current.requirement.testingRevision !== body.testingRevision)
-          throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-        if ((current.requirement.currentTestBasisId ?? null) !== body.expectedBasisId) {
-          throw new BusinessError(409, 'SOURCE_CHANGED');
-        }
-        if (currentHash !== hash) throw new BusinessError(409, 'SOURCE_CHANGED');
-      },
-      // Persist proposals so confirmation can validate selected IDs and edited drafts.
-      commit: async (tx, output, context) => {
+      sourceVersion: context.contentChangeRevision,
+      variables: this.variables('test_case_increment_generation', context, {
+        impact_analysis: JSON.stringify(analysis.output),
+      }),
+      outputSchema: gen.generationOutput,
+      outputInstructions: outputInstructions(
+        gen.generationOutput,
+        '仅 add、update、retire，每个 targetCaseId 最多一项。add/update 必须有 caseDraft 和合法业务模块；retire 不得有 caseDraft。',
+      ),
+      commit: async (tx, output, call) => {
+        const normalized = this.normalizeOutput(context, output);
+        output.proposals = normalized.proposals;
+        this.assertOutput(context, output, 'incremental');
         await tx.aiRequests.update({
-          where: { id: context.requestId },
+          where: { id: call.requestId },
           data: { responseJson: output },
         });
       },
     });
-    if (!result.replayed) {
-      return {
-        kind: 'success',
-        requestId: result.requestId,
-        output: result.result,
-      };
-    }
     return {
-      kind: 'replay',
       requestId: result.requestId,
-      status: result.status,
-      errorCode: result.errorCode,
+      status: result.status === 'success' ? 'success' : 'processing',
+      ...('result' in result ? { output: result.result } : {}),
     };
   }
 
-  /** Proposals may only reference server-provided cases and basis points. */
-  private assertDocumentSources(
-    sources: z.infer<typeof dto.basisSources>,
-    resources: { id: string; contentRevision: number }[],
+  async impactAnalysis(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    requirementId: string,
+    key: string,
   ) {
-    const current = new Map(resources.map((resource) => [resource.id, resource.contentRevision]));
-    for (const source of sources) {
-      if (source.kind !== 'document') continue;
-      if (
-        !source.documentId ||
-        source.contentRevision === null ||
-        source.contentRevision === undefined ||
-        current.get(source.documentId) !== source.contentRevision
-      )
-        throw new BusinessError(409, 'SOURCE_CHANGED');
-    }
+    const context = await this.context.capture(actor, { tenantId, projectId, requirementId });
+    const result = await this.ai.generate(actor, tenantId, {
+      feature: 'test_case_impact_analysis',
+      projectId,
+      key,
+      params: this.params(context, 'impact_analysis'),
+      sourceRequirementId: requirementId,
+      sourceVersion: context.contentChangeRevision,
+      variables: this.variables('test_case_impact_analysis', context),
+      outputSchema: gen.impactAnalysisOutput,
+      outputInstructions: outputInstructions(
+        gen.impactAnalysisOutput,
+        '返回 summary、changedSources、moduleImpacts、caseIssues、questions，不返回完整测试用例。',
+      ),
+      commit: async (tx, output, call) => {
+        this.assertImpact(context, output);
+        await tx.aiRequests.update({
+          where: { id: call.requestId },
+          data: { responseJson: output },
+        });
+      },
+    });
+    return {
+      requestId: result.requestId,
+      status: result.status === 'success' ? 'success' : 'processing',
+      ...('result' in result ? { output: result.result } : {}),
+    };
   }
 
-  private assertSourceRefs(
-    refs: z.infer<typeof dto.caseSourceRefs>,
-    pointIds: Set<string>,
-    sourceIds: Set<string>,
+  private async analysisFor(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    requirementId: string,
+    requestId: string,
   ) {
-    for (const ref of refs) {
-      if (ref.kind === 'basis_point' && !pointIds.has(ref.id))
-        throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Unknown basis point reference.');
-      if (ref.kind === 'document' && !sourceIds.has(ref.id))
-        throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Unknown document reference.');
-    }
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      const request = await tx.aiRequests.findFirst({
+        where: {
+          id: requestId,
+          tenantId,
+          projectId,
+          userId: actor.userId,
+          sourceRequirementId: requirementId,
+          feature: 'test_case_impact_analysis',
+          status: aiRequestStatusValues.success,
+        },
+        select: { id: true, responseJson: true, requestParamsJson: true },
+      });
+      if (!request) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      const output = gen.impactAnalysisOutput.safeParse(request.responseJson);
+      if (!output.success) throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+      const params = requestParams.safeParse(request.requestParamsJson);
+      if (!params.success || params.data.phase !== 'impact_analysis')
+        throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+      return { id: request.id, output: output.data, capture: params.data.sourceSnapshot.capture };
+    });
   }
 
-  private assertOutputReferences(
-    output: z.infer<typeof gen.generationOutput>,
-    cases: CaseRef[],
-    points: BasisPoint[],
-    sources: z.infer<typeof dto.basisSources>,
-  ) {
-    const caseIds = new Set(cases.map((item) => item.id));
-    const pointIds = new Set([
-      ...points.map((point) => point.pointId),
-      ...output.basisPoints.map((point) => point.pointId),
-    ]);
-    const sourceIds = new Set(
-      sources
-        .filter((source) => source.kind === 'document' && source.documentId)
-        .map((source) => source.documentId!),
-    );
-    this.assertSourceRefs(output.sourceRefs, pointIds, sourceIds);
-    for (const point of output.basisPoints) {
-      if (point.source === 'document' && (!point.documentId || !sourceIds.has(point.documentId)))
-        throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Unknown basis point document source.');
-    }
-    for (const coverage of output.coverage) {
-      if (coverage.pointId !== null && !pointIds.has(coverage.pointId))
-        throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Unknown coverage point.');
-      if (coverage.caseIds.some((caseId) => !caseIds.has(caseId)))
-        throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Unknown coverage case.');
-    }
-    for (const proposal of output.proposals) {
-      this.assertSourceRefs(proposal.sourceRefs, pointIds, sourceIds);
-      if (proposal.caseDraft)
-        this.assertSourceRefs(proposal.caseDraft.sourceRefs, pointIds, sourceIds);
-    }
-    this.assertProposalReferences(output, cases, points, sourceIds);
-  }
-
-  private assertProposalReferences(
-    output: z.infer<typeof gen.generationOutput>,
-    cases: CaseRef[],
-    points: BasisPoint[],
-    sourceIds?: Set<string>,
-  ) {
-    const caseVersions = new Map(cases.map((c) => [c.id, c.version]));
-    const caseStates = new Map(cases.map((c) => [c.id, c.state]));
-    const pointIds = new Set([
-      ...points.map((p) => p.pointId),
-      ...output.basisPoints.map((p) => p.pointId),
-    ]);
-    for (const proposal of output.proposals) {
-      if (proposal.operation !== 'add') {
-        if (!proposal.targetCaseId || !caseVersions.has(proposal.targetCaseId)) {
-          throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Unknown target case.');
-        }
-        if (caseVersions.get(proposal.targetCaseId) !== proposal.expectedCaseVersion) {
-          throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-        }
-        if (proposal.operation !== 'retire' && caseStates.get(proposal.targetCaseId) === 'retired')
-          throw new BusinessError(
-            409,
-            commonErrorCodes.STATE_CONFLICT,
-            'Retired cases require explicit restore.',
-          );
-      }
-      for (const ref of [...proposal.sourceRefs, ...(proposal.caseDraft?.sourceRefs ?? [])]) {
-        if (ref.kind === 'basis_point' && !pointIds.has(ref.id)) {
-          throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Unknown basis point reference.');
-        }
-        if (ref.kind === 'document' && sourceIds && !sourceIds.has(ref.id)) {
-          throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Unknown document reference.');
-        }
-      }
-    }
-  }
-
-  /** Atomic confirmation: versions, baseline, permissions, idempotency, applied
-   * selections, new snapshot and audit in one transaction. */
   async confirm(
     actor: Actor,
     tenantId: string,
     projectId: string,
     requirementId: string,
+    requestId: string,
     body: z.infer<typeof gen.generationConfirm>,
     key: string,
   ) {
-    return this.settings.transaction(async (tx) => {
-      await this.access.project(actor, tenantId, projectId, {
-        tx,
-        write: true,
-        exclusiveProject: true,
-      });
-      const settings = await this.settings.lockSettings(tx, tenantId);
-      if (!settings.aiEnabled) throw new BusinessError(409, 'AI_DISABLED');
-      return idempotent(
+    return this.settings.transaction((tx) =>
+      idempotent(
         tx,
         {
           tenantId,
@@ -562,354 +403,189 @@ export class TestingGenerationService {
           scope: 'testing.generation.confirm',
           key,
           method: 'POST',
-          path: `/tenants/${tenantId}/projects/${projectId}/requirements/${requirementId}/test-case-generations/${body.requestId}/confirm`,
+          path: `/tenants/${tenantId}/projects/${projectId}/requirements/${requirementId}/test-case-generations/${requestId}/confirm`,
           body,
           validateReplay: async () => {
-            if (
-              !(await tx.requirements.findFirst({
-                where: { tenantId, projectId, id: requirementId },
-                select: { id: true },
-              }))
-            )
-              throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+            await this.access.project(actor, tenantId, projectId, { tx, write: true });
+            const exists = await tx.requirements.findFirst({
+              where: { id: requirementId, tenantId, projectId },
+              select: { id: true },
+            });
+            if (!exists) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           },
         },
         gen.generationConfirmResponse,
         async () => {
-          await tx.$queryRaw`SELECT id FROM requirements WHERE id = ${requirementId} AND tenant_id = ${tenantId} FOR UPDATE`;
+          await this.access.project(actor, tenantId, projectId, { tx, write: true });
+          await tx.$queryRaw`SELECT id FROM requirements WHERE id=${requirementId} AND tenant_id=${tenantId} FOR UPDATE`;
           const requirement = await tx.requirements.findFirst({
-            where: { tenantId, projectId, id: requirementId },
-            select: requirementSelect,
+            where: { id: requirementId, tenantId, projectId },
+            select: { id: true, status: true, currentSourceSnapshotId: true },
           });
           if (!requirement) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-          if (requirement.status === 'cancelled')
-            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-          if (requirement.testingRevision !== body.testingRevision) {
-            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-          }
-          if ((requirement.currentTestBasisId ?? null) !== body.expectedBasisId) {
-            throw new BusinessError(409, 'SOURCE_CHANGED');
-          }
+          if (requirement.status === 'cancelled') throw new BusinessError(409, 'STATE_CONFLICT');
           const request = await tx.aiRequests.findFirst({
             where: {
-              id: body.requestId,
+              id: requestId,
               tenantId,
               projectId,
               userId: actor.userId,
-              feature: 'test_case_generation',
               sourceRequirementId: requirementId,
+              feature: { in: ['test_case_generation', 'test_case_increment_generation'] },
+            },
+            select: {
+              id: true,
+              status: true,
+              confirmedAt: true,
+              responseJson: true,
+              requestParamsJson: true,
             },
           });
           if (!request) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           if (request.confirmedAt) throw new BusinessError(409, 'ALREADY_CONFIRMED');
-          if (request.status !== 'success') {
+          if (request.status !== aiRequestStatusValues.success)
             throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+          const output = gen.generationOutput.safeParse(request.responseJson);
+          const params = requestParams.safeParse(request.requestParamsJson);
+          if (
+            !output.success ||
+            !params.success ||
+            !['initial', 'incremental'].includes(params.data.phase)
+          )
+            throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+          this.assertOutput(
+            params.data.sourceSnapshot.capture,
+            output.data,
+            params.data.phase === 'initial' ? 'initial' : 'incremental',
+          );
+          const ids = new Set<string>();
+          for (const selection of body.selections) {
+            if (ids.has(selection.proposalId)) throw new BusinessError(400, 'AI_OUTPUT_INVALID');
+            ids.add(selection.proposalId);
           }
-          const requestSource = z
-            .object({
-              baselineId: z.uuid().nullable(),
-              testingRevision: z.number().int().nonnegative(),
-              basisHash: z.string().length(64),
-            })
-            .safeParse(request.requestParamsJson);
-          if (!requestSource.success) throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
-          if (requestSource.data.testingRevision !== requirement.testingRevision)
-            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-          if (requestSource.data.baselineId !== requirement.currentTestBasisId)
-            throw new BusinessError(409, 'SOURCE_CHANGED');
-          const output = gen.generationOutput.safeParse(request.responseJson ?? undefined);
-          if (!output.success) throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
-          const selected = new Set(body.selections.map((s) => s.proposalId));
-          const proposals = output.data.proposals.filter((p) => selected.has(p.proposalId));
-          if (body.selections.length !== proposals.length) {
+          const selected = output.data.proposals.filter((proposal) => ids.has(proposal.proposalId));
+          if (selected.length !== body.selections.length)
             throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Unknown proposal selected.');
-          }
-          const cases = await tx.testCases.findMany({
-            where: { tenantId, projectId, requirementId },
-            select: { id: true, version: true, state: true },
-          });
-          const snapshotRow = requirement.currentTestBasisId
-            ? await tx.testBasisSnapshots.findFirst({
-                where: { id: requirement.currentTestBasisId },
-                select: snapshotSelect,
-              })
-            : null;
-          const points: BasisPoint[] = snapshotRow
-            ? storedPoints.parse(snapshotRow.snapshotJson).points
-            : [];
-          const snapshotSources = snapshotRow
-            ? storedPoints.parse(snapshotRow.snapshotJson).sources
-            : [{ kind: 'requirement' as const }];
-          const resources = await tx.requirementResources.findMany({
-            where: { tenantId, projectId, requirementId, category: 'prd', nodeType: 'file' },
-            select: { id: true, contentRevision: true },
-          });
-          this.assertDocumentSources(snapshotSources, resources);
-          const { hash } = TestingGenerationService.currentHash(
-            requirement,
-            snapshotRow,
-            resources,
+          const caseIds = selected.flatMap((proposal) =>
+            proposal.operation === 'add' || !proposal.targetCaseId ? [] : [proposal.targetCaseId],
           );
-          if (requestSource.data.basisHash !== hash) throw new BusinessError(409, 'SOURCE_CHANGED');
-          this.assertOutputReferences(output.data, cases, points, snapshotSources);
-          const sourceIds = new Set(
-            snapshotSources
-              .filter((source) => source.kind === 'document' && source.documentId)
-              .map((source) => source.documentId!),
-          );
-          const selectedPoints = body.points.length
-            ? body.points
-            : output.data.basisPoints.length
-              ? output.data.basisPoints
-              : points;
-          const pointIds = new Set(selectedPoints.map((point) => point.pointId));
-
+          if (new Set(caseIds).size !== caseIds.length)
+            throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Duplicate proposal target.');
+          const [modules, targets, activeCount] = await Promise.all([
+            tx.requirementBusinessModules.findMany({
+              where: { tenantId, projectId, requirementId },
+              select: { id: true },
+            }),
+            tx.testCases.findMany({
+              where: { tenantId, projectId, requirementId, id: { in: caseIds } },
+              select: { id: true, state: true },
+            }),
+            tx.testCases.count({ where: { tenantId, projectId, requirementId, state: 'active' } }),
+          ]);
+          if (targets.length !== caseIds.length)
+            throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+          const validModules = new Set(modules.map((module) => module.id));
+          const additions = selected.filter((proposal) => proposal.operation === 'add').length;
+          if (activeCount + additions > activeCasesPerRequirement)
+            throw new BusinessError(409, 'TEST_CASE_LIMIT_EXCEEDED');
           const added: string[] = [];
           const updated: string[] = [];
           const retired: string[] = [];
-          const reused: string[] = [];
-          const basisSeq = await nextBasisSeq(tx, requirementId);
-          const basisId = newId();
-          const now = new Date();
-          const applySelections = async () => {
-            for (const selection of body.selections) {
-              const proposal = proposals.find((p) => p.proposalId === selection.proposalId);
-              if (!proposal) continue;
-              const draft = selection.caseDraft ?? proposal.caseDraft;
-              if (draft)
-                this.assertSourceRefs(
-                  !selection.caseDraft && proposal.sourceRefs.length
-                    ? proposal.sourceRefs
-                    : draft.sourceRefs,
-                  pointIds,
-                  sourceIds,
-                );
-              if ((proposal.operation === 'add' || proposal.operation === 'update') && !draft) {
-                throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Missing case draft.');
-              }
-              if (proposal.operation === 'add') {
-                if (!draft) {
-                  throw new BusinessError(400, 'AI_OUTPUT_INVALID', 'Missing case draft.');
-                }
-                const activeCount = await tx.testCases.count({
-                  where: { tenantId, projectId, requirementId, state: 'active' },
-                });
-                if (activeCount >= ACTIVE_CASES_PER_REQUIREMENT) {
-                  throw new BusinessError(409, 'TEST_CASE_LIMIT_EXCEEDED');
-                }
-                const code = await nextTestCaseCode(tx, tenantId, projectId);
-                const row = await tx.testCases.create({
-                  data: {
-                    id: newId(),
-                    tenantId,
-                    projectId,
-                    requirementId,
-                    code,
-                    title: draft.title,
-                    objectiveMd: draft.objectiveMd,
-                    priority: draft.priority,
-                    method: draft.method,
-                    preconditionMd: draft.preconditionMd,
-                    testDataMd: draft.testDataMd,
-                    stepsJson: dto.normalizeTestCaseSteps(draft.steps),
-                    sourceRefsJson:
-                      !selection.caseDraft && proposal.sourceRefs.length
-                        ? proposal.sourceRefs
-                        : draft.sourceRefs,
-                    applicabilityMd: draft.applicabilityMd,
-                    state: 'active',
-                    originBasisId: requirement.currentTestBasisId,
-                    reviewedBasisId: basisId,
-                    createdBy: actor.userId,
-                    updatedBy: actor.userId,
-                  },
-                  select: { id: true },
-                });
-                added.push(row.id);
-              } else if (proposal.operation === 'update') {
-                if (
-                  !draft ||
-                  !proposal.targetCaseId ||
-                  proposal.expectedCaseVersion === null ||
-                  proposal.expectedCaseVersion === undefined
-                ) {
-                  throw new BusinessError(400, 'AI_OUTPUT_INVALID');
-                }
-                const changed = await tx.testCases.updateMany({
-                  where: {
-                    id: proposal.targetCaseId,
-                    tenantId,
-                    projectId,
-                    requirementId,
-                    version: proposal.expectedCaseVersion,
-                  },
-                  data: {
-                    title: draft.title,
-                    objectiveMd: draft.objectiveMd,
-                    priority: draft.priority,
-                    method: draft.method,
-                    preconditionMd: draft.preconditionMd,
-                    testDataMd: draft.testDataMd,
-                    stepsJson: dto.normalizeTestCaseSteps(draft.steps),
-                    sourceRefsJson:
-                      !selection.caseDraft && proposal.sourceRefs.length
-                        ? proposal.sourceRefs
-                        : draft.sourceRefs,
-                    applicabilityMd: draft.applicabilityMd,
-                    reviewedBasisId: basisId,
-                    state: 'active',
-                    executionStatus: 'pending',
-                    version: { increment: 1 },
-                    updatedBy: actor.userId,
-                  },
-                });
-                if (changed.count !== 1) {
-                  throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-                }
-                updated.push(proposal.targetCaseId);
-              } else if (proposal.operation === 'retire') {
-                if (
-                  !proposal.targetCaseId ||
-                  proposal.expectedCaseVersion === null ||
-                  proposal.expectedCaseVersion === undefined
-                ) {
-                  throw new BusinessError(400, 'AI_OUTPUT_INVALID');
-                }
-                const changed = await tx.testCases.updateMany({
-                  where: {
-                    id: proposal.targetCaseId,
-                    tenantId,
-                    projectId,
-                    requirementId,
-                    version: proposal.expectedCaseVersion,
-                  },
+          for (const selection of body.selections) {
+            const proposal = selected.find((item) => item.proposalId === selection.proposalId);
+            if (
+              !proposal ||
+              (proposal.operation !== 'retire' &&
+                (!proposal.businessModuleId || !validModules.has(proposal.businessModuleId)))
+            )
+              throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+            if (proposal.operation === 'retire' && selection.caseDraft)
+              throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
+            const draft = selection.caseDraft ?? proposal.caseDraft;
+            if ((proposal.operation === 'add' || proposal.operation === 'update') && !draft)
+              throw new BusinessError(400, 'AI_OUTPUT_INVALID');
+            if (draft && !validModules.has(draft.businessModuleId))
+              throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
+            if (draft) this.assertDraft(params.data.sourceSnapshot.capture, draft);
+            if (proposal.operation === 'add' && draft) {
+              const code = await nextTestCaseCode(tx, tenantId, projectId);
+              await validateCaseModule(
+                tx,
+                tenantId,
+                projectId,
+                requirementId,
+                draft.businessModuleId,
+              );
+              await qualifiedAssignee(tx, tenantId, projectId, actor.userId);
+              const row = await tx.testCases.create({
+                data: {
+                  id: newId(),
+                  tenantId,
+                  projectId,
+                  requirementId,
+                  code,
+                  title: draft.title,
+                  businessModuleId: draft.businessModuleId,
+                  assigneeId: actor.userId,
+                  priority: draft.priority,
+                  method: draft.method,
+                  preconditionMd: draft.preconditionMd,
+                  stepsJson: dto.normalizeTestCaseSteps(draft.steps),
+                  sourceRefsJson: draft.sourceRefs,
+                  applicabilityMd: draft.applicabilityMd,
+                  state: 'active',
+                  sourceSnapshotId: params.data.sourceSnapshot.sourceSnapshotId,
+                  createdBy: actor.userId,
+                  updatedBy: actor.userId,
+                },
+                select: { id: true },
+              });
+              added.push(row.id);
+            } else if (proposal.operation === 'update' && proposal.targetCaseId && draft) {
+              if (targets.find((target) => target.id === proposal.targetCaseId)?.state !== 'active')
+                throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
+              await validateCaseModule(
+                tx,
+                tenantId,
+                projectId,
+                requirementId,
+                draft.businessModuleId,
+              );
+              await tx.testCases.update({
+                where: { id: proposal.targetCaseId },
+                data: {
+                  title: draft.title,
+                  businessModuleId: draft.businessModuleId,
+                  priority: draft.priority,
+                  method: draft.method,
+                  preconditionMd: draft.preconditionMd,
+                  stepsJson: dto.normalizeTestCaseSteps(draft.steps),
+                  sourceRefsJson: draft.sourceRefs,
+                  applicabilityMd: draft.applicabilityMd,
+                  sourceSnapshotId: params.data.sourceSnapshot.sourceSnapshotId,
+                  state: 'active',
+                  executionStatus: 'pending',
+                  version: { increment: 1 },
+                  updatedBy: actor.userId,
+                },
+              });
+              updated.push(proposal.targetCaseId);
+            } else if (proposal.operation === 'retire' && proposal.targetCaseId) {
+              if (targets.find((target) => target.id === proposal.targetCaseId)?.state === 'active')
+                await tx.testCases.update({
+                  where: { id: proposal.targetCaseId },
                   data: { state: 'retired', version: { increment: 1 }, updatedBy: actor.userId },
                 });
-                if (changed.count !== 1) {
-                  throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-                }
-                retired.push(proposal.targetCaseId);
-              } else {
-                if (
-                  !proposal.targetCaseId ||
-                  proposal.expectedCaseVersion === null ||
-                  proposal.expectedCaseVersion === undefined
-                ) {
-                  throw new BusinessError(400, 'AI_OUTPUT_INVALID');
-                }
-                const changed = await tx.testCases.updateMany({
-                  where: {
-                    id: proposal.targetCaseId,
-                    tenantId,
-                    projectId,
-                    requirementId,
-                    version: proposal.expectedCaseVersion,
-                  },
-                  data: { reviewedBasisId: basisId, updatedBy: actor.userId },
-                });
-                if (changed.count !== 1) {
-                  throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-                }
-                reused.push(proposal.targetCaseId);
-              }
+              retired.push(proposal.targetCaseId);
             }
-          };
-
-          const coverageIssues: CoverageIssue[] = [
-            ...z.array(dto.coverageIssue).parse(snapshotRow?.coverageIssuesJson ?? []),
-            ...(!output.data.analysisComplete
-              ? [
-                  {
-                    pointId: null,
-                    kind: 'unassessed_source' as const,
-                    reason: '本次AI未完成全部来源评估，请继续分析或人工复核。',
-                  },
-                ]
-              : []),
-            ...output.data.coverage
-              .filter((c) => c.status !== 'covered')
-              .map((c) => ({
-                pointId: c.pointId,
-                kind:
-                  c.status === 'uncertain'
-                    ? ('unconfirmed_point' as const)
-                    : ('uncovered_point' as const),
-                reason: c.reason,
-              })),
-            ...output.data.proposals
-              .filter((proposal) => !selected.has(proposal.proposalId))
-              .map((proposal) => ({
-                pointId: proposal.sourceRefs.find((ref) => ref.kind === 'basis_point')?.id ?? null,
-                kind: 'unconfirmed_point' as const,
-                reason: `未采纳建议 ${proposal.proposalId}：${proposal.reason}`.slice(0, 2000),
-              })),
-          ];
-          for (const point of selectedPoints) {
-            if (
-              point.source === 'document' &&
-              (!point.documentId || !sourceIds.has(point.documentId))
-            )
-              throw new BusinessError(
-                400,
-                'AI_OUTPUT_INVALID',
-                'Unknown point document reference.',
-              );
           }
-          await tx.testBasisSnapshots.create({
-            data: {
-              id: basisId,
-              tenantId,
-              projectId,
-              requirementId,
-              seq: basisSeq,
-              parentBasisId: requirement.currentTestBasisId,
-              basisHash: hash,
-              snapshotJson: {
-                strategyVersion: testingStrategyVersion,
-                points: selectedPoints,
-                sources: snapshotSources,
-                testingRevision: requirement.testingRevision + 1,
-                requirementVersion: requirement.version,
-                testingSourceRevision: requirement.testingSourceRevision,
-                title: requirement.title,
-                descriptionMd: requirement.descriptionMd,
-                acceptanceCriteriaMd: requirement.acceptanceCriteriaMd,
-                documentSnapshots:
-                  snapshotRow &&
-                  typeof snapshotRow.snapshotJson === 'object' &&
-                  snapshotRow.snapshotJson !== null &&
-                  'documentSnapshots' in snapshotRow.snapshotJson
-                    ? ((snapshotRow.snapshotJson as { documentSnapshots?: unknown })
-                        .documentSnapshots ?? [])
-                    : [],
-                resolvedCoverageIssues: body.resolvedCoverageIssues,
-              },
-              coverageIssuesJson: coverageIssues.filter(
-                (issue) =>
-                  !body.resolvedCoverageIssues.some(
-                    (resolved) =>
-                      resolved.pointId === issue.pointId && resolved.kind === issue.kind,
-                  ),
-              ),
-              origin: 'ai',
-              actorId: actor.userId,
-              requestId: request.id,
-            },
-          });
-          // MySQL checks reviewedBasisId immediately; create its snapshot before
-          // applying case changes. The whole confirmation remains one transaction.
-          await applySelections();
           await tx.requirements.update({
             where: { id: requirementId },
-            data: { currentTestBasisId: basisId, testingRevision: { increment: 1 } },
+            data: { lastTestGenerationSnapshotId: params.data.sourceSnapshot.sourceSnapshotId },
           });
           const changed = await tx.aiRequests.updateMany({
-            where: {
-              id: request.id,
-              status: aiRequestStatusValues.success,
-              confirmedAt: null,
-            },
-            data: { confirmedAt: now },
+            where: { id: request.id, status: aiRequestStatusValues.success, confirmedAt: null },
+            data: { confirmedAt: new Date() },
           });
           if (changed.count !== 1) throw new BusinessError(409, 'ALREADY_CONFIRMED');
           await writeAudit(tx, {
@@ -918,29 +594,19 @@ export class TestingGenerationService {
             action: 'ai.test_case_generation.confirm',
             objectType: 'ai_request',
             objectId: request.id,
-            metadata: {
-              basisId,
-              added: added.length,
-              updated: updated.length,
-              retired: retired.length,
-              reused: reused.length,
-            },
+            metadata: { added: added.length, updated: updated.length, retired: retired.length },
           });
           return {
             requestId: request.id,
-            basisId,
-            testingRevision: requirement.testingRevision + 1,
             addedCaseIds: added,
             updatedCaseIds: updated,
             retiredCaseIds: retired,
-            reusedCaseIds: reused,
           };
         },
-      );
-    });
+      ),
+    );
   }
 
-  /** Replay of a finished request owned by the caller. */
   async request(
     actor: Actor,
     tenantId: string,
@@ -948,7 +614,7 @@ export class TestingGenerationService {
     requirementId: string,
     requestId: string,
   ) {
-    return this.settings.transaction(async (tx) => {
+    return this.db.$transaction(async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx });
       const row = await tx.aiRequests.findFirst({
         where: {
@@ -956,20 +622,29 @@ export class TestingGenerationService {
           tenantId,
           projectId,
           userId: actor.userId,
-          feature: 'test_case_generation',
           sourceRequirementId: requirementId,
+          feature: { in: [...testingFeatures] },
         },
       });
       if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      const output =
-        row.status === aiRequestStatusValues.success
-          ? gen.generationOutput.safeParse(row.responseJson ?? undefined)
+      const params = requestParams.safeParse(row.requestParamsJson);
+      if (!params.success) throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+      const analysis =
+        params.data.phase === 'impact_analysis'
+          ? gen.impactAnalysisOutput.safeParse(row.responseJson)
           : null;
+      const output =
+        params.data.phase === 'impact_analysis'
+          ? null
+          : gen.generationOutput.safeParse(row.responseJson);
       return {
         requestId: row.id,
+        phase: params.data.phase,
         status: aiRequestStatus.parse(row.status),
         errorCode: row.errorCode ?? null,
         confirmedAt: row.confirmedAt?.toISOString() ?? null,
+        sourceWarnings: params.data.sourceSnapshot.capture.warnings,
+        ...(analysis?.success ? { analysis: analysis.data } : {}),
         ...(output?.success ? { output: output.data } : {}),
       };
     });

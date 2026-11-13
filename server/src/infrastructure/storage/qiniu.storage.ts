@@ -87,7 +87,14 @@ export class QiniuStorage extends StorageProvider {
         response.once('error', () => {});
         if (response.statusCode !== 200) {
           response.destroy();
-          reject(new BusinessError(503, 'STORAGE_UNAVAILABLE'));
+          // A signed download can conclusively distinguish a removed object from
+          // transport/auth/provider failures. Historical source consumers may
+          // continue with their remaining material only for this case.
+          reject(
+            response.statusCode === 404
+              ? new BusinessError(404, 'ATTACHMENT_UNAVAILABLE')
+              : new BusinessError(503, 'STORAGE_UNAVAILABLE'),
+          );
           return;
         }
         response.setTimeout(30_000, () => response.destroy(new Error('Read timeout')));

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Plus, RefreshCw, RotateCcw, TestTube2 } from 'lucide-react';
+import { Plus, RefreshCw, RotateCcw, TestTube2, Upload } from 'lucide-react';
 import { DataTable, DataTableValue } from '@/components/common/data-table';
 import {
   RemoteSearchSelect,
@@ -24,14 +24,17 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { listRequirements } from '@/features/requirements/api';
 import { requirementDetailQuery } from '@/features/requirements/queries';
-import { testBasisQuery, testCaseListInfiniteQuery } from './queries';
+import { testCaseListInfiniteQuery } from './queries';
 import { testCaseExecutionStatusSchema, type TestCase, type TestCaseSummary } from './schemas';
 import { TestCaseStatus, executionStatusLabels } from './test-case-status';
-import { TestAnalysisPanel } from './test-analysis-panel';
+import { TestCaseAiDialog, RequirementChangeNotice } from './test-case-ai-dialog';
 import { TestCaseEditorDialog } from './test-case-editor-dialog';
 import { TestCaseDetailSheet } from './test-case-detail-sheet';
-import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import type { TestCaseListQuery } from './schemas';
+import { TestCaseModuleSelect } from './test-case-module-select';
+import { TestCaseAssigneeSelect } from './test-case-assignee-select';
+import { TestCaseExportMenu } from './test-case-export-menu';
+import { TestCaseImportDialog } from './test-case-import-dialog';
 
 const methodLabels = { manual: '人工', api: '接口', browser: '浏览器', script: '脚本' };
 export function TestCasesPage() {
@@ -47,11 +50,15 @@ export function TestCasesPage() {
 function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projectId: string }) {
   const [params, setParams] = useSearchParams();
   const [selectedRequirement, setSelectedRequirement] = useState<SearchSelectOption | null>(null);
+  const [selectedModule, setSelectedModule] = useState<SearchSelectOption | null>(null);
+  const [selectedAssignee, setSelectedAssignee] = useState<SearchSelectOption | null>(null);
   const [editingCase, setEditingCase] = useState<TestCase>();
   const [editorOpen, setEditorOpen] = useState(false);
-  const [analysisDirty, setAnalysisDirty] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const requirementId = params.get('requirementId') || undefined;
   const caseId = params.get('caseId');
+  const businessModuleId = params.get('businessModuleId') || undefined;
+  const assigneeId = params.get('assigneeId') || undefined;
   const state =
     params.get('state') === 'retired'
       ? 'retired'
@@ -71,6 +78,8 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
     });
   }
   const filters: Omit<TestCaseListQuery, 'limit' | 'cursor'> = {
+    ...(businessModuleId ? { businessModuleId } : {}),
+    ...(assigneeId ? { assigneeId } : {}),
     ...(requirementId ? { requirementId } : {}),
     ...(state ? { state } : {}),
     ...(status.success ? { executionStatus: status.data } : {}),
@@ -91,10 +100,6 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
   );
   const requirement = useQuery({
     ...requirementDetailQuery(tenantId, projectId, requirementId ?? ''),
-    enabled: Boolean(requirementId),
-  });
-  const basis = useQuery({
-    ...testBasisQuery(tenantId, projectId, requirementId ?? ''),
     enabled: Boolean(requirementId),
   });
   const loadRequirements = useCallback(
@@ -122,7 +127,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
     { id: 'code', header: '编码', accessorKey: 'code', size: 140, enableHiding: false },
     {
       id: 'title',
-      header: '名称',
+      header: '用例名称',
       size: 320,
       enableHiding: false,
       cell: DataTableValue,
@@ -142,6 +147,18 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           <TooltipContent>{row.title}</TooltipContent>
         </Tooltip>
       ),
+    },
+    {
+      id: 'businessModule',
+      header: '业务模块',
+      size: 160,
+      accessorFn: (row) => row.businessModule?.name ?? '未分类',
+    },
+    {
+      id: 'assignee',
+      header: '责任人',
+      size: 120,
+      accessorFn: (row) => row.assignee?.displayName ?? '未指定',
     },
     {
       id: 'executionStatus',
@@ -195,7 +212,57 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           }
           onChange={(next) => {
             setSelectedRequirement(next);
-            update('requirementId', next?.value ?? null);
+            setSelectedModule(null);
+            setParams((old) => {
+              const updated = new URLSearchParams(old);
+              if (next?.value) updated.set('requirementId', next.value);
+              else updated.delete('requirementId');
+              updated.delete('businessModuleId');
+              return updated;
+            });
+          }}
+        />
+        <TestCaseModuleSelect
+          tenantId={tenantId}
+          projectId={projectId}
+          requirementId={requirementId}
+          filter
+          value={
+            businessModuleId
+              ? selectedModule?.value === businessModuleId
+                ? selectedModule
+                : {
+                    value: businessModuleId,
+                    label:
+                      cases.find((row) => row.businessModule?.id === businessModuleId)
+                        ?.businessModule?.name ?? '所选业务模块',
+                  }
+              : null
+          }
+          onChange={(option) => {
+            setSelectedModule(option);
+            update('businessModuleId', option?.value ?? null);
+          }}
+        />
+        <TestCaseAssigneeSelect
+          tenantId={tenantId}
+          projectId={projectId}
+          filter
+          value={
+            assigneeId
+              ? selectedAssignee?.value === assigneeId
+                ? selectedAssignee
+                : {
+                    value: assigneeId,
+                    label:
+                      cases.find((row) => row.assignee?.id === assigneeId)?.assignee?.displayName ??
+                      '所选责任人',
+                  }
+              : null
+          }
+          onChange={(option) => {
+            setSelectedAssignee(option);
+            update('assigneeId', option?.value ?? null);
           }}
         />
         <Select
@@ -272,6 +339,8 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           variant="secondary"
           onClick={() => {
             setSelectedRequirement(null);
+            setSelectedModule(null);
+            setSelectedAssignee(null);
             setParams((old) => {
               const next = new URLSearchParams(old);
               for (const key of [
@@ -280,6 +349,8 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
                 'priority',
                 'method',
                 'requirementId',
+                'businessModuleId',
+                'assigneeId',
                 'code',
               ])
                 next.delete(key);
@@ -301,16 +372,23 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           {!requirementId && (
-            <span className="text-xs text-muted-foreground">导出前请选择需求</span>
+            <span className="text-xs text-muted-foreground">导入或导出前请选择需求</span>
           )}
-          <ExportExcelButton
+          <TestCaseExportMenu
             tenantId={tenantId}
             projectId={projectId}
-            kind="test-cases"
-            label="导出 Excel"
             disabled={!requirementId || requirement.isError}
             filters={{ ...filters, requirementId: requirementId ?? '' }}
           />
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!requirementId || requirement.isError}
+            onClick={() => setImportOpen(true)}
+          >
+            <Upload data-icon="inline-start" />
+            导入
+          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -331,8 +409,22 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             <Plus data-icon="inline-start" />
             新建用例
           </Button>
+          {requirementId && requirement.data && (
+            <TestCaseAiDialog
+              tenantId={tenantId}
+              projectId={projectId}
+              requirement={requirement.data}
+            />
+          )}
         </div>
       </header>
+      {requirementId && requirement.data && (
+        <RequirementChangeNotice
+          tenantId={tenantId}
+          projectId={projectId}
+          requirementId={requirementId}
+        />
+      )}
       {query.isPending ? (
         <Skeleton className="min-h-80 flex-1" />
       ) : query.isError ? (
@@ -359,16 +451,6 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           emptyState="当前范围还没有测试用例。"
         />
       )}
-      {requirementId && requirement.data && basis.data && (
-        <TestAnalysisPanel
-          key={requirementId}
-          tenantId={tenantId}
-          projectId={projectId}
-          requirement={requirement.data}
-          basis={basis.data}
-          onDirtyChange={setAnalysisDirty}
-        />
-      )}
       <TestCaseDetailSheet
         tenantId={tenantId}
         projectId={projectId}
@@ -379,11 +461,17 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
         tenantId={tenantId}
         projectId={projectId}
         requirementId={requirementId}
-        basisId={basis.data?.id ?? null}
         testCase={editingCase}
-        additionalDirty={analysisDirty}
         open={editorOpen}
         onOpenChange={setEditorOpen}
+      />
+      <TestCaseImportDialog
+        key={`${tenantId}:${projectId}:${requirementId ?? ''}`}
+        tenantId={tenantId}
+        projectId={projectId}
+        requirementId={requirementId}
+        open={importOpen}
+        onOpenChange={setImportOpen}
       />
     </div>
   );

@@ -64,6 +64,7 @@ src/
 链路固定为：页面/业务 hook → feature api → lib/api/client → 服务端。TanStack Query 管服务端数据；RHF 管表单；Zustand 只管确需共享的 UI 状态。一个数据来源不同时复制到 Query、store 和 local state。
 
 - client 统一 base URL（默认同源 /api）、认证、超时/AbortSignal、Problem Details 归一和 requestId；页面不直接 fetch/Axios，不用全局拦截器写业务提示或擅自跳页面。
+- 普通前端请求超时统一 30 秒，SSE 请求单独 120 秒；连接等待与流读取沿用统一请求层的取消检查，不在业务页面另设超时。Query 的缓存时间、轮询和防抖不属于请求超时。
 - access token 按认证方案在内存持有，refresh 交 HttpOnly Cookie；不把长期令牌、模型/七牛 Key 写 localStorage 或 VITE_*。Cookie 刷新链路按部署明确 credentials/CSRF 与 CORS。
 - 认证阶段 401 统一 single-flight 刷新，最多重放一次明确可重放的请求；刷新明确认证失败才结束会话。网络/5xx/409 保留身份、页面和编辑内容；403 保留全局登录，进入无权/组织停用反馈并清理受限查询缓存，不继续显示已撤权内容；上游模型错误不能触发登出。不可确认是否已执行的写请求先按幂等标识/结果查询处理，文件流不盲目重放。
 - Query key 必含数据依赖：如 `[tenantId, projectId, 'tasks', filters]`；组织资源省 projectId，全局/平台资源用独立命名空间。queryFn 传递 signal；切换上下文取消旧请求并隔离/清理对应缓存，不用上一租户 placeholderData。旧 mutation 响应不更新新上下文 UI。

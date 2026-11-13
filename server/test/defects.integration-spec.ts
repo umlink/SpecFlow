@@ -41,21 +41,6 @@ async function failedTestItem() {
       createdBy: f.member.userId,
     },
   });
-  const basisId = newId();
-  await f.db.testBasisSnapshots.create({
-    data: {
-      id: basisId,
-      tenantId: f.tenantId,
-      projectId: f.projectId,
-      requirementId,
-      seq: 1,
-      basisHash: 'a'.repeat(64),
-      snapshotJson: { testingSourceRevision: 0, sources: [] },
-      coverageIssuesJson: [],
-      origin: 'human',
-      actorId: f.member.userId,
-    },
-  });
   const caseId = newId();
   await f.db.testCases.create({
     data: {
@@ -70,8 +55,6 @@ async function failedTestItem() {
       stepsJson: [{ stepId: 's1', action: '点击', expected: '成功' }],
       sourceRefsJson: [],
       state: 'active',
-      originBasisId: basisId,
-      reviewedBasisId: basisId,
       createdBy: f.member.userId,
       updatedBy: f.member.userId,
     },

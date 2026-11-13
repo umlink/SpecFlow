@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -213,6 +214,7 @@ afterAll(async () => {
     await tx.attachments.deleteMany({ where: { tenantId } });
     await tx.comments.deleteMany({ where: { tenantId } });
     await tx.tasks.deleteMany({ where: { tenantId } });
+    await cleanupRequirementSources(tx, { tenantId });
     await tx.requirements.deleteMany({ where: { tenantId } });
     await tx.auditLogs.deleteMany({ where: { tenantId } });
     await tx.idempotencyKeys.deleteMany({ where: { tenantId } });
@@ -509,6 +511,7 @@ describe('comments/mentions real HTTP/MySQL', () => {
       await app
         .get(CommentsService)
         .removeForDocument(tx, actor(leader), tenantId, pid, 'requirement', id);
+      await cleanupRequirementSources(tx, { tenantId, projectId: pid, id });
       await tx.requirements.delete({ where: { id } });
     });
     expect(

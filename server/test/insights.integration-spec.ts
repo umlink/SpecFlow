@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { projectTimeFacts } from '../src/modules/timesheets/project-time-facts.js';
 import { taskListCount } from '../src/modules/tasks/task-list-count.js';
 import { fixtureCode } from './support/business-code.js';
@@ -205,6 +206,7 @@ afterAll(async () => {
   await db.$transaction(async (tx) => {
     await tx.timeEntries.deleteMany({ where: { tenantId } });
     await tx.tasks.deleteMany({ where: { tenantId } });
+    await cleanupRequirementSources(tx, { tenantId });
     await tx.requirements.deleteMany({ where: { tenantId } });
     await tx.projectMembers.deleteMany({ where: { tenantId } });
     await tx.projects.deleteMany({ where: { tenantId } });

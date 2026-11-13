@@ -1,6 +1,7 @@
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { useProjectAccess } from '@/features/projects';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSession } from '@/lib/auth/session';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,9 +36,11 @@ import { projectCandidatesQuery } from '@/features/projects';
 import { createRequirement } from './api';
 import { projectIterationsQuery } from '@/features/iterations';
 import { requirementScope } from './queries';
+import { settingsQuery } from '@/features/settings/queries';
 import { priorityLabels, requirementStatusLabels } from '@/features/projects';
 import { requirementFormSchema } from './schemas';
 import type { RequirementDetail, RequirementFormValues } from './schemas';
+import { initialRequirementDescription } from './requirement-change-template';
 
 export function CreateRequirementDialog({
   tenantId,
@@ -49,9 +52,11 @@ export function CreateRequirementDialog({
   onCreated: (requirement: RequirementDetail) => void;
 }) {
   const { canWrite } = useProjectAccess(tenantId, projectId);
+  const session = useSession();
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const idempotency = useRef<string | null>(null);
+  const templateInitialized = useRef(false);
   const form = useForm<RequirementFormValues>({
     resolver: zodResolver(requirementFormSchema),
     defaultValues: {
@@ -72,6 +77,26 @@ export function CreateRequirementDialog({
   const acceptanceCriteriaMd = useWatch({ control: form.control, name: 'acceptanceCriteriaMd' });
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', open));
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
+  const settings = useQuery({ ...settingsQuery(tenantId), enabled: open });
+  useEffect(() => {
+    if (
+      !open ||
+      templateInitialized.current ||
+      form.formState.isDirty ||
+      form.getValues('descriptionMd')
+    )
+      return;
+    const initial = initialRequirementDescription(
+      session.user?.displayName ?? '',
+      settings.data?.timezone ?? 'Asia/Shanghai',
+    );
+    form.reset({
+      ...form.getValues(),
+      descriptionMd: initial.markdown,
+      documents: { ...form.getValues('documents'), descriptionMd: initial.document },
+    });
+    templateInitialized.current = true;
+  }, [form, open, session.user?.displayName, settings.data?.timezone]);
   const mutation = useMutation({
     mutationFn: (values: RequirementFormValues) => {
       const key = (idempotency.current ??= crypto.randomUUID());
@@ -84,6 +109,7 @@ export function CreateRequirementDialog({
     if (!next) {
       form.reset();
       idempotency.current = null;
+      templateInitialized.current = false;
     }
   }
   async function submit(values: RequirementFormValues): Promise<void> {

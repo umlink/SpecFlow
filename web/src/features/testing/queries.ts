@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
-import { getGeneration, getTestBasis, getTestCase, listTestCases } from './api';
+import { getTestCaseAiContext, getTestCaseAiRequest, getTestCase, listTestCases } from './api';
 
 export const testingScope = (tenantId: string, projectId: string) =>
   ['tenant', tenantId, 'project', projectId, 'testing'] as const;
@@ -41,14 +41,18 @@ export const testCaseQuery = (tenantId: string, projectId: string, caseId: strin
     staleTime: 5000,
     retry: retryReadFailure,
   });
-export const testBasisQuery = (tenantId: string, projectId: string, requirementId: string) =>
+export const testCaseAiContextQuery = (
+  tenantId: string,
+  projectId: string,
+  requirementId: string,
+) =>
   queryOptions({
-    queryKey: [...testingScope(tenantId, projectId), 'basis', requirementId] as const,
-    queryFn: ({ signal }) => getTestBasis(tenantId, projectId, requirementId, signal),
+    queryKey: [...testingScope(tenantId, projectId), 'ai-context', requirementId] as const,
+    queryFn: ({ signal }) => getTestCaseAiContext(tenantId, projectId, requirementId, signal),
     staleTime: 10000,
     retry: retryReadFailure,
   });
-export const testGenerationQuery = (
+export const testCaseAiRequestQuery = (
   tenantId: string,
   projectId: string,
   requirementId: string,
@@ -57,11 +61,12 @@ export const testGenerationQuery = (
   queryOptions({
     queryKey: [
       ...testingScope(tenantId, projectId),
-      'generation',
+      'ai-request',
       requirementId,
       requestId,
     ] as const,
-    queryFn: ({ signal }) => getGeneration(tenantId, projectId, requirementId, requestId, signal),
+    queryFn: ({ signal }) =>
+      getTestCaseAiRequest(tenantId, projectId, requirementId, requestId, signal),
     enabled: Boolean(requestId),
     staleTime: 1000,
     refetchInterval: (query) => (query.state.data?.status === 'processing' ? 1500 : false),

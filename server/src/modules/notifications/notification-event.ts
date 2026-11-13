@@ -9,6 +9,7 @@ export const notificationTypeSchema = z.enum([
   'mention',
   'due_reminder',
   'weekly_report',
+  'requirement_content_changed',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 export const notificationDocumentType = z.enum([

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServer } from 'node:http';
 import type { Server, RequestListener } from 'node:http';
 import { ConfigService } from '@nestjs/config';
@@ -44,6 +44,74 @@ afterEach(async () => {
   );
 });
 describe('OpenAI 5 transport adapter against local HTTP server', () => {
+  it.each([
+    { baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash', json: true, disabled: true },
+    {
+      baseUrl: 'https://api.deepseek.com/v1',
+      model: 'deepseek-flash',
+      json: false,
+      disabled: false,
+    },
+    {
+      baseUrl: 'https://other.example.test/v1',
+      model: 'deepseek-flash',
+      json: true,
+      disabled: false,
+    },
+    {
+      baseUrl: 'https://api.deepseek.com/v1',
+      model: 'deepseek-reasoner',
+      json: true,
+      disabled: false,
+    },
+  ])(
+    'uses direct JSON only for an explicitly requested supported DeepSeek call: $baseUrl $model $json',
+    async ({ baseUrl, model, json, disabled }) => {
+      let sent: unknown;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof fetch>((_input, init) => {
+          if (typeof init?.body !== 'string') throw new Error('Expected JSON request body');
+          sent = JSON.parse(init.body);
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }],
+              }),
+              { headers: { 'Content-Type': 'application/json' } },
+            ),
+          );
+        }),
+      );
+      try {
+        const provider = new AiProvider(new AiRuntime(new ConfigService()));
+        const call = {
+          baseUrl,
+          model,
+          apiKey: 'fixture-only-key',
+          temperature: null,
+          maxOutputTokens: 4096,
+          timeoutMs: 1000,
+          system: 'Return JSON.',
+          input: 'Structured fixture.',
+          signal: AbortSignal.timeout(1000),
+          ...(json ? { outputMode: 'json' as const } : {}),
+        };
+        await provider.complete(call);
+        if (disabled)
+          expect(sent).toMatchObject({
+            thinking: { type: 'disabled' },
+            response_format: { type: 'json_object' },
+          });
+        else {
+          expect(sent).not.toHaveProperty('thinking');
+          expect(sent).not.toHaveProperty('response_format');
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
   it('streams real SSE chunks before completion and retains terminal usage', async () => {
     let body = '';
     const parts: string[] = [];

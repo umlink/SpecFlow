@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
@@ -294,6 +295,7 @@ afterAll(async () => {
       await tx.taskStatusHistory.deleteMany({ where: { tenantId } });
       await tx.iterationScopeEvents.deleteMany({ where: { tenantId } });
       await tx.tasks.deleteMany({ where: { tenantId } });
+      await cleanupRequirementSources(tx, { tenantId });
       await tx.requirements.deleteMany({ where: { tenantId } });
       await tx.projectMembers.deleteMany({ where: { tenantId } });
       await tx.projects.deleteMany({ where: { tenantId } });

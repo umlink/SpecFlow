@@ -17,6 +17,7 @@ import {
   defectExportQuery,
 } from './dto/exports.dto.js';
 import { xlsxChunks } from './xlsx.js';
+import { xmindFile, type XmindCase } from './xmind.js';
 import { testCaseStep } from '../testing/dto/testing.dto.js';
 import { testCaseExportQuery } from './dto/exports.dto.js';
 type TaskQuery = z.infer<typeof taskExportQuery>;
@@ -29,7 +30,7 @@ export type ExportInput =
   | { kind: 'time-entries'; query: TimeQuery }
   | { kind: 'defects'; query: DefectQuery }
   | { kind: 'test-cases'; query: z.infer<typeof testCaseExportQuery> };
-type Row = { id: string; cells: (string | number | null)[] };
+type Row = { id: string; cells: (string | number | null)[]; testCase?: XmindCase };
 const workRow = z.object({
   id: z.string(),
   title: z.string(),
@@ -99,6 +100,8 @@ export class ExportsService {
             ...(q.executionStatus ? { executionStatus: q.executionStatus } : {}),
             ...(q.method ? { method: q.method } : {}),
             ...(q.priority ? { priority: q.priority } : {}),
+            ...(q.businessModuleId ? { businessModuleId: q.businessModuleId } : {}),
+            ...(q.assigneeId ? { assigneeId: q.assigneeId } : {}),
             ...(q.code ? { code: q.code } : {}),
           },
           orderBy: { id: 'asc' },
@@ -107,13 +110,14 @@ export class ExportsService {
             id: true,
             code: true,
             title: true,
+            businessModuleId: true,
+            businessModule: { select: { name: true } },
+            assignee: { select: { displayName: true } },
             priority: true,
             method: true,
             state: true,
             executionStatus: true,
-            objectiveMd: true,
             preconditionMd: true,
-            testDataMd: true,
             stepsJson: true,
             applicabilityMd: true,
             createdAt: true,
@@ -138,13 +142,13 @@ export class ExportsService {
             row.title,
             requirement.code,
             requirement.title,
+            row.businessModule?.name ?? '未分类',
+            row.assignee?.displayName ?? '',
             row.priority,
             methods[row.method] ?? row.method,
             row.state === 'active' ? '有效' : '已停用',
             statuses[row.executionStatus] ?? row.executionStatus,
-            row.objectiveMd,
             row.preconditionMd,
-            row.testDataMd,
             steps.map((step, i) => `${i + 1}. ${step.action}`).join('\n'),
             steps.map((step, i) => `${i + 1}. ${step.expected}`).join('\n'),
             row.applicabilityMd,
@@ -157,7 +161,21 @@ export class ExportsService {
               'EXPORT_TOO_LARGE',
               'A test case exceeds the Excel cell text limit.',
             );
-          return { id: row.id, cells };
+          return {
+            id: row.id,
+            cells,
+            testCase: {
+              code: row.code,
+              title: row.title,
+              moduleId: row.businessModuleId,
+              moduleName: row.businessModule?.name ?? '未分类',
+              priority: row.priority,
+              executionStatus: row.executionStatus,
+              assignee: row.assignee?.displayName ?? '',
+              precondition: row.preconditionMd,
+              steps: steps.map((step) => ({ action: step.action, expected: step.expected })),
+            },
+          };
         });
       }
       if (kind === 'defects') {
@@ -337,6 +355,50 @@ export class ExportsService {
       }));
     });
   }
+  async openXmind(
+    actor: Actor,
+    tid: string,
+    pid: string,
+    query: z.infer<typeof testCaseExportQuery>,
+  ): Promise<Buffer> {
+    return runHeavyQuery(tid, async () => {
+      const requirement = await this.db.$transaction(async (tx) => {
+        await this.access.project(actor, tid, pid, { tx });
+        const row = await tx.requirements.findFirst({
+          where: { id: query.requirementId, tenantId: tid, projectId: pid },
+          select: { code: true, title: true },
+        });
+        if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+        return row;
+      });
+      const cases: XmindCase[] = [];
+      let after: string | null = null,
+        bytes = 0;
+      const createdBefore = new Date();
+      for (;;) {
+        const rows = await this.batch(
+          actor,
+          tid,
+          pid,
+          { kind: 'test-cases', query },
+          after,
+          createdBefore,
+        );
+        for (const row of rows) {
+          if (!row.testCase) throw new BusinessError(500, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
+          bytes += Buffer.byteLength(JSON.stringify(row.testCase));
+          if (bytes > 5 * 1024 * 1024) throw new BusinessError(413, 'EXPORT_TOO_LARGE');
+          cases.push(row.testCase);
+        }
+        if (rows.length < query.limit) break;
+        after = rows.at(-1)?.id ?? null;
+      }
+      const file = await xmindFile(`${requirement.code} ${requirement.title}`, cases);
+      if (file.length > 5 * 1024 * 1024) throw new BusinessError(413, 'EXPORT_TOO_LARGE');
+      await this.access.project(actor, tid, pid);
+      return file;
+    });
+  }
   async open(actor: Actor, tid: string, pid: string, input: ExportInput): Promise<Readable> {
     const { kind, query: q } = input;
     await this.access.project(actor, tid, pid, {
@@ -361,13 +423,13 @@ export class ExportsService {
               '用例名称',
               '需求编号',
               '需求名称',
+              '业务模块',
+              '责任人',
               '优先级',
               '测试方式',
               '用例状态',
               '测试状态',
-              '测试目标',
               '前置条件',
-              '测试数据',
               '操作步骤',
               '预期结果',
               '适用范围',

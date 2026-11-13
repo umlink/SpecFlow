@@ -17,6 +17,7 @@ import { AttachmentsService } from '../attachments/attachments.service.js';
 import * as dto from './dto/requirement-resources.dto.js';
 import { normalizedResourceName, validateResourcePosition } from './resource-tree.js';
 import { resourceHeadings } from './resource-headings.js';
+import { RequirementChangesService } from './requirement-changes.service.js';
 
 const dbCounter = z.union([z.number(), z.bigint()]).transform(Number);
 const parentSchema = z.object({
@@ -39,6 +40,7 @@ export class RequirementResourcesService {
     private readonly access: AccessService,
     private readonly attachments: AttachmentsService,
     private readonly config: ConfigService,
+    private readonly changes: RequirementChangesService,
   ) {}
 
   async parent(tx: Sql, actor: Actor, scope: Scope, write = false) {
@@ -184,28 +186,19 @@ export class RequirementResourcesService {
         ...(contentChanged && node.category === 'prd' ? { prdVersion: { increment: 1 } } : {}),
       },
     });
-    if (contentChanged && node.category === 'prd' && parent.currentTestBasisId) {
-      const basis = await tx.testBasisSnapshots.findFirst({
-        where: { ...scope, id: parent.currentTestBasisId },
-        select: { snapshotJson: true },
+    if (contentChanged)
+      await this.changes.record(tx, actor, scope, {
+        sourceKind: node.category === 'prd' ? ('prd' as const) : ('prototype' as const),
+        action:
+          action === 'create'
+            ? ('add' as const)
+            : action === 'delete'
+              ? ('delete' as const)
+              : ('replace' as const),
+        changedFields: ['content'],
+        resourceId: node.id,
+        sourceName: node.name,
       });
-      const sources = z
-        .object({
-          sources: z.array(z.object({ kind: z.string(), documentId: z.string().nullish() })),
-        })
-        .safeParse(basis?.snapshotJson);
-      if (
-        sources.success &&
-        sources.data.sources.some(
-          (source) => source.kind === 'document' && source.documentId === node.id,
-        )
-      ) {
-        await tx.testCases.updateMany({
-          where: scope,
-          data: { executionStatus: 'pending', version: { increment: 1 } },
-        });
-      }
-    }
     await tx.requirementPreviewTickets.deleteMany({ where: { ...scope, resourceId: node.id } });
     await writeAudit(tx, {
       tenantId: scope.tenantId,
@@ -361,8 +354,21 @@ export class RequirementResourcesService {
               updatedBy: actor.userId,
             },
           });
+          const hashes = await tx.attachments.findMany({
+            where: {
+              id: {
+                in: [old.attachmentId, body.attachmentId].filter((id): id is string => Boolean(id)),
+              },
+              tenantId: scope.tenantId,
+              projectId: scope.projectId,
+            },
+            select: { id: true, sha256: true },
+          });
+          const byId = new Map(hashes.map((file) => [file.id, file.sha256]));
+          const contentChanged = byId.get(old.attachmentId ?? '') !== byId.get(body.attachmentId);
+          if (contentChanged) await this.changes.retainCurrentSourceAttachments(tx, actor, scope);
           await this.bind(tx, actor, scope, node, body.attachmentId);
-          return this.changed(tx, actor, scope, node, true, 'replace');
+          return this.changed(tx, actor, scope, node, contentChanged, 'replace');
         },
       );
     });
@@ -377,14 +383,16 @@ export class RequirementResourcesService {
       await this.filePermission(tx, actor, scope, old);
       if (await tx.requirementResources.count({ where: { ...scope, parentId: id } }))
         throw new BusinessError(409, 'FOLDER_NOT_EMPTY');
+      if (old.nodeType === 'file')
+        await this.changes.retainCurrentSourceAttachments(tx, actor, scope);
       await this.attachments.removeDocumentReferences(tx, actor, {
         tenantId: scope.tenantId,
         projectId: scope.projectId,
         documentType: 'requirement_resource',
         documentId: id,
       });
-      await this.changed(tx, actor, scope, old, old.nodeType === 'file', 'delete');
       await tx.requirementResources.delete({ where: { id } });
+      await this.changed(tx, actor, scope, old, old.nodeType === 'file', 'delete');
     });
   }
   async file(actor: Actor, scope: Scope, id: string, signal: AbortSignal) {

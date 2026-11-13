@@ -113,6 +113,7 @@ export async function hasLiveReferences(
     WHERE r.attachment_id=a.id AND r.tenant_id=${tenantId} AND r.project_id=${projectId}
     AND (
       (r.document_type='requirement_resource' AND EXISTS(SELECT 1 FROM requirement_resources d JOIN requirements p ON p.id=d.requirement_id AND p.tenant_id=d.tenant_id AND p.project_id=d.project_id WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id AND d.attachment_id=a.id)) OR
+      (r.document_type='requirement_source_snapshot' AND EXISTS(SELECT 1 FROM requirement_source_snapshots s JOIN requirements p ON p.id=s.requirement_id AND p.tenant_id=s.tenant_id AND p.project_id=s.project_id WHERE s.id=r.document_id AND s.tenant_id=r.tenant_id AND s.project_id=r.project_id)) OR
       (r.document_type='requirement' AND EXISTS(SELECT 1 FROM requirements d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
       (r.document_type='task' AND EXISTS(SELECT 1 FROM tasks d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR
       (r.document_type='defect' AND EXISTS(SELECT 1 FROM defects d WHERE d.id=r.document_id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id)) OR

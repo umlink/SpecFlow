@@ -12,6 +12,7 @@ export const notificationTypeSchema = z.enum([
   'mention',
   'due_reminder',
   'weekly_report',
+  'requirement_content_changed',
 ]);
 export const notificationDocumentTypeSchema = z.enum([
   'requirement',
@@ -59,6 +60,7 @@ export const notificationPreferencesSchema = z.object({
   mention: z.boolean(),
   due_reminder: z.boolean(),
   weekly_report: z.boolean(),
+  requirement_content_changed: z.boolean(),
 }) satisfies z.ZodType<
   operations['getNotificationPreferences']['responses'][200]['content']['application/json']['data']
 >;

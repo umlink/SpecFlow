@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 0d0d3f8dd56e81f0164acf7d546aefb74ef488b563fc6d1fac4bf59bb1aa274b
+// Generated from web/openapi.json; SHA-256: dac4ff8f3d14c7386af64a73a04074837e548146f8ae7ac47d3182ae0da91987
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -737,6 +737,70 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/business-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listBusinessModuleOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/business-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRequirementBusinessModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/business-modules/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addRequirementBusinessModules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/business-modules/{moduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteRequirementBusinessModule"];
+        options?: never;
+        head?: never;
+        patch: operations["updateRequirementBusinessModule"];
         trace?: never;
     };
     "/api/tenants/{tenantId}/projects/{projectId}/requirements": {
@@ -1540,6 +1604,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/business-modules/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["generateRequirementBusinessModules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenants/{tenantId}/projects/{projectId}/weekly-report-requests": {
         parameters: {
             query?: never;
@@ -2135,6 +2215,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenants/{tenantId}/projects/{projectId}/exports/test-cases.xmind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportTestCasesXmind"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenants/{tenantId}/projects/{projectId}/exports/test-cases.xlsx": {
         parameters: {
             query?: never;
@@ -2522,6 +2618,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/developer/requirements/business-modules/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["developerRequirementBusinessModules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/developer/requirements/business-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["developerAddRequirementBusinessModules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/developer/requirements/resources": {
         parameters: {
             query?: never;
@@ -2874,14 +3002,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-basis": {
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-ai-context": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getTestBasis"];
+        get: operations["getTestCaseAiContext"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2890,7 +3018,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-basis-confirmations": {
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/content-change-reads": {
         parameters: {
             query?: never;
             header?: never;
@@ -2899,7 +3027,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["confirmTestBasis"];
+        post: operations["markRequirementContentChangeRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2922,7 +3050,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-generations/stream": {
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-impact-analyses": {
         parameters: {
             query?: never;
             header?: never;
@@ -2931,14 +3059,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["streamTestCaseGeneration"];
+        post: operations["startTestCaseImpactAnalysis"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-generations/{requestId}": {
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-ai-requests/{requestId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3044,6 +3172,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["restoreTestCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importTestCases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadTestCaseImportTemplate"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7632,7 +7792,7 @@ export interface operations {
     listNotifications: {
         parameters: {
             query?: {
-                type?: "task_assigned" | "defect_assigned" | "status_changed" | "defect_status_changed" | "comment" | "mention" | "due_reminder" | "weekly_report";
+                type?: "task_assigned" | "defect_assigned" | "status_changed" | "defect_status_changed" | "comment" | "mention" | "due_reminder" | "weekly_report" | "requirement_content_changed";
                 unread?: "true" | "false";
                 cursor?: string;
                 limit?: number;
@@ -7658,7 +7818,7 @@ export interface operations {
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
-                                type: "task_assigned" | "defect_assigned" | "status_changed" | "defect_status_changed" | "comment" | "mention" | "due_reminder" | "weekly_report";
+                                type: "task_assigned" | "defect_assigned" | "status_changed" | "defect_status_changed" | "comment" | "mention" | "due_reminder" | "weekly_report" | "requirement_content_changed";
                                 available: boolean;
                                 title: string | null;
                                 body: string | null;
@@ -8228,6 +8388,7 @@ export interface operations {
                             mention: boolean;
                             due_reminder: boolean;
                             weekly_report: boolean;
+                            requirement_content_changed: boolean;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -8368,6 +8529,7 @@ export interface operations {
                     mention: boolean;
                     due_reminder: boolean;
                     weekly_report: boolean;
+                    requirement_content_changed: boolean;
                 };
             };
         };
@@ -8389,6 +8551,7 @@ export interface operations {
                             mention: boolean;
                             due_reminder: boolean;
                             weekly_report: boolean;
+                            requirement_content_changed: boolean;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -11655,6 +11818,803 @@ export interface operations {
                                 date: string;
                                 remaining: number;
                             }[];
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listBusinessModuleOptions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                requirementId?: string;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                requirementId: string;
+                                name: string;
+                                version: number;
+                            }[];
+                            total: number;
+                            pageInfo: {
+                                nextCursor: string | null;
+                                hasMore: boolean;
+                            };
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listRequirementBusinessModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                requirementId: string;
+                                name: string;
+                                version: number;
+                            }[];
+                            version: number;
+                            sourceVersion: number;
+                            prdVersion: number;
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addRequirementBusinessModules: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                tenantId: string;
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    names: string[];
+                    sourceVersion?: number;
+                    prdVersion?: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                requirementId: string;
+                                name: string;
+                                version: number;
+                            }[];
+                            version: number;
+                            sourceVersion: number;
+                            prdVersion: number;
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteRequirementBusinessModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+                id: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                requirementId: string;
+                                name: string;
+                                version: number;
+                            }[];
+                            version: number;
+                            sourceVersion: number;
+                            prdVersion: number;
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateRequirementBusinessModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+                id: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                requirementId: string;
+                                name: string;
+                                version: number;
+                            }[];
+                            version: number;
+                            sourceVersion: number;
+                            prdVersion: number;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -18479,7 +19439,7 @@ export interface operations {
                         data: {
                             features: {
                                 /** @enum {string} */
-                                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation";
+                                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation";
                                 available: boolean;
                                 reason: string | null;
                                 timeBasedAdviceAvailable?: boolean;
@@ -18935,7 +19895,7 @@ export interface operations {
                                 timeoutSeconds: number;
                                 version: number;
                                 insecureConnection: boolean;
-                                affectedFeatures: ("breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation")[];
+                                affectedFeatures: ("breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation")[];
                             }[];
                             total: number;
                             offset: number;
@@ -19104,7 +20064,7 @@ export interface operations {
                             timeoutSeconds: number;
                             version: number;
                             insecureConnection: boolean;
-                            affectedFeatures: ("breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation")[];
+                            affectedFeatures: ("breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation")[];
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -19403,7 +20363,7 @@ export interface operations {
                             timeoutSeconds: number;
                             version: number;
                             insecureConnection: boolean;
-                            affectedFeatures: ("breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation")[];
+                            affectedFeatures: ("breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation")[];
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -19715,7 +20675,7 @@ export interface operations {
             header?: never;
             path: {
                 tenantId: string;
-                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation";
+                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation";
             };
             cookie?: never;
         };
@@ -19731,7 +20691,7 @@ export interface operations {
                         code: 0;
                         data: {
                             /** @enum {string} */
-                            feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation";
+                            feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation";
                             enabled: boolean;
                             /** Format: uuid */
                             providerId: string | null;
@@ -19868,7 +20828,7 @@ export interface operations {
             header?: never;
             path: {
                 tenantId: string;
-                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation";
+                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation";
             };
             cookie?: never;
         };
@@ -19899,7 +20859,7 @@ export interface operations {
                         code: 0;
                         data: {
                             /** @enum {string} */
-                            feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation";
+                            feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation";
                             enabled: boolean;
                             /** Format: uuid */
                             providerId: string | null;
@@ -20036,7 +20996,7 @@ export interface operations {
             header?: never;
             path: {
                 tenantId: string;
-                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation";
+                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation";
             };
             cookie?: never;
         };
@@ -20052,7 +21012,7 @@ export interface operations {
                         code: 0;
                         data: {
                             /** @enum {string} */
-                            feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation";
+                            feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation";
                             builtInTemplate: string;
                             effectiveTemplate: string;
                             variables: string[];
@@ -20184,7 +21144,7 @@ export interface operations {
             header?: never;
             path: {
                 tenantId: string;
-                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation";
+                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation";
             };
             cookie?: never;
         };
@@ -20334,7 +21294,7 @@ export interface operations {
         parameters: {
             query: {
                 month: string;
-                feature?: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "connection_test";
+                feature?: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation" | "connection_test";
             };
             header?: never;
             path: {
@@ -20356,7 +21316,7 @@ export interface operations {
                             month: string;
                             items: {
                                 /** @enum {string} */
-                                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "connection_test";
+                                feature: "breakdown" | "weekly_report" | "risk_advice" | "requirement_analysis" | "test_case_generation" | "test_case_impact_analysis" | "test_case_increment_generation" | "connection_test";
                                 callCount: number;
                                 attemptCount: number;
                                 successCount: number;
@@ -23574,6 +24534,162 @@ export interface operations {
                                 descriptionMd: string | null;
                                 blockedReason: string | null;
                             }[];
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    generateRequirementBusinessModules: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                tenantId: string;
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sourceVersion: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            names: string[];
+                            /** Format: uuid */
+                            requestId: string;
+                            version: number;
+                            sourceVersion: number;
+                            prdVersion: number;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -30901,12 +32017,158 @@ export interface operations {
             };
         };
     };
+    exportTestCasesXmind: {
+        parameters: {
+            query: {
+                limit?: number;
+                cursor?: string;
+                requirementId: string;
+                businessModuleId?: string;
+                assigneeId?: string;
+                state?: "active" | "retired";
+                method?: "api" | "browser" | "script" | "manual";
+                priority?: "P0" | "P1" | "P2" | "P3";
+                code?: string;
+                executionStatus?: "pending" | "passed" | "failed";
+            };
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description XMind workbook; all matching cases across live batches, maximum 5 MiB. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     exportTestCasesExcel: {
         parameters: {
             query: {
                 limit?: number;
                 cursor?: string;
                 requirementId: string;
+                businessModuleId?: string;
+                assigneeId?: string;
                 state?: "active" | "retired";
                 method?: "api" | "browser" | "script" | "manual";
                 priority?: "P0" | "P1" | "P2" | "P3";
@@ -35256,6 +36518,327 @@ export interface operations {
                             descriptionMd: string | null;
                             /** @default null */
                             acceptanceCriteriaMd: string | null;
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    developerRequirementBusinessModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    projectId: string;
+                    /** Format: uuid */
+                    requirementId: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                requirementId: string;
+                                name: string;
+                                version: number;
+                            }[];
+                            version: number;
+                            sourceVersion: number;
+                            prdVersion: number;
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    developerAddRequirementBusinessModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    names: string[];
+                    sourceVersion?: number;
+                    prdVersion?: number;
+                    /** Format: uuid */
+                    projectId: string;
+                    /** Format: uuid */
+                    requirementId: string;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                requirementId: string;
+                                name: string;
+                                version: number;
+                            }[];
+                            version: number;
+                            sourceVersion: number;
+                            prdVersion: number;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -40033,6 +41616,8 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 requirementId?: string;
+                businessModuleId?: string;
+                assigneeId?: string;
                 state?: "active" | "retired";
                 method?: "api" | "browser" | "script" | "manual";
                 priority?: "P0" | "P1" | "P2" | "P3";
@@ -40059,6 +41644,16 @@ export interface operations {
                         code: 0;
                         data: {
                             items: {
+                                businessModule: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                assignee: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                } | null;
                                 /** Format: uuid */
                                 id: string;
                                 code: string;
@@ -40075,10 +41670,7 @@ export interface operations {
                                 state: "active" | "retired";
                                 /** @enum {string} */
                                 executionStatus: "pending" | "passed" | "failed";
-                                /** Format: uuid */
-                                reviewedBasisId: string | null;
                                 version: number;
-                                testingRevision: number;
                                 createdBy: {
                                     /** Format: uuid */
                                     id: string;
@@ -40230,8 +41822,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: uuid */
+                    businessModuleId: string;
+                    /** Format: uuid */
+                    assigneeId?: string;
                     title: string;
-                    objectiveMd?: string | null;
                     /**
                      * @default P2
                      * @enum {string}
@@ -40240,25 +41835,12 @@ export interface operations {
                     /** @enum {string} */
                     method: "api" | "browser" | "script" | "manual";
                     preconditionMd?: string | null;
-                    testDataMd?: string | null;
                     steps: {
                         stepId?: string;
                         action: string;
                         expected: string;
                     }[];
-                    /** @default [] */
-                    sourceRefs?: {
-                        /** @enum {string} */
-                        kind: "basis_point" | "document";
-                        id: string;
-                        ref?: string;
-                    }[];
                     applicabilityMd?: string | null;
-                    /**
-                     * Format: uuid
-                     * @default null
-                     */
-                    reviewedBasisId?: string | null;
                 };
             };
         };
@@ -40272,6 +41854,16 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            businessModule: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
                             /** Format: uuid */
                             id: string;
                             code: string;
@@ -40288,10 +41880,7 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
-                            /** Format: uuid */
-                            reviewedBasisId: string | null;
                             version: number;
-                            testingRevision: number;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -40301,9 +41890,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
-                            objectiveMd: string | null;
                             preconditionMd: string | null;
-                            testDataMd: string | null;
                             steps: {
                                 stepId: string;
                                 action: string;
@@ -40311,7 +41898,7 @@ export interface operations {
                             }[];
                             sourceRefs: {
                                 /** @enum {string} */
-                                kind: "basis_point" | "document";
+                                kind: "requirement" | "prd" | "prototype";
                                 id: string;
                                 ref?: string;
                             }[];
@@ -40441,7 +42028,7 @@ export interface operations {
             };
         };
     };
-    getTestBasis: {
+    getTestCaseAiContext: {
         parameters: {
             query?: never;
             header?: never;
@@ -40463,42 +42050,27 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
-                            testingRevision: number;
-                            /** Format: uuid */
-                            id: string | null;
-                            seq: number | null;
-                            basisHash: string | null;
-                            /** @enum {string|null} */
-                            origin: "human" | "ai" | null;
-                            /** Format: date-time */
-                            createdAt: string | null;
-                            sourceRevisions: {
-                                testingSourceRevision: number;
-                                sources: {
+                            hasCases: boolean;
+                            hasBusinessModules: boolean;
+                            latestChangeRevision: number;
+                            changeNotice: {
+                                revision: number;
+                                changes: {
                                     /** @enum {string} */
-                                    kind: "requirement" | "document";
-                                    documentId?: string | null;
-                                    contentRevision?: number | null;
+                                    sourceKind: "requirement" | "prd" | "prototype";
+                                    sourceName: string | null;
+                                    /** @enum {string} */
+                                    action: "update" | "add" | "replace" | "delete";
+                                    changedFields: string[];
+                                    /** Format: date-time */
+                                    createdAt: string;
                                 }[];
+                            } | null;
+                            capabilities: {
+                                initial: boolean;
+                                impactAnalysis: boolean;
+                                incremental: boolean;
                             };
-                            currentBasisHash: string;
-                            contentChanged: boolean;
-                            points: {
-                                pointId: string;
-                                /** @enum {string} */
-                                kind: "acceptance" | "scenario" | "constraint";
-                                /** @enum {string} */
-                                source: "requirement" | "document";
-                                documentId?: string | null;
-                                quote: string;
-                                location?: string | null;
-                            }[] | null;
-                            coverageIssues: {
-                                pointId: string | null;
-                                /** @enum {string} */
-                                kind: "unmapped_point" | "uncovered_point" | "unconfirmed_point" | "unassessed_source";
-                                reason: string;
-                            }[];
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -40619,7 +42191,7 @@ export interface operations {
             };
         };
     };
-    confirmTestBasis: {
+    markRequirementContentChangeRead: {
         parameters: {
             query?: never;
             header: {
@@ -40635,41 +42207,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    testingRevision?: number;
-                    /** Format: uuid */
-                    expectedBasisId?: string | null;
-                    points: {
-                        pointId: string;
-                        /** @enum {string} */
-                        kind: "acceptance" | "scenario" | "constraint";
-                        /** @enum {string} */
-                        source: "requirement" | "document";
-                        documentId?: string | null;
-                        quote: string;
-                        location?: string | null;
-                    }[];
-                    sources: {
-                        /** @enum {string} */
-                        kind: "requirement" | "document";
-                        documentId?: string | null;
-                        contentRevision?: number | null;
-                    }[];
-                    /** @default [] */
-                    coverageIssues?: {
-                        pointId: string | null;
-                        /** @enum {string} */
-                        kind: "unmapped_point" | "uncovered_point" | "unconfirmed_point" | "unassessed_source";
-                        reason: string;
-                    }[];
-                    /** @default [] */
-                    resolvedCoverageIssues?: {
-                        pointId: string | null;
-                        /** @enum {string} */
-                        kind: "unmapped_point" | "uncovered_point" | "unconfirmed_point" | "unassessed_source";
-                        reason: string;
-                    }[];
-                    /** Format: uuid */
-                    requestId?: string | null;
+                    revision: number;
                 };
             };
         };
@@ -40683,11 +42221,20 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
-                            /** Format: uuid */
-                            basisId: string;
-                            seq: number;
-                            basisHash: string;
-                            testingRevision: number;
+                            latestChangeRevision: number;
+                            changeNotice: {
+                                revision: number;
+                                changes: {
+                                    /** @enum {string} */
+                                    sourceKind: "requirement" | "prd" | "prototype";
+                                    sourceName: string | null;
+                                    /** @enum {string} */
+                                    action: "update" | "add" | "replace" | "delete";
+                                    changedFields: string[];
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                }[];
+                            } | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -40824,12 +42371,13 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    sourceVersion: number;
-                    testingRevision: number;
+                    /** @enum {string} */
+                    mode: "initial";
+                } | {
+                    /** @enum {string} */
+                    mode: "incremental";
                     /** Format: uuid */
-                    expectedBasisId: string | null;
-                    /** @default false */
-                    force?: boolean;
+                    analysisRequestId: string;
                 };
             };
         };
@@ -40844,76 +42392,85 @@ export interface operations {
                         code: 0;
                         data: {
                             /** Format: uuid */
-                            requestId: string | null;
+                            requestId: string;
                             /** @enum {string} */
-                            status: "processing" | "success" | "up_to_date";
-                            analysisComplete?: boolean | null;
-                            basisPoints?: {
-                                pointId: string;
-                                /** @enum {string} */
-                                kind: "acceptance" | "scenario" | "constraint";
-                                /** @enum {string} */
-                                source: "requirement" | "document";
-                                documentId?: string | null;
-                                quote: string;
-                                location?: string | null;
-                            }[] | null;
-                            sourceRefs?: {
-                                /** @enum {string} */
-                                kind: "basis_point" | "document";
-                                id: string;
-                                ref?: string;
-                            }[] | null;
-                            coverage?: {
-                                pointId: string | null;
-                                caseIds: string[];
-                                /** @enum {string} */
-                                status: "covered" | "partial" | "uncovered" | "uncertain";
-                                reason: string;
-                            }[] | null;
-                            questions?: string[] | null;
-                            proposals?: {
-                                proposalId: string;
-                                /** @enum {string} */
-                                operation: "add" | "update" | "retire" | "reuse";
-                                /** Format: uuid */
-                                targetCaseId?: string | null;
-                                expectedCaseVersion?: number | null;
-                                /** @default [] */
-                                sourceRefs: {
+                            status: "processing" | "success";
+                            output?: {
+                                proposals: {
+                                    proposalId: string;
                                     /** @enum {string} */
-                                    kind: "basis_point" | "document";
-                                    id: string;
-                                    ref?: string;
-                                }[];
-                                reason: string;
-                                caseDraft?: {
-                                    title: string;
-                                    objectiveMd?: string | null;
+                                    operation: "add" | "update" | "retire";
                                     /**
-                                     * @default P2
-                                     * @enum {string}
+                                     * Format: uuid
+                                     * @default null
                                      */
-                                    priority: "P0" | "P1" | "P2" | "P3";
-                                    /** @enum {string} */
-                                    method: "api" | "browser" | "script" | "manual";
-                                    preconditionMd?: string | null;
-                                    testDataMd?: string | null;
-                                    steps: {
-                                        stepId?: string;
-                                        action: string;
-                                        expected: string;
-                                    }[];
+                                    businessModuleId: string | null;
+                                    /** Format: uuid */
+                                    targetCaseId?: string | null;
+                                    targetCaseTitle?: string | null;
+                                    reason: string;
                                     /** @default [] */
                                     sourceRefs: {
                                         /** @enum {string} */
-                                        kind: "basis_point" | "document";
+                                        kind: "requirement" | "prd" | "prototype";
                                         id: string;
-                                        ref?: string;
+                                        name: string;
+                                        location?: string | null;
                                     }[];
-                                    applicabilityMd?: string | null;
-                                } | null;
-                            }[] | null;
+                                    beforeCase?: {
+                                        /** Format: uuid */
+                                        businessModuleId: string | null;
+                                        title: string;
+                                        /**
+                                         * @default P2
+                                         * @enum {string}
+                                         */
+                                        priority: "P0" | "P1" | "P2" | "P3";
+                                        /** @enum {string} */
+                                        method: "api" | "browser" | "script" | "manual";
+                                        preconditionMd?: string | null;
+                                        steps: {
+                                            stepId?: string;
+                                            action: string;
+                                            expected: string;
+                                        }[];
+                                        /** @default [] */
+                                        sourceRefs: {
+                                            /** @enum {string} */
+                                            kind: "requirement" | "prd" | "prototype";
+                                            id: string;
+                                            ref?: string;
+                                        }[];
+                                        applicabilityMd?: string | null;
+                                    } | null;
+                                    caseDraft?: {
+                                        /** Format: uuid */
+                                        businessModuleId: string;
+                                        title: string;
+                                        /**
+                                         * @default P2
+                                         * @enum {string}
+                                         */
+                                        priority: "P0" | "P1" | "P2" | "P3";
+                                        /** @enum {string} */
+                                        method: "api" | "browser" | "script" | "manual";
+                                        preconditionMd?: string | null;
+                                        steps: {
+                                            stepId?: string;
+                                            action: string;
+                                            expected: string;
+                                        }[];
+                                        /** @default [] */
+                                        sourceRefs: {
+                                            /** @enum {string} */
+                                            kind: "requirement" | "prd" | "prototype";
+                                            id: string;
+                                            ref?: string;
+                                        }[];
+                                        applicabilityMd?: string | null;
+                                    } | null;
+                                }[];
+                            } | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -41034,7 +42591,7 @@ export interface operations {
             };
         };
     };
-    streamTestCaseGeneration: {
+    startTestCaseImpactAnalysis: {
         parameters: {
             query?: never;
             header: {
@@ -41047,18 +42604,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    sourceVersion: number;
-                    testingRevision: number;
-                    /** Format: uuid */
-                    expectedBasisId: string | null;
-                    /** @default false */
-                    force?: boolean;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -41068,7 +42614,49 @@ export interface operations {
                     "application/json": {
                         /** @enum {integer} */
                         code: 0;
-                        data: unknown;
+                        data: {
+                            /** Format: uuid */
+                            requestId: string;
+                            /** @enum {string} */
+                            status: "processing" | "success";
+                            output?: {
+                                summary: string;
+                                changedSources: {
+                                    /** @enum {string} */
+                                    kind: "requirement" | "prd" | "prototype";
+                                    id: string;
+                                    name: string;
+                                    location?: string | null;
+                                }[];
+                                moduleImpacts: {
+                                    /** Format: uuid */
+                                    businessModuleId: string;
+                                    reason: string;
+                                    sourceRefs: {
+                                        /** @enum {string} */
+                                        kind: "requirement" | "prd" | "prototype";
+                                        id: string;
+                                        name: string;
+                                        location?: string | null;
+                                    }[];
+                                }[];
+                                caseIssues: {
+                                    /** Format: uuid */
+                                    targetCaseId: string;
+                                    /** @enum {string} */
+                                    suggestedOperation: "update" | "retire";
+                                    reason: string;
+                                    sourceRefs: {
+                                        /** @enum {string} */
+                                        kind: "requirement" | "prd" | "prototype";
+                                        id: string;
+                                        name: string;
+                                        location?: string | null;
+                                    }[];
+                                }[];
+                                questions: string[];
+                            } | null;
+                        };
                         message: string;
                         /** @enum {boolean} */
                         success: true;
@@ -41213,56 +42801,76 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             requestId: string;
+                            /** @enum {string} */
+                            phase: "initial" | "impact_analysis" | "incremental";
                             status: string;
                             errorCode: string | null;
                             /** Format: date-time */
                             confirmedAt: string | null;
-                            output?: {
-                                analysisComplete: boolean;
-                                /** @default [] */
-                                basisPoints: {
-                                    pointId: string;
+                            sourceWarnings: string[];
+                            analysis?: {
+                                summary: string;
+                                changedSources: {
                                     /** @enum {string} */
-                                    kind: "acceptance" | "scenario" | "constraint";
-                                    /** @enum {string} */
-                                    source: "requirement" | "document";
-                                    documentId?: string | null;
-                                    quote: string;
+                                    kind: "requirement" | "prd" | "prototype";
+                                    id: string;
+                                    name: string;
                                     location?: string | null;
                                 }[];
-                                /** @default [] */
-                                sourceRefs: {
-                                    /** @enum {string} */
-                                    kind: "basis_point" | "document";
-                                    id: string;
-                                    ref?: string;
-                                }[];
-                                coverage: {
-                                    pointId: string | null;
-                                    caseIds: string[];
-                                    /** @enum {string} */
-                                    status: "covered" | "partial" | "uncovered" | "uncertain";
+                                moduleImpacts: {
+                                    /** Format: uuid */
+                                    businessModuleId: string;
                                     reason: string;
+                                    sourceRefs: {
+                                        /** @enum {string} */
+                                        kind: "requirement" | "prd" | "prototype";
+                                        id: string;
+                                        name: string;
+                                        location?: string | null;
+                                    }[];
+                                }[];
+                                caseIssues: {
+                                    /** Format: uuid */
+                                    targetCaseId: string;
+                                    /** @enum {string} */
+                                    suggestedOperation: "update" | "retire";
+                                    reason: string;
+                                    sourceRefs: {
+                                        /** @enum {string} */
+                                        kind: "requirement" | "prd" | "prototype";
+                                        id: string;
+                                        name: string;
+                                        location?: string | null;
+                                    }[];
                                 }[];
                                 questions: string[];
+                            } | null;
+                            output?: {
                                 proposals: {
                                     proposalId: string;
                                     /** @enum {string} */
-                                    operation: "add" | "update" | "retire" | "reuse";
+                                    operation: "add" | "update" | "retire";
+                                    /**
+                                     * Format: uuid
+                                     * @default null
+                                     */
+                                    businessModuleId: string | null;
                                     /** Format: uuid */
                                     targetCaseId?: string | null;
-                                    expectedCaseVersion?: number | null;
+                                    targetCaseTitle?: string | null;
+                                    reason: string;
                                     /** @default [] */
                                     sourceRefs: {
                                         /** @enum {string} */
-                                        kind: "basis_point" | "document";
+                                        kind: "requirement" | "prd" | "prototype";
                                         id: string;
-                                        ref?: string;
+                                        name: string;
+                                        location?: string | null;
                                     }[];
-                                    reason: string;
-                                    caseDraft?: {
+                                    beforeCase?: {
+                                        /** Format: uuid */
+                                        businessModuleId: string | null;
                                         title: string;
-                                        objectiveMd?: string | null;
                                         /**
                                          * @default P2
                                          * @enum {string}
@@ -41271,7 +42879,6 @@ export interface operations {
                                         /** @enum {string} */
                                         method: "api" | "browser" | "script" | "manual";
                                         preconditionMd?: string | null;
-                                        testDataMd?: string | null;
                                         steps: {
                                             stepId?: string;
                                             action: string;
@@ -41280,7 +42887,33 @@ export interface operations {
                                         /** @default [] */
                                         sourceRefs: {
                                             /** @enum {string} */
-                                            kind: "basis_point" | "document";
+                                            kind: "requirement" | "prd" | "prototype";
+                                            id: string;
+                                            ref?: string;
+                                        }[];
+                                        applicabilityMd?: string | null;
+                                    } | null;
+                                    caseDraft?: {
+                                        /** Format: uuid */
+                                        businessModuleId: string;
+                                        title: string;
+                                        /**
+                                         * @default P2
+                                         * @enum {string}
+                                         */
+                                        priority: "P0" | "P1" | "P2" | "P3";
+                                        /** @enum {string} */
+                                        method: "api" | "browser" | "script" | "manual";
+                                        preconditionMd?: string | null;
+                                        steps: {
+                                            stepId?: string;
+                                            action: string;
+                                            expected: string;
+                                        }[];
+                                        /** @default [] */
+                                        sourceRefs: {
+                                            /** @enum {string} */
+                                            kind: "requirement" | "prd" | "prototype";
                                             id: string;
                                             ref?: string;
                                         }[];
@@ -41425,13 +43058,12 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: uuid */
-                    requestId: string;
                     selections: {
                         proposalId: string;
                         caseDraft?: {
+                            /** Format: uuid */
+                            businessModuleId: string;
                             title: string;
-                            objectiveMd?: string | null;
                             /**
                              * @default P2
                              * @enum {string}
@@ -41440,7 +43072,6 @@ export interface operations {
                             /** @enum {string} */
                             method: "api" | "browser" | "script" | "manual";
                             preconditionMd?: string | null;
-                            testDataMd?: string | null;
                             steps: {
                                 stepId?: string;
                                 action: string;
@@ -41449,33 +43080,12 @@ export interface operations {
                             /** @default [] */
                             sourceRefs?: {
                                 /** @enum {string} */
-                                kind: "basis_point" | "document";
+                                kind: "requirement" | "prd" | "prototype";
                                 id: string;
                                 ref?: string;
                             }[];
                             applicabilityMd?: string | null;
                         } | null;
-                    }[];
-                    /** Format: uuid */
-                    expectedBasisId: string | null;
-                    testingRevision: number;
-                    /** @default [] */
-                    resolvedCoverageIssues?: {
-                        pointId: string | null;
-                        /** @enum {string} */
-                        kind: "unmapped_point" | "uncovered_point" | "unconfirmed_point" | "unassessed_source";
-                        reason: string;
-                    }[];
-                    /** @default [] */
-                    points?: {
-                        pointId: string;
-                        /** @enum {string} */
-                        kind: "acceptance" | "scenario" | "constraint";
-                        /** @enum {string} */
-                        source: "requirement" | "document";
-                        documentId?: string | null;
-                        quote: string;
-                        location?: string | null;
                     }[];
                 };
             };
@@ -41492,13 +43102,9 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             requestId: string;
-                            /** Format: uuid */
-                            basisId: string;
-                            testingRevision: number;
                             addedCaseIds: string[];
                             updatedCaseIds: string[];
                             retiredCaseIds: string[];
-                            reusedCaseIds: string[];
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -41625,6 +43231,8 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 requirementId?: string;
+                businessModuleId?: string;
+                assigneeId?: string;
                 state?: "active" | "retired";
                 method?: "api" | "browser" | "script" | "manual";
                 priority?: "P0" | "P1" | "P2" | "P3";
@@ -41650,6 +43258,16 @@ export interface operations {
                         code: 0;
                         data: {
                             items: {
+                                businessModule: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                assignee: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                } | null;
                                 /** Format: uuid */
                                 id: string;
                                 code: string;
@@ -41666,10 +43284,7 @@ export interface operations {
                                 state: "active" | "retired";
                                 /** @enum {string} */
                                 executionStatus: "pending" | "passed" | "failed";
-                                /** Format: uuid */
-                                reviewedBasisId: string | null;
                                 version: number;
-                                testingRevision: number;
                                 createdBy: {
                                     /** Format: uuid */
                                     id: string;
@@ -41827,6 +43442,16 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            businessModule: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
                             /** Format: uuid */
                             id: string;
                             code: string;
@@ -41843,10 +43468,7 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
-                            /** Format: uuid */
-                            reviewedBasisId: string | null;
                             version: number;
-                            testingRevision: number;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -41856,9 +43478,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
-                            objectiveMd: string | null;
                             preconditionMd: string | null;
-                            testDataMd: string | null;
                             steps: {
                                 stepId: string;
                                 action: string;
@@ -41866,7 +43486,7 @@ export interface operations {
                             }[];
                             sourceRefs: {
                                 /** @enum {string} */
-                                kind: "basis_point" | "document";
+                                kind: "requirement" | "prd" | "prototype";
                                 id: string;
                                 ref?: string;
                             }[];
@@ -42012,26 +43632,21 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: uuid */
+                    businessModuleId?: string;
+                    /** Format: uuid */
+                    assigneeId?: string;
                     version: number;
-                    testingRevision: number;
                     title?: string;
-                    objectiveMd?: string | null;
                     /** @enum {string} */
                     priority?: "P0" | "P1" | "P2" | "P3";
                     /** @enum {string} */
                     method?: "api" | "browser" | "script" | "manual";
                     preconditionMd?: string | null;
-                    testDataMd?: string | null;
                     steps?: {
                         stepId?: string;
                         action: string;
                         expected: string;
-                    }[];
-                    sourceRefs?: {
-                        /** @enum {string} */
-                        kind: "basis_point" | "document";
-                        id: string;
-                        ref?: string;
                     }[];
                     applicabilityMd?: string | null;
                 };
@@ -42047,6 +43662,16 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            businessModule: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
                             /** Format: uuid */
                             id: string;
                             code: string;
@@ -42063,10 +43688,7 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
-                            /** Format: uuid */
-                            reviewedBasisId: string | null;
                             version: number;
-                            testingRevision: number;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -42076,9 +43698,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
-                            objectiveMd: string | null;
                             preconditionMd: string | null;
-                            testDataMd: string | null;
                             steps: {
                                 stepId: string;
                                 action: string;
@@ -42086,7 +43706,7 @@ export interface operations {
                             }[];
                             sourceRefs: {
                                 /** @enum {string} */
-                                kind: "basis_point" | "document";
+                                kind: "requirement" | "prd" | "prototype";
                                 id: string;
                                 ref?: string;
                             }[];
@@ -42248,6 +43868,16 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            businessModule: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
                             /** Format: uuid */
                             id: string;
                             code: string;
@@ -42264,10 +43894,7 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
-                            /** Format: uuid */
-                            reviewedBasisId: string | null;
                             version: number;
-                            testingRevision: number;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -42277,9 +43904,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
-                            objectiveMd: string | null;
                             preconditionMd: string | null;
-                            testDataMd: string | null;
                             steps: {
                                 stepId: string;
                                 action: string;
@@ -42287,7 +43912,7 @@ export interface operations {
                             }[];
                             sourceRefs: {
                                 /** @enum {string} */
-                                kind: "basis_point" | "document";
+                                kind: "requirement" | "prd" | "prototype";
                                 id: string;
                                 ref?: string;
                             }[];
@@ -42434,7 +44059,6 @@ export interface operations {
             content: {
                 "application/json": {
                     version: number;
-                    testingRevision: number;
                 };
             };
         };
@@ -42448,6 +44072,16 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            businessModule: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
                             /** Format: uuid */
                             id: string;
                             code: string;
@@ -42464,10 +44098,7 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
-                            /** Format: uuid */
-                            reviewedBasisId: string | null;
                             version: number;
-                            testingRevision: number;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -42477,9 +44108,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
-                            objectiveMd: string | null;
                             preconditionMd: string | null;
-                            testDataMd: string | null;
                             steps: {
                                 stepId: string;
                                 action: string;
@@ -42487,7 +44116,7 @@ export interface operations {
                             }[];
                             sourceRefs: {
                                 /** @enum {string} */
-                                kind: "basis_point" | "document";
+                                kind: "requirement" | "prd" | "prototype";
                                 id: string;
                                 ref?: string;
                             }[];
@@ -42634,7 +44263,6 @@ export interface operations {
             content: {
                 "application/json": {
                     version: number;
-                    testingRevision: number;
                 };
             };
         };
@@ -42648,6 +44276,16 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            businessModule: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
                             /** Format: uuid */
                             id: string;
                             code: string;
@@ -42664,10 +44302,7 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
-                            /** Format: uuid */
-                            reviewedBasisId: string | null;
                             version: number;
-                            testingRevision: number;
                             createdBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -42677,9 +44312,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
-                            objectiveMd: string | null;
                             preconditionMd: string | null;
-                            testDataMd: string | null;
                             steps: {
                                 stepId: string;
                                 action: string;
@@ -42687,7 +44320,7 @@ export interface operations {
                             }[];
                             sourceRefs: {
                                 /** @enum {string} */
-                                kind: "basis_point" | "document";
+                                kind: "requirement" | "prd" | "prototype";
                                 id: string;
                                 ref?: string;
                             }[];
@@ -42703,6 +44336,303 @@ export interface operations {
                         success: true;
                         requestId: string;
                     };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    importTestCases: {
+        parameters: {
+            query: {
+                format: "xlsx" | "xmind";
+            };
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                tenantId: string;
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            importedCount: number;
+                            skippedCount: number;
+                            duplicateCount: number;
+                            invalidCount: number;
+                            errors: {
+                                row: number;
+                                title: string | null;
+                                reason: string;
+                            }[];
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    downloadTestCaseImportTemplate: {
+        parameters: {
+            query: {
+                format: "xlsx" | "xmind";
+            };
+            header?: never;
+            path: {
+                tenantId: string;
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             /** @description Error envelope */

@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './requirement-cleanup.js';
 import { installEnvelopePayloadReader } from './envelope.js';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -162,8 +163,8 @@ export async function scopedFixture(
         await tx.tasks.deleteMany({ where });
         await tx.requirementStatusHistory.deleteMany({ where });
         await tx.testCases.deleteMany({ where });
-        await tx.testBasisSnapshots.updateMany({ where, data: { parentBasisId: null } });
-        await tx.testBasisSnapshots.deleteMany({ where });
+        await tx.requirementBusinessModules.deleteMany({ where });
+        await cleanupRequirementSources(tx, where);
         await tx.requirements.deleteMany({ where });
         await tx.iterationCloseSnapshots.deleteMany({ where });
         await tx.iterations.deleteMany({ where });

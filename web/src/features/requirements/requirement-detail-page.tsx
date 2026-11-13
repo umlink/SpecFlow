@@ -3,6 +3,7 @@ import type { RichDocuments } from '@/lib/rich-text';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
+import { BusinessModulesPanel } from './business-modules-panel';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import { useEffect, useRef } from 'react';
 import { useLocation, useSearchParams, useNavigate } from 'react-router';
@@ -931,6 +932,17 @@ function RequirementDetailPageBody() {
               {editing === 'descriptionMd' && <div className="mt-3">{editControls}</div>}
             </CardContent>
           </Card>
+          <BusinessModulesPanel
+            key={requirement.id}
+            tenantId={tenantId}
+            projectId={projectId}
+            requirementId={requirement.id}
+            sourceVersion={requirement.version}
+            canWrite={canWrite && !archived && requirement.status !== 'cancelled'}
+            canGenerate={
+              !ai.isError && featureAvailability(ai.data, 'requirement_analysis').available
+            }
+          />
           <Card variant="section">
             <CardHeader>
               <div className="flex items-center gap-1">

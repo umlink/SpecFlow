@@ -13,6 +13,8 @@ export type ProviderCall = {
   timeoutMs: number;
   system: string;
   input: string;
+  /** Opt into supported provider settings for a structured JSON response. */
+  outputMode?: 'json';
   signal: AbortSignal;
 };
 export type ProviderResult = {
@@ -99,6 +101,17 @@ export class AiProvider {
       maxRetries: 0,
       fetch: boundedFetch,
     });
+    // DeepSeek dual-mode models otherwise spend a small JSON output budget on
+    // default reasoning before producing any content. Keep this opt-in and
+    // restricted to the documented official API/model combination.
+    // https://api-docs.deepseek.com/guides/thinking_mode/
+    const directJson =
+      call.outputMode === 'json' &&
+      new URL(call.baseUrl).hostname === 'api.deepseek.com' &&
+      ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro'].includes(call.model);
+    const outputOptions = directJson
+      ? { thinking: { type: 'disabled' }, response_format: { type: 'json_object' as const } }
+      : {};
     try {
       if (onContent) {
         const stream = await client.chat.completions.create(
@@ -112,6 +125,7 @@ export class AiProvider {
             ...(call.temperature === null ? {} : { temperature: call.temperature }),
             stream: true,
             stream_options: { include_usage: true },
+            ...outputOptions,
           },
           { signal: call.signal },
         );
@@ -152,6 +166,7 @@ export class AiProvider {
           max_tokens: call.maxOutputTokens,
           ...(call.temperature === null ? {} : { temperature: call.temperature }),
           stream: false,
+          ...outputOptions,
         },
         { signal: call.signal },
       );

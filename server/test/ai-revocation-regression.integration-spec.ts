@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
@@ -290,6 +291,7 @@ afterAll(async () => {
     await tx.taskStatusHistory.deleteMany({ where });
     await tx.tasks.deleteMany({ where });
     await tx.requirementStatusHistory.deleteMany({ where });
+    await cleanupRequirementSources(tx, where);
     await tx.requirements.deleteMany({ where });
     await tx.projectMemberPeriods.deleteMany({ where });
     await tx.projectMembers.deleteMany({ where });

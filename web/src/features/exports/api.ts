@@ -25,7 +25,7 @@ export type ExportSelection =
   | { kind: 'tasks'; filters?: ExportQuery<'exportTasksExcel'> }
   | { kind: 'requirements'; filters?: ExportQuery<'exportRequirementsExcel'> }
   | { kind: 'defects'; filters?: ExportQuery<'exportDefectsExcel'> }
-  | { kind: 'test-cases'; filters: ExportQuery<'exportTestCasesExcel'> }
+  | { kind: 'test-cases'; filters: ExportQuery<'exportTestCasesExcel'>; format?: 'xlsx' | 'xmind' }
   | { kind: 'time-entries'; range: ExportRange };
 function request(
   tenantId: string,
@@ -34,6 +34,12 @@ function request(
   signal?: AbortSignal,
 ) {
   const params = { path: { tenantId, projectId } };
+  if (selection.kind === 'test-cases' && selection.format === 'xmind')
+    return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/test-cases.xmind', {
+      params: { ...params, query: selection.filters },
+      parseAs: 'blob',
+      signal,
+    });
   if (selection.kind === 'test-cases')
     return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/test-cases.xlsx', {
       params: { ...params, query: selection.filters },
@@ -83,7 +89,10 @@ export async function downloadExport(
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = fileNames[selection.kind];
+  anchor.download =
+    selection.kind === 'test-cases' && selection.format === 'xmind'
+      ? 'test-cases.xmind'
+      : fileNames[selection.kind];
   anchor.rel = 'noopener';
   document.body.append(anchor);
   anchor.click();

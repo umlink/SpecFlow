@@ -18,11 +18,12 @@ import { idempotent } from '../../common/utils/idempotency.js';
 import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
 import { todayIn, calendarDate } from '../../common/utils/calendar.js';
 import { writeAudit } from '../../common/utils/audit.js';
-import { bumpTestingSourceRevision } from '../testing/testing-source-revision.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { RequirementChangesService } from './requirement-changes.service.js';
+import { withInitialChangeTable } from './requirement-change-template.js';
 import type { Actor } from '../identity/actor.js';
 import { qualifiedAssignee, openIteration, scopeEvent } from '../work-items/work-item-policy.js';
 import { taskStatusValues } from '../work-items/work-item-status.js';
@@ -101,6 +102,7 @@ export class RequirementsService {
     private readonly access: AccessService,
     private readonly attachments: AttachmentsService,
     private readonly notifications: NotificationsService,
+    private readonly changes: RequirementChangesService,
   ) {}
   async list(
     actor: Actor,
@@ -262,6 +264,19 @@ export class RequirementsService {
         async () => {
           await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
           await openIteration(tx, tenantId, projectId, body.iterationId);
+          const [creator, settings] = await Promise.all([
+            tx.users.findUniqueOrThrow({
+              where: { id: actor.userId },
+              select: { displayName: true },
+            }),
+            tx.tenantSettings.findUniqueOrThrow({
+              where: { tenantId },
+              select: { timezone: true },
+            }),
+          ]);
+          const creationBody = dto.requirementCreate.parse(
+            withInitialChangeTable(body, creator.displayName, settings.timezone),
+          );
           const row = await tx.requirements.create({
             data: {
               id: newId(),
@@ -269,9 +284,9 @@ export class RequirementsService {
               tenantId,
               projectId,
               title: body.title,
-              descriptionMd: body.descriptionMd ?? null,
+              descriptionMd: creationBody.descriptionMd ?? null,
               acceptanceCriteriaMd: body.acceptanceCriteriaMd ?? null,
-              documents: mergeDocuments(body, ['descriptionMd', 'acceptanceCriteriaMd']),
+              documents: mergeDocuments(creationBody, ['descriptionMd', 'acceptanceCriteriaMd']),
               priority: body.priority,
               assigneeId: body.assigneeId ?? null,
               iterationId: body.iterationId ?? null,
@@ -310,6 +325,11 @@ export class RequirementsService {
             { tenantId, projectId, documentType: 'requirement', documentId: row.id },
             { mountIds: body.attachments.mountIds, markdown: referenceMarkdown(row) },
           );
+          await this.changes.initialize(tx, actor, {
+            tenantId,
+            projectId,
+            requirementId: row.id,
+          });
           if (body.assigneeId)
             await this.notifications.emit(tx, {
               eventId: 'requirement.create.' + row.id,
@@ -374,7 +394,11 @@ export class RequirementsService {
         },
         select: detailSelect,
       });
-      await bumpTestingSourceRevision(tx, id, old, row);
+      const changedFields = [
+        ...(old.title !== row.title ? ['title'] : []),
+        ...(old.descriptionMd !== row.descriptionMd ? ['descriptionMd'] : []),
+        ...(old.acceptanceCriteriaMd !== row.acceptanceCriteriaMd ? ['acceptanceCriteriaMd'] : []),
+      ];
       if (
         body.attachments ||
         body.descriptionMd !== undefined ||
@@ -401,6 +425,17 @@ export class RequirementsService {
           { mountIds, markdown: referenceMarkdown(row) },
         );
       }
+      if (changedFields.length)
+        await this.changes.record(
+          tx,
+          actor,
+          { tenantId, projectId, requirementId: id },
+          {
+            sourceKind: 'requirement',
+            action: 'update',
+            changedFields,
+          },
+        );
       if (body.assigneeId !== undefined && old.assigneeId !== body.assigneeId)
         await this.notifications.emit(tx, {
           eventId: `requirement.assignment.${id}.${row.version}`,

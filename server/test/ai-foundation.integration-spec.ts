@@ -1,3 +1,4 @@
+import { cleanupRequirementSources } from './support/requirement-cleanup.js';
 import { fixtureCode } from './support/business-code.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
@@ -345,6 +346,7 @@ afterAll(async () => {
     await tx.iterationScopeEvents.deleteMany({ where: { tenantId: { in: tenants } } });
     await tx.timeEntries.deleteMany({ where: { tenantId: { in: tenants } } });
     await tx.tasks.deleteMany({ where: { tenantId: { in: tenants } } });
+    await cleanupRequirementSources(tx, { tenantId: { in: tenants } });
     await tx.requirements.deleteMany({ where: { tenantId: { in: tenants } } });
     await tx.iterations.deleteMany({ where: { tenantId: { in: tenants } } });
     await tx.projectMembers.deleteMany({ where: { tenantId: { in: tenants } } });

@@ -19,6 +19,18 @@ export async function seedTestingDemo(db) {
   if (!requirement) throw new Error('Seed the demo project and requirement first.');
   await db.$transaction(
     async (tx) => {
+      const moduleId = '01900000-0000-7000-8000-000000000300';
+      await tx.requirementBusinessModules.upsert({
+        where: { id: moduleId },
+        create: {
+          id: moduleId,
+          tenantId: ids.tenantId,
+          projectId: ids.projectId,
+          requirementId: ids.requirementId,
+          name: '演示业务模块',
+        },
+        update: {},
+      });
       for (let index = 1; index <= 200; index++) {
         const id = `01900000-0000-7000-8000-${String(30 + index).padStart(12, '0')}`;
         const body = {
@@ -26,7 +38,8 @@ export async function seedTestingDemo(db) {
           priority: 'P2',
           method: index % 2 ? 'manual' : 'browser',
           executionStatus: index % 7 === 0 ? 'failed' : index % 3 === 0 ? 'passed' : 'pending',
-          objectiveMd: '验证当前需求的可观察行为。',
+          assigneeId: ids.ownerId,
+          businessModuleId: moduleId,
           preconditionMd: '已登录演示项目。',
           stepsJson: [
             {

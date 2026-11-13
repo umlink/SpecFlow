@@ -1,4 +1,6 @@
 import { TasksModule } from '../tasks/tasks.module.js';
+import { BusinessModuleGenerationService } from './business-module-generation.service.js';
+import { BusinessModuleGenerationController } from './business-module-generation.controller.js';
 import { AiBreakdownController } from './ai-breakdown.controller.js';
 import { AiBreakdownService } from './ai-breakdown.service.js';
 import { BreakdownContextService } from './breakdown-context.service.js';
@@ -18,8 +20,14 @@ import { AiService } from './ai.service.js';
 
 @Module({
   imports: [ConfigModule, DatabaseModule, AccessModule, RequirementsModule, TasksModule],
-  controllers: [AiController, RequirementAnalysisController, AiBreakdownController],
+  controllers: [
+    AiController,
+    RequirementAnalysisController,
+    AiBreakdownController,
+    BusinessModuleGenerationController,
+  ],
   providers: [
+    BusinessModuleGenerationService,
     AiRuntime,
     AiProvider,
     AiSettingsService,

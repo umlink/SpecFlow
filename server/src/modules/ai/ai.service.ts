@@ -181,7 +181,14 @@ export class AiService {
       ['breakdown', 'risk_advice'].includes(row.feature)
     )
       output.resultUnavailable = true;
-    if (status === aiRequestStatusValues.success && row.feature === 'test_case_generation')
+    if (
+      status === aiRequestStatusValues.success &&
+      [
+        'test_case_generation',
+        'test_case_impact_analysis',
+        'test_case_increment_generation',
+      ].includes(row.feature)
+    )
       output.resultUnavailable = row.responseJson === null;
     return output;
   }
@@ -424,15 +431,18 @@ export class AiService {
               'questionHash',
               'contextHash',
             ]
-          : options.feature === 'test_case_generation'
+          : [
+                'test_case_generation',
+                'test_case_impact_analysis',
+                'test_case_increment_generation',
+              ].includes(options.feature)
             ? [
                 'projectId',
                 'sourceRequirementId',
                 'sourceVersion',
-                'baselineId',
-                'testingRevision',
-                'basisHash',
                 'sourceSnapshot',
+                'phase',
+                'analysisRequestId',
               ]
             : options.feature === 'weekly_report'
               ? ['projectId', 'periodStart', 'periodEnd']
@@ -479,14 +489,25 @@ export class AiService {
             if (!provider) throw new BusinessError(409, 'AI_PROVIDER_DISABLED');
             this.runtime.assertOrigin(provider.baseUrl);
             if (feature.contextTokens === null) throw new BusinessError(409, 'AI_NOT_CONFIGURED');
-            const system = constraintsFor(options.feature) + '\n' + options.outputInstructions;
+            const system =
+              constraintsFor(options.feature) +
+              '\n' +
+              options.outputInstructions +
+              (options.feature.startsWith('test_case')
+                ? `\n本次输出总预算为 ${feature.maxOutputTokens} tokens。请按预算控制建议数量、步骤数量及文字长度，优先保证 JSON 完整；不必一次列尽全部场景，可在后续增量分析中补充。`
+                : '');
+            const boundedSystem =
+              system +
+              (['test_case_generation', 'test_case_increment_generation'].includes(options.feature)
+                ? `\n本批最多输出 ${Math.max(1, Math.min(30, Math.floor(feature.maxOutputTokens / 1200)))} 条建议，每条最多 3 个简洁步骤，reason 不超过 60 字，来源只列最相关项。覆盖不全时优先关键场景；严禁因列举过多场景截断 JSON。`
+                : '');
             const input = modelInput(
               options.feature,
               feature.promptTemplate ?? builtInTemplates[options.feature],
               options.variables,
             );
             if (
-              Buffer.byteLength(system + input, 'utf8') + 512 + feature.maxOutputTokens >
+              Buffer.byteLength(boundedSystem + input, 'utf8') + 512 + feature.maxOutputTokens >
               feature.contextTokens
             )
               throw new BusinessError(400, 'AI_INPUT_TOO_LARGE');
@@ -500,8 +521,9 @@ export class AiService {
               model: feature.model,
               temperature: feature.temperature?.toNumber() ?? null,
               maxOutputTokens: feature.maxOutputTokens,
+              ...(options.feature.startsWith('test_case') ? { outputMode: 'json' as const } : {}),
               timeoutMs: provider.timeoutMs,
-              system,
+              system: boundedSystem,
               input,
             };
             options.stream?.signal.throwIfAborted();
@@ -519,7 +541,7 @@ export class AiService {
                 requestMonth,
                 usesTimeAggregation: options.usesTimeAggregation ?? false,
                 status: aiRequestStatusValues.processing,
-                inputHash: requestHash({ system, input }),
+                inputHash: requestHash({ system: boundedSystem, input }),
                 providerId: provider.id,
                 featureConfigId: feature.id,
                 model: feature.model,
@@ -630,6 +652,20 @@ export class AiService {
       data: { status: invalid ? 'invalid' : 'failed', errorCode: code, finishedAt: new Date() },
     });
   }
+  /** Keep the failing stage and paths for diagnosis, never the model text or input values. */
+  private async outputFailure(request: AiRequests, diagnostic: Prisma.InputJsonObject) {
+    if (!request.feature.startsWith('test_case')) return;
+    this.logger.warn({ event: 'ai_output_invalid', aiRequestId: request.id, diagnostic });
+    try {
+      await this.db.aiRequests.updateMany({
+        where: { id: request.id, status: aiRequestStatusValues.processing },
+        data: { responseJson: { validationFailure: diagnostic } },
+      });
+    } catch {
+      this.logger.warn({ event: 'ai_validation_diagnostic_unavailable', aiRequestId: request.id });
+    }
+  }
+
   private async run<T>(
     prepared: Prepared,
     actor: Actor,
@@ -687,10 +723,26 @@ export class AiService {
         try {
           json = JSON.parse(result.content);
         } catch {
+          await this.outputFailure(prepared.request, {
+            stage: 'json',
+            reason: result.content.length ? 'invalid_json' : 'empty_content',
+            outputCharacters: result.content.length,
+            completionTokens: result.usage?.completionTokens ?? null,
+            outputBudgetTokens: prepared.call.maxOutputTokens,
+          });
           throw new AiProviderError('AI_OUTPUT_INVALID', false, 200);
         }
         const checked = schema.safeParse(json);
-        if (!checked.success) throw new AiProviderError('AI_OUTPUT_INVALID', false, 200);
+        if (!checked.success) {
+          await this.outputFailure(prepared.request, {
+            stage: 'schema',
+            issues: checked.error.issues.slice(0, 20).map((issue) => ({
+              path: issue.path.map(String).join('.').slice(0, 200),
+              code: issue.code,
+            })),
+          });
+          throw new AiProviderError('AI_OUTPUT_INVALID', false, 200);
+        }
         parsed = checked.data;
         await this.settle(attempt, result, null, Date.now() - started);
       } catch (error) {
@@ -778,6 +830,13 @@ export class AiService {
           : error instanceof HttpException
             ? z.object({ code: z.string() }).parse(error.getResponse()).code
             : 'AI_REQUEST_INVALIDATED';
+        if (code === 'AI_OUTPUT_INVALID' && error instanceof HttpException) {
+          const response = z.object({ detail: z.string().optional() }).parse(error.getResponse());
+          await this.outputFailure(prepared.request, {
+            stage: 'source',
+            reason: response.detail ?? 'Output source validation failed.',
+          });
+        }
         await this.fail(prepared.request, code, code !== 'AI_TIMEOUT');
         if (stream?.signal.aborted) throw this.operationError(409, code, prepared.request.id);
         if (error instanceof HttpException)

@@ -32,19 +32,20 @@ import { CreateDefectDialog } from '@/features/defects/create-defect-dialog';
 import { listDefects, getDefect } from '@/features/defects/api';
 import { paths } from '@/lib/paths';
 import { ApiError } from '@/lib/api/client';
+import { Textarea } from '@/components/ui/textarea';
+import { TestCaseModuleSelect } from './test-case-module-select';
+import { TestCaseAssigneeSelect } from './test-case-assignee-select';
 import { testCaseQuery, testingScope } from './queries';
 import { getTestCase, retireTestCase, setTestCaseExecutionStatus, updateTestCase } from './api';
 import { executionStatusLabels, TestCaseStatus } from './test-case-status';
 import type { TestCase } from './schemas';
 
-type Field =
-  'title' | 'objectiveMd' | 'preconditionMd' | 'testDataMd' | 'applicabilityMd' | 'steps';
+type Field = 'title' | 'preconditionMd' | 'applicabilityMd' | 'steps';
 type Draft = {
   field: Field;
   value: string;
   steps: TestCase['steps'];
   version: number;
-  testingRevision: number;
 };
 type EditBody = Parameters<typeof updateTestCase>[3];
 type Request =
@@ -187,7 +188,6 @@ function ScopedDetail({
     }
     const body: EditBody = {
       version: draft.version,
-      testingRevision: draft.testingRevision,
       ...(draft.field === 'steps'
         ? { steps: draft.steps }
         : { [draft.field]: draft.field === 'title' ? draft.value.trim() : draft.value || null }),
@@ -211,7 +211,6 @@ function ScopedDetail({
       value: field === 'steps' ? '' : (query.data[field] ?? ''),
       steps: query.data.steps.map((step) => ({ ...step })),
       version: query.data.version,
-      testingRevision: query.data.testingRevision,
     });
   }
   const editButton = (field: Field, label: string) =>
@@ -314,6 +313,49 @@ function ScopedDetail({
         ) : (
           <div className="flex min-w-0 flex-col gap-6">
             <div className="flex flex-wrap items-center gap-2">
+              <TestCaseModuleSelect
+                tenantId={tenantId}
+                projectId={projectId}
+                requirementId={query.data.requirementId}
+                value={
+                  query.data.businessModule
+                    ? { value: query.data.businessModule.id, label: query.data.businessModule.name }
+                    : null
+                }
+                disabled={readonly || busy || Boolean(draft) || uncertain}
+                onChange={(option) => {
+                  if (option?.value)
+                    void send({
+                      kind: 'edit',
+                      body: {
+                        version: query.data.version,
+                        businessModuleId: option.value,
+                      },
+                      key: crypto.randomUUID(),
+                    });
+                }}
+              />
+              <TestCaseAssigneeSelect
+                tenantId={tenantId}
+                projectId={projectId}
+                value={
+                  query.data.assignee
+                    ? { value: query.data.assignee.id, label: query.data.assignee.displayName }
+                    : null
+                }
+                disabled={readonly || busy || Boolean(draft) || uncertain}
+                onChange={(option) => {
+                  if (option?.value)
+                    void send({
+                      kind: 'edit',
+                      body: {
+                        version: query.data.version,
+                        assigneeId: option.value,
+                      },
+                      key: crypto.randomUUID(),
+                    });
+                }}
+              />
               <Select
                 value={query.data.executionStatus}
                 open={statusMenuOpen}
@@ -350,7 +392,6 @@ function ScopedDetail({
                       kind: 'edit',
                       body: {
                         version: query.data.version,
-                        testingRevision: query.data.testingRevision,
                         priority: value,
                       },
                       key: crypto.randomUUID(),
@@ -384,7 +425,6 @@ function ScopedDetail({
                       kind: 'edit',
                       body: {
                         version: query.data.version,
-                        testingRevision: query.data.testingRevision,
                         method: value,
                       },
                       key: crypto.randomUUID(),
@@ -410,7 +450,6 @@ function ScopedDetail({
                     kind: 'lifecycle',
                     body: {
                       version: query.data.version,
-                      testingRevision: query.data.testingRevision,
                     },
                     action: query.data.state === 'active' ? 'retire' : 'restore',
                     key: crypto.randomUUID(),
@@ -500,7 +539,6 @@ function ScopedDetail({
                   setDraft({
                     ...draft,
                     version,
-                    testingRevision: reviewed.current.testingRevision,
                   });
                   setConflicted(false);
                   setError(null);
@@ -509,9 +547,7 @@ function ScopedDetail({
             )}
             {(
               [
-                ['objectiveMd', '测试目的'],
                 ['preconditionMd', '前置条件'],
-                ['testDataMd', '测试数据'],
                 ['applicabilityMd', '适用说明'],
               ] as const
             ).map(([field, label]) => (
@@ -522,13 +558,23 @@ function ScopedDetail({
                 </div>
                 {draft?.field === field ? (
                   <div className="flex flex-col gap-3">
-                    <MarkdownEditor
-                      ariaLabel={label}
-                      value={draft.value}
-                      disabled={busy || uncertain}
-                      height={200}
-                      onChange={(value) => setDraft({ ...draft, value })}
-                    />
+                    {field === 'preconditionMd' ? (
+                      <Textarea
+                        aria-label={label}
+                        value={draft.value}
+                        disabled={busy || uncertain}
+                        rows={3}
+                        onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+                      />
+                    ) : (
+                      <MarkdownEditor
+                        ariaLabel={label}
+                        value={draft.value}
+                        disabled={busy || uncertain}
+                        height={200}
+                        onChange={(value) => setDraft({ ...draft, value })}
+                      />
+                    )}
                     {controls}
                   </div>
                 ) : query.data[field] ? (

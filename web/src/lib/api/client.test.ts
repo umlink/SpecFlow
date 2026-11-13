@@ -10,6 +10,121 @@ import {
 import { serverErrorCodes } from './error-codes';
 
 describe('generated HTTP client', () => {
+  it.each([
+    { kind: 'ordinary HTTP', sse: false, timeout: 30_000 },
+    { kind: 'SSE headers', sse: true, timeout: 120_000 },
+  ])('uses the configured deadline for $kind', async ({ sse, timeout }) => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>((input) => {
+        if (!(input instanceof Request)) throw new Error('Expected Request');
+        return new Promise<Response>((_resolve, reject) => {
+          input.signal.addEventListener('abort', () => reject(new Error('Transport timed out')), {
+            once: true,
+          });
+        });
+      }),
+    );
+    try {
+      let settled = false;
+      const result = idempotentWriteApi(
+        () =>
+          apiClient.GET('/api/health/live', {
+            ...(sse ? { headers: { Accept: 'text/event-stream' } } : {}),
+          }),
+        z.unknown(),
+      ).then(
+        () => {
+          settled = true;
+          return null;
+        },
+        (error: unknown) => {
+          settled = true;
+          return error;
+        },
+      );
+      await vi.advanceTimersByTimeAsync(timeout - 1);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await result).toMatchObject({ code: 'NETWORK_ERROR' });
+      expect(settled).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+  it.each(['generation', 'impact analysis'] as const)(
+    'waits for a 20-second testing AI %s response instead of reporting an unknown network result',
+    async (phase) => {
+      vi.useFakeTimers();
+      const requestId = '00000000-0000-4000-8000-000000000091';
+      const delayedFetch = vi.fn<typeof fetch>((input) => {
+        if (!(input instanceof Request)) throw new Error('Expected request');
+        return new Promise<Response>((resolve, reject) => {
+          const timer = setTimeout(
+            () =>
+              resolve(
+                new Response(
+                  JSON.stringify({
+                    code: 0,
+                    success: true,
+                    message: 'OK',
+                    requestId: 'delayed',
+                    data: { requestId },
+                  }),
+                  { headers: { 'Content-Type': 'application/json' } },
+                ),
+              ),
+            20_000,
+          );
+          input.signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer);
+              reject(
+                input.signal.reason instanceof Error
+                  ? input.signal.reason
+                  : new Error('Request aborted'),
+              );
+            },
+            { once: true },
+          );
+        });
+      });
+      vi.stubGlobal('fetch', delayedFetch);
+      try {
+        const params = {
+          path: {
+            tenantId: '01900000-0000-7000-8000-000000000002',
+            projectId: '01900000-0000-7000-8000-000000000003',
+            id: '01900000-0000-7000-8000-000000000004',
+          },
+          header: { 'idempotency-key': 'delayed-test' },
+        };
+        const operation = () =>
+          phase === 'generation'
+            ? apiClient.POST(
+                '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-generations',
+                { params, body: { mode: 'initial' } },
+              )
+            : apiClient.POST(
+                '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-impact-analyses',
+                { params },
+              );
+        const result = idempotentWriteApi(operation, z.object({ requestId: z.uuid() })).then(
+          (data) => ({ data }),
+          (error: unknown) => ({ error }),
+        );
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(await result).toEqual({ data: { requestId } });
+        expect(delayedFetch).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+      }
+    },
+  );
   it('discards completed writes after the session scope changes', async () => {
     let scopeVersion = 11;
     configureApiAuth({

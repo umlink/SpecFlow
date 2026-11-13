@@ -7,7 +7,7 @@
 AIFlow 是私有化、多租户研发协作平台，覆盖需求、任务、迭代、测试、缺陷、工时及 AI 辅助。项目概况、启动方式和文档导航见 [README.md](README.md)。
 
 - 修改前端：读 [web/AGENTS.md](web/AGENTS.md) 及 [前端开发规范](web/docs/development.md) 的相关章节。
-- 修改 UI：再读 [系统 UI 风格规范](web/docs/ui-design.md)，复用现有组件、主题和交互。
+- 修改 UI：再读 [系统 UI 风格规范](web/docs/ui-design.md)，复用现有组件、主题和交互。[shadcn/ui llm文档](docs/shadcn/llm.txt)
 - 修改后端：读 [server/AGENTS.md](server/AGENTS.md) 及 [后端开发规范](server/docs/development.md) 的相关章节。
 - 修改接口：核对 Controller/Zod 与 [服务端 OpenAPI](server/openapi.json)，同步前端快照和生成类型。
 - 涉及编码助手：读 [SpecFlow 接入说明](web/docs/developer-access.md)。当前仅分发 SpecFlow REST Skill，`/api/mcp` 固定返回 HTTP 410。

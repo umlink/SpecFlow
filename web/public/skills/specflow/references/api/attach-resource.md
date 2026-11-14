@@ -40,6 +40,8 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 先完成 upload-resource 并保存真实 attachmentId；必须重读 get-requirement 取最新 prds.treeVersion。只能挂载本需求、同组织/项目、尚有效的相应用途附件；category=prd 或 prototype。当前挂载接口创建根目录文件节点，无 parentId 参数。
 
+本接口用于新增节点；用户要更新已有 PRD/HTML 时使用 [原节点替换](replace-resource.md)，不重复挂载同名文件代替更新。
+
 ## 请求字段
 
 | 字段           | 必填 | 类型          | 限制/默认                  |

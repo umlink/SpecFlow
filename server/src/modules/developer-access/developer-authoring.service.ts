@@ -5,8 +5,8 @@ import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import type { Actor } from '../identity/actor.js';
 import { RequirementResourcesService } from '../requirements/requirement-resources.service.js';
-import { resourceCreate } from '../requirements/dto/requirement-resources.dto.js';
-import { requirementCreate } from '../requirements/dto/requirements.dto.js';
+import { resourceCreate, resourceReplace } from '../requirements/dto/requirement-resources.dto.js';
+import { requirementCreate, requirementPatch } from '../requirements/dto/requirements.dto.js';
 import { RequirementsService } from '../requirements/requirements.service.js';
 import * as dto from './developer-authoring.dto.js';
 
@@ -38,6 +38,36 @@ export class DeveloperAuthoringService {
       this.tenant(actor),
       input.projectId,
       body,
+      input.idempotencyKey,
+    );
+  }
+
+  updateRequirement(actor: Actor, input: dto.UpdateRequirementInput) {
+    const { projectId, requirementId, expectedVersion, idempotencyKey, ...changes } = input;
+    return this.requirements.patch(
+      actor,
+      this.tenant(actor),
+      projectId,
+      requirementId,
+      requirementPatch.parse({ ...changes, version: expectedVersion }),
+      idempotencyKey,
+    );
+  }
+
+  replaceResource(actor: Actor, input: dto.ReplaceResourceInput) {
+    return this.resources.replace(
+      actor,
+      {
+        tenantId: this.tenant(actor),
+        projectId: input.projectId,
+        requirementId: input.requirementId,
+      },
+      input.resourceId,
+      resourceReplace.parse({
+        version: input.expectedVersion,
+        treeVersion: input.treeVersion,
+        attachmentId: input.attachmentId,
+      }),
       input.idempotencyKey,
     );
   }

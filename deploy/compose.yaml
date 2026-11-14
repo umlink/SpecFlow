@@ -78,6 +78,7 @@ services:
     restart: unless-stopped
     ports: ["${HTTPS_PORT:-443}:443"]
     environment:
+      APP_ORIGIN: ${APP_ORIGIN:?set the public HTTPS origin}
       REQUIREMENT_PREVIEW_ORIGIN: ${REQUIREMENT_PREVIEW_ORIGIN:-}
     volumes:
       - ./nginx/nginx.conf:/etc/krflow/nginx.conf.template:ro

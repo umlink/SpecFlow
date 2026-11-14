@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -26,7 +26,7 @@ import { listRequirements } from '@/features/requirements/api';
 import { requirementDetailQuery } from '@/features/requirements/queries';
 import { testCaseListInfiniteQuery } from './queries';
 import { testCaseExecutionStatusSchema, type TestCase, type TestCaseSummary } from './schemas';
-import { TestCaseStatus, executionStatusLabels } from './test-case-status';
+import { executionStatusLabels } from './test-case-status';
 import { TestCaseAiDialog, RequirementChangeNotice } from './test-case-ai-dialog';
 import { TestCaseEditorDialog } from './test-case-editor-dialog';
 import { TestCaseDetailSheet } from './test-case-detail-sheet';
@@ -35,6 +35,15 @@ import { TestCaseModuleSelect } from './test-case-module-select';
 import { TestCaseAssigneeSelect } from './test-case-assignee-select';
 import { TestCaseExportMenu } from './test-case-export-menu';
 import { TestCaseImportDialog } from './test-case-import-dialog';
+import {
+  TestCaseExecutionStatusField,
+  TestCaseModuleField,
+  TestCasePriorityField,
+  TestCaseStateField,
+} from './test-case-inline-fields';
+import { useTestCaseInlineEdit } from './use-test-case-inline-edit';
+import { CreateDefectDialog } from '@/features/defects';
+import { useProjectAccess } from '@/features/projects';
 
 const methodLabels = { manual: '人工', api: '接口', browser: '浏览器', script: '脚本' };
 export function TestCasesPage() {
@@ -55,6 +64,9 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
   const [editingCase, setEditingCase] = useState<TestCase>();
   const [editorOpen, setEditorOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [defectTarget, setDefectTarget] = useState<TestCaseSummary | null>(null);
+  const { canWrite } = useProjectAccess(tenantId, projectId);
+  const inlineEdit = useTestCaseInlineEdit({ tenantId, projectId, canWrite });
   const requirementId = params.get('requirementId') || undefined;
   const caseId = params.get('caseId');
   const businessModuleId = params.get('businessModuleId') || undefined;
@@ -69,6 +81,8 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
   const method = params.get('method');
   const priority = params.get('priority');
   const code = params.get('code') ?? '';
+  // 编号输入保持非受控：只在点击「查询」或回车时写入 URL，避免逐字触发请求。
+  const codeInput = useRef<HTMLInputElement>(null);
   function update(key: string, value: string | null) {
     setParams((old) => {
       const next = new URLSearchParams(old);
@@ -76,6 +90,9 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       else next.delete(key);
       return next;
     });
+  }
+  function submitFilters() {
+    update('code', codeInput.current?.value.trim() || null);
   }
   const filters: Omit<TestCaseListQuery, 'limit' | 'cursor'> = {
     ...(businessModuleId ? { businessModuleId } : {}),
@@ -152,7 +169,15 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       id: 'businessModule',
       header: '业务模块',
       size: 160,
-      accessorFn: (row) => row.businessModule?.name ?? '未分类',
+      cell: DataTableValue,
+      accessorFn: (row) => (
+        <TestCaseModuleField
+          row={row}
+          edit={inlineEdit}
+          tenantId={tenantId}
+          projectId={projectId}
+        />
+      ),
     },
     {
       id: 'assignee',
@@ -165,21 +190,56 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       header: '测试状态',
       size: 130,
       cell: DataTableValue,
-      accessorFn: (row) => <TestCaseStatus status={row.executionStatus} />,
+      accessorFn: (row) => (
+        <TestCaseExecutionStatusField
+          row={row}
+          edit={inlineEdit}
+          tenantId={tenantId}
+          projectId={projectId}
+        />
+      ),
     },
     {
       id: 'priority',
       header: '优先级',
       size: 110,
       cell: DataTableValue,
-      accessorFn: (row) => <PriorityBadge priority={row.priority} />,
+      accessorFn: (row) => (
+        <TestCasePriorityField
+          row={row}
+          edit={inlineEdit}
+          tenantId={tenantId}
+          projectId={projectId}
+        />
+      ),
     },
     { id: 'method', header: '测试方式', size: 110, accessorFn: (row) => methodLabels[row.method] },
     {
       id: 'state',
       header: '用例状态',
       size: 100,
-      accessorFn: (row) => (row.state === 'active' ? '有效' : '已停用'),
+      cell: DataTableValue,
+      accessorFn: (row) => (
+        <TestCaseStateField row={row} edit={inlineEdit} tenantId={tenantId} projectId={projectId} />
+      ),
+    },
+    {
+      id: 'actions',
+      header: '操作',
+      size: 110,
+      enableSorting: false,
+      cell: DataTableValue,
+      accessorFn: (row) =>
+        canWrite ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-primary"
+            onClick={() => setDefectTarget(row)}
+          >
+            添加缺陷
+          </Button>
+        ) : null,
     },
   ];
   return (
@@ -328,12 +388,19 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           </SelectContent>
         </Select>
         <Input
+          key={code}
+          ref={codeInput}
           aria-label="按用例编号筛选"
           placeholder="按用例编号筛选"
+          defaultValue={code}
           className="h-7 w-40 border-transparent bg-secondary text-xs"
-          value={code}
-          onChange={(event) => update('code', event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') submitFilters();
+          }}
         />
+        <Button size="sm" onClick={submitFilters}>
+          查询
+        </Button>
         <Button
           size="sm"
           variant="secondary"
@@ -341,6 +408,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             setSelectedRequirement(null);
             setSelectedModule(null);
             setSelectedAssignee(null);
+            if (codeInput.current) codeInput.current.value = '';
             setParams((old) => {
               const next = new URLSearchParams(old);
               for (const key of [
@@ -425,6 +493,21 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           requirementId={requirementId}
         />
       )}
+      {inlineEdit.failure && (
+        <Alert variant="destructive">
+          <AlertTitle>快捷更新未完成</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            <span>{inlineEdit.failure.message}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void inlineEdit.refresh(inlineEdit.failure?.caseId ?? '')}
+            >
+              回查该用例
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       {query.isPending ? (
         <Skeleton className="min-h-80 flex-1" />
       ) : query.isError ? (
@@ -472,6 +555,16 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
         requirementId={requirementId}
         open={importOpen}
         onOpenChange={setImportOpen}
+      />
+      <CreateDefectDialog
+        tenantId={tenantId}
+        projectId={projectId}
+        open={Boolean(defectTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDefectTarget(null);
+        }}
+        sourceTestCaseId={defectTarget?.id}
+        initialRequirementId={defectTarget?.requirementId}
       />
     </div>
   );

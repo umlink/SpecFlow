@@ -67,7 +67,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `otherAttachmentsRead` | boolean                                                                                                                                                                                               |
 | `readOnly`             | boolean                                                                                                                                                                                               |
 
-data.requirement 包含正文/验收/版本；prds.items 只是目录，prds.document 才是本次读取的 PRD 正文；prototypes 也是目录，otherAttachmentsRead=false。规划按 tasks.pageInfo 续传 taskCursor，比较每页 requirement.version，完整读取所有关联任务包含取消项；只读正文时 includeRelatedTasks=false。挂载资料用 prds.treeVersion。
+data.requirement 包含正文/验收/版本；prds.items 只是目录，prds.document 才是本次读取的 PRD 正文；prototypes 也是目录，otherAttachmentsRead=false。规划按 tasks.pageInfo 续传 taskCursor，比较每页 requirement.version，完整读取所有关联任务包含取消项；创建回读、更新字段及资料核对时 includeRelatedTasks=false。挂载/替换资料共用 prds.treeVersion；字段更新用 requirement.version，原节点替换用其 node.version，不混用 contentRevision。readOnly=true 表示本上下文请求只读，不用于推导对象写权限或归档状态。
 
 消费路径：`prds.items[]` 的 `id`、`category`、`nodeType`、`contentRevision` 用于选文件；只有 `prds.document.markdown` 才是实际读取的正文，同时保留其 `resourceId/contentRevision/sha256`。`tasks.items[]` 的 `id/version/status` 用于覆盖与导入比较，`tasks.pageInfo.nextCursor` 用于续页，不使用外层列表的游标字段。
 

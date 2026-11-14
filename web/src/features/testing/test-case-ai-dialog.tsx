@@ -35,6 +35,10 @@ import { TestProposalReview } from './test-proposal-review';
 
 type DialogMode = 'initial' | 'impact';
 
+/** 首次生成前向用户交代的规则说明；最终文案由产品提供后替换此处常量。 */
+const GENERATION_RULE_COPY =
+  '按当前需求的业务模块逐条覆盖正常路径、边界与异常分支，每条用例包含前置条件、操作步骤与对应预期。';
+
 function errorMessage(cause: unknown): string {
   if (cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT)
     return '用例已被修改，请重新进行增量分析后再确认建议。';
@@ -203,6 +207,7 @@ export function TestCaseAiDialog({
   const modules = useQuery(businessModulesQuery(tenantId, projectId, requirement.id));
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [mode, setMode] = useState<DialogMode>('initial');
   const [requestId, setRequestId] = useState<string | null>(null);
   const [phase, setPhase] = useState<'initial' | 'impact_analysis' | 'incremental' | null>(null);
@@ -357,6 +362,10 @@ export function TestCaseAiDialog({
     startImpact.isPending ||
     startIncrement.isPending;
   const hasDirtyDraft = Object.values(dirty).some(Boolean);
+  // 首次生成：小弹窗确认后等待请求成功，再打开结果弹窗，避免先弹出 85vh 空弹窗。
+  const initialProcessing = startInitial.isPending || request.data?.status === 'processing';
+  const initialReady = mode === 'initial' && request.data?.status === 'success';
+  const showResult = open || (confirmOpen && initialReady);
   const proposals = output?.proposals ?? [];
   const grouped = (() => {
     const names = new Map((modules.data?.items ?? []).map((item) => [item.id, item.name]));
@@ -375,6 +384,7 @@ export function TestCaseAiDialog({
       return;
     }
     setOpen(false);
+    setConfirmOpen(false);
     setRequestId(null);
     setPhase(null);
     setSelected(new Set());
@@ -384,8 +394,11 @@ export function TestCaseAiDialog({
     incrementSource.current = null;
   }
   function openDialog(): void {
-    setMode(context.data?.hasCases ? 'impact' : 'initial');
-    setOpen(true);
+    const nextMode = context.data?.hasCases ? 'impact' : 'initial';
+    setMode(nextMode);
+    // 首次生成先走小弹窗确认；增量分析保持直接进入结果弹窗。
+    if (nextMode === 'impact') setOpen(true);
+    else setConfirmOpen(true);
   }
   if (context.isPending) return null;
   const initial = !context.data?.hasCases;
@@ -405,10 +418,94 @@ export function TestCaseAiDialog({
         {initial ? 'AI 生成测试用例' : 'AI 增量分析'}
       </Button>
       <UnsavedNavigation
-        dirty={open && hasDirtyDraft}
+        dirty={showResult && hasDirtyDraft}
         description="测试用例 AI 建议还有未保存修改，离开会丢失本次编辑。"
       />
-      <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
+      <Dialog
+        open={confirmOpen && !showResult}
+        onOpenChange={(next) => (next ? setConfirmOpen(true) : close(true))}
+      >
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>AI 生成测试用例</DialogTitle>
+            <DialogDescription>
+              {context.data?.hasBusinessModules
+                ? '确认生成规则后才开始分析，结果需要你再次勾选确认。'
+                : '生成前会先校验当前需求是否已有业务模块。'}
+            </DialogDescription>
+          </DialogHeader>
+          {context.data?.hasBusinessModules ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-muted-foreground">生成规则：{GENERATION_RULE_COPY}</p>
+              <div className="flex flex-wrap gap-2">
+                {(modules.data?.items ?? []).map((item) => (
+                  <Badge key={item.id} variant="secondary">
+                    {item.name}
+                  </Badge>
+                ))}
+              </div>
+              {displayedError && (
+                <p role="alert" className="text-destructive">
+                  {displayedError}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <Alert variant="destructive">
+                <AlertTitle>请先维护业务模块</AlertTitle>
+                <AlertDescription>
+                  当前需求还没有业务模块，请联系产品生成业务模块后再使用 AI 生成。
+                </AlertDescription>
+              </Alert>
+              <p className="text-muted-foreground">
+                业务模块是生成用例的分组依据，缺少时不会发起分析。
+              </p>
+            </div>
+          )}
+          <DialogFooter>
+            {context.data?.hasBusinessModules ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={startInitial.isPending || initialProcessing}
+                  onClick={() => close(true)}
+                >
+                  取消
+                </Button>
+                <Button
+                  type="button"
+                  disabled={startInitial.isPending || initialProcessing}
+                  onClick={() => {
+                    if (requestFailed) {
+                      initialKey.current = null;
+                      setError(null);
+                    }
+                    startInitial.mutate();
+                  }}
+                >
+                  {startInitial.isPending || initialProcessing ? (
+                    <>
+                      <Spinner data-icon="inline-start" />
+                      分析中…
+                    </>
+                  ) : requestFailed ? (
+                    '重新生成'
+                  ) : (
+                    '开始生成'
+                  )}
+                </Button>
+              </>
+            ) : (
+              <Button type="button" onClick={() => close(true)}>
+                我知道了
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={showResult} onOpenChange={(next) => (next ? setOpen(true) : close())}>
         <DialogContent className="flex h-[85dvh] max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
           <DialogHeader className="shrink-0 border-b p-4 pr-14">
             <DialogTitle>{title}</DialogTitle>
@@ -424,14 +521,6 @@ export function TestCaseAiDialog({
             contentClassName="p-4"
           >
             <div className="flex flex-col gap-4">
-              {mode === 'initial' && !context.data?.hasBusinessModules && (
-                <Alert variant="destructive">
-                  <AlertTitle>请先维护业务模块</AlertTitle>
-                  <AlertDescription>
-                    首次生成需要需求详情中的业务模块作为分组基础。
-                  </AlertDescription>
-                </Alert>
-              )}
               {isProcessing && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Spinner /> 正在读取资料并生成结果…
@@ -564,7 +653,7 @@ export function TestCaseAiDialog({
               )}
             </div>
           </ScrollArea>
-          <DialogFooter className="shrink-0">
+          <DialogFooter className="mx-0 mb-0 shrink-0">
             <Button
               type="button"
               variant="secondary"

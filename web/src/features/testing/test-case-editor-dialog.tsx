@@ -210,10 +210,23 @@ export function TestCaseEditorDialog({
         description="测试用例还有未保存内容，离开会丢失本次编辑。"
       />
       <Dialog open={open} onOpenChange={changeOpen}>
-        <DialogContent className="flex h-[85dvh] max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
-          <DialogHeader className="shrink-0 border-b p-4 pr-14">
-            <DialogTitle>{testCase ? '编辑测试用例' : '新建测试用例'}</DialogTitle>
-            <DialogDescription>
+        <DialogContent className="flex h-[85vh] max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(960px,90vw)]">
+          <DialogHeader className="shrink-0 gap-1 border-b p-4 pr-14">
+            <DialogTitle className="sr-only">
+              {testCase ? '编辑测试用例' : '新建测试用例'}
+            </DialogTitle>
+            <Input
+              id="test-case-title"
+              aria-label="用例名称"
+              placeholder="用例名称"
+              maxLength={200}
+              autoComplete="off"
+              disabled={mutation.isPending}
+              className="h-8 border-transparent bg-transparent px-1 text-lg font-semibold shadow-none hover:bg-secondary/60 focus-visible:border-input"
+              {...form.register('title')}
+            />
+            <FieldError errors={[form.formState.errors.title]} />
+            <DialogDescription className="sr-only">
               保存前请确保每一步都有可判定的预期结果。旧执行结果不会因编辑而复活。
             </DialogDescription>
           </DialogHeader>
@@ -262,15 +275,6 @@ export function TestCaseEditorDialog({
                     <FieldError errors={[form.formState.errors.requirementId]} />
                   </Field>
                 )}
-                <Field data-invalid={Boolean(form.formState.errors.title)}>
-                  <FieldLabel htmlFor="test-case-title">用例名称</FieldLabel>
-                  <Input
-                    id="test-case-title"
-                    disabled={mutation.isPending}
-                    {...form.register('title')}
-                  />
-                  <FieldError errors={[form.formState.errors.title]} />
-                </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
                     <FieldLabel>业务模块</FieldLabel>
@@ -396,7 +400,7 @@ export function TestCaseEditorDialog({
                     )}
                   />
                 </Field>
-                <Field>
+                <Field className="border-t pt-4">
                   <FieldLabel>操作步骤与预期</FieldLabel>
                   <div className="flex flex-col gap-3">
                     {steps.fields.map((field, index) => (
@@ -456,7 +460,7 @@ export function TestCaseEditorDialog({
                       .filter(Boolean)}
                   />
                 </Field>
-                <Field>
+                <Field className="border-t pt-4">
                   <FieldLabel>适用说明</FieldLabel>
                   <Controller
                     control={form.control}

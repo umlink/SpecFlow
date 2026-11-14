@@ -38,7 +38,7 @@ pnpm seed:demo
 
 数据结构以 [Prisma schema](prisma/schema.prisma) 和 [迁移目录](prisma/migrations) 为准；目标库是否已应用须通过 `db:migrate:status` 核对。迁移保留历史，使用 `migrate deploy` 发布，不对共享环境 reset/db push。生产迁移单独使用 DDL 账号，运行服务使用 DML 账号。数据库连接池示例每副本 10；副本总连接另计迁移和运维余量，以目标环境实际配置为准。
 
-启动新版本前应用待执行迁移，包括需求资料、验收标准、标签/子任务、富文本及编码助手等相关增量；不根据源码存在推断目标库已就绪。HTML 交互稿使用 parse5 静态解析与独立来源隔离预览，配置见 [部署说明](../deploy/README.md)。
+启动新版本前应用待执行迁移，包括需求资料、验收标准、标签/子任务、富文本及编码助手等相关增量；不根据源码存在推断目标库已就绪。HTML 交互稿使用 parse5 静态解析与沙箱 iframe 隔离预览（独立来源或同源），配置见 [部署说明](../deploy/README.md)。
 
 集成测试只允许显式 `TEST_DATABASE_URL` 指向 `krflow_test` 或 `krflow_test_*`，测试只清理各自 fixture。开发/测试库检查与生产 MySQL 8.4 兼容性验证分别执行。
 
@@ -94,3 +94,5 @@ SpecFlow 个人组织 Token：每名成员在一个组织内最多一个未撤�
 部署需同批切换数据库、后端、前端及 Skill 包。新增迁移转换旧内部快照并使未确认的旧测试生成请求失效；两个新增 AI 阶段继承原测试生成配置，旧生成自定义模板恢复新默认，迁移前需备份原配置供参考。
 
 需求来源写入修复：正文及资料创建、替换、删除事务局部使用 ReadCommitted，保留父行锁、版本检查和原子快照写入，避免 PAT 早期一致性读使快照序号过期。带模块、无用例的需求在原事务清理模块后删除，有用例仍拒绝。缺陷变更需求关联时重验来源用例归属；缺陷附件解除保持 reporter/assignee/manage 授权与父版本检查。
+
+SpecFlow 需求维护：`POST /api/developer/requirements/update` 复用网页需求写入规则，接受 expectedVersion、稳定幂等键和实际变更的名称/优先级/概述/验收，省略字段保留，正文 null 表示清空；不修改负责人、迭代或状态。同键原参重放仍重验访问并返回原快照，不重复递增版本。`POST /api/developer/requirements/resources/replace` 复用原资料替换事务、上传者/管理权限和节点/树版本，保留节点 ID，上传仍独立且非幂等。

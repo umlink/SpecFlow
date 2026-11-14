@@ -89,13 +89,13 @@ PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 
 
 新建需求的概述顶部使用四列版本说明表（时间、版本号、变更人、变更内容说明）。服务端为缺少模板的正文补入认证用户、组织时区当前时间、v1.0 和初始版本，保留已有正文及用户确认的表格；后续人工维护，不自动升版。
 
-| 入口                                                         | 行为                                                                                                         |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| [specflow-prd](../public/skills/specflow-prd/SKILL.md)       | 创建需求 → 自动生成 PRD → 确认上传挂载 → 多选确认业务模块并关联 → 按 UI 参考生成单文件 HTML → 确认上传挂载。 |
-| [specflow-plan](../public/skills/specflow-plan/SKILL.md)     | 读取需求、验收、采用 PRD 和完整关联任务，展示增量任务；确认后每批 1～8 项导入。                              |
-| [specflow-task](../public/skills/specflow-task/SKILL.md)     | 本人任务的方案保存、开始、代码实现、验证和确认交付连续执行。                                                 |
-| [specflow-defect](../public/skills/specflow-defect/SKILL.md) | 本人缺陷查询、复现、处理、验证和确认修复回写，等待人工复测。                                                 |
-| [specflow](../public/skills/specflow/SKILL.md)               | 总入口；也支持 `status` 只读查状态与 `logout` 退出。                                                         |
+| 入口                                                         | 行为                                                                                            |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| [specflow-prd](../public/skills/specflow-prd/SKILL.md)       | 创建需求及资料；也支持读取已有需求、确认并更新名称/优先级/概述/验收，按需替换原 PRD/HTML 节点。 |
+| [specflow-plan](../public/skills/specflow-plan/SKILL.md)     | 读取需求、验收、采用 PRD 和完整关联任务，展示增量任务；确认后每批 1～8 项导入。                 |
+| [specflow-task](../public/skills/specflow-task/SKILL.md)     | 本人任务的方案保存、开始、代码实现、验证和确认交付连续执行。                                    |
+| [specflow-defect](../public/skills/specflow-defect/SKILL.md) | 本人缺陷查询、复现、处理、验证和确认修复回写，等待人工复测。                                    |
+| [specflow](../public/skills/specflow/SKILL.md)               | 总入口；也支持 `status` 只读查状态与 `logout` 退出。                                            |
 
 原 `specFlow-author` 转到 `specflow-prd`，`plan/import` 转到规划，`apply/verify/finish` 按任务/缺陷转到对应入口；仅分析/仅验证的范围保留。用户不必逐条记忆旧流程意图。
 
@@ -109,9 +109,15 @@ PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 
 
 PRD 为 UTF-8 `.md` ≤1 MiB，HTML ≤5 MiB，CSS/JS 内联，不依赖网络或后端接口。生成文件及分阶段记录放在已忽略的项目 `.specflow/`，保留真实需求/附件/节点 ID，失败继续缺失步骤；不重新创建已成功需求，不自动创建任务或推进需求状态。Markdown 与 Mermaid 支持范围见 [规范](../public/skills/specflow/references/markdown.md)。
 
+### 更新已有需求
+
+明确要求更新时由 specflow-prd 接收原需求引用、详情链接或已确认项目中的编码/名称，只补目标和本次变更的缺口。读取当前版本并展示具体差异，按已授权内容调用 `POST /api/developer/requirements/update`，只传 title/priority/descriptionMd/acceptanceCriteriaMd 中实际变动的字段，省略表示保留，正文/验收明确清空才传 null。支持 expectedVersion 和稳定幂等键，未修改的富文本、负责人、迭代及状态保留；409 不只换版本重提。普通需求引用仍默认进入任务规划，明确更新意图才转此分支。
+
+只改字段不重做文件；用户要求修订 PRD/交互稿时，先选原节点并确认实际文件，再上传并调用 `POST /api/developer/requirements/resources/replace`，校验 node.version 和共享 treeVersion，保留原节点 ID、名称及父目录。仅明确新增资料时才新建挂载，不以重复挂载绕过文件权限。HTML 目录不代表已读取原稿，局部修订需要可核对的实际原文件。模块仅按确认清单补充，不自动删除或改名。各步骤独立记录和回读，成功幂等重放不重复变更；未知上传不自动重传。
+
 ## 固定请求模板与跨平台调用
 
-24 个接口文件各提供唯一固定请求模板，包含方法、路径、凭据种类、JSON body 或 multipart query/file，以及变量的确切来源和缺失处理。AI 按已确认输入和上一接口结果填值，保留整数、布尔、null 和数组类型，不重新设计请求；必填/条件必填缺失时只补当前缺口。可选未提供的字段删除，业务值不会被当作 shell 代码或再次展开的模板。
+26 个接口文件各提供唯一固定请求模板，包含方法、路径、凭据种类、JSON body 或 multipart query/file，以及变量的确切来源和缺失处理。AI 按已确认输入和上一接口结果填值，保留整数、布尔、null 和数组类型，不重新设计请求；必填/条件必填缺失时只补当前缺口。可选未提供的字段删除，业务值不会被当作 shell 代码或再次展开的模板。
 
 当前会话优先复用宿主原生 HTTP 工具；需要终端时，Windows 使用 `curl.exe` 或已有 PowerShell，macOS/Linux 使用已有 curl 或 PowerShell 7。每个会话只选择一次工具，只读当前平台分支，不批量探测、不自动安装依赖、不生成专用客户端脚本。JSON 使用序列化器和 UTF-8，curl 从文件发送正文，PowerShell 使用原生对象和明确 JSON 深度；上传只发送已确认单文件，由客户端生成 multipart boundary。
 

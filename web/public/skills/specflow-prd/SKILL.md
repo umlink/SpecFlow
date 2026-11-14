@@ -1,15 +1,22 @@
 ---
 name: specflow-prd
-description: 分步创建 AIFlow 需求，依次收集名称、优先级、概述、验收和可选迭代，确认后创建本人负责的需求，再生成并确认上传 PRD、提取并多选确认业务模块，最后确认上传单文件高保真 HTML 交互稿。
+description: 创建或更新 AIFlow 需求及 PRD、HTML 交互稿。新建时逐项收集字段并确认创建；更新时读取指定已有需求、确认差异并按版本保存，仅按需替换原资料节点或补充业务模块。
 ---
 
-# SpecFlow 创建需求与资料
+# SpecFlow 创建或更新需求与资料
 
 先读 [执行边界](../specflow/references/execution.md)；只执行当前入口和当前步骤允许的必要动作。
 
 需要 HTTP 时使用 [固定请求构造](../specflow/references/request-building.md)；当前会话复用一种传输方式，只填当前接口模板，不重新设计请求。
 
-共享文档位于同级 `specflow/references/`。开始 HTTP 操作前读 [通用协议](../specflow/references/protocol.md)，认证缺失时按 [本地认证](../specflow/references/local-auth.md) 登录；编写正文前读 [Markdown/Mermaid 规范](../specflow/references/markdown.md)。这是分阶段向导，不要求用户一次提供全部字段或自己整理接口 JSON。
+共享文档位于同级 `specflow/references/`。开始 HTTP 操作前读 [通用协议](../specflow/references/protocol.md)，认证缺失时按 [本地认证](../specflow/references/local-auth.md) 登录；编写正文前读 [Markdown/Mermaid 规范](../specflow/references/markdown.md)。不要求用户自己整理接口 JSON。
+
+## 选择新建或更新
+
+- 用户明确新建需求时，按下面的新建向导执行。
+- 用户明确修改已有需求的名称、优先级、概述、验收，或修订其 PRD/交互稿时，进入 [更新已有需求](references/update.md)，完成后按更新结果结束，不继续下面的新建向导。
+- 目标不清楚时只询问新建还是更新，以及更新的目标；不能因为查找失败而改为新建。
+- 仅更新指定范围。只改需求字段不自动重做资料；只修订 PRD/HTML 不改需求字段，不创建任务或推进需求状态。
 
 ## 项目定位
 

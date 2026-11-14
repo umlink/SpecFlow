@@ -4,23 +4,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-    {
-      name: 'isolate-requirement-preview',
-      configureServer(server) {
-        server.middlewares.use((request, response, next) => {
-          if (request.url?.split('?')[0] === '/api/requirement-preview/render') {
-            response.statusCode = 404;
-            response.end();
-            return;
-          }
-          next();
-        });
-      },
-    },
-  ],
+  plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   /**
    * 预先声明全部运行时依赖，避免 dev 期间发现新的懒加载依赖后触发二次预构建。

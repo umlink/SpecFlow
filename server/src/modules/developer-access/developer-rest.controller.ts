@@ -51,6 +51,10 @@ import {
   resourceUploadResponse,
   createResourceInput,
   createResourceResponse,
+  updateRequirementInput,
+  updateRequirementResponse,
+  replaceResourceInput,
+  replaceResourceResponse,
 } from './developer-authoring.dto.js';
 import * as dto from './developer-rest.dto.js';
 const modulesQueryInput = z.strictObject({ projectId: z.uuid(), requirementId: z.uuid() });
@@ -192,6 +196,19 @@ export class DeveloperRestController {
   ) {
     return this.authoring.createRequirement(actor, input);
   }
+  @Post('requirements/update')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerUpdateRequirement',
+    status: 200,
+    response: updateRequirementResponse,
+  })
+  updateRequirement(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: updateRequirementInput }) input: z.infer<typeof updateRequirementInput>,
+  ) {
+    return this.authoring.updateRequirement(actor, input);
+  }
   @Post('requirements/business-modules/query')
   @Header('Cache-Control', 'private, no-store')
   @ApiEndpoint({
@@ -242,6 +259,19 @@ export class DeveloperRestController {
     @Body({ schema: createResourceInput }) input: z.infer<typeof createResourceInput>,
   ) {
     return this.authoring.createResource(actor, input);
+  }
+  @Post('requirements/resources/replace')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerReplaceRequirementResource',
+    status: 200,
+    response: replaceResourceResponse,
+  })
+  replaceResource(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: replaceResourceInput }) input: z.infer<typeof replaceResourceInput>,
+  ) {
+    return this.authoring.replaceResource(actor, input);
   }
   @Post('requirements/resource-uploads')
   @Header('Cache-Control', 'private, no-store')

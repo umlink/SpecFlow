@@ -3,7 +3,8 @@ set -eu
 
 # Render only these placeholders; nginx variables such as $uri stay literal.
 export REQUIREMENT_PREVIEW_ORIGIN="${REQUIREMENT_PREVIEW_ORIGIN:-}"
-if [ -n "$REQUIREMENT_PREVIEW_ORIGIN" ]; then
+# Same-origin preview reuses the main virtual host; a second server_name would shadow it.
+if [ -n "$REQUIREMENT_PREVIEW_ORIGIN" ] && [ "$REQUIREMENT_PREVIEW_ORIGIN" != "${APP_ORIGIN:-}" ]; then
   if ! printf '%s' "$REQUIREMENT_PREVIEW_ORIGIN" | grep -Eq '^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$'; then
     echo 'REQUIREMENT_PREVIEW_ORIGIN must be an exact HTTPS origin without a path' >&2
     exit 1

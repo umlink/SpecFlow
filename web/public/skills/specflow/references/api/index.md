@@ -13,9 +13,11 @@
 | [查询项目需求](list-requirements.md)              | `/api/developer/requirements/query`                  | 只读           |
 | [读取需求、PRD 和关联任务](get-requirement.md)    | `/api/developer/requirements/context`                | 只读           |
 | [创建草案需求](create-requirement.md)             | `/api/developer/requirements`                        | 幂等业务写入   |
+| [更新已有需求字段](update-requirement.md)         | `/api/developer/requirements/update`                 | 幂等业务写入   |
 | [查询需求业务模块](list-business-modules.md)      | `/api/developer/requirements/business-modules/query` | 只读           |
 | [确认后批量保存业务模块](add-business-modules.md) | `/api/developer/requirements/business-modules`       | 幂等业务写入   |
 | [挂载已上传的需求资料](attach-resource.md)        | `/api/developer/requirements/resources`              | 幂等业务写入   |
+| [替换已有需求资料](replace-resource.md)           | `/api/developer/requirements/resources/replace`      | 幂等业务写入   |
 | [上传需求 PRD 或 HTML 资料](upload-resource.md)   | `/api/developer/requirements/resource-uploads`       | 非幂等文件上传 |
 | [读取任务上下文](get-task.md)                     | `/api/developer/tasks/context`                       | 只读           |
 | [查询本人项目任务](list-my-tasks.md)              | `/api/developer/tasks/query`                         | 只读           |
@@ -33,4 +35,4 @@
 
 本目录与现有 Controller/Zod/OpenAPI 核对。字段表未表达的跨字段、字节、真实来源及权限条件写在各接口调用前/后续规则中；JSON Schema 不替代业务校验。修改契约时同步更新对应文件及其末尾指纹，不能只修改指纹跳过内容核对。
 
-契约指纹计算：取导出 OpenAPI 中该 operation，与大写 `method`、完整 `path` 组成 `{method,path,operation}`；JSON 对象键递归排序，UTF-8、不转义 Unicode、无多余空白，计算 SHA256。它只用于核对接口快照，不替代上面的业务规则校验。
+契约指纹计算：默认取导出 OpenAPI 中该 operation，与大写 `method`、完整 `path` 组成 `{method,path,operation}`；JSON 对象键递归排序，UTF-8、不转义 Unicode、无多余空白，计算 SHA256。显式标有 `hash-input: sorted operation JSON` 的旧文件只对 operation 对象按相同排序编码计算，按其标记核对。指纹只用于核对接口快照，不替代上面的业务规则校验。

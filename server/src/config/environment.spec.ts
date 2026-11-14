@@ -47,6 +47,21 @@ describe('environment configuration', () => {
     ).toHaveProperty('DATABASE_URL');
   });
 
+  it('accepts a same-origin preview origin and still requires HTTPS in production', () => {
+    expect(
+      validateEnvironment({
+        ...productionEnvironment,
+        REQUIREMENT_PREVIEW_ORIGIN: 'https://app.example.test',
+      }).REQUIREMENT_PREVIEW_ORIGIN,
+    ).toBe('https://app.example.test');
+    expect(() =>
+      validateEnvironment({
+        ...productionEnvironment,
+        REQUIREMENT_PREVIEW_ORIGIN: 'http://preview.example.test',
+      }),
+    ).toThrow('REQUIREMENT_PREVIEW_ORIGIN');
+  });
+
   it('normalizes an explicit valid port and preserves safe defaults', () => {
     expect(validateEnvironment({ PORT: '3100' })).toMatchObject({
       PORT: 3100,

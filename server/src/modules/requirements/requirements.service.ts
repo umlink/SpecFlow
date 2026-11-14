@@ -364,108 +364,133 @@ export class RequirementsService {
     projectId: string,
     id: string,
     body: z.infer<typeof dto.requirementPatch>,
+    key?: string,
   ) {
     projectDocuments(body);
     return dbTransaction(
       this.db,
       async (tx) => {
         await this.access.project(actor, tenantId, projectId, { tx, write: true });
-        await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
-        await tx.$queryRaw`SELECT id FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
-        const old = await tx.requirements.findFirst({
-          where: { id, tenantId, projectId },
-          select: { ...detailSelect, assigneeId: true },
-        });
-        if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-        if (old.version !== body.version)
-          throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-        if (body.labelIds !== undefined)
-          await replaceLabels(tx, tenantId, projectId, id, 'requirement', body.labelIds);
-        const row = await tx.requirements.update({
-          where: { id, version: body.version },
-          data: {
-            documents: mergeDocuments(
-              body,
-              ['descriptionMd', 'acceptanceCriteriaMd'],
-              old.documents,
-            ),
-            ...(body.title === undefined ? {} : { title: body.title }),
-            ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
-            ...(body.acceptanceCriteriaMd === undefined
-              ? {}
-              : { acceptanceCriteriaMd: body.acceptanceCriteriaMd }),
-            ...(body.priority === undefined ? {} : { priority: body.priority }),
-            ...(body.assigneeId === undefined ? {} : { assigneeId: body.assigneeId }),
-            version: { increment: 1 },
-          },
-          select: detailSelect,
-        });
-        const changedFields = [
-          ...(old.title !== row.title ? ['title'] : []),
-          ...(old.descriptionMd !== row.descriptionMd ? ['descriptionMd'] : []),
-          ...(old.acceptanceCriteriaMd !== row.acceptanceCriteriaMd
-            ? ['acceptanceCriteriaMd']
-            : []),
-        ];
-        if (
-          body.attachments ||
-          body.descriptionMd !== undefined ||
-          body.acceptanceCriteriaMd !== undefined
-        ) {
-          const mountIds =
-            body.attachments?.mountIds ??
-            (
-              await tx.attachmentReferences.findMany({
-                where: {
-                  tenantId,
-                  projectId,
-                  documentType: 'requirement',
-                  documentId: id,
-                  referenceType: 'mount',
-                },
-                select: { attachmentId: true },
-              })
-            ).map((ref) => ref.attachmentId);
-          await this.attachments.syncReferences(
-            tx,
-            actor,
-            { tenantId, projectId, documentType: 'requirement', documentId: id },
-            { mountIds, markdown: referenceMarkdown(row) },
-          );
-        }
-        if (changedFields.length)
-          await this.changes.record(
-            tx,
-            actor,
-            { tenantId, projectId, requirementId: id },
-            {
-              sourceKind: 'requirement',
-              action: 'update',
-              changedFields,
-            },
-          );
-        if (body.assigneeId !== undefined && old.assigneeId !== body.assigneeId)
-          await this.notifications.emit(tx, {
-            eventId: `requirement.assignment.${id}.${row.version}`,
-            tenantId,
-            projectId,
-            type: 'task_assigned',
-            documentType: 'requirement',
-            documentId: id,
-            title: row.title,
-            actorId: actor.userId,
-            recipientIds: [old.assigneeId, body.assigneeId].filter(
-              (id): id is string => id !== null,
-            ),
+        const apply = async () => {
+          await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
+          await tx.$queryRaw`SELECT id FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
+          const old = await tx.requirements.findFirst({
+            where: { id, tenantId, projectId },
+            select: { ...detailSelect, assigneeId: true },
           });
-        await writeAudit(tx, {
-          tenantId,
-          actorUserId: actor.userId,
-          action: 'requirement.update',
-          objectType: 'requirement',
-          objectId: id,
-        });
-        return detail(row);
+          if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+          if (old.version !== body.version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+          if (body.labelIds !== undefined)
+            await replaceLabels(tx, tenantId, projectId, id, 'requirement', body.labelIds);
+          const row = await tx.requirements.update({
+            where: { id, version: body.version },
+            data: {
+              documents: mergeDocuments(
+                body,
+                ['descriptionMd', 'acceptanceCriteriaMd'],
+                old.documents,
+              ),
+              ...(body.title === undefined ? {} : { title: body.title }),
+              ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
+              ...(body.acceptanceCriteriaMd === undefined
+                ? {}
+                : { acceptanceCriteriaMd: body.acceptanceCriteriaMd }),
+              ...(body.priority === undefined ? {} : { priority: body.priority }),
+              ...(body.assigneeId === undefined ? {} : { assigneeId: body.assigneeId }),
+              version: { increment: 1 },
+            },
+            select: detailSelect,
+          });
+          const changedFields = [
+            ...(old.title !== row.title ? ['title'] : []),
+            ...(old.descriptionMd !== row.descriptionMd ? ['descriptionMd'] : []),
+            ...(old.acceptanceCriteriaMd !== row.acceptanceCriteriaMd
+              ? ['acceptanceCriteriaMd']
+              : []),
+          ];
+          if (
+            body.attachments ||
+            body.descriptionMd !== undefined ||
+            body.acceptanceCriteriaMd !== undefined
+          ) {
+            const mountIds =
+              body.attachments?.mountIds ??
+              (
+                await tx.attachmentReferences.findMany({
+                  where: {
+                    tenantId,
+                    projectId,
+                    documentType: 'requirement',
+                    documentId: id,
+                    referenceType: 'mount',
+                  },
+                  select: { attachmentId: true },
+                })
+              ).map((ref) => ref.attachmentId);
+            await this.attachments.syncReferences(
+              tx,
+              actor,
+              { tenantId, projectId, documentType: 'requirement', documentId: id },
+              { mountIds, markdown: referenceMarkdown(row) },
+            );
+          }
+          if (changedFields.length)
+            await this.changes.record(
+              tx,
+              actor,
+              { tenantId, projectId, requirementId: id },
+              {
+                sourceKind: 'requirement',
+                action: 'update',
+                changedFields,
+              },
+            );
+          if (body.assigneeId !== undefined && old.assigneeId !== body.assigneeId)
+            await this.notifications.emit(tx, {
+              eventId: `requirement.assignment.${id}.${row.version}`,
+              tenantId,
+              projectId,
+              type: 'task_assigned',
+              documentType: 'requirement',
+              documentId: id,
+              title: row.title,
+              actorId: actor.userId,
+              recipientIds: [old.assigneeId, body.assigneeId].filter(
+                (id): id is string => id !== null,
+              ),
+            });
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'requirement.update',
+            objectType: 'requirement',
+            objectId: id,
+          });
+          return detail(row);
+        };
+        if (!key) return apply();
+        return idempotent(
+          tx,
+          {
+            tenantId,
+            userId: actor.userId,
+            scope: 'requirement.update',
+            key,
+            method: 'PATCH',
+            path: `/tenants/${tenantId}/projects/${projectId}/requirements/${id}`,
+            body,
+            validateReplay: async () => {
+              const exists = await tx.requirements.findFirst({
+                where: { id, tenantId, projectId },
+                select: { id: true },
+              });
+              if (!exists) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+            },
+          },
+          dto.requirementResponse,
+          apply,
+        );
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );

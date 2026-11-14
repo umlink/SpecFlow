@@ -44,7 +44,8 @@ export class RequirementPreviewController {
     const origin = this.config.get<string>('REQUIREMENT_PREVIEW_ORIGIN');
     const appOrigin = new URL(this.config.get<string>('APP_ORIGIN') ?? 'http://127.0.0.1:5173')
       .origin;
-    // The server is private behind the proxy. The app virtual host must deny this route.
+    // The server is private behind the proxy. Only the configured preview host may render,
+    // and it may be the app host itself when same-origin preview is configured.
     if (
       !origin ||
       request.headers.host?.toLowerCase().replace(/:443$/, '') !== new URL(origin).host ||
@@ -103,7 +104,7 @@ export class RequirementPreviewController {
       .header('Referrer-Policy', 'no-referrer');
     reply.header(
       'Content-Security-Policy',
-      `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${appOrigin}; sandbox allow-scripts`,
+      `default-src 'none'; script-src 'unsafe-inline' https: http:; style-src 'unsafe-inline' https: http:; img-src data: blob: https: http:; font-src data: https: http:; media-src https: http:; connect-src https: http:; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${appOrigin}; sandbox allow-scripts`,
     );
     reply.header(
       'Permissions-Policy',

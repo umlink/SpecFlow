@@ -106,7 +106,18 @@ export function SelectValue({
     </span>
   );
 }
-export const SelectContent = DropdownMenuContent;
+/**
+ * 弹层宽度默认跟随触发器（`--anchor-width`），触发器偏窄时长选项会折行。
+ * 这里按最长选项伸展，并以触发器宽度为下限，避免固定枚举在筛选区换行。
+ */
+export function SelectContent({ className, ...props }: ComponentProps<typeof DropdownMenuContent>) {
+  return (
+    <DropdownMenuContent
+      className={cn('w-max min-w-(--anchor-width) max-w-[min(24rem,calc(100vw-2rem))]', className)}
+      {...props}
+    />
+  );
+}
 export const SelectItem = DropdownMenuRadioItem;
 export const SelectGroup = DropdownMenuGroup;
 export const SelectLabel = DropdownMenuLabel;

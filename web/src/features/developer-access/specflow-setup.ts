@@ -40,7 +40,7 @@ export function specflowSetupMarkdown(context: ReturnType<typeof guideContext>):
     '',
     '| 入口 | 用途 |',
     '| --- | --- |',
-    '| specflow-prd | 创建需求、PRD 与交互稿 |',
+    '| specflow-prd | 创建或更新需求、PRD 与交互稿 |',
     '| specflow-plan | 拆解任务 |',
     '| specflow-task | 执行本人任务 |',
     '| specflow-defect | 修复本人缺陷 |',

@@ -1,4 +1,5 @@
-# Reference for non-Compose deployments. Compose generates this virtual host automatically.
+# Reference for non-Compose deployments. Compose generates this virtual host automatically
+# only when REQUIREMENT_PREVIEW_ORIGIN differs from APP_ORIGIN.
 # Replace BOTH example origins and provide a certificate covering this preview host.
 # Keep the NestJS upstream private. No SPA, login, cookies or ordinary API is exposed here.
 server {
@@ -21,10 +22,12 @@ server {
 }
 
 # Main app host configuration must:
-# 1. keep /api/requirement-preview/render denied (already in nginx.conf);
+# 1. proxy /api/requirement-preview/render without inheriting X-Frame-Options or
+#    frame-ancestors 'none' (nginx.conf does this, and the backend rejects foreign Hosts);
 # 2. add frame-src https://preview.example.net to its existing CSP;
 # 3. extend form-action 'self' https://preview.example.net in the same CSP;
 # 4. set REQUIREMENT_PREVIEW_ORIGIN=https://preview.example.net on both server replicas;
 # 5. keep APP_ORIGIN equal to the exact app HTTPS origin.
+# Setting REQUIREMENT_PREVIEW_ORIGIN to APP_ORIGIN instead skips this virtual host entirely.
 # In Compose, REQUIREMENT_PREVIEW_ORIGIN renders both the main CSP and preview host;
 # this example is not mounted. Supply preview-fullchain.pem and preview-privkey.pem.

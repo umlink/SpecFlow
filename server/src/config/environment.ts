@@ -98,14 +98,13 @@ export const environmentSchema = z
   .superRefine((value, context) => {
     if (
       value.REQUIREMENT_PREVIEW_ORIGIN &&
-      (value.REQUIREMENT_PREVIEW_ORIGIN === new URL(value.APP_ORIGIN).origin ||
-        (value.NODE_ENV === 'production' &&
-          !value.REQUIREMENT_PREVIEW_ORIGIN.startsWith('https://')))
+      value.NODE_ENV === 'production' &&
+      !value.REQUIREMENT_PREVIEW_ORIGIN.startsWith('https://')
     )
       context.addIssue({
         code: 'custom',
         path: ['REQUIREMENT_PREVIEW_ORIGIN'],
-        message: 'Separate HTTPS preview origin required.',
+        message: 'HTTPS preview origin required.',
       });
     if (value.NODE_ENV !== 'production') return;
     for (const key of ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'CSRF_SECRET'] as const) {

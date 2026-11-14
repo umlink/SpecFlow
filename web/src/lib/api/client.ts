@@ -62,7 +62,9 @@ const authPath = (url: string) => new URL(url).pathname.startsWith('/api/auth/')
 const context = (): AuthContext =>
   auth?.context() ?? { token: null, tenantId: null, scopeVersion: 0 };
 const requestTimeoutMs = 30_000;
-const streamTimeoutMs = 120_000;
+const streamTimeoutMs = 180_000;
+const longAiPath =
+  /^\/api\/tenants\/[^/]+\/(?:ai\/(?:connection-tests|features\/[^/]+\/preview)|projects\/[^/]+\/(?:requirements\/[^/]+\/(?:breakdown-requests|confirm-breakdown|analysis-conversations\/[^/]+\/messages|test-case-generations|test-case-impact-analyses|business-modules\/generate)|weekly-report-requests|risk-advice-requests))(?:\/|$)/;
 export const apiClient = createClient<paths>({
   baseUrl: window.location.origin,
   credentials: 'same-origin',
@@ -76,7 +78,9 @@ export const apiClient = createClient<paths>({
       request.headers.get('accept')?.includes('text/event-stream') ||
         new URL(request.url).pathname.endsWith('/stream')
         ? streamTimeoutMs
-        : requestTimeoutMs,
+        : longAiPath.test(new URL(request.url).pathname)
+          ? 180_000
+          : requestTimeoutMs,
     );
     try {
       return await fetch(new Request(request, { signal: controller.signal }));
@@ -109,6 +113,19 @@ apiClient.use({
   async onResponse({ request, response }) {
     const sent = requestContexts.get(request) ?? context();
     responseContexts.set(response, { ...sent, method: request.method, signal: request.signal });
+    // These writes are not replayable. Restore credentials for the user's explicit retry.
+    if (
+      response.status === 401 &&
+      auth &&
+      !authPath(request.url) &&
+      !['GET', 'HEAD'].includes(request.method) &&
+      !request.headers.has('idempotency-key') &&
+      !request.headers.get('accept')?.includes('text/event-stream')
+    ) {
+      if (sent.scopeVersion !== context().scopeVersion || request.signal.aborted) stale();
+      if (context().token === sent.token) await auth.refresh();
+      if (sent.scopeVersion !== context().scopeVersion || request.signal.aborted) stale();
+    }
     if (
       (response.status === 403 || response.status === 404) &&
       !authPath(request.url) &&
@@ -354,6 +371,10 @@ export async function readApi<T>(
   operation: () => Promise<ApiResult>,
   schema: z.ZodType<T>,
 ): Promise<T> {
+  return expectApi(await readRawApi(operation), schema);
+}
+/** Authenticated GET/HEAD including files; no retry is attempted after a body stream starts. */
+export async function readRawApi(operation: () => Promise<ApiResult>): Promise<ApiResult> {
   const initial = context();
   try {
     let result = await operation();
@@ -370,7 +391,8 @@ export async function readApi<T>(
         stale();
     }
     if (result.response.status === 401 && auth) auth.expired();
-    return expectApi(result, schema);
+    assertResponseScope(result.response);
+    return result;
   } catch (error) {
     if (isAbortError(error)) throw error;
     throw networkError(error);

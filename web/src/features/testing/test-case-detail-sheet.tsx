@@ -157,6 +157,8 @@ function ScopedDetail({
               );
       request.current = null;
       setUncertain(false);
+      setConflicted(false);
+      setError(null);
       client.setQueryData(testCaseQuery(tenantId, projectId, caseId).queryKey, row);
       await client.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
       return row;
@@ -487,6 +489,27 @@ function ScopedDetail({
                 <AlertTitle>操作未完成</AlertTitle>
                 <AlertDescription>
                   {error}
+                  {conflicted && !draft && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setBusy(true);
+                        void query
+                          .refetch()
+                          .then((result) => {
+                            if (result.isSuccess) {
+                              setConflicted(false);
+                              setError(null);
+                            }
+                          })
+                          .finally(() => setBusy(false));
+                      }}
+                    >
+                      加载最新数据
+                    </Button>
+                  )}
                   {uncertain && (
                     <Button
                       size="sm"

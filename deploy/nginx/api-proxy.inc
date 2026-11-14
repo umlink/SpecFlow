@@ -1,6 +1,6 @@
 proxy_pass http://krflow_api;
 proxy_http_version 1.1;
-proxy_set_header Host $host;
+proxy_set_header Host $http_host;
 proxy_set_header X-Forwarded-Proto https;
 # Overwrite caller-controlled forwarding headers; Fastify trusts only this proxy.
 proxy_set_header X-Forwarded-For $remote_addr;

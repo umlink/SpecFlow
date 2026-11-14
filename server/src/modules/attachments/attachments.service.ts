@@ -790,7 +790,7 @@ export class AttachmentsService implements OnModuleInit {
         tenantId,
         projectId,
         documentType: z
-          .enum(['requirement', 'task', 'iteration', 'comment'])
+          .enum(['requirement', 'task', 'iteration', 'comment', 'defect'])
           .parse(ref.documentType),
         documentId: ref.documentId,
       };

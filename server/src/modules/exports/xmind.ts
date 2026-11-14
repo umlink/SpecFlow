@@ -121,30 +121,32 @@ export async function xmindFile(title: string, cases: XmindCase[]): Promise<Buff
       [...groups.values()]
         .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
         .map((group) =>
-          Topic(group.name).children(
-            group.cases
-              .sort((a, b) => a.code.localeCompare(b.code, 'zh-CN', { numeric: true }))
-              .map((item) =>
-                Topic(`${item.code} ${item.title}`)
-                  .labels([
-                    item.priority,
-                    status[item.executionStatus] ?? item.executionStatus,
-                    ...(item.assignee ? [item.assignee] : []),
-                  ])
-                  .children([
-                    ...(item.precondition?.trim()
-                      ? [Topic('前置条件').children([Topic(item.precondition)])]
-                      : []),
-                    Topic('测试步骤').children(
-                      item.steps.map((step, index) =>
-                        Topic(`${index + 1}. ${step.action}`).children([
-                          Topic(`预期：${step.expected}`),
-                        ]),
+          Topic(group.name)
+            .labels(group.cases[0]?.moduleId == null ? ['未关联业务模块'] : [])
+            .children(
+              group.cases
+                .sort((a, b) => a.code.localeCompare(b.code, 'zh-CN', { numeric: true }))
+                .map((item) =>
+                  Topic(`${item.code} ${item.title}`)
+                    .labels([
+                      item.priority,
+                      status[item.executionStatus] ?? item.executionStatus,
+                      ...(item.assignee ? [item.assignee] : []),
+                    ])
+                    .children([
+                      ...(item.precondition?.trim()
+                        ? [Topic('前置条件').children([Topic(item.precondition)])]
+                        : []),
+                      Topic('测试步骤').children(
+                        item.steps.map((step, index) =>
+                          Topic(`${index + 1}. ${step.action}`).children([
+                            Topic(`预期：${step.expected}`),
+                          ]),
+                        ),
                       ),
-                    ),
-                  ]),
-              ),
-          ),
+                    ]),
+                ),
+            ),
         ),
     ),
   );

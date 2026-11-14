@@ -717,6 +717,9 @@ export class WorkItemCommandsService {
               await tx.requirementPreviewTickets.deleteMany({
                 where: { tenantId, projectId, requirementId: id },
               });
+              await tx.requirementBusinessModules.deleteMany({
+                where: { tenantId, projectId, requirementId: id },
+              });
               await tx.requirements.delete({ where: { id, version } });
             } else await tx.tasks.delete({ where: { id, version } });
             await writeAudit(tx, {

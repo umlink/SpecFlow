@@ -168,10 +168,24 @@ export function TestCaseEditorDialog({
     },
     onSuccess: async () => {
       keyRef.current = null;
+      form.reset(defaultValues(testCase));
+      setModuleOption(null);
+      setAssigneeOption(null);
       await queryClient.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
       onOpenChange(false);
     },
   });
+  function changeOpen(next: boolean) {
+    if (mutation.isPending) return;
+    if (!next) {
+      if (form.formState.isDirty && !window.confirm('放弃尚未保存的测试用例修改？')) return;
+      form.reset(defaultValues(testCase));
+      keyRef.current = null;
+      setModuleOption(null);
+      setAssigneeOption(null);
+    }
+    onOpenChange(next);
+  }
   async function submit(values: FormValues): Promise<void> {
     form.clearErrors('root');
     try {
@@ -195,15 +209,7 @@ export function TestCaseEditorDialog({
         dirty={(open && form.formState.isDirty) || additionalDirty}
         description="测试用例还有未保存内容，离开会丢失本次编辑。"
       />
-      <Dialog
-        open={open}
-        onOpenChange={(next) => {
-          if (mutation.isPending) return;
-          if (!next && form.formState.isDirty && !window.confirm('放弃尚未保存的测试用例修改？'))
-            return;
-          onOpenChange(next);
-        }}
-      >
+      <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent className="flex h-[85dvh] max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
           <DialogHeader className="shrink-0 border-b p-4 pr-14">
             <DialogTitle>{testCase ? '编辑测试用例' : '新建测试用例'}</DialogTitle>
@@ -478,7 +484,7 @@ export function TestCaseEditorDialog({
                 type="button"
                 variant="secondary"
                 disabled={mutation.isPending}
-                onClick={() => onOpenChange(false)}
+                onClick={() => changeOpen(false)}
               >
                 取消
               </Button>

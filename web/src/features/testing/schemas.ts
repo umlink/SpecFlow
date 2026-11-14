@@ -158,6 +158,10 @@ export const testCaseAiContextSchema = z.object({
     incremental: z.boolean(),
   }),
 });
+export const contentChangeReadSchema = testCaseAiContextSchema.pick({
+  latestChangeRevision: true,
+  changeNotice: true,
+});
 export type TestCaseSummary = z.infer<typeof testCaseSummarySchema>;
 export type TestCase = z.infer<typeof testCaseSchema>;
 export type TestCaseList = z.infer<typeof testCaseListSchema>;

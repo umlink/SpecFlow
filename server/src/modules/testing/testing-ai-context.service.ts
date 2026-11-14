@@ -29,6 +29,7 @@ const source = z.object({
 const caseRow = z.object({
   id: z.string(),
   code: z.string(),
+  version: z.number().int().nonnegative().optional(),
   title: z.string(),
   businessModuleId: z.string().nullable(),
   state: z.string(),
@@ -182,6 +183,7 @@ export class TestingAiContextService {
             select: {
               id: true,
               code: true,
+              version: true,
               title: true,
               businessModuleId: true,
               state: true,

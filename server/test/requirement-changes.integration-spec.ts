@@ -1,4 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AccessService } from '../src/modules/access/access.service.js';
+import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
+import { RequirementResourcesService } from '../src/modules/requirements/requirement-resources.service.js';
+import { RequirementsService } from '../src/modules/requirements/requirements.service.js';
+import { resourceCreate } from '../src/modules/requirements/dto/requirement-resources.dto.js';
+import { newId } from '../src/common/utils/id.js';
 import { AuthService } from '../src/modules/identity/auth.service.js';
 import { RequirementChangesService } from '../src/modules/requirements/requirement-changes.service.js';
 import { attachmentSchema } from '../src/modules/attachments/dto/attachments.dto.js';
@@ -14,8 +20,10 @@ beforeAll(async () => {
   f = await scopedFixture(storage);
 });
 afterAll(async () => {
+  if (f) await f.db.personalAccessTokens.deleteMany({ where: { tenantId: f.tenantId } });
   await f?.cleanup();
 });
+afterEach(() => vi.restoreAllMocks());
 
 function scope(requirementId: string) {
   return { tenantId: f.tenantId, projectId: f.projectId, requirementId };
@@ -79,6 +87,84 @@ async function addPrd(requirementId: string, content: string) {
 }
 
 describe('requirement content snapshots', () => {
+  it.each(['web', 'pat'] as const)(
+    'keeps both changes when %s resource creation waits behind a content update',
+    async (kind) => {
+      const r = await createRequirement();
+      const attachment = await upload(r.id, '# concurrent PRD');
+      await f.db.tenantSettings.update({
+        where: { tenantId: f.tenantId },
+        data: { developerAccessEnabled: true },
+      });
+      const token =
+        kind === 'pat'
+          ? await f.app
+              .get(DeveloperTokensService)
+              .create(f.member, f.tenantId, { name: 'Source race' })
+          : null;
+      const actor = token ? { ...f.member, personalTokenId: token.item.id } : f.member;
+      const access = f.app.get(AccessService);
+      const original = access.project.bind(access);
+      let ready = () => {},
+        resume = () => {},
+        paused = false;
+      const entered = new Promise<void>((resolve) => {
+        ready = resolve;
+      });
+      const released = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      vi.spyOn(access, 'project').mockImplementation(async (...args) => {
+        const result = await original(...args);
+        if (!paused && args[3]?.write) {
+          paused = true;
+          ready();
+          await released;
+        }
+        return result;
+      });
+      const save = f.app.get(RequirementResourcesService).create(
+        actor,
+        scope(r.id),
+        resourceCreate.parse({
+          category: 'prd',
+          nodeType: 'file',
+          name: 'Concurrent PRD',
+          attachmentId: attachment.id,
+          treeVersion: 0,
+        }),
+        newId(),
+      );
+      const outcome = save.then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      );
+      await entered;
+      try {
+        const updated = await f.app
+          .get(RequirementsService)
+          .patch(f.member, f.tenantId, f.projectId, r.id, {
+            version: r.version,
+            title: 'Concurrent updated title',
+          });
+        expect(updated.title).toBe('Concurrent updated title');
+      } finally {
+        resume();
+      }
+      const result = await outcome;
+      expect(result).not.toHaveProperty('error');
+      const current = await f.db.requirements.findUniqueOrThrow({ where: { id: r.id } });
+      expect(current.contentChangeRevision).toBe(2);
+      const snapshots = await f.db.requirementSourceSnapshots.findMany({
+        where: { requirementId: r.id },
+        orderBy: { seq: 'asc' },
+      });
+      expect(snapshots.map((row) => row.seq)).toEqual([0, 1, 2]);
+      expect(snapshots[2]?.parentSourceSnapshotId).toBe(snapshots[1]?.id);
+      expect(JSON.stringify(snapshots[2]?.snapshotJson)).toContain('Concurrent updated title');
+      expect(JSON.stringify(snapshots[2]?.snapshotJson)).toContain('Concurrent PRD');
+    },
+  );
   it('keeps replaced and deleted source files readable from their immutable snapshots', async () => {
     const requirement = await createRequirement();
     const initial = await f.db.requirements.findUniqueOrThrow({

@@ -20,6 +20,8 @@ const rowSchema = z.object({
     .pipe(z.number().int().nonnegative().max(4294967295)),
   authorId: z.string().optional(),
   status: z.string().optional(),
+  reporterId: z.string().optional(),
+  assigneeId: z.string().nullable().optional(),
 });
 const documentTables = {
   requirement: Prisma.sql`requirements`,
@@ -41,9 +43,13 @@ export async function attachmentDocument(
   const extra = doc.documentType === 'comment' ? Prisma.sql`AND deleted_at IS NULL` : Prisma.empty;
   const author = doc.documentType === 'comment' ? Prisma.sql`,author_id AS authorId` : Prisma.empty;
   const state = doc.documentType === 'iteration' ? Prisma.sql`,status` : Prisma.empty;
+  const defect =
+    doc.documentType === 'defect'
+      ? Prisma.sql`,reporter_id AS reporterId,assignee_id AS assigneeId`
+      : Prisma.empty;
   const rows = z.array(rowSchema).parse(
     await tx.$queryRaw`
-    SELECT version ${author} ${state} FROM ${table} WHERE id=${doc.documentId}
+    SELECT version ${author} ${state} ${defect} FROM ${table} WHERE id=${doc.documentId}
     AND tenant_id=${doc.tenantId} AND project_id=${doc.projectId} ${extra} ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
   );
   const row = rows[0];
@@ -95,6 +101,13 @@ export function requireDocumentEdit(
   if (doc.documentType === 'iteration' && row.status === 'completed')
     throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
   if (doc.documentType === 'comment' && row.authorId !== actor.userId)
+    throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+  if (
+    doc.documentType === 'defect' &&
+    !(['owner', 'admin'].includes(scope.member.role) || scope.project.leaderId === actor.userId) &&
+    row.reporterId !== actor.userId &&
+    row.assigneeId !== actor.userId
+  )
     throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
 }
 

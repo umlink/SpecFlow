@@ -55,6 +55,7 @@ export const taskHistoryQuery = (tenantId: string, projectId: string, taskId: st
   });
 /** Derived read models: they settle behind the write instead of holding it open. */
 const derivedTaskKeys = (tenantId: string, projectId: string) => [
+  ['tenant', tenantId, 'project', projectId, 'overview'],
   ['tenant', tenantId, 'workbench'],
   ['tenant', tenantId, 'project', projectId, 'dashboard'],
   ['tenant', tenantId, 'project', projectId, 'risks'],

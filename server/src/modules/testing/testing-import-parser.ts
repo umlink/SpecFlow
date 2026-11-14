@@ -53,8 +53,12 @@ export const importExcelHeaders = [
 ] as const;
 
 function value(cell: ExcelJS.Cell) {
-  if (cell.type === ExcelJS.ValueType.Formula || cell.type === ExcelJS.ValueType.SharedString)
-    return '';
+  if (cell.type === ExcelJS.ValueType.Formula) {
+    const result = cell.result;
+    if (typeof result === 'string' || typeof result === 'number' || typeof result === 'boolean')
+      return String(result);
+    throw new Error(`单元格 ${cell.address} 的公式没有可用的缓存结果，请先在 Excel 中计算并保存。`);
+  }
   return cell.text;
 }
 
@@ -154,13 +158,35 @@ export async function parseExcelCases(bytes: Buffer): Promise<ImportedCase[]> {
   if (!sheet) throw new BusinessError(400, 'INVALID_FILE_TYPE', 'Excel 文件没有工作表。');
   if (sheet.rowCount > maxRows + 1 || sheet.columnCount > importExcelHeaders.length)
     throw new BusinessError(413, 'FILE_TOO_LARGE', 'Excel 行或列超过导入限制。');
-  const header = importExcelHeaders.map((_, index) => value(sheet.getRow(1).getCell(index + 1)));
+  let header: string[];
+  try {
+    header = importExcelHeaders.map((_, index) => value(sheet.getRow(1).getCell(index + 1)));
+  } catch {
+    throw new BusinessError(400, 'INVALID_FILE_TYPE', 'Excel 表头包含无法读取的公式。');
+  }
   if (importExcelHeaders.some((name, index) => header[index] !== name))
     throw new BusinessError(400, 'INVALID_FILE_TYPE', 'Excel 表头不符合测试用例导入模板。');
   const rows: ImportedCase[] = [];
   for (let number = 2; number <= sheet.rowCount; number++) {
     const row = sheet.getRow(number);
-    const cells = importExcelHeaders.map((_, index) => value(row.getCell(index + 1)));
+    let cells: string[];
+    try {
+      cells = importExcelHeaders.map((_, index) => value(row.getCell(index + 1)));
+    } catch (error) {
+      rows.push({
+        row: number,
+        title: null,
+        moduleName: '',
+        assigneeName: '',
+        priority: '',
+        method: '',
+        preconditionMd: null,
+        steps: [],
+        applicabilityMd: null,
+        error: error instanceof Error ? error.message : '单元格无法解析。',
+      });
+      continue;
+    }
     if (cells.every((item) => !item.trim())) continue;
     try {
       rows.push({
@@ -259,7 +285,7 @@ export async function parseXmindCases(bytes: Buffer): Promise<ImportedCase[]> {
         rows.push({
           row: rows.length + 1,
           title,
-          moduleName: module.title,
+          moduleName: module.labels?.includes('未关联业务模块') ? '' : module.title,
           assigneeName:
             labels.find(
               (label) => !['P0', 'P1', 'P2', 'P3', '待测试', '通过', '失败'].includes(label),

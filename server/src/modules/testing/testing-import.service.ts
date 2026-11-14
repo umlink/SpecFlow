@@ -151,7 +151,7 @@ export class TestingImportService {
             let importedCount = 0;
             let duplicateCount = 0;
             const inserts: {
-              businessModuleId: string;
+              businessModuleId: string | null;
               assigneeId: string;
               title: string;
               priority: z.infer<typeof dto.testCaseCreate>['priority'];
@@ -161,8 +161,8 @@ export class TestingImportService {
               applicabilityMd: string | null | undefined;
             }[] = [];
             const existing = new Set(
-              existingCases.flatMap((item) =>
-                item.businessModuleId ? [`${item.businessModuleId}\u0000${item.title.trim()}`] : [],
+              existingCases.map(
+                (item) => `${item.businessModuleId ?? ''}\u0000${item.title.trim()}`,
               ),
             );
             for (const row of rows) {
@@ -175,12 +175,14 @@ export class TestingImportService {
                 invalid('请先将模板中的示例用例修改为实际用例。');
                 continue;
               }
-              const businessModuleId = moduleByName.get(row.moduleName);
-              if (!businessModuleId) {
+              const businessModuleId = row.moduleName.trim()
+                ? moduleByName.get(row.moduleName)
+                : null;
+              if (businessModuleId === undefined) {
                 invalid('业务模块必须与当前需求的业务模块名称完全一致。');
                 continue;
               }
-              const duplicateKey = `${businessModuleId}\u0000${row.title?.trim() ?? ''}`;
+              const duplicateKey = `${businessModuleId ?? ''}\u0000${row.title?.trim() ?? ''}`;
               if (row.title?.trim() && existing.has(duplicateKey)) {
                 duplicateCount++;
                 continue;
@@ -201,16 +203,18 @@ export class TestingImportService {
                 );
                 continue;
               }
-              const input = dto.testCaseCreate.safeParse({
-                businessModuleId,
-                assigneeId,
-                title: row.title ?? '',
-                priority: row.priority || 'P2',
-                method: method(row.method || 'manual'),
-                preconditionMd: row.preconditionMd,
-                steps: row.steps,
-                applicabilityMd: row.applicabilityMd,
-              });
+              const input = dto.testCaseCreate
+                .extend({ businessModuleId: z.uuid().nullable() })
+                .safeParse({
+                  businessModuleId,
+                  assigneeId,
+                  title: row.title ?? '',
+                  priority: row.priority || 'P2',
+                  method: method(row.method || 'manual'),
+                  preconditionMd: row.preconditionMd,
+                  steps: row.steps,
+                  applicabilityMd: row.applicabilityMd,
+                });
               if (!input.success) {
                 invalid(input.error.issues[0]?.message ?? '用例字段不合法。');
                 continue;

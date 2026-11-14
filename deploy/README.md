@@ -16,9 +16,13 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up --build -d
 
 Node镜像沿固定22.23.4基线，pnpm10.33.4；server运行镜像去除开发依赖，迁移镜像保留CLI，生产以node用户运行。MySQL卷持久化，上传仅使用有界临时目录，不使用附件共享卷；七牛对象是独立持久化边界。
 
+每个服务副本的 `/tmp` tmpfs 为 256MiB，用于最多 8 份、每份 20MiB 的上传暂存并保留余量；tmpfs 消耗宿主内存，两个副本须合并计入内存预算。Web 镜像内含 `api-proxy.inc`，Compose 挂载仅用于覆盖。Nginx 1.28 upstream 使用 shared zone、Docker DNS `127.0.0.11` 和 `resolve`，后端容器 IP 改变后自动更新；非 Docker 部署须替换为对应可信 DNS。
+
+同步 AI 与 SSE 路径的代理空闲读取上限 165 秒，Web 相应总预算 180 秒；普通 API 保持 15 秒代理/30 秒客户端预算。同步模型 deadline 至多 125 秒、服务端流上限 140 秒，额外预算留给上下文和响应处理。预览转发保留 Host 端口，非默认 HTTPS 端口需同时配置精确的 APP_ORIGIN/REQUIREMENT_PREVIEW_ORIGIN。仅配置修改不代表完成慢模型、容器换 IP、并发暂存或真实 TLS 验收。
+
 专用backend网段172.30.42.0/24，动态地址池172.30.42.128/25，Nginx静态172.30.42.2。Fastify仅信任`["172.30.42.2/32"]`；Nginx覆盖X-Forwarded-For为真实对端地址，不追加客户端伪造头。换网段时同步Compose与信任配置并重新验证来源IP。数据库每副本池10，总连接至少预留两个池及迁移/运维余量。
 
-`/api`与`/api/*`只代理后端，不回SPA；其他路由history fallback。请求体21MiB，AI路由读取135秒，普通API15秒，关闭/报表仍受服务端更短预算。Nginx流式代理不缓冲CSV/附件，未设置对非幂等命令的代理重试。认证Cookie仅HTTPS，公共APP_ORIGIN必须与浏览器地址完全一致。
+`/api`与`/api/*`只代理后端，不回SPA；其他路由history fallback。请求体21MiB，AI路由读取165秒，普通API15秒，关闭/报表仍受服务端更短预算。Nginx流式代理不缓冲CSV/附件，未设置对非幂等命令的代理重试。认证Cookie仅HTTPS，公共APP_ORIGIN必须与浏览器地址完全一致。
 
 ## 平台和演示初始化
 

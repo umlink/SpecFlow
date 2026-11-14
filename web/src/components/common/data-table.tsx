@@ -134,7 +134,7 @@ export function DataTable<TData>({
       ...preferences,
       // Essential columns stay visible even when browser storage was edited or is stale.
       columnVisibility: {
-        ...preferences.columnVisibility,
+        ...(showColumnSettings ? preferences.columnVisibility : {}),
         ...essentialVisibility,
       },
     },

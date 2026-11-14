@@ -47,7 +47,7 @@ export class RequirementPreviewController {
     // The server is private behind the proxy. The app virtual host must deny this route.
     if (
       !origin ||
-      request.headers.host !== new URL(origin).host ||
+      request.headers.host?.toLowerCase().replace(/:443$/, '') !== new URL(origin).host ||
       request.headers.origin !== appOrigin
     )
       throw new BusinessError(403, 'FORBIDDEN');

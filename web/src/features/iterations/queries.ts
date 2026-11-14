@@ -118,6 +118,9 @@ export function invalidateIterationScope(
 ): Promise<void> {
   return Promise.all([
     queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'overview'],
+    }),
+    queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'tasks'],
     }),
     queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId, 'task'] }),

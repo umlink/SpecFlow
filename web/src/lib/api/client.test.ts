@@ -6,13 +6,76 @@ import {
   idempotentWriteApi,
   writeApi,
   writeNoContentApi,
+  readRawApi,
 } from './client';
 import { serverErrorCodes } from './error-codes';
 
 describe('generated HTTP client', () => {
+  it('refreshes an unsafe write for the next explicit attempt without replaying it', async () => {
+    let token = 'expired';
+    const refresh = vi.fn(() => {
+      token = 'renewed';
+      return Promise.resolve();
+    });
+    configureApiAuth({
+      context: () => ({ token, scopeVersion: 1, tenantId: null }),
+      refresh,
+      denied: () => undefined,
+      expired: () => undefined,
+    });
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{}', { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const operation = () =>
+        apiClient.POST('/api/tenants/{tenantId}/notifications/{id}/read', {
+          params: { path: { tenantId: 'tenant', id: 'notice' } },
+        });
+      await expect(writeNoContentApi(operation)).rejects.toMatchObject({ status: 401 });
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await writeNoContentApi(operation);
+      const request = fetchMock.mock.calls[1]?.[0];
+      expect(request instanceof Request && request.headers.get('Authorization')).toBe(
+        'Bearer renewed',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('refreshes file GETs once and keeps the binary body', async () => {
+    let token = 'expired';
+    const refresh = vi.fn(() => {
+      token = 'renewed';
+      return Promise.resolve();
+    });
+    configureApiAuth({
+      context: () => ({ token, scopeVersion: 2, tenantId: null }),
+      refresh,
+      denied: () => undefined,
+      expired: () => undefined,
+    });
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{}', { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response('file', { headers: { 'Content-Type': 'application/octet-stream' } }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const result = await readRawApi(() => apiClient.GET('/api/health/live', { parseAs: 'blob' }));
+      expect(result.data).toMatchObject({ size: 4, type: 'application/octet-stream' });
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it.each([
     { kind: 'ordinary HTTP', sse: false, timeout: 30_000 },
-    { kind: 'SSE headers', sse: true, timeout: 120_000 },
+    { kind: 'SSE headers', sse: true, timeout: 180_000 },
   ])('uses the configured deadline for $kind', async ({ sse, timeout }) => {
     vi.useFakeTimers();
     vi.stubGlobal(
@@ -55,7 +118,7 @@ describe('generated HTTP client', () => {
     }
   });
   it.each(['generation', 'impact analysis'] as const)(
-    'waits for a 20-second testing AI %s response instead of reporting an unknown network result',
+    'waits for a 40-second testing AI %s response instead of reporting an unknown network result',
     async (phase) => {
       vi.useFakeTimers();
       const requestId = '00000000-0000-4000-8000-000000000091';
@@ -76,7 +139,7 @@ describe('generated HTTP client', () => {
                   { headers: { 'Content-Type': 'application/json' } },
                 ),
               ),
-            20_000,
+            40_000,
           );
           input.signal.addEventListener(
             'abort',
@@ -116,7 +179,7 @@ describe('generated HTTP client', () => {
           (data) => ({ data }),
           (error: unknown) => ({ error }),
         );
-        await vi.advanceTimersByTimeAsync(20_000);
+        await vi.advanceTimersByTimeAsync(40_000);
         expect(await result).toEqual({ data: { requestId } });
         expect(delayedFetch).toHaveBeenCalledTimes(1);
       } finally {

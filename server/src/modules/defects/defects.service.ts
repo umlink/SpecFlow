@@ -312,14 +312,16 @@ export class DefectsService {
       await this.access.project(actor, tenantId, projectId, { tx });
       if (query.personScope === 'selected')
         await this.activeMemberIds(tx, tenantId, projectId, query.personIds ?? []);
+      const { cursor: encodedCursor, ...filters } = query;
       const binding = {
         tenantId,
         projectId,
         resource: 'defects',
-        query,
+        userId: actor.userId,
+        query: filters,
         sort: 'updatedAt_desc_id_desc',
       };
-      const cursor = decodeCursor(query.cursor, binding);
+      const cursor = decodeCursor(encodedCursor, binding);
       const personFilter =
         query.personScope === 'assigned_to_me'
           ? { assigneeId: actor.userId }
@@ -547,6 +549,15 @@ export class DefectsService {
         body.requirementId === undefined
           ? null
           : await this.requirementSnapshot(tx, tenantId, projectId, body.requirementId);
+      if (body.requirementId !== undefined && current.sourceTestCaseId) {
+        const source = await this.sourceCase(tx, tenantId, projectId, current.sourceTestCaseId);
+        if (!source || source.requirementId !== body.requirementId)
+          throw new BusinessError(
+            400,
+            commonErrorCodes.FIELD_VALIDATION,
+            'Test source requirement does not match.',
+          );
+      }
       const iteration =
         body.iterationId === undefined
           ? null

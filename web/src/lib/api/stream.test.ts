@@ -29,7 +29,7 @@ beforeEach(() => {
   });
 });
 describe('authenticated POST SSE reader', () => {
-  it('cancels a body still waiting for its terminal event at 120 seconds', async () => {
+  it('cancels a body still waiting for its terminal event at 180 seconds', async () => {
     vi.useFakeTimers();
     const cancel = vi.fn();
     const body = new ReadableStream<Uint8Array>({ cancel });
@@ -55,7 +55,7 @@ describe('authenticated POST SSE reader', () => {
           return error;
         },
       );
-      await vi.advanceTimersByTimeAsync(119_999);
+      await vi.advanceTimersByTimeAsync(179_999);
       expect(settled).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
       expect(await result).toMatchObject({

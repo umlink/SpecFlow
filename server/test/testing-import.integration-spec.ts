@@ -38,6 +38,72 @@ async function requirement() {
   return id;
 }
 
+it.each(['xlsx', 'xmind'] as const)(
+  'roundtrips unclassified %s cases and detects duplicate empty-module titles',
+  async (format) => {
+    const requirementId = await requirement();
+    const bytes =
+      format === 'xlsx'
+        ? await excel([
+            [
+              '',
+              'unclassified case',
+              '',
+              '',
+              '',
+              '',
+              'P2',
+              '人工',
+              '',
+              '',
+              '',
+              '1. action',
+              '1. result',
+              '',
+              '',
+              '',
+            ],
+          ])
+        : await xmindFile('requirement', [
+            {
+              code: 'SCOPED-C-1',
+              title: 'unclassified case',
+              moduleId: null,
+              moduleName: '未分类',
+              priority: 'P2',
+              executionStatus: 'pending',
+              assignee: '',
+              precondition: null,
+              steps: [{ action: 'action', expected: 'result' }],
+            },
+          ]);
+    const first = await upload(f.member, requirementId, format, bytes);
+    expect(first.statusCode, first.body).toBe(200);
+    expect(testCaseImportResponse.parse(first.json<unknown>())).toMatchObject({
+      importedCount: 1,
+      invalidCount: 0,
+    });
+    expect(
+      await f.db.testCases.findFirst({
+        where: { requirementId },
+        select: { businessModuleId: true },
+      }),
+    ).toEqual({ businessModuleId: null });
+    const exported = await f.request(
+      f.member,
+      'GET',
+      `/exports/test-cases.${format}?requirementId=${requirementId}`,
+    );
+    expect(exported.statusCode, exported.body).toBe(200);
+    const again = await upload(f.member, requirementId, format, exported.rawPayload);
+    expect(again.statusCode, again.body).toBe(200);
+    expect(testCaseImportResponse.parse(again.json<unknown>())).toMatchObject({
+      importedCount: 0,
+      duplicateCount: 1,
+      invalidCount: 0,
+    });
+  },
+);
 async function module(requirementId: string, name = '账号登录') {
   const id = newId();
   await f.db.requirementBusinessModules.create({

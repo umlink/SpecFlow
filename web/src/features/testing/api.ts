@@ -5,6 +5,7 @@ import {
   generationSchema,
   impactAnalysisSchema,
   testCaseAiContextSchema,
+  contentChangeReadSchema,
   testCaseAiRequestSchema,
   testCaseListSchema,
   testCaseSchema,
@@ -140,7 +141,7 @@ export function markTestCaseChangeRead(
           body: { revision },
         },
       ),
-    testCaseAiContextSchema,
+    contentChangeReadSchema,
   );
 }
 export function startTestCaseGeneration(

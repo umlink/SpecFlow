@@ -64,9 +64,10 @@ src/
 链路固定为：页面/业务 hook → feature api → lib/api/client → 服务端。TanStack Query 管服务端数据；RHF 管表单；Zustand 只管确需共享的 UI 状态。一个数据来源不同时复制到 Query、store 和 local state。
 
 - client 统一 base URL（默认同源 /api）、认证、超时/AbortSignal、Problem Details 归一和 requestId；页面不直接 fetch/Axios，不用全局拦截器写业务提示或擅自跳页面。
-- 普通前端请求超时统一 30 秒，SSE 请求单独 120 秒；连接等待与流读取沿用统一请求层的取消检查，不在业务页面另设超时。Query 的缓存时间、轮询和防抖不属于请求超时。
+- 普通前端请求超时 30 秒；同步 AI 白名单请求与 SSE 使用 180 秒预算，路径集中在 client，连接等待与流读取沿用统一请求层的取消检查，不在业务页面另设超时。服务端流上限 140 秒，部署 AI 代理空闲读取预算 165 秒；同步模型 deadline 最多两次 60 秒加 5 秒，另为上下文读取等留余量。Query 的缓存时间、轮询和防抖不属于请求超时。
 - access token 按认证方案在内存持有，refresh 交 HttpOnly Cookie；不把长期令牌、模型/七牛 Key 写 localStorage 或 VITE_*。Cookie 刷新链路按部署明确 credentials/CSRF 与 CORS。
 - 认证阶段 401 统一 single-flight 刷新，最多重放一次明确可重放的请求；刷新明确认证失败才结束会话。网络/5xx/409 保留身份、页面和编辑内容；403 保留全局登录，进入无权/组织停用反馈并清理受限查询缓存，不继续显示已撤权内容；上游模型错误不能触发登出。不可确认是否已执行的写请求先按幂等标识/结果查询处理，文件流不盲目重放。
+- GET 文件下载通过 readRawApi 复用刷新与作用域校验；文件传输开始后不自动重放。无幂等保护的写请求遇 401 时恢复凭据并保留当前错误与输入，由用户显式重试；幂等写入和 SSE 沿用既有一次刷新重放路径。
 - Query key 必含数据依赖：如 `[tenantId, projectId, 'tasks', filters]`；组织资源省 projectId，全局/平台资源用独立命名空间。queryFn 传递 signal；切换上下文取消旧请求并隔离/清理对应缓存，不用上一租户 placeholderData。旧 mutation 响应不更新新上下文 UI。
 - 成功 mutation 按本次作用域失效相关 keys；默认写操作 retry=false。只读查询仅对临时网络/5xx 至多重试一次，401/403/404/409/参数错误不重试；主动取消或切上下文的 Abort 不重试、不弹失败 toast；AI 生成用显式 mutation，周报按原请求回查，不因组件挂载自动生成。
 - 表单字段错误留在表单；409 保留本人输入并说明版本/状态冲突，不能以重新 refetch 自动重置脏表单。相同错误只在负责该交互的一层提示一次。

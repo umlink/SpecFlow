@@ -399,7 +399,7 @@ export function MarkdownEditor({
   function applyLink() {
     if (!editor) return;
     const href = linkDraft.trim();
-    if (href && !inlineAttachmentId(href) && !/^(https?:\/\/|mailto:|\/|#)/i.test(href)) {
+    if (href && !inlineAttachmentId(href) && !/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(href)) {
       setLinkError('请输入 http(s)、mailto、站内路径或锚点链接。');
       return;
     }

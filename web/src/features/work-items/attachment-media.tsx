@@ -10,19 +10,20 @@ const pending = new Map<string, Promise<string>>();
 function remember(key: string, make: () => Promise<string>): Promise<string> {
   const existing = cache.get(key) ?? pending.get(key);
   if (existing) return Promise.resolve(existing);
-  const promise = make().then((url) => {
-    pending.delete(key);
-    cache.set(key, url);
-    if (cache.size > CACHE_LIMIT) {
-      const oldest = cache.keys().next().value;
-      if (oldest) {
-        const stale = cache.get(oldest);
-        if (stale) URL.revokeObjectURL(stale);
-        cache.delete(oldest);
+  const promise = make()
+    .then((url) => {
+      cache.set(key, url);
+      if (cache.size > CACHE_LIMIT) {
+        const oldest = cache.keys().next().value;
+        if (oldest) {
+          const stale = cache.get(oldest);
+          if (stale) URL.revokeObjectURL(stale);
+          cache.delete(oldest);
+        }
       }
-    }
-    return url;
-  });
+      return url;
+    })
+    .finally(() => pending.delete(key));
   pending.set(key, promise);
   return promise;
 }

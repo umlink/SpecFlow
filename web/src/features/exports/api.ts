@@ -1,5 +1,5 @@
 import type { operations } from '@/lib/api/schema';
-import { apiClient, apiError, assertResponseScope } from '@/lib/api/client';
+import { apiClient, apiError, assertResponseScope, readRawApi } from '@/lib/api/client';
 
 export type ExportKind = 'tasks' | 'requirements' | 'time-entries' | 'defects' | 'test-cases';
 const fileNames: Record<ExportKind, string> = {
@@ -80,7 +80,7 @@ export async function downloadExport(
   selection: ExportSelection,
   signal?: AbortSignal,
 ): Promise<void> {
-  const result = await request(tenantId, projectId, selection, signal);
+  const result = await readRawApi(() => request(tenantId, projectId, selection, signal));
   assertResponseScope(result.response);
   if (!result.response.ok) throw apiError(result.response.status, await errorBody(result.response));
   signal?.throwIfAborted();

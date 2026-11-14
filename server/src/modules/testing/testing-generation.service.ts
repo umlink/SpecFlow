@@ -478,12 +478,23 @@ export class TestingGenerationService {
             }),
             tx.testCases.findMany({
               where: { tenantId, projectId, requirementId, id: { in: caseIds } },
-              select: { id: true, state: true },
+              select: { id: true, state: true, version: true },
             }),
             tx.testCases.count({ where: { tenantId, projectId, requirementId, state: 'active' } }),
           ]);
           if (targets.length !== caseIds.length)
             throw new BusinessError(409, 'AI_REQUEST_INVALIDATED');
+          for (const target of targets) {
+            const captured = params.data.sourceSnapshot.capture.cases.find(
+              (item) => item.id === target.id,
+            );
+            if (captured?.version === undefined || captured.version !== target.version)
+              throw new BusinessError(
+                409,
+                commonErrorCodes.VERSION_CONFLICT,
+                'Test cases changed after analysis. Run a new analysis before confirming.',
+              );
+          }
           const validModules = new Set(modules.map((module) => module.id));
           const additions = selected.filter((proposal) => proposal.operation === 'add').length;
           if (activeCount + additions > activeCasesPerRequirement)

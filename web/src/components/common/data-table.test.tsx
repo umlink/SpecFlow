@@ -92,7 +92,7 @@ describe('DataTable user preferences', () => {
       'test.table',
       JSON.stringify({ columnSizing: {}, columnVisibility: { name: false } }),
     );
-    render(<DataTable {...props} bordered />);
+    render(<DataTable {...props} bordered showColumnSettings />);
     const only = screen.getByRole('columnheader');
     expect(within(only).queryByRole('separator')).not.toBeInTheDocument();
     expect(only.style.boxShadow).toBe('');
@@ -193,7 +193,7 @@ describe('DataTable user preferences', () => {
       'test.table',
       JSON.stringify({ columnSizing: {}, columnVisibility: { name: false } }),
     );
-    render(<DataTable {...props} columns={withFooter} totalCount={1} />);
+    render(<DataTable {...props} columns={withFooter} totalCount={1} showColumnSettings />);
     expect(screen.queryByText('仅合计列')).not.toBeInTheDocument();
     expect(screen.getByText('合计')).toBeInTheDocument();
   });
@@ -241,10 +241,19 @@ describe('DataTable user preferences', () => {
       'test.table',
       JSON.stringify({ columnSizing: {}, columnVisibility: { id: false, name: false } }),
     );
-    render(<DataTable {...props} />);
+    render(<DataTable {...props} showColumnSettings />);
     expect(screen.getByRole('columnheader', { name: /编码/ })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: /名称/ })).not.toBeInTheDocument();
     expect(screen.getByText('R-1')).toBeInTheDocument();
+  });
+  it('ignores legacy hidden columns when column controls are unavailable', () => {
+    localStorage.setItem(
+      'test.table',
+      JSON.stringify({ columnSizing: { name: 180 }, columnVisibility: { name: false } }),
+    );
+    render(<DataTable {...props} />);
+    expect(screen.getByRole('columnheader', { name: /名称/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '显示列' })).not.toBeInTheDocument();
   });
 
   it('resets the viewport on query scope changes', () => {

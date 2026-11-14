@@ -142,7 +142,7 @@ export class ExportsService {
             row.title,
             requirement.code,
             requirement.title,
-            row.businessModule?.name ?? '未分类',
+            row.businessModule?.name ?? '',
             row.assignee?.displayName ?? '',
             row.priority,
             methods[row.method] ?? row.method,
@@ -197,6 +197,7 @@ export class ExportsService {
             createdAt: { lte: createdBefore },
             ...(after ? { id: { gt: after } } : {}),
             ...person,
+            ...(query.sourceTestCaseId ? { sourceTestCaseId: query.sourceTestCaseId } : {}),
             ...(query.requirementIds?.length
               ? { requirementId: { in: query.requirementIds } }
               : {}),
@@ -333,10 +334,14 @@ export class ExportsService {
           ],
         }));
       }
+      const keyword =
+        'q' in query && query.q
+          ? Prisma.sql`AND (x.title LIKE ${'%' + query.q + '%'} OR x.code LIKE ${'%' + query.q + '%'})`
+          : Prisma.empty;
       const rows = z
         .array(workRow)
         .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select} FROM requirements x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ORDER BY x.id LIMIT ${query.limit}`,
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select} FROM requirements x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ${keyword} ORDER BY x.id LIMIT ${query.limit}`,
         );
       return rows.map((row) => ({
         id: row.id,

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { generationSchema, testCaseAiRequestSchema } from './schemas';
+import { generationSchema, testCaseAiRequestSchema, contentChangeReadSchema } from './schemas';
 
 describe('test generation source reference contract', () => {
+  it('accepts the small change-read response without requiring AI capabilities', () => {
+    expect(contentChangeReadSchema.parse({ latestChangeRevision: 2, changeNotice: null })).toEqual({
+      latestChangeRevision: 2,
+      changeNotice: null,
+    });
+  });
   const requirementId = '01900000-0000-7000-8000-000000000002';
   const moduleId = '01900000-0000-7000-8000-000000000003';
   const requestId = '01900000-0000-7000-8000-000000000004';

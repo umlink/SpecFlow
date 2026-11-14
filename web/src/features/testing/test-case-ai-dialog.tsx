@@ -17,6 +17,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { businessModulesQuery } from '@/features/requirements/business-modules-api';
 import type { RequirementDetail } from '@/features/requirements/schemas';
@@ -35,6 +36,8 @@ import { TestProposalReview } from './test-proposal-review';
 type DialogMode = 'initial' | 'impact';
 
 function errorMessage(cause: unknown): string {
+  if (cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT)
+    return '用例已被修改，请重新进行增量分析后再确认建议。';
   return cause instanceof ApiError
     ? cause.message
     : cause instanceof Error

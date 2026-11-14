@@ -1,4 +1,5 @@
 import {
+  readRawApi,
   apiClient,
   apiError,
   idempotentWriteApi,
@@ -106,10 +107,12 @@ export function getResourceMarkdown(scope: ResourceScope, id: string, signal: Ab
   );
 }
 export async function downloadResource(scope: ResourceScope, node: { id: string; name: string }) {
-  const result = await apiClient.GET(`${root}/resources/{id}/download`, {
-    params: { path: { ...scope, id: node.id } },
-    parseAs: 'blob',
-  });
+  const result = await readRawApi(() =>
+    apiClient.GET(`${root}/resources/{id}/download`, {
+      params: { path: { ...scope, id: node.id } },
+      parseAs: 'blob',
+    }),
+  );
   if (!result.response.ok) throw apiError(result.response.status, result.error);
   assertResponseScope(result.response);
   if (!(result.data instanceof Blob)) throw new Error('文件内容无效');

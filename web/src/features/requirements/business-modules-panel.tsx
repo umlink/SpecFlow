@@ -53,6 +53,8 @@ export function BusinessModulesPanel({
   const [candidates, setCandidates] = useState<GeneratedModules | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
+  const generation = useRef<{ key: string; sourceVersion: number } | null>(null);
+  const [generationUncertain, setGenerationUncertain] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<{ key: string; body: Parameters<typeof addBusinessModules>[3] } | null>(
@@ -136,24 +138,36 @@ export function BusinessModulesPanel({
             onClick={() => {
               setGenerating(true);
               setError(null);
+              const attempt = generation.current ?? { key: crypto.randomUUID(), sourceVersion };
+              generation.current = attempt;
               void generateBusinessModules(
                 tenantId,
                 projectId,
                 requirementId,
-                sourceVersion,
-                crypto.randomUUID(),
+                attempt.sourceVersion,
+                attempt.key,
               )
                 .then((result) => {
                   setCandidates(result);
                   setSelected(result.names);
+                  generation.current = null;
+                  setGenerationUncertain(false);
                 })
-                .catch((cause: unknown) =>
-                  setError(cause instanceof Error ? cause.message : '生成失败，请重试。'),
-                )
+                .catch((cause: unknown) => {
+                  const rejected =
+                    cause instanceof ApiError &&
+                    cause.status !== null &&
+                    cause.status >= 400 &&
+                    cause.status < 500;
+                  if (rejected) generation.current = null;
+                  setGenerationUncertain(!rejected);
+                  setError(cause instanceof Error ? cause.message : '生成失败，请重试。');
+                })
                 .finally(() => setGenerating(false));
             }}
           >
-            {generating ? <Spinner /> : <Sparkles data-icon="inline-start" />}AI 生成
+            {generating ? <Spinner /> : <Sparkles data-icon="inline-start" />}
+            {generationUncertain ? '重试原请求' : 'AI 生成'}
           </Button>
           <Button
             size="sm"

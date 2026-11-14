@@ -214,68 +214,72 @@ export class RequirementResourcesService {
     };
   }
   async create(actor: Actor, scope: Scope, body: z.infer<typeof dto.resourceCreate>, key: string) {
-    return this.db.$transaction(async (tx) => {
-      const parent = await this.parent(tx, actor, scope, true);
-      return idempotent(
-        tx,
-        {
-          tenantId: scope.tenantId,
-          userId: actor.userId,
-          scope: 'requirement.resource.create',
-          key,
-          method: 'POST',
-          path: scope.projectId + '/' + scope.requirementId + '/resources',
-          body,
-          validateReplay: async (result) => {
-            await this.node(tx, scope, result.node.id);
-          },
-        },
-        dto.resourceMutation,
-        async () => {
-          this.version(parent.resourceVersion, body.treeVersion);
-          const nodes = await this.nodes(tx, scope);
-          if (
-            nodes.filter((n) => n.category === body.category && n.nodeType === body.nodeType)
-              .length >= 50
-          )
-            throw new BusinessError(409, 'RESOURCE_LIMIT_EXCEEDED');
-          validateResourcePosition(nodes, body);
-          if (body.nodeType === 'folder') {
-            // Also validate the new folder's own level, not only its parent's level.
-            validateResourcePosition(
-              [
-                ...nodes,
-                {
-                  id: 'new',
-                  category: body.category,
-                  nodeType: 'folder',
-                  parentId: body.parentId,
-                  normalizedName: '',
-                },
-              ],
-              { ...body, id: 'new' },
-            );
-          }
-          const node = await tx.requirementResources.create({
-            data: {
-              id: newId(),
-              ...scope,
-              category: body.category,
-              nodeType: body.nodeType,
-              parentId: body.parentId,
-              name: body.name,
-              normalizedName: normalizedResourceName(body.name),
-              sortOrder: nodes.length,
-              attachmentId: body.attachmentId ?? null,
-              createdBy: actor.userId,
-              updatedBy: actor.userId,
+    // PAT validation may read before the parent lock; subsequent snapshots must see the latest committed sources.
+    return this.db.$transaction(
+      async (tx) => {
+        const parent = await this.parent(tx, actor, scope, true);
+        return idempotent(
+          tx,
+          {
+            tenantId: scope.tenantId,
+            userId: actor.userId,
+            scope: 'requirement.resource.create',
+            key,
+            method: 'POST',
+            path: scope.projectId + '/' + scope.requirementId + '/resources',
+            body,
+            validateReplay: async (result) => {
+              await this.node(tx, scope, result.node.id);
             },
-          });
-          if (body.attachmentId) await this.bind(tx, actor, scope, node, body.attachmentId);
-          return this.changed(tx, actor, scope, node, body.nodeType === 'file', 'create');
-        },
-      );
-    });
+          },
+          dto.resourceMutation,
+          async () => {
+            this.version(parent.resourceVersion, body.treeVersion);
+            const nodes = await this.nodes(tx, scope);
+            if (
+              nodes.filter((n) => n.category === body.category && n.nodeType === body.nodeType)
+                .length >= 50
+            )
+              throw new BusinessError(409, 'RESOURCE_LIMIT_EXCEEDED');
+            validateResourcePosition(nodes, body);
+            if (body.nodeType === 'folder') {
+              // Also validate the new folder's own level, not only its parent's level.
+              validateResourcePosition(
+                [
+                  ...nodes,
+                  {
+                    id: 'new',
+                    category: body.category,
+                    nodeType: 'folder',
+                    parentId: body.parentId,
+                    normalizedName: '',
+                  },
+                ],
+                { ...body, id: 'new' },
+              );
+            }
+            const node = await tx.requirementResources.create({
+              data: {
+                id: newId(),
+                ...scope,
+                category: body.category,
+                nodeType: body.nodeType,
+                parentId: body.parentId,
+                name: body.name,
+                normalizedName: normalizedResourceName(body.name),
+                sortOrder: nodes.length,
+                attachmentId: body.attachmentId ?? null,
+                createdBy: actor.userId,
+                updatedBy: actor.userId,
+              },
+            });
+            if (body.attachmentId) await this.bind(tx, actor, scope, node, body.attachmentId);
+            return this.changed(tx, actor, scope, node, body.nodeType === 'file', 'create');
+          },
+        );
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
   }
   async patch(actor: Actor, scope: Scope, id: string, body: z.infer<typeof dto.resourcePatch>) {
     return this.db.$transaction(async (tx) => {
@@ -325,75 +329,83 @@ export class RequirementResourcesService {
     body: z.infer<typeof dto.resourceReplace>,
     key: string,
   ) {
-    return this.db.$transaction(async (tx) => {
-      const parent = await this.parent(tx, actor, scope, true);
-      const old = await this.node(tx, scope, id);
-      await this.filePermission(tx, actor, scope, old);
-      return idempotent(
-        tx,
-        {
-          tenantId: scope.tenantId,
-          userId: actor.userId,
-          scope: 'requirement.resource.replace',
-          key,
-          method: 'POST',
-          path: scope.projectId + '/' + scope.requirementId + '/resources/' + id,
-          body,
-        },
-        dto.resourceMutation,
-        async () => {
-          this.version(parent.resourceVersion, body.treeVersion);
-          this.version(old.version, body.version);
-          if (old.nodeType !== 'file') throw new BusinessError(400, 'INVALID_FILE_TYPE');
-          const node = await tx.requirementResources.update({
-            where: { id },
-            data: {
-              attachmentId: body.attachmentId,
-              contentRevision: { increment: 1 },
-              version: { increment: 1 },
-              updatedBy: actor.userId,
-            },
-          });
-          const hashes = await tx.attachments.findMany({
-            where: {
-              id: {
-                in: [old.attachmentId, body.attachmentId].filter((id): id is string => Boolean(id)),
+    return this.db.$transaction(
+      async (tx) => {
+        const parent = await this.parent(tx, actor, scope, true);
+        const old = await this.node(tx, scope, id);
+        await this.filePermission(tx, actor, scope, old);
+        return idempotent(
+          tx,
+          {
+            tenantId: scope.tenantId,
+            userId: actor.userId,
+            scope: 'requirement.resource.replace',
+            key,
+            method: 'POST',
+            path: scope.projectId + '/' + scope.requirementId + '/resources/' + id,
+            body,
+          },
+          dto.resourceMutation,
+          async () => {
+            this.version(parent.resourceVersion, body.treeVersion);
+            this.version(old.version, body.version);
+            if (old.nodeType !== 'file') throw new BusinessError(400, 'INVALID_FILE_TYPE');
+            const node = await tx.requirementResources.update({
+              where: { id },
+              data: {
+                attachmentId: body.attachmentId,
+                contentRevision: { increment: 1 },
+                version: { increment: 1 },
+                updatedBy: actor.userId,
               },
-              tenantId: scope.tenantId,
-              projectId: scope.projectId,
-            },
-            select: { id: true, sha256: true },
-          });
-          const byId = new Map(hashes.map((file) => [file.id, file.sha256]));
-          const contentChanged = byId.get(old.attachmentId ?? '') !== byId.get(body.attachmentId);
-          if (contentChanged) await this.changes.retainCurrentSourceAttachments(tx, actor, scope);
-          await this.bind(tx, actor, scope, node, body.attachmentId);
-          return this.changed(tx, actor, scope, node, contentChanged, 'replace');
-        },
-      );
-    });
+            });
+            const hashes = await tx.attachments.findMany({
+              where: {
+                id: {
+                  in: [old.attachmentId, body.attachmentId].filter((id): id is string =>
+                    Boolean(id),
+                  ),
+                },
+                tenantId: scope.tenantId,
+                projectId: scope.projectId,
+              },
+              select: { id: true, sha256: true },
+            });
+            const byId = new Map(hashes.map((file) => [file.id, file.sha256]));
+            const contentChanged = byId.get(old.attachmentId ?? '') !== byId.get(body.attachmentId);
+            if (contentChanged) await this.changes.retainCurrentSourceAttachments(tx, actor, scope);
+            await this.bind(tx, actor, scope, node, body.attachmentId);
+            return this.changed(tx, actor, scope, node, contentChanged, 'replace');
+          },
+        );
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
   }
   async delete(actor: Actor, scope: Scope, id: string, body: z.infer<typeof dto.resourceDelete>) {
-    await this.db.$transaction(async (tx) => {
-      const parent = await this.parent(tx, actor, scope, true);
-      const old = await tx.requirementResources.findFirst({ where: { ...scope, id } });
-      if (!old) return;
-      this.version(parent.resourceVersion, body.treeVersion);
-      this.version(old.version, body.version);
-      await this.filePermission(tx, actor, scope, old);
-      if (await tx.requirementResources.count({ where: { ...scope, parentId: id } }))
-        throw new BusinessError(409, 'FOLDER_NOT_EMPTY');
-      if (old.nodeType === 'file')
-        await this.changes.retainCurrentSourceAttachments(tx, actor, scope);
-      await this.attachments.removeDocumentReferences(tx, actor, {
-        tenantId: scope.tenantId,
-        projectId: scope.projectId,
-        documentType: 'requirement_resource',
-        documentId: id,
-      });
-      await tx.requirementResources.delete({ where: { id } });
-      await this.changed(tx, actor, scope, old, old.nodeType === 'file', 'delete');
-    });
+    await this.db.$transaction(
+      async (tx) => {
+        const parent = await this.parent(tx, actor, scope, true);
+        const old = await tx.requirementResources.findFirst({ where: { ...scope, id } });
+        if (!old) return;
+        this.version(parent.resourceVersion, body.treeVersion);
+        this.version(old.version, body.version);
+        await this.filePermission(tx, actor, scope, old);
+        if (await tx.requirementResources.count({ where: { ...scope, parentId: id } }))
+          throw new BusinessError(409, 'FOLDER_NOT_EMPTY');
+        if (old.nodeType === 'file')
+          await this.changes.retainCurrentSourceAttachments(tx, actor, scope);
+        await this.attachments.removeDocumentReferences(tx, actor, {
+          tenantId: scope.tenantId,
+          projectId: scope.projectId,
+          documentType: 'requirement_resource',
+          documentId: id,
+        });
+        await tx.requirementResources.delete({ where: { id } });
+        await this.changed(tx, actor, scope, old, old.nodeType === 'file', 'delete');
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
   }
   async file(actor: Actor, scope: Scope, id: string, signal: AbortSignal) {
     const node = await this.db.$transaction(async (tx) => {

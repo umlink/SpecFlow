@@ -80,6 +80,9 @@ export function invalidateRequirementScope(
   requirementId: string,
 ): Promise<void> {
   return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId, 'overview'],
+    }),
     invalidateTaskPlans(queryClient, tenantId, projectId),
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'iterations'],

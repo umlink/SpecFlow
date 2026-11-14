@@ -1,4 +1,10 @@
-import { apiClient, apiError, assertResponseScope, idempotentWriteApi } from '@/lib/api/client';
+import {
+  readRawApi,
+  apiClient,
+  apiError,
+  assertResponseScope,
+  idempotentWriteApi,
+} from '@/lib/api/client';
 import { testCaseImportResultSchema } from './test-case-import-schemas';
 import type { TestCaseImportFormat, TestCaseImportResult } from './test-case-import-schemas';
 
@@ -37,10 +43,12 @@ export async function downloadTestCaseImportTemplate(
   requirementId: string,
   format: TestCaseImportFormat,
 ): Promise<void> {
-  const result = await apiClient.GET(`${root}/test-case-import-template`, {
-    params: { path: { tenantId, projectId, id: requirementId }, query: { format } },
-    parseAs: 'blob',
-  });
+  const result = await readRawApi(() =>
+    apiClient.GET(`${root}/test-case-import-template`, {
+      params: { path: { tenantId, projectId, id: requirementId }, query: { format } },
+      parseAs: 'blob',
+    }),
+  );
   assertResponseScope(result.response);
   if (!result.response.ok) throw apiError(result.response.status, result.error);
   if (!(result.data instanceof Blob)) throw apiError(result.response.status, undefined);

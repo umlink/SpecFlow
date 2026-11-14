@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import ExcelJS from 'exceljs';
 import { xlsxChunks } from '../exports/xlsx.js';
 import { xmindFile } from '../exports/xmind.js';
 import { importExcelHeaders, parseExcelCases, parseXmindCases } from './testing-import-parser.js';
@@ -13,6 +14,54 @@ async function excel(rows: string[][]) {
 }
 
 describe('test case import parsers', () => {
+  it('reads cached formula results and reports missing formula results per row', async () => {
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('cases');
+    sheet.addRow([...importExcelHeaders]);
+    for (let n = 0; n < 2; n++)
+      sheet.addRow([
+        '',
+        'title',
+        '',
+        '',
+        '',
+        '',
+        'P2',
+        '人工',
+        '',
+        '',
+        '',
+        '1. click',
+        '1. success',
+        '',
+        '',
+        '',
+      ]);
+    sheet.getCell('B2').value = { formula: '"computed title"', result: 'computed title' };
+    sheet.getCell('B3').value = { formula: '"missing result"' };
+    const rows = await parseExcelCases(Buffer.from(await book.xlsx.writeBuffer()));
+    expect(rows[0]?.title).toBe('computed title');
+    expect(rows[1]?.error).toContain('B3');
+  });
+  it('distinguishes unclassified XMind groups from a real module named 未分类', async () => {
+    const item = {
+      code: 'A-C-1',
+      title: 'case',
+      moduleName: '未分类',
+      priority: 'P2',
+      executionStatus: 'pending',
+      assignee: '',
+      precondition: null,
+      steps: [{ action: 'a', expected: 'b' }],
+    };
+    const rows = await parseXmindCases(
+      await xmindFile('requirement', [
+        { ...item, moduleId: null },
+        { ...item, code: 'A-C-2', moduleId: 'real-module' },
+      ]),
+    );
+    expect(rows.map((row) => row.moduleName)).toEqual(expect.arrayContaining(['', '未分类']));
+  });
   it('reads the import Excel columns and paired multiline steps', async () => {
     const rows = await parseExcelCases(
       await excel([

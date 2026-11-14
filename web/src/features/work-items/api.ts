@@ -1,4 +1,12 @@
-import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/lib/api/client';
+import {
+  readRawApi,
+  apiClient,
+  apiError,
+  expectApi,
+  idempotentWriteApi,
+  readApi,
+  assertResponseScope,
+} from '@/lib/api/client';
 import {
   attachmentListSchema,
   attachmentSchema,
@@ -118,12 +126,17 @@ export async function fetchAttachmentContent(
   attachmentId: string,
   signal: AbortSignal,
 ): Promise<Blob> {
-  const result = await apiClient.GET(
-    '/api/tenants/{tenantId}/projects/{projectId}/attachments/{id}/content',
-    { params: { path: { tenantId, projectId, id: attachmentId } }, signal, parseAs: 'blob' },
+  const result = await readRawApi(() =>
+    apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/attachments/{id}/content', {
+      params: { path: { tenantId, projectId, id: attachmentId } },
+      signal,
+      parseAs: 'blob',
+    }),
   );
   if (!result.response.ok) throw apiError(result.response.status, result.error);
-  return result.data as unknown as Blob;
+  assertResponseScope(result.response);
+  if (!(result.data instanceof Blob)) throw apiError(result.response.status, undefined);
+  return result.data;
 }
 export async function deleteAttachment(
   tenantId: string,

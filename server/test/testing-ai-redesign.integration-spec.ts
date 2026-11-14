@@ -269,7 +269,7 @@ describe('three-stage testing AI workflow', () => {
     }
   });
 
-  it('analyzes unchanged sources and permits stale AI edits while preserving the current owner', async () => {
+  it('rejects stale AI edits without overwriting a later human edit', async () => {
     const row = await requirement();
     let current = await createCase(row.id, row.moduleId);
     const executed = await f.request(
@@ -353,11 +353,11 @@ describe('three-stage testing AI workflow', () => {
         selections: [{ proposalId: 'update-1' }],
       },
     );
-    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.statusCode, saved.body).toBe(409);
     const updated = await f.db.testCases.findUniqueOrThrow({ where: { id: current.id } });
-    expect(updated.title).toBe('AI 更新用例');
+    expect(updated.title).toBe('生成后的人工改名');
     expect(updated.assigneeId).toBe(f.leader.userId);
-    expect(updated.executionStatus).toBe('pending');
+    expect(updated.executionStatus).toBe('passed');
   });
 
   it('rejects foreign module IDs and duplicate proposal or target IDs before persistence', async () => {

@@ -91,7 +91,7 @@ export function WorkbenchRequirements({
         storageKey="krflow:workbench-requirements:columns"
         growColumnId="title"
         bordered
-        maxVisibleRows={8}
+        fitContent
         footer={
           <span>
             显示最近更新的前 {data.items.length} 项，共 {data.total} 项

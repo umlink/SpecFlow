@@ -491,7 +491,7 @@ export function PlatformTenantsPanel() {
           bordered
           growColumnId="c0"
           showFooter={false}
-          maxVisibleRows={8}
+          fitContent
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

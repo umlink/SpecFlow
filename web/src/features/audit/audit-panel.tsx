@@ -150,7 +150,7 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
             showFooter={false}
             label="审计日志"
             showHeading={false}
-            maxVisibleRows={8}
+            fitContent
             columns={[
               {
                 id: 'c0',

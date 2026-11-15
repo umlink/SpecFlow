@@ -96,6 +96,7 @@ export function WeeklyReportListPage() {
         <DataTable
           label="周报历史"
           showHeading={false}
+          fitContent
           columns={[
             {
               id: 'c0',

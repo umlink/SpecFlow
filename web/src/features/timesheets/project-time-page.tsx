@@ -244,7 +244,7 @@ function CumulativeTable({ data }: { data: TimeSummary }) {
           bordered
           stickyLastColumn
           rowHeight={44}
-          className="h-80 flex-none"
+          maxVisibleRows={6}
         />
       </div>
     </section>

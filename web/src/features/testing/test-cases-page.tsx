@@ -509,7 +509,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
         </Alert>
       )}
       {query.isPending ? (
-        <Skeleton className="min-h-80 flex-1" />
+        <Skeleton className="min-h-80" />
       ) : query.isError ? (
         <Alert variant="destructive">
           <AlertTitle>用例加载失败</AlertTitle>
@@ -525,7 +525,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           resetKey={`${tenantId}:${projectId}:${params.toString()}`}
           storageKey="aiflow:test-cases:v2"
           growColumnId="title"
-          className="min-h-80 flex-1"
+          fitContent
           totalCount={query.data.pages[0]?.total}
           hasMore={query.hasNextPage}
           isLoadingMore={query.isFetchingNextPage}

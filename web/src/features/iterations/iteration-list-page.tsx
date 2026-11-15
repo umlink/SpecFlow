@@ -45,7 +45,7 @@ function ListSkeleton() {
     <div
       role="status"
       aria-label="正在加载迭代"
-      className="flex min-h-64 flex-1 flex-col overflow-hidden rounded-lg border"
+      className="flex min-h-64 flex-col overflow-hidden rounded-lg border"
     >
       {Array.from({ length: 6 }, (_, index) => (
         <Skeleton key={index} className="h-11 w-full shrink-0 rounded-none" />
@@ -273,6 +273,7 @@ export function IterationListPage() {
         <DataTable
           label="迭代表格"
           showHeading={false}
+          fitContent
           columns={tableColumns}
           data={rows}
           getRowId={(row) => row.id}

@@ -124,7 +124,7 @@ export function WorkbenchDefects({
         storageKey="krflow:workbench-defects:columns"
         growColumnId="title"
         bordered
-        maxVisibleRows={8}
+        fitContent
         footer={
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {groups.map(([key, label]) => (

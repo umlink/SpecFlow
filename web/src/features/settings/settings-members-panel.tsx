@@ -488,7 +488,7 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
             data={members}
             getRowId={(member) => member.id}
             resetKey={JSON.stringify([tenantId, page, filters])}
-            maxVisibleRows={10}
+            fitContent
             showFooter={false}
             rowHeight={56}
             growColumnId="member"

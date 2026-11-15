@@ -390,6 +390,7 @@ function TaskListPageBody() {
             <DataTable
               label="任务列表"
               showHeading={false}
+              fitContent
               columns={columns}
               data={rows}
               getRowId={(task) => task.id}

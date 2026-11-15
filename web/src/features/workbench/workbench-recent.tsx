@@ -110,7 +110,7 @@ export function WorkbenchRecent({
         storageKey="krflow:workbench-recent:columns"
         growColumnId="title"
         bordered
-        maxVisibleRows={8}
+        fitContent
         footer={<span>显示最近更新的 {data.recent.length} 项任务与需求</span>}
         emptyState={
           <WorkbenchEmpty title="还没有最近动态" description="可访问项目的更新会显示在这里。" />

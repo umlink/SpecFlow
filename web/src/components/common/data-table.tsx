@@ -69,6 +69,8 @@ export interface DataTableProps<TData> {
   rowHeight?: number;
   /** Fit short embedded tables to their content; scroll after this many visible rows. */
   maxVisibleRows?: number;
+  /** Size the table to its rows, capped by the available height; scroll inside beyond that. */
+  fitContent?: boolean;
 }
 
 const HEADER_HEIGHT = 40;
@@ -109,10 +111,13 @@ export function DataTable<TData>({
   className,
   rowHeight = 44,
   maxVisibleRows,
+  fitContent = false,
 }: DataTableProps<TData>) {
   const [preferences, setPreferences] = useState(() => readTablePreferences(storageKey));
   const [storageFailed, setStorageFailed] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(0);
+  const [contentMaxHeight, setContentMaxHeight] = useState<number>();
+  const sectionRef = useRef<HTMLElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const essentialVisibility: Record<string, boolean> = {};
   for (const column of columns) {
@@ -193,6 +198,31 @@ export function DataTable<TData>({
   }, []);
 
   useEffect(() => {
+    if (!fitContent) return;
+    const section = sectionRef.current;
+    if (!section) return;
+    // Natural-flow pages have no definite parent height, so the flex chain cannot
+    // cap the table. Use the space left in the viewport instead: it matches the
+    // section height on fixed-height pages and gives the same cap elsewhere.
+    const update = () => {
+      const top = Math.max(0, section.getBoundingClientRect().top);
+      const available = window.innerHeight - top - 24;
+      setContentMaxHeight(Math.max(HEADER_HEIGHT + rowHeight, available));
+    };
+    update();
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined' && section.parentElement) {
+      observer = new ResizeObserver(update);
+      observer.observe(section.parentElement);
+    }
+    window.addEventListener('resize', update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [fitContent, rowHeight]);
+
+  useEffect(() => {
     const element = scrollRef.current;
     if (element) {
       element.scrollTop = 0;
@@ -268,13 +298,23 @@ export function DataTable<TData>({
     header.getResizeHandler()(event);
   }
 
+  // A content-sized card keeps the outer section as its height cap: the card grows
+  // with its rows, then shrinks back to the available space so the viewport scrolls.
+  let scrollRootSizing = 'min-h-36 flex-1';
+  if (maxVisibleRows !== undefined) scrollRootSizing = 'min-h-0 flex-none';
+  else if (fitContent) scrollRootSizing = 'min-h-0 flex-1';
+
   return (
     <section
+      ref={sectionRef}
       className={cn(
         'flex min-h-0 min-w-0 flex-1 flex-col',
         maxVisibleRows !== undefined && 'flex-none',
         className,
       )}
+      style={
+        fitContent && contentMaxHeight !== undefined ? { maxHeight: contentMaxHeight } : undefined
+      }
       aria-label={label}
     >
       {(showHeading || showColumnSettings || storageFailed) && (
@@ -326,12 +366,14 @@ export function DataTable<TData>({
           )}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+      <div
+        className={cn(
+          'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card',
+          fitContent ? 'flex-initial' : 'flex-1',
+        )}
+      >
         <ScrollArea.Root
-          className={cn(
-            'relative flex min-w-0 flex-col overflow-hidden',
-            maxVisibleRows === undefined ? 'min-h-36 flex-1' : 'min-h-0 flex-none',
-          )}
+          className={cn('relative flex min-w-0 flex-col overflow-hidden', scrollRootSizing)}
           style={
             maxVisibleRows === undefined
               ? undefined

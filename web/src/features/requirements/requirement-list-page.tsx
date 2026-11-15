@@ -55,7 +55,7 @@ function ListSkeleton() {
     <div
       role="status"
       aria-label="正在加载需求"
-      className="flex min-h-64 flex-1 flex-col overflow-hidden rounded-lg border"
+      className="flex min-h-64 flex-col overflow-hidden rounded-lg border"
     >
       {Array.from({ length: 8 }, (_, index) => (
         <Skeleton key={index} className="h-11 w-full shrink-0 rounded-none" />
@@ -296,6 +296,7 @@ export function RequirementListPage() {
             key={`${tenantId}:${projectId}`}
             label="需求列表"
             showHeading={false}
+            fitContent
             bordered
             columns={columns}
             data={rows}

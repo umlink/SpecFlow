@@ -250,7 +250,7 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
             data={query.data.items}
             getRowId={(item) => item.id}
             resetKey={JSON.stringify([tenantId, page])}
-            maxVisibleRows={10}
+            fitContent
             showFooter={false}
             rowHeight={56}
             growColumnId="email"

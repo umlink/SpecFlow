@@ -123,7 +123,7 @@ export function TaskItems({
       pagination={pagination}
       totalCount={totalCount}
       emptyState={emptyState}
-      maxVisibleRows={8}
+      fitContent
     />
   );
 }

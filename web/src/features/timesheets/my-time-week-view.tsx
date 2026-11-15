@@ -326,7 +326,7 @@ export function TimeWeekTable({
       bordered
       stickyLastColumn
       rowHeight={64}
-      className="h-96 flex-none"
+      fitContent
     />
   );
 }

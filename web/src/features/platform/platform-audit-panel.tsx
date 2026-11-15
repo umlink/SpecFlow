@@ -144,7 +144,7 @@ export function PlatformAuditPanel() {
           showFooter={false}
           label="平台审计日志"
           showHeading={false}
-          maxVisibleRows={8}
+          fitContent
           columns={[
             {
               id: 'c0',

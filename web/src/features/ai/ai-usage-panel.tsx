@@ -50,7 +50,7 @@ export function AiUsagePanel({ tenantId }: { tenantId: string }) {
           <DataTable
             label="能力用量"
             showHeading={false}
-            maxVisibleRows={8}
+            fitContent
             columns={[
               {
                 id: 'c0',

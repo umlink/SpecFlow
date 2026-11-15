@@ -508,6 +508,7 @@ export function DefectListPage() {
         <DataTable
           label="缺陷表格"
           showHeading={false}
+          fitContent
           columns={tableColumns}
           data={rows}
           getRowId={(row) => row.id}

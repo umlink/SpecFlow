@@ -59,7 +59,7 @@ export const featureView = (feature: AiFeature, row: AiFeatureConfigs | null) =>
   model: row?.model ?? null,
   temperature: row?.temperature?.toNumber() ?? null,
   contextTokens: row?.contextTokens ?? null,
-  maxOutputTokens: row?.maxOutputTokens ?? 4096,
+  maxOutputTokens: row?.maxOutputTokens ?? 8192,
   promptTemplate: row?.promptTemplate ?? null,
   version: row?.version ?? 0,
   isCustom: row?.promptTemplate !== null && row?.promptTemplate !== undefined,
@@ -397,7 +397,7 @@ export class AiSettingsService {
       const validateBudget =
         validateBinding || body.contextTokens !== undefined || body.maxOutputTokens !== undefined;
       const contextTokens = body.contextTokens ?? row?.contextTokens ?? null;
-      const maxOutputTokens = body.maxOutputTokens ?? row?.maxOutputTokens ?? 4096;
+      const maxOutputTokens = body.maxOutputTokens ?? row?.maxOutputTokens ?? 8192;
       const provider =
         providerId && validateBudget
           ? await tx.aiProviders.findFirst({ where: { id: providerId, tenantId } })

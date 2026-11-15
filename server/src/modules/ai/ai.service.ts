@@ -521,7 +521,10 @@ export class AiService {
               model: feature.model,
               temperature: feature.temperature?.toNumber() ?? null,
               maxOutputTokens: feature.maxOutputTokens,
-              ...(options.feature.startsWith('test_case') ? { outputMode: 'json' as const } : {}),
+              // 全部特征都经 JSON.parse + schema 校验消费输出，统一启用 JSON 模式；
+              // provider 层只对 DeepSeek 官方 API/模型实际下发 thinking 禁用与
+              // response_format，其它 provider 收到此标记不改变行为。
+              outputMode: 'json' as const,
               timeoutMs: provider.timeoutMs,
               system: boundedSystem,
               input,

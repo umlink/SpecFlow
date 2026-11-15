@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import type { RichDocument } from '@/lib/rich-text';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -82,7 +83,7 @@ const created: Awaited<ReturnType<typeof createDefect>> = {
   fixedAt: null,
   closedAt: null,
 };
-function harness() {
+function harness(props: Partial<ComponentProps<typeof CreateDefectDialog>> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   });
@@ -90,7 +91,7 @@ function harness() {
   const router = createMemoryRouter([
     {
       path: '/',
-      element: <CreateDefectDialog tenantId={id} projectId={id} onCreated={onCreated} />,
+      element: <CreateDefectDialog tenantId={id} projectId={id} onCreated={onCreated} {...props} />,
     },
   ]);
   render(
@@ -110,6 +111,12 @@ async function submit() {
 }
 beforeEach(() => {
   vi.mocked(createDefect).mockReset();
+});
+
+it('opens from parent state without rendering an extra trigger button', async () => {
+  harness({ open: true, onOpenChange: () => {} });
+  expect(await screen.findByRole('dialog', { name: '新建缺陷' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '新建缺陷' })).not.toBeInTheDocument();
 });
 
 it.each([

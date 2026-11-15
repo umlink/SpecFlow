@@ -237,6 +237,15 @@ export function CreateDefectDialog({
     }
   }
   const disabled = mutation.isPending || resultUnknown;
+  // 受控模式下弹窗由调用方打开，未指定触发器时不再渲染多余的默认入口。
+  const dialogTrigger =
+    trigger ??
+    (controlledOpen === undefined ? (
+      <Button type="button">
+        <Plus data-icon="inline-start" />
+        新建缺陷
+      </Button>
+    ) : null);
   return (
     <>
       <UnsavedNavigation
@@ -254,16 +263,7 @@ export function CreateDefectDialog({
           setOpen(next);
         }}
       >
-        <DialogTrigger
-          render={
-            trigger ?? (
-              <Button type="button">
-                <Plus data-icon="inline-start" />
-                新建缺陷
-              </Button>
-            )
-          }
-        />
+        {dialogTrigger && <DialogTrigger render={dialogTrigger} />}
         <DialogContent
           showCloseButton={false}
           className={cn(

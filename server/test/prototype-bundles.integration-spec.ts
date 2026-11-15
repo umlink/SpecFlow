@@ -1,0 +1,334 @@
+import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+import { ConfigService } from '@nestjs/config';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { scopedFixture, type ScopedFixture } from './support/scoped-fixture.js';
+import { FakeStorage } from './support/fake-storage.js';
+import { prototypeZip } from './support/prototype-zip.js';
+import { AuthService } from '../src/modules/identity/auth.service.js';
+import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
+import { AttachmentsService } from '../src/modules/attachments/attachments.service.js';
+import { newId } from '../src/common/utils/id.js';
+import {
+  resourceTree,
+  resourceMutation,
+  previewTicket,
+} from '../src/modules/requirements/dto/requirement-resources.dto.js';
+import { attachmentSchema } from '../src/modules/attachments/dto/attachments.dto.js';
+import { sourceSnapshotResponse } from '../src/modules/requirements/dto/requirement-changes.dto.js';
+import { resourceTextResponse } from '../src/modules/developer-access/developer-sources.service.js';
+let f: ScopedFixture, requirementId: string, developerToken: string;
+const cloud = new FakeStorage(),
+  previewOrigin = 'http://127.0.0.1:5174';
+const archive = prototypeZip([
+  {
+    path: 'index.html',
+    data: '<!doctype html><html><button id="save">保存</button><script type="module" src="assets/app.js"></script><link rel="stylesheet" href="assets/style.css"><img src="images/icon.svg"><a href="pages/detail.html">详情</a></html>',
+  },
+  {
+    path: 'assets/app.js',
+    data: 'import {value} from "./value.js"; document.querySelector("#save").onclick=()=>document.querySelector("#save").textContent=value;',
+  },
+  { path: 'assets/value.js', data: 'export const value="保存成功";' },
+  { path: 'assets/style.css', data: 'button { color: rgb(20, 90, 40) }' },
+  {
+    path: 'images/icon.svg',
+    data: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="4"/></svg>',
+  },
+  { path: 'pages/detail.html', data: '<!doctype html><html><body>详情页面</body></html>' },
+]);
+async function upload(bytes: Buffer, name = 'prototype.zip', developer = false) {
+  const boundary = 'zip' + newId();
+  const access = developer
+    ? developerToken
+    : (await f.app.get(AuthService).issueAccess(f.member, f.tenantId)).accessToken;
+  return f.app.inject({
+    method: 'POST',
+    url: developer
+      ? `/api/developer/requirements/resource-uploads?projectId=${f.projectId}&requirementId=${requirementId}&category=prototype`
+      : `/api/tenants/${f.tenantId}/projects/${f.projectId}/requirements/${requirementId}/resource-uploads?category=prototype`,
+    headers: {
+      authorization: 'Bearer ' + access,
+      'content-type': 'multipart/form-data; boundary=' + boundary,
+    },
+    payload: Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${name.endsWith('.zip') ? 'application/zip' : 'text/html'}\r\n\r\n`,
+      ),
+      bytes,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]),
+  });
+}
+async function tree() {
+  return resourceTree.parse(
+    (
+      await f.request(
+        f.member,
+        'GET',
+        `/requirements/${requirementId}/resources?category=prototype`,
+      )
+    ).json<unknown>(),
+  );
+}
+async function mount(id: string) {
+  const result = await f.request(f.member, 'POST', `/requirements/${requirementId}/resources`, {
+    category: 'prototype',
+    nodeType: 'file',
+    name: newId() + '.zip',
+    attachmentId: id,
+    treeVersion: (await tree()).treeVersion,
+  });
+  expect(result.statusCode, result.body).toBe(200);
+  return resourceMutation.parse(result.json<unknown>()).node;
+}
+async function developer(path: string, payload: object) {
+  return f.app.inject({
+    method: 'POST',
+    url: '/api/developer/requirements/' + path,
+    headers: { authorization: 'Bearer ' + developerToken },
+    payload: { projectId: f.projectId, requirementId, ...payload },
+  });
+}
+async function open(node: { id: string; contentRevision: number }, entryPath?: string) {
+  const minted = await f.request(
+    f.member,
+    'POST',
+    `/requirements/${requirementId}/resources/${node.id}/preview-tickets`,
+    { contentRevision: node.contentRevision, ...(entryPath ? { entryPath } : {}) },
+  );
+  expect(minted.statusCode, minted.body).toBe(200);
+  const ticket = previewTicket.parse(minted.json<unknown>());
+  return f.app.inject({
+    method: 'POST',
+    url: '/api/requirement-preview/render',
+    headers: {
+      host: new URL(previewOrigin).host,
+      origin: f.app.get(ConfigService).get<string>('APP_ORIGIN'),
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    payload: new URLSearchParams({
+      ticket: ticket.ticket,
+      ...(entryPath ? { entryPath } : {}),
+    }).toString(),
+  });
+}
+async function asset(url: string) {
+  return f.app.inject({
+    method: 'GET',
+    url,
+    headers: { host: new URL(previewOrigin).host, origin: 'null' },
+  });
+}
+beforeAll(async () => {
+  f = await scopedFixture(cloud);
+  f.app.get(ConfigService).set('REQUIREMENT_PREVIEW_ORIGIN', previewOrigin);
+  const r = await f.request(f.member, 'POST', '/requirements', {
+    title: 'Bundle requirement',
+    descriptionMd: '静态交互稿',
+    priority: 'P2',
+  });
+  expect(r.statusCode, r.body).toBe(200);
+  requirementId = z.object({ id: z.string() }).parse(r.json<unknown>()).id;
+  await f.db.tenantSettings.update({
+    where: { tenantId: f.tenantId },
+    data: { developerAccessEnabled: true },
+  });
+  const pat = await f.app
+    .get(DeveloperTokensService)
+    .create(f.member, f.tenantId, { name: 'Bundle author' });
+  const session = await f.app.inject({
+    method: 'POST',
+    url: '/api/developer/token',
+    headers: { authorization: 'Bearer ' + pat.token },
+    payload: {},
+  });
+  developerToken = z.object({ accessToken: z.string() }).parse(session.json<unknown>()).accessToken;
+});
+afterAll(async () => {
+  if (!f) return;
+  await f.db.personalAccessTokens.deleteMany({ where: { tenantId: f.tenantId } });
+  await f.cleanup();
+});
+describe('private static prototype bundles, real HTTP/MySQL', () => {
+  it('accepts webpage and developer ZIP uploads; serves scoped HTML, modules and images at stable relative paths', async () => {
+    const uploaded = await upload(archive);
+    expect(uploaded.statusCode, uploaded.body).toBe(200);
+    const file = attachmentSchema.parse(uploaded.json<unknown>());
+    expect(file.prototypeBundle?.entries).toEqual(['index.html', 'pages/detail.html']);
+    const node = await mount(file.id);
+    expect(node.prototypeBundle?.defaultEntry).toBe('index.html');
+    const opened = await open(node);
+    expect(opened.statusCode, opened.body).toBe(303);
+    const location = String(opened.headers.location);
+    const html = await asset(location);
+    expect(html.statusCode, html.body).toBe(200);
+    expect(html.body).toContain('assets/app.js');
+    expect(html.headers['content-security-policy']).toContain('sandbox allow-scripts');
+    expect(html.headers['content-security-policy']).not.toContain('allow-same-origin');
+    const base = location.slice(0, location.lastIndexOf('/') + 1);
+    for (const path of [
+      'assets/app.js',
+      'assets/value.js',
+      'images/icon.svg',
+      'pages/detail.html',
+    ]) {
+      const response = await asset(base + path);
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.headers['access-control-allow-origin']).toBe('*');
+    }
+    expect((await asset(base + 'missing.js')).statusCode).toBe(404);
+    expect((await asset(base + '%2e%2e%2foutside.js')).statusCode).toBe(400);
+    const text = await developer('resources/text', {
+      resourceId: node.id,
+      contentRevision: node.contentRevision,
+      category: 'prototype',
+    });
+    expect(text.statusCode, text.body).toBe(200);
+    expect(resourceTextResponse.parse(text.json<unknown>()).text).toContain('保存');
+    const zip = await developer('resources/download', {
+      resourceId: node.id,
+      contentRevision: node.contentRevision,
+      category: 'prototype',
+    });
+    expect(zip.statusCode).toBe(200);
+    expect(zip.rawPayload).toEqual(archive);
+    expect(zip.headers['content-disposition']).toContain('.zip');
+    expect(zip.headers['x-content-sha256']).toBe(
+      createHash('sha256').update(archive).digest('hex'),
+    );
+    expect((await upload(archive, 'prototype.zip', true)).statusCode).toBe(200);
+  });
+  it('requires an explicit HTML entry when index.html is absent; keeps existing HTML uploads usable', async () => {
+    const uploaded = await upload(
+      prototypeZip([
+        { path: 'pages/first.html', data: '<html>First</html>' },
+        { path: 'pages/second.html', data: '<html>Second</html>' },
+      ]),
+    );
+    expect(uploaded.statusCode, uploaded.body).toBe(200);
+    const node = await mount(attachmentSchema.parse(uploaded.json<unknown>()).id);
+    expect(
+      (
+        await f.request(
+          f.member,
+          'POST',
+          `/requirements/${requirementId}/resources/${node.id}/preview-tickets`,
+          { contentRevision: node.contentRevision },
+        )
+      ).statusCode,
+    ).toBe(400);
+    const selected = await open(node, 'pages/second.html');
+    expect(selected.statusCode).toBe(303);
+    expect((await asset(String(selected.headers.location))).body).toContain('Second');
+    const html = await upload(
+      Buffer.from('<!doctype html><html>Existing HTML</html>'),
+      'prototype.html',
+    );
+    expect(html.statusCode).toBe(200);
+    const htmlNode = await mount(attachmentSchema.parse(html.json<unknown>()).id);
+    const preview = await open(htmlNode);
+    expect(preview.statusCode, preview.body).toBe(200);
+    expect(preview.body).toContain('Existing HTML');
+  });
+  it('revokes every asset after membership removal, expiry or replacement; keeps the old ZIP and sources readable through history', async () => {
+    const file = attachmentSchema.parse((await upload(archive)).json<unknown>()),
+      node = await mount(file.id);
+    const saved = sourceSnapshotResponse.parse(
+      (await developer('sources/query', {})).json<unknown>(),
+    );
+    const opened = await open(node);
+    const location = String(opened.headers.location);
+    await f.db.projectMembers.update({
+      where: { projectId_userId: { projectId: f.projectId, userId: f.member.userId } },
+      data: { status: 'removed' },
+    });
+    expect((await asset(location)).statusCode).toBe(404);
+    await f.db.projectMembers.update({
+      where: { projectId_userId: { projectId: f.projectId, userId: f.member.userId } },
+      data: { status: 'active' },
+    });
+    await f.db.requirementPreviewTickets.updateMany({
+      where: { resourceId: node.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    expect((await asset(location)).statusCode).toBe(403);
+    const again = await open(node),
+      oldLocation = String(again.headers.location);
+    const html = attachmentSchema.parse(
+      (await upload(Buffer.from('<html>New version</html>'), 'new.html')).json<unknown>(),
+    );
+    const replaced = await f.request(
+      f.member,
+      'POST',
+      `/requirements/${requirementId}/resources/${node.id}/replace`,
+      { version: node.version, treeVersion: (await tree()).treeVersion, attachmentId: html.id },
+    );
+    expect(replaced.statusCode, replaced.body).toBe(200);
+    expect((await asset(oldLocation)).statusCode).toBe(403);
+    const target = {
+      resourceId: node.id,
+      contentRevision: node.contentRevision,
+      category: 'prototype',
+      snapshotId: saved.snapshotId,
+    };
+    const old = await developer('resources/download', target);
+    expect(old.statusCode, old.body).toBe(200);
+    expect(old.rawPayload).toEqual(archive);
+    const oldText = await developer('resources/text', {
+      ...target,
+      entryPath: 'pages/detail.html',
+    });
+    expect(oldText.statusCode, oldText.body).toBe(200);
+    expect(resourceTextResponse.parse(oldText.json<unknown>()).text).toContain('详情页面');
+  });
+  it('rejects unsafe archives before storage and leaves a durable cleanup intent for a partial asset upload', async () => {
+    const before = cloud.objects.size;
+    for (const files of [
+      [{ path: '../index.html', data: '<html>x</html>' }],
+      [{ path: 'index.html', data: 'x', mode: 0xa1ff }],
+      [
+        { path: 'index.html', data: '<html>x</html>' },
+        { path: 'run.sh', data: 'echo x' },
+      ],
+      [{ path: 'index.html', data: 'x', declaredSize: 21 * 1024 * 1024 }],
+      [{ path: 'only.js', data: 'console.log(1)' }],
+    ])
+      expect((await upload(prototypeZip(files))).statusCode).toBe(400);
+    expect(cloud.objects.size).toBe(before);
+    const original = cloud.upload.bind(cloud);
+    const spy = vi.spyOn(cloud, 'upload').mockImplementation(async (key, ...args) => {
+      if (key.endsWith('/bundle/1')) throw new Error('Upload interrupted');
+      await original(key, ...args);
+    });
+    const result = await upload(archive);
+    expect(result.statusCode).toBe(503);
+    spy.mockRestore();
+    const row = await f.db.attachments.findFirstOrThrow({
+      where: { tenantId: f.tenantId, status: 'deleted' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(await f.db.jobs.count({ where: { dedupeKey: 'attachment.delete.' + row.id } })).toBe(1);
+    await f.db.attachments.update({
+      where: { id: row.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    const job = await f.db.jobs.findUniqueOrThrow({
+      where: { dedupeKey: 'attachment.delete.' + row.id },
+    });
+    const runToken = newId();
+    await f.db.jobs.update({
+      where: { id: job.id },
+      data: { status: 'running', runToken, leaseExpiresAt: new Date(Date.now() + 60000) },
+    });
+    const action = await f.app
+      .get(AttachmentsService)
+      .handlers()
+      .attachment_delete_retry.run(
+        { attachmentId: row.id },
+        { id: job.id, runToken, signal: new AbortController().signal },
+      );
+    if (action) await f.db.$transaction(action);
+    expect([...cloud.objects.keys()].some((key) => key.startsWith(row.storageKey))).toBe(false);
+  });
+});

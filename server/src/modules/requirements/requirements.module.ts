@@ -1,3 +1,4 @@
+import { RequirementPreviewService } from './requirement-preview.service.js';
 import { RequirementResourcesService } from './requirement-resources.service.js';
 import { BusinessModulesService } from './business-modules.service.js';
 import { BusinessModulesController } from './business-modules.controller.js';
@@ -21,6 +22,7 @@ import { RequirementsController } from './requirements.controller.js';
     RequirementPreviewController,
   ],
   providers: [
+    RequirementPreviewService,
     RequirementsService,
     RequirementResourcesService,
     BusinessModulesService,

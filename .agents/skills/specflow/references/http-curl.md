@@ -73,4 +73,4 @@ PowerShell 数组对应加入 `'--form', 'file=@payload.md;type=text/markdown'` 
 
 ## 声明的资料下载
 
-仅 [原稿下载](api/download-resource.md) 使用：保留 JSON 请求体，将 Accept 改为 application/octet-stream，增加 `--dump-header` 保存本次私有响应头。HTTP 200 后核对 Content-Type、X-Content-Revision、X-Content-SHA256 与实际文件字节；HTML 最多 5 MiB、PRD 最多 1 MiB，按本次 category 选用。错误状态仍按 JSON 错误外壳处理，错误页、缺头或不完整内容不移动为原稿。成功文件移至本次 `.specflow/drafts/`，记录资源/修订/hash；随后只清理临时头和传输副本，不删除原稿。不打印凭据或自动执行文件。
+仅 [原稿下载](api/download-resource.md) 使用：保留 JSON 请求体，将 Accept 改为 application/octet-stream，增加 `--dump-header` 保存本次私有响应头。HTTP 200 后核对 Content-Type、X-Content-Revision、X-Content-SHA256 与实际文件字节；HTML/ZIP 最多 5 MiB、PRD 最多 1 MiB，按本次 category 选用。错误状态仍按 JSON 错误外壳处理，错误页、缺头或不完整内容不移动为原稿。成功文件移至本次 `.specflow/drafts/`，记录资源/修订/hash；随后只清理临时头和传输副本，不删除原稿。不打印凭据或自动执行文件。

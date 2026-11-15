@@ -1,4 +1,4 @@
-# 上传需求 PRD 或 HTML 资料
+# 上传需求 PRD 或 HTML/ZIP 交互稿
 
 - 方法与路径：`POST /api/developer/requirements/resource-uploads`
 - operationId：`developerUploadRequirementResource`
@@ -38,7 +38,7 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 ## 调用前
 
-查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md ≤1 MiB，prototype 使用自包含 .html ≤5 MiB；这是`specflow-prd` 的文件范围约束，服务器仍独立验证实际文件。文件内容/大小必须与用户确认一致。
+查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md ≤1 MiB，prototype 使用自包含 .html 或静态 .zip ≤5 MiB；ZIP 最多 128 文件、展开合计 20 MiB、单文件 5 MiB，保留安全相对路径并至少含一个 HTML，默认入口为根目录 index.html；这是`specflow-prd` 的文件范围约束，服务器仍独立验证实际文件。文件内容/大小必须与用户确认一致。
 
 ## 请求字段
 
@@ -60,18 +60,19 @@ multipart body：
 
 HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
 
-| data 字段         | 结构                      |
-| ----------------- | ------------------------- |
-| `id`              | string (uuid)             |
-| `originalName`    | string                    |
-| `mimeType`        | string                    |
-| `sizeBytes`       | integer                   |
-| `uploaderId`      | string (uuid)             |
-| `status`          | string                    |
-| `expiresAt`       | string / null (date-time) |
-| `createdAt`       | string (date-time)        |
-| `contentPath`     | string                    |
-| `stableReference` | string                    |
+| data 字段         | 结构                                                                   |
+| ----------------- | ---------------------------------------------------------------------- |
+| `prototypeBundle` | 可选/null；ZIP 含 entries（HTML 路径）和 defaultEntry（默认路径/null） |
+| `id`              | string (uuid)                                                          |
+| `originalName`    | string                                                                 |
+| `mimeType`        | string                                                                 |
+| `sizeBytes`       | integer                                                                |
+| `uploaderId`      | string (uuid)                                                          |
+| `status`          | string                                                                 |
+| `expiresAt`       | string / null (date-time)                                              |
+| `createdAt`       | string (date-time)                                                     |
+| `contentPath`     | string                                                                 |
+| `stableReference` | string                                                                 |
 
 返回临时附件 id、sizeBytes、expiresAt 等元信息（本地文件摘要另行记录，不假设响应包含 sha256），立即私有记录，再 attach-resource 显式挂载并回读。该接口无业务 idempotencyKey，普通请求日志或文件摘要不构成服务端防重。超时/断流/5xx 后不自动重传；已知附件 ID 时可尝试合法挂载与资料树核对，无 ID 且无法判定时停在结果未知并交由用户核对。不要调用未开放的上传查询接口。
 
@@ -79,4 +80,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 **不支持业务幂等，不自动重传。** 输入、身份或文件错误先修正；网络/超时/5xx 可能在上传成功后发生，记录结果未知；详情查不到不能证明未上传。已确认成功则保存附件 ID，挂载失败复用仍有效附件。
 
-<!-- contract-operation: developerUploadRequirementResource; sha256: 7962a6cb075cb7d14b475f9f2ef6c46216cdaeac8c76f4e3d64bcf5b12a8e13c; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerUploadRequirementResource; sha256: a894adeaddaad575b4612082fbadb87644730a0f6433f657e76a343d8b3529c6; source: server/openapi.json; checked: 2026-11-11 -->

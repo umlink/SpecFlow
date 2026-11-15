@@ -1,3 +1,4 @@
+import { prototypeBundleInfo, prototypePath } from '../../attachments/prototype-bundle.js';
 import { z } from 'zod';
 
 export const resourceCategory = z.enum(['prd', 'prototype']);
@@ -45,6 +46,7 @@ export const resourceDelete = z.strictObject({
   treeVersion: z.coerce.number().int().nonnegative(),
 });
 export const resourceNode = z.object({
+  prototypeBundle: prototypeBundleInfo.nullable().optional(),
   id: z.uuidv7(),
   category: resourceCategory,
   nodeType: z.enum(['folder', 'file']),
@@ -79,7 +81,10 @@ export const resourceMarkdown = z.object({
   markdown: z.string(),
   headings: z.array(z.object({ id: z.string(), title: z.string(), level: z.number().int() })),
 });
-export const previewInput = z.strictObject({ contentRevision: version });
+export const previewInput = z.strictObject({
+  contentRevision: version,
+  entryPath: prototypePath.optional(),
+});
 export const previewTicket = z.object({
   ticket: z.string(),
   expiresAt: z.iso.datetime(),

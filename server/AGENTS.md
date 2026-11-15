@@ -4,19 +4,20 @@
 
 ## 代码定位
 
-| 查找目标             | 入口（相对 `server/`）                                                                                                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 启动、全局装配与配置 | [src/main.ts](src/main.ts)、[setup-app.ts](src/bootstrap/setup-app.ts)、[app.module.ts](src/app.module.ts)、[environment.ts](src/config/environment.ts)                             |
-| 身份与实时授权       | [identity/](src/modules/identity/) 管账号、认证与 Actor；[access/](src/modules/access/) 管组织/项目访问与锁保护                                                                     |
-| 组织与平台租户管理   | [workspace/](src/modules/workspace/) 管组织设置、成员、邀请、组织切换与平台租户管理；项目管理在 [projects/](src/modules/projects/)                                                  |
-| 业务对象             | [src/modules/](src/modules/) 下的 `requirements`、`tasks`、`iterations`、`testing`、`defects`、`timesheets` 等模块各自拥有业务规则                                                  |
-| 需求/任务共用命令    | [work-items/](src/modules/work-items/) 承载共用状态、策略、业务编码及命令编排；修改状态动作时同时核对具体业务模块                                                                   |
-| 概览、工作台与搜索   | [insights/](src/modules/insights/)；前端 `workbench`、`search` 等 feature 在此对应服务端查询能力                                                                                    |
-| 附件、通知与后台任务 | [attachments/](src/modules/attachments/)、[notifications/](src/modules/notifications/)、[jobs/](src/modules/jobs/)；富文本编解码与校验在 [common/rich-text/](src/common/rich-text/) |
-| 存储与数据库适配     | [src/infrastructure/](src/infrastructure/)                                                                                                                                          |
-| SpecFlow 开发者 REST | [developer-access/](src/modules/developer-access/) 管令牌、会话及开发者业务入口，复用现有业务服务                                                                                   |
-| 数据模型与接口契约   | [schema.prisma](prisma/schema.prisma)、[migrations/](prisma/migrations/)、[openapi.json](openapi.json)；导出入口为 [openapi-export.ts](src/openapi-export.ts)                       |
-| 测试                 | 单元测试邻近实现；[test/](test/) 放 HTTP 与专用 MySQL 集成测试；命令与环境见 [README](README.md#验证与契约)                                                                         |
+| 查找目标             | 入口（相对 `server/`）                                                                                                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 启动、全局装配与配置 | [src/main.ts](src/main.ts)、[setup-app.ts](src/bootstrap/setup-app.ts)、[app.module.ts](src/app.module.ts)、[environment.ts](src/config/environment.ts)                                                                                                                           |
+| 身份与实时授权       | [identity/](src/modules/identity/) 管账号、认证与 Actor；[access/](src/modules/access/) 管组织/项目访问与锁保护                                                                                                                                                                   |
+| 组织与平台租户管理   | [workspace/](src/modules/workspace/) 管组织设置、成员、邀请、组织切换与平台租户管理；项目管理在 [projects/](src/modules/projects/)                                                                                                                                                |
+| 业务对象             | [src/modules/](src/modules/) 下的 `requirements`、`tasks`、`iterations`、`testing`、`defects`、`timesheets` 等模块各自拥有业务规则                                                                                                                                                |
+| 需求资料与预览       | [requirement-resources.service.ts](src/modules/requirements/requirement-resources.service.ts)、[requirement-preview.service.ts](src/modules/requirements/requirement-preview.service.ts)；ZIP 校验及文件清单在 [prototype-bundle.ts](src/modules/attachments/prototype-bundle.ts) |
+| 需求/任务共用命令    | [work-items/](src/modules/work-items/) 承载共用状态、策略、业务编码及命令编排；修改状态动作时同时核对具体业务模块                                                                                                                                                                 |
+| 概览、工作台与搜索   | [insights/](src/modules/insights/)；前端 `workbench`、`search` 等 feature 在此对应服务端查询能力                                                                                                                                                                                  |
+| 附件、通知与后台任务 | [attachments/](src/modules/attachments/)、[notifications/](src/modules/notifications/)、[jobs/](src/modules/jobs/)；富文本编解码与校验在 [common/rich-text/](src/common/rich-text/)                                                                                               |
+| 存储与数据库适配     | [src/infrastructure/](src/infrastructure/)                                                                                                                                                                                                                                        |
+| SpecFlow 开发者 REST | [developer-access/](src/modules/developer-access/) 管令牌、会话及开发者业务入口，复用现有业务服务                                                                                                                                                                                 |
+| 数据模型与接口契约   | [schema.prisma](prisma/schema.prisma)、[migrations/](prisma/migrations/)、[openapi.json](openapi.json)；导出入口为 [openapi-export.ts](src/openapi-export.ts)                                                                                                                     |
+| 测试                 | 单元测试邻近实现；[test/](test/) 放 HTTP 与专用 MySQL 集成测试；命令与环境见 [README](README.md#验证与契约)                                                                                                                                                                       |
 
 前后端模块名称并非逐一对应，跨应用修改时沿 Controller/Service 与前端 API 调用核对实际归属。
 

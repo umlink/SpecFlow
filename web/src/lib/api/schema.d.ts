@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: f7be58221f8d7b028863062d0668d40c83e1842b4b837d241fb2679634a3dc65
+// Generated from web/openapi.json; SHA-256: 793d1b9f1e44c5dfa97a9ab9827ca1f12bd3494ceef94fb31f9a22f6d17d269a
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -989,6 +989,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["renderRequirementPrototype"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requirement-preview/s/{session}/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readRequirementPrototypeAsset"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8320,6 +8336,10 @@ export interface operations {
                         code: 0;
                         data: {
                             items: {
+                                prototypeBundle?: {
+                                    entries: string[];
+                                    defaultEntry: string | null;
+                                } | null;
                                 /** Format: uuid */
                                 id: string;
                                 originalName: string;
@@ -8488,6 +8508,10 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            prototypeBundle?: {
+                                entries: string[];
+                                defaultEntry: string | null;
+                            } | null;
                             /** Format: uuid */
                             id: string;
                             originalName: string;
@@ -13654,6 +13678,10 @@ export interface operations {
                             treeVersion: number;
                             prdVersion: number;
                             items: {
+                                prototypeBundle?: {
+                                    entries: string[];
+                                    defaultEntry: string | null;
+                                } | null;
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
@@ -13842,6 +13870,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
+                                prototypeBundle?: {
+                                    entries: string[];
+                                    defaultEntry: string | null;
+                                } | null;
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
@@ -14157,6 +14189,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
+                                prototypeBundle?: {
+                                    entries: string[];
+                                    defaultEntry: string | null;
+                                } | null;
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
@@ -14337,6 +14373,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
+                                prototypeBundle?: {
+                                    entries: string[];
+                                    defaultEntry: string | null;
+                                } | null;
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
@@ -14651,6 +14691,7 @@ export interface operations {
             content: {
                 "application/json": {
                     contentRevision: number;
+                    entryPath?: string;
                 };
             };
         };
@@ -14819,6 +14860,10 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            prototypeBundle?: {
+                                entries: string[];
+                                defaultEntry: string | null;
+                            } | null;
                             /** Format: uuid */
                             id: string;
                             originalName: string;
@@ -15099,6 +15144,7 @@ export interface operations {
             content: {
                 "application/x-www-form-urlencoded": {
                     ticket: string;
+                    entryPath?: string;
                 };
             };
         };
@@ -15109,6 +15155,35 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
+                };
+            };
+            /** @description ZIP preview redirects to a short-lived, version-bound static entry. */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readRequirementPrototypeAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session: string;
+                "*": string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
         };
@@ -27340,6 +27415,7 @@ export interface operations {
                     contentRevision: number;
                     /** @enum {string} */
                     category: "prd" | "prototype";
+                    entryPath?: string;
                 };
             };
         };
@@ -27501,6 +27577,7 @@ export interface operations {
                     contentRevision: number;
                     /** @enum {string} */
                     category: "prd" | "prototype";
+                    entryPath?: string;
                 };
             };
         };
@@ -28569,6 +28646,10 @@ export interface operations {
                             prds: {
                                 treeVersion: number;
                                 items: {
+                                    prototypeBundle?: {
+                                        entries: string[];
+                                        defaultEntry: string | null;
+                                    } | null;
                                     /** Format: uuid */
                                     id: string;
                                     /** @enum {string} */
@@ -28658,6 +28739,10 @@ export interface operations {
                             relatedTasksIncluded: boolean;
                             prototypes: {
                                 items: {
+                                    prototypeBundle?: {
+                                        entries: string[];
+                                        defaultEntry: string | null;
+                                    } | null;
                                     /** Format: uuid */
                                     id: string;
                                     /** @enum {string} */
@@ -29565,6 +29650,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
+                                prototypeBundle?: {
+                                    entries: string[];
+                                    defaultEntry: string | null;
+                                } | null;
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
@@ -29745,6 +29834,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
+                                prototypeBundle?: {
+                                    entries: string[];
+                                    defaultEntry: string | null;
+                                } | null;
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
@@ -29919,6 +30012,10 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
+                            prototypeBundle?: {
+                                entries: string[];
+                                defaultEntry: string | null;
+                            } | null;
                             /** Format: uuid */
                             id: string;
                             originalName: string;
@@ -30197,6 +30294,10 @@ export interface operations {
                                 prds: {
                                     treeVersion: number;
                                     items: {
+                                        prototypeBundle?: {
+                                            entries: string[];
+                                            defaultEntry: string | null;
+                                        } | null;
                                         /** Format: uuid */
                                         id: string;
                                         /** @enum {string} */
@@ -30286,6 +30387,10 @@ export interface operations {
                                 relatedTasksIncluded: boolean;
                                 prototypes: {
                                     items: {
+                                        prototypeBundle?: {
+                                            entries: string[];
+                                            defaultEntry: string | null;
+                                        } | null;
                                         /** Format: uuid */
                                         id: string;
                                         /** @enum {string} */

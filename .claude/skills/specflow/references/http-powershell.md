@@ -67,4 +67,4 @@ $sfMultipart.Add($sfFilePart, 'file', [IO.Path]::GetFileName($sfUploadFile))
 
 ## 声明的资料下载
 
-仅 [原稿下载](api/download-resource.md) 改 Accept 为 application/octet-stream；请求仍为 JSON。取真实状态后，成功使用 `ReadAsByteArrayAsync()`，核对响应类型、X-Content-Revision、X-Content-SHA256、字节数及实际 SHA256，再用 `[IO.File]::WriteAllBytes()` 保存至本次 `.specflow/drafts/`；HTML 最多 5 MiB、PRD 最多 1 MiB。不用字符串读取/JSON 解析改写原稿字节。错误状态解析 JSON 错误外壳，不把错误页或不完整响应保存为原稿；认证头不输出，原稿不随普通传输临时文件清理。
+仅 [原稿下载](api/download-resource.md) 改 Accept 为 application/octet-stream；请求仍为 JSON。取真实状态后，成功使用 `ReadAsByteArrayAsync()`，核对响应类型、X-Content-Revision、X-Content-SHA256、字节数及实际 SHA256，再用 `[IO.File]::WriteAllBytes()` 保存至本次 `.specflow/drafts/`；HTML/ZIP 最多 5 MiB、PRD 最多 1 MiB。不用字符串读取/JSON 解析改写原稿字节。错误状态解析 JSON 错误外壳，不把错误页或不完整响应保存为原稿；认证头不输出，原稿不随普通传输临时文件清理。

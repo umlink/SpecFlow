@@ -13,6 +13,10 @@ export type ResourceReplace =
   operations['replaceRequirementResource']['requestBody']['content']['application/json'];
 const version = z.number().int().nonnegative();
 export const resourceNodeSchema = z.object({
+  prototypeBundle: z
+    .object({ entries: z.array(z.string()), defaultEntry: z.string().nullable() })
+    .nullable()
+    .optional(),
   id: z.uuid(),
   category: z.enum(['prd', 'prototype']),
   nodeType: z.enum(['file', 'folder']),

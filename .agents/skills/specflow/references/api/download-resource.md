@@ -1,4 +1,4 @@
-# 下载指定 PRD 或原 HTML
+# 下载指定 PRD 或原 HTML/ZIP
 
 方法：POST；鉴权：工具内部注入开发者 accessToken；JSON 请求，组织由会话确定。按 [协议](../protocol.md) 和 [填值规则](../request-building.md) 复用传输。以下 method/path/auth/format 为元数据，仅发送 body。
 
@@ -23,10 +23,10 @@
 
 ## 来源、结果与边界
 
-字段来源同 [静态文本读取](read-resource-text.md)；snapshotId 仅历史读取时提供。只下载明确选定修订，不读其他附件。
+字段来源同 [静态文本读取](read-resource-text.md)，下载不需要 entryPath；snapshotId 仅历史读取时提供。只下载明确选定修订，不读其他附件。
 
-成功须 HTTP 200、Content-Type=application/octet-stream；X-Content-Revision 必须等于请求修订，X-Content-SHA256 必须等于实际完整文件 SHA256。保留原始字节和 BOM：HTML 最多 5 MiB、PRD 最多 1 MiB，保存至本次 `.specflow/drafts/` 并记录资源/修订/hash。不能解析 JSON 外壳、把静态语义写成原 HTML，或将错误页/截断响应当原稿。仅下载不授权执行脚本；修改/预览按 prd 入口及用户范围执行。
+成功须 HTTP 200、Content-Type=application/octet-stream；X-Content-Revision 必须等于请求修订，X-Content-SHA256 必须等于实际完整文件 SHA256。保留原始字节和 BOM：HTML/ZIP 最多 5 MiB、PRD 最多 1 MiB，保存至本次 `.specflow/drafts/` 并记录资源/修订/hash。不能解析 JSON 外壳、把静态语义写成原 HTML，或将错误页/截断响应当原稿。按 Content-Disposition 保存真实 .html/.zip/.md 格式；ZIP 保留完整原包，不将 ZIP 字节作为文本解码。仅下载不授权执行脚本；修改/预览按 prd 入口及用户范围执行。
 
 错误保留真实 HTTP 状态与 JSON 错误外壳；403/404 停止，409 核对来源，不改 revision 强行继续。当前来源在读取期间变化会拒绝；历史资料缺失不退回当前内容。成功只读，无业务幂等键或写入恢复记录。
 
-<!-- contract-operation: developerDownloadRequirementResource; sha256: 029b3df398374fb097988f2895b4b17c79755077a4ca1374f175bd2254300ab0; source: server/openapi.json -->
+<!-- contract-operation: developerDownloadRequirementResource; sha256: 1cd6be66ec96f3f71af5c5945709d54840e0b4a587091a41b46c170403b55276; source: server/openapi.json -->

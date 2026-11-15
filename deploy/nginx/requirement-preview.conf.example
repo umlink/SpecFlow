@@ -8,7 +8,7 @@ server {
   ssl_certificate /etc/nginx/certs/preview-fullchain.pem;
   ssl_certificate_key /etc/nginx/certs/preview-privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
-  client_max_body_size 2k;
+  client_max_body_size 8k;
   location = /api/requirement-preview/render {
     limit_except POST { deny all; }
     include /etc/nginx/snippets/api-proxy.inc;
@@ -17,6 +17,15 @@ server {
     proxy_read_timeout 35s;
     proxy_next_upstream off;
     # The backend emits its own CSP/frame-ancestors. Do not inherit X-Frame-Options.
+  }
+  location ^~ /api/requirement-preview/s/ {
+    access_log off;
+    limit_except GET { deny all; }
+    include /etc/nginx/snippets/api-proxy.inc;
+    proxy_set_header Cookie "";
+    proxy_hide_header Set-Cookie;
+    proxy_read_timeout 35s;
+    proxy_next_upstream off;
   }
   location / { return 404; }
 }

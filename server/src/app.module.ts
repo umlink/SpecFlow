@@ -53,7 +53,9 @@ import { HealthModule } from './modules/health/health.module.js';
             req: (request: { id: string; method: string; url: string }) => ({
               id: request.id,
               method: request.method,
-              url: request.url.split('?')[0],
+              url: request.url
+                .split('?')[0]
+                ?.replace(/(\/requirement-preview\/s\/)[^/]+/, '$1[REDACTED]'),
             }),
           },
         },

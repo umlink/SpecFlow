@@ -1,3 +1,9 @@
+import {
+  PROTOTYPE_FILE_BYTES,
+  extractPrototypeBundle,
+  prototypeBundleSchema,
+  bundleInfo,
+} from './prototype-bundle.js';
 import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
@@ -40,10 +46,15 @@ import {
   validateResourceFile,
 } from './file-validation.js';
 
+const BUNDLE_UPLOAD_CONCURRENCY = 4;
 const TEMP_LIFETIME = 24 * 60 * 60 * 1000;
 const TEMP_PREFIX = 'krflow-upload-';
 const jobPayload = z.object({ attachmentId: z.uuidv7() }).strict();
 const lockedAttachmentSchema = z.object({
+  prototypeBundle: z.preprocess(
+    (value): unknown => (typeof value === 'string' ? JSON.parse(value) : value),
+    prototypeBundleSchema.nullable(),
+  ),
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
@@ -126,6 +137,7 @@ export class AttachmentsService implements OnModuleInit {
 
   private view(row: Attachments) {
     return {
+      prototypeBundle: bundleInfo(row.prototypeBundle),
       id: row.id,
       originalName: row.originalName,
       mimeType: row.mimeType,
@@ -145,7 +157,7 @@ export class AttachmentsService implements OnModuleInit {
       await tx.$queryRaw`
       SELECT id,tenant_id AS tenantId,project_id AS projectId,uploader_id AS uploaderId,
       storage_key AS storageKey,original_name AS originalName,mime_type AS mimeType,size_bytes AS sizeBytes,
-      sha256,purpose,intended_requirement_id AS intendedRequirementId,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
+      sha256,prototype_bundle_json AS prototypeBundle,purpose,intended_requirement_id AS intendedRequirementId,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
       deleted_at AS deletedAt,cleaned_at AS cleanedAt,created_at AS createdAt,updated_at AS updatedAt
       FROM attachments WHERE id=${id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`,
     );
@@ -159,7 +171,7 @@ export class AttachmentsService implements OnModuleInit {
       await tx.$queryRaw`
       SELECT id,tenant_id AS tenantId,project_id AS projectId,uploader_id AS uploaderId,
       storage_key AS storageKey,original_name AS originalName,mime_type AS mimeType,size_bytes AS sizeBytes,
-      sha256,purpose,intended_requirement_id AS intendedRequirementId,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
+      sha256,prototype_bundle_json AS prototypeBundle,purpose,intended_requirement_id AS intendedRequirementId,status,upload_completed_at AS uploadCompletedAt,expires_at AS expiresAt,activated_at AS activatedAt,
       deleted_at AS deletedAt,cleaned_at AS cleanedAt,created_at AS createdAt,updated_at AS updatedAt
       FROM attachments FORCE INDEX(PRIMARY) WHERE id IN (${Prisma.join(ids)}) AND tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`,
     );
@@ -230,7 +242,7 @@ export class AttachmentsService implements OnModuleInit {
     const maxBytes = resource
       ? resource.category === 'prd'
         ? 1024 * 1024
-        : 5 * 1024 * 1024
+        : PROTOTYPE_FILE_BYTES
       : MAX_FILE_BYTES;
     this.available();
     const release = this.slot('upload', tenantId);
@@ -271,9 +283,29 @@ export class AttachmentsService implements OnModuleInit {
       const mime = resource
         ? await validateResourceFile(path, name, declaration, size, signal, resource.category)
         : await validateFile(path, name, declaration, size, signal);
+      const bundle =
+        resource?.category === 'prototype' && mime === 'application/zip'
+          ? await extractPrototypeBundle(path, directory, signal)
+          : null;
       const id = newId();
       const expiresAt = new Date(Date.now() + TEMP_LIFETIME);
       const storageKey = `tenants/${tenantId}/projects/${projectId}/${id}/${newId()}`;
+      const bundleFiles =
+        bundle?.files.map((file, index) => ({ ...file, key: storageKey + '/bundle/' + index })) ??
+        [];
+      const manifest = bundle
+        ? {
+            version: 1 as const,
+            defaultEntry: bundle.defaultEntry,
+            files: bundleFiles.map((file) => ({
+              path: file.path,
+              mimeType: file.mimeType,
+              size: file.size,
+              sha256: file.sha256,
+              key: file.key,
+            })),
+          }
+        : null;
       await this.db.$transaction(async (tx) => {
         await this.access.project(actor, tenantId, projectId, { tx, write: true });
         await requireResourceParent(tx);
@@ -284,6 +316,7 @@ export class AttachmentsService implements OnModuleInit {
             projectId,
             uploaderId: actor.userId,
             storageKey,
+            ...(manifest ? { prototypeBundle: manifest } : {}),
             purpose: resource
               ? resource.category === 'prd'
                 ? 'requirement_prd'
@@ -310,6 +343,15 @@ export class AttachmentsService implements OnModuleInit {
       });
       intentId = id;
       await this.storage.upload(storageKey, path, mime, signal);
+      for (let offset = 0; offset < bundleFiles.length; offset += BUNDLE_UPLOAD_CONCURRENCY) {
+        const results = await Promise.allSettled(
+          bundleFiles
+            .slice(offset, offset + BUNDLE_UPLOAD_CONCURRENCY)
+            .map((file) => this.storage.upload(file.key, file.localPath, file.mimeType, signal)),
+        );
+        const failed = results.find((result) => result.status === 'rejected');
+        if (failed?.status === 'rejected') throw failed.reason;
+      }
       // A lifecycle change may invalidate the durable intent while the SDK call is in flight.
       // Reject that confirmed state before opening the short finalization transaction; the
       // locked check below remains the authority for changes racing this consistent read.
@@ -474,6 +516,70 @@ export class AttachmentsService implements OnModuleInit {
       release();
       if (error instanceof BusinessError) throw error;
       throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
+    }
+  }
+
+  async prototypeAsset(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    path: string | undefined,
+    signal: AbortSignal,
+    htmlOnly = false,
+  ) {
+    const row = await this.readable(actor, tenantId, projectId, id);
+    if (!row.prototypeBundle) throw new BusinessError(400, 'INVALID_FILE_TYPE');
+    const bundle = prototypeBundleSchema.parse(row.prototypeBundle);
+    const entry = path ?? bundle.defaultEntry;
+    if (!entry) throw new BusinessError(400, 'FIELD_VALIDATION', '请选择 ZIP 包内的 HTML 入口。');
+    const file = bundle.files.find((item) => item.path === entry);
+    if (!file) throw new BusinessError(404, 'NOT_FOUND');
+    if (htmlOnly && file.mimeType !== 'text/html')
+      throw new BusinessError(400, 'INVALID_FILE_TYPE');
+    this.available();
+    const release = this.slot('read', tenantId);
+    try {
+      const stream = await this.storage.read(file.key, signal);
+      try {
+        await this.readable(actor, tenantId, projectId, id);
+      } catch (error) {
+        stream.destroy();
+        throw error;
+      }
+      stream.once('close', release);
+      stream.once('end', release);
+      stream.once('error', release);
+      return { stream, ...file };
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
+
+  async prototypeText(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    path: string | undefined,
+    signal: AbortSignal,
+  ) {
+    const file = await this.prototypeAsset(actor, tenantId, projectId, id, path, signal, true);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    try {
+      for await (const chunk of file.stream) {
+        if (!Buffer.isBuffer(chunk) || (size += chunk.length) > PROTOTYPE_FILE_BYTES)
+          throw new BusinessError(413, 'FILE_TOO_LARGE');
+        chunks.push(chunk);
+      }
+      const bytes = Buffer.concat(chunks);
+      if (size !== file.size || createHash('sha256').update(bytes).digest('hex') !== file.sha256)
+        throw new BusinessError(409, 'SOURCE_CHANGED');
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } finally {
+      file.stream.destroy();
     }
   }
 
@@ -844,6 +950,10 @@ export class AttachmentsService implements OnModuleInit {
             return row;
           });
           if (!candidate) return;
+          if (candidate.prototypeBundle) {
+            const bundle = prototypeBundleSchema.parse(candidate.prototypeBundle);
+            for (const file of bundle.files) await this.storage.delete(file.key, signal);
+          }
           await this.storage.delete(candidate.storageKey, signal);
           // Earlier probes cannot finalize an unfinished upload. Keep the original expiry job;
           // a late SDK success also reopens the delete job, even after an earlier absence.

@@ -89,7 +89,7 @@ E2E 需要可用浏览器。本机已验证 Chrome 可用时优先设置 `PLAYWR
 
 access token仅存内存，refresh由HttpOnly Cookie承载；跨标签Cookie认证写串行，广播只含退出/凭据变化。401的可重放读取最多刷新/重放一次；写操作不盲重试。403取消旧范围请求、清受限数据并显示权限错误，不退出全局账号。
 
-当前通用 Markdown 编辑器为 TipTap 3.33.0（`@tiptap/react` + `@tiptap/markdown`），正文以版本化 Tiptap JSON 保存，后端派生 Markdown 供 AI、导出与检索使用；旧 Markdown 正文、PRD 与评论统一经 TipTap 只读视图展示。阅读端保留 CommonMark/GFM、六级标题、公式、脚注、Mermaid 和受保护附件；Markdown 只在内存中转换，接口与历史数据不变。公式、脚注与四至六级标题属于阅读兼容，不扩大现有编辑保存契约。需求详情提供 MD 资料、专用 HTML 隔离预览与复制给 AI；任务拆解、模块和用例生成交由外部 SpecFlow，网页保留手工维护与结果查看。工作台按需只读详情仍保留自身的简要说明展示，不等同于完整需求详情。开发规范见 [docs/development.md](docs/development.md)。
+当前通用 Markdown 编辑器为 TipTap 3.33.0（`@tiptap/react` + `@tiptap/markdown`），正文以版本化 Tiptap JSON 保存，后端派生 Markdown 供 AI、导出与检索使用；旧 Markdown 正文、PRD 与评论统一经 TipTap 只读视图展示。阅读端保留 CommonMark/GFM、六级标题、公式、脚注、Mermaid 和受保护附件；Markdown 只在内存中转换，接口与历史数据不变。公式、脚注与四至六级标题属于阅读兼容，不扩大现有编辑保存契约。需求详情提供 MD 资料、HTML/ZIP 交互稿隔离预览与复制给 AI；任务拆解、模块和用例生成交由外部 SpecFlow，网页保留手工维护与结果查看。工作台按需只读详情仍保留自身的简要说明展示，不等同于完整需求详情。开发规范见 [docs/development.md](docs/development.md)。
 
 ## 业务交互
 

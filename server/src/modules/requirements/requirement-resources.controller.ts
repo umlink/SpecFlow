@@ -155,6 +155,7 @@ export class RequirementResourcesController {
       { tenantId, projectId, requirementId },
       id,
       body.contentRevision,
+      body.entryPath,
     );
   }
   @Post('resource-uploads')

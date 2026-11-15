@@ -8966,6 +8966,35 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "prototypeBundle": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "entries": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400
+                              }
+                            },
+                            "defaultEntry": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 400
+                            }
+                          },
+                          "required": [
+                            "entries",
+                            "defaultEntry"
+                          ],
+                          "additionalProperties": false
+                        },
                         "id": {
                           "type": "string",
                           "format": "uuid",
@@ -9264,6 +9293,35 @@
                           "items": {
                             "type": "object",
                             "properties": {
+                              "prototypeBundle": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "entries": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 400
+                                    }
+                                  },
+                                  "defaultEntry": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  }
+                                },
+                                "required": [
+                                  "entries",
+                                  "defaultEntry"
+                                ],
+                                "additionalProperties": false
+                              },
                               "id": {
                                 "type": "string",
                                 "format": "uuid",
@@ -20878,6 +20936,35 @@
                           "items": {
                             "type": "object",
                             "properties": {
+                              "prototypeBundle": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "entries": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 400
+                                    }
+                                  },
+                                  "defaultEntry": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  }
+                                },
+                                "required": [
+                                  "entries",
+                                  "defaultEntry"
+                                ],
+                                "additionalProperties": false
+                              },
                               "id": {
                                 "type": "string",
                                 "format": "uuid",
@@ -21285,6 +21372,35 @@
                         "node": {
                           "type": "object",
                           "properties": {
+                            "prototypeBundle": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "entries": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  }
+                                },
+                                "defaultEntry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                }
+                              },
+                              "required": [
+                                "entries",
+                                "defaultEntry"
+                              ],
+                              "additionalProperties": false
+                            },
                             "id": {
                               "type": "string",
                               "format": "uuid",
@@ -21682,6 +21798,35 @@
                         "node": {
                           "type": "object",
                           "properties": {
+                            "prototypeBundle": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "entries": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  }
+                                },
+                                "defaultEntry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                }
+                              },
+                              "required": [
+                                "entries",
+                                "defaultEntry"
+                              ],
+                              "additionalProperties": false
+                            },
                             "id": {
                               "type": "string",
                               "format": "uuid",
@@ -22286,6 +22431,35 @@
                         "node": {
                           "type": "object",
                           "properties": {
+                            "prototypeBundle": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "entries": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  }
+                                },
+                                "defaultEntry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                }
+                              },
+                              "required": [
+                                "entries",
+                                "defaultEntry"
+                              ],
+                              "additionalProperties": false
+                            },
                             "id": {
                               "type": "string",
                               "format": "uuid",
@@ -22900,6 +23074,11 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 4294967295
+                  },
+                  "entryPath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
                   }
                 },
                 "required": [
@@ -23201,6 +23380,35 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "prototypeBundle": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "entries": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400
+                              }
+                            },
+                            "defaultEntry": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 400
+                            }
+                          },
+                          "required": [
+                            "entries",
+                            "defaultEntry"
+                          ],
+                          "additionalProperties": false
+                        },
                         "id": {
                           "type": "string",
                           "format": "uuid",
@@ -23633,6 +23841,11 @@
                   "ticket": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "entryPath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
                   }
                 },
                 "required": [
@@ -23649,6 +23862,52 @@
               "text/html": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            },
+            "description": ""
+          },
+          "303": {
+            "description": "ZIP preview redirects to a short-lived, version-bound static entry."
+          }
+        },
+        "summary": "",
+        "tags": [
+          "requirement-resources"
+        ]
+      }
+    },
+    "/api/requirement-preview/s/{session}/{path}": {
+      "get": {
+        "operationId": "readRequirementPrototypeAsset",
+        "parameters": [
+          {
+            "name": "session",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          {
+            "name": "*",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             },
@@ -49999,6 +50258,11 @@
                       "prd",
                       "prototype"
                     ]
+                  },
+                  "entryPath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
                   }
                 },
                 "required": [
@@ -50272,6 +50536,11 @@
                       "prd",
                       "prototype"
                     ]
+                  },
+                  "entryPath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
                   }
                 },
                 "required": [
@@ -52357,6 +52626,35 @@
                               "items": {
                                 "type": "object",
                                 "properties": {
+                                  "prototypeBundle": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "entries": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 400
+                                        }
+                                      },
+                                      "defaultEntry": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "minLength": 1,
+                                        "maxLength": 400
+                                      }
+                                    },
+                                    "required": [
+                                      "entries",
+                                      "defaultEntry"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "id": {
                                     "type": "string",
                                     "format": "uuid",
@@ -52773,6 +53071,35 @@
                               "items": {
                                 "type": "object",
                                 "properties": {
+                                  "prototypeBundle": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "entries": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 400
+                                        }
+                                      },
+                                      "defaultEntry": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "minLength": 1,
+                                        "maxLength": 400
+                                      }
+                                    },
+                                    "required": [
+                                      "entries",
+                                      "defaultEntry"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "id": {
                                     "type": "string",
                                     "format": "uuid",
@@ -54611,6 +54938,35 @@
                         "node": {
                           "type": "object",
                           "properties": {
+                            "prototypeBundle": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "entries": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  }
+                                },
+                                "defaultEntry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                }
+                              },
+                              "required": [
+                                "entries",
+                                "defaultEntry"
+                              ],
+                              "additionalProperties": false
+                            },
                             "id": {
                               "type": "string",
                               "format": "uuid",
@@ -54978,6 +55334,35 @@
                         "node": {
                           "type": "object",
                           "properties": {
+                            "prototypeBundle": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "entries": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 400
+                                  }
+                                },
+                                "defaultEntry": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                }
+                              },
+                              "required": [
+                                "entries",
+                                "defaultEntry"
+                              ],
+                              "additionalProperties": false
+                            },
                             "id": {
                               "type": "string",
                               "format": "uuid",
@@ -55339,6 +55724,35 @@
                     "data": {
                       "type": "object",
                       "properties": {
+                        "prototypeBundle": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "entries": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 400
+                              }
+                            },
+                            "defaultEntry": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 400
+                            }
+                          },
+                          "required": [
+                            "entries",
+                            "defaultEntry"
+                          ],
+                          "additionalProperties": false
+                        },
                         "id": {
                           "type": "string",
                           "format": "uuid",
@@ -56097,6 +56511,35 @@
                                   "items": {
                                     "type": "object",
                                     "properties": {
+                                      "prototypeBundle": {
+                                        "type": [
+                                          "object",
+                                          "null"
+                                        ],
+                                        "properties": {
+                                          "entries": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 400
+                                            }
+                                          },
+                                          "defaultEntry": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "minLength": 1,
+                                            "maxLength": 400
+                                          }
+                                        },
+                                        "required": [
+                                          "entries",
+                                          "defaultEntry"
+                                        ],
+                                        "additionalProperties": false
+                                      },
                                       "id": {
                                         "type": "string",
                                         "format": "uuid",
@@ -56513,6 +56956,35 @@
                                   "items": {
                                     "type": "object",
                                     "properties": {
+                                      "prototypeBundle": {
+                                        "type": [
+                                          "object",
+                                          "null"
+                                        ],
+                                        "properties": {
+                                          "entries": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 400
+                                            }
+                                          },
+                                          "defaultEntry": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "minLength": 1,
+                                            "maxLength": 400
+                                          }
+                                        },
+                                        "required": [
+                                          "entries",
+                                          "defaultEntry"
+                                        ],
+                                        "additionalProperties": false
+                                      },
                                       "id": {
                                         "type": "string",
                                         "format": "uuid",

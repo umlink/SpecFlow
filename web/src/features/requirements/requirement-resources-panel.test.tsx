@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -176,4 +177,38 @@ describe('requirement document workspace', () => {
     expect(container.querySelector('iframe')).toBeNull();
     expect(api.createPreviewTicket).not.toHaveBeenCalled();
   });
+});
+
+it('requires an explicit ZIP entry before requesting a preview session', async () => {
+  vi.mocked(api.getResourceTree).mockResolvedValue({
+    treeVersion: 1,
+    prdVersion: 0,
+    items: [
+      {
+        ...node(),
+        category: 'prototype',
+        name: 'prototype.zip',
+        mimeType: 'application/zip',
+        prototypeBundle: { entries: ['pages/a.html', 'pages/b.html'], defaultEntry: null },
+      },
+    ],
+    previewAvailable: true,
+    canManage: false,
+  });
+  harness(<RequirementResourcesPanel scope={scope} category="prototype" archived={false} />);
+  expect(await screen.findByText('请选择 ZIP 包内的 HTML 入口后预览。')).toBeInTheDocument();
+  expect(api.createPreviewTicket).not.toHaveBeenCalled();
+  const user = userEvent.setup();
+  const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+  vi.mocked(api.createPreviewTicket).mockResolvedValue({
+    ticket: 'a'.repeat(43),
+    expiresAt: '2026-11-16T00:00:00Z',
+    renderOrigin: 'http://127.0.0.1:5174',
+  });
+  await user.click(screen.getByRole('combobox', { name: '预览入口' }));
+  await user.click(await screen.findByRole('option', { name: 'pages/b.html' }));
+  await waitFor(() =>
+    expect(api.createPreviewTicket).toHaveBeenCalledWith(scope, fileA, 1, 'pages/b.html'),
+  );
+  submit.mockRestore();
 });

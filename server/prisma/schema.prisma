@@ -779,6 +779,7 @@ model TimeEntryDailyTotals {
 }
 
 model Attachments {
+  prototypeBundle Json? @map("prototype_bundle_json")
   purpose                            String                 @default("general") @db.VarChar(32)
   intendedRequirementId              String?                @map("intended_requirement_id") @db.Char(36)
   id                                 String                 @id @db.Char(36)
@@ -940,6 +941,7 @@ model RequirementResources {
 }
 
 model RequirementPreviewTickets {
+  previewTokenHash String? @unique(map: "uq_preview_session_token") @map("preview_token_hash") @db.Char(64)
   id              String    @id @db.Char(36)
   tokenHash       String    @unique(map: "uq_preview_token") @map("token_hash") @db.Char(64)
   tenantId        String    @map("tenant_id") @db.Char(36)

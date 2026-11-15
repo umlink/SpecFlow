@@ -48,4 +48,4 @@ HTTP 200、外壳 success=true 后，data 与 [挂载响应](attach-resource.md#
 
 版本冲突保留候选文件及成功上传的 attachmentId，比较后确认新的操作；不换键绕过原未知结果。替换结果未知可按通用协议最多一次同身份/同参数/同键恢复；上传本身没有业务幂等，未知时不自动重传。各份文件分别记录，不承诺与需求字段更新整体回滚。
 
-<!-- contract-operation: developerReplaceRequirementResource; sha256: 8f80f55e9967f344313f64d3ee1897f32971f6b79b4710270438afc06d9ffc76; source: server/openapi.json; checked: 2026-11-14 -->
+<!-- contract-operation: developerReplaceRequirementResource; sha256: 2aa8d15c292d299bded26d92839520e2e0e3f1bea6c77c54514ab503375ec71e; source: server/openapi.json; checked: 2026-11-14 -->

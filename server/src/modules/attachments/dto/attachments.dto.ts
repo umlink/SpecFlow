@@ -1,3 +1,4 @@
+import { prototypeBundleInfo } from '../prototype-bundle.js';
 import { MAX_FILE_BYTES } from '../attachment-limits.js';
 import { z } from 'zod';
 
@@ -19,6 +20,7 @@ export const attachmentVersionSchema = z
   .object({ version: z.coerce.number().int().nonnegative().max(4294967295) })
   .strict();
 export const attachmentSchema = z.object({
+  prototypeBundle: prototypeBundleInfo.nullable().optional(),
   id: z.uuidv7(),
   originalName: z.string(),
   mimeType: z.string(),

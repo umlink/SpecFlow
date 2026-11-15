@@ -118,12 +118,17 @@ export async function downloadResource(scope: ResourceScope, node: { id: string;
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
-export function createPreviewTicket(scope: ResourceScope, id: string, contentRevision: number) {
+export function createPreviewTicket(
+  scope: ResourceScope,
+  id: string,
+  contentRevision: number,
+  entryPath?: string,
+) {
   return writeApi(
     () =>
       apiClient.POST(`${root}/resources/{id}/preview-tickets`, {
         params: { path: { ...scope, id } },
-        body: { contentRevision },
+        body: { contentRevision, ...(entryPath ? { entryPath } : {}) },
       }),
     resourceTicketSchema,
   );

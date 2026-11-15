@@ -569,6 +569,7 @@ export class RequirementChangesService implements OnModuleInit {
       name: string;
       text: string;
       bytes: Buffer;
+      mimeType: string;
     }[] = [];
     const missing: { resourceId: string; name: string; reason: string }[] = [];
     for (const source of snapshot.snapshot.data.sources) {
@@ -594,7 +595,11 @@ export class RequirementChangesService implements OnModuleInit {
           .toLowerCase();
         if (
           (source.kind === 'prd' && (content.mimeType !== 'text/markdown' || suffix !== '.md')) ||
-          (source.kind === 'prototype' && (content.mimeType !== 'text/html' || suffix !== '.html'))
+          (source.kind === 'prototype' &&
+            !(
+              (content.mimeType === 'text/html' && suffix === '.html') ||
+              (content.mimeType === 'application/zip' && suffix === '.zip')
+            ))
         ) {
           content.stream.destroy();
           throw new BusinessError(
@@ -616,10 +621,21 @@ export class RequirementChangesService implements OnModuleInit {
           content.stream.destroy();
         }
         const bytes = Buffer.concat(chunks);
-        const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        const binaryPrototype = content.mimeType === 'application/zip';
+        let raw = binaryPrototype ? '' : new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        if (binaryPrototype && !options.rawPrototype)
+          raw = await this.attachments.prototypeText(
+            actor,
+            scope.tenantId,
+            scope.projectId,
+            source.attachmentId,
+            undefined,
+            signal,
+          );
         documents.push({
           id: source.resourceId,
           bytes,
+          mimeType: content.mimeType,
           kind: source.kind,
           name: source.name,
           text:

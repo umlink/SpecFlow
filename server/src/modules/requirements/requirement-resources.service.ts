@@ -1,3 +1,4 @@
+import { bundleInfo, prototypeBundleSchema } from '../attachments/prototype-bundle.js';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
@@ -75,6 +76,7 @@ export class RequirementResourcesService {
       ...node,
       uploaderId: file?.uploaderId ?? null,
       updatedAt: node.updatedAt.toISOString(),
+      prototypeBundle: bundleInfo(file?.prototypeBundle),
       mimeType: file?.mimeType ?? null,
       sizeBytes: file ? Number(file.sizeBytes) : null,
     });
@@ -109,6 +111,7 @@ export class RequirementResourcesService {
               ...n,
               updatedAt: n.updatedAt.toISOString(),
               uploaderId: file?.uploaderId ?? null,
+              prototypeBundle: bundleInfo(file?.prototypeBundle),
               mimeType: file?.mimeType ?? null,
               sizeBytes: file ? Number(file.sizeBytes) : null,
             };
@@ -447,7 +450,10 @@ export class RequirementResourcesService {
       file.stream.destroy();
     }
     const bytes = Buffer.concat(chunks);
-    const markdown = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    const markdown =
+      file.mimeType === 'application/zip'
+        ? ''
+        : new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     await this.db.$transaction(async (tx) => {
       await this.parent(tx, actor, scope);
       const current = await this.node(tx, scope, id);
@@ -459,6 +465,8 @@ export class RequirementResourcesService {
     });
     return {
       resourceId: id,
+      attachmentId: file.node.attachmentId,
+      mimeType: file.mimeType,
       contentRevision: file.node.contentRevision,
       sha256: createHash('sha256').update(bytes).digest('hex'),
       markdown,
@@ -481,7 +489,7 @@ export class RequirementResourcesService {
       headings: category === 'prd' ? resourceHeadings(value.markdown) : [],
     };
   }
-  async ticket(actor: Actor, scope: Scope, id: string, revision: number) {
+  async ticket(actor: Actor, scope: Scope, id: string, revision: number, entryPath?: string) {
     const origin = this.config.get<string>('REQUIREMENT_PREVIEW_ORIGIN');
     if (!origin) throw new BusinessError(503, 'PREVIEW_NOT_CONFIGURED');
     return this.db.$transaction(async (tx) => {
@@ -490,6 +498,15 @@ export class RequirementResourcesService {
       if (node.category !== 'prototype' || node.nodeType !== 'file')
         throw new BusinessError(400, 'INVALID_FILE_TYPE');
       if (node.contentRevision !== revision) throw new BusinessError(409, 'SOURCE_CHANGED');
+      const file = await tx.attachments.findUniqueOrThrow({
+        where: { id: node.attachmentId ?? '' },
+      });
+      if (file.prototypeBundle) {
+        const bundle = prototypeBundleSchema.parse(file.prototypeBundle);
+        const entry = entryPath ?? bundle.defaultEntry;
+        if (!entry || !bundle.files.some((f) => f.path === entry && f.mimeType === 'text/html'))
+          throw new BusinessError(400, 'FIELD_VALIDATION', '请选择 ZIP 包内的 HTML 入口。');
+      } else if (entryPath) throw new BusinessError(400, 'FIELD_VALIDATION');
       const ticket = randomBytes(32).toString('base64url'),
         expiresAt = new Date(Date.now() + 60000);
       await tx.requirementPreviewTickets.create({

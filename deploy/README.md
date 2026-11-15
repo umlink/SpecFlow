@@ -61,7 +61,7 @@ live不依赖外部系统；ready成功只表示MySQL可查询，不证明七牛
 
 ## 数据库、对象清单与恢复
 
-数据库、七牛对象、部署密钥分别备份。以下是运行步骤，尚未完成真实恢复演练，RPO≤24h/RTO≤4h不能据此宣称已达到。
+数据库、七牛对象、部署密钥分别备份。ZIP 交互稿的原包和 prototype_bundle_json 所列静态对象均须备份，不只复制主 storage_key。以下是运行步骤，尚未完成真实恢复演练，RPO≤24h/RTO≤4h不能据此宣称已达到。
 
 1. 用独立备份身份和受限客户端配置文件运行MySQL8.4工具，导出一致性数据及迁移记录；将输出写到加密备份位置，记录时间、schema版本、行数和SHA-256。
 
@@ -75,6 +75,10 @@ live不依赖外部系统；ready成功只表示MySQL可查询，不证明七牛
    ```sql
    SELECT id,tenant_id,project_id,storage_key,status,size_bytes,created_at
    FROM attachments ORDER BY id;
+   SELECT a.id,a.tenant_id,a.project_id,f.storage_key,f.size_bytes,f.sha256
+   FROM attachments a CROSS JOIN JSON_TABLE(a.prototype_bundle_json, '$.files[*]' COLUMNS (
+     storage_key VARCHAR(500) PATH '$.key',size_bytes BIGINT PATH '$.size',sha256 CHAR(64) PATH '$.sha256'
+   )) f ORDER BY a.id,f.storage_key;
    SELECT attachment_id,tenant_id,project_id,document_type,document_id
    FROM attachment_references ORDER BY attachment_id,document_type,document_id;
    ```

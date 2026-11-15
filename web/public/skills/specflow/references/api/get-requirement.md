@@ -75,4 +75,6 @@ data.requirement 包含正文/验收/版本；prds.items 只是目录，prds.doc
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerRequirementContext; sha256: 605b4fa13da5229c3cabac9be7ed7b9a43e82a3ff2eb2535fb0d5b3095c7c808; source: server/openapi.json; checked: 2026-11-11 -->
+ZIP 交互稿节点的 prototypeBundle 提供 entries（HTML 路径）及 defaultEntry（默认入口/null）。目录只表示文件存在，不表示已读取入口或依赖；按需读取指定入口静态语义或下载原包。
+
+<!-- contract-operation: developerRequirementContext; sha256: 6dcccbf14b06092c4efb00bad8bd7fe77ea865a5cba28ce65e1b4177a5689ef7; source: server/openapi.json; checked: 2026-11-11 -->

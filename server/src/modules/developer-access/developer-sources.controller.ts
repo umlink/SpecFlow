@@ -84,7 +84,7 @@ export class DeveloperSourcesController {
     @Headers('authorization') auth: string | undefined,
     @Body({ schema: resourceInput }) input: z.infer<typeof resourceInput>,
   ) {
-    const result = await this.sources.content(actor, input, AbortSignal.timeout(30000));
+    const result = await this.sources.content(actor, input, AbortSignal.timeout(30000), true);
     await this.sessions.authenticate(auth);
     const text =
       input.category === 'prototype' ? prototypeSemantics(result.content) : result.content;
@@ -126,9 +126,11 @@ export class DeveloperSourcesController {
     reply
       .header('X-Content-Revision', String(input.contentRevision))
       .header('X-Content-SHA256', result.sha256);
+    let extension = input.category === 'prototype' ? 'html' : 'md';
+    if (result.mimeType === 'application/zip') extension = 'zip';
     return new StreamableFile(result.bytes, {
       type: 'application/octet-stream',
-      disposition: `attachment; filename="source.${input.category === 'prototype' ? 'html' : 'md'}"`,
+      disposition: `attachment; filename="source.${extension}"`,
     });
   }
 }

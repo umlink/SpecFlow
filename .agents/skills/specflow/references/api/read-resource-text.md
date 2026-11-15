@@ -16,6 +16,7 @@
     "resourceId": "{{resourceId}}",
     "contentRevision": "{{contentRevision}}",
     "category": "{{category}}",
+    "entryPath": "{{entryPath}}",
     "snapshotId": "{{snapshotId}}"
   }
 }
@@ -23,10 +24,10 @@
 
 ## 来源、结果与边界
 
-resourceId/contentRevision/category 取同一已选文件节点或来源清单，category 为 prd/prototype，修订为正整数；历史读取带对应 snapshotId，当前读取省略。PRD 当前正文已有 [需求上下文](get-requirement.md) 可读，不重复请求同份正文。
+resourceId/contentRevision/category 取同一已选文件节点或来源清单，category 为 prd/prototype，修订为正整数；历史读取带对应 snapshotId，当前读取省略。entryPath 只用于 ZIP，取已读目录的真实 HTML 路径；未提供时使用包内根目录 index.html，无默认入口须询问，不能猜路径。PRD 当前正文已有 [需求上下文](get-requirement.md) 可读，不重复请求同份正文。
 
-成功 data 含 resourceId、contentRevision、sha256、format、text。prd 的 format=markdown；prototype 的 format=static_semantics，仅表示提取的静态结构，不等于完整 HTML、脚本执行或浏览器验收。sha256 对应原文件字节。JSON 最多 1 MiB，超限明确失败，不使用截断结果。
+成功 data 含 resourceId、contentRevision、sha256、format、text。prd 的 format=markdown；prototype 的 format=static_semantics，ZIP 仅提取所选入口 HTML，必要脚本通过原包下载后按需读取；静态语义仅表示提取的静态结构，不等于完整 HTML、脚本执行或浏览器验收。sha256 对应原文件字节。JSON 最多 1 MiB，超限明确失败，不使用截断结果。
 
 当前修订变化返回 409；历史不匹配、缺失或旧格式停止并说明范围，不切换到最新正文冒充历史。无权/撤权停止，不能当作文件缺失忽略。
 
-<!-- contract-operation: developerRequirementResourceText; sha256: 06bb7303df88fc379cbabac05433ab11374e5480b61ae696c9453ec169b6f369; source: server/openapi.json -->
+<!-- contract-operation: developerRequirementResourceText; sha256: 43a2661d246dc2291d4cc73c066b96424d17deda83abd8ae24a9c26519de1de9; source: server/openapi.json -->

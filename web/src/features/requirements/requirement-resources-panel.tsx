@@ -1,3 +1,11 @@
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { invalidateTaskPlans } from '@/features/tasks';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -111,16 +119,28 @@ function PrototypeReader({
     frame = useRef<HTMLIFrameElement>(null);
   const session = useSession();
   const submitted = useRef<string | null>(null);
+  const bundle = node.prototypeBundle;
+  const [entryChoice, setEntryChoice] = useState<{
+    id: string;
+    revision: number;
+    path: string;
+  } | null>(null);
+  const entryPath =
+    entryChoice?.id === node.id && entryChoice.revision === node.contentRevision
+      ? entryChoice.path
+      : (bundle?.defaultEntry ?? undefined);
+  const entryReady = !bundle || Boolean(entryPath);
   const previewQuery = useQuery({
     queryKey: [
       ...resourceKeys(scope),
       'preview',
       node.id,
       node.contentRevision,
+      entryPath,
       session.scopeVersion,
     ],
-    queryFn: () => createPreviewTicket(scope, node.id, node.contentRevision),
-    enabled: available && session.status === 'authenticated',
+    queryFn: () => createPreviewTicket(scope, node.id, node.contentRevision, entryPath),
+    enabled: available && entryReady && session.status === 'authenticated',
     retry: false,
     gcTime: 0,
     staleTime: 0,
@@ -149,13 +169,35 @@ function PrototypeReader({
     <div ref={container} className="flex min-h-[560px] flex-col bg-background">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b py-3">
         <span className="text-xs text-muted-foreground">
-          隔离运行脚本 · 仅支持资源内嵌的单文件 HTML
+          {bundle ? '静态包隔离预览' : 'HTML 隔离预览'}
         </span>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {bundle && (
+            <Select
+              value={entryPath ?? null}
+              onValueChange={(path) => {
+                if (typeof path === 'string')
+                  setEntryChoice({ id: node.id, revision: node.contentRevision, path });
+              }}
+            >
+              <SelectTrigger aria-label="预览入口" size="sm">
+                <SelectValue placeholder="选择 HTML 入口" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {bundle.entries.map((path) => (
+                    <SelectItem key={path} value={path}>
+                      {path}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          )}
           <Button
             variant="secondary"
             size="sm"
-            disabled={!available || busy}
+            disabled={!available || !entryReady || busy}
             onClick={() => void previewQuery.refetch()}
           >
             <RefreshCw data-icon="inline-start" />
@@ -189,6 +231,7 @@ function PrototypeReader({
             hidden
           >
             <input name="ticket" value={ticket.ticket} readOnly />
+            {entryPath && <input name="entryPath" value={entryPath} readOnly />}
           </form>
           <iframe
             ref={frame}
@@ -200,7 +243,10 @@ function PrototypeReader({
           />
         </>
       )}
-      {available && !ticket && !busy && (
+      {available && !entryReady && (
+        <p className="p-6 text-sm text-muted-foreground">请选择 ZIP 包内的 HTML 入口后预览。</p>
+      )}
+      {available && entryReady && !ticket && !busy && (
         <p className="p-6 text-sm text-muted-foreground">
           点击“打开预览”体验页面交互。脚本在隔离区域执行，不接入系统身份或真实接口。
         </p>
@@ -302,7 +348,7 @@ export function RequirementResourcesPanel({
         choose(result.node);
       } catch (cause) {
         if (isAbortError(cause)) throw cause;
-        failures.push(file.name);
+        failures.push(`${file.name}：${cause instanceof Error ? cause.message : '上传失败'}`);
         if (cause instanceof ApiError && [401, 403, 409].includes(cause.status ?? 0)) break;
       }
     }
@@ -347,7 +393,7 @@ export function RequirementResourcesPanel({
         <p className="text-sm text-muted-foreground">
           {category === 'prd'
             ? '完整需求文档，选择文件阅读与定位章节'
-            : '自包含 HTML，文件之间独立预览'}{' '}
+            : 'HTML 或 ZIP 静态包；ZIP 保留相对路径依赖'}{' '}
           · {files.length} 份
         </p>
         <div className="flex gap-2">
@@ -366,7 +412,7 @@ export function RequirementResourcesPanel({
           <input
             ref={input}
             type="file"
-            accept={category === 'prd' ? '.md' : '.html'}
+            accept={category === 'prd' ? '.md' : '.html,.zip'}
             multiple={!replace}
             hidden
             onChange={(event) => {
@@ -506,7 +552,7 @@ export function RequirementResourcesPanel({
             <div className="flex min-h-[400px] items-center justify-center p-8 text-center text-sm text-muted-foreground">
               {category === 'prd'
                 ? '上传 MD 文档后，在此阅读完整 PRD。'
-                : '上传单文件 HTML 后，在此查看交互效果。'}
+                : '上传 HTML 或 ZIP 静态包后，在此查看交互效果。'}
             </div>
           )}
         </div>

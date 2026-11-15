@@ -38,7 +38,7 @@ import { ProjectMembersCard } from './project-settings-members';
 
 function SettingsLoading() {
   return (
-    <div role="status" aria-label="正在加载项目设置" className="flex max-w-3xl flex-col gap-6">
+    <div role="status" aria-label="正在加载项目设置" className="flex flex-col gap-6">
       <Skeleton className="h-64 rounded-xl" />
       <Skeleton className="h-72 rounded-xl" />
       <Skeleton className="h-40 rounded-xl" />
@@ -372,7 +372,7 @@ export function ProjectSettingsPage() {
   if (!project) return <SettingsLoading />;
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <div className="max-w-3xl">
+      <div>
         <h2 className="text-lg font-semibold">项目设置</h2>
         <p className="text-xs text-muted-foreground">
           仅项目负责人与组织管理员可访问；全部变更写入审计日志。
@@ -395,7 +395,7 @@ export function ProjectSettingsPage() {
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex max-w-3xl flex-col gap-6">
+      <div className="flex flex-col gap-6">
         <BasicInfoCard tenantId={tenantId} project={project} />
         <ProjectMembersCard
           tenantId={tenantId}

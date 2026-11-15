@@ -98,7 +98,7 @@ function DeveloperAccessContent({
     }
   }
   return (
-    <div className="flex w-full min-w-0 max-w-4xl flex-col gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-6">
       <UnsavedNavigation dirty={busy} description="Token 请求正在处理中，请等待操作完成。" />
       <header className="flex flex-col gap-2">
         <h1 className="text-[18px] leading-8 font-semibold tracking-tight">SpecFlow Skill 接入</h1>

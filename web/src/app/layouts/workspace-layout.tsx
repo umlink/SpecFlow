@@ -357,6 +357,10 @@ export function WorkspaceLayout() {
   const isProjectWorkspace = /^\/organizations\/[^/]+\/projects\/[^/]+(?:\/|$)/.test(
     location.pathname,
   );
+  // 设置与接入页通铺可用宽度；其余非项目页面保留 1440px 阅读上限。
+  const isFullWidthPage = /^\/organizations\/[^/]+\/(?:settings|ai|developer-access)(?:\/|$)/.test(
+    location.pathname,
+  );
   const content = (
     <>
       <ConnectionNotice />
@@ -388,8 +392,8 @@ export function WorkspaceLayout() {
               >
                 <div
                   className={cn(
-                    'mx-auto flex min-h-full w-full flex-col',
-                    'max-w-[1440px] gap-4 p-4 md:p-6',
+                    'mx-auto flex min-h-full w-full flex-col gap-4 p-4 md:p-6',
+                    !isFullWidthPage && 'max-w-[1440px]',
                   )}
                 >
                   {content}

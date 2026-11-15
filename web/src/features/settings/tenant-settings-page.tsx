@@ -481,7 +481,7 @@ export function TenantSettingsPage() {
     );
   }
   return (
-    <div className="flex min-w-0 w-full max-w-4xl flex-col gap-6">
+    <div className="flex min-w-0 w-full flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
           <h1 className="text-[18px] leading-8 font-semibold tracking-tight">系统设置</h1>

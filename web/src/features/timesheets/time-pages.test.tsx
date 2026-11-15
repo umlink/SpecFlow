@@ -242,7 +242,9 @@ describe('time pages scope and weekly cells', () => {
       offset: 0,
       limit: 20,
     });
-    show(`/organizations/${tid}/projects/${pid}/time?task=${task}`, 'project');
+    const user = show(`/organizations/${tid}/projects/${pid}/time?task=${task}`, 'project');
+    await screen.findByText('项目工时');
+    await user.click(screen.getByRole('tab', { name: '投入分析' }));
     await screen.findByText('整个任务累计');
     expect(screen.getByText('已取消任务投入')).toBeInTheDocument();
     expect(screen.getByText('4h')).toBeInTheDocument();
@@ -252,10 +254,73 @@ describe('time pages scope and weekly cells', () => {
       expect.objectContaining({ taskId: task }),
       expect.any(AbortSignal),
     );
+    await user.click(screen.getByRole('tab', { name: '工时明细' }));
     await screen.findByText('独立记录');
     expect(screen.getByRole('button', { name: '记录工时' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '编辑' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '删除' })).toBeDisabled();
+  });
+  it('applies preset ranges and loads member distribution for managers', async () => {
+    vi.mocked(api.getTimePolicy).mockResolvedValue({ ...policy, canManage: true });
+    const bucket = {
+      taskCount: 1,
+      estimateHours: '10.00',
+      actualHours: '14.00',
+      deviationHours: '4.00',
+      deviationApplicable: true,
+    };
+    vi.mocked(api.getTimeSummary).mockResolvedValue({
+      dateRange: { startDate: '2026-10-26', endDate: '2026-10-29' },
+      timezone: 'Asia/Shanghai',
+      statsAsOf: '2026-10-29T08:00:00Z',
+      interval: {
+        totalHours: '8.00',
+        taskHours: '6.00',
+        nonTaskHours: '2.00',
+        cancelledTaskHours: '0.00',
+        byTask: [],
+        groupCount: 1,
+      },
+      cumulative: {
+        label: '整个任务累计',
+        selectionBasis: 'project_tasks',
+        active: bucket,
+        cancelled: { ...bucket, deviationApplicable: false },
+        unestimated: { ...bucket, deviationApplicable: false },
+      },
+      reference: {
+        memberCount: 1,
+        workdayCount: 5,
+        standardDailyHours: '8.00',
+        capacityHours: '40.00',
+        ratio: '0.2000',
+        basis: 'uniform_work_schedule',
+      },
+      members: [{ userId: uid, hours: '8.00' }],
+      offset: 0,
+      limit: 100,
+    });
+    const user = show(`/organizations/${tid}/projects/${pid}/time`, 'project');
+    await screen.findByText('项目工时');
+    await user.click(screen.getByRole('button', { name: '上周' }));
+    await waitFor(() =>
+      expect(api.getTimeSummary).toHaveBeenCalledWith(
+        tid,
+        pid,
+        expect.objectContaining({ startDate: '2026-10-19', endDate: '2026-10-25' }),
+        expect.any(AbortSignal),
+      ),
+    );
+    await user.click(screen.getByRole('tab', { name: '投入分析' }));
+    await waitFor(() =>
+      expect(api.getTimeSummary).toHaveBeenCalledWith(
+        tid,
+        pid,
+        expect.objectContaining({ groupBy: 'user' }),
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(await screen.findByText('成员投入')).toBeInTheDocument();
   });
 });
 

@@ -5,6 +5,7 @@ export {
   projectQuery,
   projectsQuery,
 } from './queries';
+export { listProjectMemberCandidates } from './api';
 export { taskStatusLabels, requirementStatusLabels, priorityLabels } from './format';
 export type { ProjectMember, ProjectMemberList } from './schemas';
 export type { ProjectDashboard, ProjectOverview } from './schemas';

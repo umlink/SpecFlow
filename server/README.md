@@ -2,6 +2,12 @@
 
 NestJS 12 / Fastify 5 / Prisma 6 / MySQL，使用 TypeScript strict、ESM、Zod 4 和 Vitest；版本以 package.json 和锁文件为准。业务按模块组织，覆盖身份与多租户授权、项目协作、需求/任务/迭代、测试/缺陷、工时、AI、附件与 SpecFlow REST。开发遵循 [根约定](../AGENTS.md) 与 [后端约定](AGENTS.md)。
 
+## 工程配置入口
+
+- 模块与编译：[package.json](package.json)、[tsconfig.json](tsconfig.json)、[tsconfig.build.json](tsconfig.build.json)；ESM `.js` 相对导入、类型与 DI 值导入见 [开发规范](docs/development.md#esm-与编译配置)。
+- 请求校验：[Zod 4 错误字段](docs/development.md#zod-4-错误字段)；接口导出与生成按 [根契约流程](../README.md#接口契约)。
+- 环境与代理：[环境示例](.env.example)、[部署配置与启动](../deploy/README.md#配置与启动)；测试入口和专用库要求见下文，不在开发规范重复维护命令清单。
+
 ## 本地启动
 
 本应用 `.nvmrc` 固定 Node 22.23.4，pnpm 10.33.4；兼容范围以 `package.json` 为准。
@@ -44,6 +50,33 @@ pnpm seed:demo
 
 ## 验证与契约
 
+按 [根约定](../AGENTS.md#验证范围) 默认只做最小充分检查。以下命令均在 `server/` 执行；根据本次改动选用并替换路径，不将示例整段作为固定清单：
+
+```sh
+pnpm typecheck
+pnpm exec eslint src/common/utils/exact-hours.ts --max-warnings 0
+pnpm exec prettier src/common/utils/exact-hours.ts --check
+pnpm test src/common/utils/exact-hours.spec.ts
+pnpm test:e2e test/cookie-write.e2e-spec.ts
+pnpm test:integration test/tasks.integration-spec.ts -t 'protects task relationship'
+```
+
+`test` 只运行 `src/**/*.spec.ts` 单元测试；`test:e2e` 运行 `test/**/*.e2e-spec.ts` HTTP 测试；`test:integration` 运行 `test/**/*.integration-spec.ts`，涉及真实 MySQL。三套入口独立，均可指定文件和 `-t` 用例名称；单元测试能覆盖的局部逻辑优先验证单元测试，HTTP 契约变化选对应 HTTP 测试，SQL、持久化、事务、权限或状态规则变化选对应数据库测试。集成测试须先满足上述专用库约束，默认保留现有串行执行和 fixture 隔离。
+
+ego-browser 页面验收和 Web 浏览器 E2E 不代替服务端的权限及数据校验。涉及权限、数据范围、状态、SQL、数据模型、持久化或事务变化时，仍选择直接相关的接口/专用数据库用例，覆盖实际涉及的允许、拒绝、版本冲突和持久化结果；仅涉及竞态时补针对性并发验证。这里的 `test:e2e` 是 HTTP 测试，不是 Web Playwright 测试；页面已验收不要求再把同一流程用浏览器重跑一遍，相关服务端检查通过后复用结果。
+
+匹配范围与执行配置分别见 [单元配置](vitest.config.ts)、[HTTP 配置](vitest.config.e2e.ts)、[集成配置](vitest.config.integration.ts)。真实数据库用例复用 [专用库校验](test/support/database.ts)；需要完整应用与实时身份校验时，可沿用 [scopedFixture](test/support/scoped-fixture.ts)，按测试需要选择已有 fixture，不另建通用测试框架。
+
+按本次行为及真实风险选择最小证据集。一组真实 HTTP＋专用库用例已证明同一规则的授权、业务结果及持久化时，不再强制追加同规则的服务层 Mock 或浏览器全流程；有独立层次风险再补缺口。稳定后只审查本次 diff，满足 [根闭环要求](../AGENTS.md#验证范围) 即收尾；必要检查缺失如实说明，不能以构建或 Mock 通过替代。
+
+行为不变的函数提取或常量整理不默认运行整套 HTTP/数据库测试；事务、鉴权或幂等流程提取补关键成功/拒绝路径回归。`-t` 缩小用例范围后仍会执行文件的公共准备与清理，应优先选直接相关的文件。
+
+同一批修改稳定后统一收尾。普通 Service 内部重构不默认执行 `build` 或 `openapi:check`，构建与契约检查按根约定触发；只改前端或文档不重跑后端数据库测试。后续有相关代码、依赖、配置或环境变化时，只重跑受影响检查。
+
+`build` 使用 `tsconfig.build.json`，排除测试及测试配置；`typecheck` 使用 `tsconfig.json`，覆盖应用、单元/集成测试和 Vitest 配置。改了测试时不能只用构建代替类型检查；仅应用源码变化且当前构建已覆盖其类型时，不为同一覆盖范围重复检查。数据库用例选择优先看相关文件，减少 `-t` 匹配数仍会运行该文件的公共 fixture；不为提速随意并行数据库测试。已通过检查跨会话复用须有可核验代码基线，否则只重验必要范围。
+
+发布前或用户要求完整检查时执行以下集合：
+
 ```sh
 pnpm typecheck
 pnpm lint
@@ -51,11 +84,12 @@ pnpm format:check
 pnpm test
 pnpm test:e2e
 pnpm test:integration
-pnpm build
-pnpm openapi:export
+pnpm openapi:check
 ```
 
-OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前端按导出快照生成类型。真实MySQL与并发、七牛/模型桩、外部真实联调、浏览器和容量测试分别记录。
+`openapi:check` 已包含生产构建，无需另跑 `build`。完整检查需要专用 MySQL 测试库；环境不满足时记录未执行项，不将单元/HTTP 测试替代数据库验证。
+
+OpenAPI 来自实际 Controller/Zod，不需要连接数据库即可导出或检查；导出、同步前端快照与生成类型统一按 [根 README 的接口契约流程](../README.md#接口契约) 执行。`openapi:check` 检查源码与服务端快照，前端 `api:check` 检查两份快照与类型。真实 MySQL 与并发、七牛/模型桩、外部真实联调、浏览器和容量测试分别记录。
 
 [Compose、HTTPS、备份恢复和退出流程](../deploy/README.md) · [开发规范](docs/development.md)
 
@@ -65,7 +99,7 @@ OpenAPI来自实际Controller/Zod，不需要连接数据库即可导出；前�
 
 编码助手仅提供 SpecFlow REST Skill：PAT 兑换短期开发者 JWT，组织开关、当前成员资格及项目权限实时校验。支持需求上下文、当前项目可选迭代查询、创建本人负责的需求及 PRD/HTML 资料、技术方案、确认导入、本人任务回写及本人缺陷修复；版本与幂等机制保留，缺陷标记已修复后由网页人工复测关闭。安装与操作边界见 [接入说明](../web/docs/developer-access.md)。
 
-`/api/mcp` 固定返回 HTTP 410 / MCP_DISABLED，旧 aiflow-development 与 aiflow-planning 不再分发；原 MCP 的 AI 测试执行入口已停用。隔离测试中的历史协议兼容实现不代表发布服务开放 MCP。
+`/api/mcp` 固定返回 HTTP 410 / MCP_DISABLED，旧 aiflow-development 与 aiflow-planning 不再分发；原 MCP 的 AI 测试执行入口已停用；新 SpecFlow REST 可由宿主执行并回写单条用例。隔离测试中的历史协议兼容实现不代表发布服务开放 MCP。
 
 源码、契约导出或局部测试通过不代表生产验收。真实模型/七牛、MySQL 8.4、多副本、备份恢复和容量须在相应环境验证。
 
@@ -96,3 +130,5 @@ SpecFlow 个人组织 Token：每名成员在一个组织内最多一个未撤�
 需求来源写入修复：正文及资料创建、替换、删除事务局部使用 ReadCommitted，保留父行锁、版本检查和原子快照写入，避免 PAT 早期一致性读使快照序号过期。带模块、无用例的需求在原事务清理模块后删除，有用例仍拒绝。缺陷变更需求关联时重验来源用例归属；缺陷附件解除保持 reporter/assignee/manage 授权与父版本检查。
 
 SpecFlow 需求维护：`POST /api/developer/requirements/update` 复用网页需求写入规则，接受 expectedVersion、稳定幂等键和实际变更的名称/优先级/概述/验收，省略字段保留，正文 null 表示清空；不修改负责人、迭代或状态。同键原参重放仍重验访问并返回原快照，不重复递增版本。`POST /api/developer/requirements/resources/replace` 复用原资料替换事务、上传者/管理权限和节点/树版本，保留节点 ID，上传仍独立且非幂等。
+
+SpecFlow 独立维护：开发者 REST 新增本人任务/缺陷新建与字段更新、业务模块重命名及用例查询/新建/更新/执行状态/停用/恢复/永久删除，均复用所属业务服务。用例新建在需求锁内核验需求、PRD、模块来源版本；执行摘要最多 1000 字并随结果保留审计。任务/缺陷字段更新和模块重命名无幂等键，未知结果不自动重试。新增用例永久删除由创建者或项目管理者执行，active/retired 均可；要求项目可写、需求未取消、实时访问及版本匹配，关联任何缺陷则拒绝。与缺陷创建共用用例锁，审计及来源快照保留，无数据库迁移。Skill 必须展示实际清单、差异或删除对象及影响并取得确认；其他对象不新增 SpecFlow 删除入口。针对性回归见 `test/developer-work-items.integration-spec.ts`。

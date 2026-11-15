@@ -38,7 +38,7 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 ## 调用前
 
-仅报告人或负责人且有项目写资格，自动执行仍按当前负责人授权。to 仅 in_progress 或 waiting_design；待设计必须 resolution=design_change_required 且 reasonMd 非空。不能重开或关闭。
+仅当前负责人为本人且有实时项目写资格时允许；仅为报告人或管理者不能绕过。to 仅 in_progress 或 waiting_design；待设计必须 resolution=design_change_required 且 reasonMd 非空。不能重开或关闭。网页复制指令明确要求修复时已授权开始处理，未决业务语义仍须先澄清。
 
 ## 请求字段
 

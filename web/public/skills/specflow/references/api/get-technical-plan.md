@@ -25,9 +25,9 @@
 
 projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
 
-| 变量               | 固定取值来源与缺失处理                                 |
-| ------------------ | ------------------------------------------------------ |
-| projectId / taskId | 本次已选本人任务；数据读取前后的两次查询使用相同对象。 |
+| 变量               | 固定取值来源与缺失处理                                                           |
+| ------------------ | -------------------------------------------------------------------------------- |
+| projectId / taskId | 本次已选本人任务；核对来源前后的查询使用相同对象，仅查询状态不要求额外查询一次。 |
 
 ## 调用前
 
@@ -55,7 +55,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `contextHash` | string        |
 | `bodyMd`      | string / null |
 
-返回 taskId/taskVersion/contextHash/bodyMd、status=missing/stale/ready、revision/updatedAt/updatedBy。ready 只证明业务指纹匹配，不证明仓库代码没变；生成后再次查询核对同指纹，然后 save-technical-plan。
+返回 taskId/taskVersion/contextHash/bodyMd、status=missing/stale/ready、revision/updatedAt/updatedBy。ready 只证明业务指纹匹配，不证明仓库代码没变；核对当前代码及来源读取前后同一指纹、当前方案仍 ready 后，仍适用则直接复用，不保存或递增版本。仅 missing/stale 或确需修订时生成方案，设计后核对同一来源指纹才保存；来源核对不是无变化的保存/回读。
 
 ## 失败与恢复
 

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { isLegacySpecflowGuide, specflowSetupMarkdown, specflowConfigJson } from './specflow-setup';
 import { guideContext, renderGuideTemplate } from './guide-template';
+import release from '../../../specflow-release.json';
 
 it('serializes the platform and PAT together as a directly copyable JSON object', () => {
   const token = 'synthetic-"quoted"-token';
@@ -12,6 +13,10 @@ it('offers the complete document package without runtime scripts or embedded cre
   const context = guideContext('org');
   context.skillDownloadUrl = 'https://example.test/skills/specflow/SKILL.md';
   const text = specflowSetupMarkdown(context);
+  expect(text).toContain(`SpecFlow v${release.version}`);
+  expect(text).toContain(release.releasedAt);
+  expect(text).toContain('specflow version');
+  expect(text).toContain('每个会话最多检查一次');
   expect(text).toContain('https://example.test/skills/specflow.zip');
   expect(text).toContain('specflow-init');
   expect(text).toContain('specflow-login');

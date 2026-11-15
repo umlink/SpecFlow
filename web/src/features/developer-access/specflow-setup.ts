@@ -1,4 +1,5 @@
 import type { guideContext } from './guide-template';
+import release from '../../../specflow-release.json';
 
 export function isLegacySpecflowGuide(source: string): boolean {
   return /\{\{\s*(?:mcpUrl|skillScriptDownloadUrl)\s*\}\}|\/api\/mcp|mcp_servers|mcpServers|claude\s+mcp|aiflow-development|aiflow-planning|aiflow\.mjs|SPECFLOW_HOME/i.test(
@@ -14,6 +15,14 @@ export function specflowConfigJson(origin: string, token: string): string {
 export function specflowSetupMarkdown(context: ReturnType<typeof guideContext>): string {
   const packageUrl = new URL('../specflow.zip', context.skillDownloadUrl).href;
   return [
+    `### SpecFlow v${release.version}`,
+    '',
+    `发布于 ${release.releasedAt}。${release.changes.join(' ')}`,
+    '',
+    '在助手中输入「specflow version」查看本次加载版本，输入「检查 SpecFlow 更新」与平台版本比较。登录成功后每个会话最多检查一次，发现新版会提示版本和更新方式。',
+    '',
+    '有更新时按下方方式更新原安装位置的完整包，再按宿主要求重新加载 Skills；保留项目的 `.specflow/` 配置和未决记录。',
+    '',
     '### 一键接入',
     '',
     '先安装 Node.js 22.20 或更高版本，在项目目录的终端执行以下命令，按提示自行选择 Claude Code、Codex 等目标工具。Windows、macOS 和 Linux 使用同一条命令。',
@@ -22,7 +31,7 @@ export function specflowSetupMarkdown(context: ReturnType<typeof guideContext>):
     `npx skills@latest add "${packageUrl}" --skill "*" --copy`,
     '```',
     '',
-    '安装工具会自动下载、解压并复制全部 7 个技能目录，无需手动解压。默认安装到当前项目；需要所有项目可用时，在命令末尾追加 `--global`。',
+    '安装工具会自动下载、解压并复制全部 8 个技能目录，无需手动解压。默认安装到当前项目；需要所有项目可用时，在命令末尾追加 `--global`。',
     '',
     '终端必须能直接访问下载地址；安装不需要授权 Token，命令中不要填写 Token。',
     '',
@@ -42,10 +51,11 @@ export function specflowSetupMarkdown(context: ReturnType<typeof guideContext>):
     '| --- | --- |',
     '| specflow-prd | 创建或更新需求、PRD 与交互稿 |',
     '| specflow-plan | 拆解任务 |',
+    '| specflow-test | 生成、更新、执行用例及确认永久删除 |',
     '| specflow-task | 执行本人任务 |',
     '| specflow-defect | 修复本人缺陷 |',
     '| specflow-init | 只初始化本地接入 |',
-    '| specflow | 查询状态或退出登录 |',
+    '| specflow | 查看版本、检查更新、查询状态或退出登录 |',
     '',
     '配置含授权 Token，优先在助手的隐藏输入中粘贴完整 JSON；也可自行保存到 `.specflow/config.json` 后让助手读取。不要将配置放入任务复制内容、命令参数、日志或 Git。',
   ].join('\n');

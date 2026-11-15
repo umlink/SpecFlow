@@ -39,6 +39,7 @@ src/
 
 - 依赖方向：app → features → 公共 components/hooks/lib；公共层不导入 features/app。feature 内相对导入，跨 feature 只用明确公共出口；多个 feature 互相编排放 app 的组合页，避免环依赖。
 - `@/` 仅映射本仓 src，TypeScript/Vite/测试工具保持同一解析；基础组件别名与 shadcn 配置一致，不跨仓用相对路径导入服务端源码。
+- 浏览器代码的 strict、索引访问检查、`verbatimModuleSyntax`、`erasableSyntaxOnly` 与 bundler 解析以 [tsconfig.app.json](../tsconfig.app.json) 为准，纯类型使用 `import type`；Vite、Playwright 配置及 E2E 的编译范围见 [tsconfig.node.json](../tsconfig.node.json)。两类入口分别遵循所属配置，不照搬后端 NodeNext 的相对导入后缀规则，也不为绕过错误放宽类型检查。
 - 业务代码按功能聚合，查询、表单、组件与页面同 feature；复杂性确实增长再拆文件。不要再建一套全局 services/models/pages 与 feature 重复承载职责。
 - 文件/目录 kebab-case，React 组件和类型 PascalCase，变量/函数 camelCase，hook 以 use 开头。沿用现有 shadcn 生成命名，不为一致性重命名依赖文件；优先具名导出，路由 lazy 适配明确导出，避免跨层 barrel 导致循环。
 
@@ -61,10 +62,10 @@ src/
 
 ## 3. 数据与请求
 
-链路固定为：页面/业务 hook → feature api → lib/api/client → 服务端。TanStack Query 管服务端数据；RHF 管表单；Zustand 只管确需共享的 UI 状态。一个数据来源不同时复制到 Query、store 和 local state。
+链路固定为：页面/业务 hook → feature api → lib/api/client → 服务端。TanStack Query 管服务端数据；需要字段校验或复杂交互的表单优先用 RHF + Zod，简单开关、即时编辑可沿用本地状态，不为统一形式迁移现有表单。共享 UI 状态按实际需要选用现有方案，不为局部状态新增 store 或依赖。一个数据来源不同时复制到 Query、store 和 local state。
 
 - client 统一 base URL（默认同源 /api）、认证、超时/AbortSignal、Problem Details 归一和 requestId；页面不直接 fetch/Axios，不用全局拦截器写业务提示或擅自跳页面。
-- 普通前端请求超时 30 秒；同步 AI 白名单请求与 SSE 使用 180 秒预算，路径集中在 client，连接等待与流读取沿用统一请求层的取消检查，不在业务页面另设超时。服务端流上限 140 秒，部署 AI 代理空闲读取预算 165 秒；同步模型 deadline 最多两次 60 秒加 5 秒，另为上下文读取等留余量。Query 的缓存时间、轮询和防抖不属于请求超时。
+- 普通请求、同步 AI 白名单与 SSE 的预算和路径集中在 [统一 client](../src/lib/api/client.ts)，端到端预算及代理配置见 [部署说明：配置与启动](../../deploy/README.md#配置与启动)。连接等待与流读取沿用统一请求层的取消检查，不在业务页面另设超时；调整时同时核对服务端和代理边界。Query 的缓存时间、轮询和防抖不属于请求超时。
 - access token 按认证方案在内存持有，refresh 交 HttpOnly Cookie；不把长期令牌、模型/七牛 Key 写 localStorage 或 VITE_*。Cookie 刷新链路按部署明确 credentials/CSRF 与 CORS。
 - 认证阶段 401 统一 single-flight 刷新，最多重放一次明确可重放的请求；刷新明确认证失败才结束会话。网络/5xx/409 保留身份、页面和编辑内容；403 保留全局登录，进入无权/组织停用反馈并清理受限查询缓存，不继续显示已撤权内容；上游模型错误不能触发登出。不可确认是否已执行的写请求先按幂等标识/结果查询处理，文件流不盲目重放。
 - GET 文件下载通过 readRawApi 复用刷新与作用域校验；文件传输开始后不自动重放。无幂等保护的写请求遇 401 时恢复凭据并保留当前错误与输入，由用户显式重试；幂等写入和 SSE 沿用既有一次刷新重放路径。
@@ -72,20 +73,22 @@ src/
 - 成功 mutation 按本次作用域失效相关 keys；默认写操作 retry=false。只读查询仅对临时网络/5xx 至多重试一次，401/403/404/409/参数错误不重试；主动取消或切上下文的 Abort 不重试、不弹失败 toast；AI 生成用显式 mutation，周报按原请求回查，不因组件挂载自动生成。
 - 表单字段错误留在表单；409 保留本人输入并说明版本/状态冲突，不能以重新 refetch 自动重置脏表单。相同错误只在负责该交互的一层提示一次。
 - OpenAPI 类型只从 schema.d.ts 引用，外部不可信值校验后使用；生成接口类型不等于运行时验证。成功对象/分页和错误形状按契约，不把错误统一转成空数组或假成功。
+- 表单与边界校验的 Zod `error` 参数、issue 的 `message` 和 `safeParse` 的错误对象按 [Zod 4 错误字段](../../server/docs/development.md#zod-4-错误字段) 区分；不机械替换字段。HTTP 业务错误继续由统一 client 的 `apiError` 解析，调用方式见 [Web README：API与认证](../README.md#api与认证)。
 
 ## 4. 权限与公共组件
 
 - 前端权限用于入口/按钮反馈，后端是授权依据。用后端明确角色/能力结果形成统一 can(action, context) 展示判断；未知/加载中按无权处理，不根据浏览器存储旧角色或对象 ID 推测权限。
 - 组织、平台、项目权限分开；Owner/Admin 不自动能读所有项目。归档仍可安全管理成员访问，业务写只读；普通成员的工时报表成员维度和他人筛选同时隐藏/禁用，接口也必须拒绝。
 - 先做页面局部组件；至少两个真实上下文具有相同责任/交互时再抽共享组件。共享组件通过明确 props/回调传数据，不自行读取项目 store 或调用具体 feature 请求。
-- shadcn 原子组件放 ui；通用反馈/布局放 common；可复用状态展示、Markdown、安全图片等放 business。表单业务字段与规则留在 feature，不为减少几行 JSX 制作万能配置引擎。
+- shadcn 原子组件放 ui；通用反馈/布局放 common；可复用状态展示、Markdown、安全图片等放 business。组件来源与 Base UI API 按 [前端约定](../AGENTS.md#修改约定) 和 [components.json](../components.json) 核对；表单业务字段与规则留在 feature，不为减少几行 JSX 制作万能配置引擎。
 - 使用函数组件和 Hooks；派生值渲染时计算，用户动作进事件处理器。Effect 只同步外部系统，依赖完整并清理请求/订阅；业务写入不放挂载 Effect，StrictMode 下不能重复提交。
 - 稳定业务 ID 作列表 key；避免原地修改 state/缓存。正式任务表格与看板列沿用 TanStack Virtual 3；其他列表按实际规模决定，memo 按测量使用；语义化控件、Label、键盘和焦点按组件能力实现。
 
 ## 5. 样式、安全与验证
 
 - UI 开发遵循 [系统 UI 风格规范](ui-design.md) 的对应章节；通用视觉和任务工作区的已确认样式以该文档为准，新增样式决定同步维护同一来源。
-- Tailwind + 主题 CSS 变量，复用已确认 base 色系和组件；全局样式仅 reset/token，局部样式留组件。优先现有 token，不在组件散写重复色值。
+- Tailwind v4 采用 CSS-first 配置：Vite 集成见 [vite.config.ts](../vite.config.ts) 的 `@tailwindcss/vite`，主题及 `@theme inline` 映射维护在 [globals.css](../src/styles/globals.css)。沿用当前 CSS 入口，不套用 v3 的 `tailwind.config.*` 和 `@tailwind base/components/utilities` 初始化方式。
+- 主题继续使用 CSS 变量，复用已确认 base 色系、shadcn 组件及现有 token；全局样式仅 reset/token，局部样式留组件，不在各处散写重复色值。主题与交互规则见 [系统 UI 风格规范](ui-design.md)。
 - Markdown 统一安全渲染和协议白名单，图片只走内部受保护附件引用；使用 Blob/Object URL 时正确释放，失权或切组织清理，不留公共地址。
 - UI Mock 放开发/测试边界，遵循契约且生产默认关闭；不把静态数据伪装真实持久化。
 - ESLint 9 flat config 至少落实 typescript-eslint 推荐/类型检查规则、react-hooks 推荐和基础 a11y；unsafe Promise/any 等按项目边界约束，格式交 Prettier；用 no-restricted-imports 等轻量规则约束公共层反向导入，例外局部记录原因。

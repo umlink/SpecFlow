@@ -14,6 +14,8 @@ coverage/
 .aiflow.json
 # SpecFlow 项目本地授权 Token、草稿及未决请求
 /.specflow/
+# 本地临时分析、统计、排查笔记及截图，不提交
+/docs/temp/
 
 # 编辑器与系统
 .idea/

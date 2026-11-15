@@ -1,0 +1,87 @@
+# 确认后完成本人任务
+
+- 方法与路径：`POST /api/developer/tasks/complete`
+- operationId：`developerCompleteMyTask`
+- 性质：幂等业务写入；Content-Type：`application/json`。
+- 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
+- 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
+
+## 固定请求模板
+
+按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+
+```json
+{
+  "method": "POST",
+  "path": "/api/developer/tasks/complete",
+  "auth": "developer",
+  "format": "json",
+  "body": {
+    "projectId": "{{projectId}}",
+    "taskId": "{{taskId}}",
+    "expectedVersion": "{{taskVersion}}",
+    "requirementVersion": "{{requirementVersion}}",
+    "sources": "{{sources}}",
+    "idempotencyKey": "{{idempotencyKey}}",
+    "summary": "{{summary}}",
+    "checks": "{{checks}}",
+    "unverified": "{{unverified}}",
+    "links": "{{links}}",
+    "clientName": "SpecFlow"
+  }
+}
+```
+
+projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+
+| 变量                                  | 固定取值来源与缺失处理                                                                                                                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| taskVersion                           | 最新 get-task 的 data.task.version。                                                                                                                                                      |
+| requirementVersion / sources          | 有关联需求时，取 data.requirement.requirement.version 和已实际读取采用的 PRD resourceId/contentRevision 数组；无关联才 requirementVersion=null、sources=[]，未采用 PRD 的空来源须已明确。 |
+| summary / checks / unverified / links | 用户已确认的实际交付及证据；数组保持本接口嵌套形状，真实无项才用 []，未知不能默认通过。                                                                                                   |
+| clientName                            | 固定为 SpecFlow，除非本次明确了其他真实客户端名。                                                                                                                                         |
+
+## 调用前
+
+先读当前任务、关联需求和采用 PRD。仅当前负责人、执行态与有效项目可写；expectedVersion/requirementVersion/sources 规则同 update-task-state。展示具体交付、检查与未验证项取得确认；检查通过不自动授权完成，失败/未运行由用户判断是否满足边界。
+
+## 请求字段
+
+| 字段                      | 必填 | 类型                | 限制/默认                              |
+| ------------------------- | ---- | ------------------- | -------------------------------------- |
+| projectId                 | 是   | string (uuid)       | 见业务规则                             |
+| taskId                    | 是   | string (uuid)       | 见业务规则                             |
+| expectedVersion           | 是   | integer             | 最小 0                                 |
+| requirementVersion        | 否   | integer / null      | 最小 0；默认 `null`                    |
+| sources                   | 否   | array<object>       | 最多项 100                             |
+| sources[].resourceId      | 是   | string (uuid)       | 见业务规则                             |
+| sources[].contentRevision | 是   | integer             | 最小 0；不含最小值                     |
+| idempotencyKey            | 是   | string              | 正则 `^[\x21-\x7e]{1,64}$`             |
+| summary                   | 是   | string              | 最少字符 1；最多字符 4000              |
+| checks                    | 否   | array<object>       | 最多项 20；默认 `[]`                   |
+| checks[].name             | 是   | string              | 最少字符 1；最多字符 200               |
+| checks[].command          | 否   | string / null       | 最少字符 1；最多字符 1000；默认 `null` |
+| checks[].status           | 是   | string              | 枚举 "passed", "failed", "not_run"     |
+| checks[].result           | 是   | string              | 最少字符 1；最多字符 1000              |
+| unverified                | 否   | array<string>       | 最多项 20；默认 `[]`                   |
+| links                     | 否   | array<string (uri)> | 最多项 5；默认 `[]`                    |
+| clientName                | 否   | string              | 最少字符 1；最多字符 100               |
+
+## 成功数据与后续操作
+
+HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
+
+| data 字段        | 结构                                                                                                                                                                                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `task`           | object；字段：id, code, projectId, title, priority, assignee, iterationId, hasCloseSnapshot, version, createdBy, createdAt, updatedAt, parentTaskId, labels, status, requirementId, estimateHours, dueDate, documents, descriptionMd, blockedReason |
+| `commentId`      | string / null (uuid)                                                                                                                                                                                                                                |
+| `appliedVersion` | integer                                                                                                                                                                                                                                             |
+| `replayed`       | boolean                                                                                                                                                                                                                                             |
+
+原子提交 done 和“编码助手完成记录”评论；summary/检查/未验证项按字面文本转义，不承载 Mermaid。checks 枚举 passed/failed/not_run，与缺陷不同。返回 task/commentId/appliedVersion/replayed；记录后回读 get-task，原操作成功与当前状态分别报告。不完成需求或迭代，不隐含提交代码/部署/工时。
+
+## 失败与恢复
+
+写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
+
+<!-- contract-operation: developerCompleteMyTask; sha256: 511c00a2716003e42fe0364b4150ffa07e753f17bf02cc5130281fbf708fdaf2; source: server/openapi.json; checked: 2026-11-11 -->

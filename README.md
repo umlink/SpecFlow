@@ -54,10 +54,13 @@ SpecFlow 以无专用运行脚本的 REST Skill 文档包分发，使用固定�
 | `specflow`        | 总入口、场景选择、只读状态查询与退出当前项目登录                                |
 | `specflow-init`   | 初始化项目 `.specflow/`，配置 Git 忽略并保存 origin/token JSON 到 `config.json` |
 | `specflow-login`  | 输入完整 JSON 或复用项目配置，兑换短期会话并核对本人身份                        |
-| `specflow-prd`    | 分步创建需求，生成并确认上传 PRD 与单文件高保真 HTML 交互稿                     |
+| `specflow-prd`    | 独立创建或更新需求、PRD、模块与单文件高保真 HTML 交互稿                         |
 | `specflow-plan`   | 分析需求与已有任务覆盖，规划增量任务，确认后导入                                |
+| `specflow-test`   | 从需求生成或直接维护、执行用例，简短回写；逐项确认永久删除                      |
 | `specflow-task`   | 读取本人任务、保存技术方案、执行代码修改、验证并确认交付回写                    |
 | `specflow-defect` | 复现与修复本人缺陷，验证并回写修复证据，等待人工复测                            |
+
+全部 SpecFlow Skill 遇到语义或逻辑不明确时必须停止并向用户确认；模块、任务和用例清单先展示确认再保存。流程可独立从中间开始，只有用例提供本包永久删除。
 
 这些名称是宿主 Skill 入口，具体调用形式由客户端决定，并非全局 CLI 命令。令牌继承调用者实时组织与项目权限；任务完成不会自动完成需求或迭代，缺陷修复后由人工复测关闭。
 
@@ -161,7 +164,11 @@ pnpm --dir web dev
 
 修改前阅读 [AGENTS.md](AGENTS.md) 与所属应用的开发规范。按用户需求、现有实现和有效文档直接开发，明确本次范围、完成必要验证并说明实际限制；项目已移除 `.project-flow/`，后续不再使用简单 SDD 与跨仓约定或其阶段产物。
 
-纯文档检查内容、链接与格式；样式微调和单点修复只做针对性检查。新功能、接口/权限/状态/数据模型或跨应用变更执行受影响应用的完整检查，并补充相应用例验证。以下为常用命令，具体选择见 [AGENTS.md](AGENTS.md#验证范围)。
+业务分析须准确可判定，技术设计按风险说明边界与恢复；严禁无必要的过度设计和范围扩写。只针对本次 diff 自审，不要求固定方案模板、报告或新增审批。具体标准见 [业务分析与技术设计](AGENTS.md#业务分析与技术设计)，验收点与实际风险已有充分证据后按 [闭环要求](AGENTS.md#验证范围) 收尾。
+
+默认执行最小充分检查：文档核对内容、链接和格式；代码检查受影响应用类型与改动文件 lint/格式，测试选择直接相关文件或用例。日常页面改动优先用 ego-browser 验收受影响区域与关键交互，不默认叠加浏览器 E2E；高价值流程需要可重复自动回归时按需选少量 E2E，已有充分覆盖的验收点不重复验证。SQL、权限、状态、数据与事务等变化仍保留相关接口/专用数据库测试。行为不变的重构不默认构建或检查契约，也不因跨应用修改而升级为完整检查。具体触发条件见 [AGENTS.md](AGENTS.md#验证范围)，局部命令与完整检查集合见两应用 README。
+
+开发中按需局部检查，同一批改动稳定后统一收尾；后续只重跑受影响的项目，复用其余通过结果。以下为整应用命令索引，按改动选择，完整集合仅用于发布前或用户明确要求时。
 
 | 检查     | 前端                          | 后端                             |
 | -------- | ----------------------------- | -------------------------------- |
@@ -171,7 +178,9 @@ pnpm --dir web dev
 | 单元测试 | `pnpm --dir web test`         | `pnpm --dir server test`         |
 | 生产构建 | `pnpm --dir web build`        | `pnpm --dir server build`        |
 
-接口由后端 Controller / Zod 导出 OpenAPI，前端据此生成类型。修改接口后同步契约，生成文件通过命令更新：
+### 接口契约
+
+接口由后端 Controller / Zod 导出 OpenAPI，前端据此生成类型。接口路径、请求/响应结构、校验规则、HTTP 元信息或契约生成逻辑变化时同步检查；普通 Service 或组件内部重构且契约不变时无需默认执行。以下命令在仓库根目录执行；修改接口后同步契约，生成文件通过命令更新：
 
 ```sh
 pnpm --dir server openapi:export
@@ -182,6 +191,15 @@ pnpm --dir web api:check
 
 PowerShell 复制快照可使用 `Copy-Item server/openapi.json web/openapi.json`。
 
+只检查契约是否过期时执行：
+
+```sh
+pnpm --dir server openapi:check
+pnpm --dir web api:check
+```
+
+`openapi:check` 比较后端源码导出的契约与服务端快照；`api:check` 比较前后端快照，并检查生成类型。仅执行前端检查不能发现两份快照同时落后于后端源码。修改契约时执行第一组导出/同步命令；只核对现状时执行第二组，不把两组串成固定清单。两种服务端命令均包含构建，同一源码状态不另跑 `server build`；已完成导出、同步与生成检查后不立即重复同状态只读检查。不跳过构建直接使用旧 `dist` 检查当前源码。应用与测试类型的覆盖区别见两应用 README，不默认补齐所有检查命令。
+
 浏览器、HTTP 与专用 MySQL 测试的环境和执行方法见两应用 README；Mock 验证与真实服务验收分别记录。
 
 ## 文档导航
@@ -189,6 +207,7 @@ PowerShell 复制快照可使用 `Copy-Item server/openapi.json web/openapi.json
 | 内容           | 入口                                                                                    |
 | -------------- | --------------------------------------------------------------------------------------- |
 | 产品设计       | [产品定位、业务流程、功能与交互边界](docs/product-design.md)                            |
+| 权限体系       | [权限速览、规则依据与变更约定](docs/permissions.md)                                     |
 | 工作区开发约定 | [根 AGENTS.md](AGENTS.md) · [Web 约定](web/AGENTS.md) · [Server 约定](server/AGENTS.md) |
 | 前端开发       | [Web README](web/README.md) · [前端规范](web/docs/development.md)                       |
 | 后端开发       | [Server README](server/README.md) · [后端规范](server/docs/development.md)              |

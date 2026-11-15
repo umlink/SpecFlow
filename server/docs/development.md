@@ -18,7 +18,7 @@ src/
     pipes/                      # 公共输入转换/校验适配
     filters/                    # 统一响应外壳与错误映射
     interceptors/               # 响应外壳、requestId/观测等横切处理
-    types/                      # ActorContext 等稳定类型
+    types/                      # 公共稳定类型；身份 Actor 在 modules/identity/actor.ts
   infrastructure/
     database/prisma.service.ts
     ai/                         # 外部模型协议适配
@@ -39,11 +39,16 @@ prisma/
 
 `prisma/` 与集成/E2E 的 `test/` 位于仓库根，单元测试邻近实现。业务域按 auth、tenants、projects、tasks、iterations 等实际用例建立，不强制每张表一个模块。
 
-- Controller：HTTP 路径/状态、DTO、ActorContext、调用 Service；不访问 Prisma、七牛或模型 SDK。
+- Controller：HTTP 路径/状态、DTO、Actor、调用 Service；不访问 Prisma、七牛或模型 SDK。
 - Service：校验业务条件、授权/状态、编排数据操作、事务与审计；简单场景直接注入 PrismaService。仅查询明显复杂/重复时再提专用查询或仓储，不预建通用仓储与基类。
 - Provider：通过构造器 DI；模块只 exports 真正需要的能力，调用者显式 imports。先拆职责解决循环依赖，不用 forwardRef 掩盖互相写业务规则，也不将所有模块设 Global。
-- Singleton 服务无可变 request/user/tenant 字段；ActorContext 显式传入用例。跨模块只调用其公开服务/契约，当前模块拥有本域写规则；跨域原子用例由明确编排者管理事务并传事务上下文，不绕开对方授权/状态检查。
+- Singleton 服务无可变 request/user/tenant 字段；Actor 显式传入用例。跨模块只调用其公开服务/契约，当前模块拥有本域写规则；跨域原子用例由明确编排者管理事务并传事务上下文，不绕开对方授权/状态检查。
 - 文件沿 Nest 风格 kebab-case + 后缀 `.module/.controller/.service/.dto/.spec.ts`，类 PascalCase、方法 camelCase；私有实现不从全局 index.ts 任意暴露。
+
+### ESM 与编译配置
+
+- 本应用由 [package.json](../package.json) 的 `type: module` 和 [tsconfig.json](../tsconfig.json) 的 NodeNext 配置共同确定模块行为。源码中的相对导入与再导出使用编译产物的 `.js` 后缀，如 `import { AccessService } from '../access/access.service.js'`；动态相对导入同样遵循此约定，不依赖省略后缀或隐式目录解析。
+- strict、索引访问检查、模块隔离及装饰器选项以 tsconfig 为准；生产编译范围见 [tsconfig.build.json](../tsconfig.build.json)，不为绕过类型错误放宽配置。纯类型与 DI 所需运行时值的导入区别见下节，不直接套用前端 bundler 的导入规则。
 
 ## 2. 请求分工、DTO 与响应
 
@@ -63,9 +68,13 @@ prisma/
 
 公共错误定义仍只有problemSchema；OpenAPI通过Standard Schema转换钩子将其导出为Problem组件及$ref，保留各接口原有错误状态、media type和响应头。不要手写另一份错误schema，也不从Swagger元数据反向驱动运行时授权/序列化。类级认证/标签/错误声明暂不全站替换。
 
+### Zod 4 错误字段
+
+Schema/check 的自定义提示可使用 `error` 参数，如 `z.string({ error: '请输入文本' })`，也可沿用现有字符串简写；这里不是 issue 对象。`ctx.addIssue({ code: 'custom', message: '日期范围无效' })` 创建 issue 时仍使用 `message`；`safeParse` 失败结果的 `error` 则是 ZodError 对象，其 `issues` 中各项通过 `message` 提供提示。按字段所在位置区分用途，不全局替换 `error`/`message`，不为统一形式重写已有正确校验。接口参数错误继续沿用既有业务码和响应外壳，不将 ZodError 原样作为业务响应。
+
 ## 3. 租户、权限与状态
 
-- ActorContext 来自验证后的身份；token 的 tenantId 是作用域线索，当前租户状态、成员资格和项目访问必须实时查询/校验，不能信任旧 JWT 角色或客户端传的 tenantId。
+- 身份上下文使用 [Actor](../src/modules/identity/actor.ts)，来自验证后的身份；token 的 tenantId 是作用域线索，当前租户状态、成员资格和项目访问必须实时查询/校验，不能信任旧 JWT 角色或客户端传的 tenantId。
 - 所有对象读写、列表、count、聚合、搜索、导出、附件、AI 输入与结果都带作用域；读 ID 时在查询中绑定 tenant/project，不先按全局 ID 取内容再交前端过滤。
 - 对象授权和状态条件在 Service 中统一，后台任务/模块间调用也走同一规则。成员筛选/聚合维度是一项授权，不只限制备注字段；平台身份不获得业务读取权。
 - 按现有状态规则显式实现动作；归档业务只读但允许安全权限管理/交接；闭迭代任务重开清空当前归属、历史快照不变。具体允许动作核对相关 Service、策略与测试；改变规则须有明确需求并同步验证。
@@ -82,6 +91,8 @@ prisma/
 - ConfigModule/ConfigService 统一配置入口，环境在启动时校验；DB/JWT/主密钥等核心必需配置错误则失败。七牛/AI 尚未配置是产品允许状态，文本业务仍能启动，相关能力明确不可用；启用后再校验完整配置。
 - 日志用 pino，记录 requestId、必要 actor/tenant、动作、耗时和结果；密码/token/Key/签名 URL/业务正文脱敏。审计与调试日志分开，异常保留可定位信息而不向用户泄露细节。
 
+普通请求、同步 AI 与 SSE 的端到端预算及代理配置见 [部署说明：配置与启动](../../deploy/README.md#配置与启动)。调整超时时同时核对模型 deadline、服务端流、代理空闲读取与客户端总预算，不能将这些不同含义的时限混用。
+
 性能与并发沿用现有实现边界：资格保护和状态变更区分共享/排他锁，不把所有业务写入串到tenant/project排他锁；修改父级不变量的命令直接取所需排他锁，避免锁升级。迭代关闭/移动/撤权使用同一事务内的集合SQL，不逐任务查工时/历史或分批提交。列表摘要与精确count按同一授权/过滤及读视图查询；显式设置DB/事务预算与资源上限，查询超时不能伪装空结果。容量和性能是否达标须通过目标环境实测。
 
 AI 流式预览采用独立只读检查：复用当前项目访问查询，合并请求、AI 配置和提供方启用状态读取；普通需求讨论只查询需求/PRD 版本与会话归属，不重复鉴权或取得需求写锁。每次发布仍读取当前状态，不缓存撤权结果；涉及任务、交互稿等额外上下文时继续完整核对来源。开始生成、最终保存及创建任务保留原有受锁保护的权限、来源和状态校验，不能使用预览检查替代写入授权。
@@ -92,7 +103,7 @@ AI 流式预览采用独立只读检查：复用当前项目访问查询，合�
 - Fastify HTTP 测试复用 setupApp、初始化 Fastify 并在结束 close；对测试工具的适配按实际依赖验证，能用原生 inject 就优先用；若用 Supertest 也必须走真实 Fastify 生命周期。
 - 权限、状态、工时、幂等改动覆盖成功/拒绝路径；对同版本双写、日上限并发、归档/失权与提交竞争补针对性集成测试。文件/模型用桩测失败边界，真实联调另报结果。
 - ESLint 10 flat config + typescript-eslint 类型检查规则，TS strict，异步不能悬空；Prettier 管格式。ESM 测试沿最新 CLI 使用 Vitest，保留 Node 22 LTS 支持。核心契约/数据库不变量的测试优先于生成无意义覆盖率。
-- Swagger 导出与前端生成类型同批同步；请求/响应 schema 有契约验证。实际脚本和执行条件见 [package.json](../package.json)、[Server README](../README.md)，按改动选择验证范围见 [根约定](../../AGENTS.md#验证范围)。
+- Swagger 导出与前端生成类型同批同步；请求/响应 schema 有契约验证。测试入口、fixture 与执行条件见 [Server README：验证与契约](../README.md#验证与契约)，专用库约束见 [初始化与数据库](../README.md#初始化与数据库)；实际脚本以 [package.json](../package.json) 为准，按改动选择验证范围见 [根约定](../../AGENTS.md#验证范围)。
 
 ## 官方依据与项目裁剪
 

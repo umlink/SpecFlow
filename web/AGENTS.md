@@ -2,16 +2,33 @@
 
 适用 `web/` 前端应用，同时遵循 [根约定](../AGENTS.md)。按用户需求、现有实现和有效文档直接开发；验证范围按根约定执行。
 
-- 修改入口、目录、路由、权限、组件、请求或前端测试前，必须读 [前端开发规范](docs/development.md) 的对应节。执行采用其中入口链和业务 feature 边界，按需创建文件。
+## 代码定位
+
+| 查找目标             | 入口（相对 `web/`）                                                                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 应用启动与全局设施   | [src/main.tsx](src/main.tsx) → [src/app/app.tsx](src/app/app.tsx)；[providers.tsx](src/app/providers.tsx) 装配 QueryClient、主题与认证生命周期                              |
+| 路由、菜单与路径     | [router.tsx](src/app/router.tsx)、[navigation.ts](src/app/navigation.ts)、[paths.ts](src/lib/paths.ts)；任务弹窗导航在 [task-navigation.ts](src/lib/task-navigation.ts)     |
+| 登录、组织与项目访问 | [src/app/layouts/](src/app/layouts/)、[auth-lifecycle.tsx](src/app/auth-lifecycle.tsx)、[src/lib/auth/](src/lib/auth/)；交互页面在 [auth](src/features/auth/) 等 feature    |
+| 业务页面与数据       | [src/features/](src/features/) 按业务聚合，通常包含页面、`api.ts` 和 `queries.ts`；工作台、需求、任务、迭代、测试、缺陷与工时分别在对应 feature                             |
+| HTTP、认证刷新与错误 | [src/lib/api/client.ts](src/lib/api/client.ts)；API 类型在 [schema.d.ts](src/lib/api/schema.d.ts)，输入快照为 [openapi.json](openapi.json)                                  |
+| 公共组件与主题       | [src/components/ui/](src/components/ui/)、[common/](src/components/common/)、[business/](src/components/business/)；主题在 [src/styles/globals.css](src/styles/globals.css) |
+| 编码助手接入与分发   | [developer-access feature](src/features/developer-access/)，协议与 Skill 分发入口见 [接入说明](docs/developer-access.md)                                                    |
+| 测试                 | 单元/组件测试邻近 feature 或公共实现；[src/test/](src/test/) 放公共 setup，[e2e/](e2e/) 放浏览器测试；命令见 [README](README.md#验证)                                       |
+
+## 修改约定
+
+- 新增或调整操作入口前按 [权限体系速览](../docs/permissions.md) 核对已有依据；明确时直接沿用，不明确时按根约定请用户选择具体场景。按钮和提交入口使用一致的对象级资格及归档条件，补受影响角色的组件用例，不以菜单隐藏代替后端授权。
+- 按本次目标读取 [前端开发规范](docs/development.md) 的对应节；入口链和业务 feature 边界按其执行。上下文已有且未变化的章节直接复用，不因编辑多个文件重读整份规范。
 - 修改 UI 前，必须读 [系统 UI 风格规范](docs/ui-design.md) 对应章节；删除配色、下拉/搜索/滚动、任务弹窗及任务列表/看板按其中已确认规则实现。
-- 沿用 React 19/TS/Vite 8、React Router 7、shadcn/ui/Tailwind、TanStack Query 和 openapi-fetch；初始化先核对依赖兼容并写 lockfile，版本不能跟随最新网页自动升级。
+- 沿用现有技术栈，版本以 `package.json` 和锁文件为准；依赖兼容要求见开发规范，不因参考资料使用新版本而升级。
 - 页面仅组合展示和交互；业务请求在 feature api/query 文件，底层网络只在 `src/lib/api`，跨业务组件不能反向依赖具体 feature。
-- 路由与菜单读取同份元信息；平台、全局账号、组织、项目分层校验；URL 与前端隐藏只用于导航体验，实际授权由后端决定。
+- 路由与菜单读取同份元信息；路由、任务弹窗导航及平台/账号/组织/项目分层遵循开发规范第 2 节。
 - 每个租户/项目查询 key 带完整作用域；切换组织项目取消旧请求并隔离缓存，旧响应不能更新新页面。
-- 401 按请求层认证流程处理；网络/5xx/409 保留登录与编辑内容；403 保留全局登录，按无权/组织停用态处理并清理受限缓存，不继续展示已撤权内容。写请求不盲目重试；409 不自动覆盖。
-- 本地 UI 状态、URL 筛选、服务端缓存各自一个来源；表单使用 RHF + Zod，派生数据直接计算，Effect 仅用于外部同步且负责清理。
-- 先复用 shadcn 基础组件，再做局部业务组件；出现真实跨页面复用再抽公共组件，不搭万能表格/表单配置引擎。
-- 前端只读取受保护的内部附件引用，不持有七牛或模型密钥；Markdown 用统一安全渲染；生成 API 类型通过命令更新。
-- 接口变化与后端同步 OpenAPI 快照和生成类型；生成文件通过 `api:generate` 更新并执行 `api:check`。UI 改动验证受影响的关键交互，明确区分 Mock 与真实后端结果；缺环境或依赖时说明未执行项。
+- 认证刷新、错误反馈、请求重放及表单状态遵循开发规范第 3 节；保留编辑内容，清理失权数据，写请求不盲目重试、冲突不自动覆盖。
+- 先复用本地 shadcn 基础组件，再做局部业务组件；共享组件提取、Hooks 和 Effect 边界遵循开发规范第 4 节。
+- 新增或核对组件 API 时，先查本地实现和 [components.json](components.json)，再按需查 [shadcn 资料索引](../docs/shadcn/llm.txt)。本项目采用 Base UI，通用资料中的 Radix 示例不能直接混用；具体 API 以已安装版本为准。
+- Markdown、富文本及附件展示复用现有受保护组件，安全与资源清理遵循开发规范第 5 节。
+- 接口变化按 [契约同步流程](../README.md#接口契约) 更新；后端 `openapi:check` 检查源码与快照，前端 `api:check` 检查快照与类型，二者不能替代。行为不变的内部重构不默认执行契约检查或构建。
+- 验证按根约定选择最小范围：受影响应用类型、改动文件 lint/格式及必要逻辑测试；同状态已通过 `build` 时复用其类型检查，不再单跑。日常页面改动优先用 ego-browser 验收本次布局与关键交互，不默认叠加 E2E；高价值流程需要可重复自动回归时才选少量相关 E2E，已有充分覆盖的验收点不重复验证。共享定义先用类型检查覆盖消费者，响应式修改再扩展相关尺寸；权限与数据变化仍保留对应服务端针对性测试。命令与覆盖关系见 [README](README.md#验证)。
 
 页面入口、启动与检查方式见 [Web README](README.md)。继续页面开发或判断缺口时核对相关路由、feature 和测试；开发专用原型仅作设计参考，不作为正式业务验收。

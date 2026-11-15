@@ -1,12 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
 
-const encryptionKey = z
-  .string()
-  .refine(
-    (value) => /^[A-Za-z0-9+/]{43}=$/.test(value) && Buffer.from(value, 'base64').length === 32,
-    'Expected a base64 encoded 32 byte key.',
-  );
 const origin = z
   .string()
   .url()
@@ -19,20 +13,6 @@ const origin = z
       !url.password
     );
   });
-function jsonSetting(schema: z.ZodType) {
-  return z
-    .string()
-    .refine((value) => {
-      try {
-        const parsed: unknown = JSON.parse(value);
-        return schema.safeParse(parsed).success;
-      } catch {
-        return false;
-      }
-    }, 'Invalid JSON configuration.')
-    .optional();
-}
-
 const trustedProxySchema = z
   .array(
     z.string().refine((value) => {
@@ -74,11 +54,6 @@ export const environmentSchema = z
       .max(64)
       .regex(/^[^@\s]+$/u)
       .optional(),
-    AI_ENCRYPTION_KEY: encryptionKey.optional(),
-    AI_ENCRYPTION_KEY_VERSION: z.coerce.number().int().positive().default(1),
-    AI_PREVIOUS_ENCRYPTION_KEYS_JSON: jsonSetting(
-      z.record(z.string().regex(/^[1-9]\d*$/), encryptionKey),
-    ),
     QINIU_ACCESS_KEY: z.string().min(1).optional(),
     QINIU_SECRET_KEY: z.string().min(1).optional(),
     QINIU_BUCKET: z.string().min(1).optional(),

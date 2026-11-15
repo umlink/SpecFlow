@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { validateEnvironment } from './environment.js';
-import { ConfigService } from '@nestjs/config';
-import { AiRuntime } from '../infrastructure/ai/ai-runtime.js';
-import { BusinessError } from '../common/errors/business-error.js';
 
 describe('environment configuration', () => {
   const productionEnvironment = {
@@ -12,22 +9,6 @@ describe('environment configuration', () => {
     CSRF_SECRET: 'c'.repeat(32),
     APP_ORIGIN: 'https://app.example.test',
   } as const;
-
-  it('requires HTTPS for AI provider URLs in production without an origin registry', () => {
-    const settings = validateEnvironment(productionEnvironment);
-    const runtime = new AiRuntime(new ConfigService(settings));
-    expect(() => runtime.assertOrigin('https://any-model.example.test/v1')).not.toThrow();
-    expect(() => runtime.assertOrigin('http://model.internal.test/v1')).toThrow(BusinessError);
-    expect(() => runtime.assertOrigin('https://user:secret@model.test/v1')).toThrow(BusinessError);
-    expect(() => runtime.assertOrigin('https://model.test/v1?key=secret')).toThrow(BusinessError);
-  });
-
-  it('allows HTTP model URLs outside production', () => {
-    const runtime = new AiRuntime(
-      new ConfigService(validateEnvironment({ NODE_ENV: 'development' })),
-    );
-    expect(() => runtime.assertOrigin('http://model.internal.test/v1')).not.toThrow();
-  });
 
   it('rejects invalid ports without disclosing configuration values', () => {
     expect(() => validateEnvironment({ PORT: 'private-invalid-value' })).toThrow(

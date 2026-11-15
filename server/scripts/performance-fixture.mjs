@@ -247,12 +247,6 @@ try {
     await db.notificationPreferences.deleteMany({ where });
     await db.auditLogs.deleteMany({ where });
     await db.idempotencyKeys.deleteMany({ where });
-    await db.aiAttempts.deleteMany({ where });
-    await db.weeklyReports.deleteMany({ where });
-    await db.aiRequests.deleteMany({ where });
-    await db.aiUsageMonthly.deleteMany({ where });
-    await db.aiFeatureConfigs.deleteMany({ where });
-    await db.aiProviders.deleteMany({ where });
     await db.attachmentReferences.deleteMany({ where });
     await db.attachments.deleteMany({ where });
     await db.timeEntryDailyTotals.deleteMany({ where });

@@ -10,7 +10,6 @@ import type { Environment } from '../../config/environment.js';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId } from '../../common/utils/id.js';
 import { writeAudit } from '../../common/utils/audit.js';
-import { todayIn } from '../../common/utils/calendar.js';
 import { AccessService } from '../access/access.service.js';
 import { AuthService, tokenHash } from '../identity/auth.service.js';
 import type { Actor } from '../identity/actor.js';
@@ -18,7 +17,6 @@ import {
   requirementUnfinishedStatusValues,
   taskExecutionStatusValues,
 } from '../work-items/work-item-status.js';
-import { aiRequestStatusValues } from '../ai/ai-request-status.js';
 import type {
   CreateTenant,
   SettingsPatch,
@@ -58,11 +56,6 @@ const invitationView = (invite: Invitations) => ({
 const settingsView = (name: string, s: TenantSettings) => ({
   name,
   timezone: s.timezone,
-  riskOverloadTaskCount: s.riskOverloadTaskCount,
-  riskOverloadHours: s.riskOverloadHours.toFixed(2),
-  riskDueSoonDays: s.riskDueSoonDays,
-  riskCompletionThreshold: s.riskCompletionThreshold.toFixed(4),
-  riskOvertimeMultiplier: s.riskOvertimeMultiplier.toFixed(2),
   timesheetStepHours: s.timesheetStepHours.toFixed(2),
   timesheetDailyMaxHours: s.timesheetDailyMaxHours.toFixed(2),
   timesheetEditWindowDays: s.timesheetEditWindowDays,
@@ -139,27 +132,8 @@ export class WorkspaceService {
           include: { tenantSettingsByTenantId: true },
         }),
       ]);
-      const ranges = rows.map((t) => ({
-        tenantId: t.id,
-        month: todayIn(t.tenantSettingsByTenantId?.timezone ?? 'Asia/Shanghai').slice(0, 7),
-      }));
-      const usage = ranges.length
-        ? await tx.aiUsageMonthly.groupBy({
-            by: ['tenantId', 'month'],
-            where: { OR: ranges },
-            _sum: { totalTokens: true },
-          })
-        : [];
       return {
-        items: rows.map((t) => ({
-          ...tenantView(t),
-          usage: {
-            month: ranges.find((r) => r.tenantId === t.id)?.month ?? '',
-            totalTokens: (
-              usage.find((r) => r.tenantId === t.id)?._sum.totalTokens ?? 0n
-            ).toString(),
-          },
-        })),
+        items: rows.map(tenantView),
         total,
         ...query,
       };
@@ -211,7 +185,6 @@ export class WorkspaceService {
           where: { tenantId: id, status: 'temp' },
           data: { status: 'deleted', deletedAt: new Date() },
         });
-        await this.invalidateAi(tx, { tenantId: id });
       }
       const updated = await tx.tenants.update({
         where: { id },
@@ -456,18 +429,6 @@ export class WorkspaceService {
       return memberView(updated, await tx.users.findUniqueOrThrow({ where: { id: userId } }));
     });
   }
-  private async invalidateAi(tx: Prisma.TransactionClient, where: Prisma.AiRequestsWhereInput) {
-    await tx.aiRequests.updateMany({
-      where: {
-        ...where,
-        OR: [
-          { status: aiRequestStatusValues.processing },
-          { status: aiRequestStatusValues.success, feature: 'breakdown', confirmedAt: null },
-        ],
-      },
-      data: { status: aiRequestStatusValues.invalid, errorCode: 'ACCESS_REVOKED' },
-    });
-  }
   async memberAction(
     actor: Actor,
     tenantId: string,
@@ -554,7 +515,6 @@ export class WorkspaceService {
             where: { tenantId, uploaderId: userId, status: 'temp' },
             data: { status: 'deleted', deletedAt: now },
           });
-          await this.invalidateAi(tx, { tenantId, userId });
         }
         const updated = await tx.tenantMembers.update({
           where: { id: member.id },

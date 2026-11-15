@@ -2,7 +2,6 @@ import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
 import { projectScopeParams, projectItemParams } from '../../common/dto/project-params.dto.js';
 
 const caseIdParams = projectScopeParams.extend({ caseId: z.uuid() });
-const generationRequestParams = projectItemParams.extend({ requestId: z.uuid() });
 import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
 import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -11,10 +10,9 @@ import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
 import { TestingCasesService } from './testing-cases.service.js';
-import { TestingGenerationService } from './testing-generation.service.js';
-import { TestingAiContextService } from './testing-ai-context.service.js';
+import { RequirementChangesService } from '../requirements/requirement-changes.service.js';
 import * as dto from './dto/testing.dto.js';
-import * as gen from './dto/testing-generation.dto.js';
+import * as changes from '../requirements/dto/requirement-changes.dto.js';
 
 @ApiBearerAuth()
 @ApiTags('testing')
@@ -23,8 +21,7 @@ import * as gen from './dto/testing-generation.dto.js';
 export class TestingController {
   constructor(
     private readonly cases: TestingCasesService,
-    private readonly generation: TestingGenerationService,
-    private readonly context: TestingAiContextService,
+    private readonly changes: RequirementChangesService,
   ) {}
 
   // --- requirement-scoped: cases ---
@@ -53,100 +50,34 @@ export class TestingController {
     return this.cases.create(actor, tenantId, projectId, id, body, key);
   }
 
-  @Get('requirements/:id/test-case-ai-context')
+  @Get('requirements/:id/content-change-context')
   @ApiEndpoint({
-    operationId: 'getTestCaseAiContext',
+    operationId: 'getRequirementContentChangeContext',
     status: 200,
-    response: gen.aiContextResponse,
+    response: changes.contentChangeContext,
   })
-  getAiContext(
+  getContentChangeContext(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams })
     { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
   ) {
-    return this.context.overview(actor, { tenantId, projectId, requirementId: id });
+    return this.changes.context(actor, { tenantId, projectId, requirementId: id });
   }
 
   @Post('requirements/:id/content-change-reads')
   @ApiEndpoint({
     operationId: 'markRequirementContentChangeRead',
     status: 200,
-    response: gen.contentChangeReadResponse,
+    response: changes.contentChangeContext,
   })
   @ApiIdempotencyHeader()
   markContentChangeRead(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams })
     { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
-    @Body({ schema: gen.contentChangeRead }) body: z.infer<typeof gen.contentChangeRead>,
+    @Body({ schema: changes.contentChangeRead }) body: z.infer<typeof changes.contentChangeRead>,
   ) {
-    return this.context.markRead(actor, { tenantId, projectId, requirementId: id }, body.revision);
-  }
-
-  // --- requirement-scoped: AI generation ---
-
-  @Post('requirements/:id/test-case-generations')
-  @ApiEndpoint({
-    operationId: 'startTestCaseGeneration',
-    status: 200,
-    response: gen.generationStartResponse,
-  })
-  @ApiIdempotencyHeader()
-  startGeneration(
-    @CurrentActor() actor: Actor,
-    @Param({ schema: projectItemParams })
-    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
-    @Body({ schema: gen.generationStart }) body: z.infer<typeof gen.generationStart>,
-    @Headers('idempotency-key') key: string,
-  ) {
-    return this.generation.generate(actor, tenantId, projectId, id, body, key);
-  }
-
-  @Post('requirements/:id/test-case-impact-analyses')
-  @ApiEndpoint({
-    operationId: 'startTestCaseImpactAnalysis',
-    status: 200,
-    response: gen.impactAnalysisResponse,
-  })
-  @ApiIdempotencyHeader()
-  startImpactAnalysis(
-    @CurrentActor() actor: Actor,
-    @Param({ schema: projectItemParams })
-    { tenantId, projectId, id }: z.infer<typeof projectItemParams>,
-    @Headers('idempotency-key') key: string,
-  ) {
-    return this.generation.impactAnalysis(actor, tenantId, projectId, id, key);
-  }
-
-  @Get('requirements/:id/test-case-ai-requests/:requestId')
-  @ApiEndpoint({
-    operationId: 'getTestCaseGeneration',
-    status: 200,
-    response: gen.generationRequestResponse,
-  })
-  getGeneration(
-    @CurrentActor() actor: Actor,
-    @Param({ schema: generationRequestParams })
-    { tenantId, projectId, id, requestId }: z.infer<typeof generationRequestParams>,
-  ) {
-    return this.generation.request(actor, tenantId, projectId, id, requestId);
-  }
-
-  @Post('requirements/:id/test-case-generations/:requestId/confirm')
-  @ApiEndpoint({
-    operationId: 'confirmTestCaseGeneration',
-    status: 200,
-    response: gen.generationConfirmResponse,
-  })
-  @ApiIdempotencyHeader()
-  confirmGeneration(
-    @CurrentActor() actor: Actor,
-    @Param({ schema: generationRequestParams })
-    { tenantId, projectId, id, requestId }: z.infer<typeof generationRequestParams>,
-    @Body({ schema: gen.generationConfirm }) body: z.infer<typeof gen.generationConfirm>,
-    @Headers('idempotency-key') key: string,
-  ) {
-    return this.generation.confirm(actor, tenantId, projectId, id, requestId, body, key);
+    return this.changes.markRead(actor, { tenantId, projectId, requirementId: id }, body.revision);
   }
 }
 

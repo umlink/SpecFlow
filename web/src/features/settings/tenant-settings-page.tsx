@@ -22,12 +22,7 @@ import { MembersPanel } from './settings-members-panel';
 import { InvitationsPanel } from './settings-invitations-panel';
 import { AuditPanel } from '@/features/audit/audit-panel';
 import { settingsQuery } from './queries';
-import {
-  notificationDefaultKeys,
-  tenantSettingsFormSchema,
-  thresholdPercent,
-  workdayLabels,
-} from './schemas';
+import { notificationDefaultKeys, tenantSettingsFormSchema, workdayLabels } from './schemas';
 import type { TenantSettings, TenantSettingsForm } from './schemas';
 
 const notificationLabels: Record<string, string> = {
@@ -36,18 +31,12 @@ const notificationLabels: Record<string, string> = {
   comment: '新评论',
   mention: '提及',
   due_reminder: '到期提醒',
-  weekly_report: '项目周报',
 };
 function formFrom(settings: TenantSettings): TenantSettingsForm {
   return {
     developerAccessEnabled: settings.developerAccessEnabled,
     name: settings.name,
     timezone: settings.timezone,
-    riskOverloadTaskCount: settings.riskOverloadTaskCount,
-    riskOverloadHours: settings.riskOverloadHours,
-    riskDueSoonDays: settings.riskDueSoonDays,
-    riskCompletionThresholdPercent: thresholdPercent(settings.riskCompletionThreshold),
-    riskOvertimeMultiplier: settings.riskOvertimeMultiplier,
     timesheetStepHours: settings.timesheetStepHours,
     timesheetDailyMaxHours: settings.timesheetDailyMaxHours,
     timesheetEditWindowDays: settings.timesheetEditWindowDays,
@@ -62,11 +51,6 @@ const settingsLabels: Record<keyof TenantSettingsForm, string> = {
   developerAccessEnabled: '允许 SpecFlow 接入',
   name: '组织名称',
   timezone: '时区',
-  riskOverloadTaskCount: '过载任务数阈值',
-  riskOverloadHours: '过载工时阈值',
-  riskDueSoonDays: '临近截止天数',
-  riskCompletionThresholdPercent: '完成率阈值（%）',
-  riskOvertimeMultiplier: '工时超支倍数',
   timesheetStepHours: '工时步长',
   timesheetDailyMaxHours: '每日工时上限',
   timesheetEditWindowDays: '工时编辑窗口天数',
@@ -200,75 +184,6 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
       </Card>
       <Card variant="section">
         <CardHeader>
-          <CardTitle>风险规则阈值</CardTitle>
-          <CardDescription>
-            仅影响规则风险（逾期、阻塞、过载、需求无任务、临近截止、工时超支），关闭 AI
-            不影响这些阈值。
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field data-invalid={Boolean(errors.riskOverloadTaskCount)}>
-              <FieldLabel htmlFor="risk-task-count">过载任务数阈值</FieldLabel>
-              <Input
-                id="risk-task-count"
-                type="number"
-                min={1}
-                aria-invalid={Boolean(errors.riskOverloadTaskCount)}
-                {...form.register('riskOverloadTaskCount', { valueAsNumber: true })}
-              />
-              <FieldError>{errors.riskOverloadTaskCount?.message}</FieldError>
-            </Field>
-            <Field data-invalid={Boolean(errors.riskOverloadHours)}>
-              <FieldLabel htmlFor="risk-hours">过载预估工时阈值（小时）</FieldLabel>
-              <Input
-                id="risk-hours"
-                aria-invalid={Boolean(errors.riskOverloadHours)}
-                {...form.register('riskOverloadHours')}
-              />
-              <FieldError>{errors.riskOverloadHours?.message}</FieldError>
-            </Field>
-            <Field data-invalid={Boolean(errors.riskDueSoonDays)}>
-              <FieldLabel htmlFor="risk-days">临近截止天数</FieldLabel>
-              <Input
-                id="risk-days"
-                type="number"
-                min={0}
-                aria-invalid={Boolean(errors.riskDueSoonDays)}
-                {...form.register('riskDueSoonDays', { valueAsNumber: true })}
-              />
-              <FieldError>{errors.riskDueSoonDays?.message}</FieldError>
-            </Field>
-            <Field data-invalid={Boolean(errors.riskCompletionThresholdPercent)}>
-              <FieldLabel htmlFor="risk-threshold">完成率阈值（%）</FieldLabel>
-              <Input
-                id="risk-threshold"
-                type="number"
-                min={0}
-                max={100}
-                step="0.01"
-                aria-invalid={Boolean(errors.riskCompletionThresholdPercent)}
-                {...form.register('riskCompletionThresholdPercent', { valueAsNumber: true })}
-              />
-              <FieldError>{errors.riskCompletionThresholdPercent?.message}</FieldError>
-            </Field>
-            <Field data-invalid={Boolean(errors.riskOvertimeMultiplier)}>
-              <FieldLabel htmlFor="risk-multiplier">工时超支倍数</FieldLabel>
-              <Input
-                id="risk-multiplier"
-                aria-invalid={Boolean(errors.riskOvertimeMultiplier)}
-                {...form.register('riskOvertimeMultiplier')}
-              />
-              <FieldError>{errors.riskOvertimeMultiplier?.message}</FieldError>
-              <p className="text-xs text-muted-foreground">
-                实际工时超过预估 × 该倍数时命中，必须大于 1。
-              </p>
-            </Field>
-          </div>
-        </CardContent>
-      </Card>
-      <Card variant="section">
-        <CardHeader>
           <CardTitle>工时参数</CardTitle>
           <CardDescription>修改只影响之后的录入与统计，不追改历史工时记录。</CardDescription>
         </CardHeader>
@@ -345,7 +260,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
         <CardHeader>
           <CardTitle>SpecFlow 接入</CardTitle>
           <CardDescription>
-            独立于 AI
+            由组织管理员管理，独立于模型服务
             模型开关；开启后，成员可创建个人组织令牌，在编码工具中读取有权项目的资料。关闭后阻止后续接入。
           </CardDescription>
         </CardHeader>
@@ -475,7 +390,7 @@ export function TenantSettingsPage() {
         <div className="flex flex-col gap-2">
           <h1 className="text-[18px] leading-8 font-semibold tracking-tight">系统设置</h1>
           <p className="text-sm text-muted-foreground">
-            仅组织 Owner 与 Admin 可修改；保存成功后风险页、工时与通知按新口径计算，历史记录不追改。
+            仅组织 Owner 与 Admin 可修改；保存成功后工时与通知按新口径计算，历史记录不追改。
           </p>
         </div>
       </header>

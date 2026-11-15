@@ -300,7 +300,7 @@ function TaskListPageBody() {
               )}
               <span className="shrink-0">{view === 'list' ? '任务列表' : '任务看板'}</span>
               <span className="truncate text-xs font-normal text-muted-foreground">
-                ·任务可手动创建也可AI分析需求的时候自行创建
+                ·任务可手动创建，也可通过 SpecFlow 拆解需求后确认创建
               </span>
             </h2>
           </div>

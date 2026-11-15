@@ -29,4 +29,6 @@ data 为用例详情：id/code/projectId/requirementId/title、businessModule{id
 
 仅查询允许按通用协议有界重试。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerTestCase; sha256: 275e4443b9a0351b4d0c21087b9f43b59c76be3a515aa578138098e080261ed3; source: server/openapi.json; checked: 2026-11-15 -->
+<!-- contract-operation: developerTestCase; sha256: d2226e5524c0db365522a424dc0e9dcc9b71e271f32f0ee7b412f705ed352f3a; source: server/openapi.json; checked: 2026-11-15 -->
+
+详情新增可选 sourceSnapshotId（UUID/null），用于读取保留的用例来源；旧回执可能未包含，不能据此编造基线。详情实时回读取得当前字段。

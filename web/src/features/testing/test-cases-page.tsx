@@ -30,7 +30,8 @@ import { requirementDetailQuery } from '@/features/requirements/queries';
 import { testCaseListInfiniteQuery } from './queries';
 import { testCaseExecutionStatusSchema, type TestCase, type TestCaseSummary } from './schemas';
 import { executionStatusLabels } from './test-case-status';
-import { TestCaseAiDialog, RequirementChangeNotice } from './test-case-ai-dialog';
+import { RequirementChangeNotice } from './requirement-change-notice';
+import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { TestCaseEditorDialog } from './test-case-editor-dialog';
 import { TestCaseDetailSheet } from './test-case-detail-sheet';
 import type { TestCaseListQuery } from './schemas';
@@ -482,10 +483,11 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             新建用例
           </Button>
           {requirementId && requirement.data && (
-            <TestCaseAiDialog
-              tenantId={tenantId}
-              projectId={projectId}
-              requirement={requirement.data}
+            <CopyForAiButton
+              reference={{ tenantId, projectId, type: 'requirement', id: requirementId }}
+              successFeedback="button"
+              intent="generate_cases"
+              label="复制用例生成"
             />
           )}
         </div>

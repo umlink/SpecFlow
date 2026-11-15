@@ -123,6 +123,8 @@ export class DeveloperTasksService {
             scope: isCompletion ? 'developer.task.complete' : 'developer.task.state',
             key: input.idempotencyKey,
             method: 'POST',
+            // Historical hash identity is retained for safe REST retries.
+            // Historical hash identity is retained for safe REST retries.
             path: `/mcp/projects/${input.projectId}/tasks/${input.taskId}/${operation}`,
             body: { connectionTokenId: tokenId, input },
           },

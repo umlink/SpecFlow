@@ -32,8 +32,7 @@ process.env.TRUST_PROXY_CIDRS = '[]';
 process.env.JWT_ACCESS_SECRET = randomBytes(48).toString('base64url');
 process.env.CSRF_SECRET = randomBytes(48).toString('base64url');
 for (const key of Object.keys(process.env))
-  if (key.startsWith('QINIU_') || key.startsWith('AI_') || key.startsWith('PLATFORM_ADMIN_'))
-    delete process.env[key];
+  if (key.startsWith('QINIU_') || key.startsWith('PLATFORM_ADMIN_')) delete process.env[key];
 const directory = await mkdtemp(join(tmpdir(), 'krflow-browser-'));
 await chmod(directory, 0o700);
 // ConfigModule must not discover the shared server/.env when it is imported.

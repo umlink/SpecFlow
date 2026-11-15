@@ -16,9 +16,7 @@ export const platformTenantSchema = z.object({
 }) satisfies z.ZodType<
   operations['enablePlatformTenant']['responses'][200]['content']['application/json']['data']
 >;
-export const platformTenantListItemSchema = platformTenantSchema.extend({
-  usage: z.object({ month: z.string(), totalTokens: z.string() }),
-}) satisfies z.ZodType<
+export const platformTenantListItemSchema = platformTenantSchema.extend({}) satisfies z.ZodType<
   operations['listPlatformTenants']['responses'][200]['content']['application/json']['data']['items'][number]
 >;
 export const platformTenantListSchema = z.object({

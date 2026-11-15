@@ -45,6 +45,10 @@
 | [独立新建本人缺陷](create-defect.md)              | `/api/developer/defects`                              | 幂等业务写入   |
 | [更新本人缺陷字段](update-defect.md)              | `/api/developer/defects/update`                       | 非幂等版本写入 |
 | [确认后重命名业务模块](update-business-module.md) | `/api/developer/requirements/business-modules/update` | 非幂等版本写入 |
+| [读取需求来源清单](get-source-snapshot.md)        | `/api/developer/requirements/sources/query`           | 只读           |
+| [分页读取需求变更](list-source-changes.md)        | `/api/developer/requirements/changes/query`           | 只读           |
+| [读取指定资料静态文本](read-resource-text.md)     | `/api/developer/requirements/resources/text`          | 只读           |
+| [下载指定 PRD 或原 HTML](download-resource.md)    | `/api/developer/requirements/resources/download`      | 只读文件       |
 
 本目录与现有 Controller/Zod/OpenAPI 核对。字段表未表达的跨字段、字节、真实来源及权限条件写在各接口调用前/后续规则中；JSON Schema 不替代业务校验。修改契约时同步更新对应文件及其末尾指纹，不能只修改指纹跳过内容核对。
 

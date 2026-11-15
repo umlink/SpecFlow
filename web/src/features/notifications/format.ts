@@ -20,7 +20,6 @@ export const notificationTypeLabels: Record<NotificationType, string> = {
   comment: '新评论',
   mention: '有人 @ 你',
   due_reminder: '到期提醒',
-  weekly_report: '项目周报',
   requirement_content_changed: '需求内容变更',
 };
 export const notificationTypeIcons: Record<NotificationType, LucideIcon> = {
@@ -31,7 +30,6 @@ export const notificationTypeIcons: Record<NotificationType, LucideIcon> = {
   comment: MessageSquare,
   mention: AtSign,
   due_reminder: Clock,
-  weekly_report: FileText,
   requirement_content_changed: FileText,
 };
 export const notificationTypeOptions = Object.keys(notificationTypeLabels) as NotificationType[];

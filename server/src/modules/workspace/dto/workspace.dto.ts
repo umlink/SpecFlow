@@ -62,18 +62,6 @@ export const settingsPatchSchema = z.strictObject({
       }
     })
     .optional(),
-  riskOverloadTaskCount: z.number().int().min(1).max(1000000).optional(),
-  riskOverloadHours: amount.optional(),
-  riskDueSoonDays: z.number().int().min(0).max(3650).optional(),
-  riskCompletionThreshold: z
-    .string()
-    .regex(/^(0(\.\d{1,4})?|1(\.0{1,4})?)$/)
-    .optional(),
-  riskOvertimeMultiplier: z
-    .string()
-    .regex(/^\d(\.\d{1,2})?$/)
-    .refine((value) => new Prisma.Decimal(value).gt(1))
-    .optional(),
   timesheetStepHours: dayAmount.optional(),
   timesheetDailyMaxHours: dayAmount.optional(),
   timesheetEditWindowDays: z.number().int().min(1).max(3650).optional(),
@@ -111,9 +99,7 @@ export const tenantCreatedSchema = z.strictObject({
   invitation: invitationResponseSchema,
 });
 export const platformTenantListSchema = z.strictObject({
-  items: z.array(
-    tenantSchema.extend({ usage: z.strictObject({ month: z.string(), totalTokens: z.string() }) }),
-  ),
+  items: z.array(tenantSchema),
   total: z.number().int(),
   offset: z.number().int(),
   limit: z.number().int(),
@@ -137,11 +123,6 @@ export const settingsResponseSchema = z.strictObject({
   developerAccessEnabled: z.boolean(),
   name: z.string(),
   timezone: z.string(),
-  riskOverloadTaskCount: z.number().int(),
-  riskOverloadHours: z.string(),
-  riskDueSoonDays: z.number().int(),
-  riskCompletionThreshold: z.string(),
-  riskOvertimeMultiplier: z.string(),
   timesheetStepHours: z.string(),
   timesheetDailyMaxHours: z.string(),
   timesheetEditWindowDays: z.number().int(),

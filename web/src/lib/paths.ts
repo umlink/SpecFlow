@@ -14,7 +14,6 @@ export const paths = {
   settings: (tenantId: string) => organization(tenantId) + '/settings',
   developerAccess: (tenantId: string) => organization(tenantId) + '/developer-access',
   search: (tenantId: string) => organization(tenantId) + '/search',
-  ai: (tenantId: string) => organization(tenantId) + '/ai',
   projects: (tenantId: string) => organization(tenantId) + '/projects',
   attachment: (tenantId: string, projectId: string, attachmentId: string, name: string) =>
     organization(tenantId) +
@@ -30,8 +29,6 @@ export const paths = {
     organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/tasks',
   requirements: (tenantId: string, projectId: string) =>
     organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/requirements',
-  risks: (tenantId: string, projectId: string) =>
-    organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/risks',
   projectTime: (tenantId: string, projectId: string) =>
     organization(tenantId) + '/projects/' + encodeURIComponent(projectId) + '/time',
   requirement: (tenantId: string, projectId: string, requirementId: string) =>
@@ -40,13 +37,6 @@ export const paths = {
     encodeURIComponent(projectId) +
     '/requirements/' +
     encodeURIComponent(requirementId),
-  requirementBreakdown: (tenantId: string, projectId: string, requirementId: string) =>
-    organization(tenantId) +
-    '/projects/' +
-    encodeURIComponent(projectId) +
-    '/requirements/' +
-    encodeURIComponent(requirementId) +
-    '/breakdown',
   task: (tenantId: string, projectId: string, taskId: string) =>
     organization(tenantId) +
     '/projects/' +
@@ -61,12 +51,6 @@ export const paths = {
     encodeURIComponent(projectId) +
     '/defects/' +
     encodeURIComponent(defectId),
-  report: (tenantId: string, projectId: string, reportId: string) =>
-    organization(tenantId) +
-    '/projects/' +
-    encodeURIComponent(projectId) +
-    '/reports/' +
-    encodeURIComponent(reportId),
   iteration: (tenantId: string, projectId: string, iterationId: string) =>
     organization(tenantId) +
     '/projects/' +

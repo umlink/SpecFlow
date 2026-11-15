@@ -133,6 +133,7 @@ export const testCaseSummary = z.strictObject({
 });
 
 export const testCaseResponse = testCaseSummary.extend({
+  sourceSnapshotId: z.uuid().nullable().optional(),
   preconditionMd: z.string().nullable(),
   steps: z.array(z.strictObject({ stepId: z.string(), action: z.string(), expected: z.string() })),
   sourceRefs: caseSourceRefs,

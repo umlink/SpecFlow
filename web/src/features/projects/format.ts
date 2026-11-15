@@ -3,20 +3,6 @@ export {
   requirementStatusLabels,
   priorityLabels,
 } from '@/lib/work-item-definitions';
-export const riskTypeLabels: Record<string, string> = {
-  overdue: '逾期任务',
-  blocked: '阻塞任务',
-  overload: '成员过载',
-  requirement_without_tasks: '需求无任务',
-  project_due: '项目临近截止',
-  overtime: '工时超支',
-};
-export const riskSubjectLabels: Record<string, string> = {
-  task: '任务',
-  requirement: '需求',
-  user: '成员',
-  project: '项目',
-};
 export const projectStatusLabels: Record<string, string> = {
   active: '进行中',
   archived: '已归档',

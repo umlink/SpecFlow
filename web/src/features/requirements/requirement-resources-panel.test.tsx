@@ -26,16 +26,7 @@ vi.mock('@/lib/auth/session', () => ({
     user: { id: '00000000-0000-4000-8000-000000000004' },
   }),
 }));
-vi.mock('@/features/ai/availability', () => ({
-  aiAvailabilityQuery: () => ({
-    queryKey: ['availability'],
-    queryFn: () =>
-      Promise.resolve({
-        features: [{ feature: 'requirement_analysis', available: true, reason: null }],
-      }),
-  }),
-  featureAvailability: () => ({ available: true, reason: null }),
-}));
+
 function node(id = fileA, name = '业务规则.md'): ResourceNode {
   return {
     id,

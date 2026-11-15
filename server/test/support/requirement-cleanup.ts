@@ -30,7 +30,7 @@ export async function cleanupRequirementSources(
   await tx.requirementContentChanges.deleteMany({ where: scope });
   await tx.requirements.updateMany({
     where,
-    data: { currentSourceSnapshotId: null, lastTestGenerationSnapshotId: null },
+    data: { currentSourceSnapshotId: null },
   });
   await tx.requirementSourceSnapshots.updateMany({
     where: scope,

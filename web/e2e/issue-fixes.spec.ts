@@ -140,13 +140,11 @@ test('new test-case form resets after success and confirmed discard (Mock)', asy
       path = new URL(request.url()).pathname;
     const json = (data: unknown) =>
       route.fulfill({ contentType: 'application/json', body: JSON.stringify(envelope(data)) });
-    if (path.endsWith('/test-case-ai-context'))
+    if (path.endsWith('/content-change-context'))
       return json({
-        hasCases: false,
-        hasBusinessModules: true,
+        currentSourceSnapshotId: null,
         latestChangeRevision: 0,
         changeNotice: null,
-        capabilities: { initial: false, impactAnalysis: false, incremental: false },
       });
     if (path.endsWith('/business-modules'))
       return json({

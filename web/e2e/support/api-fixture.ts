@@ -599,31 +599,6 @@ export async function mockApi(
             updatedAt: '2026-10-29T01:00:00Z',
           },
         ],
-        risks: {
-          total: 2,
-          counts: {
-            overdue: 1,
-            blocked: 1,
-            overload: 0,
-            requirement_without_tasks: 0,
-            project_due: 0,
-            overtime: 0,
-          },
-          preview: [
-            {
-              type: 'overdue',
-              subject: { id: taskId, title: '完善登录校验', type: 'task' },
-              assignee: { id: user.id, displayName: user.displayName },
-              dueDate: '2026-10-20',
-              blockedReason: null,
-              taskCount: null,
-              unestimatedTaskCount: null,
-              estimateHours: null,
-              actualHours: null,
-              deviationHours: null,
-            },
-          ],
-        },
       });
     const projectMatch = /\/projects\/([^/]+)$/.exec(path);
     if (projectMatch && request.method() === 'GET') {

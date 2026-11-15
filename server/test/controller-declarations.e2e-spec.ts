@@ -2,7 +2,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { StreamableFile } from '@nestjs/common';
 import { Readable } from 'node:stream';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/bootstrap/setup-app.js';
@@ -11,12 +10,10 @@ import { AuthService } from '../src/modules/identity/auth.service.js';
 import type { Actor } from '../src/modules/identity/actor.js';
 import { WorkspaceService } from '../src/modules/workspace/workspace.service.js';
 import { NotificationReadsService } from '../src/modules/notifications/notification-reads.service.js';
-import { AiBreakdownService } from '../src/modules/ai/ai-breakdown.service.js';
 import { ExportsService } from '../src/modules/exports/exports.service.js';
 import { XLSX_MIME } from '../src/modules/exports/xlsx.js';
 import { problemSchema, successEnvelopeSchema } from '../src/common/dto/problem.dto.js';
 import { tenantSummarySchema } from '../src/modules/identity/dto/auth.dto.js';
-import { breakdownResponse } from '../src/modules/ai/dto/breakdown.dto.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { z } from 'zod';
 
@@ -44,15 +41,8 @@ const notifications = {
   unreadCount: vi.fn(() => Promise.resolve({ count: 2 })),
   read: vi.fn(() => Promise.resolve()),
 };
-const processing = { requestId: rid, sourceVersion: 0, status: 'processing' };
-const frame = 'data: {"type":"reset"}\n\n';
-const breakdown = {
-  generate: vi.fn(() => Promise.resolve(processing)),
-  stream: vi.fn(() => new StreamableFile(Buffer.from(frame), { type: 'text/event-stream' })),
-};
 const bytes = Buffer.from([0x50, 0x4b, 3, 4, 0, 255]);
 const exports = { open: vi.fn(() => Promise.resolve(Readable.from([bytes]))) };
-const requirement = `/api/tenants/${tid}/projects/${pid}/requirements/${rid}`;
 
 // Actual controllers and global HTTP pipeline; only identity lookup/business results are stubbed.
 // MySQL authorization, persistence and full stream behavior are covered by integration suites.
@@ -66,8 +56,6 @@ describe('controller rollout protocol regressions', () => {
       .useValue(workspace)
       .overrideProvider(NotificationReadsService)
       .useValue(notifications)
-      .overrideProvider(AiBreakdownService)
-      .useValue(breakdown)
       .overrideProvider(ExportsService)
       .useValue(exports)
       .compile();
@@ -94,7 +82,11 @@ describe('controller rollout protocol regressions', () => {
         if (!operation?.security?.some((security) => 'bearer' in security)) continue;
         // Cookie-write routes intentionally check Origin/CSRF in Fastify before guards.
         if (operation.parameters?.some((p) => !('$ref' in p) && p.name === 'Origin')) continue;
-        const response = await app.inject({ method, url: path.replace(/\{[^}]+\}/g, 'invalid') });
+        const response = await app.inject({
+          method,
+          url: path.replace(/\{[^}]+\}/g, 'invalid'),
+          ...(['post', 'patch', 'put'].includes(method) ? { payload: {} } : {}),
+        });
         expect(response.statusCode, operation.operationId).toBe(401);
         expect(problemSchema.parse(response.json<unknown>()).code).toBe(
           errorCodeNumbers.AUTH_REQUIRED,
@@ -149,51 +141,6 @@ describe('controller rollout protocol regressions', () => {
     expect(response.statusCode).toBe(204);
     expect(response.body).toBe('');
     expect(notifications.read).toHaveBeenCalledWith(actor, tid, rid);
-  });
-
-  it('allows the handler to select 202 after the default 200 declaration', async () => {
-    const response = await app.inject({
-      method: 'POST',
-      url: `${requirement}/breakdown-requests`,
-      headers,
-      payload: {
-        sourceVersion: 0,
-        messages: [{ role: 'user', contentMd: '请拆解当前需求' }],
-      },
-    });
-    expect(response.statusCode).toBe(202);
-    expect(successEnvelopeSchema(breakdownResponse).parse(response.json<unknown>()).data).toEqual(
-      processing,
-    );
-    expect(breakdown.generate).toHaveBeenCalledWith(
-      actor,
-      tid,
-      pid,
-      rid,
-      {
-        sourceVersion: 0,
-        selectedPrds: [],
-        messages: [{ role: 'user', contentMd: '请拆解当前需求' }],
-      },
-      headers['idempotency-key'],
-    );
-  });
-
-  it('keeps SSE bytes and transport headers outside JSON serialization', async () => {
-    const response = await app.inject({
-      method: 'POST',
-      url: `${requirement}/breakdown-requests/stream`,
-      headers,
-      payload: {
-        sourceVersion: 0,
-        messages: [{ role: 'user', contentMd: '请拆解当前需求' }],
-      },
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.headers['content-type']).toContain('text/event-stream');
-    expect(response.headers['cache-control']).toBe('private, no-store, no-transform');
-    expect(response.headers['x-accel-buffering']).toBe('no');
-    expect(response.body).toBe(frame);
   });
 
   it('keeps binary exports and protective headers outside JSON serialization', async () => {

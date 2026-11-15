@@ -143,8 +143,5 @@ export function invalidateIterationScope(
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'dashboard'],
     }),
-    queryClient.invalidateQueries({
-      queryKey: ['tenant', tenantId, 'project', projectId, 'risks'],
-    }),
   ]).then(() => undefined);
 }

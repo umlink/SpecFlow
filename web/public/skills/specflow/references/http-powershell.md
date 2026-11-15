@@ -64,3 +64,7 @@ $sfMultipart.Add($sfFilePart, 'file', [IO.Path]::GetFileName($sfUploadFile))
 认证响应在工具内存读取 `data.accessToken`，不输出 `$sfRaw` 或整个 `$sfEnvelope`；普通业务请求返回所需 `data` 与 requestId。工作结束清理原始认证响应并 Dispose 客户端；`.specflow/config.json` 继续保留 origin/PAT，不将短期 Token 写回配置。
 
 依据：[HttpClient 重定向配置](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclienthandler.allowautoredirect)、[PowerShell JSON 序列化深度](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertto-json?view=powershell-5.1)。
+
+## 声明的资料下载
+
+仅 [原稿下载](api/download-resource.md) 改 Accept 为 application/octet-stream；请求仍为 JSON。取真实状态后，成功使用 `ReadAsByteArrayAsync()`，核对响应类型、X-Content-Revision、X-Content-SHA256、字节数及实际 SHA256，再用 `[IO.File]::WriteAllBytes()` 保存至本次 `.specflow/drafts/`；HTML 最多 5 MiB、PRD 最多 1 MiB。不用字符串读取/JSON 解析改写原稿字节。错误状态解析 JSON 错误外壳，不把错误页或不完整响应保存为原稿；认证头不输出，原稿不随普通传输临时文件清理。

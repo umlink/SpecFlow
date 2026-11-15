@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import {
   LayoutDashboard,
   FileText,
@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { cn } from 'cn';
 import { RequirementResourcesPanel } from './requirement-resources-panel';
-import { paths } from '@/lib/paths';
 import type { ResourceScope } from './resource-schemas';
 
 export function RequirementWorkspace({
@@ -50,25 +49,6 @@ export function RequirementWorkspace({
       next.set('tab', value);
       return next;
     });
-  if (params.get('conversationId')) {
-    const target = new URLSearchParams({ conversationId: params.get('conversationId') ?? '' });
-    const original = new URLSearchParams(params);
-    original.delete('conversationId');
-    target.set(
-      'returnTo',
-      location.pathname + (original.size ? '?' + original.toString() : '') + location.hash,
-    );
-    return (
-      <Navigate
-        replace
-        to={
-          paths.requirementBreakdown(scope.tenantId, scope.projectId, scope.requirementId) +
-          '?' +
-          target.toString()
-        }
-      />
-    );
-  }
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b">

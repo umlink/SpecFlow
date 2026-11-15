@@ -35,4 +35,4 @@ data.version 取最新详情非负整数；其余字段只发用户确认的实�
 
 本操作支持稳定键；记录原身份、完整参数与键。未知结果按通用协议最多一次原请求恢复，不更换版本或键；成功后读取当前对象，原幂等快照不代表当前状态。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerUpdateTestCase; sha256: 60ce9b1a6aab11be43331fc5ecc5aa1354385ef78e9004507ed609cddac2d095; source: server/openapi.json; checked: 2026-11-15 -->
+<!-- contract-operation: developerUpdateTestCase; sha256: 5ba365b8e7b843f0106985b968107df34187456184442ede3f4123a90a6523f2; source: server/openapi.json; checked: 2026-11-15 -->

@@ -46,6 +46,7 @@ const detailSelect = {
   preconditionMd: true,
   stepsJson: true,
   sourceRefsJson: true,
+  sourceSnapshotId: true,
   applicabilityMd: true,
   updatedByRelation: { select: { id: true, displayName: true } },
 } satisfies Prisma.TestCasesSelect;
@@ -98,6 +99,7 @@ function detail(row: DetailRow): CaseDetailDto {
   return dto.testCaseResponse.parse({
     ...summary(row),
     preconditionMd: row.preconditionMd,
+    sourceSnapshotId: row.sourceSnapshotId,
     steps: dto.testCaseResponse.shape.steps.parse(row.stepsJson),
     sourceRefs: dto.caseSourceRefs.parse(row.sourceRefsJson),
     applicabilityMd: row.applicabilityMd,

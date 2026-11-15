@@ -6,7 +6,6 @@ import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { BusinessModulesPanel } from './business-modules-panel';
 import { RequirementSectionTitle } from './requirement-section-title';
-import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import { useEffect, useRef } from 'react';
 import { useLocation, useSearchParams, useNavigate } from 'react-router';
 import { detailReturnPath, requirementTasksPath } from '@/lib/detail-navigation';
@@ -39,7 +38,6 @@ import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
-import { BreakdownButton } from './breakdown-button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -147,8 +145,6 @@ function RequirementDetailPageBody() {
   const history = useQuery(requirementHistoryQuery(tenantId, projectId, requirementId));
   const [params] = useSearchParams();
   const location = useLocation();
-  const ai = useQuery(aiAvailabilityQuery(tenantId));
-  const canBreakdown = !ai.isError && featureAvailability(ai.data, 'breakdown').available;
   const relatedTasks =
     params.get('tab') === 'tasks' ||
     (location.hash === '#related-tasks' &&
@@ -292,7 +288,7 @@ function RequirementDetailPageBody() {
     ? taskCounts.todo + taskCounts.in_progress + taskCounts.blocked + taskCounts.done
     : 0;
   const needsManualTask =
-    requirement.status === 'confirmed' && Boolean(taskCounts) && totalTasks === 0 && !canBreakdown;
+    requirement.status === 'confirmed' && Boolean(taskCounts) && totalTasks === 0;
   const canComplete = actions.canComplete && !archived;
   const editDisabled = !canWrite || archived || Boolean(editing) || acting || saving;
   function beginEdit(target: EditTarget): void {
@@ -767,16 +763,11 @@ function RequirementDetailPageBody() {
               测试用例
             </Button>
             {(!editing || editing === 'title') && (
-              <BreakdownButton
-                tenantId={tenantId}
-                projectId={projectId}
-                requirementId={requirement.id}
-                primary={
-                  requirement.status === 'confirmed' &&
-                  Boolean(taskCounts) &&
-                  totalTasks === 0 &&
-                  canBreakdown
-                }
+              <CopyForAiButton
+                reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
+                successFeedback="button"
+                intent="plan_tasks"
+                label="复制任务拆解"
               />
             )}
           </>
@@ -937,11 +928,7 @@ function RequirementDetailPageBody() {
             tenantId={tenantId}
             projectId={projectId}
             requirementId={requirement.id}
-            sourceVersion={requirement.version}
             canWrite={canWrite && !archived && requirement.status !== 'cancelled'}
-            canGenerate={
-              !ai.isError && featureAvailability(ai.data, 'requirement_analysis').available
-            }
           />
           <Card variant="section">
             <CardHeader>

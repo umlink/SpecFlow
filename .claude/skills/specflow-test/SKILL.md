@@ -2,16 +2,22 @@
 name: specflow-test
 description: 从 AIFlow 需求生成增量测试用例，确认后保存；也可直接读取用例，更新、执行并精简回写结果、停用/恢复，或确认后永久删除。支持网页复制的需求或用例引用，不要求先完成需求撰写或任务规划。
 metadata:
-  version: 1.0.1
+  version: 1.1.0
 ---
 
-版本：`1.0.1`。
+版本：`1.1.0`。
 
 # SpecFlow 测试用例
 
 按 [执行边界](../specflow/references/execution.md#按需读取与复用) 只读当前分支所需说明，已有内容复用。如有语义不明、逻辑不确定、规则冲突或扩散性假设，必须立即停止，列出待确认清单并向用户确认，直到语义与方案明确。未决项不能只标“待确认”后继续生成、执行或写入。
 
 缺认证按 [本地认证](../specflow/references/local-auth.md)；HTTP 仅填 [固定接口模板](../specflow/references/api/index.md)。网页引用的 tenantId 必须与认证组织相符；projectId/id 直接定位，不能覆盖可信 origin。type=requirement 时 id 为 requirementId，type=test_case 时为 caseId。已有目标直接开始对应分支，缺少目标时才询问。仅分析/生成草稿不授权保存、执行或删除。
+
+## 仅分析当前覆盖或需求变更影响
+
+当前覆盖分析沿下节读取需求、采用资料和完整用例，输出已覆盖/缺口及依据后结束，不保存或执行。需要交互行为时按实际节点修订 [读取静态语义](../specflow/references/api/read-resource-text.md)。
+
+变更影响分析从相关用例详情的 sourceSnapshotId [读取历史来源清单](../specflow/references/api/get-source-snapshot.md)，与当前清单比较，再按明确 revision 区间 [分页读取变更](../specflow/references/api/list-source-changes.md)；按需读取采用的历史/当前正文。用例来源不代表最近一次人工编辑或分析已确认的基线，已读进度也不能替代基线。无可靠基线、缺失采用资料或预期不明时说明缺口并停止；用户明确改做当前覆盖分析后才切换。确认实际增量清单后才进入下节保存。
 
 ## 从需求生成或补齐用例
 

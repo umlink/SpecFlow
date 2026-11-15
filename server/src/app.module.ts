@@ -3,15 +3,12 @@ import { TestingModule } from './modules/testing/testing.module.js';
 import { DefectsModule } from './modules/defects/defects.module.js';
 import { DeveloperAccessModule } from './modules/developer-access/developer-access.module.js';
 import { commonErrorCodes } from './common/errors/error-codes.js';
-import { AiWeeklyReportsModule } from './modules/ai/ai-weekly-reports.module.js';
-import { AiRiskAdviceModule } from './modules/ai/ai-risk-advice.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { ExportsModule } from './modules/exports/exports.module.js';
 import { CommentsModule } from './modules/comments/comments.module.js';
 import { WorkItemsModule } from './modules/work-items/work-items.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
 import { TasksModule } from './modules/tasks/tasks.module.js';
-import { AiModule } from './modules/ai/ai.module.js';
 import { RequirementsModule } from './modules/requirements/requirements.module.js';
 import { TimesheetsModule } from './modules/timesheets/timesheets.module.js';
 import { IterationsModule } from './modules/iterations/iterations.module.js';
@@ -75,9 +72,6 @@ import { HealthModule } from './modules/health/health.module.js';
     TasksModule,
     WorkItemsModule,
     CommentsModule,
-    AiModule,
-    AiWeeklyReportsModule,
-    AiRiskAdviceModule,
     TimesheetsModule,
     InsightsModule,
     AuditModule,

@@ -137,7 +137,6 @@ afterAll(async () => {
     await tx.idempotencyKeys.deleteMany({ where: { tenantId: { in: tenants } } });
     await tx.auditLogs.deleteMany({ where: { tenantId: { in: tenants } } });
     await tx.attachments.deleteMany({ where: { projectId: { in: projects } } });
-    await tx.aiRequests.deleteMany({ where: { projectId: { in: projects } } });
     await tx.tasks.deleteMany({ where: { projectId: { in: projects } } });
     await cleanupRequirementSources(tx, { projectId: { in: projects } });
     await tx.requirements.deleteMany({ where: { projectId: { in: projects } } });
@@ -235,7 +234,7 @@ describe('project access with real Fastify/MySQL', () => {
       (await request('POST', owner, '/' + row.id + '/restore', { version: 2 })).statusCode,
     ).toBe(200);
   });
-  it('requires unassignment confirmation and invalidates pending uploads/AI without restoring them', async () => {
+  it('requires unassignment confirmation and invalidates pending uploads without restoring them', async () => {
     const row = await project();
     await request('POST', leader, '/' + row.id + '/members', { userId: member });
     const taskId = newId();
@@ -265,22 +264,6 @@ describe('project access with real Fastify/MySQL', () => {
         status: 'temp',
       },
     });
-    const requestId = newId();
-    await db.aiRequests.create({
-      data: {
-        id: requestId,
-        tenantId,
-        projectId: row.id,
-        userId: member,
-        feature: 'breakdown',
-        requestKey: newId(),
-        requestParamsJson: {},
-        requestMonth: '2026-10',
-        status: 'processing',
-        inputHash: '0'.repeat(64),
-        deadlineAt: new Date(Date.now() + 100000),
-      },
-    });
     expect((await request('DELETE', leader, '/' + row.id + '/members/' + member)).statusCode).toBe(
       409,
     );
@@ -296,9 +279,6 @@ describe('project access with real Fastify/MySQL', () => {
     expect((await db.tasks.findUniqueOrThrow({ where: { id: taskId } })).assigneeId).toBeNull();
     expect((await db.attachments.findUniqueOrThrow({ where: { id: attachmentId } })).status).toBe(
       'deleted',
-    );
-    expect((await db.aiRequests.findUniqueOrThrow({ where: { id: requestId } })).status).toBe(
-      'invalid',
     );
     expect((await request('GET', member, '/' + row.id)).statusCode).toBe(404);
     await request('POST', leader, '/' + row.id + '/members', { userId: member });

@@ -91,13 +91,6 @@ export const router = createBrowserRouter([
                 }),
               },
               {
-                path: settingsNavigation[1].path,
-                handle: settingsNavigation[1],
-                lazy: async () => ({
-                  Component: (await import('@/features/ai/ai-settings-page')).AiSettingsPage,
-                }),
-              },
-              {
                 path: '/organizations/:tenantId/search',
                 lazy: async () => ({
                   Component: (await import('@/features/search/search-page')).SearchPage,
@@ -141,20 +134,6 @@ export const router = createBrowserRouter([
                     }),
                   },
                   {
-                    path: 'reports',
-                    lazy: async () => ({
-                      Component: (await import('@/features/reports/weekly-report-list-page'))
-                        .WeeklyReportListPage,
-                    }),
-                  },
-                  {
-                    path: 'reports/:reportId',
-                    lazy: async () => ({
-                      Component: (await import('@/features/reports/weekly-report-detail-page'))
-                        .WeeklyReportDetailPage,
-                    }),
-                  },
-                  {
                     path: 'settings',
                     lazy: async () => ({
                       Component: (await import('@/features/projects/project-settings-page'))
@@ -173,19 +152,6 @@ export const router = createBrowserRouter([
                     lazy: async () => ({
                       Component: (await import('@/features/requirements/requirement-detail-page'))
                         .RequirementDetailPage,
-                    }),
-                  },
-                  {
-                    path: 'requirements/:requirementId/breakdown',
-                    lazy: async () => ({
-                      Component: (await import('@/features/requirements/breakdown-page'))
-                        .BreakdownPage,
-                    }),
-                  },
-                  {
-                    path: 'risks',
-                    lazy: async () => ({
-                      Component: (await import('@/features/risks/risk-list-page')).RiskListPage,
                     }),
                   },
                   {

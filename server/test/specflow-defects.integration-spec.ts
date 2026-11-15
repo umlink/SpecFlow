@@ -77,8 +77,8 @@ function fix(id: string, extra: object = {}) {
   };
 }
 beforeAll(async () => {
-  f = await scopedFixture(undefined, { legacyMcp: true });
-  other = await scopedFixture(undefined, { legacyMcp: true });
+  f = await scopedFixture(undefined);
+  other = await scopedFixture(undefined);
   await f.db.tenantSettings.update({
     where: { tenantId: f.tenantId },
     data: { developerAccessEnabled: true },
@@ -227,7 +227,7 @@ describe('SpecFlow assigned defects and manual closure', () => {
     expect(data.closedAt).toBeNull();
     expect(data.latestFix?.summaryMd).toContain('未全部通过');
   });
-  it('blocks token closure in MCP and the underlying service, including replay of a human closing key', async () => {
+  it('blocks token closure in the underlying service and keeps MCP disabled, including replay of a human closing key', async () => {
     const row = await create();
     const closing = {
         version: 0,
@@ -243,29 +243,8 @@ describe('SpecFlow assigned defects and manual closure', () => {
     await expect(
       f.app.get(DefectsService).transition(actor, f.tenantId, f.projectId, row.id, closing, key),
     ).rejects.toMatchObject({ status: 403 });
-    const response = await f.app.inject({
-      method: 'POST',
-      url: '/api/mcp',
-      headers: {
-        authorization: 'Bearer ' + pat,
-        accept: 'application/json, text/event-stream',
-        'mcp-protocol-version': '2025-11-25',
-      },
-      payload: {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: {
-          name: 'update_my_defect_work',
-          arguments: { ...closing, projectId: f.projectId, defectId: row.id, idempotencyKey: key },
-        },
-      },
-    });
-    expect(response.statusCode).toBe(200);
-    const result = z
-      .object({ result: z.object({ isError: z.literal(true) }) })
-      .parse(response.json<unknown>());
-    expect(result.result.isError).toBe(true);
+    const response = await f.app.inject({ method: 'POST', url: '/api/mcp', payload: {} });
+    expect(response.statusCode).toBe(410);
   });
   it('rolls back a late fix failure and safely recovers with the original key', async () => {
     const row = await create();

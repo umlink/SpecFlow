@@ -32,7 +32,7 @@ export function readOverviewFilters(params: URLSearchParams): OverviewFilters {
   };
 }
 
-/** Task/risk lists understand the same scope; 'me' must resolve to the server-confirmed ID for tasks. */
+/** Task lists understand the same scope; 'me' must resolve to the server-confirmed ID for tasks. */
 export function overviewScopeParams(scope: {
   iteration: { id: string } | null;
   unplanned: boolean;

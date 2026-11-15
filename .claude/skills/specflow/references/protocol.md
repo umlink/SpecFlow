@@ -15,15 +15,15 @@
 
 ## 请求与响应
 
-所有独立接口文件给出完整路径，base 为可信 origin。按 [版本规则](version.md) 允许单次无凭据 GET 固定公开发布元数据，该请求不使用下述业务认证/重放；其失败不影响成功登录。业务除上传外全部 POST JSON：`Authorization: Bearer <工具注入的凭据>`、`Content-Type: application/json`、`Accept: application/json`。上传让客户端生成 multipart boundary，不手写 Content-Type。查询也是 POST，不能按 HTTP 方法一律判断能否重试。
+所有独立接口文件给出完整路径，base 为可信 origin。按 [版本规则](version.md) 允许单次无凭据 GET 固定公开发布元数据，该请求不使用下述业务认证/重放；其失败不影响成功登录。业务除上传外全部 POST JSON：`Authorization: Bearer <工具注入的凭据>`、`Content-Type: application/json`、`Accept: application/json`。声明的资料下载仍 POST JSON，Accept 为 application/octet-stream，成功返回文件及修订/hash 头，按其接口读取；不套 JSON 外壳。上传让客户端生成 multipart boundary，不手写 Content-Type。查询也是 POST，不能按 HTTP 方法一律判断能否重试。
 
 参数严格按接口定义的类型和层级发送；未知字段不提交，整数版本不能传字符串，工时是十进制字符串。数组的业务顺序冻结，不随意重排。文档中的示例 ID/版本仅说明形状，必须替换为真实读取值，不能直接发送。使用工具 JSON 序列化处理引号、换行和反斜杠，不把 JSON 字符串插入可执行 shell 文本。
 
-成功需同时满足 HTTP 成功、JSON 对象、`success: true`、数字 `code: 0`；读取 `data`，保留 `requestId`。HTTP 200 或对象状态符合预期本身不足以证明当前请求成功。错误为真实 HTTP 状态及 `{code,data:null,message,success:false,requestId,errors?}`，业务码是数字。HTML、空响应、JSON损坏、响应截断均不是可用业务结果。
+成功需同时满足 HTTP 成功、JSON 对象、`success: true`、数字 `code: 0`；读取 `data`，保留 `requestId`。HTTP 200 或对象状态符合预期本身不足以证明当前请求成功。错误为真实 HTTP 状态及 `{code,data:null,message,success:false,requestId,errors?}`，业务码是数字。预期 JSON 的接口返回 HTML、空响应、损坏 JSON 或截断内容均不可用；合法原稿下载不适用 JSON 成功判断。
 
 完整解析并校验响应后，在工具侧保留后续所需原字段、版本及来源，只向当前分析呈现必要正文和元数据；同一正文的富文本 JSON 与 Markdown 不重复输出。不能截断必要业务语义、把未读资料当已读，或用摘要覆盖原文；读写保护与规定回读不因精简呈现而省略。
 
-采用有限超时（普通调用可从 35 秒起）；无超时不能无限等待。有界读取：普通开发者读取服务端限制 1 MiB，响应超过可处理范围视为不完整；上传只发送一个已确认文件。字段字节约束与单次 JSON/文件限制分别遵守。
+采用有限超时（普通调用可从 35 秒起）；无超时不能无限等待。有界读取：普通 JSON 读取服务端限制 1 MiB，原稿下载 PRD 最多 1 MiB、HTML 最多 5 MiB；响应超过可处理范围视为不完整；上传只发送一个已确认文件。字段字节约束与单次 JSON/文件限制分别遵守。
 
 ## 分页与来源一致性
 

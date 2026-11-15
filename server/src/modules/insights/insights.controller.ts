@@ -16,12 +16,7 @@ import {
   overviewDelaysSchema,
   overviewTasksSchema,
 } from './dto/project-overview.dto.js';
-import {
-  dashboardQuerySchema,
-  dashboardResponseSchema,
-  riskQuerySchema,
-  riskResponseSchema,
-} from './dto/insights.dto.js';
+import { dashboardQuerySchema, dashboardResponseSchema } from './dto/insights.dto.js';
 
 @ApiTags('insights')
 @ApiBearerAuth()
@@ -108,15 +103,5 @@ export class InsightsController {
     @Query({ schema: dashboardQuerySchema }) query: z.infer<typeof dashboardQuerySchema>,
   ) {
     return this.insights.dashboard(actor, tid, pid, query);
-  }
-  @Get('risks')
-  @ApiEndpoint({ operationId: 'listProjectRisks', status: 200, response: riskResponseSchema })
-  risks(
-    @CurrentActor() actor: Actor,
-    @Param({ schema: projectScopeParams })
-    { tenantId: tid, projectId: pid }: z.infer<typeof projectScopeParams>,
-    @Query({ schema: riskQuerySchema }) query: z.infer<typeof riskQuerySchema>,
-  ) {
-    return this.insights.risks(actor, tid, pid, query);
   }
 }

@@ -1,3 +1,4 @@
+import { snapshotSchema, sourceEntrySchema } from './dto/requirement-changes.dto.js';
 import { Injectable, Logger } from '@nestjs/common';
 import type { OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -9,7 +10,7 @@ import { BusinessError } from '../../common/errors/business-error.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { newId } from '../../common/utils/id.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
-import { prototypeSemantics } from '../ai/prototype-semantics.js';
+import { prototypeSemantics } from './prototype-semantics.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
@@ -27,28 +28,6 @@ type Sql = Prisma.TransactionClient;
 
 const sourceKindSchema = z.enum(['requirement', 'prd', 'prototype']);
 const sourceActionSchema = z.enum(['update', 'add', 'replace', 'delete']);
-const sourceEntrySchema = z.strictObject({
-  resourceId: z.uuid(),
-  kind: z.enum(['prd', 'prototype']),
-  name: z.string().max(200),
-  attachmentId: z.uuid().nullable(),
-  contentRevision: z.number().int().nonnegative(),
-  sha256: z.string().length(64).nullable(),
-  mimeType: z.string().nullable().optional(),
-  originalName: z.string().nullable().optional(),
-});
-const snapshotSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    contentChangeRevision: z.number().int().nonnegative(),
-    requirement: z.strictObject({
-      title: z.string(),
-      descriptionMd: z.string().nullable(),
-      acceptanceCriteriaMd: z.string().nullable(),
-    }),
-    sources: z.array(sourceEntrySchema),
-  })
-  .passthrough();
 const notificationPayloadSchema = z.strictObject({
   tenantId: z.uuid(),
   projectId: z.uuid(),
@@ -503,11 +482,66 @@ export class RequirementChangesService implements OnModuleInit {
     };
   }
 
+  async snapshot(actor: Actor, scope: RequirementChangeScope, snapshotId?: string) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, scope.tenantId, scope.projectId, { tx });
+      const requirement = await this.requirement(tx, scope);
+      const id = snapshotId ?? requirement.currentSourceSnapshotId;
+      if (!id) throw new BusinessError(409, 'SOURCE_SNAPSHOT_UNAVAILABLE');
+      const row = await tx.requirementSourceSnapshots.findFirst({ where: { ...scope, id } });
+      if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      const parsed = snapshotSchema.safeParse(row.snapshotJson);
+      return {
+        snapshotId: row.id,
+        contentHash: row.contentHash,
+        legacy: !parsed.success,
+        contentChangeRevision: parsed.success ? parsed.data.contentChangeRevision : null,
+        requirement: parsed.success ? parsed.data.requirement : null,
+        sources: parsed.success ? parsed.data.sources : [],
+      };
+    });
+  }
+
+  async history(
+    actor: Actor,
+    scope: RequirementChangeScope,
+    query: { fromRevision: number; toRevision?: number; afterRevision?: number; limit: number },
+  ) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, scope.tenantId, scope.projectId, { tx });
+      const requirement = await this.requirement(tx, scope);
+      const toRevision = query.toRevision ?? requirement.contentChangeRevision;
+      const after = query.afterRevision ?? query.fromRevision;
+      if (
+        query.fromRevision > toRevision ||
+        toRevision > requirement.contentChangeRevision ||
+        after < query.fromRevision ||
+        after > toRevision
+      )
+        throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
+      const rows = await tx.requirementContentChanges.findMany({
+        where: { ...scope, revision: { gt: after, lte: toRevision } },
+        orderBy: { revision: 'asc' },
+        take: query.limit + 1,
+      });
+      const items = rows.slice(0, query.limit).map(noticeChange);
+      const hasMore = rows.length > query.limit;
+      return {
+        latestChangeRevision: requirement.contentChangeRevision,
+        fromRevision: query.fromRevision,
+        toRevision,
+        items,
+        pageInfo: { hasMore, nextAfterRevision: hasMore ? (items.at(-1)?.revision ?? null) : null },
+      };
+    });
+  }
+
   async resolveSnapshotSources(
     actor: Actor,
     scope: RequirementChangeScope,
     signal: AbortSignal,
     snapshotId?: string | null,
+    options: { resourceId?: string; rawPrototype?: boolean } = {},
   ) {
     const snapshot = await this.db.$transaction(async (tx) => {
       await this.access.project(actor, scope.tenantId, scope.projectId, { tx });
@@ -529,9 +563,16 @@ export class RequirementChangesService implements OnModuleInit {
         missing: [] as { name: string; reason: string }[],
       };
     }
-    const documents: { id: string; kind: 'prd' | 'prototype'; name: string; text: string }[] = [];
+    const documents: {
+      id: string;
+      kind: 'prd' | 'prototype';
+      name: string;
+      text: string;
+      bytes: Buffer;
+    }[] = [];
     const missing: { resourceId: string; name: string; reason: string }[] = [];
     for (const source of snapshot.snapshot.data.sources) {
+      if (options.resourceId && source.resourceId !== options.resourceId) continue;
       if (!source.attachmentId) {
         missing.push({
           resourceId: source.resourceId,
@@ -574,12 +615,15 @@ export class RequirementChangesService implements OnModuleInit {
         } finally {
           content.stream.destroy();
         }
-        const raw = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+        const bytes = Buffer.concat(chunks);
+        const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
         documents.push({
           id: source.resourceId,
+          bytes,
           kind: source.kind,
           name: source.name,
-          text: source.kind === 'prototype' ? prototypeSemantics(raw) : raw,
+          text:
+            source.kind === 'prototype' && !options.rawPrototype ? prototypeSemantics(raw) : raw,
         });
       } catch (error) {
         if (
@@ -603,6 +647,7 @@ export class RequirementChangesService implements OnModuleInit {
         throw error;
       }
     }
+    await this.access.project(actor, scope.tenantId, scope.projectId);
     return {
       id: snapshot.id,
       legacy: false,

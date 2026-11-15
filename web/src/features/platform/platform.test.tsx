@@ -35,7 +35,6 @@ function tenantItem(overrides: Partial<PlatformTenantListItem> = {}): PlatformTe
     ownerUserId: '01900000-0000-7000-8000-0000000000c1',
     activatedAt: '2026-10-01T00:00:00.000Z',
     version: 3,
-    usage: { month: '2026-10', totalTokens: '12480' },
     ...overrides,
   };
 }
@@ -63,11 +62,10 @@ beforeEach(() => {
 });
 
 describe('platform tenants panel', () => {
-  it('lists tenants with status and monthly usage', async () => {
+  it('lists tenants with status', async () => {
     harness(<PlatformTenantsPanel />);
     expect(await screen.findByText('示例组织')).toBeInTheDocument();
     expect(screen.getByText('已启用')).toBeInTheDocument();
-    expect(screen.getByText('12480 / 2026-10')).toBeInTheDocument();
     expect(screen.getByText(/共 1 个组织/)).toBeInTheDocument();
   });
 

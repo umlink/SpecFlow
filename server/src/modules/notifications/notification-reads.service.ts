@@ -68,7 +68,6 @@ export class NotificationReadsService {
             (n.document_type='requirement' AND EXISTS(SELECT 1 FROM requirements d WHERE d.id=n.document_id AND d.tenant_id=n.tenant_id AND d.project_id=n.project_id)) OR
             (n.document_type='task' AND EXISTS(SELECT 1 FROM tasks d WHERE d.id=n.document_id AND d.tenant_id=n.tenant_id AND d.project_id=n.project_id)) OR
             (n.document_type='defect' AND EXISTS(SELECT 1 FROM defects d WHERE d.id=n.document_id AND d.tenant_id=n.tenant_id AND d.project_id=n.project_id)) OR
-            (n.document_type='weekly_report' AND EXISTS(SELECT 1 FROM weekly_reports d WHERE d.id=n.document_id AND d.tenant_id=n.tenant_id AND d.project_id=n.project_id)) OR
             (n.document_type='comment' AND EXISTS(SELECT 1 FROM comments d WHERE d.id=n.document_id AND d.tenant_id=n.tenant_id AND d.project_id=n.project_id AND d.deleted_at IS NULL AND (
               (d.document_type='requirement' AND EXISTS(SELECT 1 FROM requirements parent WHERE parent.id=d.document_id AND parent.tenant_id=d.tenant_id AND parent.project_id=d.project_id)) OR
               (d.document_type='task' AND EXISTS(SELECT 1 FROM tasks parent WHERE parent.id=d.document_id AND parent.tenant_id=d.tenant_id AND parent.project_id=d.project_id)) OR

@@ -10,20 +10,14 @@ import type { Actor } from '../../src/modules/identity/actor.js';
 import { newId } from '../../src/common/utils/id.js';
 import { testDatabase } from './database.js';
 import { StorageProvider } from '../../src/infrastructure/storage/storage.provider.js';
-import { LEGACY_MCP_TRANSPORT } from '../../src/modules/developer-access/mcp.controller.js';
 
 // Real DB fixtures and real AuthGuard. No business service is replaced.
-export async function scopedFixture(
-  storage?: StorageProvider,
-  { legacyMcp = false }: { legacyMcp?: boolean } = {},
-) {
+export async function scopedFixture(storage?: StorageProvider) {
   const db = testDatabase(),
     tenantId = newId(),
     projectId = newId(),
     users: string[] = [];
   const builder = Test.createTestingModule({ imports: [AppModule] });
-  // Explicit compatibility harness only; default fixtures use the disabled production setting.
-  if (legacyMcp) builder.overrideProvider(LEGACY_MCP_TRANSPORT).useValue(true);
   if (storage) builder.overrideProvider(StorageProvider).useValue(storage);
   const module = await builder.compile();
   const app = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
@@ -145,12 +139,6 @@ export async function scopedFixture(
         await tx.notificationPreferences.deleteMany({ where });
         await tx.auditLogs.deleteMany({ where });
         await tx.idempotencyKeys.deleteMany({ where });
-        await tx.aiAttempts.deleteMany({ where });
-        await tx.weeklyReports.deleteMany({ where });
-        await tx.aiRequests.deleteMany({ where });
-        await tx.aiUsageMonthly.deleteMany({ where });
-        await tx.aiFeatureConfigs.deleteMany({ where });
-        await tx.aiProviders.deleteMany({ where });
         await tx.attachmentReferences.deleteMany({ where });
         await tx.attachments.deleteMany({ where });
         await tx.timeEntries.deleteMany({ where });

@@ -58,7 +58,6 @@ const derivedTaskKeys = (tenantId: string, projectId: string) => [
   ['tenant', tenantId, 'project', projectId, 'overview'],
   ['tenant', tenantId, 'workbench'],
   ['tenant', tenantId, 'project', projectId, 'dashboard'],
-  ['tenant', tenantId, 'project', projectId, 'risks'],
 ];
 export function refreshTaskDerivedViews(
   queryClient: QueryClient,

@@ -41,6 +41,5 @@ export const notificationPreferencesSchema = z.strictObject({
   comment: z.boolean(),
   mention: z.boolean(),
   due_reminder: z.boolean(),
-  weekly_report: z.boolean(),
   requirement_content_changed: z.boolean(),
 });

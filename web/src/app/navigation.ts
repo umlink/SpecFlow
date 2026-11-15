@@ -56,9 +56,7 @@ export const projectTabs = [
   { id: 'tasks', label: '任务', path: 'tasks' },
   { id: 'test-cases', label: '测试用例', path: 'test-cases' },
   { id: 'defects', label: '缺陷', path: 'defects' },
-  { id: 'risks', label: '风险', path: 'risks' },
   { id: 'time', label: '工时', path: 'time' },
-  { id: 'reports', label: '周报', path: 'reports' },
   { id: 'settings', label: '项目设置', path: 'settings' },
 ] as const;
 export function projectTabPath(tenantId: string, projectId: string, path: string): string {

@@ -27,7 +27,6 @@ export const problemSchema = z.strictObject({
   success: z.literal(false),
   requestId: z.string(),
   errors: validationIssuesSchema.optional(),
-  aiRequestId: z.uuid().optional(),
 });
 
 export type Problem = z.infer<typeof problemSchema>;

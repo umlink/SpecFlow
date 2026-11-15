@@ -79,7 +79,6 @@ export class ProblemFilter implements ExceptionFilter {
       .object({
         code: z.string().regex(/^[A-Z_]+$/),
         detail: z.string().optional(),
-        aiRequestId: z.uuid().optional(),
       })
       .safeParse(exceptionResponse);
     const validation = fieldValidationSchema.safeParse(exceptionResponse);
@@ -99,8 +98,6 @@ export class ProblemFilter implements ExceptionFilter {
       success: false,
       requestId: request.id,
     };
-    if (business.success && business.data.aiRequestId)
-      problem.aiRequestId = business.data.aiRequestId;
     if (validation.success) {
       problem.errors = validation.data.errors;
     }

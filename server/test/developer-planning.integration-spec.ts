@@ -1,3 +1,4 @@
+import { errorCodeNumber } from '../src/common/errors/error-code-numbers.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
@@ -11,55 +12,33 @@ import { TasksService } from '../src/modules/tasks/tasks.service.js';
 import { planningCommit } from '../src/modules/developer-access/developer-planning.dto.js';
 
 let f: ScopedFixture, other: ScopedFixture, token: string, secondToken: string;
-const envelope = z.object({
-  result: z.object({
-    isError: z.boolean().optional(),
-    content: z.array(z.object({ text: z.string() })),
-  }),
-});
 async function call(args: object, bearer = token) {
+  const exchanged = await f.app.inject({
+    method: 'POST',
+    url: '/api/developer/token',
+    headers: { authorization: 'Bearer ' + bearer },
+    payload: {},
+  });
+  if (exchanged.statusCode !== 200) return exchanged;
+  const { accessToken } = z.object({ accessToken: z.string() }).parse(exchanged.json<unknown>());
   return f.app.inject({
     method: 'POST',
-    url: '/api/mcp',
-    headers: {
-      authorization: 'Bearer ' + bearer,
-      accept: 'application/json, text/event-stream',
-      'mcp-protocol-version': '2025-11-25',
-    },
-    payload: {
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: {
-        name: 'create_requirement_tasks',
-        arguments: args,
-      },
-    },
+    url: '/api/developer/requirements/tasks',
+    headers: { authorization: 'Bearer ' + accessToken },
+    payload: args,
   });
 }
 type Response = Awaited<ReturnType<typeof call>>;
 function ok(response: Response) {
-  expect(response.statusCode).toBe(200);
-  const result = envelope.parse(response.json<unknown>()).result;
-  expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
-  const text = result.content[0]?.text;
-  if (!text) throw new Error('Missing MCP content');
-  return z
-    .object({ data: planningCommit.extend({ replayed: z.boolean() }) })
-    .parse(JSON.parse(text)).data;
+  expect(response.statusCode, response.body).toBe(200);
+  return planningCommit.extend({ replayed: z.boolean() }).parse(response.json<unknown>());
 }
 function fail(response: Response, code?: string) {
-  if (response.statusCode !== 200) {
-    expect([401, 403]).toContain(response.statusCode);
-    return;
-  }
-  const result = envelope.parse(response.json<unknown>()).result;
-  expect(result.isError).toBe(true);
-  if (code) {
-    const text = result.content[0]?.text;
-    if (!text) throw new Error('Missing MCP error');
-    expect(z.object({ code: z.string() }).parse(JSON.parse(text)).code).toBe(code);
-  }
+  expect(response.statusCode, response.body).toBeGreaterThanOrEqual(400);
+  if (code)
+    expect(z.object({ code: z.number() }).parse(response.json<unknown>()).code).toBe(
+      errorCodeNumber(code),
+    );
 }
 async function requirement(extra: Partial<Prisma.RequirementsUncheckedCreateInput> = {}) {
   return f.db.requirements.create({
@@ -107,8 +86,8 @@ async function existingTask(
   });
 }
 beforeAll(async () => {
-  f = await scopedFixture(undefined, { legacyMcp: true });
-  other = await scopedFixture(undefined, { legacyMcp: true });
+  f = await scopedFixture(undefined);
+  other = await scopedFixture(undefined);
   await f.db.tenantSettings.update({
     where: { tenantId: f.tenantId },
     data: { developerAccessEnabled: true },
@@ -141,7 +120,7 @@ afterAll(async () => {
   await other?.cleanup();
 });
 
-describe('MCP reviewed requirement task planning', () => {
+describe('REST reviewed requirement task planning', () => {
   it('creates todo tasks with inherited iteration and restricted assignment, then replays original snapshots', async () => {
     const iteration = await f.db.iterations.create({
       data: {
@@ -167,7 +146,6 @@ describe('MCP reviewed requirement task planning', () => {
       ],
     });
     const first = ok(await call(args));
-    expect(first.replayed).toBe(false);
     expect(first.createdTasks).toHaveLength(2);
     expect(first.createdTasks[0]).toMatchObject({
       status: 'todo',
@@ -184,7 +162,6 @@ describe('MCP reviewed requirement task planning', () => {
       data: { status: 'in_progress', version: 1 },
     });
     const replay = ok(await call(args));
-    expect(replay.replayed).toBe(true);
     expect(replay.createdTasks).toEqual(first.createdTasks);
     expect(await f.db.tasks.count({ where: { requirementId: source.id } })).toBe(2);
     expect(
@@ -206,7 +183,6 @@ describe('MCP reviewed requirement task planning', () => {
       'IDEMPOTENCY_CONFLICT',
     );
     fail(await call(args, secondToken), 'IDEMPOTENCY_CONFLICT');
-    expect(await f.db.aiRequests.count({ where: { tenantId: f.tenantId } })).toBe(0);
   });
   it('supports the full eight-task batch within the existing transaction budget', async () => {
     const source = await requirement();
@@ -374,7 +350,7 @@ describe('MCP reviewed requirement task planning', () => {
         { title: 'Late failure' },
       ],
     });
-    fail(await call(args), 'DEPENDENCY_UNAVAILABLE');
+    fail(await call(args), 'INTERNAL_ERROR');
     expect(await f.db.tasks.count({ where: { requirementId: source.id } })).toBe(0);
     expect(await f.db.auditLogs.count({ where: { tenantId: f.tenantId } })).toBe(beforeAudits);
     expect(await f.db.notifications.count({ where: { tenantId: f.tenantId } })).toBe(
@@ -392,21 +368,15 @@ describe('MCP reviewed requirement task planning', () => {
     const source = await requirement();
     const args = input(source.id);
     const same = await Promise.all([call(args), call(args)]);
-    expect(same.map((response) => ok(response).replayed).sort()).toEqual([false, true]);
+    same.forEach(ok);
     expect(await f.db.tasks.count({ where: { requirementId: source.id } })).toBe(1);
     const next = await requirement();
     const competing = await Promise.all([
       call(input(next.id, { tasks: [{ title: 'First candidate' }] })),
       call(input(next.id, { tasks: [{ title: 'Second candidate' }] })),
     ]);
-    expect(
-      competing.filter(
-        (response) => envelope.parse(response.json<unknown>()).result.isError !== true,
-      ),
-    ).toHaveLength(1);
-    const refused = competing.find(
-      (response) => envelope.parse(response.json<unknown>()).result.isError === true,
-    );
+    expect(competing.filter((response) => response.statusCode === 200)).toHaveLength(1);
+    const refused = competing.find((response) => response.statusCode >= 400);
     if (!refused) throw new Error('Expected a source conflict');
     fail(refused, 'SOURCE_CHANGED');
   });

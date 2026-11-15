@@ -46,6 +46,17 @@ describe('structured AI work item request', () => {
       expect(text.length).toBeLessThan(420);
     },
   );
+  it.each([
+    ['plan_tasks', 'specflow-plan'],
+    ['generate_modules', 'specflow-prd'],
+    ['generate_cases', 'specflow-test'],
+  ] as const)('copies the explicit %s intent with the same locator', (intent, skill) => {
+    const selected = { ...item, type: 'requirement' as const };
+    const text = buildAiWorkItemRequest(selected, intent);
+    expect(text).toContain(`${skill} Skill`);
+    expect(text).toContain('确认');
+    expect(reference(text)).toEqual(selected);
+  });
   it('uses the actual target project and keeps distinct objects distinct', () => {
     const second = {
       ...item,

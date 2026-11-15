@@ -1,12 +1,8 @@
 import { apiClient, idempotentWriteApi, readApi } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
-import { z } from 'zod';
 import {
-  generationSchema,
-  impactAnalysisSchema,
-  testCaseAiContextSchema,
+  contentChangeContextSchema,
   contentChangeReadSchema,
-  testCaseAiRequestSchema,
   testCaseListSchema,
   testCaseSchema,
 } from './schemas';
@@ -51,8 +47,6 @@ export type TestCasePatchBody =
   operations['updateTestCase']['requestBody']['content']['application/json'];
 export type TestCaseActionBody =
   operations['retireTestCase']['requestBody']['content']['application/json'];
-export type TestCaseGenerationConfirmBody =
-  operations['confirmTestCaseGeneration']['requestBody']['content']['application/json'];
 const caseResponseSchema = testCaseSchema;
 
 export async function createTestCase(
@@ -108,9 +102,9 @@ export async function retireTestCase(
   );
 }
 
-const aiContextPath =
-  '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-ai-context' as const;
-export function getTestCaseAiContext(
+const changeContextPath =
+  '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/content-change-context' as const;
+export function getContentChangeContext(
   tenantId: string,
   projectId: string,
   requirementId: string,
@@ -118,11 +112,11 @@ export function getTestCaseAiContext(
 ) {
   return readApi(
     () =>
-      apiClient.GET(aiContextPath, {
+      apiClient.GET(changeContextPath, {
         params: { path: { tenantId, projectId, id: requirementId } },
         signal,
       }),
-    testCaseAiContextSchema,
+    contentChangeContextSchema,
   );
 }
 export function markTestCaseChangeRead(
@@ -144,90 +138,6 @@ export function markTestCaseChangeRead(
     contentChangeReadSchema,
   );
 }
-export function startTestCaseGeneration(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  body: { mode: 'initial' } | { mode: 'incremental'; analysisRequestId: string },
-  key: string,
-) {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST(
-        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-generations',
-        {
-          params: { path: { tenantId, projectId, id: requirementId }, header: headers(key) },
-          body,
-        },
-      ),
-    generationSchema,
-  );
-}
-export function startImpactAnalysis(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  key: string,
-) {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST(
-        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-impact-analyses',
-        {
-          params: { path: { tenantId, projectId, id: requirementId }, header: headers(key) },
-        },
-      ),
-    impactAnalysisSchema,
-  );
-}
-export function getTestCaseAiRequest(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  requestId: string,
-  signal?: AbortSignal,
-) {
-  return readApi(
-    () =>
-      apiClient.GET(
-        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-ai-requests/{requestId}',
-        {
-          params: { path: { tenantId, projectId, id: requirementId, requestId } },
-          signal,
-        },
-      ),
-    testCaseAiRequestSchema,
-  );
-}
-export function confirmTestCaseGeneration(
-  tenantId: string,
-  projectId: string,
-  requirementId: string,
-  requestId: string,
-  body: TestCaseGenerationConfirmBody,
-  key: string,
-) {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST(
-        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/test-case-generations/{requestId}/confirm' as const,
-        {
-          params: {
-            path: { tenantId, projectId, id: requirementId, requestId },
-            header: headers(key),
-          },
-          body,
-        },
-      ),
-    z.object({
-      requestId: z.uuid(),
-      addedCaseIds: z.array(z.uuid()),
-      updatedCaseIds: z.array(z.uuid()),
-      retiredCaseIds: z.array(z.uuid()),
-    }),
-  );
-}
-
 export function setTestCaseExecutionStatus(
   tenantId: string,
   projectId: string,

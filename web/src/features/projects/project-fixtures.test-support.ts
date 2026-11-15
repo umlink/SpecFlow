@@ -196,34 +196,5 @@ export const dashboard = (overrides: Partial<ProjectDashboard> = {}): ProjectDas
       updatedAt: '2026-10-29T01:00:00Z',
     },
   ],
-  risks: {
-    total: 2,
-    counts: {
-      overdue: 1,
-      blocked: 1,
-      overload: 0,
-      requirement_without_tasks: 0,
-      project_due: 0,
-      overtime: 0,
-    },
-    preview: [
-      {
-        type: 'overdue',
-        subject: {
-          id: '00000000-0000-4000-8000-000000000011',
-          title: '完善登录校验',
-          type: 'task',
-        },
-        assignee: { id: '00000000-0000-4000-8000-000000000003', displayName: '林沐' },
-        dueDate: '2026-10-20',
-        blockedReason: null,
-        taskCount: null,
-        unestimatedTaskCount: null,
-        estimateHours: null,
-        actualHours: null,
-        deviationHours: null,
-      },
-    ],
-  },
   ...overrides,
 });

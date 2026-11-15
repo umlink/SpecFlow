@@ -33,7 +33,6 @@ const fields: { key: keyof NotificationPreferences; title: string; description: 
     title: '到期提醒',
     description: '任务截止前 24 小时内提醒一次，按组织时区计算。',
   },
-  { key: 'weekly_report', title: '项目周报', description: '项目周报生成完成时通知。' },
   {
     key: 'requirement_content_changed',
     title: '需求内容变更',

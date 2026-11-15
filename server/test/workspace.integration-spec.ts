@@ -107,9 +107,6 @@ afterAll(async () => {
         await tx.notificationPreferences.deleteMany({ where });
         await tx.auditLogs.deleteMany({ where: { OR: [where, { actorUserId: { in: users } }] } });
         await tx.idempotencyKeys.deleteMany({ where });
-        await tx.aiAttempts.deleteMany({ where });
-        await tx.weeklyReports.deleteMany({ where });
-        await tx.aiRequests.deleteMany({ where });
         await tx.attachmentReferences.deleteMany({ where });
         await tx.attachments.deleteMany({ where });
         await tx.timeEntries.deleteMany({ where });
@@ -512,22 +509,6 @@ describe('workspace permissions, invitations and lifecycle', () => {
         sizeBytes: 1n,
       },
     });
-    const requestId = newId();
-    await db.aiRequests.create({
-      data: {
-        id: requestId,
-        tenantId: id,
-        projectId,
-        userId: person.userId,
-        feature: 'weekly_report',
-        requestKey: requestId,
-        requestParamsJson: {},
-        requestMonth: '2026-10',
-        status: 'processing',
-        inputHash: '0'.repeat(64),
-        deadlineAt: new Date(Date.now() + 60000),
-      },
-    });
     const url = `/api/tenants/${id}/members/${person.userId}/disable`;
     expect((await request(actor, 'POST', url, {})).statusCode).toBe(409);
     expect((await db.tasks.findUniqueOrThrow({ where: { id: taskId } })).assigneeId).toBe(
@@ -537,9 +518,6 @@ describe('workspace permissions, invitations and lifecycle', () => {
     expect((await db.tasks.findUniqueOrThrow({ where: { id: taskId } })).assigneeId).toBeNull();
     expect((await db.attachments.findUniqueOrThrow({ where: { id: attachmentId } })).status).toBe(
       'deleted',
-    );
-    expect((await db.aiRequests.findUniqueOrThrow({ where: { id: requestId } })).status).toBe(
-      'invalid',
     );
     expect(
       (await request(actor, 'POST', `/api/tenants/${id}/members/${person.userId}/restore`, {}))

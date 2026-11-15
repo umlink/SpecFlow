@@ -641,16 +641,6 @@ export class WorkItemCommandsService {
               data: { sourceDeletedAt: new Date(), titleSnapshot: null, bodySnapshot: null },
             });
             if (type === 'requirement') {
-              await tx.aiRequests.updateMany({
-                where: {
-                  tenantId,
-                  projectId,
-                  sourceRequirementId: id,
-                  confirmedAt: null,
-                  status: { in: ['processing', 'success'] },
-                },
-                data: { status: 'invalid', finishedAt: new Date(), errorCode: 'SOURCE_DELETED' },
-              });
               await tx.tasks.updateMany({
                 where: { tenantId, projectId, requirementId: id },
                 data: { requirementId: null, version: { increment: 1 } },
@@ -677,7 +667,7 @@ export class WorkItemCommandsService {
               });
               await tx.requirements.update({
                 where: { id },
-                data: { currentSourceSnapshotId: null, lastTestGenerationSnapshotId: null },
+                data: { currentSourceSnapshotId: null },
               });
               await this.attachments.removeRequirementSourceSnapshotReferences(
                 tx,
@@ -700,20 +690,6 @@ export class WorkItemCommandsService {
                 projectId,
                 id,
               );
-              const conversations = await tx.requirementAiConversations.findMany({
-                where: { tenantId, projectId, requirementId: id },
-                select: { id: true },
-              });
-              await tx.requirementAiMessages.deleteMany({
-                where: {
-                  tenantId,
-                  projectId,
-                  conversationId: { in: conversations.map((c) => c.id) },
-                },
-              });
-              await tx.requirementAiConversations.deleteMany({
-                where: { tenantId, projectId, requirementId: id },
-              });
               await tx.requirementPreviewTickets.deleteMany({
                 where: { tenantId, projectId, requirementId: id },
               });

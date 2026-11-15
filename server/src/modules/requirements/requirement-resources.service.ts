@@ -422,7 +422,7 @@ export class RequirementResourcesService {
     );
     return { ...content, node };
   }
-  async text(
+  async readContent(
     actor: Actor,
     scope: Scope,
     id: string,
@@ -462,7 +462,23 @@ export class RequirementResourcesService {
       contentRevision: file.node.contentRevision,
       sha256: createHash('sha256').update(bytes).digest('hex'),
       markdown,
-      headings: category === 'prd' ? resourceHeadings(markdown) : [],
+      bytes,
+    };
+  }
+  async text(
+    actor: Actor,
+    scope: Scope,
+    id: string,
+    category: 'prd' | 'prototype',
+    signal: AbortSignal,
+  ) {
+    const value = await this.readContent(actor, scope, id, category, signal);
+    return {
+      resourceId: value.resourceId,
+      contentRevision: value.contentRevision,
+      sha256: value.sha256,
+      markdown: value.markdown,
+      headings: category === 'prd' ? resourceHeadings(value.markdown) : [],
     };
   }
   async ticket(actor: Actor, scope: Scope, id: string, revision: number) {

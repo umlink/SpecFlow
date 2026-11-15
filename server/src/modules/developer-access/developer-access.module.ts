@@ -1,3 +1,5 @@
+import { DeveloperSourcesController } from './developer-sources.controller.js';
+import { DeveloperSourcesService } from './developer-sources.service.js';
 import { DeveloperWorkItemsController } from './developer-work-items.controller.js';
 import { JwtModule } from '@nestjs/jwt';
 import { DeveloperSessionService } from './developer-session.service.js';
@@ -21,7 +23,7 @@ import { TasksModule } from '../tasks/tasks.module.js';
 import { DeveloperTokensService } from './developer-tokens.service.js';
 import { DeveloperContextService } from './developer-context.service.js';
 import { DeveloperTokensController } from './developer-tokens.controller.js';
-import { McpController, LEGACY_MCP_TRANSPORT } from './mcp.controller.js';
+import { McpController } from './mcp.controller.js';
 import { DefectsModule } from '../defects/defects.module.js';
 import { DeveloperDefectsService } from './developer-defects.service.js';
 import { DeveloperGuidesService } from './developer-guides.service.js';
@@ -43,6 +45,7 @@ import {
     DefectsModule,
   ],
   controllers: [
+    DeveloperSourcesController,
     DeveloperSessionController,
     DeveloperRestController,
     DeveloperWorkItemsController,
@@ -52,7 +55,7 @@ import {
     TenantDeveloperGuidesController,
   ],
   providers: [
-    { provide: LEGACY_MCP_TRANSPORT, useValue: false },
+    DeveloperSourcesService,
     DeveloperSessionService,
     DeveloperRestGuard,
     DeveloperTokensService,

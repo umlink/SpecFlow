@@ -6,7 +6,7 @@
       "sourceUrl": "http://127.0.0.1:5173/skills/specflow.zip",
       "sourceType": "download",
       "skillPath": "specflow/SKILL.md",
-      "computedHash": "3b048d9fce93009062885d13d56aa85fdda81dd53ae3af707b320d6db9e23121",
+      "computedHash": "5c4f7312cd3948ab73ab5af2b4b77aea85c6599fabee102b8665844a0d373326",
       "installMode": "copy"
     },
     "specflow-defect": {
@@ -14,7 +14,7 @@
       "sourceUrl": "http://127.0.0.1:5173/skills/specflow.zip",
       "sourceType": "download",
       "skillPath": "specflow-defect/SKILL.md",
-      "computedHash": "560fb7153fe572f6e2b64c3200679bfe9e0978c986ad7e639119d2659c410630",
+      "computedHash": "1b00b07964669902459e2e5db3f1590707302efba6bbb09a594edb2f410744e9",
       "installMode": "copy"
     },
     "specflow-init": {
@@ -22,7 +22,7 @@
       "sourceUrl": "http://127.0.0.1:5173/skills/specflow.zip",
       "sourceType": "download",
       "skillPath": "specflow-init/SKILL.md",
-      "computedHash": "1208fa878e424048846a91acccb3b9b7a90460794ebd18b6536820fb74c41fad",
+      "computedHash": "658847e241fc4bff7d8325d9cf90101e61daa8b72ec81e7110aa79e36515da97",
       "installMode": "copy"
     },
     "specflow-login": {
@@ -30,7 +30,7 @@
       "sourceUrl": "http://127.0.0.1:5173/skills/specflow.zip",
       "sourceType": "download",
       "skillPath": "specflow-login/SKILL.md",
-      "computedHash": "57b948633914f42fc4709f2d4c2d25b219f1abd5e34551ba3a7af43a16681da0",
+      "computedHash": "a5c764a2c297cf5133be7e8adab25fc2aae1fc990f7b33292a9f5a2a64e8c2b4",
       "installMode": "copy"
     },
     "specflow-plan": {
@@ -38,7 +38,7 @@
       "sourceUrl": "http://127.0.0.1:5173/skills/specflow.zip",
       "sourceType": "download",
       "skillPath": "specflow-plan/SKILL.md",
-      "computedHash": "1ebadf256c808a3229a97e8241915b32aba83bfd04ea4e3cd9bcf2a764580985",
+      "computedHash": "86302218366411742b77f67c24cced168d46b710da20a1d399741dcbd25c9950",
       "installMode": "copy"
     },
     "specflow-prd": {
@@ -46,7 +46,7 @@
       "sourceUrl": "http://127.0.0.1:5173/skills/specflow.zip",
       "sourceType": "download",
       "skillPath": "specflow-prd/SKILL.md",
-      "computedHash": "a2b4b3a8a6605ae1014109d3ba72ec2bfe59406598d0b7dfae1a607c082f162e",
+      "computedHash": "46a4a7ed1c2eab927f9d63d2dd318caff94ffe2a71a8d17bf4e65b00e1d995b6",
       "installMode": "copy"
     },
     "specflow-task": {
@@ -54,7 +54,7 @@
       "sourceUrl": "http://127.0.0.1:5173/skills/specflow.zip",
       "sourceType": "download",
       "skillPath": "specflow-task/SKILL.md",
-      "computedHash": "d8164dc13bf6725a0db0971281cf69467d218534cf78ca176d20945884a6bf1e",
+      "computedHash": "6eb30d448532d8b3631de5824c4daf89ee181a7fdfcaa53716dcc8ddc68e05c2",
       "installMode": "copy"
     },
     "specflow-test": {
@@ -62,7 +62,7 @@
       "sourceUrl": "http://127.0.0.1:5173/skills/specflow.zip",
       "sourceType": "download",
       "skillPath": "specflow-test/SKILL.md",
-      "computedHash": "89674aa9da5545dbf7a4d3d47b17ac397e09334d1bbece9954b9a85e6b7e6567",
+      "computedHash": "f56a6d0684bef54ed2abc9076e03b59f3e0aecf9cd6f9c4ef2b43dc392b111c2",
       "installMode": "copy"
     }
   }

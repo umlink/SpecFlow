@@ -221,9 +221,8 @@ describe('cross-module security regression with real guards and MySQL', () => {
         .statusCode,
     ).toBe(404);
   });
-  it('invalidates in-flight file/AI intents on tenant-member disable and never restores project access implicitly', async () => {
-    const fileId = newId(),
-      requestId = newId();
+  it('invalidates in-flight file intents on tenant-member disable and never restores project access implicitly', async () => {
+    const fileId = newId();
     await a.db.attachments.create({
       data: {
         id: fileId,
@@ -237,29 +236,11 @@ describe('cross-module security regression with real guards and MySQL', () => {
         expiresAt: new Date(Date.now() + 86400000),
       },
     });
-    await a.db.aiRequests.create({
-      data: {
-        id: requestId,
-        tenantId: a.tenantId,
-        projectId: a.projectId,
-        userId: a.member.userId,
-        feature: 'weekly_report',
-        requestKey: requestId,
-        requestParamsJson: {},
-        requestMonth: '2026-10',
-        status: 'processing',
-        inputHash: '0'.repeat(64),
-        deadlineAt: new Date(Date.now() + 60000),
-      },
-    });
     await a.app
       .get(WorkspaceService)
       .memberAction(a.leader, a.tenantId, a.member.userId, 'disable', true);
     expect((await a.db.attachments.findUniqueOrThrow({ where: { id: fileId } })).status).toBe(
       'deleted',
-    );
-    expect((await a.db.aiRequests.findUniqueOrThrow({ where: { id: requestId } })).status).toBe(
-      'invalid',
     );
     expect((await a.request(a.member, 'GET', '/tasks')).statusCode).toBe(403);
     await a.app
@@ -272,9 +253,6 @@ describe('cross-module security regression with real guards and MySQL', () => {
     expect((await a.request(a.member, 'GET', '/tasks')).statusCode).toBe(200);
     expect((await a.db.attachments.findUniqueOrThrow({ where: { id: fileId } })).status).toBe(
       'deleted',
-    );
-    expect((await a.db.aiRequests.findUniqueOrThrow({ where: { id: requestId } })).status).toBe(
-      'invalid',
     );
   });
   it('enforces Origin and CSRF on encoded static aliases before reaching public auth handlers', async () => {

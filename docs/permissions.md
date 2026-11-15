@@ -10,7 +10,7 @@
 - 网页、SpecFlow、导出、附件、统计和后台任务均按实际数据范围授权；SpecFlow 任务/缺陷回写还校验当前负责人，并禁止通过编码助手关闭缺陷。
 - 用例永久删除是已确认的新操作：创建者或项目管理者可删启用/停用用例，任何关联缺陷拒绝；仍受项目可写、需求未取消、实时访问和版本检查。保留审计及来源快照，Skill 逐项确认；其他对象不新增 SpecFlow 删除入口。
 - 前端能力提示从后端项目结果与对象关系组合，服务端在提交时重验；URL、隐藏按钮和旧会话角色不构成授权。
-- 管理者判断有保留差异：`isProjectManager` 同时检查负责人 ID 和项目成员角色；缺陷、周报等旧规则保留 `leaderId` 匹配方式。幂等重放也存在按模块区分的复核语义，详见产品设计的 [保留差异](product-design.md#本次确认保留的规则差异)。禁止在普通重构中自动统一这些差异。
+- 管理者判断有保留差异：`isProjectManager` 同时检查负责人 ID 和项目成员角色；缺陷等旧规则保留 `leaderId` 匹配方式。幂等重放也存在按模块区分的复核语义，详见产品设计的 [保留差异](product-design.md#本次确认保留的规则差异)。禁止在普通重构中自动统一这些差异。
 
 ## 新增与变更如何决定权限
 
@@ -24,7 +24,7 @@
 ## 开发与最小验证
 
 - 身份由 Guard 验证，账号/组织/项目访问复用 `AccessService`，对象规则放在所属 Service 或小型策略函数；共享函数消费已验证上下文，不代替实时资格与作用域校验。
-- 关联对象须同组织、同项目；列表、明细、统计、导出、附件和 AI 上下文使用对应授权过滤。关键写入在事务内沿用既有权限、源状态、版本及锁保护。
+- 关联对象须同组织、同项目；列表、明细、统计、导出、附件和 Skill 来源读取使用对应授权过滤。关键写入在事务内沿用既有权限、源状态、版本及锁保护。
 - 前端复用当前项目结果和对象关系，覆盖加载、失权与归档状态；按钮可用性及提交入口使用一致条件，不能把项目级 `canWrite` 当作对象级编辑权。
 - 从实际变更选择代表性允许/拒绝用例：涉及本人关系时比较本人和无关成员，涉及管理资格时比较管理者和普通成员，涉及归档或撤权时补相应路径；不机械遍历所有角色与状态组合。
 - 前端能力修复优先组件测试；后端授权或事务校验变化使用相关专用数据库测试。纯等价判断提取以事实组合单测和直接受影响的现有回归验证。仅涉及竞态时补并发验证，未改幂等重放时不扩展该测试范围。命令与检查复用按 [根验证约定](../AGENTS.md#验证范围) 执行。
@@ -35,10 +35,10 @@
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 身份、作用域与管理资格     | [AuthGuard](../server/src/modules/identity/auth.guard.ts)、[AccessService](../server/src/modules/access/access.service.ts)、[isProjectManager](../server/src/modules/access/project-permissions.ts)                                                                          |
 | 对象级策略                 | [缺陷](../server/src/modules/defects/defects.service.ts)、[工作项命令](../server/src/modules/work-items/work-item-commands.service.ts)、[工时](../server/src/modules/timesheets/timesheets.service.ts)、[附件文档](../server/src/modules/attachments/attachment-document.ts) |
-| 前端能力提示               | [项目访问提示](../web/src/features/projects/use-project-access.ts)、[缺陷编辑资格](../web/src/features/defects/permissions.ts)、[周报删除](../web/src/features/reports/weekly-report-detail-page.tsx)                                                                        |
+| 前端能力提示               | [项目访问提示](../web/src/features/projects/use-project-access.ts)、[缺陷编辑资格](../web/src/features/defects/permissions.ts)                                                                                                                                               |
 | 基础隔离与撤权             | [项目访问](../server/test/read-project-access.integration-spec.ts)、[安全回归](../server/test/security-regression.integration-spec.ts)、[读取与撤权竞争](../server/test/read-scope-concurrency.integration-spec.ts)                                                          |
 | SpecFlow 用例与对象维护    | [新增维护与删除](../server/test/developer-work-items.integration-spec.ts)、[用例生命周期](../server/test/testing-lifecycle.integration-spec.ts)                                                                                                                              |
 | 对象与入口回归             | [工时](../server/test/timesheets.integration-spec.ts)、[SpecFlow 缺陷](../server/test/specflow-defects.integration-spec.ts)、[开发者任务回写](../server/test/developer-task-writeback.integration-spec.ts)                                                                   |
-| 本次前端权限与等价判断回归 | [缺陷](../web/src/features/defects/defect-permissions.test.tsx)、[周报](../web/src/features/reports/weekly-report-detail-page.test.tsx)、[管理资格事实](../server/src/modules/access/project-permissions.spec.ts)                                                            |
+| 本次前端权限与等价判断回归 | [缺陷](../web/src/features/defects/defect-permissions.test.tsx)、[管理资格事实](../server/src/modules/access/project-permissions.spec.ts)                                                                                                                                    |
 
 新用例删除的同键回执仍复核实时项目写权限；对象已删除时仅返回同一操作者原操作成功结果，不再次执行删除。此为新操作自身语义，不统一历史模块重放策略。任务、缺陷的 SpecFlow 字段更新继续限制当前本人负责人，项目管理身份不能绕过。

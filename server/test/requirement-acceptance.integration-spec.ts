@@ -4,18 +4,15 @@ import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
 import { FakeStorage } from './support/fake-storage.js';
 import { newId } from '../src/common/utils/id.js';
-import { fixtureCode } from './support/business-code.js';
 import {
   requirementResponse,
   requirementList,
 } from '../src/modules/requirements/dto/requirements.dto.js';
-import { BreakdownContextService } from '../src/modules/ai/breakdown-context.service.js';
-import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
 
 let f: ScopedFixture, other: ScopedFixture;
 beforeAll(async () => {
-  f = await scopedFixture(new FakeStorage(), { legacyMcp: true });
-  other = await scopedFixture(undefined, { legacyMcp: true });
+  f = await scopedFixture(new FakeStorage());
+  other = await scopedFixture(undefined);
 });
 afterAll(async () => {
   if (f) {
@@ -238,89 +235,5 @@ describe('requirement acceptance criteria', () => {
       acceptanceCriteriaMd: 'Original',
       version: 0,
     });
-  });
-  it('includes sanitized criteria in AI input and invalidates an old breakdown snapshot after editing', async () => {
-    const row = await create({
-      acceptanceCriteriaMd:
-        'AC_SENTINEL ![secret](https://secret.example.test/private.png) <script>evil()</script>',
-    });
-    const context = f.app.get(BreakdownContextService),
-      scope = { tenantId: f.tenantId, projectId: f.projectId, requirementId: row.id };
-    const built = await context.build(f.member, scope, 0, []);
-    expect(built.variables.requirement).toContain('acceptanceCriteriaMd');
-    expect(built.variables.requirement).toContain('AC_SENTINEL');
-    expect(built.variables.requirement).not.toMatch(/secret\.example|<script>/);
-    expect(
-      (
-        await f.request(f.member, 'PATCH', '/requirements/' + row.id, {
-          version: 0,
-          acceptanceCriteriaMd: 'Changed criteria',
-        })
-      ).statusCode,
-    ).toBe(200);
-    await expect(
-      f.db.$transaction((tx) => context.validate(tx, f.member, scope, 0, built.snapshot)),
-    ).rejects.toMatchObject({ status: 409 });
-    expect((await context.build(f.member, scope, 1, [])).contextHash).not.toBe(built.contextHash);
-  });
-  it('returns criteria in MCP requirement/task context and rejects completion using the old requirement version', async () => {
-    const row = await create({ acceptanceCriteriaMd: 'MCP_AC_SENTINEL' });
-    const task = await f.db.tasks.create({
-      data: {
-        id: newId(),
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        code: fixtureCode('T'),
-        requirementId: row.id,
-        title: 'MCP task',
-        priority: 'P2',
-        assigneeId: f.member.userId,
-        createdBy: f.member.userId,
-      },
-    });
-    await f.db.tenantSettings.update({
-      where: { tenantId: f.tenantId },
-      data: { developerAccessEnabled: true },
-    });
-    const { token } = await f.app
-      .get(DeveloperTokensService)
-      .create(f.member, f.tenantId, { name: 'criteria fixture' });
-    const call = (name: string, args: object) =>
-      f.app.inject({
-        method: 'POST',
-        url: '/api/mcp',
-        headers: {
-          authorization: 'Bearer ' + token,
-          accept: 'application/json, text/event-stream',
-          'mcp-protocol-version': '2025-11-25',
-        },
-        payload: {
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'tools/call',
-          params: { name, arguments: { projectId: f.projectId, ...args } },
-        },
-      });
-    for (const [name, args] of [
-      ['get_requirement_context', { requirementId: row.id }],
-      ['get_task_context', { taskId: task.id }],
-    ] as const) {
-      const result = await call(name, args);
-      expect(result.body).toContain('MCP_AC_SENTINEL');
-      expect(result.body).not.toContain('"isError":true');
-    }
-    await f.request(f.member, 'PATCH', '/requirements/' + row.id, {
-      version: 0,
-      acceptanceCriteriaMd: 'Revised criteria',
-    });
-    const rejected = await call('complete_my_task', {
-      taskId: task.id,
-      expectedVersion: 0,
-      requirementVersion: 0,
-      summary: 'Old basis',
-      idempotencyKey: newId(),
-    });
-    expect(rejected.body).toContain('VERSION_CONFLICT');
-    expect((await f.db.tasks.findUniqueOrThrow({ where: { id: task.id } })).status).toBe('todo');
   });
 });

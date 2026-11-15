@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { scopedFixture, type ScopedFixture } from './support/scoped-fixture.js';
 import { requirementResponse } from '../src/modules/requirements/dto/requirements.dto.js';
 import { defectResponse, defectList } from '../src/modules/defects/dto/defects.dto.js';
-import { contentChangeReadResponse } from '../src/modules/testing/dto/testing-generation.dto.js';
+import { contentChangeContext as contentChangeReadResponse } from '../src/modules/requirements/dto/requirement-changes.dto.js';
 import { newId } from '../src/common/utils/id.js';
 import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';

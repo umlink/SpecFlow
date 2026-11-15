@@ -64,9 +64,13 @@ PowerShell 数组对应加入 `'--form', 'file=@payload.md;type=text/markdown'` 
 ## 返回与清理
 
 - `sf_transport_exit` / `$sfTransportExit` 非零表示传输或本地调用失败；写请求结果可能未知，不切换工具再发。零仅表示传输完成，4xx/5xx 仍需按 HTTP 状态处理。
-- 单独取 `sf_http_status` / `$sfHttpStatus` 并按公共协议解析文件；不使用 `--fail` 吞掉错误响应，不把进程退出码当业务 code。响应超过 1 MiB 视为不完整，不将截断内容用于业务决策。
+- 单独取 `sf_http_status` / `$sfHttpStatus` 并按公共协议解析文件；不使用 `--fail` 吞掉错误响应，不把进程退出码当业务 code。普通 JSON 响应超过 1 MiB 视为不完整，不将截断内容用于业务决策。
 - `--disable` 必须是 curl 第一个参数，避免默认 curl 配置改变重定向、输出或请求行为。保持证书校验，不加 `--location`、`--retry`、`--insecure`、verbose/trace；3xx 直接停止该调用。
 - JSON、正文中的中文、换行、引号、`$`、反引号等只保存在序列化文件里，使用 `--data-binary @文件` 发送，不拼进命令。Token 从内存/已指定凭据文件读取，包含秘密的 stdin 不单独打印。
 - 解析完成后清理本次临时响应和上传副本；写入恢复记录保留的是原业务参数、键和阶段，不保留认证响应或请求头。
 
 参数依据：[curl 官方手册](https://curl.se/docs/manpage.html) 的 header、data-binary、form、disable、write-out 与超时选项。仅复用已可用的 curl，不因本文示例要求安装或升级工具。
+
+## 声明的资料下载
+
+仅 [原稿下载](api/download-resource.md) 使用：保留 JSON 请求体，将 Accept 改为 application/octet-stream，增加 `--dump-header` 保存本次私有响应头。HTTP 200 后核对 Content-Type、X-Content-Revision、X-Content-SHA256 与实际文件字节；HTML 最多 5 MiB、PRD 最多 1 MiB，按本次 category 选用。错误状态仍按 JSON 错误外壳处理，错误页、缺头或不完整内容不移动为原稿。成功文件移至本次 `.specflow/drafts/`，记录资源/修订/hash；随后只清理临时头和传输副本，不删除原稿。不打印凭据或自动执行文件。

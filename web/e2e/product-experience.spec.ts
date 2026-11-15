@@ -31,13 +31,6 @@ for (const width of [1440, 1280, 1024]) {
           counts: { todo: 1, in_progress: 0, blocked: 0, done: 0, cancelled: 0 },
           dataAsOf: '2026-10-31T00:00:00Z',
         });
-      if (url.pathname.endsWith('/ai/availability'))
-        return json({
-          features: [
-            { feature: 'breakdown', available: false, reason: 'AI_PROVIDER_DISABLED' },
-            { feature: 'requirement_analysis', available: true, reason: null },
-          ],
-        });
       if (url.pathname.endsWith('/tasks') && route.request().method() === 'GET')
         queries.push(url.search);
       return route.fallback();
@@ -57,8 +50,6 @@ for (const width of [1440, 1280, 1024]) {
     await expect(page).toHaveURL(/wbGroup=today/);
     await page.goto(`${prefix}/requirements/${requirement}`);
     await expect(page.getByText('有效 1 项', { exact: true })).toBeVisible();
-    await expect(page.getByText(/当前 AI 提供商已停用/)).toBeVisible();
-    await expect(page.getByRole('link', { name: '前往 AI 设置' })).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath(`requirement-execution-${width}.png`),
       fullPage: true,

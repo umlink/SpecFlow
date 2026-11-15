@@ -340,7 +340,7 @@ export function PlatformTenantsPanel() {
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
-          平台管理员仅管理组织生命周期与用量元数据，不读取组织内的需求、任务与工时内容。停用会立即拦截该组织的在途请求，但不会禁用个人的跨组织账号。
+          平台管理员仅管理组织生命周期与成员数量，不读取组织内的需求、任务与工时内容。停用会立即拦截该组织的在途请求，但不会禁用个人的跨组织账号。
         </p>
         <Button type="button" onClick={() => setCreating(true)}>
           <Plus data-icon="inline-start" />
@@ -431,19 +431,6 @@ export function PlatformTenantsPanel() {
                         ? '已领取'
                         : tenant.ownerUserId.slice(0, 8) + '…'
                       : '待指定'}
-                  </span>
-                );
-              },
-            },
-            {
-              id: 'c3',
-              header: '本月用量',
-              size: 130,
-              cell: ({ row }) => {
-                const tenant = row.original;
-                return (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {tenant.usage.totalTokens} / {tenant.usage.month}
                   </span>
                 );
               },

@@ -21,7 +21,6 @@ src/
     types/                      # 公共稳定类型；身份 Actor 在 modules/identity/actor.ts
   infrastructure/
     database/prisma.service.ts
-    ai/                         # 外部模型协议适配
     storage/                    # 七牛 SDK 薄适配，不含业务授权
   modules/
     tasks/
@@ -39,7 +38,7 @@ prisma/
 
 `prisma/` 与集成/E2E 的 `test/` 位于仓库根，单元测试邻近实现。业务域按 auth、tenants、projects、tasks、iterations 等实际用例建立，不强制每张表一个模块。
 
-- Controller：HTTP 路径/状态、DTO、Actor、调用 Service；不访问 Prisma、七牛或模型 SDK。
+- Controller：HTTP 路径/状态、DTO、Actor、调用 Service；不访问 Prisma 或七牛 SDK。
 - Service：校验业务条件、授权/状态、编排数据操作、事务与审计；简单场景直接注入 PrismaService。仅查询明显复杂/重复时再提专用查询或仓储，不预建通用仓储与基类。
 - Provider：通过构造器 DI；模块只 exports 真正需要的能力，调用者显式 imports。先拆职责解决循环依赖，不用 forwardRef 掩盖互相写业务规则，也不将所有模块设 Global。
 - Singleton 服务无可变 request/user/tenant 字段；Actor 显式传入用例。跨模块只调用其公开服务/契约，当前模块拥有本域写规则；跨域原子用例由明确编排者管理事务并传事务上下文，不绕开对方授权/状态检查。
@@ -58,11 +57,11 @@ prisma/
 - DTO class 和 DI token 等需要运行时存在的对象用值导入，只有纯类型用 import type，不能让类型擦除破坏反射/校验。
 - 查询参数明确数字/布尔/日期转换与边界；分页大小、排序字段白名单及同项目关联在服务端校验。输入实体与更新允许字段分开，Patch 不能靠 Partial 数据库实体替代规则。
 - 接口前缀统一 /api；资源路径复数，用明确命令表达 reopen/archive/close 等受限动作，不开放任意 status 更新绕过状态表。具体路径和 version/idempotency 字段在功能契约中定义。
-- 返回显式响应 DTO/select/mapper，绝不直接返回含凭据的数据库整行；响应 schema 与 OpenAPI 同源。普通 JSON POST 成功统一返回 HTTP 200，显式异步 202、无正文 204 与原生流响应保持各自状态；成功与失败统一返回 `{code,data,message,success,requestId,errors?,aiRequestId?}`，HTTP 状态保留真实 4xx/5xx，不把失败包装成 200；204、CSV/附件流和健康检查不套壳。`code` 为数字业务码，内部稳定英文码集中映射。
-- 外部 AI/七牛返回 401/403 是上游调用失败或配置问题，不直接转为用户会话失效；转成明确业务/上游错误。未知错误对外不暴露堆栈、SQL、密钥或文件路径。
+- 返回显式响应 DTO/select/mapper，绝不直接返回含凭据的数据库整行；响应 schema 与 OpenAPI 同源。普通 JSON POST 成功统一返回 HTTP 200，显式异步 202、无正文 204 与原生流响应保持各自状态；成功与失败统一返回 `{code,data,message,success,requestId,errors?}`，HTTP 状态保留真实 4xx/5xx，不把失败包装成 200；204、CSV/附件流和健康检查不套壳。`code` 为数字业务码，内部稳定英文码集中映射。
+- 七牛返回 401/403 是上游调用失败或配置问题，不直接转为用户会话失效；转成明确业务/上游错误。未知错误对外不暴露堆栈、SQL、密钥或文件路径。
 - 原生 Fastify request/reply 只在适配边界使用；普通 Controller 返回对象，流式下载按已锁版本能力使用 StreamableFile/正确流响应，不让通用 JSON 包装破坏流。
 
-全部REST入口已推广薄组合声明：普通JSON/204用`ApiEndpoint`统一operationId、实际HTTP状态、ApiResponse与SerializeOptions，普通JSON成功只声明200并提供schema，204不配置输出schema；全局响应拦截器只兜底把遗漏的POST 201归一为200，不改显式202/204、错误或原生响应。顶层数组响应如`/me/tenants`须用`serialize`显式保留逐项schema；动态202仍由handler设置并额外声明ApiResponse。SSE、Excel、附件、HTML用`ApiRawEndpoint`只组合操作/状态/文档，不配置JSON序列化；保持原Header、Public、CookieWrite、RawResponse及Req/Res适配。MCP的原生PAT入口不套用JSON声明。这些帮助函数不负责权限、事务或幂等。
+全部REST入口已推广薄组合声明：普通JSON/204用`ApiEndpoint`统一operationId、实际HTTP状态、ApiResponse与SerializeOptions，普通JSON成功只声明200并提供schema，204不配置输出schema；全局响应拦截器只兜底把遗漏的POST 201归一为200，不改显式202/204、错误或原生响应。顶层数组响应如`/me/tenants`须用`serialize`显式保留逐项schema；动态202仍由handler设置并额外声明ApiResponse。Excel、附件、HTML用`ApiRawEndpoint`只组合操作/状态/文档，不配置JSON序列化；保持原Header、Public、CookieWrite、RawResponse及Req/Res适配。历史 MCP 入口仅返回固定 HTTP 410。这些帮助函数不负责权限、事务或幂等。
 
 `ApiIdempotencyHeader`仅复用小写头的契约声明，真实幂等继续在Service事务中执行。多个路径参数优先原生`Param({ schema })`和共享作用域schema，保留不同入口原UUID版本、大小写与Nil/Max范围；不能把旧通用UUID入口统一收紧为v7。原feature/key/schema约束复用，迭代关闭序号保留ParseIntPipe。参数校验失败统一FIELD_VALIDATION(1005)，HTTP仍400；具体输入规则核对对应 Controller/schema 与 [OpenAPI](../openapi.json)。
 
@@ -75,7 +74,7 @@ Schema/check 的自定义提示可使用 `error` 参数，如 `z.string({ error:
 ## 3. 租户、权限与状态
 
 - 身份上下文使用 [Actor](../src/modules/identity/actor.ts)，来自验证后的身份；token 的 tenantId 是作用域线索，当前租户状态、成员资格和项目访问必须实时查询/校验，不能信任旧 JWT 角色或客户端传的 tenantId。
-- 所有对象读写、列表、count、聚合、搜索、导出、附件、AI 输入与结果都带作用域；读 ID 时在查询中绑定 tenant/project，不先按全局 ID 取内容再交前端过滤。
+- 所有对象读写、列表、count、聚合、搜索、导出、附件与 Skill 来源读取都带作用域；读 ID 时在查询中绑定 tenant/project，不先按全局 ID 取内容再交前端过滤。
 - 对象授权和状态条件在 Service 中统一，后台任务/模块间调用也走同一规则。成员筛选/聚合维度是一项授权，不只限制备注字段；平台身份不获得业务读取权。
 - 按现有状态规则显式实现动作；归档业务只读但允许安全权限管理/交接；闭迭代任务重开清空当前归属、历史快照不变。具体允许动作核对相关 Service、策略与测试；改变规则须有明确需求并同步验证。
 - 更新带版本条件，冲突返回 409 并保留已成功数据。状态/归属/快照/必要审计及通知事件一起原子提交；幂等标识绑定租户、操作者、操作与输入，同标识不同输入冲突，不能复用他人结果。
@@ -85,23 +84,20 @@ Schema/check 的自定义提示可使用 `error` 参数，如 `z.string({ error:
 
 - 生产变更使用 Prisma migrations；已应用迁移不可改写，修正用新迁移；部署单独执行迁移而非各副本竞争启动迁移。db push/reset/清库只用于明确可丢弃环境，演示 seed 独立且幂等。
 - 列表有上限与稳定排序，组合索引依据真实 tenant/project 查询，关键统计在数据库聚合；避免 N+1/全表加载。工时用精确表示计算，日期/时间和序列化按现有接口 schema 与前后端契约。
-- 事务只包短数据库操作；不在事务内等待模型或七牛。云操作成功但本地提交失败登记补偿，删除先逻辑不可读再幂等物理清理；多实例任务用已选 MySQL 协调，不把锁或会话仅存在进程内。
+- 事务只包短数据库操作；不在事务内等待七牛。云操作成功但本地提交失败登记补偿，删除先逻辑不可读再幂等物理清理；多实例任务用已选 MySQL 协调，不把锁或会话仅存在进程内。
 - Fastify 5 上传沿已选 @fastify/multipart，明确文件/请求/反向代理大小限额，实际字节类型检查及取消清理；不要照抄 Express/Multer 上传代码或 Nest 新版本特有 multipart API。七牛 SDK 仅存取流/对象，业务访问仍在附件服务，浏览器不获存储签名地址。
-- 模型协议放基础适配，输入白名单、模板默认/覆盖、额度、请求回查及输出校验放业务模块。内置默认模板是随构建发布的只读资源，构建须包含并可加载；不让组织自定义改内置值。
-- ConfigModule/ConfigService 统一配置入口，环境在启动时校验；DB/JWT/主密钥等核心必需配置错误则失败。七牛/AI 尚未配置是产品允许状态，文本业务仍能启动，相关能力明确不可用；启用后再校验完整配置。
+- ConfigModule/ConfigService 统一配置入口，环境在启动时校验；DB/JWT等核心必需配置错误则失败。七牛尚未配置是产品允许状态，文本业务仍能启动，相关能力明确不可用；启用后再校验完整配置。
 - 日志用 pino，记录 requestId、必要 actor/tenant、动作、耗时和结果；密码/token/Key/签名 URL/业务正文脱敏。审计与调试日志分开，异常保留可定位信息而不向用户泄露细节。
 
-普通请求、同步 AI 与 SSE 的端到端预算及代理配置见 [部署说明：配置与启动](../../deploy/README.md#配置与启动)。调整超时时同时核对模型 deadline、服务端流、代理空闲读取与客户端总预算，不能将这些不同含义的时限混用。
+普通请求与文件传输的端到端预算及代理配置见 [部署说明：配置与启动](../../deploy/README.md#配置与启动)。调整超时时同时核对服务端、代理空闲读取与客户端总预算，不能将这些不同含义的时限混用。
 
 性能与并发沿用现有实现边界：资格保护和状态变更区分共享/排他锁，不把所有业务写入串到tenant/project排他锁；修改父级不变量的命令直接取所需排他锁，避免锁升级。迭代关闭/移动/撤权使用同一事务内的集合SQL，不逐任务查工时/历史或分批提交。列表摘要与精确count按同一授权/过滤及读视图查询；显式设置DB/事务预算与资源上限，查询超时不能伪装空结果。容量和性能是否达标须通过目标环境实测。
-
-AI 流式预览采用独立只读检查：复用当前项目访问查询，合并请求、AI 配置和提供方启用状态读取；普通需求讨论只查询需求/PRD 版本与会话归属，不重复鉴权或取得需求写锁。每次发布仍读取当前状态，不缓存撤权结果；涉及任务、交互稿等额外上下文时继续完整核对来源。开始生成、最终保存及创建任务保留原有受锁保护的权限、来源和状态校验，不能使用预览检查替代写入授权。
 
 ## 5. 测试与质量
 
 - 单元测试邻近实现；仓库根 test/ 放集成/E2E。Nest TestingModule 通过 DI 替换真正外部边界；MySQL 事务/索引/隔离验证用真实测试库/Testcontainers，不能用 SQLite 或纯 Mock 证明等价。
 - Fastify HTTP 测试复用 setupApp、初始化 Fastify 并在结束 close；对测试工具的适配按实际依赖验证，能用原生 inject 就优先用；若用 Supertest 也必须走真实 Fastify 生命周期。
-- 权限、状态、工时、幂等改动覆盖成功/拒绝路径；对同版本双写、日上限并发、归档/失权与提交竞争补针对性集成测试。文件/模型用桩测失败边界，真实联调另报结果。
+- 权限、状态、工时、幂等改动覆盖成功/拒绝路径；对同版本双写、日上限并发、归档/失权与提交竞争补针对性集成测试。文件用桩测失败边界，真实联调另报结果。
 - ESLint 10 flat config + typescript-eslint 类型检查规则，TS strict，异步不能悬空；Prettier 管格式。ESM 测试沿最新 CLI 使用 Vitest，保留 Node 22 LTS 支持。核心契约/数据库不变量的测试优先于生成无意义覆盖率。
 - Swagger 导出与前端生成类型同批同步；请求/响应 schema 有契约验证。测试入口、fixture 与执行条件见 [Server README：验证与契约](../README.md#验证与契约)，专用库约束见 [初始化与数据库](../README.md#初始化与数据库)；实际脚本以 [package.json](../package.json) 为准，按改动选择验证范围见 [根约定](../../AGENTS.md#验证范围)。
 

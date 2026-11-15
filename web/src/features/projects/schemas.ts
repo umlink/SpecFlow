@@ -36,30 +36,6 @@ const cumulativeSchema = z.object({
   deviationHours: amount,
   deviationApplicable: z.boolean(),
 });
-export const riskTypeSchema = z.enum([
-  'overdue',
-  'blocked',
-  'overload',
-  'requirement_without_tasks',
-  'project_due',
-  'overtime',
-]);
-export const riskItemSchema = z.object({
-  type: riskTypeSchema,
-  subject: z.object({
-    id: z.uuid(),
-    title: z.string(),
-    type: z.enum(['task', 'requirement', 'user', 'project']),
-  }),
-  assignee: person.nullable(),
-  dueDate: date.nullable(),
-  blockedReason: z.string().nullable(),
-  taskCount: count.nullable(),
-  unestimatedTaskCount: count.nullable(),
-  estimateHours: amount.nullable(),
-  actualHours: amount.nullable(),
-  deviationHours: amount.nullable(),
-});
 export const dashboardSchema = z.object({
   projectId: z.uuid(),
   dataAsOf: instant,
@@ -115,11 +91,6 @@ export const dashboardSchema = z.object({
       updatedAt: instant,
     }),
   ),
-  risks: z.object({
-    total: count,
-    counts: z.record(z.string(), count),
-    preview: z.array(riskItemSchema),
-  }),
 }) satisfies z.ZodType<
   operations['getProjectDashboard']['responses'][200]['content']['application/json']['data']
 >;
@@ -279,5 +250,3 @@ export type ProjectSettingsFormValues = z.infer<typeof projectSettingsFormSchema
 export type ProjectMember = z.infer<typeof memberSchema>;
 export type ProjectMemberList = z.infer<typeof memberListSchema>;
 export type TenantMember = z.infer<typeof tenantMemberSchema>;
-export type RiskItem = z.infer<typeof riskItemSchema>;
-export type RiskType = z.infer<typeof riskTypeSchema>;

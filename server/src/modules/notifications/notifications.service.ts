@@ -14,7 +14,7 @@ export class NotificationsService {
   async emit(tx: Prisma.TransactionClient, input: NotificationEvent): Promise<number> {
     const event = notificationEventSchema.parse(input);
     const candidates = new Set([...event.recipientIds, ...(event.mentionIds ?? [])]);
-    if (event.type !== 'weekly_report' && event.actorId) candidates.delete(event.actorId);
+    if (event.actorId) candidates.delete(event.actorId);
     if (!candidates.size) return 0;
     const [tenant] = z
       .array(z.object({ status: z.string() }))
@@ -66,14 +66,6 @@ export class NotificationsService {
         }))
       )
         return 0;
-    } else {
-      const report = await tx.weeklyReports.findFirst({
-        where: { id: event.documentId, tenantId: event.tenantId, projectId: event.projectId },
-        select: { generatedBy: true },
-      });
-      if (!report) return 0;
-      if (event.type === 'weekly_report')
-        for (const id of candidates) if (id !== report.generatedBy) candidates.delete(id);
     }
     if (!candidates.size) return 0;
     // Current locking read: do not reuse an earlier RR snapshot for receivers.

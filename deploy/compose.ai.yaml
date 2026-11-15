@@ -1,9 +1,0 @@
-x-ai: &ai
-  AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:?set base64-encoded 32-byte deployment master key}
-  AI_ENCRYPTION_KEY_VERSION: ${AI_ENCRYPTION_KEY_VERSION:-1}
-  AI_PREVIOUS_ENCRYPTION_KEYS_JSON: ${AI_PREVIOUS_ENCRYPTION_KEYS_JSON:-{}}
-services:
-  server1:
-    environment: *ai
-  server2:
-    environment: *ai

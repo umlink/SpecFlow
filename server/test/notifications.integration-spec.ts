@@ -9,9 +9,7 @@ const db = testDatabase();
 const notifications = new NotificationsService();
 const tenantId = newId(),
   projectId = newId(),
-  taskId = newId(),
-  reportId = newId(),
-  aiRequestId = newId();
+  taskId = newId();
 const actorId = newId(),
   memberA = newId(),
   memberB = newId(),
@@ -100,35 +98,6 @@ beforeAll(async () => {
       createdBy: actorId,
     },
   });
-  await db.aiRequests.create({
-    data: {
-      id: aiRequestId,
-      tenantId,
-      userId: actorId,
-      projectId,
-      feature: 'weekly_report',
-      requestKey: newId(),
-      requestParamsJson: {},
-      requestMonth: '2026-10',
-      status: 'success',
-      inputHash: '0'.repeat(64),
-      deadlineAt: new Date(),
-    },
-  });
-  await db.weeklyReports.create({
-    data: {
-      id: reportId,
-      tenantId,
-      projectId,
-      periodStart: new Date('2026-10-26'),
-      periodEnd: new Date('2026-10-28'),
-      contentMd: 'Report',
-      statsJson: {},
-      aiRequestId,
-      generatedBy: actorId,
-      generatedAt: new Date(),
-    },
-  });
 });
 afterEach(async () => {
   await db.notifications.deleteMany({ where: { tenantId } });
@@ -142,8 +111,6 @@ afterEach(async () => {
 afterAll(async () => {
   await db.notifications.deleteMany({ where: { tenantId } });
   await db.notificationPreferences.deleteMany({ where: { tenantId } });
-  await db.weeklyReports.deleteMany({ where: { projectId } });
-  await db.aiRequests.deleteMany({ where: { projectId } });
   await db.tasks.deleteMany({ where: { projectId } });
   await db.projectMembers.deleteMany({ where: { projectId } });
   await db.projects.deleteMany({ where: { id: projectId } });
@@ -240,24 +207,6 @@ describe('transactional notification receiver rules on MySQL', () => {
     ).toBe(0);
     await db.projects.update({ where: { id: projectId }, data: { status: 'archived' } });
     expect(await db.$transaction((tx) => notifications.emit(tx, event()))).toBe(0);
-  });
-  it('notifies only the weekly report author even when that author is the actor', async () => {
-    expect(
-      await db.$transaction((tx) =>
-        notifications.emit(
-          tx,
-          event({
-            type: 'weekly_report',
-            documentType: 'weekly_report',
-            documentId: reportId,
-            recipientIds: [actorId, memberA, memberB],
-          }),
-        ),
-      ),
-    ).toBe(1);
-    expect(
-      (await db.notifications.findMany({ where: { tenantId } })).map((row) => row.userId),
-    ).toEqual([actorId]);
   });
   it('restricts due reminders to the current active task assignee', async () => {
     expect(

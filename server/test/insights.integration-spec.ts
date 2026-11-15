@@ -12,10 +12,7 @@ import { Prisma } from '@prisma/client';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/bootstrap/setup-app.js';
 import { InsightsModule } from '../src/modules/insights/insights.module.js';
-import {
-  dashboardResponseSchema,
-  riskResponseSchema,
-} from '../src/modules/insights/dto/insights.dto.js';
+import { dashboardResponseSchema } from '../src/modules/insights/dto/insights.dto.js';
 import { newId } from '../src/common/utils/id.js';
 import { calendarDate, todayIn } from '../src/common/utils/calendar.js';
 import { runHeavyQuery } from '../src/common/utils/query-budget.js';
@@ -103,9 +100,6 @@ beforeAll(async () => {
     data: {
       tenantId,
       notificationDefaults: {},
-      riskOverloadTaskCount: 1,
-      riskOverloadHours: '4.00',
-      riskDueSoonDays: 7,
     },
   });
   for (const userId of users)
@@ -252,20 +246,6 @@ describe('insights real Fastify/MySQL', () => {
       expect(current.time.nonTaskHours).toBe('0.00');
       expect(current.time.cumulative.active.actualHours).toBe('7.00');
       expect(current.timeTrend).toEqual([{ date: today, hours: '3.00' }]);
-      expect(current.risks.counts).toMatchObject({
-        overdue: 1,
-        overtime: 1,
-        overload: 0,
-        project_due: 0,
-      });
-      const risks = riskResponseSchema.parse(
-        (await get(`/risks?${selection}&limit=5`)).json<unknown>(),
-      );
-      expect(current.risks).toEqual({
-        total: risks.total,
-        counts: risks.counts,
-        preview: risks.items,
-      });
       const past = dashboardResponseSchema.parse(
         (
           await get(
@@ -282,7 +262,6 @@ describe('insights real Fastify/MySQL', () => {
       );
       expect(empty.completion.effective).toBe(0);
       expect(empty.time.totalHours).toBe('0.00');
-      expect(empty.risks.total).toBe(0);
       const mine = dashboardResponseSchema.parse(
         (await get('/dashboard?assignee=me')).json<unknown>(),
       );
@@ -293,18 +272,10 @@ describe('insights real Fastify/MySQL', () => {
       expect(unplanned.scope.unplanned).toBe(true);
       expect(unplanned.time.totalHours).toBe('9.00');
       expect(unplanned.completion.effective).toBe(3);
-      for (const path of ['/dashboard', '/risks']) {
+      for (const path of ['/dashboard']) {
         expect((await get(`${path}?iteration=${foreignIteration}`)).statusCode).toBe(404);
         expect((await get(`${path}?assignee=${nonmember}`)).statusCode).toBe(404);
       }
-      const page = riskResponseSchema.parse(
-        (await get(`/risks?${selection}&limit=1`)).json<unknown>(),
-      );
-      expect(page.pageInfo.nextCursor).not.toBeNull();
-      expect(
-        (await get(`/risks?iteration=unplanned&limit=1&cursor=${page.pageInfo.nextCursor}`))
-          .statusCode,
-      ).toBe(400);
     } finally {
       await db.tasks.update({ where: { id: overdue }, data: { iterationId: null } });
       await db.iterations.deleteMany({ where: { id: { in: [iteration, foreignIteration] } } });
@@ -367,15 +338,6 @@ describe('insights real Fastify/MySQL', () => {
     expect(await taskListCount(db, { tenantId: otherTenant, projectId: p1, priority: 'P1' })).toBe(
       0,
     );
-  });
-  it('keeps dashboard risk totals and preview consistent with the risk list', async () => {
-    const dashboard = dashboardResponseSchema.parse((await get('/dashboard')).json<unknown>());
-    const risks = riskResponseSchema.parse((await get('/risks?limit=5')).json<unknown>());
-    expect(dashboard.risks).toEqual({
-      total: risks.total,
-      counts: risks.counts,
-      preview: risks.items,
-    });
   });
   it('matches the independent time query for mixed estimates, cancelled/unassigned tasks and non-task hours', async () => {
     const ids = Array.from({ length: 5 }, () => newId());
@@ -458,12 +420,6 @@ describe('insights real Fastify/MySQL', () => {
           (row._sum.estimateHours ?? new Prisma.Decimal(0)).toFixed(2),
         );
       }
-      const risks = riskResponseSchema.parse((await get('/risks?limit=5')).json<unknown>());
-      expect(actual.risks).toEqual({
-        total: risks.total,
-        counts: risks.counts,
-        preview: risks.items,
-      });
     } finally {
       await db.timeEntries.deleteMany({ where: { id: { in: entries } } });
       await db.tasks.deleteMany({ where: { id: { in: ids } } });
@@ -484,62 +440,8 @@ describe('insights real Fastify/MySQL', () => {
     expect(response.body).not.toContain('private record');
     expect(data.load.items.every((item) => !('actualHours' in item))).toBe(true);
   });
-  it('returns all six deterministic risk types with precise independent totals and stable pages', async () => {
-    const response = await get('/risks?limit=2');
-    expect(response.statusCode, response.body).toBe(200);
-    const data = riskResponseSchema.parse(response.json<unknown>());
-    expect(data.total).toBe(8);
-    expect(data.counts).toEqual({
-      overdue: 3,
-      blocked: 1,
-      overload: 1,
-      requirement_without_tasks: 1,
-      project_due: 1,
-      overtime: 1,
-    });
-    expect(data.items).toHaveLength(2);
-    const page = await get('/risks?limit=100&cursor=' + data.pageInfo.nextCursor);
-    expect(page.statusCode, page.body).toBe(200);
-    const next = riskResponseSchema.parse(page.json<unknown>());
-    expect(next.total).toBe(data.total);
-    expect(
-      new Set([...data.items, ...next.items].map((item) => item.type + item.subject.id)).size,
-    ).toBe(data.total);
-    expect((await get('/risks?type=overdue&cursor=' + data.pageInfo.nextCursor)).statusCode).toBe(
-      400,
-    );
-    const overtime = riskResponseSchema.parse((await get('/risks?type=overtime')).json<unknown>());
-    expect(overtime.items[0]?.actualHours).toBe('7.00');
-    expect(overtime.items[0]?.deviationHours).toBe('5.00');
-  });
-  it('applies changed tenant thresholds immediately and excludes canceled task risks', async () => {
-    await db.tenantSettings.update({
-      where: { tenantId },
-      data: {
-        riskOverloadTaskCount: 20,
-        riskOverloadHours: '100.00',
-        riskOvertimeMultiplier: '4.00',
-      },
-    });
-    try {
-      const data = riskResponseSchema.parse((await get('/risks')).json<unknown>());
-      expect(data.counts.overload).toBe(0);
-      expect(data.counts.overtime).toBe(0);
-      expect(data.items.every((item) => item.subject.id !== cancelled)).toBe(true);
-    } finally {
-      await db.tenantSettings.update({
-        where: { tenantId },
-        data: {
-          riskOverloadTaskCount: 1,
-          riskOverloadHours: '4.00',
-          riskOvertimeMultiplier: '1.20',
-        },
-      });
-    }
-  });
   it('requires actual project access even for Owner and rejects tenant switching in an old token', async () => {
     expect((await get('/dashboard', nonmember)).statusCode).toBe(404);
-    expect((await get('/risks', member, p2)).statusCode).toBe(404);
     expect((await get('/dashboard', member, p1, otherTenant)).statusCode).toBe(403);
     await db.projectMembers.update({
       where: { projectId_userId: { projectId: p1, userId: member } },
@@ -551,12 +453,9 @@ describe('insights real Fastify/MySQL', () => {
       data: { status: 'active' },
     });
   });
-  it('shows archived aggregates but no current risk and handles empty effective task populations', async () => {
+  it('shows archived aggregates and handles empty effective task populations', async () => {
     await db.projects.update({ where: { id: p1 }, data: { status: 'archived' } });
     try {
-      const data = riskResponseSchema.parse((await get('/risks')).json<unknown>());
-      expect(data.total).toBe(0);
-      expect(data.items).toEqual([]);
       expect((await get('/dashboard')).statusCode).toBe(200);
     } finally {
       await db.projects.update({ where: { id: p1 }, data: { status: 'active' } });
@@ -590,7 +489,6 @@ describe('insights real Fastify/MySQL', () => {
       held.push(
         Promise.allSettled(Array.from({ length: 3 }, () => runHeavyQuery(tenantId, () => blocked))),
       );
-      expect((await get('/risks')).statusCode).toBe(429);
       await expect(runHeavyQuery(tenantId, () => Promise.resolve())).rejects.toMatchObject({
         status: 429,
       });
@@ -612,7 +510,6 @@ describe('insights real Fastify/MySQL', () => {
     await expect(
       runHeavyQuery(tenantId, () => Promise.reject(new Error('deliberate failure'))),
     ).rejects.toThrow('deliberate failure');
-    expect((await get('/risks')).statusCode).toBe(200);
   });
   it('maps real database execution-budget interruption without returning partial success', async () => {
     await expect(

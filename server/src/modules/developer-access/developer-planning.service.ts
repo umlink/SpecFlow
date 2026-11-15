@@ -66,6 +66,7 @@ export class DeveloperPlanningService {
           scope: 'developer.tasks.create',
           key: input.idempotencyKey,
           method: 'POST',
+          // Historical hash identity is retained for safe REST retries.
           path: `/mcp/projects/${input.projectId}/requirements/${input.requirementId}/tasks`,
           body: { connectionTokenId: tokenId, input },
           validateReplay: async (committed) => {

@@ -23,7 +23,6 @@ import {
   requirementTerminalStatusValues,
   taskTerminalStatusValues,
 } from '../work-items/work-item-status.js';
-import { aiRequestStatusValues } from '../ai/ai-request-status.js';
 
 @Injectable()
 export class ProjectsService {
@@ -326,22 +325,6 @@ export class ProjectsService {
     // update retains every immutable storageKey and its original expiry job.
     await tx.$executeRaw`UPDATE attachments SET status='deleted',deleted_at=UTC_TIMESTAMP(3),updated_at=UTC_TIMESTAMP(3)
       WHERE tenant_id=${tenantId} AND project_id=${projectId} AND status='temp' ${userId ? Prisma.sql`AND uploader_id=${userId}` : Prisma.empty} ORDER BY id`;
-    await tx.aiRequests.updateMany({
-      where: {
-        tenantId,
-        projectId,
-        ...(userId ? { userId } : {}),
-        OR: [
-          { status: aiRequestStatusValues.processing },
-          { status: aiRequestStatusValues.success, feature: 'breakdown', confirmedAt: null },
-        ],
-      },
-      data: {
-        status: aiRequestStatusValues.invalid,
-        errorCode: 'SCOPE_INVALIDATED',
-        finishedAt: new Date(),
-      },
-    });
   }
 
   async members(

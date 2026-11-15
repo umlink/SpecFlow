@@ -48,4 +48,4 @@ data.businessModuleId 必填，必须是同需求模块；assigneeId 可选，�
 
 本操作支持稳定键；记录原身份、完整参数与键。未知结果按通用协议最多一次原请求恢复，不更换版本或键；成功后读取当前对象，原幂等快照不代表当前状态。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerCreateTestCase; sha256: 13e2693fe2f4406d53d33f7505134d233311066111385580fc38bc2769c8f3a0; source: server/openapi.json; checked: 2026-11-15 -->
+<!-- contract-operation: developerCreateTestCase; sha256: 3b134603c93deb12ceec77e6d0b558839218e892b9250febe9a8407e397fc0cd; source: server/openapi.json; checked: 2026-11-15 -->

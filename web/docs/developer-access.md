@@ -1,6 +1,6 @@
 # 编码助手接入：SpecFlow REST Skills
 
-SpecFlow 使用宿主 HTTP 能力直接调用开发者 REST，运行时无专用脚本、Node.js、MCP 或全局 CLI 依赖。可选的一键安装方式使用 Node.js 与 `skills` CLI；人工安装不需要它们。`/api/mcp` 固定 HTTP 410；旧 AI 测试批次入口不开放；宿主通过 specflow-test 和开发者 REST 直接执行与回写单条用例。
+SpecFlow 使用宿主 HTTP 能力直接调用开发者 REST，运行时无专用脚本、Node.js、MCP 或全局 CLI 依赖。可选的一键安装方式使用 Node.js 与 `skills` CLI；人工安装不需要它们。`/api/mcp` 固定 HTTP 410；宿主通过 specflow-test 和开发者 REST 直接执行与回写单条用例。
 
 ## 安装全部独立入口
 
@@ -182,3 +182,9 @@ python3 web/scripts/package-specflow.py --check
 ```
 
 打包命令同步全部 Skill 版本、生成公开 `web/public/skills/specflow-release.json` 并重建 Markdown ZIP；检查模式不改文件，核对版本、清单及 ZIP 内容。接入页从同一版本源编译，版本源变化须在正式发布前构建，并将网页与公开元数据、ZIP 一起发布；仅规则文档和结构未变的版本数据修订，先做内容、格式及打包一致性检查，不为开发批次内每次编辑重复构建。消费代码、构建或加载逻辑变化仍按根约定验证。不要仅替换 ZIP 而留下旧版本信息；不在包中包含凭据、脚本或用户状态。项目内安装副本由安装/同步更新，打包命令不覆盖它们的本地修改。
+
+## 1.1.0 能力边界
+
+平台不再提供模型、聊天或生成草稿，推理由宿主自行完成。原八个 Skill 保持不变：`specflow-prd` 可只分析；`specflow-test` 可独立分析当前覆盖，或按用例来源快照分页比较历史影响。资料可按指定修订读取 PRD 原文、HTML 静态语义或原始文件；编辑 HTML 必须下载原字节，不能以静态文本重建。缺少历史基线或存在歧义时先确认，不自动退回当前资料。新增只读接口见 [接口索引](../public/skills/specflow/references/api/index.md)。
+
+升级须同时更新服务、网页和完整 Skill 包，版本以发布清单与安装文件为准；权限、清单确认、交付确认及关键步骤精简回写规则保持不变。

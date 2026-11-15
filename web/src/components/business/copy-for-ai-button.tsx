@@ -9,18 +9,26 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { buildAiWorkItemRequest, type AiWorkItemReference } from '@/lib/ai-work-item-reference';
+import {
+  buildAiWorkItemRequest,
+  type AiWorkItemReference,
+  type RequirementAiIntent,
+} from '@/lib/ai-work-item-reference';
 
 export function CopyForAiButton({
   reference,
   successFeedback = 'message',
+  intent,
+  label = '复制给 AI',
 }: {
   reference: AiWorkItemReference;
   successFeedback?: 'message' | 'button';
+  intent?: RequirementAiIntent;
+  label?: string;
 }) {
   const [copied, setCopied] = useState<{ text: string } | null>(null);
   const [manualText, setManualText] = useState<string | null>(null);
-  const text = buildAiWorkItemRequest(reference);
+  const text = buildAiWorkItemRequest(reference, intent);
   const isCopied = copied?.text === text;
   useEffect(() => {
     if (successFeedback !== 'button' || copied?.text !== text) return;
@@ -45,7 +53,7 @@ export function CopyForAiButton({
           ) : (
             <Copy data-icon="inline-start" />
           )}
-          {successFeedback === 'button' && isCopied ? '已复制' : '复制给 AI'}
+          {successFeedback === 'button' && isCopied ? '已复制' : label}
         </Button>
         {successFeedback === 'message' && (
           <span role="status" className="text-xs text-muted-foreground">

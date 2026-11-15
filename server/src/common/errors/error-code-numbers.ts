@@ -4,7 +4,7 @@
  * Ranges are kept stable by domain so clients can group codes without parsing
  * messages: 1xxx common/HTTP, 11xx identity/tenant, 12xx project/iteration,
  * 13xx requirement/task/comment, 14xx timesheet, 15xx attachment/storage,
- * 16xx AI. 0 is reserved for a successful response.
+ * 17xx requirement resources. Retired codes are not reused; 0 means success.
  */
 export const errorCodeNumbers = {
   OK: 0,
@@ -15,8 +15,6 @@ export const errorCodeNumbers = {
   FOLDER_NOT_EMPTY: 1705,
   PREVIEW_NOT_CONFIGURED: 1706,
   PREVIEW_TICKET_INVALID: 1707,
-  CONVERSATION_BUSY: 1708,
-  CONVERSATION_LIMIT_EXCEEDED: 1709,
 
   AUTH_REQUIRED: 1001,
   AUTH_EXPIRED: 1002,
@@ -92,38 +90,6 @@ export const errorCodeNumbers = {
   STORAGE_NOT_CONFIGURED: 1519,
   STORAGE_UNAVAILABLE: 1520,
   EXPORT_TOO_LARGE: 1521,
-
-  AI_CONFIGURATION_INVALID: 1601,
-  AI_DISABLED: 1602,
-  AI_ENCRYPTION_UNAVAILABLE: 1603,
-  AI_FEATURE_DISABLED: 1604,
-  AI_INPUT_NOT_ALLOWED: 1605,
-  AI_INPUT_TOO_LARGE: 1606,
-  AI_NOT_CONFIGURED: 1607,
-  AI_ORIGIN_NOT_ALLOWED: 1608,
-  AI_PROVIDER_AUTH_FAILED: 1609,
-  AI_PROVIDER_DISABLED: 1610,
-  AI_QUOTA_EXCEEDED: 1611,
-  AI_REQUEST_INVALIDATED: 1612,
-  AI_RESPONSE_TOO_LARGE: 1613,
-  AI_TIME_EXTERNAL_DISABLED: 1614,
-  INVALID_PROVIDER_URL: 1615,
-  INVALID_TEMPLATE: 1616,
-  MODEL_LIMIT_UNKNOWN: 1617,
-  MODEL_OUTPUT_BUDGET_EXCEEDED: 1618,
-  PROVIDER_IN_USE: 1619,
-  PROVIDER_LIMIT_REACHED: 1620,
-  UNKNOWN_TEMPLATE_VARIABLE: 1621,
-  AI_TIMEOUT: 1622,
-  AI_OUTPUT_INVALID: 1623,
-  AI_PROVIDER_PARAMETERS_INVALID: 1624,
-  AI_INTERRUPTED: 1625,
-  AI_CONFIGURATION_UNAVAILABLE: 1626,
-  TEMPORARY_RESULT_UNAVAILABLE: 1627,
-  RISK_NOT_CURRENT: 1628,
-  ACCESS_REVOKED: 1629,
-  SCOPE_INVALIDATED: 1630,
-  SOURCE_DELETED: 1631,
 } as const;
 
 export type ErrorCodeNumber = (typeof errorCodeNumbers)[keyof typeof errorCodeNumbers];

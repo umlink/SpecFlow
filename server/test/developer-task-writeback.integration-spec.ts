@@ -1,3 +1,6 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { errorCodeNumber } from '../src/common/errors/error-code-numbers.js';
+import { technicalPlanSourceHash } from '../src/modules/tasks/task-technical-plans.service.js';
 import { AuditService } from '../src/modules/audit/audit.service.js';
 import { auditQuerySchema as auditQuery } from '../src/modules/audit/dto/audit.dto.js';
 import { afterAll, beforeAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,57 +15,65 @@ import { CommentsService } from '../src/modules/comments/comments.service.js';
 import { developerTaskCommit } from '../src/modules/developer-access/developer-task.dto.js';
 import type { Actor } from '../src/modules/identity/actor.js';
 let f: ScopedFixture, other: ScopedFixture, token: string, ownerToken: string;
-const rpcResult = z.object({
-  result: z.object({
-    isError: z.boolean().optional(),
-    content: z.array(z.object({ text: z.string() })),
-  }),
+const successSchema = developerTaskCommit.extend({
+  appliedVersion: z.number().int(),
+  replayed: z.boolean(),
 });
-const successSchema = z.object({
-  data: developerTaskCommit.extend({ appliedVersion: z.number().int(), replayed: z.boolean() }),
-});
-const failureSchema = z.object({ code: z.string() });
-async function rpc(name: string, args: object, bearer = token) {
+async function session(bearer: string) {
   return f.app.inject({
     method: 'POST',
-    url: '/api/mcp',
-    headers: {
-      authorization: 'Bearer ' + bearer,
-      accept: 'application/json, text/event-stream',
-      'mcp-protocol-version': '2025-11-25',
-    },
-    payload: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+    url: '/api/developer/token',
+    headers: { authorization: 'Bearer ' + bearer },
+    payload: {},
   });
 }
-type Response = Awaited<ReturnType<typeof rpc>>;
-function content(response: Response) {
-  expect(response.statusCode, response.body).toBe(200);
-  const result = rpcResult.parse(response.json<unknown>()).result;
-  const text = result.content[0]?.text;
-  if (!text) throw new Error('Missing tool content');
-  const parsed: unknown = JSON.parse(text);
-  return { result, parsed };
+async function write(action: 'state' | 'complete', args: object, bearer = token) {
+  const exchanged = await session(bearer);
+  if (exchanged.statusCode !== 200) return exchanged;
+  const { accessToken } = z.object({ accessToken: z.string() }).parse(exchanged.json<unknown>());
+  return f.app.inject({
+    method: 'POST',
+    url: '/api/developer/tasks/' + action,
+    headers: { authorization: 'Bearer ' + accessToken },
+    payload: args,
+  });
 }
+type Response = Awaited<ReturnType<typeof write>>;
 function ok(response: Response) {
-  const { result, parsed } = content(response);
-  expect(result.isError, JSON.stringify(parsed)).not.toBe(true);
-  return successSchema.parse(parsed).data;
+  expect(response.statusCode, response.body).toBe(200);
+  return successSchema.parse(response.json<unknown>());
 }
 function fail(response: Response, code?: string) {
-  if (!code) {
-    expect(response.statusCode, response.body).toBe(200);
-    expect(rpcResult.parse(response.json<unknown>()).result.isError).toBe(true);
-    return;
-  }
-  const { result, parsed } = content(response);
-  expect(result.isError, JSON.stringify(parsed)).toBe(true);
-  expect(failureSchema.parse(parsed).code).toBe(code);
+  expect(response.statusCode, response.body).toBeGreaterThanOrEqual(400);
+  if (code)
+    expect(z.object({ code: z.number() }).parse(response.json<unknown>()).code).toBe(
+      errorCodeNumber(code),
+    );
 }
 async function mint(actor: Actor, name = 'test') {
-  return (await f.app.get(DeveloperTokensService).create(actor, f.tenantId, { name })).token;
+  const existing = await f.db.personalAccessTokens.findFirst({
+    where: { tenantId: f.tenantId, userId: actor.userId },
+  });
+  if (!existing)
+    return (await f.app.get(DeveloperTokensService).create(actor, f.tenantId, { name })).token;
+  // Existing installations can contain multiple historical PATs; keep their replay/revocation coverage.
+  const value = 'afp_' + randomBytes(32).toString('base64url');
+  await f.db.personalAccessTokens.create({
+    data: {
+      ...existing,
+      id: newId(),
+      name,
+      tokenHash: createHash('sha256').update(value).digest('hex'),
+      tokenValue: value,
+      tokenPrefix: value.slice(0, 12),
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 86400000),
+    },
+  });
+  return value;
 }
 async function task(extra: Partial<Prisma.TasksUncheckedCreateInput> = {}) {
-  return f.db.tasks.create({
+  const row = await f.db.tasks.create({
     data: {
       id: newId(),
       tenantId: f.tenantId,
@@ -75,6 +86,21 @@ async function task(extra: Partial<Prisma.TasksUncheckedCreateInput> = {}) {
       ...extra,
     },
   });
+  const source = await f.db.tasks.findUniqueOrThrow({
+    where: { id: row.id },
+    include: { requirementIdRelation: true },
+  });
+  await f.db.taskTechnicalPlans.create({
+    data: {
+      taskId: row.id,
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      bodyMd: 'Implement the scoped task and verify its acceptance.',
+      sourceHash: technicalPlanSourceHash(source),
+      updatedBy: f.member.userId,
+    },
+  });
+  return row;
 }
 async function requirement(extra: Partial<Prisma.RequirementsUncheckedCreateInput> = {}) {
   return f.db.requirements.create({
@@ -132,8 +158,8 @@ async function assertUntouched(id: string) {
   );
 }
 beforeAll(async () => {
-  f = await scopedFixture(undefined, { legacyMcp: true });
-  other = await scopedFixture(undefined, { legacyMcp: true });
+  f = await scopedFixture(undefined);
+  other = await scopedFixture(undefined);
   await f.db.tenantSettings.update({
     where: { tenantId: f.tenantId },
     data: { developerAccessEnabled: true },
@@ -150,18 +176,18 @@ afterAll(async () => {
   }
   await other?.cleanup();
 });
-describe('MCP own-task writes in real MySQL transactions', () => {
+describe('REST own-task writes in real MySQL transactions', () => {
   it('updates states, replays the same key, and does not fabricate events for same-state updates', async () => {
     const row = await task(),
       args = update(row.id);
-    const first = ok(await rpc('update_my_task_state', args));
+    const first = ok(await write('state', args));
     expect(first.task.status).toBe('in_progress');
     expect(first.task.version).toBe(1);
     expect(first.replayed).toBe(false);
-    const replay = ok(await rpc('update_my_task_state', args));
+    const replay = ok(await write('state', args));
     expect(replay.replayed).toBe(true);
     expect(replay.appliedVersion).toBe(1);
-    const noChange = ok(await rpc('update_my_task_state', update(row.id, 1)));
+    const noChange = ok(await write('state', update(row.id, 1)));
     expect(noChange.task.version).toBe(1);
     expect(await f.db.taskStatusHistory.count({ where: { taskId: row.id } })).toBe(1);
     const audit = await f.db.auditLogs.findFirstOrThrow({
@@ -175,15 +201,15 @@ describe('MCP own-task writes in real MySQL transactions', () => {
       source: 'developer_assistant',
     });
 
-    fail(await rpc('update_my_task_state', update(row.id, 1, { to: 'blocked' })));
+    fail(await write('state', update(row.id, 1, { to: 'blocked' })));
     const blocked = ok(
-      await rpc(
-        'update_my_task_state',
+      await write(
+        'state',
         update(row.id, 1, { to: 'blocked', blockedReason: 'Waiting for integration' }),
       ),
     );
     expect(blocked.task.blockedReason).toBe('Waiting for integration');
-    const unblocked = ok(await rpc('update_my_task_state', update(row.id, 2)));
+    const unblocked = ok(await write('state', update(row.id, 2)));
     expect(unblocked.task.status).toBe('in_progress');
     expect(unblocked.task.blockedReason).toBe('Waiting for integration');
   });
@@ -191,8 +217,8 @@ describe('MCP own-task writes in real MySQL transactions', () => {
     const parent = await requirement(),
       row = await task({ requirementId: parent.id });
     const result = ok(
-      await rpc(
-        'complete_my_task',
+      await write(
+        'complete',
         complete(row.id, 0, {
           requirementVersion: 0,
           summary: `Fixed [@owner](aiflow-user:${f.leader.userId}) and <script>alert(1)</script>`,
@@ -252,9 +278,7 @@ describe('MCP own-task writes in real MySQL transactions', () => {
   it('concurrent identical completions create a single event and comment', async () => {
     const row = await task(),
       args = complete(row.id);
-    const results = (
-      await Promise.all([rpc('complete_my_task', args), rpc('complete_my_task', args)])
-    ).map(ok);
+    const results = (await Promise.all([write('complete', args), write('complete', args)])).map(ok);
     expect(results.map((r) => r.replayed).sort()).toEqual([false, true]);
     expect(results[0]?.commentId).toBe(results[1]?.commentId);
     expect(await f.db.comments.count({ where: { tenantId: f.tenantId, documentId: row.id } })).toBe(
@@ -265,12 +289,10 @@ describe('MCP own-task writes in real MySQL transactions', () => {
   it('concurrent different keys with one expected version permit only one completion', async () => {
     const row = await task();
     const responses = await Promise.all([
-      rpc('complete_my_task', complete(row.id)),
-      rpc('complete_my_task', complete(row.id)),
+      write('complete', complete(row.id)),
+      write('complete', complete(row.id)),
     ]);
-    expect(
-      responses.map((r) => rpcResult.parse(r.json<unknown>()).result.isError === true).sort(),
-    ).toEqual([false, true]);
+    expect(responses.map((r) => r.statusCode >= 400).sort()).toEqual([false, true]);
     expect(await f.db.comments.count({ where: { tenantId: f.tenantId, documentId: row.id } })).toBe(
       1,
     );
@@ -280,26 +302,26 @@ describe('MCP own-task writes in real MySQL transactions', () => {
     const a = await task(),
       b = await task(),
       args = complete(a.id);
-    ok(await rpc('complete_my_task', args));
+    ok(await write('complete', args));
     fail(
-      await rpc('complete_my_task', { ...args, summary: 'Different summary' }),
+      await write('complete', { ...args, summary: 'Different summary' }),
       'IDEMPOTENCY_CONFLICT',
     );
-    fail(await rpc('complete_my_task', { ...args, taskId: b.id }), 'IDEMPOTENCY_CONFLICT');
+    fail(await write('complete', { ...args, taskId: b.id }), 'IDEMPOTENCY_CONFLICT');
     const anotherToken = await mint(f.member, 'another');
-    fail(await rpc('complete_my_task', args, anotherToken), 'IDEMPOTENCY_CONFLICT');
+    fail(await write('complete', args, anotherToken), 'IDEMPOTENCY_CONFLICT');
     await assertUntouched(b.id);
   });
   it('returns current state on old successful replay and refuses replay after reassignment', async () => {
     const row = await task(),
       args = complete(row.id);
-    const original = ok(await rpc('complete_my_task', args));
+    const original = ok(await write('complete', args));
     const reopened = await f.request(f.member, 'POST', `/tasks/${row.id}/reopen`, {
       version: 1,
       confirm: true,
     });
     expect(reopened.statusCode, reopened.body).toBe(200);
-    const replay = ok(await rpc('complete_my_task', args));
+    const replay = ok(await write('complete', args));
     expect(replay.replayed).toBe(true);
     expect(replay.appliedVersion).toBe(1);
     expect(replay.task.status).toBe('todo');
@@ -309,14 +331,14 @@ describe('MCP own-task writes in real MySQL transactions', () => {
       where: { id: row.id },
       data: { assigneeId: f.leader.userId, version: { increment: 1 } },
     });
-    fail(await rpc('complete_my_task', args), 'FORBIDDEN');
+    fail(await write('complete', args), 'FORBIDDEN');
     expect(await f.db.comments.count({ where: { tenantId: f.tenantId, documentId: row.id } })).toBe(
       1,
     );
   });
   it('refuses other assignees even for organization owners and rejects cross-project or cross-tenant writes', async () => {
     const row = await task();
-    fail(await rpc('complete_my_task', complete(row.id), ownerToken), 'FORBIDDEN');
+    fail(await write('complete', complete(row.id), ownerToken), 'FORBIDDEN');
     const foreign = await other.db.tasks.create({
       data: {
         id: newId(),
@@ -330,23 +352,23 @@ describe('MCP own-task writes in real MySQL transactions', () => {
       },
     });
     fail(
-      await rpc('complete_my_task', complete(foreign.id, 0, { projectId: other.projectId })),
+      await write('complete', complete(foreign.id, 0, { projectId: other.projectId })),
       'NOT_FOUND',
     );
-    fail(await rpc('complete_my_task', complete(row.id, 0, { projectId: newId() })), 'NOT_FOUND');
+    fail(await write('complete', complete(row.id, 0, { projectId: newId() })), 'NOT_FOUND');
     await assertUntouched(row.id);
   });
   it('rejects stale task/requirement versions and requires an associated requirement version', async () => {
     const parent = await requirement(),
       row = await task({ requirementId: parent.id });
-    fail(await rpc('complete_my_task', complete(row.id)), 'FIELD_VALIDATION');
+    fail(await write('complete', complete(row.id)), 'FIELD_VALIDATION');
     fail(
-      await rpc('complete_my_task', complete(row.id, 9, { requirementVersion: 0 })),
+      await write('complete', complete(row.id, 9, { requirementVersion: 0 })),
       'VERSION_CONFLICT',
     );
     await f.db.requirements.update({ where: { id: parent.id }, data: { version: 1 } });
     fail(
-      await rpc('complete_my_task', complete(row.id, 0, { requirementVersion: 0 })),
+      await write('complete', complete(row.id, 0, { requirementVersion: 0 })),
       'VERSION_CONFLICT',
     );
     await assertUntouched(row.id);
@@ -386,8 +408,8 @@ describe('MCP own-task writes in real MySQL transactions', () => {
       },
     });
     fail(
-      await rpc(
-        'complete_my_task',
+      await write(
+        'complete',
         complete(row.id, 0, {
           requirementVersion: 0,
           sources: [{ resourceId: resource, contentRevision: 2 }],
@@ -396,8 +418,8 @@ describe('MCP own-task writes in real MySQL transactions', () => {
       'SOURCE_CHANGED',
     );
     fail(
-      await rpc(
-        'complete_my_task',
+      await write(
+        'complete',
         complete(row.id, 0, {
           requirementVersion: 0,
           sources: [{ resourceId: newId(), contentRevision: 1 }],
@@ -407,8 +429,8 @@ describe('MCP own-task writes in real MySQL transactions', () => {
     );
     await assertUntouched(row.id);
     const result = ok(
-      await rpc(
-        'complete_my_task',
+      await write(
+        'complete',
         complete(row.id, 0, {
           requirementVersion: 0,
           sources: [{ resourceId: resource, contentRevision: 1 }],
@@ -418,8 +440,8 @@ describe('MCP own-task writes in real MySQL transactions', () => {
     expect(result.task.status).toBe('done');
     const unrelated = await task();
     fail(
-      await rpc(
-        'complete_my_task',
+      await write(
+        'complete',
         complete(unrelated.id, 0, { sources: [{ resourceId: resource, contentRevision: 1 }] }),
       ),
       'FIELD_VALIDATION',
@@ -443,19 +465,13 @@ describe('MCP own-task writes in real MySQL transactions', () => {
     });
     const parent = await requirement({ status: 'done', iterationId: iteration }),
       row = await task({ requirementId: parent.id });
-    fail(
-      await rpc('complete_my_task', complete(row.id, 0, { requirementVersion: 0 })),
-      'STATE_CONFLICT',
-    );
-    fail(
-      await rpc('update_my_task_state', update(row.id, 0, { requirementVersion: 0 })),
-      'STATE_CONFLICT',
-    );
+    fail(await write('complete', complete(row.id, 0, { requirementVersion: 0 })), 'STATE_CONFLICT');
+    fail(await write('state', update(row.id, 0, { requirementVersion: 0 })), 'STATE_CONFLICT');
     await assertUntouched(row.id);
-    fail(await rpc('update_my_task_state', update(row.id, 0, { to: 'cancelled' })));
-    fail(await rpc('complete_my_task', { ...complete(row.id), confirmed: true }));
+    fail(await write('state', update(row.id, 0, { to: 'cancelled' })));
+    fail(await write('complete', { ...complete(row.id), confirmed: true }));
     const terminal = await task({ status: 'cancelled' });
-    fail(await rpc('update_my_task_state', update(terminal.id)), 'STATE_CONFLICT');
+    fail(await write('state', update(terminal.id)), 'STATE_CONFLICT');
   });
   it('rolls back completed status, comment, history, notifications, audit and idempotency on a late failure', async () => {
     const row = await task(),
@@ -468,7 +484,7 @@ describe('MCP own-task writes in real MySQL transactions', () => {
         await original(...values);
         throw new Error('Injected after comment creation');
       });
-    fail(await rpc('complete_my_task', args), 'DEPENDENCY_UNAVAILABLE');
+    fail(await write('complete', args), 'INTERNAL_ERROR');
     spy.mockRestore();
     await assertUntouched(row.id);
     expect(
@@ -476,7 +492,7 @@ describe('MCP own-task writes in real MySQL transactions', () => {
         where: { tenantId: f.tenantId, userId: f.member.userId, key: args.idempotencyKey },
       }),
     ).toBe(0);
-    ok(await rpc('complete_my_task', args));
+    ok(await write('complete', args));
     expect(await f.db.comments.count({ where: { tenantId: f.tenantId, documentId: row.id } })).toBe(
       1,
     );
@@ -504,34 +520,27 @@ describe('MCP own-task writes in real MySQL transactions', () => {
       await hold;
       return value;
     });
-    const pending = rpc('complete_my_task', args, local);
+    const pending = write('complete', args, local);
     await ready;
     const revoked = tokens.revoke(f.member, f.tenantId, credential.personalTokenId);
     release();
     ok(await pending);
     await revoked;
-    expect((await rpc('complete_my_task', args, local)).statusCode).toBe(401);
+    expect((await write('complete', args, local)).statusCode).toBe(401);
     expect(await f.db.comments.count({ where: { tenantId: f.tenantId, documentId: row.id } })).toBe(
       1,
     );
   });
   it('recovers a real HTTP completion whose client disconnects before receiving the commit result', async () => {
     await f.app.listen(0, '127.0.0.1');
-    const url = (await f.app.getUrl()) + '/api/mcp',
+    const url = (await f.app.getUrl()) + '/api/developer/tasks/complete',
       row = await task(),
       args = complete(row.id);
-    const headers = {
-      authorization: 'Bearer ' + token,
-      accept: 'application/json, text/event-stream',
-      'content-type': 'application/json',
-      'mcp-protocol-version': '2025-11-25',
-    };
-    const payload = JSON.stringify({
-      jsonrpc: '2.0',
-      id: 2,
-      method: 'tools/call',
-      params: { name: 'complete_my_task', arguments: args },
-    });
+    const { accessToken } = z
+      .object({ accessToken: z.string() })
+      .parse((await session(token)).json<unknown>());
+    const headers = { authorization: 'Bearer ' + accessToken, 'content-type': 'application/json' };
+    const payload = JSON.stringify(args);
     let entered = () => {},
       release = () => {};
     const ready = new Promise<void>((resolve) => {
@@ -574,10 +583,7 @@ describe('MCP own-task writes in real MySQL transactions', () => {
     const replay = await fetch(url, { method: 'POST', headers, body: payload });
     expect(replay.status).toBe(200);
     const response: unknown = await replay.json();
-    const result = rpcResult.parse(response).result;
-    expect(result.isError).not.toBe(true);
-    const json: unknown = JSON.parse(result.content[0]?.text ?? 'null');
-    expect(successSchema.parse(json).data.replayed).toBe(true);
+    expect(z.object({ data: successSchema }).parse(response).data.replayed).toBe(true);
     expect(await f.db.comments.count({ where: { tenantId: f.tenantId, documentId: row.id } })).toBe(
       1,
     );
@@ -586,13 +592,13 @@ describe('MCP own-task writes in real MySQL transactions', () => {
   it('rejects archived projects, revoked membership, expired credentials and disabled access without partial records', async () => {
     const row = await task();
     await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
-    fail(await rpc('complete_my_task', complete(row.id)), 'PROJECT_ARCHIVED');
+    fail(await write('complete', complete(row.id)), 'PROJECT_ARCHIVED');
     await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'active' } });
     await f.db.projectMembers.update({
       where: { projectId_userId: { projectId: f.projectId, userId: f.member.userId } },
       data: { status: 'removed' },
     });
-    fail(await rpc('complete_my_task', complete(row.id)), 'NOT_FOUND');
+    fail(await write('complete', complete(row.id)), 'NOT_FOUND');
     await f.db.projectMembers.update({
       where: { projectId_userId: { projectId: f.projectId, userId: f.member.userId } },
       data: { status: 'active' },
@@ -603,12 +609,12 @@ describe('MCP own-task writes in real MySQL transactions', () => {
       where: { id: actor.personalTokenId },
       data: { expiresAt: new Date(0) },
     });
-    expect((await rpc('complete_my_task', complete(row.id), local)).statusCode).toBe(401);
+    expect((await write('complete', complete(row.id), local)).statusCode).toBe(401);
     await f.db.tenantSettings.update({
       where: { tenantId: f.tenantId },
       data: { developerAccessEnabled: false },
     });
-    expect((await rpc('complete_my_task', complete(row.id))).statusCode).toBe(403);
+    expect((await write('complete', complete(row.id))).statusCode).toBe(403);
     await f.db.tenantSettings.update({
       where: { tenantId: f.tenantId },
       data: { developerAccessEnabled: true },

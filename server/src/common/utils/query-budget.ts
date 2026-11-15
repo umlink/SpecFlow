@@ -5,7 +5,7 @@ let active = 0;
 const perTenant = new Map<string, number>();
 const MAX_ACTIVE = 6;
 const MAX_PER_TENANT = 3;
-/** Process-wide admission shared by searches, reports and exports; no waiting queue. */
+/** Process-wide admission shared by searches, context reads and exports; no waiting queue. */
 export async function runHeavyQuery<T>(tenantId: string, action: () => Promise<T>): Promise<T> {
   if (active >= MAX_ACTIVE || (perTenant.get(tenantId) ?? 0) >= MAX_PER_TENANT) {
     throw new BusinessError(

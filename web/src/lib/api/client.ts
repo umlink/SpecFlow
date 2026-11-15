@@ -12,7 +12,6 @@ const errorEnvelopeSchema = z.object({
   success: z.literal(false),
   requestId: z.string(),
   errors: z.array(z.object({ path: z.string(), code: z.string(), message: z.string() })).optional(),
-  aiRequestId: z.uuid().optional(),
 });
 const successEnvelopeSchema = z.object({
   code: z.literal(0),
@@ -26,7 +25,6 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly requestId?: string;
   readonly errors?: z.infer<typeof errorEnvelopeSchema>['errors'];
-  readonly aiRequestId?: string;
   constructor(
     status: number | null,
     code: ApiErrorCode,
@@ -39,7 +37,6 @@ export class ApiError extends Error {
     this.code = code;
     this.requestId = problem?.requestId;
     this.errors = problem?.errors;
-    this.aiRequestId = problem?.aiRequestId;
   }
 }
 type AuthContext = { token: string | null; scopeVersion: number; tenantId: string | null };
@@ -62,9 +59,6 @@ const authPath = (url: string) => new URL(url).pathname.startsWith('/api/auth/')
 const context = (): AuthContext =>
   auth?.context() ?? { token: null, tenantId: null, scopeVersion: 0 };
 const requestTimeoutMs = 30_000;
-const streamTimeoutMs = 180_000;
-const longAiPath =
-  /^\/api\/tenants\/[^/]+\/(?:ai\/(?:connection-tests|features\/[^/]+\/preview)|projects\/[^/]+\/(?:requirements\/[^/]+\/(?:breakdown-requests|confirm-breakdown|analysis-conversations\/[^/]+\/messages|test-case-generations|test-case-impact-analyses|business-modules\/generate)|weekly-report-requests|risk-advice-requests))(?:\/|$)/;
 export const apiClient = createClient<paths>({
   baseUrl: window.location.origin,
   credentials: 'same-origin',
@@ -75,12 +69,7 @@ export const apiClient = createClient<paths>({
     else request.signal.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(
       () => controller.abort(new DOMException('Request timed out', 'TimeoutError')),
-      request.headers.get('accept')?.includes('text/event-stream') ||
-        new URL(request.url).pathname.endsWith('/stream')
-        ? streamTimeoutMs
-        : longAiPath.test(new URL(request.url).pathname)
-          ? 180_000
-          : requestTimeoutMs,
+      requestTimeoutMs,
     );
     try {
       return await fetch(new Request(request, { signal: controller.signal }));
@@ -119,8 +108,7 @@ apiClient.use({
       auth &&
       !authPath(request.url) &&
       !['GET', 'HEAD'].includes(request.method) &&
-      !request.headers.has('idempotency-key') &&
-      !request.headers.get('accept')?.includes('text/event-stream')
+      !request.headers.has('idempotency-key')
     ) {
       if (sent.scopeVersion !== context().scopeVersion || request.signal.aborted) stale();
       if (context().token === sent.token) await auth.refresh();
@@ -259,114 +247,6 @@ export async function idempotentWriteApi<T>(
   }
 }
 /** POST SSE uses the same auth/refresh path; after headers arrive it is never auto-replayed. */
-export async function streamWriteApi<T>(
-  operation: () => Promise<ApiResult>,
-  schema: z.ZodType<T>,
-  signal: AbortSignal,
-  onEvent: (event: T) => boolean,
-): Promise<void> {
-  const initial = context();
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-  const check = () => {
-    if (signal.aborted || initial.scopeVersion !== context().scopeVersion) stale();
-  };
-  const cancel = () => {
-    void reader?.cancel().catch(() => undefined);
-  };
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    cancel();
-  }, streamTimeoutMs);
-  try {
-    check();
-    let result = await operation();
-    check();
-    if (result.response.status === 401 && auth) {
-      if (context().token === initial.token) await auth.refresh();
-      check();
-      result = await operation();
-      check();
-    }
-    if (result.response.status === 401) auth?.expired();
-    if (!result.response.ok) throw apiError(result.response.status, result.error);
-    assertResponseScope(result.response);
-    if (
-      !result.response.headers.get('content-type')?.startsWith('text/event-stream') ||
-      !result.response.body
-    )
-      throw new ApiError(null, clientErrorCodes.INVALID_RESPONSE, '服务器未返回有效的流式回答。');
-    reader = result.response.body.getReader();
-    signal.addEventListener('abort', cancel, { once: true });
-    const decoder = new TextDecoder();
-    let buffer = '',
-      received = 0;
-    while (true) {
-      const part = await reader.read();
-      check();
-      if (timedOut)
-        throw new ApiError(null, clientErrorCodes.NETWORK_ERROR, '回答连接超时，请先回查原请求。');
-      if (part.done) break;
-      received += part.value.byteLength;
-      buffer = (buffer + decoder.decode(part.value, { stream: true })).replace(/\r\n/g, '\n');
-      if (received > 64 * 1024 * 1024 || buffer.length > 512 * 1024)
-        throw new ApiError(null, clientErrorCodes.INVALID_RESPONSE, '流式回答超过传输限制。');
-      let boundary: number;
-      while ((boundary = buffer.indexOf('\n\n')) >= 0) {
-        const frame = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
-        const data = frame
-          .split('\n')
-          .filter((line) => line.startsWith('data:'))
-          .map((line) => line.slice(5).trimStart())
-          .join('\n');
-        if (!data) continue;
-        let raw: unknown;
-        try {
-          raw = JSON.parse(data);
-        } catch {
-          throw new ApiError(null, clientErrorCodes.INVALID_RESPONSE, '流式回答格式无效。');
-        }
-        const event = schema.safeParse(raw);
-        if (!event.success)
-          throw new ApiError(null, clientErrorCodes.INVALID_RESPONSE, '流式回答格式无效。');
-        check();
-        if (onEvent(event.data)) return;
-      }
-    }
-    throw new ApiError(
-      null,
-      clientErrorCodes.NETWORK_ERROR,
-      '回答连接中断，请刷新会话回查原请求。',
-    );
-  } catch (error) {
-    if (isAbortError(error)) throw error;
-    throw networkError(error);
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener('abort', cancel);
-    await reader?.cancel().catch(() => undefined);
-    reader?.releaseLock();
-  }
-}
-export function streamOperationError(
-  status: number,
-  code: number,
-  aiRequestId: string | null,
-): ApiError {
-  const error = new ApiError(
-    status,
-    code,
-    status === 409
-      ? '资料、会话或生成条件已变化，请刷新后重试。'
-      : '本次回答未完成，请回查会话后重试。',
-  );
-  if (status === 403) auth?.denied(error, context().tenantId);
-  if (status === 401) auth?.expired();
-  // Keep request IDs available to callers without treating upstream auth failures as login failures.
-  return aiRequestId ? Object.assign(error, { aiRequestId }) : error;
-}
-/** Only explicit GET/HEAD reads may refresh and replay, once. Writes never enter this helper. */
 export async function readApi<T>(
   operation: () => Promise<ApiResult>,
   schema: z.ZodType<T>,

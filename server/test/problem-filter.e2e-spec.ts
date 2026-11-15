@@ -149,18 +149,16 @@ describe('ProblemFilter HTTP contract', () => {
     }
   });
 
-  it('keeps business detail and AI request IDs while validation takes code precedence', async () => {
-    const aiRequestId = '123e4567-e89b-42d3-a456-426614174000';
+  it('keeps business detail while validation takes code precedence', async () => {
     const business = await reject(
-      new HttpException({ code: 'AI_NOT_CONFIGURED', detail: 'Try again.', aiRequestId }, 503),
+      new HttpException({ code: 'DEPENDENCY_UNAVAILABLE', detail: 'Try again.' }, 503),
     );
     expect(business.response.statusCode).toBe(503);
     expect(business.problem).toMatchObject({
-      code: errorCodeNumbers.AI_NOT_CONFIGURED,
+      code: errorCodeNumbers.DEPENDENCY_UNAVAILABLE,
       message: 'Try again.',
-      aiRequestId,
     });
-    const defaultDetail = await reject(new HttpException({ code: 'AI_NOT_CONFIGURED' }, 503));
+    const defaultDetail = await reject(new HttpException({ code: 'DEPENDENCY_UNAVAILABLE' }, 503));
     expect(defaultDetail.problem.message).toBe('The request was rejected.');
 
     const errors = [{ path: 'title', code: 'too_small', message: 'Required' }];

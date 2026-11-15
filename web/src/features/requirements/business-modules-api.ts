@@ -9,15 +9,7 @@ const moduleSchema = z.object({
   version: z.number(),
 });
 export const moduleListSchema = z.object({ items: z.array(moduleSchema), version: z.number() });
-export const generatedModulesSchema = z.object({
-  requestId: z.uuid(),
-  version: z.number(),
-  sourceVersion: z.number(),
-  prdVersion: z.number(),
-  names: z.array(z.string()),
-});
 export type BusinessModule = z.infer<typeof moduleSchema>;
-export type GeneratedModules = z.infer<typeof generatedModulesSchema>;
 const base =
   '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/business-modules' as const;
 export const businessModulesKey = (tenantId: string, projectId: string, id: string) =>
@@ -77,25 +69,6 @@ export function deleteBusinessModule(
         { params: { path: { tenantId, projectId, id, moduleId } }, body: { version } },
       ),
     moduleListSchema,
-  );
-}
-export function generateBusinessModules(
-  tenantId: string,
-  projectId: string,
-  id: string,
-  sourceVersion: number,
-  key: string,
-) {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST(
-        '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/business-modules/generate',
-        {
-          params: { path: { tenantId, projectId, id }, header: { 'idempotency-key': key } },
-          body: { sourceVersion },
-        },
-      ),
-    generatedModulesSchema,
   );
 }
 export function listBusinessModuleOptions(

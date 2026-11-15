@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import * as api from './api';
 import { TenantSettingsPage } from './tenant-settings-page';
-import { settingsPatch, thresholdFraction, thresholdPercent } from './schemas';
 import type { TenantSettings } from './schemas';
 
 vi.mock('./api');
@@ -15,11 +14,6 @@ function settings(overrides: Partial<TenantSettings> = {}): TenantSettings {
     developerAccessEnabled: false,
     name: '研发协作演示组织',
     timezone: 'Asia/Shanghai',
-    riskOverloadTaskCount: 5,
-    riskOverloadHours: '40.00',
-    riskDueSoonDays: 7,
-    riskCompletionThreshold: '0.8000',
-    riskOvertimeMultiplier: '1.20',
     timesheetStepHours: '0.50',
     timesheetDailyMaxHours: '12.00',
     timesheetEditWindowDays: 7,
@@ -31,7 +25,6 @@ function settings(overrides: Partial<TenantSettings> = {}): TenantSettings {
       comment: true,
       mention: true,
       due_reminder: true,
-      weekly_report: true,
     },
     version: 3,
     ...overrides,
@@ -61,8 +54,6 @@ describe('tenant settings page', () => {
     harness();
     expect(await screen.findByDisplayValue('研发协作演示组织')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Asia/Shanghai')).toBeInTheDocument();
-    expect(screen.getByLabelText('完成率阈值（%）')).toHaveValue(80);
-    expect(screen.getByLabelText('过载任务数阈值')).toHaveValue(5);
     expect(screen.getByLabelText('周一')).toBeChecked();
     expect(screen.getByLabelText('周六')).not.toBeChecked();
   });
@@ -88,12 +79,10 @@ describe('tenant settings page', () => {
     harness();
     await screen.findByDisplayValue('研发协作演示组织');
     fireEvent.change(screen.getByLabelText('组织名称'), { target: { value: '改名的组织' } });
-    fireEvent.change(screen.getByLabelText('完成率阈值（%）'), { target: { value: '65' } });
     fireEvent.click(screen.getByRole('button', { name: /保存设置/ }));
     await waitFor(() => expect(api.updateTenantSettings).toHaveBeenCalled());
     const [, , values] = vi.mocked(api.updateTenantSettings).mock.calls[0]!;
     expect(values.name).toBe('改名的组织');
-    expect(values.riskCompletionThresholdPercent).toBe(65);
   });
   it('reports a version conflict without losing the input', async () => {
     const { ApiError } = await import('@/lib/api/client');
@@ -114,34 +103,6 @@ describe('tenant settings page', () => {
     harness();
     expect(await screen.findByText('无权访问组织设置')).toBeInTheDocument();
     expect(screen.getByText(/仅组织 Owner 与 Admin/)).toBeInTheDocument();
-  });
-});
-describe('settings payload', () => {
-  it('converts the completion threshold percent into a four-decimal fraction', () => {
-    expect(thresholdPercent('0.8000')).toBe(80);
-    expect(thresholdFraction(65)).toBe('0.6500');
-    const patch = settingsPatch(settings(), {
-      developerAccessEnabled: false,
-      name: '  改名  ',
-      timezone: ' Asia/Tokyo ',
-      riskOverloadTaskCount: 6,
-      riskOverloadHours: '42.50',
-      riskDueSoonDays: 5,
-      riskCompletionThresholdPercent: 65,
-      riskOvertimeMultiplier: '1.30',
-      timesheetStepHours: '0.25',
-      timesheetDailyMaxHours: '10',
-      timesheetEditWindowDays: 5,
-      workdays: [5, 1, 3],
-      standardDailyHours: '7.5',
-      notificationDefaults: { comment: false },
-    });
-    expect(patch.version).toBe(3);
-    expect(patch.name).toBe('改名');
-    expect(patch.timezone).toBe('Asia/Tokyo');
-    expect(patch.riskCompletionThreshold).toBe('0.6500');
-    expect(patch.workdays).toEqual([1, 3, 5]);
-    expect(patch.notificationDefaults).toEqual({ comment: false });
   });
 });
 

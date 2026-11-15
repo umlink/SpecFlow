@@ -67,6 +67,7 @@ describe('iteration list page', () => {
     expect(screen.getByText('迭代一')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.queryByText('快捷更新')).not.toBeInTheDocument();
     expect(screen.getByRole('table', { name: '迭代表格' })).toHaveAttribute('aria-rowcount', '2');
   });
   it('passes the status filter and code query from the URL to the list call', async () => {

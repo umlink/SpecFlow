@@ -5,7 +5,7 @@ import { ConflictReview } from '@/components/business/conflict-review';
 import { detailReturnPath } from '@/lib/detail-navigation';
 import { useSearchParams } from 'react-router';
 import { iterationFormSchema } from './schemas';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Eye, History, Pencil, Save } from 'lucide-react';
@@ -47,7 +47,7 @@ import {
   deleteIteration,
   reopenIteration,
   startIteration,
-  updateIteration,
+  updateIterationFields,
 } from './api';
 import {
   iterationBurndownQuery,
@@ -198,6 +198,7 @@ function IterationDetailPageBody() {
   const queryClient = useQueryClient();
   const { canManage } = useProjectAccess(tenantId, projectId);
   const actionLock = useRef(false);
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const [acting, setActing] = useState(false);
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -209,7 +210,7 @@ function IterationDetailPageBody() {
   const closes = useInfiniteQuery(iterationClosesQuery(tenantId, projectId, iterationId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<'title' | 'goalMd' | 'dates' | null>(null);
   const [preview, setPreview] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -222,7 +223,10 @@ function IterationDetailPageBody() {
     plannedEndDate: '',
   });
   const [original, setOriginal] = useState(form);
-  const dirty = editing && JSON.stringify(form) !== JSON.stringify(original);
+  const dirty = editing !== null && JSON.stringify(form) !== JSON.stringify(original);
+  useEffect(() => {
+    if (editing === 'title') titleInputRef.current?.focus();
+  }, [editing]);
   function message(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
@@ -268,20 +272,115 @@ function IterationDetailPageBody() {
   const archived = project.data?.status === 'archived';
   const readOnly = archived || iteration.status === 'completed' || !canManage;
   const plannedRange = `${iteration.plannedStartDate} ~ ${iteration.plannedEndDate}`;
+  function beginEdit(target: 'title' | 'goalMd' | 'dates'): void {
+    const initial = {
+      name: iteration.name,
+      goalMd: iteration.goalMd ?? '',
+      plannedStartDate: iteration.plannedStartDate,
+      plannedEndDate: iteration.plannedEndDate,
+    };
+    setEditVersion(iteration.version);
+    setOriginal(initial);
+    setForm(initial);
+    setPreview(false);
+    setConflict(false);
+    setError(null);
+    setEditing(target);
+  }
+  function cancelEdit(): void {
+    if (acting) return;
+    setEditing(null);
+    setPreview(false);
+    setConflict(false);
+    setError(null);
+  }
   async function submitEdit(): Promise<void> {
-    const parsed = iterationFormSchema.safeParse(form);
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '请检查迭代内容。');
+    if (!editing || readOnly || acting) return;
+    const dates =
+      editing === 'dates'
+        ? iterationFormSchema.shape.plannedStartDate.safeParse(form.plannedStartDate)
+        : null;
+    if (dates && !dates.success) {
+      setError('请选择计划开始日期。');
       return;
     }
+    if (editing === 'dates') {
+      const end = iterationFormSchema.shape.plannedEndDate.safeParse(form.plannedEndDate);
+      if (!end.success) {
+        setError('请选择计划结束日期。');
+        return;
+      }
+      if (form.plannedEndDate < form.plannedStartDate) {
+        setError('计划结束不能早于计划开始。');
+        return;
+      }
+    }
+    if (editing === 'title') {
+      const name = iterationFormSchema.shape.name.safeParse(form.name);
+      if (!name.success) {
+        setError(name.error.issues[0]?.message ?? '请输入迭代名称。');
+        return;
+      }
+    }
+    if (editing === 'goalMd') {
+      const goal = iterationFormSchema.shape.goalMd.safeParse(form.goalMd);
+      if (!goal.success) {
+        setError(goal.error.issues[0]?.message ?? '目标超出长度限制。');
+        return;
+      }
+    }
+    const values =
+      editing === 'title'
+        ? { name: form.name }
+        : editing === 'goalMd'
+          ? { goalMd: form.goalMd }
+          : { plannedStartDate: form.plannedStartDate, plannedEndDate: form.plannedEndDate };
     const saved = await run(
-      () => updateIteration(tenantId, projectId, iterationId, parsed.data, editVersion),
+      () => updateIterationFields(tenantId, projectId, iterationId, values, editVersion),
       '保存迭代未完成，请重试。',
     );
     if (saved) {
-      setEditing(false);
+      setEditing(null);
       setPreview(false);
     }
+  }
+  const editControls = (
+    <div className="flex gap-2">
+      <Button
+        type="button"
+        size="sm"
+        disabled={acting || readOnly}
+        onClick={() => void submitEdit()}
+      >
+        <Save data-icon="inline-start" />
+        保存
+      </Button>
+      <Button type="button" variant="secondary" size="sm" disabled={acting} onClick={cancelEdit}>
+        取消编辑
+      </Button>
+    </div>
+  );
+  function fieldEditButton(target: 'goalMd' | 'dates', label: string) {
+    if (editing === target || readOnly) return null;
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={label}
+              disabled={acting}
+              onClick={() => beginEdit(target)}
+            />
+          }
+        >
+          <Pencil className="size-3.5" />
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    );
   }
   return (
     <div className="flex min-w-0 w-full flex-col gap-4">
@@ -349,23 +448,59 @@ function IterationDetailPageBody() {
             </span>
           )}
         </div>
-        {editing ? (
+        {editing === 'title' ? (
           <Input
+            ref={titleInputRef}
             disabled={acting || readOnly}
             value={form.name}
             onChange={(event) => setForm((previous) => ({ ...previous, name: event.target.value }))}
             aria-label="迭代名称"
-            className="h-8 border-transparent bg-secondary px-0 text-lg font-semibold shadow-none md:text-lg"
+            className="h-8 text-lg font-semibold md:text-lg"
             maxLength={120}
+            onBlur={(event) => {
+              if (editing !== 'title' || acting || conflict || readOnly) return;
+              if (
+                event.relatedTarget instanceof Element &&
+                event.relatedTarget.closest('[data-unsaved-navigation-confirmation]')
+              )
+                return;
+              if (form.name.trim() === original.name) cancelEdit();
+              else void submitEdit();
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                void submitEdit();
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                cancelEdit();
+              }
+            }}
           />
         ) : (
-          <h1 className="flex h-8 min-w-0 items-center text-lg font-semibold tracking-tight">
-            <Tooltip>
-              <TooltipTrigger render={<span className="block truncate" />}>
-                {iteration.name}
-              </TooltipTrigger>
-              <TooltipContent className="max-w-md break-words">{iteration.name}</TooltipContent>
-            </Tooltip>
+          <h1
+            aria-label={iteration.name}
+            className="h-8 min-w-0 truncate text-lg font-semibold tracking-tight"
+            title={iteration.name}
+          >
+            {!readOnly ? (
+              <button
+                type="button"
+                aria-label="编辑迭代名称"
+                disabled={acting}
+                onClick={() => beginEdit('title')}
+                className="group inline-flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
+              >
+                <span className="min-w-0 truncate">{iteration.name}</span>
+                <Pencil
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                />
+              </button>
+            ) : (
+              iteration.name
+            )}
           </h1>
         )}
         {archived && (
@@ -384,33 +519,6 @@ function IterationDetailPageBody() {
         )}
         {!editing && !archived && canManage && (
           <div className="flex flex-wrap items-center gap-2">
-            {!readOnly && (
-              <Button
-                disabled={acting}
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setEditVersion(iteration.version);
-                  setOriginal({
-                    name: iteration.name,
-                    goalMd: iteration.goalMd ?? '',
-                    plannedStartDate: iteration.plannedStartDate,
-                    plannedEndDate: iteration.plannedEndDate,
-                  });
-                  setForm({
-                    name: iteration.name,
-                    goalMd: iteration.goalMd ?? '',
-                    plannedStartDate: iteration.plannedStartDate,
-                    plannedEndDate: iteration.plannedEndDate,
-                  });
-                  setEditing(true);
-                }}
-              >
-                <Pencil data-icon="inline-start" />
-                编辑名称与目标
-              </Button>
-            )}
             {iteration.status === 'planned' && (
               <Button
                 disabled={acting}
@@ -467,32 +575,6 @@ function IterationDetailPageBody() {
             )}
           </div>
         )}
-        {editing && (
-          <div className="flex gap-2">
-            <Button
-              disabled={acting || readOnly}
-              type="button"
-              size="sm"
-              onClick={() => void submitEdit()}
-            >
-              <Save data-icon="inline-start" />
-              保存
-            </Button>
-            <Button
-              disabled={acting}
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setEditing(false);
-                setPreview(false);
-                setError(null);
-              }}
-            >
-              取消编辑
-            </Button>
-          </div>
-        )}
         {error && (
           <Alert variant="destructive">
             <AlertTitle>操作未完成</AlertTitle>
@@ -506,8 +588,11 @@ function IterationDetailPageBody() {
           <IterationSection>
             <IterationSectionHeader>
               <div className="flex items-center justify-between gap-3">
-                <IterationSectionTitle>目标</IterationSectionTitle>
-                {editing && (
+                <div className="flex items-center gap-1">
+                  <IterationSectionTitle>目标</IterationSectionTitle>
+                  {fieldEditButton('goalMd', '编辑迭代目标')}
+                </div>
+                {editing === 'goalMd' && (
                   <Button
                     disabled={acting}
                     type="button"
@@ -523,18 +608,21 @@ function IterationDetailPageBody() {
               </div>
             </IterationSectionHeader>
             <IterationSectionContent>
-              {editing ? (
-                preview ? (
-                  <MarkdownPreview source={form.goalMd} />
-                ) : (
-                  <MarkdownEditor
-                    disabled={acting || readOnly}
-                    value={form.goalMd}
-                    onChange={(goalMd) => setForm((previous) => ({ ...previous, goalMd }))}
-                    height={240}
-                    ariaLabel="迭代目标"
-                  />
-                )
+              {editing === 'goalMd' ? (
+                <>
+                  {preview ? (
+                    <MarkdownPreview source={form.goalMd} />
+                  ) : (
+                    <MarkdownEditor
+                      disabled={acting || readOnly}
+                      value={form.goalMd}
+                      onChange={(goalMd) => setForm((previous) => ({ ...previous, goalMd }))}
+                      height={240}
+                      ariaLabel="迭代目标"
+                    />
+                  )}
+                  <div className="mt-3">{editControls}</div>
+                </>
               ) : iteration.goalMd?.trim() ? (
                 <MarkdownPreview source={iteration.goalMd} />
               ) : (
@@ -596,14 +684,17 @@ function IterationDetailPageBody() {
         <div className="flex min-w-0 flex-col gap-6">
           <IterationSection>
             <IterationSectionHeader>
-              <IterationSectionTitle>计划与实际</IterationSectionTitle>
+              <div className="flex items-center gap-1">
+                <IterationSectionTitle>计划与实际</IterationSectionTitle>
+                {fieldEditButton('dates', '编辑计划日期')}
+              </div>
               <IterationSectionDescription>
                 计划日期与实际时刻分开展示。
               </IterationSectionDescription>
             </IterationSectionHeader>
             <IterationSectionContent>
               <FieldGroup>
-                {editing ? (
+                {editing === 'dates' ? (
                   <>
                     <Field>
                       <FieldLabel htmlFor="iteration-detail-start">计划开始</FieldLabel>
@@ -659,6 +750,7 @@ function IterationDetailPageBody() {
                   </>
                 )}
               </FieldGroup>
+              {editing === 'dates' && <div className="mt-3">{editControls}</div>}
             </IterationSectionContent>
           </IterationSection>
           <IterationSection>

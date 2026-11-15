@@ -48,6 +48,7 @@ beforeEach(() => {
   vi.mocked(api.closeIteration).mockReset();
   vi.mocked(api.reopenIteration).mockReset();
   vi.mocked(api.updateIteration).mockReset();
+  vi.mocked(api.updateIterationFields).mockReset();
 });
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -140,24 +141,37 @@ describe('iteration detail page', () => {
       );
     });
   });
-  it('saves plan fields with the version for optimistic locking', async () => {
-    vi.mocked(api.updateIteration).mockResolvedValue(iterationDetailFixture({ version: 1 }));
+  it('edits the title inline with the version for optimistic locking', async () => {
+    vi.mocked(api.updateIterationFields).mockResolvedValue(iterationDetailFixture({ version: 1 }));
     harness();
     await screen.findByText('迭代一');
-    fireEvent.click(screen.getByRole('button', { name: '编辑名称与目标' }));
-    fireEvent.change(screen.getByLabelText('迭代名称'), { target: { value: '迭代一（调整）' } });
-    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    fireEvent.click(screen.getByRole('button', { name: '编辑迭代名称' }));
+    const input = screen.getByLabelText('迭代名称');
+    fireEvent.change(input, { target: { value: '迭代一（调整）' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => {
-      expect(api.updateIteration).toHaveBeenCalledWith(
+      expect(api.updateIterationFields).toHaveBeenCalledWith(
         tenantA,
         projectA,
         iterationA,
-        {
-          name: '迭代一（调整）',
-          goalMd: '本迭代完成统一登录体验的第一阶段。',
-          plannedStartDate: '2026-10-01',
-          plannedEndDate: '2026-10-31',
-        },
+        { name: '迭代一（调整）' },
+        0,
+      );
+    });
+  });
+  it('saves planned dates without touching the title or goal', async () => {
+    vi.mocked(api.updateIterationFields).mockResolvedValue(iterationDetailFixture({ version: 1 }));
+    harness();
+    await screen.findByText('迭代一');
+    fireEvent.click(screen.getByRole('button', { name: '编辑计划日期' }));
+    fireEvent.change(screen.getByLabelText('计划开始'), { target: { value: '2026-10-02' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => {
+      expect(api.updateIterationFields).toHaveBeenCalledWith(
+        tenantA,
+        projectA,
+        iterationA,
+        { plannedStartDate: '2026-10-02', plannedEndDate: '2026-10-31' },
         0,
       );
     });

@@ -1,15 +1,11 @@
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
-import { TableCellEdit } from '@/components/common/table-cell-edit';
-import { useProjectAccess } from '@/features/projects';
-import { useQueryClient } from '@tanstack/react-query';
-import { updateIterationName } from './api';
 import { RotateCcw, Search } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { StatusBadge } from '@/components/business/status-badge';
@@ -70,12 +66,6 @@ export function IterationListPage() {
     return parsed;
   }, [status, code]);
   const query = useInfiniteQuery(iterationListQuery(tenantId, projectId, filters));
-  const cache = useQueryClient();
-  const { canManage, canWrite } = useProjectAccess(tenantId, projectId);
-  const refresh = useCallback(
-    () => cache.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] }),
-    [cache, tenantId, projectId],
-  );
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const hasMore = query.hasNextPage;
   const tableColumns = useMemo<ColumnDef<IterationOption>[]>(
@@ -104,32 +94,6 @@ export function IterationListPage() {
               <TooltipContent className="max-w-sm break-words">{row.original.name}</TooltipContent>
             </Tooltip>
           </Button>
-        ),
-      },
-      {
-        id: 'editName',
-        header: '快捷更新',
-        size: 170,
-        cell: ({ row }) => (
-          <TableCellEdit
-            label={`修改迭代 ${row.original.code} 的名称`}
-            value={row.original.name}
-            display="修改名称"
-            variant="compact"
-            maxLength={120}
-            disabled={!canManage || !canWrite}
-            onRefresh={refresh}
-            onSave={async (name) => {
-              await updateIterationName(
-                tenantId,
-                projectId,
-                row.original.id,
-                name,
-                row.original.version,
-              );
-              await refresh();
-            }}
-          />
         ),
       },
       {
@@ -176,7 +140,7 @@ export function IterationListPage() {
         ),
       },
     ],
-    [canManage, canWrite, tenantId, projectId, navigate, sourcePath, refresh],
+    [tenantId, projectId, navigate, sourcePath],
   );
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {

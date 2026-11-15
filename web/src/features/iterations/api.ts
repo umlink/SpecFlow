@@ -7,7 +7,6 @@ import {
   closeSnapshotSchema,
   iterationClosedSchema,
   iterationDetailSchema,
-  iterationFormSchema,
   iterationListSchema,
 } from './schemas';
 import type { IterationDetail, IterationFormValues, IterationStatus } from './schemas';
@@ -76,6 +75,15 @@ function bodyFrom(values: IterationFormValues) {
     plannedEndDate: values.plannedEndDate,
   };
 }
+/** 只提交本次编辑的字段，避免覆盖他人刚保存的名称、目标或计划。 */
+function patchFrom(values: Partial<IterationFormValues>) {
+  return {
+    ...(values.name === undefined ? {} : { name: values.name.trim() }),
+    ...(values.goalMd === undefined ? {} : { goalMd: values.goalMd.trim() ? values.goalMd : null }),
+    ...(values.plannedStartDate === undefined ? {} : { plannedStartDate: values.plannedStartDate }),
+    ...(values.plannedEndDate === undefined ? {} : { plannedEndDate: values.plannedEndDate }),
+  };
+}
 export function createIteration(
   tenantId: string,
   projectId: string,
@@ -103,6 +111,22 @@ export async function updateIteration(
     {
       params: { path: { tenantId, projectId, id: iterationId } },
       body: { version, ...bodyFrom(values) },
+    },
+  );
+  return expectApi(result, iterationDetailSchema);
+}
+export async function updateIterationFields(
+  tenantId: string,
+  projectId: string,
+  iterationId: string,
+  values: Partial<IterationFormValues>,
+  version: number,
+): Promise<IterationDetail> {
+  const result = await apiClient.PATCH(
+    '/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}',
+    {
+      params: { path: { tenantId, projectId, id: iterationId } },
+      body: { version, ...patchFrom(values) },
     },
   );
   return expectApi(result, iterationDetailSchema);
@@ -262,21 +286,6 @@ export async function attachIterationFiles(
       params: { path: { tenantId, projectId, id: iterationId } },
       body: { version, attachments: { mountIds } },
     },
-  );
-  return expectApi(result, iterationDetailSchema);
-}
-
-export async function updateIterationName(
-  tenantId: string,
-  projectId: string,
-  id: string,
-  name: string,
-  version: number,
-) {
-  const trimmed = iterationFormSchema.shape.name.parse(name);
-  const result = await apiClient.PATCH(
-    '/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}',
-    { params: { path: { tenantId, projectId, id } }, body: { version, name: trimmed } },
   );
   return expectApi(result, iterationDetailSchema);
 }

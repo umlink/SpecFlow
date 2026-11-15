@@ -2,8 +2,7 @@ import type { PropsWithChildren } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
-import { DefectDetailPage } from './defect-detail-page';
+import { DefectDetailContent } from './defect-detail-content';
 import { canEditDefect } from './permissions';
 import type { DefectDetail } from './schemas';
 import * as api from './api';
@@ -111,24 +110,27 @@ it.each([
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/organizations/tenant/projects/project/defects/defect']}>
-          <Routes>
-            <Route
-              path="/organizations/:tenantId/projects/:projectId/defects/:defectId"
-              element={<DefectDetailPage />}
-            />
-          </Routes>
-        </MemoryRouter>
+        <DefectDetailContent
+          tenantId="tenant"
+          projectId="project"
+          defectId="defect"
+          onDirtyChange={() => {}}
+          onMetaChange={() => {}}
+        />
       </QueryClientProvider>,
     );
-    await screen.findByRole('heading', { name: defect.title });
-    const select = screen.getByRole('combobox');
-    expect(select).toHaveProperty('disabled', !allowed);
-    fireEvent.change(select, { target: { value: 'in_progress' } });
-    const save = screen.getByRole('button', { name: '保存状态' });
-    expect(save).toHaveProperty('disabled', !allowed);
-    fireEvent.click(save);
-    if (allowed) await waitFor(() => expect(api.transitionDefect).toHaveBeenCalledTimes(1));
-    else expect(api.transitionDefect).not.toHaveBeenCalled();
+    await screen.findByRole('combobox');
+    // 头部负责人与状态控件的可编辑性与 canEditDefect 一致。
+    const assignee = screen.getByRole('combobox');
+    expect(assignee).toHaveProperty('disabled', !allowed);
+    const statusTrigger = screen.getByRole('button', { name: '缺陷状态' });
+    expect(statusTrigger).toHaveProperty('disabled', !allowed);
+    fireEvent.click(statusTrigger);
+    if (allowed) {
+      fireEvent.click(await screen.findByRole('menuitem', { name: '处理中' }));
+      await waitFor(() => expect(api.transitionDefect).toHaveBeenCalledTimes(1));
+    } else {
+      expect(api.transitionDefect).not.toHaveBeenCalled();
+    }
   },
 );

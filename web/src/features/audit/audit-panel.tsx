@@ -1,6 +1,7 @@
 import { TruncatedText } from '@/components/common/truncated-text';
 import { DataTable } from '@/components/common/data-table';
 import { taskLinkInPlace } from '@/lib/task-navigation';
+import { defectLinkInPlace } from '@/lib/defect-navigation';
 import { useLocation } from 'react-router';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -184,8 +185,11 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
                     <span className="truncate text-xs text-muted-foreground">
                       {auditObjectPath(tenantId, item) ? (
                         <Link
-                          to={taskLinkInPlace(
-                            auditObjectPath(tenantId, item) ?? '',
+                          to={defectLinkInPlace(
+                            taskLinkInPlace(
+                              auditObjectPath(tenantId, item) ?? '',
+                              location.pathname + location.search + location.hash,
+                            ),
                             location.pathname + location.search + location.hash,
                           )}
                           className="underline underline-offset-2"

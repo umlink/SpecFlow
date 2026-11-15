@@ -1,4 +1,5 @@
 import { taskLinkInPlace } from '@/lib/task-navigation';
+import { defectLinkInPlace } from '@/lib/defect-navigation';
 import { useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Link, useNavigate } from 'react-router';
@@ -29,9 +30,8 @@ export function NotificationRow({
   const Icon = notificationTypeIcons[item.type];
   const location = useLocation();
   const target = notificationTargetPath(tenantId, item);
-  const to = target
-    ? taskLinkInPlace(target, location.pathname + location.search + location.hash)
-    : null;
+  const source = location.pathname + location.search + location.hash;
+  const to = target ? defectLinkInPlace(taskLinkInPlace(target, source), source) : null;
   const unread = item.readAt === null;
   const content = (
     <>

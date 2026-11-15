@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowUpRight } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Badge } from '@/components/ui/badge';
+import { defectDialogPath } from '@/lib/defect-navigation';
 import { paths } from '@/lib/paths';
 import { WorkbenchEmpty } from './workbench-feedback';
 import type { WorkbenchDefects as WorkbenchDefectsData } from './schemas';
@@ -42,6 +43,8 @@ export function WorkbenchDefects({
   }
   const rows = Array.from(records.values());
   const projectId = rows.at(0)?.project.id;
+  const location = useLocation();
+  const source = location.pathname + location.search + location.hash;
   const columns = useMemo<ColumnDef<DefectRow>[]>(
     () => [
       { id: 'code', header: '编码', accessorKey: 'code', size: 150, enableHiding: false },
@@ -53,7 +56,7 @@ export function WorkbenchDefects({
         enableHiding: false,
         cell: ({ row }) => (
           <Link
-            to={paths.defect(tenantId, row.original.project.id, row.original.id)}
+            to={defectDialogPath(tenantId, row.original.project.id, row.original.id, source)}
             className="truncate font-medium hover:underline"
             title={row.original.title}
           >
@@ -99,7 +102,7 @@ export function WorkbenchDefects({
         ),
       },
     ],
-    [tenantId],
+    [tenantId, source],
   );
   return (
     <section aria-label="我的缺陷" className="min-w-0 space-y-4">

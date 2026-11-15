@@ -119,5 +119,6 @@ export type DefectScene = z.infer<typeof defectSceneSchema>;
 export type DefectPriority = z.infer<typeof defectPrioritySchema>;
 export type DefectSummary = z.infer<typeof defectSummarySchema>;
 export type DefectDetail = z.infer<typeof defectDetailSchema>;
+export type DefectHistory = z.infer<typeof defectHistorySchema>;
 
 export { defectPrioritySchema };

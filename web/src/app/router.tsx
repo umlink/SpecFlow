@@ -204,8 +204,8 @@ export const router = createBrowserRouter([
                   {
                     path: 'defects/:defectId',
                     lazy: async () => ({
-                      Component: (await import('@/features/defects/defect-detail-page'))
-                        .DefectDetailPage,
+                      Component: (await import('@/features/defects/defect-detail-redirect'))
+                        .DefectDetailRedirect,
                     }),
                   },
                   {

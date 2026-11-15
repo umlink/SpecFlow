@@ -4,7 +4,7 @@ import { PriorityBadge } from '@/components/business/priority-badge';
 import { Badge } from '@/components/ui/badge';
 import { useCallback, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
 import { TableCellEdit } from '@/components/common/table-cell-edit';
@@ -43,7 +43,6 @@ import { projectCandidatesQuery } from '@/features/projects';
 import { projectIterationsQuery } from '@/features/iterations';
 import { requirementOptionsQuery } from '@/features/requirements';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
-import { paths } from '@/lib/paths';
 import { defectFilterQuery } from './api';
 import { CreateDefectDialog } from './create-defect-dialog';
 import { defectListQuery } from './queries';
@@ -81,7 +80,6 @@ function parseIds(value: string | null): string[] {
 export function DefectListPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
   const personScope =
     (params.get('personScope') as DefectFilters['personScope'] | null) ?? 'assigned_to_me';
   const personField =
@@ -97,6 +95,19 @@ export function DefectListPage() {
   const iterationIds = parseIds(params.get('iterationIds'));
   const keyword = params.get('keyword') ?? '';
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const update = useCallback(
+    (next: Record<string, string | null>): void => {
+      setParams((previous) => {
+        const values = new URLSearchParams(previous);
+        for (const [key, value] of Object.entries(next)) {
+          if (value) values.set(key, value);
+          else values.delete(key);
+        }
+        return values;
+      });
+    },
+    [setParams],
+  );
   const filters: DefectFilters = useMemo(
     () => ({
       personScope,
@@ -154,7 +165,7 @@ export function DefectListPage() {
           <Button
             variant="link"
             className="min-w-0 truncate"
-            onClick={() => void navigate(paths.defect(tenantId, projectId, row.original.id))}
+            onClick={() => update({ defectId: row.original.id })}
           >
             {row.original.title}
           </Button>
@@ -257,18 +268,8 @@ export function DefectListPage() {
           row.original.requirement?.code ?? row.original.requirementSnapshot?.code ?? '未关联需求',
       },
     ],
-    [access, tenantId, projectId, navigate, refresh],
+    [access, tenantId, projectId, refresh, update],
   );
-  function update(next: Record<string, string | null>): void {
-    setParams((previous) => {
-      const values = new URLSearchParams(previous);
-      for (const [key, value] of Object.entries(next)) {
-        if (value) values.set(key, value);
-        else values.delete(key);
-      }
-      return values;
-    });
-  }
   function togglePerson(id: string): void {
     const next = personIds.includes(id)
       ? personIds.filter((value) => value !== id)
@@ -488,7 +489,7 @@ export function DefectListPage() {
             key={`${tenantId}:${projectId}`}
             tenantId={tenantId}
             projectId={projectId}
-            onCreated={(defect) => void navigate(paths.defect(tenantId, projectId, defect.id))}
+            onCreated={(defect) => update({ defectId: defect.id })}
           />
         </div>
       </header>

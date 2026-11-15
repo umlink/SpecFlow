@@ -1,5 +1,6 @@
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { TaskDetailDialogHost } from '@/features/tasks';
+import { DefectDetailDialogHost } from '@/features/defects';
 import { UnsavedNavigationProvider } from '@/hooks/use-unsaved-navigation';
 import { useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
@@ -401,6 +402,7 @@ export function WorkspaceLayout() {
               </ScrollArea>
             )}
             <TaskDetailDialogHost />
+            <DefectDetailDialogHost />
           </div>
         </SidebarInset>
       </SidebarProvider>

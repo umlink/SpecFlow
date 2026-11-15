@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { PriorityBadge } from '@/components/business/priority-badge';
+import { StatusBadge } from '@/components/business/status-badge';
 import {
   RemoteSearchSelect,
   type SearchSelectOption,
@@ -349,7 +350,7 @@ export function CreateDefectDialog({
                   }
                 />
                 <span className="inline-flex h-7 items-center rounded-md bg-secondary px-2.5 text-[13px] text-muted-foreground">
-                  待处理
+                  <StatusBadge status="reported" label="待处理" />
                 </span>
                 <Select
                   value={scene}
@@ -359,7 +360,7 @@ export function CreateDefectDialog({
                   }
                 >
                   <SelectTrigger aria-label="缺陷场景">
-                    <SelectValue>场景 {defectSceneLabels[scene]}</SelectValue>
+                    <SelectValue>{defectSceneLabels[scene]}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {defectSceneSchema.options.map((value) => (
@@ -378,7 +379,7 @@ export function CreateDefectDialog({
                 >
                   <SelectTrigger aria-label="严重程度">
                     <SelectValue>
-                      严重程度 {{ critical: '致命', high: '高', medium: '中', low: '低' }[severity]}
+                      {{ critical: '致命', high: '高', medium: '中', low: '低' }[severity]}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -490,7 +491,7 @@ export function CreateDefectDialog({
             <ScrollArea className="min-h-0 flex-1" viewportProps={{ 'aria-label': '新建缺陷正文' }}>
               <div className="flex min-w-0 flex-col gap-6 p-4">
                 <Field data-invalid={Boolean(form.formState.errors.descriptionMd)}>
-                  <FieldLabel className="text-sm font-semibold">问题描述</FieldLabel>
+                  <FieldLabel className="text-sm font-medium">问题描述</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.descriptionMd}
@@ -513,7 +514,7 @@ export function CreateDefectDialog({
                   <FieldError errors={[form.formState.errors.descriptionMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.expectedMd)}>
-                  <FieldLabel className="text-sm font-semibold">期望结果</FieldLabel>
+                  <FieldLabel className="text-sm font-medium">期望结果</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.expectedMd}
@@ -536,7 +537,7 @@ export function CreateDefectDialog({
                   <FieldError errors={[form.formState.errors.expectedMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.actualMd)}>
-                  <FieldLabel className="text-sm font-semibold">实际结果</FieldLabel>
+                  <FieldLabel className="text-sm font-medium">实际结果</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.actualMd}
@@ -559,7 +560,7 @@ export function CreateDefectDialog({
                   <FieldError errors={[form.formState.errors.actualMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.reproStepsMd)}>
-                  <FieldLabel className="text-sm font-semibold">复现步骤</FieldLabel>
+                  <FieldLabel className="text-sm font-medium">复现步骤</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.reproStepsMd}
@@ -582,7 +583,7 @@ export function CreateDefectDialog({
                   <FieldError errors={[form.formState.errors.reproStepsMd]} />
                 </Field>
                 <Field data-invalid={Boolean(form.formState.errors.environmentMd)}>
-                  <FieldLabel className="text-sm font-semibold">环境信息</FieldLabel>
+                  <FieldLabel className="text-sm font-medium">环境信息</FieldLabel>
                   <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
                     <MarkdownEditor
                       document={documents?.environmentMd}

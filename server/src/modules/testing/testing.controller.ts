@@ -4,7 +4,7 @@ import { projectScopeParams, projectItemParams } from '../../common/dto/project-
 const caseIdParams = projectScopeParams.extend({ caseId: z.uuid() });
 const generationRequestParams = projectItemParams.extend({ requestId: z.uuid() });
 import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
@@ -205,6 +205,18 @@ export class TestCasesController {
     @Headers('idempotency-key') key: string,
   ) {
     return this.cases.setExecutionStatus(actor, tenantId, projectId, caseId, body, key);
+  }
+
+  @Delete(':caseId')
+  @ApiEndpoint({ operationId: 'deleteTestCase', status: 200, response: dto.testCaseDeleted })
+  @ApiIdempotencyHeader()
+  deleteTestCase(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: caseIdParams }) { tenantId, projectId, caseId }: z.infer<typeof caseIdParams>,
+    @Body({ schema: dto.testCaseAction }) body: z.infer<typeof dto.testCaseAction>,
+    @Headers('idempotency-key') key: string,
+  ) {
+    return this.cases.remove(actor, tenantId, projectId, caseId, body, key);
   }
 
   @Post(':caseId/retire')

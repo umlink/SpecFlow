@@ -21,7 +21,6 @@ export function CopyForAiButton({
   const [copied, setCopied] = useState<{ text: string } | null>(null);
   const [manualText, setManualText] = useState<string | null>(null);
   const text = buildAiWorkItemRequest(reference);
-  const unavailable = reference.type === 'test_case';
   const isCopied = copied?.text === text;
   useEffect(() => {
     if (successFeedback !== 'button' || copied?.text !== text) return;
@@ -29,7 +28,6 @@ export function CopyForAiButton({
     return () => window.clearTimeout(timer);
   }, [copied, successFeedback, text]);
   async function copy() {
-    if (unavailable) return;
     try {
       await navigator.clipboard.writeText(text);
       setCopied({ text });
@@ -41,18 +39,7 @@ export function CopyForAiButton({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={unavailable}
-          title={
-            unavailable
-              ? 'MCP 已禁用，SpecFlow 暂不支持 AI 测试执行，请通过网页人工执行。'
-              : undefined
-          }
-          onClick={() => void copy()}
-        >
+        <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
           {successFeedback === 'button' && isCopied ? (
             <Check data-icon="inline-start" />
           ) : (

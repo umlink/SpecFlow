@@ -9,6 +9,7 @@ export function useProjectAccess(tenantId: string, projectId: string) {
   return {
     canManage: project.isSuccess && project.data.canManage === true,
     canWrite: project.isSuccess && project.data.status === 'active',
+    leaderId: project.isSuccess ? project.data.leader.id : undefined,
     userId: session.user?.id,
   };
 }

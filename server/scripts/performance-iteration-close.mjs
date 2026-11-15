@@ -20,7 +20,7 @@ process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = 'silent';
 process.env.JWT_ACCESS_SECRET ??= randomBytes(48).toString('base64url');
 process.env.CSRF_SECRET ??= randomBytes(48).toString('base64url');
-const evidence = new URL('../../.project-flow/evidence/', import.meta.url);
+const evidence = new URL('../../docs/temp/performance/', import.meta.url);
 const { tenantId } = JSON.parse(
   await readFile(new URL('performance-baseline.json', evidence), 'utf8'),
 );

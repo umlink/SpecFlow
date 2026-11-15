@@ -15,6 +15,8 @@ vi.mock('@/lib/auth/session', () => ({
     error: null,
   }),
 }));
+let projectStatus: 'active' | 'archived' = 'active';
+let canManage = false;
 let leaderId = '01900000-0000-7000-8000-000000000001';
 vi.mock('@/features/projects/queries', () => ({
   projectQuery: () => ({
@@ -27,7 +29,8 @@ vi.mock('@/features/projects/queries', () => ({
         description: null,
         startDate: null,
         endDate: null,
-        status: 'active',
+        status: projectStatus,
+        canManage,
         leader: { id: leaderId, displayName: '项目负责人' },
         version: 1,
       }),
@@ -117,6 +120,8 @@ function report(overrides: Partial<ReportDetail> = {}): ReportDetail {
   };
 }
 beforeEach(() => {
+  projectStatus = 'active';
+  canManage = false;
   leaderId = '01900000-0000-7000-8000-000000000001';
   vi.mocked(api.getWeeklyReport).mockReset().mockResolvedValue(report());
   vi.mocked(api.deleteWeeklyReport).mockReset().mockResolvedValue(undefined);
@@ -195,6 +200,33 @@ describe('weekly report detail page', () => {
     );
     await screen.findByText(/其他成员/);
     expect(screen.queryByRole('button', { name: /删除/ })).not.toBeInTheDocument();
-    expect(screen.getByText('仅创建者或项目负责人可删除该报告。')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '项目只读或暂无删除权限；仅生成者、项目负责人或组织管理者可在项目可写时删除。',
+      ),
+    ).toBeInTheDocument();
   });
 });
+
+it('allows an organization manager who is neither the generator nor the project leader to delete', async () => {
+  canManage = true;
+  leaderId = '01900000-0000-7000-8000-000000000098';
+  vi.mocked(api.getWeeklyReport).mockResolvedValue(
+    report({ generatedBy: { id: leaderId, displayName: '其他成员' } }),
+  );
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: '删除' }));
+  fireEvent.click(await screen.findByRole('button', { name: '确认删除' }));
+  await waitFor(() => expect(api.deleteWeeklyReport).toHaveBeenCalledTimes(1));
+});
+it.each([false, true])(
+  'keeps archived reports read-only even for an authorized generator or manager (%s)',
+  async (manager) => {
+    projectStatus = 'archived';
+    canManage = manager;
+    harness();
+    await screen.findByRole('heading', { name: '报告正文' });
+    expect(screen.queryByRole('button', { name: '删除' })).not.toBeInTheDocument();
+    expect(api.deleteWeeklyReport).not.toHaveBeenCalled();
+  },
+);

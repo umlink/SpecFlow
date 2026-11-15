@@ -17,6 +17,8 @@ import {
   searchTypeSchema,
 } from '../src/modules/insights/dto/workbench-search.dto.js';
 
+const evidence = new URL('../../docs/temp/performance/', import.meta.url);
+
 // Read-only opt-in measurements against the already seeded synthetic capacity tenant.
 it.skipIf(process.env.KRFLOW_SEARCH_PERF !== '1')(
   'measures literal LIKE search on the retained capacity fixture',
@@ -34,7 +36,7 @@ it.skipIf(process.env.KRFLOW_SEARCH_PERF !== '1')(
     const type = searchTypeSchema.optional().parse(process.env.KRFLOW_SEARCH_TYPE);
     if (!/^[a-z-]+$/.test(label)) throw new Error('Invalid performance label.');
     const input: unknown = JSON.parse(
-      await readFile('../.project-flow/evidence/performance-baseline.json', 'utf8'),
+      await readFile(new URL('performance-baseline.json', evidence), 'utf8'),
     );
     const { tenantId } = z.object({ tenantId: z.uuid() }).parse(input);
     const db = new PrismaClient({
@@ -153,7 +155,7 @@ it.skipIf(process.env.KRFLOW_SEARCH_PERF !== '1')(
         });
       }
       await writeFile(
-        `../.project-flow/evidence/search-performance-${label}.json`,
+        new URL(`search-performance-${label}.json`, evidence),
         JSON.stringify(
           {
             recordedAt: new Date().toISOString(),

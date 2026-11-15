@@ -10,6 +10,7 @@
 | 路由、菜单与路径     | [router.tsx](src/app/router.tsx)、[navigation.ts](src/app/navigation.ts)、[paths.ts](src/lib/paths.ts)；任务弹窗导航在 [task-navigation.ts](src/lib/task-navigation.ts)     |
 | 登录、组织与项目访问 | [src/app/layouts/](src/app/layouts/)、[auth-lifecycle.tsx](src/app/auth-lifecycle.tsx)、[src/lib/auth/](src/lib/auth/)；交互页面在 [auth](src/features/auth/) 等 feature    |
 | 业务页面与数据       | [src/features/](src/features/) 按业务聚合，通常包含页面、`api.ts` 和 `queries.ts`；工作台、需求、任务、迭代、测试、缺陷与工时分别在对应 feature                             |
+| 公共业务定义         | [work-item-definitions.ts](src/lib/work-item-definitions.ts) 统一优先级、任务/需求状态、schema 与展示标签；场景专用状态子集保留在所属业务策略                               |
 | HTTP、认证刷新与错误 | [src/lib/api/client.ts](src/lib/api/client.ts)；API 类型在 [schema.d.ts](src/lib/api/schema.d.ts)，输入快照为 [openapi.json](openapi.json)                                  |
 | 公共组件与主题       | [src/components/ui/](src/components/ui/)、[common/](src/components/common/)、[business/](src/components/business/)；主题在 [src/styles/globals.css](src/styles/globals.css) |
 | 编码助手接入与分发   | [developer-access feature](src/features/developer-access/)，协议与 Skill 分发入口见 [接入说明](docs/developer-access.md)                                                    |

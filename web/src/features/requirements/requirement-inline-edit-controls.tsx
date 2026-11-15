@@ -1,3 +1,4 @@
+import { requirementUnfinishedStatusValues as reopenTargets } from '@/lib/work-item-definitions';
 import { ChevronDown } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
@@ -31,7 +32,6 @@ const transitionTargets: RequirementTransitionTarget[] = [
   'in_progress',
   'done',
 ];
-const reopenTargets = ['draft', 'confirmed', 'in_progress'] as const;
 
 export function RequirementStatusControl({
   requirement,

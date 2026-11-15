@@ -1,4 +1,4 @@
-// 与 .project-flow/ai-prompts.md 中三项内置默认正文一致；只用于 UI 预览。
+// 开发 UI 预览的默认正文示例；正式模板由 server/src/modules/ai/templates.ts 维护。
 export const abilities = [
   {
     id: 'breakdown',

@@ -1,3 +1,4 @@
+import { taskExecutionStatusValues } from '../work-items/work-item-status.js';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { calendarDate, todayIn } from '../../common/utils/calendar.js';
@@ -132,7 +133,7 @@ export async function overviewWorkload(
       await tx.$queryRaw`
     WITH scoped_tasks AS (${tasks}), active_members AS (${members}), task_load AS (
       SELECT assignee_id AS userId,COUNT(*) AS taskCount,SUM(status='in_progress') AS inProgress,SUM(status='blocked') AS blocked,COALESCE(SUM(due_date<${today}),0) AS overdue
-      FROM scoped_tasks WHERE status IN ('todo','in_progress','blocked') GROUP BY assignee_id
+      FROM scoped_tasks WHERE status IN (${Prisma.join(taskExecutionStatusValues)}) GROUP BY assignee_id
     ), candidates AS (
       SELECT user_id AS userId FROM active_members UNION SELECT userId FROM task_load
     ), load_facts AS (
@@ -265,7 +266,7 @@ export async function overviewTaskAlerts(
   const condition =
     kind === 'blocked'
       ? Prisma.sql`t.status='blocked'`
-      : Prisma.sql`t.status IN ('todo','in_progress','blocked') AND t.due_date<${today}`;
+      : Prisma.sql`t.status IN (${Prisma.join(taskExecutionStatusValues)}) AND t.due_date<${today}`;
   const result = z.array(z.object({ payload: z.unknown(), total: n })).parse(
     await tx.$queryRaw`
       WITH matches AS (SELECT t.id,t.due_date FROM tasks t FORCE INDEX (idx_tasks_project_risk) ${taskWhere} AND ${condition}), selected AS (

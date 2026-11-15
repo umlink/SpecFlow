@@ -1,3 +1,4 @@
+import { taskExecutionStatusValues as executionStates } from '@/lib/work-item-definitions';
 import { TaskTechnicalPlanPanel } from './task-technical-plan-panel';
 import type { RichDocuments } from '@/lib/rich-text';
 import { useProjectAccess } from '@/features/projects';
@@ -101,7 +102,6 @@ const flatSections = [
   '[&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0 [&_[data-slot=card-footer]]:px-0',
 ].join(' ');
 
-const executionStates = ['todo', 'in_progress', 'blocked'] as const;
 type ExecutionState = (typeof executionStates)[number];
 /** Web 展示层的状态操作集合；最终以服务端 B-05 校验为准。 */
 function statusActions(status: TaskStatus): {

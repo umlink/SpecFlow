@@ -72,6 +72,7 @@ src/
 - Query key 必含数据依赖：如 `[tenantId, projectId, 'tasks', filters]`；组织资源省 projectId，全局/平台资源用独立命名空间。queryFn 传递 signal；切换上下文取消旧请求并隔离/清理对应缓存，不用上一租户 placeholderData。旧 mutation 响应不更新新上下文 UI。
 - 成功 mutation 按本次作用域失效相关 keys；默认写操作 retry=false。只读查询仅对临时网络/5xx 至多重试一次，401/403/404/409/参数错误不重试；主动取消或切上下文的 Abort 不重试、不弹失败 toast；AI 生成用显式 mutation，周报按原请求回查，不因组件挂载自动生成。
 - 表单字段错误留在表单；409 保留本人输入并说明版本/状态冲突，不能以重新 refetch 自动重置脏表单。相同错误只在负责该交互的一层提示一次。
+- 跨 feature 的优先级、任务/需求状态及标签统一使用 `lib/work-item-definitions.ts`，由值集合派生 schema、类型与选项；看板等特定场景的状态子集保留明确业务名称。服务端独立维护业务定义，通过契约核对一致性。
 - OpenAPI 类型只从 schema.d.ts 引用，外部不可信值校验后使用；生成接口类型不等于运行时验证。成功对象/分页和错误形状按契约，不把错误统一转成空数组或假成功。
 - 表单与边界校验的 Zod `error` 参数、issue 的 `message` 和 `safeParse` 的错误对象按 [Zod 4 错误字段](../../server/docs/development.md#zod-4-错误字段) 区分；不机械替换字段。HTTP 业务错误继续由统一 client 的 `apiError` 解析，调用方式见 [Web README：API与认证](../README.md#api与认证)。
 

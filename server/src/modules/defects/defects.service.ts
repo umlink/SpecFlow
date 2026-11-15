@@ -273,10 +273,19 @@ export class DefectsService {
     caseId: string | null | undefined,
   ) {
     if (!caseId) return null;
-    const row = await tx.testCases.findFirst({
-      where: { tenantId, projectId, id: caseId },
-      select: { id: true, code: true, title: true, requirementId: true },
-    });
+    const [row] = z
+      .array(
+        z.object({
+          id: z.string(),
+          code: z.string(),
+          title: z.string(),
+          requirementId: z.string(),
+        }),
+      )
+      .parse(
+        await tx.$queryRaw`SELECT id,code,title,requirement_id AS requirementId FROM test_cases
+        WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${caseId} FOR UPDATE`,
+      );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
@@ -524,6 +533,7 @@ export class DefectsService {
     projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      await tx.$queryRaw`SELECT id FROM defects WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
       const current = await tx.defects.findFirst({
         where: { tenantId, projectId, id },
         select: {
@@ -540,6 +550,8 @@ export class DefectsService {
       });
       if (!current) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       const manage = this.canManage(scope, actor);
+      if (actor.personalTokenId && current.assigneeId !== actor.userId)
+        throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       if (!this.canWrite(current, actor, manage))
         throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       if (current.version !== body.version)

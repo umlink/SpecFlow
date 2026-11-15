@@ -15,10 +15,9 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
-import { useSession } from '@/lib/auth/session';
+import { useProjectAccess } from '@/features/projects/use-project-access';
 import { paths } from '@/lib/paths';
 import { ProjectError } from '@/features/projects/project-feedback';
-import { projectQuery } from '@/features/projects/queries';
 import { formatHours, riskTypeLabels } from '@/features/projects/format';
 import { deleteWeeklyReport } from './api';
 import { generatedAtLabel, providerLabel, rangeLabel } from './format';
@@ -134,15 +133,23 @@ function StatsSection({ report }: { report: ReportDetail }) {
 }
 export function WeeklyReportDetailPage() {
   const { tenantId = '', projectId = '', reportId = '' } = useParams();
-  const session = useSession();
+  const access = useProjectAccess(tenantId, projectId);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const query = useQuery(reportQuery(tenantId, projectId, reportId));
-  const project = useQuery(projectQuery(tenantId, projectId));
+  const canDelete =
+    access.canWrite &&
+    Boolean(access.userId) &&
+    (access.canManage ||
+      access.leaderId === access.userId ||
+      query.data?.generatedBy.id === access.userId);
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const remove = useMutation({
-    mutationFn: () => deleteWeeklyReport(tenantId, projectId, reportId, crypto.randomUUID()),
+    mutationFn: () => {
+      if (!canDelete) throw new Error('当前无权删除该周报，或项目已只读。');
+      return deleteWeeklyReport(tenantId, projectId, reportId, crypto.randomUUID());
+    },
     onSuccess: async () => {
       await invalidateReports(queryClient, tenantId, projectId);
       setConfirmOpen(false);
@@ -179,8 +186,6 @@ export function WeeklyReportDetailPage() {
       </div>
     );
   const report = query.data;
-  const canDelete =
-    session.user?.id === report.generatedBy.id || project.data?.leader.id === session.user?.id;
   async function copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(report.contentMd);
@@ -274,7 +279,7 @@ export function WeeklyReportDetailPage() {
               type="button"
               variant="destructive"
               onClick={() => remove.mutate()}
-              disabled={remove.isPending}
+              disabled={!canDelete || remove.isPending}
             >
               {remove.isPending ? '正在删除…' : '确认删除'}
             </Button>
@@ -282,7 +287,9 @@ export function WeeklyReportDetailPage() {
         </DialogContent>
       </Dialog>
       {canDelete === false && (
-        <p className="text-xs text-muted-foreground">仅创建者或项目负责人可删除该报告。</p>
+        <p className="text-xs text-muted-foreground">
+          项目只读或暂无删除权限；仅生成者、项目负责人或组织管理者可在项目可写时删除。
+        </p>
       )}
     </div>
   );

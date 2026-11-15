@@ -79,7 +79,7 @@ for (const viewport of [
 ]) {
   test(`table scrollbars appear only while scrolling below the header ${viewport.width}`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize(viewport);
     await mockApi(page);
     await manyRequirements(page);
@@ -127,7 +127,7 @@ for (const viewport of [
       .poll(() => region.evaluate((element: { scrollTop: number }) => element.scrollTop))
       .toBeGreaterThan(beforeDrag);
     await page.screenshot({
-      path: `../.project-flow/evidence/table-scrollbars/scrolling-${viewport.width}.png`,
+      path: testInfo.outputPath(`scrolling-${viewport.width}.png`),
     });
     await page.mouse.up();
     // Staying hovered after scrolling stops must not keep either track visible.
@@ -141,11 +141,13 @@ for (const viewport of [
       .toBeGreaterThan(scrollTop);
     await expect(vertical).toHaveCSS('opacity', '0');
     await page.screenshot({
-      path: `../.project-flow/evidence/table-scrollbars/idle-${viewport.width}.png`,
+      path: testInfo.outputPath(`idle-${viewport.width}.png`),
     });
   });
 
-  test(`requirement table layout and sticky columns ${viewport.width}`, async ({ page }) => {
+  test(`requirement table layout and sticky columns ${viewport.width}`, async ({
+    page,
+  }, testInfo) => {
     await page.setViewportSize(viewport);
     await mockApi(page);
     await manyRequirements(page);
@@ -184,7 +186,7 @@ for (const viewport of [
       element.scrollTop = 0;
     });
     await page.screenshot({
-      path: `../.project-flow/evidence/requirement-table-browser/requirements-${viewport.width}.png`,
+      path: testInfo.outputPath(`requirements-${viewport.width}.png`),
       fullPage: true,
     });
     expect(errors).toEqual([]);

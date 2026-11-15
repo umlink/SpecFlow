@@ -1,3 +1,4 @@
+import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import type { OnModuleInit } from '@nestjs/common';
@@ -480,9 +481,7 @@ export class AttachmentsService implements OnModuleInit {
     await this.db.$transaction(async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
       const row = await this.locked(tx, tenantId, projectId, id);
-      const manager =
-        ['owner', 'admin'].includes(scope.member.role) ||
-        (scope.project.leaderId === actor.userId && scope.projectMember?.role === 'leader');
+      const manager = isProjectManager(actor, scope);
       if (row.uploaderId !== actor.userId && !manager)
         throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       if (row.status === 'deleted') return;

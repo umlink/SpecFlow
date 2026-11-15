@@ -1,3 +1,4 @@
+import { prioritySchema, requirementStatusSchema } from '@/lib/work-item-definitions';
 import { documentsSchema } from '@/lib/rich-text';
 import { labelSummarySchema } from '@/features/labels';
 import { z } from 'zod';
@@ -6,14 +7,7 @@ import type { operations } from '@/lib/api/schema';
 const instant = z.iso.datetime({ offset: true });
 const count = z.number().int().nonnegative();
 const userSummary = z.object({ id: z.uuid(), displayName: z.string() });
-export const requirementStatusSchema = z.enum([
-  'draft',
-  'confirmed',
-  'in_progress',
-  'done',
-  'cancelled',
-]);
-export const prioritySchema = z.enum(['P0', 'P1', 'P2', 'P3']);
+
 export const pageInfoSchema = z.object({
   nextCursor: z.string().nullable(),
   hasMore: z.boolean(),
@@ -105,3 +99,5 @@ export type RequirementList = z.infer<typeof requirementListSchema>;
 export type RequirementDetail = z.infer<typeof requirementDetailSchema>;
 export type RequirementHistory = z.infer<typeof requirementHistorySchema>;
 export type RequirementFormValues = z.infer<typeof requirementFormSchema>;
+
+export { prioritySchema, requirementStatusSchema };

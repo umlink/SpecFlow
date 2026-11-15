@@ -1,3 +1,7 @@
+import {
+  prioritySchema as taskPrioritySchema,
+  taskStatusSchema,
+} from '@/lib/work-item-definitions';
 import { documentsSchema } from '@/lib/rich-text';
 import { labelSummarySchema } from '@/features/labels';
 import { z } from 'zod';
@@ -10,8 +14,7 @@ const pageInfo = z.object({
   nextCursor: z.string().nullable(),
   hasMore: z.boolean(),
 });
-export const taskStatusSchema = z.enum(['todo', 'in_progress', 'blocked', 'done', 'cancelled']);
-export const taskPrioritySchema = z.enum(['P0', 'P1', 'P2', 'P3']);
+
 export const taskSummarySchema = z.object({
   parentTaskId: z.uuid().nullable().optional(),
   labels: z.array(labelSummarySchema).optional(),
@@ -105,3 +108,5 @@ export const childTasksSchema = z.object({
   cancelledActualHours: z.string(),
   parentActualHours: z.string(),
 });
+
+export { taskPrioritySchema, taskStatusSchema };

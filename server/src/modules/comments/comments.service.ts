@@ -1,3 +1,4 @@
+import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -488,9 +489,7 @@ export class CommentsService {
       const hint = await this.hint(tx, tenantId, projectId, id);
       await this.source(tx, tenantId, projectId, hint.documentType, hint.documentId);
       const row = await this.lockedComment(tx, tenantId, projectId, id);
-      const manager =
-        ['owner', 'admin'].includes(scope.member.role) ||
-        (scope.project.leaderId === actor.userId && scope.projectMember?.role === 'leader');
+      const manager = isProjectManager(actor, scope);
       if (row.authorId !== actor.userId && !manager)
         throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       await idempotent(

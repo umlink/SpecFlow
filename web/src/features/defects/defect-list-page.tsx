@@ -1,3 +1,5 @@
+import { canEditDefect } from './permissions';
+import { priorityLabels } from '@/lib/work-item-definitions';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Badge } from '@/components/ui/badge';
 import { useCallback, useMemo, useState } from 'react';
@@ -57,7 +59,7 @@ const statusLabels: Record<DefectStatus, string> = {
   reopened: '已重开',
 };
 const severityLabels = { critical: '致命', high: '高', medium: '中', low: '低' } as const;
-const priorityLabels = { P0: 'P0', P1: 'P1', P2: 'P2', P3: 'P3' } as const;
+
 const resolutionLabels: Record<DefectResolution, string> = {
   fixed: '已修复',
   not_a_bug: '不是问题',
@@ -131,7 +133,11 @@ export function DefectListPage() {
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const cache = useQueryClient();
-  const { canWrite } = useProjectAccess(tenantId, projectId);
+  const { canWrite, canManage, userId, leaderId } = useProjectAccess(tenantId, projectId);
+  const access = useMemo(
+    () => ({ canWrite, canManage, userId, leaderId }),
+    [canWrite, canManage, userId, leaderId],
+  );
   const refresh = useCallback(
     () => cache.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] }),
     [cache, tenantId, projectId],
@@ -176,7 +182,7 @@ export function DefectListPage() {
               value,
               label: defectSceneLabels[value],
             }))}
-            disabled={!canWrite}
+            disabled={!canEditDefect(row.original, access)}
             onRefresh={refresh}
             onSave={async (value) => {
               await updateDefect(tenantId, projectId, row.original.id, {
@@ -199,7 +205,7 @@ export function DefectListPage() {
             value={row.original.priority}
             triggerContent={<PriorityBadge priority={row.original.priority} />}
             options={defectPrioritySchema.options.map((value) => ({ value, label: value }))}
-            disabled={!canWrite}
+            disabled={!canEditDefect(row.original, access)}
             onRefresh={refresh}
             onSave={async (value) => {
               await updateDefect(tenantId, projectId, row.original.id, {
@@ -225,7 +231,7 @@ export function DefectListPage() {
               value,
               label: severityLabels[value],
             }))}
-            disabled={!canWrite}
+            disabled={!canEditDefect(row.original, access)}
             onRefresh={refresh}
             onSave={async (value) => {
               await updateDefect(tenantId, projectId, row.original.id, {
@@ -251,7 +257,7 @@ export function DefectListPage() {
           row.original.requirement?.code ?? row.original.requirementSnapshot?.code ?? '未关联需求',
       },
     ],
-    [canWrite, tenantId, projectId, navigate, refresh],
+    [access, tenantId, projectId, navigate, refresh],
   );
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {

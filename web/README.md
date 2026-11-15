@@ -78,6 +78,8 @@ E2E 需要可用浏览器。本机已验证 Chrome 可用时优先设置 `PLAYWR
 
 常规 E2E 由 [Playwright 配置](playwright.config.ts) 启动 Vite，业务请求通过各用例的 route 或 [共享 mockApi](e2e/support/api-fixture.ts) 拦截，部分流场景使用本地 HTTP 桩；不启动真实应用后端或访问共享开发库。这些前端契约/交互验证与真实专用测试库联调分别记录，不能混称真实 API 测试。
 
+测试截图使用 `testInfo.outputPath(...)` 写入当前用例的 Playwright 输出目录（当前配置为 `docs/temp/playwright/`，可用 `--output` 指定），随用例、并行 worker 和重试隔离，不再维护仓库中的固定截图证据目录。默认测试产物忽略规则见 [根 .gitignore](../.gitignore)。
+
 真实联调辅助脚本是 `server/scripts/browser-fixture.mjs`，严格要求 `TEST_DATABASE_URL` 指向 `krflow_test` 专用库，使用3001或3100端口、唯一合成用户/组织及私有临时凭据文件。终止该进程会清理自身记录；不reset/drop数据库，不用于演示或生产初始化。
 
 ## API与认证

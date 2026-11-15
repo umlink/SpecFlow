@@ -1,3 +1,4 @@
+import { prioritySchema, priorityValues } from '@/lib/work-item-definitions';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useEffect, useRef, useState } from 'react';
@@ -48,7 +49,7 @@ const formSchema = z.object({
   assigneeId: z.uuid('请选择责任人'),
   requirementId: z.string().uuid('请选择关联需求'),
   title: z.string().trim().min(1, '请输入用例名称').max(200, '用例名称不能超过 200 个字符'),
-  priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+  priority: prioritySchema,
   method: z.enum(['api', 'browser', 'script', 'manual']),
   preconditionMd: z.string().max(10000).optional(),
   steps: z
@@ -349,7 +350,7 @@ export function TestCaseEditorDialog({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {['P0', 'P1', 'P2', 'P3'].map((value) => (
+                        {priorityValues.map((value) => (
                           <SelectItem key={value} value={value}>
                             {value}
                           </SelectItem>

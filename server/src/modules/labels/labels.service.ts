@@ -1,3 +1,4 @@
+import { isProjectManager } from '../access/project-permissions.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { z } from 'zod';
@@ -35,10 +36,7 @@ export class LabelsService {
       return {
         items: items.map((row) => labelView(row)),
         total: items.length,
-        canManage:
-          scope.project.status === 'active' &&
-          (['owner', 'admin'].includes(scope.member.role) ||
-            (scope.projectMember?.role === 'leader' && scope.project.leaderId === actor.userId)),
+        canManage: scope.project.status === 'active' && isProjectManager(actor, scope),
       };
     });
   }

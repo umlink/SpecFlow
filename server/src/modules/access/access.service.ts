@@ -1,3 +1,4 @@
+import { isProjectManager } from './project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -78,15 +79,14 @@ function projectContext(
   const projectMember = membership?.status === 'active' ? membership : null;
   if (options.requireContent !== false && !projectMember)
     throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-  const canManage =
-    ['owner', 'admin'].includes(scope.member.role) ||
-    (projectMember?.role === 'leader' && project.leaderId === actor.userId);
+  const context = { ...scope, project, projectMember };
+  const canManage = isProjectManager(actor, context);
   if (options.manage && !canManage) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
   if (options.requireContent === false && !options.manage && !projectMember)
     throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
   if (options.write && project.status !== 'active')
     throw new BusinessError(409, 'PROJECT_ARCHIVED');
-  return { ...scope, project, projectMember };
+  return context;
 }
 
 @Injectable()

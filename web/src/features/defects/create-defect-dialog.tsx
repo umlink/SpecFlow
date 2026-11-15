@@ -1,3 +1,4 @@
+import { priorityValues } from '@/lib/work-item-definitions';
 import { documentsSchema } from '@/lib/rich-text';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -401,7 +402,7 @@ export function CreateDefectDialog({
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {(['P0', 'P1', 'P2', 'P3'] as const).map((value) => (
+                    {priorityValues.map((value) => (
                       <SelectItem key={value} value={value}>
                         <PriorityBadge priority={value} />
                       </SelectItem>

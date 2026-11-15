@@ -11,7 +11,7 @@ if (
 )
   throw new Error('Dedicated test database required');
 const db = new PrismaClient({ datasourceUrl: value, log: [{ level: 'query', emit: 'event' }] });
-const evidence = new URL('../../.project-flow/evidence/', import.meta.url);
+const evidence = new URL('../../docs/temp/performance/', import.meta.url);
 const baseline = JSON.parse(await readFile(new URL('performance-baseline.json', evidence), 'utf8'));
 const inspector = new Session();
 inspector.connect();

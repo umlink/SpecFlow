@@ -1,3 +1,4 @@
+import { priorityValues } from '@/lib/work-item-definitions';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
@@ -17,7 +18,7 @@ import { executionStatusLabels, TestCaseStatus } from './test-case-status';
 import type { TestCaseInlineEdit } from './use-test-case-inline-edit';
 import type { TestCaseSummary } from './schemas';
 
-const priorityOptions = ['P0', 'P1', 'P2', 'P3'] as const;
+const priorityOptions = priorityValues;
 const executionStatusOptions = Object.entries(executionStatusLabels) as [
   'pending' | 'passed' | 'failed',
   string,

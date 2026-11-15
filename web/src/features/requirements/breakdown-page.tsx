@@ -1,3 +1,4 @@
+import { useAssistantOperation, requestFailureText } from './use-assistant-operation';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
@@ -74,7 +75,7 @@ import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { useSession } from '@/lib/auth/session';
 import { paths } from '@/lib/paths';
 import { detailReturnPath } from '@/lib/detail-navigation';
-import { ApiError, isAbortError, retryReadFailure } from '@/lib/api/client';
+import { ApiError, retryReadFailure } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { projectQuery } from '@/features/projects';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
@@ -90,15 +91,13 @@ import {
 import {
   createAnalysisConversation,
   deleteAnalysisConversation,
-  streamAnalysisMessage,
   getAssistantDrafts,
-  getAssistantRequestByKey,
   getAnalysisRequest,
   cancelAnalysisRequest,
 } from './requirement-assistant-api';
 import { AssistantDraftEditor } from './requirement-assistant-drafts';
-import { createAssistantTextPlayback, AssistantStreamingMarkdown } from './assistant-text-playback';
-import type { ResourceScope, AnalysisInput, AnalysisMessage } from './resource-schemas';
+import { AssistantStreamingMarkdown } from './assistant-text-playback';
+import type { ResourceScope, AnalysisMessage } from './resource-schemas';
 
 const suggestions = [
   '帮我解释这个需求的目标、角色和主要流程',
@@ -113,18 +112,6 @@ const statuses = {
   invalid: '请求已失效',
   completed: '',
 };
-const requestFailureMessages: Readonly<Record<string, string>> = {
-  SOURCE_CHANGED: '参考资料已变化，本次生成未保存，请重新核对资料。',
-  AI_CANCELLED: '本次生成已主动取消。',
-  AI_TIMEOUT: '模型生成超时，请稍后重试。',
-  AI_OUTPUT_INVALID: '模型返回格式或来源校验未通过，请重新生成。',
-  AI_QUOTA_EXCEEDED: '组织 AI 额度不足，请联系管理员。',
-  AI_FEATURE_DISABLED: '该 AI 能力已停用，已有对话仍可阅读。',
-  AI_PROVIDER_DISABLED: '模型服务已停用，请联系管理员。',
-  UPSTREAM_ERROR: '模型服务暂时不可用，请稍后重试。',
-};
-const requestFailureText = (code: string | null) =>
-  requestFailureMessages[code ?? ''] ?? '请求未完成，请核对当前权限、资料和 AI 配置后重试。';
 const coverage = {
   covered: '已覆盖',
   partial: '部分覆盖',
@@ -183,12 +170,6 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
     conversationEntries.push({ kind: 'drafts' });
   }
   const conversation = messages.data?.pages[0]?.conversation;
-  const [question, setQuestion] = useState('');
-  const [submission, setSubmission] = useState<{
-    question: string;
-    requestId: string | null;
-  } | null>(null);
-  const submittedQuestion = useRef('');
   type Selection = {
     mode: 'all' | 'selected';
     selected: string[];
@@ -217,19 +198,45 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
     setSelection({ ...currentSelection, includeTasks });
   const setIncludePrototypes = (includePrototypes: boolean) =>
     setSelection({ ...currentSelection, includePrototypes });
-  const [preview, setPreview] = useState('');
-  const [playback] = useState(createAssistantTextPlayback);
-  const [animatedRequestId, setAnimatedRequestId] = useState<string | null>(null);
-  const [error, setError] = useState('');
   const [dirtyDraft, setDirtyDraft] = useState(false);
   const onDirty = useCallback((dirty: boolean) => setDirtyDraft(dirty), []);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletedCid, setDeletedCid] = useState('');
-  const [localRequest, setLocalRequest] = useState<string | null>(null);
-  const [uncertain, setUncertain] = useState(false);
-  const operation = useRef<{ cid: string; body: AnalysisInput; key: string } | null>(null);
-  const controller = useRef<AbortController | null>(null);
   const promptForm = useRef<HTMLFormElement>(null);
+  const refresh = useCallback(async () => {
+    await client.invalidateQueries({ queryKey: resourceKeys(scope) });
+  }, [client, scope]);
+  const {
+    question,
+    setQuestion,
+    submission,
+    preview,
+    playback,
+    animatedRequestId,
+    setError,
+    error,
+    localRequest,
+    uncertain,
+    setUncertain,
+    mutation,
+    clearOperation,
+    prepareStop,
+    finishStop,
+    retryWith,
+  } = useAssistantOperation({
+    scope,
+    cid,
+    conversation,
+    requirementVersion: requirement.data?.version,
+    prdVersion: documents.data?.prdVersion,
+    draftVersion: draftQuery.data?.draftVersion,
+    hasPendingDraft: draftQuery.data?.draftSet?.state === 'pending',
+    selection: currentSelection,
+    files: documents.data?.items.filter((n) => n.nodeType === 'file') ?? [],
+    dirtyDraft,
+    onConversationCreated: setCreatedCid,
+    refresh,
+  });
   const localCompleted = rows.some(
     (row) =>
       row.aiRequestId === localRequest && row.role === 'assistant' && row.status !== 'pending',
@@ -240,142 +247,6 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
   const returnTo =
     detailReturnPath(params.get('returnTo'), tenantId, projectId) ??
     paths.requirement(tenantId, projectId, requirementId);
-  const refresh = useCallback(async () => {
-    await client.invalidateQueries({ queryKey: resourceKeys(scope) });
-  }, [client, scope]);
-  useEffect(() => () => controller.current?.abort(), []);
-  const mutation = useMutation({
-    mutationFn: async (intent: 'discussion' | 'breakdown' | 'recover' | 'retry') => {
-      setError('');
-      if (intent === 'recover') {
-        if (!operation.current) return;
-        const result = await getAssistantRequestByKey(
-          scope,
-          operation.current.cid,
-          operation.current.key,
-          new AbortController().signal,
-        );
-        setLocalRequest(result.status === 'processing' ? result.requestId : null);
-        setSubmission((old) => (old ? { ...old, requestId: result.requestId } : old));
-        setUncertain(false);
-        if (result.status === 'success' || result.status === 'processing') setQuestion('');
-        if (result.status === 'failed' || result.status === 'invalid')
-          setError(requestFailureText(result.errorCode));
-        await refresh();
-        if (result.status !== 'processing') setSubmission(null);
-        return;
-      }
-      if (dirtyDraft) throw new Error('请先保存任务草稿，再讨论或生成。');
-      if (intent !== 'retry') {
-        if (!requirement.data || !documents.data) return;
-        if (intent === 'breakdown' && draftQuery.data?.draftSet?.state === 'pending') {
-          setError('再次生成会替换当前草稿；请点击“确认重新生成”。');
-          return;
-        }
-        const sentQuestion =
-          question.trim() ||
-          (intent === 'breakdown' ? '请基于当前需求、讨论和已保存草稿生成完整任务草稿。' : '');
-        submittedQuestion.current = sentQuestion;
-        playback.reset();
-        setAnimatedRequestId(null);
-        operation.current = null;
-        setSubmission({ question: sentQuestion, requestId: null });
-        setQuestion('');
-        let current = conversation;
-        let activeCid = cid;
-        if (!activeCid) {
-          current = await createAnalysisConversation(scope, crypto.randomUUID());
-          activeCid = current.id;
-          setCreatedCid(activeCid);
-        }
-        if (!current) throw new Error('会话尚未加载完成，请稍后重试。');
-        operation.current = {
-          cid: activeCid,
-          key: crypto.randomUUID(),
-          body: {
-            intent,
-            conversationVersion: current.version,
-            draftVersion: draftQuery.data?.draftVersion ?? current.draftVersion,
-            question: sentQuestion,
-            context: {
-              mode,
-              requirementVersion: requirement.data.version,
-              prdVersion: documents.data.prdVersion,
-              includeLinkedTasks: includeTasks,
-              includePrototypes,
-              ...(mode === 'selected'
-                ? {
-                    documents: files
-                      .filter((f) => selected.includes(f.id))
-                      .map((f) => ({ resourceId: f.id, contentRevision: f.contentRevision })),
-                  }
-                : {}),
-            },
-          },
-        };
-      }
-      const attempt = operation.current;
-      if (!attempt) return;
-      if (intent === 'retry') playback.reset();
-      if (intent === 'retry' && !submission) {
-        playback.reset();
-        setAnimatedRequestId(null);
-        submittedQuestion.current = attempt.body.question;
-        setSubmission({ question: attempt.body.question, requestId: null });
-        setQuestion('');
-      }
-      const abort = new AbortController();
-      controller.current = abort;
-      setPreview('');
-      setUncertain(false);
-      const result = await streamAnalysisMessage(
-        scope,
-        attempt.cid,
-        attempt.body,
-        attempt.key,
-        abort.signal,
-        (event) => {
-          if (event.type === 'started') {
-            setAnimatedRequestId(event.requestId);
-            setLocalRequest(event.requestId);
-            setSubmission((old) => (old ? { ...old, requestId: event.requestId } : old));
-            setQuestion('');
-            void refresh();
-          } else if (event.type === 'preview') setPreview(event.text);
-          else {
-            playback.reset();
-            setPreview('');
-          }
-        },
-      );
-      setLocalRequest(result.status === 'processing' ? result.requestId : null);
-      setQuestion('');
-      if (result.status === 'failed' || result.status === 'invalid')
-        setError(requestFailureText(result.errorCode));
-      await refresh();
-      setPreview('');
-      if (result.status !== 'processing') setSubmission(null);
-    },
-    onError: (failure, intent) => {
-      playback.reset();
-      setAnimatedRequestId(null);
-      if (isAbortError(failure)) return;
-      setPreview('');
-      const unknown =
-        !(failure instanceof ApiError) ||
-        failure.status === null ||
-        failure.status >= 500 ||
-        (intent === 'recover' && failure.status === 404);
-      const recoverable = Boolean(operation.current) && unknown;
-      setUncertain(recoverable);
-      if (!recoverable) {
-        setQuestion((current) => current || submittedQuestion.current);
-        setSubmission(null);
-      }
-      setError(failure instanceof Error ? failure.message : '请求失败，请回查原操作。');
-      void refresh();
-    },
-  });
   const manage = useMutation({
     mutationFn: async (action: 'new' | 'delete' | 'stop') => {
       setError('');
@@ -391,17 +262,14 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
         await client.invalidateQueries({ queryKey: [...analysisKeys(scope), 'conversations'] });
         setQuestion('');
         setUncertain(false);
-        operation.current = null;
+        clearOperation();
         setDeleteOpen(false);
         setCreatedCid('');
         if (requestedCid) setDeletedCid(cid);
       } else if (action === 'stop' && pending) {
-        playback.reset();
-        setAnimatedRequestId(null);
+        prepareStop();
         await cancelAnalysisRequest(scope, cid, pending);
-        setLocalRequest(null);
-        controller.current?.abort();
-        setPreview('');
+        finishStop();
       }
       await refresh();
     },
@@ -1202,28 +1070,23 @@ function AssistantSession({ scope, requestedCid }: { scope: ResourceScope; reque
   );
   function generateReplacement() {
     if (!conversation || !requirement.data || !documents.data) return;
-    operation.current = {
-      cid,
-      key: crypto.randomUUID(),
-      body: {
-        intent: 'breakdown',
-        conversationVersion: conversation.version,
-        draftVersion: draftQuery.data?.draftVersion ?? conversation.draftVersion,
-        question: question.trim() || '请结合讨论和已保存草稿重新生成完整的任务草稿集合。',
-        context: {
-          mode,
-          requirementVersion: requirement.data.version,
-          prdVersion: documents.data.prdVersion,
-          ...(mode === 'selected'
-            ? {
-                documents: files
-                  .filter((f) => selected.includes(f.id))
-                  .map((f) => ({ resourceId: f.id, contentRevision: f.contentRevision })),
-              }
-            : {}),
-        },
+    retryWith({
+      intent: 'breakdown',
+      conversationVersion: conversation.version,
+      draftVersion: draftQuery.data?.draftVersion ?? conversation.draftVersion,
+      question: question.trim() || '请结合讨论和已保存草稿重新生成完整的任务草稿集合。',
+      context: {
+        mode,
+        requirementVersion: requirement.data.version,
+        prdVersion: documents.data.prdVersion,
+        ...(mode === 'selected'
+          ? {
+              documents: files
+                .filter((f) => selected.includes(f.id))
+                .map((f) => ({ resourceId: f.id, contentRevision: f.contentRevision })),
+            }
+          : {}),
       },
-    };
-    mutation.mutate('retry');
+    });
   }
 }

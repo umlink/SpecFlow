@@ -1,5 +1,6 @@
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { useUrlDraft } from '@/hooks/use-url-draft';
+import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { AlertCircle, FileText, ListTodo, MessageSquare, Search } from 'lucide-react';
@@ -19,8 +20,8 @@ import { useSession } from '@/lib/auth/session';
 import { searchResultsQuery } from './queries';
 import { hitPath } from './search-command';
 import { searchTypeLabels, searchTypeSchema } from './schemas';
-import { requirementStatusLabels, taskStatusLabels } from '@/features/projects/format';
-import type { SearchType } from './schemas';
+import { requirementStatusLabels, taskStatusLabels } from '@/lib/work-item-definitions';
+import type { SearchResult, SearchType } from './schemas';
 
 const PAGE_SIZE = 20;
 const icons = {
@@ -38,7 +39,6 @@ export function SearchPage() {
   const type = searchTypeSchema.safeParse(params.get('type') ?? undefined).data;
   const [draft, setDraft] = useUrlDraft(q);
   const query = useInfiniteQuery(searchResultsQuery(tenantId, q, type, PAGE_SIZE));
-  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
       const values = new URLSearchParams(previous);
@@ -99,115 +99,132 @@ export function SearchPage() {
         </Select>
         {query.data?.pages[0] && (
           <span className="text-xs text-muted-foreground">
-            共 {query.data.pages[0].total} 条 ·{' '}
-            {query.data.pages[0].mode === 'fulltext'
-              ? '全文检索'
-              : query.data.pages[0].mode === 'code'
-                ? '编码精确匹配'
-                : '模糊匹配'}
+            共 {query.data.pages[0].total} 条 · {searchModeLabels[query.data.pages[0].mode]}
           </span>
         )}
       </div>
-      {q.trim().length > 100 ? (
-        <Alert variant="destructive">
-          <AlertTitle>搜索关键词过长</AlertTitle>
-          <AlertDescription>请输入不超过 100 个字符的关键词。</AlertDescription>
-        </Alert>
-      ) : !q ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">输入关键词开始搜索。</p>
-      ) : query.isPending ? (
-        <div role="status" aria-label="正在搜索" className="flex flex-col gap-2">
-          {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="h-16 w-full rounded-lg" />
-          ))}
-          <span className="sr-only">正在搜索</span>
-        </div>
-      ) : query.isError ? (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>搜索失败</AlertTitle>
-          <AlertDescription>
-            <p>
-              {query.error instanceof ApiError && query.error.status === 504
-                ? '检索超时，请缩小关键词范围后重试。'
-                : query.error instanceof ApiError
-                  ? query.error.message
-                  : '请稍后重试。'}
-            </p>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => void query.refetch()}
-            >
-              重新搜索
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : rows.length ? (
-        <div className="flex min-w-0 flex-col gap-3">
-          <ul className="m-0 list-none divide-y rounded-xl p-0 ring-1 ring-border">
-            {rows.map((hit) => {
-              const Icon = icons[hit.type];
-              return (
-                <li key={`${hit.type}-${hit.id}`}>
-                  <Link
-                    to={withDetailReturn(hitPath(tenantId, hit), sourcePath)}
-                    className="flex items-start gap-3 px-3 py-3 text-sm transition-colors hover:bg-accent/60"
-                  >
-                    <Icon
-                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {hit.code}
-                        </span>
-                        <span className="truncate font-medium">{hit.title}</span>
-                      </span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {searchTypeLabels[hit.type]} · {hit.project.name} ·{' '}
-                        {(hit.documentType === 'task' ? taskStatusLabels : requirementStatusLabels)[
-                          hit.status
-                        ] ?? hit.status}
-                      </span>
-                      {hit.excerpt && (
-                        <span className="line-clamp-2 text-xs text-muted-foreground">
-                          {hit.excerpt}
-                        </span>
-                      )}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span aria-live="polite">
-              共 {query.data?.pages[0]?.total ?? rows.length} 条 · 已加载 {rows.length} 条
-            </span>
-            {query.hasNextPage && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={query.isFetchingNextPage}
-                onClick={() => void query.fetchNextPage()}
-              >
-                {query.isFetchingNextPage ? '正在加载…' : '加载更多'}
-              </Button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <p className="py-10 text-center text-sm text-muted-foreground">
-          没有匹配「{q}」的内容；换个关键词或清除类型筛选再试。
-        </p>
-      )}
+      <SearchResults q={q} query={query} tenantId={tenantId} sourcePath={sourcePath} />
       <p className="text-xs text-muted-foreground">
         当前身份：{session.user?.displayName ?? '未知'}。
       </p>
     </div>
+  );
+}
+
+const searchModeLabels = {
+  fulltext: '全文检索',
+  code: '编码精确匹配',
+  like: '模糊匹配',
+} satisfies Record<SearchResult['mode'], string>;
+function searchErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return '请稍后重试。';
+  if (error.status === 504) return '检索超时，请缩小关键词范围后重试。';
+  return error.message;
+}
+function SearchResults({
+  q,
+  query,
+  tenantId,
+  sourcePath,
+}: {
+  q: string;
+  query: UseInfiniteQueryResult<InfiniteData<SearchResult>, unknown>;
+  tenantId: string;
+  sourcePath: string;
+}) {
+  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  if (q.trim().length > 100)
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>搜索关键词过长</AlertTitle>
+        <AlertDescription>请输入不超过 100 个字符的关键词。</AlertDescription>
+      </Alert>
+    );
+  if (!q)
+    return <p className="py-10 text-center text-sm text-muted-foreground">输入关键词开始搜索。</p>;
+  if (query.isPending)
+    return (
+      <div role="status" aria-label="正在搜索" className="flex flex-col gap-2">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-16 w-full rounded-lg" />
+        ))}
+        <span className="sr-only">正在搜索</span>
+      </div>
+    );
+  if (query.isError)
+    return (
+      <Alert variant="destructive">
+        <AlertCircle />
+        <AlertTitle>搜索失败</AlertTitle>
+        <AlertDescription>
+          <p>{searchErrorMessage(query.error)}</p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void query.refetch()}>
+            重新搜索
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  if (rows.length > 0)
+    return (
+      <div className="flex min-w-0 flex-col gap-3">
+        <ul className="m-0 list-none divide-y rounded-xl p-0 ring-1 ring-border">
+          {rows.map((hit) => {
+            const Icon = icons[hit.type];
+            return (
+              <li key={`${hit.type}-${hit.id}`}>
+                <Link
+                  to={withDetailReturn(hitPath(tenantId, hit), sourcePath)}
+                  className="flex items-start gap-3 px-3 py-3 text-sm transition-colors hover:bg-accent/60"
+                >
+                  <Icon
+                    className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {hit.code}
+                      </span>
+                      <span className="truncate font-medium">{hit.title}</span>
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {searchTypeLabels[hit.type]} · {hit.project.name} ·{' '}
+                      {(hit.documentType === 'task' ? taskStatusLabels : requirementStatusLabels)[
+                        hit.status
+                      ] ?? hit.status}
+                    </span>
+                    {hit.excerpt && (
+                      <span className="line-clamp-2 text-xs text-muted-foreground">
+                        {hit.excerpt}
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span aria-live="polite">
+            共 {query.data?.pages[0]?.total ?? rows.length} 条 · 已加载 {rows.length} 条
+          </span>
+          {query.hasNextPage && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={query.isFetchingNextPage}
+              onClick={() => void query.fetchNextPage()}
+            >
+              {query.isFetchingNextPage ? '正在加载…' : '加载更多'}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  return (
+    <p className="py-10 text-center text-sm text-muted-foreground">
+      没有匹配「{q}」的内容；换个关键词或清除类型筛选再试。
+    </p>
   );
 }

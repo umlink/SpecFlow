@@ -12,11 +12,11 @@ const url = process.env.TEST_DATABASE_URL;
 if (!url || !/^\/krflow_test(?:_[a-z0-9]+)?$/.test(new URL(url).pathname))
   throw new Error('Dedicated test database required.');
 const evidencePath = new URL(
-  '../../.project-flow/evidence/performance-baseline.json',
+  '../../docs/temp/performance/performance-baseline.json',
   import.meta.url,
 );
 const statusPath = new URL(
-  '../../.project-flow/evidence/performance-fixture-status.json',
+  '../../docs/temp/performance/performance-fixture-status.json',
   import.meta.url,
 );
 const baseline = JSON.parse(await readFile(evidencePath, 'utf8'));

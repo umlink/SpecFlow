@@ -1,3 +1,9 @@
+import {
+  prioritySchema as priority,
+  taskStatusSchema as taskStatus,
+  requirementStatusSchema as requirementStatus,
+  taskExecutionStatusSchema,
+} from '@/lib/work-item-definitions';
 import { documentsSchema } from '@/lib/rich-text';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
@@ -6,7 +12,7 @@ const count = z.number().int().nonnegative();
 const projectSchema = z.object({ id: z.uuid(), name: z.string() });
 const date = z.iso.date();
 const instant = z.iso.datetime({ offset: true });
-const priority = z.enum(['P0', 'P1', 'P2', 'P3']);
+
 const timezone = z.string().refine((value) => {
   try {
     new Intl.DateTimeFormat('zh-CN', { timeZone: value }).format();
@@ -15,14 +21,13 @@ const timezone = z.string().refine((value) => {
     return false;
   }
 }, 'Invalid timezone');
-const taskStatus = z.enum(['todo', 'in_progress', 'blocked', 'done', 'cancelled']);
-const requirementStatus = z.enum(['draft', 'confirmed', 'in_progress', 'done', 'cancelled']);
+
 export const myTaskSchema = z.object({
   id: z.uuid(),
   code: z.string().min(1).max(32),
   project: projectSchema,
   title: z.string(),
-  status: z.enum(['todo', 'in_progress', 'blocked']),
+  status: taskExecutionStatusSchema,
   priority,
   dueDate: date.nullable(),
   updatedAt: instant,

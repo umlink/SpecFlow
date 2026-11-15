@@ -2,7 +2,7 @@ import { fixtureCode } from './support/business-code.js';
 import { it, expect } from 'vitest';
 import { Prisma } from '@prisma/client';
 import { cpus, totalmem, freemem, platform, arch } from 'node:os';
-import { writeFile, statfs } from 'node:fs/promises';
+import { mkdir, writeFile, statfs } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { newId } from '../src/common/utils/id.js';
 import { AuthService } from '../src/modules/identity/auth.service.js';
@@ -13,6 +13,11 @@ import { testDatabase } from './support/database.js';
 it.skipIf(process.env.KRFLOW_PERF !== '1')(
   'records the isolated 200k-task/1m-entry baseline and cleans only its own tenant',
   async () => {
+    const output = new URL(
+      '../../docs/temp/performance/performance-baseline.json',
+      import.meta.url,
+    );
+    await mkdir(new URL('.', output), { recursive: true });
     const f = await scopedFixture(),
       extraUsers: string[] = [];
     const retain = process.env.KRFLOW_PERF_RETAIN === '1';
@@ -361,7 +366,6 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
       result.finishedMeasurementAt = new Date().toISOString();
       result.memory = process.memoryUsage();
       result.resourceUsage = process.resourceUsage();
-      const output = '../.project-flow/evidence/performance-baseline.json';
       const serialize = (value: unknown) =>
         JSON.stringify(
           value,

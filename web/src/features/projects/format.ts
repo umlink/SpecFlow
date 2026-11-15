@@ -1,23 +1,8 @@
-export const taskStatusLabels: Record<string, string> = {
-  todo: '待办',
-  in_progress: '进行中',
-  blocked: '阻塞',
-  done: '已完成',
-  cancelled: '已取消',
-};
-export const requirementStatusLabels: Record<string, string> = {
-  draft: '草案',
-  confirmed: '已确认',
-  in_progress: '实现中',
-  done: '已完成',
-  cancelled: '已取消',
-};
-export const priorityLabels: Record<string, string> = {
-  P0: 'P0',
-  P1: 'P1',
-  P2: 'P2',
-  P3: 'P3',
-};
+export {
+  taskStatusLabels,
+  requirementStatusLabels,
+  priorityLabels,
+} from '@/lib/work-item-definitions';
 export const riskTypeLabels: Record<string, string> = {
   overdue: '逾期任务',
   blocked: '阻塞任务',

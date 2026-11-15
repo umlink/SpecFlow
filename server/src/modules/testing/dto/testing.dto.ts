@@ -59,6 +59,12 @@ export const caseSourceRefs = z
 
 const stepsLimit = 30;
 
+export const testCaseSources = z.strictObject({
+  requirementVersion: z.number().int().nonnegative(),
+  prdVersion: z.number().int().nonnegative(),
+  modulesVersion: z.number().int().nonnegative(),
+});
+
 export const testCaseCreate = z.strictObject({
   businessModuleId: z.uuid(),
   assigneeId: z.uuid().optional(),
@@ -85,7 +91,10 @@ export const testCasePatch = z.strictObject({
 export const testCaseExecution = z.strictObject({
   version: z.number().int().nonnegative(),
   status: executionStatus,
+  summaryMd: z.string().trim().min(1).max(1000).optional(),
 });
+
+export const testCaseDeleted = z.strictObject({ deleted: z.literal(true) });
 
 export const testCaseAction = z.strictObject({
   version: z.number().int().nonnegative(),

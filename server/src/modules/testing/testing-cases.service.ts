@@ -9,6 +9,7 @@ import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
 import { idempotent } from '../../common/utils/idempotency.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+import { isProjectManager } from '../access/project-permissions.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import * as dto from './dto/testing.dto.js';
@@ -53,13 +54,24 @@ type SummaryRow = Prisma.TestCasesGetPayload<{ select: typeof summarySelect }>;
 type DetailRow = Prisma.TestCasesGetPayload<{ select: typeof detailSelect }>;
 type TestCaseDto = z.infer<typeof dto.testCaseSummary>;
 type CaseDetailDto = z.infer<typeof dto.testCaseResponse>;
-const lockedRequirementSchema = z.object({ id: z.string(), status: z.string() });
+const lockedRequirementSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  version: z.coerce.number(),
+  prdVersion: z.coerce.number(),
+  modulesVersion: z.coerce.number(),
+  sourceSnapshotId: z.string().nullable(),
+});
 const lockedCaseSchema = z.object({
   id: z.string(),
   requirementId: z.string(),
   version: z.coerce.number().int().nonnegative(),
   state: dto.testCaseState,
   stepsJson: z.unknown(),
+  createdBy: z.string(),
+  code: z.string(),
+  title: z.string(),
+  sourceSnapshotId: z.string().nullable(),
 });
 
 function summary(row: SummaryRow): TestCaseDto {
@@ -111,7 +123,8 @@ export class TestingCasesService {
   ) {
     const [row] = z.array(lockedRequirementSchema).parse(
       await tx.$queryRaw`
-        SELECT id,status
+        SELECT id,status,version,prd_version AS prdVersion,business_modules_version AS modulesVersion,
+          current_source_snapshot_id AS sourceSnapshotId
         FROM requirements
         WHERE id=${requirementId} AND tenant_id=${tenantId} AND project_id=${projectId}
         FOR UPDATE`,
@@ -132,7 +145,7 @@ export class TestingCasesService {
   ) {
     const [row] = z.array(lockedCaseSchema).parse(
       await tx.$queryRaw`
-        SELECT id,requirement_id AS requirementId,version,state,steps_json AS stepsJson
+        SELECT id,requirement_id AS requirementId,version,state,steps_json AS stepsJson,created_by AS createdBy,code,title,source_snapshot_id AS sourceSnapshotId
         FROM test_cases
         WHERE id=${caseId} AND tenant_id=${tenantId} AND project_id=${projectId}
           AND requirement_id=${requirementId}
@@ -284,6 +297,18 @@ export class TestingCasesService {
                 updatedBy: actor.userId,
               },
             });
+            await writeAudit(tx, {
+              tenantId,
+              actorUserId: actor.userId,
+              action: 'test_case.execution',
+              objectType: 'test_case',
+              objectId: caseId,
+              metadata: {
+                status: body.status,
+                summaryMd: body.summaryMd ?? null,
+                version: body.version + 1,
+              },
+            });
             const row = await tx.testCases.findFirst({
               where: { tenantId, projectId, id: caseId },
               select: detailSelect,
@@ -303,6 +328,7 @@ export class TestingCasesService {
     requirementId: string,
     body: z.infer<typeof dto.testCaseCreate>,
     idempotencyKey?: string,
+    sources?: z.infer<typeof dto.testCaseSources>,
   ) {
     return dbTransaction(
       this.db,
@@ -317,11 +343,27 @@ export class TestingCasesService {
             key: idempotencyKey ?? newId(),
             method: 'POST',
             path: `/tenants/${tenantId}/projects/${projectId}/requirements/${requirementId}/test-cases`,
-            body,
+            body: sources ? { ...body, sources } : body,
           },
           dto.testCaseResponse,
           async () => {
-            await TestingCasesService.lockRequirement(tx, tenantId, projectId, requirementId);
+            const source = await TestingCasesService.lockRequirement(
+              tx,
+              tenantId,
+              projectId,
+              requirementId,
+            );
+            if (
+              sources &&
+              (sources.requirementVersion !== source.version ||
+                sources.prdVersion !== source.prdVersion ||
+                sources.modulesVersion !== source.modulesVersion)
+            )
+              throw new BusinessError(
+                409,
+                commonErrorCodes.VERSION_CONFLICT,
+                'Test case sources changed.',
+              );
             const activeCount = await tx.testCases.count({
               where: { tenantId, projectId, requirementId, state: 'active' },
             });
@@ -346,7 +388,8 @@ export class TestingCasesService {
                 method: body.method,
                 preconditionMd: body.preconditionMd,
                 stepsJson: dto.normalizeTestCaseSteps(body.steps),
-                sourceRefsJson: [],
+                sourceRefsJson: sources ? [{ kind: 'requirement', id: requirementId }] : [],
+                sourceSnapshotId: sources ? source.sourceSnapshotId : null,
                 applicabilityMd: body.applicabilityMd,
                 state: 'active',
                 version: 0,
@@ -484,6 +527,81 @@ export class TestingCasesService {
       },
       { maxWait: 200, timeout: 8000 },
     );
+  }
+
+  /** Permanent deletion retains source snapshots and audit; no related object is cascaded. */
+  async remove(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    caseId: string,
+    body: z.infer<typeof dto.testCaseAction>,
+    key: string,
+  ) {
+    return dbTransaction(this.db, async (tx) => {
+      const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      return idempotent(
+        tx,
+        {
+          tenantId,
+          userId: actor.userId,
+          scope: 'testing.cases.delete',
+          key,
+          method: 'DELETE',
+          path: `/tenants/${tenantId}/projects/${projectId}/test-cases/${caseId}`,
+          body,
+        },
+        dto.testCaseDeleted,
+        async () => {
+          const hint = await tx.testCases.findFirst({
+            where: { id: caseId, tenantId, projectId },
+            select: { requirementId: true },
+          });
+          if (!hint) throw CASE_NOT_FOUND();
+          await TestingCasesService.lockRequirement(tx, tenantId, projectId, hint.requirementId);
+          const current = await TestingCasesService.lockCase(
+            tx,
+            tenantId,
+            projectId,
+            caseId,
+            hint.requirementId,
+          );
+          if (current.createdBy !== actor.userId && !isProjectManager(actor, scope))
+            throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+          if (current.version !== body.version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+          // Locking reads observe links committed while waiting for the case lock.
+          const links = z.array(z.object({ id: z.string() })).parse(
+            await tx.$queryRaw`
+          SELECT id FROM defects WHERE tenant_id=${tenantId} AND project_id=${projectId}
+            AND source_test_case_id=${caseId} LIMIT 1 FOR UPDATE`,
+          );
+          if (links.length)
+            throw new BusinessError(
+              409,
+              commonErrorCodes.STATE_CONFLICT,
+              'Linked defects prevent permanent deletion.',
+            );
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'test_case.delete',
+            objectType: 'test_case',
+            objectId: caseId,
+            metadata: {
+              requirementId: current.requirementId,
+              code: current.code,
+              title: current.title,
+              state: current.state,
+              version: current.version,
+              sourceSnapshotId: current.sourceSnapshotId,
+            },
+          });
+          await tx.testCases.delete({ where: { id: caseId } });
+          return { deleted: true as const };
+        },
+      );
+    });
   }
 
   /** Lifecycle is independent from the current execution result. */

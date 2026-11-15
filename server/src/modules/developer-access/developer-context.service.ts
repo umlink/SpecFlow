@@ -186,7 +186,7 @@ export class DeveloperContextService {
               tenantId,
               projectId: { in: items.map((item) => item.id) },
               assigneeId: actor.userId,
-              status: { in: ['todo', 'in_progress', 'blocked'] },
+              status: { in: [...taskExecutionStatusValues] },
             },
             _count: { _all: true },
           })

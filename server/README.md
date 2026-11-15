@@ -69,6 +69,8 @@ ego-browser 页面验收和 Web 浏览器 E2E 不代替服务端的权限及数�
 
 按本次行为及真实风险选择最小证据集。一组真实 HTTP＋专用库用例已证明同一规则的授权、业务结果及持久化时，不再强制追加同规则的服务层 Mock 或浏览器全流程；有独立层次风险再补缺口。稳定后只审查本次 diff，满足 [根闭环要求](../AGENTS.md#验证范围) 即收尾；必要检查缺失如实说明，不能以构建或 Mock 通过替代。
 
+性能基线和诊断产物统一保存在按根约定忽略的 `docs/temp/performance/`，路径相对源码文件定位，不依赖命令工作目录。[容量基线用例](test/performance-baseline.integration-spec.ts) 在显式 `KRFLOW_PERF=1` 时创建目录并生成 `performance-baseline.json`；需要后续脚本继续测量同一合成数据时，另显式设置 `KRFLOW_PERF_RETAIN=1`。`scripts/performance-*.mjs` 与 [搜索测量用例](test/search-performance-probe.integration-spec.ts) 从该目录读取基线并保存结果，缺少基线时须先按原容量流程准备，不回退读取废弃目录。保留数据的清理仍使用 `scripts/performance-fixture.mjs cleanup`。这些容量流程不是日常检查或产物路径清理的默认验证项。
+
 行为不变的函数提取或常量整理不默认运行整套 HTTP/数据库测试；事务、鉴权或幂等流程提取补关键成功/拒绝路径回归。`-t` 缩小用例范围后仍会执行文件的公共准备与清理，应优先选直接相关的文件。
 
 同一批修改稳定后统一收尾。普通 Service 内部重构不默认执行 `build` 或 `openapi:check`，构建与契约检查按根约定触发；只改前端或文档不重跑后端数据库测试。后续有相关代码、依赖、配置或环境变化时，只重跑受影响检查。

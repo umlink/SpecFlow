@@ -11,52 +11,41 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+type FileAppearance = { extensions: readonly string[]; Icon: typeof File; color: string };
+const mediaColor = 'text-violet-600 dark:text-violet-400';
+const defaultAppearance = { Icon: File, color: 'text-slate-500 dark:text-slate-400' };
+const fileAppearances: readonly FileAppearance[] = [
+  {
+    extensions: ['zip', 'rar', '7z', 'gz', 'tar'],
+    Icon: Archive,
+    color: 'text-amber-600 dark:text-amber-400',
+  },
+  { extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'], Icon: FileImage, color: mediaColor },
+  {
+    extensions: ['xls', 'xlsx', 'csv', 'tsv'],
+    Icon: FileSpreadsheet,
+    color: 'text-emerald-600 dark:text-emerald-400',
+  },
+  {
+    extensions: ['ppt', 'pptx'],
+    Icon: Presentation,
+    color: 'text-orange-600 dark:text-orange-400',
+  },
+  { extensions: ['mp3', 'wav', 'ogg', 'm4a'], Icon: Music, color: mediaColor },
+  { extensions: ['mp4', 'webm', 'mov'], Icon: Film, color: mediaColor },
+  {
+    extensions: ['json', 'xml', 'yaml', 'yml'],
+    Icon: FileCode2,
+    color: 'text-cyan-600 dark:text-cyan-400',
+  },
+  { extensions: ['pdf'], Icon: FileText, color: 'text-red-600 dark:text-red-400' },
+  { extensions: ['doc', 'docx', 'rtf'], Icon: FileText, color: 'text-blue-600 dark:text-blue-400' },
+  { extensions: ['txt', 'md', 'log'], Icon: FileText, color: defaultAppearance.color },
+];
+
 export function FileIcon({ name, className }: { name: string; className?: string }) {
   const ext = name.split('.').pop()?.toLowerCase() ?? '';
-  const Icon = ['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)
-    ? Archive
-    : ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)
-      ? FileImage
-      : ['xls', 'xlsx', 'csv', 'tsv'].includes(ext)
-        ? FileSpreadsheet
-        : ['ppt', 'pptx'].includes(ext)
-          ? Presentation
-          : ['mp3', 'wav', 'ogg', 'm4a'].includes(ext)
-            ? Music
-            : ['mp4', 'webm', 'mov'].includes(ext)
-              ? Film
-              : ['json', 'xml', 'yaml', 'yml'].includes(ext)
-                ? FileCode2
-                : ['pdf', 'doc', 'docx', 'txt', 'md', 'log', 'rtf'].includes(ext)
-                  ? FileText
-                  : File;
-  const color = ['xls', 'xlsx', 'csv', 'tsv'].includes(ext)
-    ? 'text-emerald-600 dark:text-emerald-400'
-    : ['doc', 'docx', 'rtf'].includes(ext)
-      ? 'text-blue-600 dark:text-blue-400'
-      : ext === 'pdf'
-        ? 'text-red-600 dark:text-red-400'
-        : ['ppt', 'pptx'].includes(ext)
-          ? 'text-orange-600 dark:text-orange-400'
-          : ['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)
-            ? 'text-amber-600 dark:text-amber-400'
-            : [
-                  'png',
-                  'jpg',
-                  'jpeg',
-                  'gif',
-                  'webp',
-                  'mp3',
-                  'wav',
-                  'ogg',
-                  'm4a',
-                  'mp4',
-                  'webm',
-                  'mov',
-                ].includes(ext)
-              ? 'text-violet-600 dark:text-violet-400'
-              : ['json', 'xml', 'yaml', 'yml'].includes(ext)
-                ? 'text-cyan-600 dark:text-cyan-400'
-                : 'text-slate-500 dark:text-slate-400';
+  const { Icon, color } =
+    fileAppearances.find(({ extensions }) => extensions.includes(ext)) ?? defaultAppearance;
   return <Icon aria-hidden="true" className={cn('size-4 shrink-0', color, className)} />;
 }

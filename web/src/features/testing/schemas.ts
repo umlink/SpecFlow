@@ -1,9 +1,10 @@
+import { prioritySchema as priority } from '@/lib/work-item-definitions';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
 const instant = z.iso.datetime({ offset: true });
 const count = z.number().int().nonnegative();
-const priority = z.enum(['P0', 'P1', 'P2', 'P3']);
+
 const user = z.object({ id: z.uuid(), displayName: z.string() });
 export const testCaseExecutionStatusSchema = z.enum(['pending', 'passed', 'failed']);
 

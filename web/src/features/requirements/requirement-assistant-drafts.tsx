@@ -1,3 +1,4 @@
+import { prioritySchema, priorityValues } from '@/lib/work-item-definitions';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -43,7 +44,7 @@ const formSchema = z.object({
         draftId: z.string(),
         title: z.string().trim().min(1, '请填写任务标题').max(200),
         descriptionMd: z.string().nullable().optional(),
-        priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+        priority: prioritySchema,
         assigneeId: z.string().nullable().optional(),
         estimateHours: z
           .string()
@@ -315,7 +316,7 @@ export function AssistantDraftEditor({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {(['P0', 'P1', 'P2', 'P3'] as const).map((p) => (
+                          {priorityValues.map((p) => (
                             <SelectItem key={p} value={p}>
                               {p}
                             </SelectItem>

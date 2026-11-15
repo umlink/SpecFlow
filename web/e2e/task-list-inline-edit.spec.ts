@@ -121,7 +121,9 @@ for (const viewport of [
   { width: 1280, height: 720 },
   { width: 1024, height: 768 },
 ]) {
-  test(`task scrollbars preserve pinned edge columns at ${viewport.width}`, async ({ page }) => {
+  test(`task scrollbars preserve pinned edge columns at ${viewport.width}`, async ({
+    page,
+  }, testInfo) => {
     await page.setViewportSize(viewport);
     await fixture(page);
     await openList(page);
@@ -153,12 +155,14 @@ for (const viewport of [
       expect((await cell.boundingBox())?.x).toBeCloseTo(before[index]?.x ?? 0, 0);
     }
     await page.screenshot({
-      path: `../.project-flow/evidence/table-scrollbars/tasks-${viewport.width}.png`,
+      path: testInfo.outputPath(`tasks-scrollbars-${viewport.width}.png`),
     });
     await expect(horizontal).toHaveCSS('opacity', '0');
   });
 
-  test(`static menus and confirmed inline edits at ${viewport.width}`, async ({ page }) => {
+  test(`static menus and confirmed inline edits at ${viewport.width}`, async ({
+    page,
+  }, testInfo) => {
     await page.setViewportSize(viewport);
     const f = await fixture(page);
     const errors: string[] = [];
@@ -226,7 +230,7 @@ for (const viewport of [
       element.scrollLeft = 0;
     });
     await page.screenshot({
-      path: `../.project-flow/evidence/table-compact-browser/tasks-${viewport.width}.png`,
+      path: testInfo.outputPath(`tasks-compact-${viewport.width}.png`),
       fullPage: true,
     });
     expect(errors).toEqual([]);

@@ -1,3 +1,4 @@
+import { DeveloperWorkItemsController } from './developer-work-items.controller.js';
 import { JwtModule } from '@nestjs/jwt';
 import { DeveloperSessionService } from './developer-session.service.js';
 import { DeveloperRestGuard } from './developer-rest.guard.js';
@@ -44,6 +45,7 @@ import {
   controllers: [
     DeveloperSessionController,
     DeveloperRestController,
+    DeveloperWorkItemsController,
     DeveloperTokensController,
     McpController,
     PlatformDeveloperGuidesController,

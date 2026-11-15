@@ -1,3 +1,5 @@
+import { isPriority } from '@/lib/work-item-definitions';
+import { priorityValues } from '@/lib/work-item-definitions';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -389,7 +391,7 @@ function ScopedDetail({
                 value={query.data.priority}
                 disabled={readonly || busy || Boolean(draft) || uncertain}
                 onValueChange={(value) => {
-                  if (value === 'P0' || value === 'P1' || value === 'P2' || value === 'P3')
+                  if (isPriority(value))
                     void send({
                       kind: 'edit',
                       body: {
@@ -406,7 +408,7 @@ function ScopedDetail({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {['P0', 'P1', 'P2', 'P3'].map((value) => (
+                  {priorityValues.map((value) => (
                     <SelectItem value={value} key={value}>
                       <PriorityBadge priority={value} />
                     </SelectItem>

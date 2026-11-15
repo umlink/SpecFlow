@@ -56,6 +56,33 @@ const detailSelect = {
 } satisfies Prisma.TasksSelect;
 type Summary = Prisma.TasksGetPayload<{ select: typeof summarySelect }>;
 type Detail = Prisma.TasksGetPayload<{ select: typeof detailSelect }>;
+type TaskPatch = z.infer<typeof dto.taskPatch>;
+function taskPatchData(
+  body: TaskPatch,
+  old: Detail,
+  requirementId: string | null,
+  iterationId: string | null,
+): Prisma.TasksUncheckedUpdateInput {
+  return {
+    documents: mergeDocuments(body, ['descriptionMd'], old.documents),
+    ...(body.title === undefined ? {} : { title: body.title }),
+    ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
+    ...(body.priority === undefined ? {} : { priority: body.priority }),
+    ...(body.assigneeId === undefined ? {} : { assigneeId: body.assigneeId }),
+    ...(body.estimateHours === undefined
+      ? {}
+      : {
+          estimateHours:
+            body.estimateHours === null ? null : new Prisma.Decimal(body.estimateHours),
+        }),
+    ...(body.dueDate === undefined
+      ? {}
+      : { dueDate: body.dueDate ? calendarDate(body.dueDate) : null }),
+    requirementId,
+    iterationId,
+    version: { increment: 1 },
+  };
+}
 function summary(row: Summary) {
   return dto.taskSummary.parse({
     parentTaskId: row.parentTaskId,
@@ -523,88 +550,26 @@ export class TasksService {
         select: { ...detailSelect, assigneeId: true },
       });
       if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (actor.personalTokenId && old.assigneeId !== actor.userId)
+        throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       if (old.version !== body.version)
         throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-      const requirementId =
-        body.requirementId === undefined ? old.requirementId : body.requirementId;
-      let iterationId = body.iterationId === undefined ? old.iterationId : body.iterationId;
-      const changedRequirement = requirementId !== old.requirementId;
-      if (
-        taskTerminalStatusValues.some((status) => status === old.status) &&
-        (changedRequirement || iterationId !== old.iterationId)
-      )
-        throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-      if (targetRequirement) {
-        if (changedRequirement) {
-          if (targetRequirement.status === 'cancelled')
-            throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-          if (targetRequirement.status === 'done' && !body.confirmCompletedRequirement)
-            throw new BusinessError(409, 'CONFIRMATION_REQUIRED');
-          if (targetRequirement.iterationId !== old.iterationId)
-            throw new BusinessError(
-              400,
-              targetRequirement.iterationId ? 'TASK_ITERATION_MISMATCH' : 'REQUIREMENT_NOT_PLANNED',
-            );
-          await openIteration(tx, tenantId, projectId, targetRequirement.iterationId);
-        }
-        if (body.iterationId !== undefined && body.iterationId !== old.iterationId)
-          throw new BusinessError(400, 'TASK_ITERATION_MISMATCH');
-        iterationId = old.iterationId;
-      }
-      if (!targetRequirement && iterationId !== old.iterationId)
-        await openIteration(tx, tenantId, projectId, iterationId);
+      const { requirementId, iterationId } = await this.resolvePatchRelations(
+        tx,
+        tenantId,
+        projectId,
+        old,
+        body,
+        targetRequirement,
+      );
       if (body.labelIds !== undefined)
         await replaceLabels(tx, tenantId, projectId, id, 'task', body.labelIds);
       const row = await tx.tasks.update({
         where: { id, version: body.version },
-        data: {
-          documents: mergeDocuments(body, ['descriptionMd'], old.documents),
-          ...(body.title === undefined ? {} : { title: body.title }),
-          ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
-          ...(body.priority === undefined ? {} : { priority: body.priority }),
-          ...(body.assigneeId === undefined ? {} : { assigneeId: body.assigneeId }),
-          ...(body.estimateHours === undefined
-            ? {}
-            : {
-                estimateHours:
-                  body.estimateHours === null ? null : new Prisma.Decimal(body.estimateHours),
-              }),
-          ...(body.dueDate === undefined
-            ? {}
-            : { dueDate: body.dueDate ? calendarDate(body.dueDate) : null }),
-          requirementId,
-          iterationId,
-          version: { increment: 1 },
-        },
+        data: taskPatchData(body, old, requirementId, iterationId),
         select: detailSelect,
       });
-      if (iterationId !== old.iterationId) {
-        const settings = await tx.tenantSettings.findUniqueOrThrow({
-            where: { tenantId },
-            select: { timezone: true },
-          }),
-          effectiveDate = calendarDate(todayIn(settings.timezone));
-        if (old.iterationId)
-          await scopeEvent(tx, {
-            tenantId,
-            iterationId: old.iterationId,
-            objectType: 'task',
-            objectId: id,
-            eventType: 'removed',
-            actorId: actor.userId,
-            effectiveDate,
-          });
-        if (iterationId)
-          await scopeEvent(tx, {
-            tenantId,
-            iterationId,
-            objectType: 'task',
-            objectId: id,
-            eventType: 'added',
-            actorId: actor.userId,
-            effectiveDate,
-          });
-      }
+      await this.recordIterationChange(tx, actor, tenantId, old, iterationId);
       // Reference sync only consumes the stored document plus an explicit mount list, so an
       // unchanged body would revalidate identical rows and rewrite nothing; skipping is exact.
       const referencesChanged =
@@ -661,6 +626,77 @@ export class TasksService {
       });
       return detail(row);
     });
+  }
+  private async resolvePatchRelations(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    projectId: string,
+    old: Detail,
+    body: TaskPatch,
+    targetRequirement: { status: string; iterationId: string | null } | null,
+  ) {
+    const requirementId = body.requirementId === undefined ? old.requirementId : body.requirementId;
+    let iterationId = body.iterationId === undefined ? old.iterationId : body.iterationId;
+    const changedRequirement = requirementId !== old.requirementId;
+    if (
+      taskTerminalStatusValues.some((status) => status === old.status) &&
+      (changedRequirement || iterationId !== old.iterationId)
+    )
+      throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
+    if (targetRequirement && changedRequirement) {
+      if (targetRequirement.status === 'cancelled')
+        throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
+      if (targetRequirement.status === 'done' && !body.confirmCompletedRequirement)
+        throw new BusinessError(409, 'CONFIRMATION_REQUIRED');
+      if (targetRequirement.iterationId !== old.iterationId)
+        throw new BusinessError(
+          400,
+          targetRequirement.iterationId ? 'TASK_ITERATION_MISMATCH' : 'REQUIREMENT_NOT_PLANNED',
+        );
+      await openIteration(tx, tenantId, projectId, targetRequirement.iterationId);
+    }
+    if (targetRequirement) {
+      if (body.iterationId !== undefined && body.iterationId !== old.iterationId)
+        throw new BusinessError(400, 'TASK_ITERATION_MISMATCH');
+      iterationId = old.iterationId;
+    }
+    if (!targetRequirement && iterationId !== old.iterationId)
+      await openIteration(tx, tenantId, projectId, iterationId);
+    return { requirementId, iterationId };
+  }
+  private async recordIterationChange(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    old: Detail,
+    iterationId: string | null,
+  ): Promise<void> {
+    if (iterationId === old.iterationId) return;
+    const settings = await tx.tenantSettings.findUniqueOrThrow({
+        where: { tenantId },
+        select: { timezone: true },
+      }),
+      effectiveDate = calendarDate(todayIn(settings.timezone));
+    if (old.iterationId)
+      await scopeEvent(tx, {
+        tenantId,
+        iterationId: old.iterationId,
+        objectType: 'task',
+        objectId: old.id,
+        eventType: 'removed',
+        actorId: actor.userId,
+        effectiveDate,
+      });
+    if (iterationId)
+      await scopeEvent(tx, {
+        tenantId,
+        iterationId,
+        objectType: 'task',
+        objectId: old.id,
+        eventType: 'added',
+        actorId: actor.userId,
+        effectiveDate,
+      });
   }
   async history(
     actor: Actor,

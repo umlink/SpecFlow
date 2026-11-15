@@ -22,23 +22,28 @@ function reference(text: string) {
 }
 describe('structured AI work item request', () => {
   it.each([
-    { type: 'requirement', action: '规划增量任务' },
+    { type: 'requirement', action: '任务拆解或测试用例生成' },
     { type: 'task', action: '执行此任务' },
     { type: 'defect', action: '复现并修复此缺陷' },
-    { type: 'test_case', action: '当前不支持 AI 测试执行' },
+    { type: 'test_case', action: '读取并执行此用例' },
   ] as const)(
     'routes $type by explicit IDs and action without requiring parent metadata',
     ({ type, action }) => {
       const selected = { ...item, type };
       const text = buildAiWorkItemRequest(selected);
       expect(reference(text)).toEqual(selected);
-      if (type !== 'test_case')
-        expect(text).toContain(`specflow-${type === 'requirement' ? 'plan' : type} Skill`);
+      const skill = {
+        requirement: 'specflow',
+        task: 'specflow-task',
+        defect: 'specflow-defect',
+        test_case: 'specflow-test',
+      }[type];
+      expect(text).toContain(`${skill} Skill`);
       expect(text).toContain(action);
       expect(text).not.toContain('http');
       expect(text).not.toContain('requirementId');
       expect(text).not.toContain('AIFlow 引用');
-      expect(text.length).toBeLessThan(360);
+      expect(text.length).toBeLessThan(420);
     },
   );
   it('uses the actual target project and keeps distinct objects distinct', () => {

@@ -1,3 +1,5 @@
+import { useProjectAccess } from '@/features/projects/use-project-access';
+import { canEditDefect } from './permissions';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import type { RichDocument } from '@/lib/rich-text';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
@@ -84,6 +86,7 @@ function MarkdownSection({
 export function DefectDetailPage() {
   const { tenantId = '', projectId = '', defectId = '' } = useParams();
   const queryClient = useQueryClient();
+  const access = useProjectAccess(tenantId, projectId);
   const detail = useQuery(defectDetailQuery(tenantId, projectId, defectId));
   const history = useQuery(defectHistoryQuery(tenantId, projectId, defectId));
   const [to, setTo] = useState<DefectStatus | ''>('');
@@ -93,6 +96,8 @@ export function DefectDetailPage() {
   const mutation = useMutation({
     mutationFn: () => {
       if (!detail.data || !to) throw new Error('请选择状态。');
+      if (!canEditDefect(detail.data, access))
+        throw new Error('当前无权修改该缺陷，或项目已只读。');
       key.current ??= crypto.randomUUID();
       return transitionDefect(
         tenantId,
@@ -138,6 +143,7 @@ export function DefectDetailPage() {
       </div>
     );
   const defect = detail.data;
+  const canEdit = canEditDefect(defect, access);
   const nextStatuses = transitions[defect.status];
   const resolutionOptions =
     defect.status === 'ready_for_retest' && to === 'closed'
@@ -329,9 +335,15 @@ export function DefectDetailPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
+                {!canEdit && (
+                  <p className="text-sm text-muted-foreground">
+                    当前无权修改该缺陷，或项目已只读。
+                  </p>
+                )}
                 <Field>
                   <FieldLabel htmlFor="defect-next-status">下一状态</FieldLabel>
                   <Select
+                    disabled={!canEdit || mutation.isPending}
                     value={to}
                     onValueChange={(value) => {
                       setTo(value as DefectStatus);
@@ -354,6 +366,7 @@ export function DefectDetailPage() {
                   <Field>
                     <FieldLabel htmlFor="defect-resolution">处理结论</FieldLabel>
                     <Select
+                      disabled={!canEdit || mutation.isPending}
                       value={resolution}
                       onValueChange={(value) => setResolution(value as DefectResolution)}
                     >
@@ -378,7 +391,7 @@ export function DefectDetailPage() {
                       onChange={(next) => setReasonMd(next)}
                       height={160}
                       ariaLabel="处理说明"
-                      disabled={mutation.isPending}
+                      disabled={!canEdit || mutation.isPending}
                       placeholder="补充处理原因或回归说明"
                     />
                   </Field>
@@ -392,7 +405,7 @@ export function DefectDetailPage() {
                 )}
                 <Button
                   type="button"
-                  disabled={!to || mutation.isPending}
+                  disabled={!canEdit || !to || mutation.isPending}
                   onClick={() => void mutation.mutateAsync()}
                 >
                   <Save data-icon="inline-start" />

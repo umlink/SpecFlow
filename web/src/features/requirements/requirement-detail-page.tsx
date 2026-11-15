@@ -1,3 +1,4 @@
+import { requirementUnfinishedStatusValues } from '@/lib/work-item-definitions';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import type { RichDocuments } from '@/lib/rich-text';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
@@ -107,11 +108,9 @@ function statusActions(status: RequirementStatus): {
       transitions: [],
       canComplete: false,
       canCancel: true,
-      reopenTargets: ['draft', 'confirmed', 'in_progress'],
+      reopenTargets: [...requirementUnfinishedStatusValues],
     };
-  const transitions = (['draft', 'confirmed', 'in_progress'] as const).filter(
-    (value) => value !== status,
-  );
+  const transitions = requirementUnfinishedStatusValues.filter((value) => value !== status);
   return { transitions, canComplete: true, canCancel: true, reopenTargets: [] };
 }
 function DetailError({ message, onRetry }: { message: string; onRetry: () => void }) {

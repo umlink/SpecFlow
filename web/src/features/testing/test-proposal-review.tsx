@@ -1,3 +1,5 @@
+import { isPriority } from '@/lib/work-item-definitions';
+import { priorityValues } from '@/lib/work-item-definitions';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { useEffect, useState } from 'react';
@@ -144,18 +146,18 @@ function DraftEditor({
           <Select
             value={priority}
             onValueChange={(value) => {
-              if (value === 'P0' || value === 'P1' || value === 'P2' || value === 'P3') {
+              if (isPriority(value)) {
                 form.setValue('priority', value, { shouldDirty: true });
               }
             }}
-            items={['P0', 'P1', 'P2', 'P3'].map((value) => ({ value, label: value }))}
+            items={priorityValues.map((value) => ({ value, label: value }))}
           >
             <SelectTrigger aria-label="建议优先级">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                {['P0', 'P1', 'P2', 'P3'].map((value) => (
+                {priorityValues.map((value) => (
                   <SelectItem key={value} value={value}>
                     {value}
                   </SelectItem>

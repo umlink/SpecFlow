@@ -1,3 +1,4 @@
+import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -93,9 +94,7 @@ export function requireDocumentEdit(
   row: z.infer<typeof rowSchema>,
   scope: ProjectContext,
 ) {
-  const manager =
-    ['owner', 'admin'].includes(scope.member.role) ||
-    (scope.project.leaderId === actor.userId && scope.projectMember?.role === 'leader');
+  const manager = isProjectManager(actor, scope);
   if (doc.documentType === 'iteration' && !manager)
     throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
   if (doc.documentType === 'iteration' && row.status === 'completed')

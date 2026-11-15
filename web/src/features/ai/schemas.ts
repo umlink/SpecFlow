@@ -1,3 +1,4 @@
+import { prioritySchema } from '@/lib/work-item-definitions';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
@@ -141,7 +142,7 @@ export type ProviderForm = z.infer<typeof providerFormSchema>;
 export const breakdownDraftSchema = z.object({
   title: z.string(),
   descriptionMd: z.string().nullable(),
-  priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+  priority: prioritySchema,
   estimateHours: z.string().nullable(),
 });
 export const breakdownResultSchema = z.union([
@@ -185,7 +186,7 @@ export const riskAdviceSchema = z.union([
     status: z.literal('success'),
     advice: z.object({
       riskExplanation: z.string(),
-      priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+      priority: prioritySchema,
       actions: z.array(z.string()).min(1).max(8),
       schedulingBasis: z.string(),
       questions: z.array(z.string()).max(8),

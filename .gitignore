@@ -43,8 +43,6 @@ trace.zip
 .nyc_output/
 lcov-report/
 junit*.xml
-# 浏览器巡检的轮次过程脚本（整理后的可复现脚本才入库）
-.project-flow/evidence/**/round-*.mjs
 
 # 本地工具数据（不回传仓库）
 .workbuddy/

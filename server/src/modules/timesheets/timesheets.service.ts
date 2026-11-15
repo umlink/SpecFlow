@@ -1,3 +1,4 @@
+import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -64,12 +65,6 @@ export class TimesheetsService {
     private readonly db: PrismaService,
     private readonly access: AccessService,
   ) {}
-  private manager(actor: Actor, scope: ProjectContext) {
-    return (
-      ['owner', 'admin'].includes(scope.member.role) ||
-      (scope.projectMember?.role === 'leader' && scope.project.leaderId === actor.userId)
-    );
-  }
   private async settings(tx: Prisma.TransactionClient, tenantId: string, protect = true) {
     const [settings] = z
       .array(settingsSchema)
@@ -104,7 +99,7 @@ export class TimesheetsService {
         stepHours: settings.step.toFixed(2),
         dailyMaxHours: settings.maximum.toFixed(2),
         editWindowDays: settings.window,
-        canManage: scope !== null && this.manager(actor, scope),
+        canManage: scope !== null && isProjectManager(actor, scope),
         projectArchived: scope?.project.status === 'archived',
       };
     });
@@ -116,7 +111,7 @@ export class TimesheetsService {
     date: string,
     settings: z.infer<typeof settingsSchema>,
   ) {
-    if (this.manager(actor, scope)) return;
+    if (isProjectManager(actor, scope)) return;
     if (userId !== actor.userId) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
     const age =
       (calendarDate(todayIn(settings.timezone)).getTime() - calendarDate(date).getTime()) /
@@ -272,7 +267,7 @@ export class TimesheetsService {
       );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     this.owner(actor, scope, row.userId, day(row.workDate), settings);
-    if (!this.manager(actor, scope) && result.user.id !== actor.userId)
+    if (!isProjectManager(actor, scope) && result.user.id !== actor.userId)
       throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
   }
   private key(
@@ -510,7 +505,7 @@ export class TimesheetsService {
   async list(actor: Actor, tenantId: string, projectId: string, input: EntriesQuery) {
     return this.db.$transaction(async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx });
-      const manager = this.manager(actor, scope);
+      const manager = isProjectManager(actor, scope);
       if (input.userId && input.userId !== actor.userId && !manager)
         throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       const where: Prisma.TimeEntriesWhereInput = {
@@ -594,7 +589,7 @@ export class TimesheetsService {
         const scope = await this.access.project(actor, tenantId, projectId, { tx });
         const settings = await this.settings(tx, tenantId, false);
         if (
-          !this.manager(actor, scope) &&
+          !isProjectManager(actor, scope) &&
           ((input.userId && input.userId !== actor.userId) || input.groupBy === 'user')
         )
           throw new BusinessError(403, commonErrorCodes.FORBIDDEN);

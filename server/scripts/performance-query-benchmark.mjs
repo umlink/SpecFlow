@@ -26,7 +26,7 @@ process.env.LOG_LEVEL = 'silent';
 process.env.JWT_ACCESS_SECRET ??= randomBytes(48).toString('base64url');
 process.env.CSRF_SECRET ??= randomBytes(48).toString('base64url');
 const evidencePath = new URL(
-  '../../.project-flow/evidence/performance-baseline.json',
+  '../../docs/temp/performance/performance-baseline.json',
   import.meta.url,
 );
 const { tenantId } = z
@@ -197,7 +197,7 @@ try {
     results,
   };
   await writeFile(
-    new URL('../../.project-flow/evidence/performance-recheck-' + group + '.json', import.meta.url),
+    new URL('../../docs/temp/performance/performance-recheck-' + group + '.json', import.meta.url),
     JSON.stringify(output, null, 2) + '\n',
   );
 } finally {

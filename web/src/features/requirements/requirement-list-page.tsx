@@ -1,3 +1,7 @@
+import {
+  priorityValues,
+  requirementStatusValues as requirementStatuses,
+} from '@/lib/work-item-definitions';
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
@@ -39,8 +43,7 @@ import {
 } from './requirement-inline-edit-controls';
 import { useRequirementInlineEdit } from './use-requirement-inline-edit';
 
-const requirementStatuses = ['draft', 'confirmed', 'in_progress', 'done', 'cancelled'] as const;
-const priorities = ['P0', 'P1', 'P2', 'P3'] as const;
+const priorities = priorityValues;
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
   return options.find((option) => option === value) ?? '';
 }

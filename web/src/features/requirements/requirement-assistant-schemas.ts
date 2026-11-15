@@ -1,3 +1,4 @@
+import { prioritySchema } from '@/lib/work-item-definitions';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
@@ -9,7 +10,7 @@ const editableDraft = z.object({
   draftId: z.string(),
   title: z.string(),
   descriptionMd: z.string().nullable().optional(),
-  priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+  priority: prioritySchema,
   assigneeId: z.string().nullable().optional(),
   estimateHours: z.string().nullable().optional(),
 });
@@ -27,7 +28,7 @@ export const payloadSchema = z.object({
       z.object({
         title: z.string(),
         descriptionMd: z.string().nullable().optional(),
-        priority: z.enum(['P0', 'P1', 'P2', 'P3']),
+        priority: prioritySchema,
         estimateHours: z.string().nullable().optional(),
         sourceIds: z.array(z.string()),
       }),

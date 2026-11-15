@@ -69,13 +69,14 @@ it('offers manual copy when the clipboard API is unavailable', async () => {
   fireEvent.click(screen.getByRole('button', { name: '复制给 AI' }));
   expect(await screen.findByRole('textbox', { name: 'AI 执行指令' })).toHaveAttribute('readonly');
 });
-it('disables the legacy test execution locator after MCP is retired', () => {
-  const writeText = vi.fn();
+it('copies test cases to the REST test Skill with the exact scoped locator', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', { clipboard: { writeText } });
-  render(<CopyForAiButton reference={{ ...reference, type: 'test_case' }} />);
+  const selected = { ...reference, type: 'test_case' as const };
+  render(<CopyForAiButton reference={selected} />);
   const button = screen.getByRole('button', { name: '复制给 AI' });
-  expect(button).toBeDisabled();
-  expect(button).toHaveAttribute('title', expect.stringContaining('MCP 已禁用'));
+  expect(button).toBeEnabled();
   fireEvent.click(button);
-  expect(writeText).not.toHaveBeenCalled();
+  await screen.findByText('已复制，可粘贴到编码助手');
+  expect(writeText).toHaveBeenCalledWith(buildAiWorkItemRequest(selected));
 });

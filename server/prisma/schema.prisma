@@ -1,4 +1,4 @@
-// Prisma 6; source: .project-flow/data-model.md r6.
+// Prisma 6; current model and rules: this schema, ../docs/development.md and ../../docs/product-design.md.
 // IDs are supplied by the application as UUIDv7; no UUIDv4 defaults.
 // Scope/authorization and fixed state transitions remain application responsibilities.
 generator client {

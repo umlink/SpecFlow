@@ -1,3 +1,5 @@
+import { isPriority } from '@/lib/work-item-definitions';
+import { priorityValues } from '@/lib/work-item-definitions';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
@@ -103,9 +105,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
     ...(method === 'manual' || method === 'api' || method === 'browser' || method === 'script'
       ? { method }
       : {}),
-    ...(priority === 'P0' || priority === 'P1' || priority === 'P2' || priority === 'P3'
-      ? { priority }
-      : {}),
+    ...(isPriority(priority) ? { priority } : {}),
     ...(code.trim() ? { code: code.trim() } : {}),
   };
   const query = useInfiniteQuery(
@@ -367,7 +367,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">全部优先级</SelectItem>
-            {['P0', 'P1', 'P2', 'P3'].map((value) => (
+            {priorityValues.map((value) => (
               <SelectItem key={value} value={value}>
                 <PriorityBadge priority={value} />
               </SelectItem>

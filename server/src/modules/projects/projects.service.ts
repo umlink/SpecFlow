@@ -1,3 +1,4 @@
+import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -210,9 +211,7 @@ export class ProjectsService {
         this.db,
         await this.db.projects.findUniqueOrThrow({ where: { id: projectId, tenantId } }),
       )),
-      canManage:
-        ['owner', 'admin'].includes(scope.member.role) ||
-        (scope.project.leaderId === actor.userId && scope.projectMember?.role === 'leader'),
+      canManage: isProjectManager(actor, scope),
     };
   }
 

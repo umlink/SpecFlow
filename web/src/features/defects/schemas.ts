@@ -1,3 +1,4 @@
+import { prioritySchema as defectPrioritySchema } from '@/lib/work-item-definitions';
 import { documentsSchema } from '@/lib/rich-text';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
@@ -24,7 +25,7 @@ export const defectResolutionSchema = z.enum([
 export const defectSeveritySchema = z.enum(['critical', 'high', 'medium', 'low']);
 export const defectSceneSchema = z.enum(['online', 'offline']);
 export const defectSceneLabels = { online: '线上', offline: '线下' } as const;
-export const defectPrioritySchema = z.enum(['P0', 'P1', 'P2', 'P3']);
+
 const sourceSchema = z
   .object({
     testCaseId: z.uuid().nullable(),
@@ -118,3 +119,5 @@ export type DefectScene = z.infer<typeof defectSceneSchema>;
 export type DefectPriority = z.infer<typeof defectPrioritySchema>;
 export type DefectSummary = z.infer<typeof defectSummarySchema>;
 export type DefectDetail = z.infer<typeof defectDetailSchema>;
+
+export { defectPrioritySchema };

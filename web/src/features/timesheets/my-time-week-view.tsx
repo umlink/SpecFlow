@@ -1,4 +1,4 @@
-import { ArrowUpRight, BriefcaseBusiness, ChevronRight, ListTodo } from 'lucide-react';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/common/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -126,7 +126,6 @@ export function TimeWorkList({
       {[...projects].map(([id, project]) => (
         <section key={id} aria-label={`${project.name}的工时`}>
           <div className="flex min-w-0 items-center gap-2 border-b bg-muted/25 px-5 py-3">
-            <BriefcaseBusiness className="size-4 shrink-0 text-muted-foreground" />
             <h3 className="min-w-0 break-words text-sm font-medium">{project.name}</h3>
             {project.archived && (
               <span className="shrink-0 rounded border px-1.5 py-0.5 text-xs text-muted-foreground">
@@ -140,46 +139,46 @@ export function TimeWorkList({
                 key={row.taskId ?? 'non-task'}
                 className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 sm:flex-nowrap"
               >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border text-muted-foreground">
-                    {row.taskId ? (
-                      <ListTodo className="size-4" />
-                    ) : (
-                      <BriefcaseBusiness className="size-4" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                    {row.taskCode && (
+                      <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                        {row.taskCode}
+                      </span>
                     )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="break-words text-sm font-medium">
+                    <span className="text-sm font-medium break-words">
                       {row.taskTitle ?? '非任务工时'}
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {row.taskCode ?? '会议、沟通、调研等项目投入'}
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {dates
-                        .filter((date) => hourUnits(row.hoursByDate[date] ?? '0.00') > 0n)
-                        .map((date) => (
-                          <button
-                            key={date}
-                            type="button"
-                            disabled={date > today}
-                            onClick={() => onDay(row, date)}
-                            aria-label={`${row.taskTitle ?? '非任务工时'} ${date} ${row.hoursByDate[date] ?? '0.00'}小时`}
-                            className="inline-flex items-center gap-2 rounded-md border px-2 py-1 text-xs transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-                          >
-                            <span className="text-muted-foreground">
-                              {shortTimeDate(date)} {weekdays[dates.indexOf(date)]}
-                            </span>
-                            <span className="font-medium tabular-nums">
-                              {displayHours(row.hoursByDate[date] ?? '0.00')}h
-                            </span>
-                            <ChevronRight className="size-3 text-muted-foreground" />
-                          </button>
-                        ))}
-                    </div>
+                    </span>
+                    {!row.taskCode && (
+                      <span className="text-xs text-muted-foreground">
+                        会议、沟通、调研等项目投入
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {dates
+                      .filter((date) => hourUnits(row.hoursByDate[date] ?? '0.00') > 0n)
+                      .map((date) => (
+                        <button
+                          key={date}
+                          type="button"
+                          disabled={date > today}
+                          onClick={() => onDay(row, date)}
+                          aria-label={`${row.taskTitle ?? '非任务工时'} ${date} ${row.hoursByDate[date] ?? '0.00'}小时`}
+                          className="inline-flex items-center gap-2 rounded-md border px-2 py-1 text-xs transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                        >
+                          <span className="text-muted-foreground">
+                            {shortTimeDate(date)} {weekdays[dates.indexOf(date)]}
+                          </span>
+                          <span className="font-medium tabular-nums">
+                            {displayHours(row.hoursByDate[date] ?? '0.00')}h
+                          </span>
+                          <ChevronRight className="size-3 text-muted-foreground" />
+                        </button>
+                      ))}
                   </div>
                 </div>
-                <div className="ml-11 flex shrink-0 items-center gap-4 sm:ml-0">
+                <div className="flex shrink-0 items-center gap-4">
                   <div className="min-w-16 text-right">
                     <div className="text-xl font-semibold tabular-nums">
                       {displayHours(row.totalHours)}

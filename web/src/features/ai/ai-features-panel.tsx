@@ -53,7 +53,6 @@ function FeatureCard({
   } | null>(null);
   const [draftVersion, setDraftVersion] = useState<number | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
-  const [saved, setSaved] = useState(false);
   const save = useMutation({
     mutationFn: (
       values: { promptSave?: boolean; modelSave?: boolean; sourceVersion?: number } & Parameters<
@@ -74,7 +73,6 @@ function FeatureCard({
     onSuccess: async (_result, submitted) => {
       await invalidateAi(queryClient, tenantId);
       setFailure(null);
-      setSaved(true);
       if (submitted.modelSave) setModelEdit(null);
       if (submitted.promptSave) {
         setPending(false);
@@ -83,7 +81,6 @@ function FeatureCard({
       }
     },
     onError: (error: unknown) => {
-      setSaved(false);
       setFailure(error);
     },
   });
@@ -122,7 +119,6 @@ function FeatureCard({
           : null;
   const editModel = (fields: Partial<typeof modelDraft>) => {
     setModelEdit({ ...modelDraft, ...fields });
-    setSaved(false);
   };
   const invalidPrompt = !prompt.trim()
     ? '提示词不能为空。'
@@ -295,7 +291,6 @@ function FeatureCard({
               onChange={(event) => {
                 setDraftVersion((previous) => previous ?? value.version);
                 setPending(true);
-                setSaved(false);
                 setPromptEdit(event.target.value);
               }}
             />
@@ -350,18 +345,11 @@ function FeatureCard({
             <AlertDescription>{featureSaveError(failure)}</AlertDescription>
           </Alert>
         )}
-        {saved && failure === null && (
-          <Alert>
-            <AlertTitle>已保存</AlertTitle>
-            <AlertDescription>仅影响之后的调用，历史结果不重写。</AlertDescription>
-          </Alert>
-        )}
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             disabled={!pending || modelEdit !== null || save.isPending || Boolean(invalidPrompt)}
             onClick={() => {
-              setSaved(false);
               setFailure(null);
               save.mutate({
                 promptSave: true,
@@ -381,7 +369,6 @@ function FeatureCard({
             onClick={() => {
               setDraftVersion((previous) => previous ?? value.version);
               setPending(true);
-              setSaved(false);
               setPromptEdit(detail.builtInTemplate);
             }}
           >
@@ -405,7 +392,6 @@ function FeatureCard({
                 setDraftVersion(null);
                 setPending(false);
                 setFailure(null);
-                setSaved(false);
               }}
             >
               放弃提示词草稿

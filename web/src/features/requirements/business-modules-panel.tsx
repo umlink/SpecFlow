@@ -342,7 +342,7 @@ export function BusinessModulesPanel({
           }
         }}
       >
-        <DialogContent className="flex max-h-[80dvh] flex-col sm:max-w-lg">
+        <DialogContent scrollable={false} className="flex max-h-[80dvh] flex-col sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>确认业务模块</DialogTitle>
             <DialogDescription>选择要保存的模块，已存在的同名模块会自动跳过。</DialogDescription>

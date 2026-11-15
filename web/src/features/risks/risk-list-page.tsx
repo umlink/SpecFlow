@@ -179,6 +179,7 @@ export function RiskListPage() {
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <AiAvailabilityNotice tenantId={tenantId} feature="risk_advice" />
+      <h1 className="h-8 shrink-0 text-[18px] leading-8 font-semibold">项目风险</h1>
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
           规则风险由服务端按组织阈值实时计算，排除已取消任务与归档项目，不依赖 AI

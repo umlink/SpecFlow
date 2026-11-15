@@ -297,7 +297,7 @@ export function OverviewTaskAlerts({
         getRowId={(row) => row.id}
         resetKey={data.projectId + ':' + page.offset + ':' + JSON.stringify(data.scope)}
         growColumnId="task"
-        rowHeight={64}
+        rowHeight={56}
         maxVisibleRows={5}
         stickyFirstColumn={false}
         columns={[

@@ -58,7 +58,6 @@ export function AiOverviewPanel({
   const query = useQuery(aiSettingsQuery(tenantId));
   const [draft, setDraft] = useState<AiSettings | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const save = useMutation({
     mutationFn: (values: AiSettings) =>
       updateAiSettings(tenantId, values, {
@@ -69,12 +68,10 @@ export function AiOverviewPanel({
     onSuccess: async (next) => {
       queryClient.setQueryData(aiSettingsQuery(tenantId).queryKey, next);
       setDraft(next);
-      setSaved(true);
       setMessage(null);
       await invalidateAi(queryClient, tenantId);
     },
     onError: (error: unknown) => {
-      setSaved(false);
       setMessage(error instanceof ApiError ? error.message : '保存未完成，请稍后重试。');
     },
   });
@@ -172,18 +169,11 @@ export function AiOverviewPanel({
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       )}
-      {saved && !message && (
-        <Alert>
-          <AlertTitle>AI 设置已保存</AlertTitle>
-          <AlertDescription>新的开关与配额对之后的请求生效。</AlertDescription>
-        </Alert>
-      )}
       <div className="flex gap-2">
         <Button
           type="button"
           disabled={!dirty || save.isPending}
           onClick={() => {
-            setSaved(false);
             setMessage(null);
             save.mutate(current);
           }}
@@ -198,7 +188,6 @@ export function AiOverviewPanel({
           onClick={() => {
             setDraft(null);
             setMessage(null);
-            setSaved(false);
           }}
         >
           放弃修改

@@ -159,6 +159,7 @@ it('shows a failed mark-all operation instead of claiming it succeeded', async (
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
   await screen.findByText('标记已读未完成');
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
 });
 it('keeps unread quantity unknown and offers retry when the count query fails', async () => {
   vi.mocked(api.getUnreadCount).mockRejectedValue(new Error('offline'));

@@ -1072,7 +1072,10 @@ function SnapshotDialog({
   const snapshot = query.data?.snapshot;
   return (
     <Dialog open={closeSeq != null} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl">
+      <DialogContent
+        scrollable={false}
+        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle className="text-lg">
             关闭快照{query.data ? `（第 ${query.data.closeSeq} 次）` : ''}

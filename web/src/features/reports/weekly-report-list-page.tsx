@@ -51,12 +51,12 @@ export function WeeklyReportListPage() {
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <h1 className="flex h-8 items-center gap-2 text-[18px] leading-8 font-semibold">
           周报历史{' '}
           <Badge variant="secondary" className="font-bold text-foreground">
             {query.data?.pages[0]?.total ?? 0}
           </Badge>
-        </h2>
+        </h1>
         <div className="flex items-center gap-2">
           <Button
             type="button"

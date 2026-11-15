@@ -18,6 +18,7 @@ export function IterationSearchSelect({
   selectedLabel,
   onChange,
   mode = 'filter',
+  includeUnplanned = true,
   disabled = false,
 }: {
   tenantId: string;
@@ -25,10 +26,13 @@ export function IterationSearchSelect({
   value: string;
   selectedLabel?: string;
   mode?: 'filter' | 'assign';
+  includeUnplanned?: boolean;
   disabled?: boolean;
   onChange: (value: string | null) => void;
 }) {
-  const options = mode === 'assign' ? [{ value: '', label: '未排入迭代' }] : pinnedOptions;
+  const options = (mode === 'assign' ? [{ value: '', label: '未排入迭代' }] : pinnedOptions).filter(
+    (option) => includeUnplanned || option.value !== 'unplanned',
+  );
   const [selected, setSelected] = useState<SearchSelectOption | null>(null);
   const loadOptions = useCallback(
     async ({ search, offset, limit, signal }: SearchSelectRequest) => {

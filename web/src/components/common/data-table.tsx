@@ -420,7 +420,7 @@ export function DataTable<TData>({
                         key={header.id}
                         scope="col"
                         className={cn(
-                          'relative border-border bg-muted px-3 text-left text-sm font-bold whitespace-nowrap text-[#333]',
+                          'relative border-border bg-muted px-3 text-left text-sm font-bold whitespace-nowrap text-foreground',
                           rows.length > 0 && 'border-b',
                           hasRightBorder(index) && 'border-r',
                         )}

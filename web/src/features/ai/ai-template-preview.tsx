@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useEffect, useRef, useState } from 'react';
 import { Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -95,14 +96,14 @@ export function AiTemplatePreview({
           if (!next) close();
         }}
       >
-        <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-3xl">
+        <DialogContent scrollable={false} className="flex max-h-[85dvh] flex-col sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{aiFeatureLabels[feature]} · 提示词虚拟预览</DialogTitle>
             <DialogDescription>
               使用当前编辑内容和固定虚拟数据展开；不会保存配置、调用模型或计入用量。此处不是模型回答，也不代表完整生产请求。
             </DialogDescription>
           </DialogHeader>
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+          <ScrollArea className="min-h-0 flex-1" contentClassName="flex flex-col gap-4">
             <section aria-label="只读系统边界" className="flex flex-col gap-2">
               <h3 className="text-sm font-medium">只读系统边界</h3>
               <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">
@@ -135,7 +136,7 @@ export function AiTemplatePreview({
                 </pre>
               </section>
             )}
-          </div>
+          </ScrollArea>
           <DialogFooter>
             <Button
               type="button"

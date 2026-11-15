@@ -211,7 +211,10 @@ export function TestCaseEditorDialog({
         description="测试用例还有未保存内容，离开会丢失本次编辑。"
       />
       <Dialog open={open} onOpenChange={changeOpen}>
-        <DialogContent className="flex h-[85vh] max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(960px,90vw)]">
+        <DialogContent
+          scrollable={false}
+          className="flex h-[85vh] max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(960px,90vw)]"
+        >
           <DialogHeader className="shrink-0 gap-1 border-b p-4 pr-14">
             <DialogTitle className="sr-only">
               {testCase ? '编辑测试用例' : '新建测试用例'}

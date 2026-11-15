@@ -56,7 +56,7 @@ describe('ai overview panel', () => {
     const [, settings, values] = vi.mocked(api.updateAiSettings).mock.calls[0]!;
     expect(settings.version).toBe(1);
     expect(values.aiEnabled).toBe(true);
-    expect(await screen.findByText('AI 设置已保存')).toBeInTheDocument();
+    expect(toggle).toBeChecked();
   });
 });
 

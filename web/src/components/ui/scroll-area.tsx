@@ -86,3 +86,5 @@ function ScrollBar({
     </ScrollAreaPrimitive.Scrollbar>
   );
 }
+
+export { ScrollBar };

@@ -6,6 +6,8 @@ import {
   useMessageScrollerVisibility,
 } from '@shadcn/react/message-scroller';
 import { cn } from 'cn';
+import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area';
+import { ScrollBar } from '@/components/ui/scroll-area';
 
 import { Button } from '@/components/ui/button';
 import { ArrowDownIcon } from 'lucide-react';
@@ -34,17 +36,24 @@ function MessageScroller({
 
 function MessageScrollerViewport({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Viewport>) {
   return (
-    <MessageScrollerPrimitive.Viewport
-      data-slot="message-scroller-viewport"
-      className={cn(
-        'size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible',
-        className,
-      )}
-      {...props}
-    />
+    <ScrollAreaPrimitive.Root className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden">
+      <ScrollAreaPrimitive.Viewport
+        render={<MessageScrollerPrimitive.Viewport {...props} />}
+        data-slot="message-scroller-viewport"
+        style={{ overflowX: 'hidden', overflowY: 'scroll' }}
+        className={cn(
+          'size-full min-h-0 min-w-0 scroll-fade-b overflow-y-auto overscroll-contain contain-content data-pending-scroll:invisible',
+          className,
+        )}
+      >
+        <ScrollAreaPrimitive.Content className="min-h-full">{children}</ScrollAreaPrimitive.Content>
+      </ScrollAreaPrimitive.Viewport>
+      <ScrollBar orientation="vertical" visibility="hover" />
+    </ScrollAreaPrimitive.Root>
   );
 }
 

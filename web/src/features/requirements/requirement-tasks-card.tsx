@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -229,7 +230,7 @@ export function RequirementTasksCard({
             <SheetDescription>{selected?.title}</SheetDescription>
           </SheetHeader>
           {selected && (
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6">
+            <ScrollArea className="min-h-0 flex-1" contentClassName="flex flex-col gap-4 px-4 pb-6">
               <Button
                 variant="secondary"
                 size="sm"
@@ -248,7 +249,7 @@ export function RequirementTasksCard({
                 taskId={selected.id}
                 readOnly
               />
-            </div>
+            </ScrollArea>
           )}
         </SheetContent>
       </Sheet>

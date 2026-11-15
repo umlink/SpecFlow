@@ -20,6 +20,7 @@ export function RequirementSearchSelect({
   disabled,
   onChange,
   mode = 'assign',
+  includeUnlinked = true,
 }: {
   tenantId: string;
   projectId: string;
@@ -29,8 +30,11 @@ export function RequirementSearchSelect({
   onChange: (value: string | null) => void;
   /** assign is for the create dialog; filter is for the task list. */
   mode?: 'filter' | 'assign';
+  includeUnlinked?: boolean;
 }) {
-  const options = mode === 'assign' ? assignOptions : filterOptions;
+  const options = (mode === 'assign' ? assignOptions : filterOptions).filter(
+    (option) => includeUnlinked || option.value !== 'unlinked',
+  );
   const [selected, setSelected] = useState<SearchSelectOption | null>(null);
   const loadOptions = useCallback(
     async ({ search, cursor, limit, signal }: SearchSelectRequest) => {

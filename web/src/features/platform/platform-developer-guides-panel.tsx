@@ -55,7 +55,7 @@ function GuideEditor({
       cache.setQueryData(platformGuideQuery(saved.id).queryKey, saved);
       void cache.invalidateQueries({ queryKey: platformGuidesKey });
       form.reset(saved);
-      setMessage('已保存。');
+      setMessage(null);
       onSaved(saved);
     },
     onError: (error: unknown) =>

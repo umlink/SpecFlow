@@ -78,7 +78,7 @@ export function WorkbenchRequirements({
   return (
     <section aria-label="我的需求" className="min-w-0 space-y-4">
       <div className="flex items-baseline gap-2">
-        <h2 className="text-base font-semibold">我的需求</h2>
+        <h2 className="text-sm font-semibold">我的需求</h2>
         <span className="text-xs text-muted-foreground">{data.total} 项</span>
       </div>
       <DataTable

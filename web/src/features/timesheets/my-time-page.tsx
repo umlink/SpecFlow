@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
@@ -50,7 +51,7 @@ function ProjectRecorder({ tenantId }: { tenantId: string }) {
             <TimeError error={projects.error} retry={() => void projects.refetch()} />
           ) : (
             <>
-              <div className="max-h-80 divide-y overflow-y-auto rounded-lg border">
+              <ScrollArea className="max-h-80 rounded-lg border" contentClassName="divide-y">
                 {projects.data.items.length ? (
                   projects.data.items.map((project) => (
                     <button
@@ -71,7 +72,7 @@ function ProjectRecorder({ tenantId }: { tenantId: string }) {
                     暂无可录入的项目，请先加入一个进行中的项目。
                   </p>
                 )}
-              </div>
+              </ScrollArea>
               {projects.data.total > 20 && (
                 <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span>共 {projects.data.total} 个项目</span>
@@ -203,7 +204,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
     <div className="flex flex-col gap-7">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">我的工时</h1>
+          <h1 className="text-[18px] leading-8 font-semibold">我的工时</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             查看每天的投入，管理任务与非任务工时。
           </p>
@@ -214,7 +215,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <CalendarDays className="size-4 text-muted-foreground" />
-            <h2 className="text-base font-semibold">
+            <h2 className="text-sm font-semibold">
               {start.slice(0, 4)}年 {shortTimeDate(start)} 至{' '}
               {start.slice(0, 4) !== range.endDate.slice(0, 4) && `${range.endDate.slice(0, 4)}年 `}
               {shortTimeDate(range.endDate)}
@@ -302,7 +303,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-baseline gap-2">
-              <h2 className="text-base font-semibold">工作记录</h2>
+              <h2 className="text-sm font-semibold">工作记录</h2>
               {rows.data && (
                 <span className="text-xs text-muted-foreground">{rows.data.totalRows} 项工作</span>
               )}
@@ -424,7 +425,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
           if (!open) setDetail(null);
         }}
       >
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-4xl">
+        <DialogContent className="max-h-[85vh] sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{detail?.title}</DialogTitle>
             <DialogDescription>

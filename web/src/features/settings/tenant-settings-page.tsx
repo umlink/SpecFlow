@@ -110,7 +110,6 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
   const [message, setMessage] = useState<string | null>(null);
   const [version, setVersion] = useState(settings.version);
   const [conflict, setConflict] = useState(false);
-  const [saved, setSaved] = useState(false);
   const save = useMutation({
     mutationFn: (values: TenantSettingsForm) =>
       updateTenantSettings(tenantId, { ...settings, version }, values),
@@ -120,10 +119,8 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
       setVersion(next.version);
       setConflict(false);
       setMessage(null);
-      setSaved(true);
     },
     onError: (error: unknown) => {
-      setSaved(false);
       if (error instanceof ApiError && error.code === serverErrorCodes.VERSION_CONFLICT) {
         setConflict(true);
         setMessage('设置已被其他人修改，请核对最新内容后重试；你的输入仍保留在表单中。');
@@ -142,7 +139,6 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         void form.handleSubmit((values) => {
-          setSaved(false);
           setMessage(null);
           save.mutate(values);
         })(event);
@@ -406,12 +402,6 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       )}
-      {saved && !message && (
-        <Alert>
-          <AlertTitle>设置已保存</AlertTitle>
-          <AlertDescription>风险、工时与通知的新口径对之后的操作生效。</AlertDescription>
-        </Alert>
-      )}
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>
           {save.isPending && <Spinner />}
@@ -424,7 +414,6 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
           onClick={() => {
             form.reset(formFrom(settings));
             setMessage(null);
-            setSaved(false);
           }}
         >
           放弃修改

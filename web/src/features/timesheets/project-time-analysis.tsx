@@ -44,7 +44,7 @@ function Composition({ data }: { data: TimeSummary }) {
     <section aria-labelledby="composition-title" className="rounded-xl border bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="composition-title" className="text-base font-semibold">
+          <h2 id="composition-title" className="text-sm font-semibold">
             投入构成
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">当前区间的实际投入如何分布。</p>
@@ -91,7 +91,7 @@ function ReferenceCard({ data }: { data: TimeSummary }) {
     <section aria-labelledby="reference-title" className="rounded-xl border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 id="reference-title" className="text-base font-semibold">
+          <h2 id="reference-title" className="text-sm font-semibold">
             参考容量
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">统一工作制下的投入比例。</p>
@@ -149,7 +149,7 @@ function MemberDistribution({
     <section aria-labelledby="members-title" className="rounded-xl border bg-card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h2 id="members-title" className="text-base font-semibold">
+          <h2 id="members-title" className="text-sm font-semibold">
             成员投入
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -229,7 +229,7 @@ function CumulativeTable({ data }: { data: TimeSummary }) {
   return (
     <section aria-labelledby="cumulative-time-title" className="flex min-w-0 flex-col gap-3">
       <div>
-        <h2 id="cumulative-time-title" className="text-base font-semibold">
+        <h2 id="cumulative-time-title" className="text-sm font-semibold">
           整个任务累计
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">

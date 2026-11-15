@@ -76,7 +76,7 @@ export function TableCellEdit({
         size="sm"
         className={
           variant === 'compact'
-            ? 'h-7 max-w-full justify-start gap-1.5 border-0 text-[13px] shadow-none'
+            ? 'h-7 max-w-full justify-start gap-2 border-0 text-[13px] shadow-none'
             : 'max-w-full justify-start truncate'
         }
         disabled={disabled}

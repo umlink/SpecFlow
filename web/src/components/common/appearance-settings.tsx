@@ -54,7 +54,7 @@ export function AppearanceSettings({
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100svh-2rem)] gap-3 overflow-y-auto sm:max-w-md">
+      <DialogContent contentClassName="gap-3" className="max-h-[calc(100svh-2rem)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>外观设置</DialogTitle>
           <DialogDescription>

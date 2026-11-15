@@ -266,6 +266,7 @@ export function CreateDefectDialog({
       >
         {dialogTrigger && <DialogTrigger render={dialogTrigger} />}
         <DialogContent
+          scrollable={false}
           showCloseButton={false}
           className={cn(
             'flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(960px,90vw)]',

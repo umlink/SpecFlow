@@ -222,12 +222,7 @@ export function WeeklyReportDetailPage() {
             {copied === 'done' ? '已复制 Markdown' : '复制 Markdown'}
           </Button>
           {canDelete && (
-            <Button
-              type="button"
-              variant="secondary"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => setConfirmOpen(true)}
-            >
+            <Button type="button" variant="destructive" onClick={() => setConfirmOpen(true)}>
               <Trash2 data-icon="inline-start" />
               删除
             </Button>

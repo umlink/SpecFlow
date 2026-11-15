@@ -64,6 +64,7 @@ export function NotificationListPage() {
     mutationFn: () => markAllNotificationsRead(tenantId),
     onSuccess: invalidate,
   });
+  const markError = markAll.isError ? markAll.error : markRead.error;
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
@@ -110,7 +111,11 @@ export function NotificationListPage() {
       {(markRead.isError || markAll.isError) && (
         <Alert variant="destructive">
           <AlertTitle>标记已读未完成</AlertTitle>
-          <AlertDescription>请检查网络后重试，本次未确认成功。</AlertDescription>
+          <AlertDescription>
+            {markError instanceof ApiError
+              ? markError.message
+              : '请检查网络后重试，本次未确认成功。'}
+          </AlertDescription>
         </Alert>
       )}
       {unread.isError && (
@@ -160,14 +165,6 @@ export function NotificationListPage() {
           刷新
         </Button>
       </div>
-      {markAll.isError && (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertDescription>
-            {markAll.error instanceof ApiError ? markAll.error.message : '全部已读未完成。'}
-          </AlertDescription>
-        </Alert>
-      )}
       {query.isPending ? (
         listSkeleton()
       ) : query.isError ? (

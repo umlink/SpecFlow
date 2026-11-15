@@ -1,6 +1,7 @@
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { useLocation } from 'react-router';
 import { useRef } from 'react';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useQuery } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Link, useNavigate } from 'react-router';
@@ -110,7 +111,7 @@ export function SubtaskPanel({
               <p>父任务直接记录 {query.data.parentActualHours}h</p>
             </div>
             {rows.length ? (
-              <div ref={viewport} className="max-h-72 overflow-auto rounded-lg border">
+              <ScrollArea viewportProps={{ ref: viewport }} className="max-h-72 rounded-lg border">
                 <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
                   {virtualizer.getVirtualItems().map((virtual) => {
                     const task = rows[virtual.index];
@@ -131,7 +132,7 @@ export function SubtaskPanel({
                     ) : null;
                   })}
                 </div>
-              </div>
+              </ScrollArea>
             ) : null}
           </>
         )}

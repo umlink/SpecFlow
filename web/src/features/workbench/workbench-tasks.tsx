@@ -129,7 +129,7 @@ export function WorkbenchTasks({
   return (
     <section aria-label="我的任务" className="min-w-0 space-y-4">
       <div className="flex items-baseline gap-2">
-        <h2 className="text-base font-semibold">我的任务</h2>
+        <h2 className="text-sm font-semibold">我的任务</h2>
         <span className="text-xs text-muted-foreground">{data.allTasksTotal} 项未完成</span>
       </div>
       <Tabs value={active} onValueChange={choose} className="min-w-0 gap-4">

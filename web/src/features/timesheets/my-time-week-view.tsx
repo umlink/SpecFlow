@@ -324,7 +324,7 @@ export function TimeWeekTable({
       growColumnId="work"
       bordered
       stickyLastColumn
-      rowHeight={64}
+      rowHeight={56}
       fitContent
     />
   );

@@ -87,7 +87,10 @@ export function CreateIterationDialog({
           </Button>
         }
       />
-      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-lg">
+      <DialogContent
+        scrollable={false}
+        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-lg"
+      >
         <DialogHeader>
           <DialogTitle className="text-lg">新建迭代</DialogTitle>
           <DialogDescription>

@@ -1,3 +1,4 @@
+import { ErrorDialog } from '@/components/common/error-dialog';
 import { isPriority } from '@/lib/work-item-definitions';
 import { priorityValues } from '@/lib/work-item-definitions';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -69,6 +70,9 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
   const [defectTarget, setDefectTarget] = useState<TestCaseSummary | null>(null);
   const { canWrite } = useProjectAccess(tenantId, projectId);
   const inlineEdit = useTestCaseInlineEdit({ tenantId, projectId, canWrite });
+  const [dismissedFailure, setDismissedFailure] = useState(inlineEdit.failure);
+  const failure = inlineEdit.failure;
+  const failureDismissed = failure !== null && failure === dismissedFailure;
   const requirementId = params.get('requirementId') || undefined;
   const caseId = params.get('caseId');
   const businessModuleId = params.get('businessModuleId') || undefined;
@@ -493,20 +497,24 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           requirementId={requirementId}
         />
       )}
-      {inlineEdit.failure && (
-        <Alert variant="destructive">
-          <AlertTitle>快捷更新未完成</AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center gap-2">
-            <span>{inlineEdit.failure.message}</span>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void inlineEdit.refresh(inlineEdit.failure?.caseId ?? '')}
-            >
-              回查该用例
-            </Button>
-          </AlertDescription>
-        </Alert>
+      <ErrorDialog
+        error={failure && !failureDismissed ? failure.message : null}
+        onClose={() => setDismissedFailure(failure)}
+        actions={
+          failure
+            ? [{ label: '回查该用例', onClick: () => void inlineEdit.refresh(failure.caseId) }]
+            : []
+        }
+      />
+      {failureDismissed && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => void inlineEdit.refresh(failure.caseId)}
+        >
+          回查该用例
+        </Button>
       )}
       {query.isPending ? (
         <Skeleton className="min-h-80" />

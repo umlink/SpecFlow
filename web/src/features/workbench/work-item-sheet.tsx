@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { Link, useLocation } from 'react-router';
 import { paths } from '@/lib/paths';
@@ -44,107 +45,111 @@ export function WorkItemSheet({
         if (!open) onClose();
       }}
     >
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl" side="right">
+      <SheetContent className="w-full overflow-hidden sm:max-w-xl" side="right">
         <SheetHeader>
           <SheetTitle>{target.type === 'task' ? '任务详情' : '需求详情'}</SheetTitle>
           <SheetDescription>查看当前内容与工作安排</SheetDescription>
         </SheetHeader>
         <Separator />
-        {query.isPending ? (
-          <WorkbenchLoading />
-        ) : query.isError ? (
-          <div className="px-4">
-            <WorkbenchError error={query.error} onRetry={() => void query.refetch()} />
-          </div>
-        ) : (
-          data && (
-            <div className="flex flex-col gap-6 px-5 pb-5">
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary" className="select-all font-mono">
-                    {data.code}
-                  </Badge>
-                  <StatusBadge
-                    status={data.status}
-                    label={
-                      target.type === 'requirement' && data.status === 'in_progress'
-                        ? '实现中'
-                        : undefined
-                    }
-                  />
-                  <PriorityBadge priority={data.priority} />
-                </div>
-                <h2 className="break-words text-xl font-semibold leading-relaxed">{data.title}</h2>
-                <p className="text-sm text-muted-foreground">{target.project.name}</p>
-              </div>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm">
-                <div className="flex flex-col gap-1.5">
-                  <dt className="text-muted-foreground">负责人</dt>
-                  <dd>{data.assignee?.displayName ?? '未分配'}</dd>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <dt className="text-muted-foreground">创建人</dt>
-                  <dd>{data.createdBy.displayName}</dd>
-                </div>
-                {'dueDate' in data && (
-                  <div className="flex flex-col gap-1.5">
-                    <dt className="text-muted-foreground">截止日期</dt>
-                    <dd>{data.dueDate ? calendarLabel(data.dueDate) : '无截止日期'}</dd>
+        <ScrollArea className="min-h-0 flex-1">
+          {query.isPending ? (
+            <WorkbenchLoading />
+          ) : query.isError ? (
+            <div className="px-4">
+              <WorkbenchError error={query.error} onRetry={() => void query.refetch()} />
+            </div>
+          ) : (
+            data && (
+              <div className="flex flex-col gap-6 px-5 pb-5">
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="secondary" className="select-all font-mono">
+                      {data.code}
+                    </Badge>
+                    <StatusBadge
+                      status={data.status}
+                      label={
+                        target.type === 'requirement' && data.status === 'in_progress'
+                          ? '实现中'
+                          : undefined
+                      }
+                    />
+                    <PriorityBadge priority={data.priority} />
                   </div>
-                )}
-                {'estimateHours' in data && (
-                  <div className="flex flex-col gap-1.5">
-                    <dt className="text-muted-foreground">预估工时</dt>
-                    <dd>{data.estimateHours ? `${data.estimateHours} 小时` : '未估算'}</dd>
-                  </div>
-                )}
-                <div className="col-span-2 flex flex-col gap-1.5">
-                  <dt className="text-muted-foreground">最近更新</dt>
-                  <dd>
-                    <time dateTime={data.updatedAt}>{updateLabel(data.updatedAt, timezone)}</time>
-                  </dd>
+                  <h2 className="break-words text-xl font-semibold leading-relaxed">
+                    {data.title}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">{target.project.name}</p>
                 </div>
-              </dl>
-              {'blockedReason' in data && data.status === 'blocked' && data.blockedReason && (
-                <Alert>
-                  <AlertTitle>阻塞原因</AlertTitle>
-                  <AlertDescription className="whitespace-pre-wrap break-words">
-                    {data.blockedReason}
-                  </AlertDescription>
-                </Alert>
-              )}
-              <Separator />
-              <section className="flex flex-col gap-3" aria-labelledby="work-item-description">
-                <h3 id="work-item-description" className="font-medium">
-                  描述
-                </h3>
-                {data.descriptionMd ? (
-                  <MarkdownPreview
-                    source={data.descriptionMd}
-                    document={data.documents?.descriptionMd}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground">暂无描述</p>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-5 text-sm">
+                  <div className="flex flex-col gap-1.5">
+                    <dt className="text-muted-foreground">负责人</dt>
+                    <dd>{data.assignee?.displayName ?? '未分配'}</dd>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <dt className="text-muted-foreground">创建人</dt>
+                    <dd>{data.createdBy.displayName}</dd>
+                  </div>
+                  {'dueDate' in data && (
+                    <div className="flex flex-col gap-1.5">
+                      <dt className="text-muted-foreground">截止日期</dt>
+                      <dd>{data.dueDate ? calendarLabel(data.dueDate) : '无截止日期'}</dd>
+                    </div>
+                  )}
+                  {'estimateHours' in data && (
+                    <div className="flex flex-col gap-1.5">
+                      <dt className="text-muted-foreground">预估工时</dt>
+                      <dd>{data.estimateHours ? `${data.estimateHours} 小时` : '未估算'}</dd>
+                    </div>
+                  )}
+                  <div className="col-span-2 flex flex-col gap-1.5">
+                    <dt className="text-muted-foreground">最近更新</dt>
+                    <dd>
+                      <time dateTime={data.updatedAt}>{updateLabel(data.updatedAt, timezone)}</time>
+                    </dd>
+                  </div>
+                </dl>
+                {'blockedReason' in data && data.status === 'blocked' && data.blockedReason && (
+                  <Alert>
+                    <AlertTitle>阻塞原因</AlertTitle>
+                    <AlertDescription className="whitespace-pre-wrap break-words">
+                      {data.blockedReason}
+                    </AlertDescription>
+                  </Alert>
                 )}
-              </section>
-              {'acceptanceCriteriaMd' in data && (
-                <section className="flex flex-col gap-3" aria-labelledby="work-item-acceptance">
-                  <h3 id="work-item-acceptance" className="font-medium">
-                    验收标准
+                <Separator />
+                <section className="flex flex-col gap-3" aria-labelledby="work-item-description">
+                  <h3 id="work-item-description" className="font-medium">
+                    描述
                   </h3>
-                  {data.acceptanceCriteriaMd ? (
+                  {data.descriptionMd ? (
                     <MarkdownPreview
-                      source={data.acceptanceCriteriaMd}
-                      document={data.documents?.acceptanceCriteriaMd}
+                      source={data.descriptionMd}
+                      document={data.documents?.descriptionMd}
                     />
                   ) : (
-                    <p className="text-sm text-muted-foreground">暂未填写验收标准。</p>
+                    <p className="text-sm text-muted-foreground">暂无描述</p>
                   )}
                 </section>
-              )}
-            </div>
-          )
-        )}
+                {'acceptanceCriteriaMd' in data && (
+                  <section className="flex flex-col gap-3" aria-labelledby="work-item-acceptance">
+                    <h3 id="work-item-acceptance" className="font-medium">
+                      验收标准
+                    </h3>
+                    {data.acceptanceCriteriaMd ? (
+                      <MarkdownPreview
+                        source={data.acceptanceCriteriaMd}
+                        document={data.documents?.acceptanceCriteriaMd}
+                      />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">暂未填写验收标准。</p>
+                    )}
+                  </section>
+                )}
+              </div>
+            )
+          )}
+        </ScrollArea>
         <SheetFooter>
           {data && (
             <Button

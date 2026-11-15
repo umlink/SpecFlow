@@ -127,7 +127,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
     <div className="flex min-w-0 w-full flex-col gap-7">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="break-words text-2xl font-semibold [overflow-wrap:anywhere]">
+          <h1 className="break-words text-[18px] leading-8 font-semibold [overflow-wrap:anywhere]">
             你好，{userName}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">查看手头的工作，安排接下来的事项。</p>

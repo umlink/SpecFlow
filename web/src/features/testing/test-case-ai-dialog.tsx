@@ -506,7 +506,10 @@ export function TestCaseAiDialog({
         </DialogContent>
       </Dialog>
       <Dialog open={showResult} onOpenChange={(next) => (next ? setOpen(true) : close())}>
-        <DialogContent className="flex h-[85dvh] max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+        <DialogContent
+          scrollable={false}
+          className="flex h-[85dvh] max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+        >
           <DialogHeader className="shrink-0 border-b p-4 pr-14">
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>

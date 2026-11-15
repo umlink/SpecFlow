@@ -38,10 +38,10 @@ import {
 } from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge } from '@/components/business/status-badge';
-import { ProjectError } from '@/features/projects/project-feedback';
+import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { projectCandidatesQuery } from '@/features/projects';
-import { projectIterationsQuery } from '@/features/iterations';
-import { requirementOptionsQuery } from '@/features/requirements';
+import { IterationSearchSelect, iterationDetailQuery } from '@/features/iterations';
+import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requirements';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { defectFilterQuery } from './api';
 import { CreateDefectDialog } from './create-defect-dialog';
@@ -140,8 +140,14 @@ export function DefectListPage() {
     defectListQuery(tenantId, projectId, filters, 30, !incompletePeopleSelection),
   );
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', peopleOpen));
-  const requirements = useQuery(requirementOptionsQuery(tenantId, projectId, true));
-  const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
+  const selectedRequirement = useQuery({
+    ...requirementDetailQuery(tenantId, projectId, requirementIds[0] ?? ''),
+    enabled: Boolean(requirementIds[0]),
+  });
+  const selectedIteration = useQuery({
+    ...iterationDetailQuery(tenantId, projectId, iterationIds[0] ?? ''),
+    enabled: Boolean(iterationIds[0]),
+  });
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const cache = useQueryClient();
   const { canWrite, canManage, userId, leaderId } = useProjectAccess(tenantId, projectId);
@@ -417,38 +423,26 @@ export function DefectListPage() {
             ))}
           </SelectContent>
         </Select>
-        <Select
-          value={requirementIds[0] ?? 'all'}
-          onValueChange={(value) => update({ requirementIds: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-48" aria-label="按需求筛选">
-            <SelectValue placeholder="全部需求" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部需求</SelectItem>
-            {requirements.data?.items.map((requirement) => (
-              <SelectItem key={requirement.id} value={requirement.id}>
-                {requirement.code} · {requirement.title}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={iterationIds[0] ?? 'all'}
-          onValueChange={(value) => update({ iterationIds: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-44" aria-label="按迭代筛选">
-            <SelectValue placeholder="全部迭代" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部迭代</SelectItem>
-            {iterations.data?.items.map((iteration) => (
-              <SelectItem key={iteration.id} value={iteration.id}>
-                {iteration.code} · {iteration.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <RequirementSearchSelect
+          tenantId={tenantId}
+          projectId={projectId}
+          mode="filter"
+          includeUnlinked={false}
+          value={requirementIds[0] ?? ''}
+          selectedLabel={
+            selectedRequirement.data &&
+            `${selectedRequirement.data.code} · ${selectedRequirement.data.title}`
+          }
+          onChange={(value) => update({ requirementIds: value })}
+        />
+        <IterationSearchSelect
+          tenantId={tenantId}
+          projectId={projectId}
+          includeUnplanned={false}
+          value={iterationIds[0] ?? ''}
+          selectedLabel={selectedIteration.data?.name}
+          onChange={(value) => update({ iterationIds: value })}
+        />
         <form
           className="flex gap-2"
           onSubmit={(event) => {
@@ -494,9 +488,7 @@ export function DefectListPage() {
         </div>
       </header>
       {incompletePeopleSelection ? (
-        <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-          请选择至少一名人员后查看缺陷。
-        </div>
+        <ProjectEmpty title="尚未选择人员" description="请选择至少一名人员后查看缺陷。" />
       ) : query.isPending ? (
         <div role="status" className="flex flex-col gap-2">
           {Array.from({ length: 6 }, (_, index) => (
@@ -525,9 +517,7 @@ export function DefectListPage() {
           onLoadMore={() => void query.fetchNextPage()}
         />
       ) : (
-        <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-          当前筛选下没有缺陷。
-        </div>
+        <ProjectEmpty title="当前筛选下没有缺陷" description="可调整筛选条件后重试。" />
       )}
     </div>
   );

@@ -90,11 +90,6 @@ export function useTaskInlineEdit(tenantId: string, projectId: string, canWrite:
       syncTaskListWrite(client, tenantId, projectId, updated);
       setRequest(null);
       setShowDialog(false);
-      setNotice(
-        current.kind === 'priority'
-          ? `${updated.code} 优先级已更新为 ${updated.priority}。`
-          : `${updated.code} 已更新为${taskStatusLabels[updated.status]}。`,
-      );
       refreshLists(updated.id);
     } catch (cause: unknown) {
       if (!live.current || isAbortError(cause)) return;

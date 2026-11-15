@@ -29,7 +29,6 @@ pnpm dev
 - `/organizations/:tenantId/settings`：组织设置/成员/邀请/审计，入口位于左下角账号菜单；`/ai` 为组织 AI 设置，`/search`、`/notifications` 为搜索和通知。
 - `/platform`：平台管理，按独立平台身份访问。
 - `?view=all`：全部未完成任务；关闭页面后不保留无限游标页缓存。
-- `/design-preview/*`：仅开发环境的原设计预览；正式页面不使用其Mock。
 
 路由只在 `src/app/router.tsx` 装配；路径构建在 `src/lib/paths.ts`，导航元信息在 `src/app/navigation.ts`。`app.tsx` 只组合Provider和RouterProvider。
 

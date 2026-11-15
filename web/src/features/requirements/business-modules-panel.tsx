@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { RequirementSectionTitle } from './requirement-section-title';
 import {
   Dialog,
   DialogContent,
@@ -129,11 +130,11 @@ export function BusinessModulesPanel({
         description="业务模块还有未保存的内容。"
       />
       <CardHeader className="flex-row items-center justify-between gap-2">
-        <CardTitle>业务模块</CardTitle>
+        <RequirementSectionTitle>业务模块</RequirementSectionTitle>
         <div className="flex gap-2">
           <Button
             size="sm"
-            variant="secondary"
+            variant="default"
             disabled={disabled || !canGenerate || !query.data || Boolean(editing)}
             onClick={() => {
               setGenerating(true);
@@ -171,7 +172,7 @@ export function BusinessModulesPanel({
           </Button>
           <Button
             size="sm"
-            variant="secondary"
+            variant="outline"
             disabled={disabled || !query.data || Boolean(editing)}
             onClick={() => {
               setError(null);
@@ -184,48 +185,50 @@ export function BusinessModulesPanel({
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="space-y-2">
-        {query.isPending ? (
-          <p className="text-sm text-muted-foreground">加载中…</p>
-        ) : query.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            模块加载失败。
-            <Button size="sm" variant="link" onClick={() => void query.refetch()}>
-              重试
-            </Button>
-          </p>
-        ) : (
-          <>
-            {!query.data.items.length && !editing && (
-              <p className="text-sm text-muted-foreground">
-                暂无业务模块，请手动添加或使用 AI 生成。
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {query.data.items.map((module) => (
-                <Badge
-                  key={module.id}
-                  variant="secondary"
-                  className="h-auto min-h-7 max-w-full shrink px-2.5 py-1 whitespace-normal break-words text-left hover:bg-muted focus-visible:ring-inset disabled:cursor-default"
-                  render={<button type="button" disabled={disabled || Boolean(editing)} />}
-                  aria-label={`编辑模块 ${module.name}`}
-                  onClick={() => {
-                    setError(null);
-                    setEditing(module);
-                    setName(module.name);
-                  }}
-                >
-                  {module.name}
-                </Badge>
-              ))}
-            </div>
-          </>
-        )}
-        {error && !candidates && !editing && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+      <CardContent>
+        <div className="space-y-2 rounded-lg bg-primary/5 px-4 py-3">
+          {query.isPending ? (
+            <p className="text-sm text-muted-foreground">加载中…</p>
+          ) : query.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              模块加载失败。
+              <Button size="sm" variant="link" onClick={() => void query.refetch()}>
+                重试
+              </Button>
+            </p>
+          ) : (
+            <>
+              {!query.data.items.length && !editing && (
+                <p className="text-sm text-muted-foreground">
+                  暂无业务模块，请手动添加或使用 AI 生成。
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {query.data.items.map((module) => (
+                  <Badge
+                    key={module.id}
+                    variant="outline"
+                    className="h-auto min-h-7 max-w-full shrink bg-background px-2.5 py-1 whitespace-normal break-words text-left hover:bg-muted focus-visible:ring-inset disabled:cursor-default"
+                    render={<button type="button" disabled={disabled || Boolean(editing)} />}
+                    aria-label={`编辑模块 ${module.name}`}
+                    onClick={() => {
+                      setError(null);
+                      setEditing(module);
+                      setName(module.name);
+                    }}
+                  >
+                    {module.name}
+                  </Badge>
+                ))}
+              </div>
+            </>
+          )}
+          {error && !candidates && !editing && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
       </CardContent>
       <Dialog
         open={Boolean(editing)}

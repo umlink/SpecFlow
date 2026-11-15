@@ -5,6 +5,7 @@ import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { BusinessModulesPanel } from './business-modules-panel';
+import { RequirementSectionTitle } from './requirement-section-title';
 import { aiAvailabilityQuery, featureAvailability } from '@/features/ai/availability';
 import { useEffect, useRef } from 'react';
 import { useLocation, useSearchParams, useNavigate } from 'react-router';
@@ -879,7 +880,7 @@ function RequirementDetailPageBody() {
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1">
-                  <CardTitle>需求概述</CardTitle>
+                  <RequirementSectionTitle>需求概述</RequirementSectionTitle>
                   {fieldEditButton('descriptionMd', '编辑需求概述')}
                 </div>
                 {editing === 'descriptionMd' && (
@@ -945,7 +946,7 @@ function RequirementDetailPageBody() {
           <Card variant="section">
             <CardHeader>
               <div className="flex items-center gap-1">
-                <CardTitle>验收标准</CardTitle>
+                <RequirementSectionTitle>验收标准</RequirementSectionTitle>
                 {fieldEditButton('acceptanceCriteriaMd', '编辑验收标准')}
               </div>
               <CardDescription>描述期望结果、边界条件与可验证的完成条件。</CardDescription>

@@ -399,7 +399,7 @@ export class DefectsService {
   ) {
     projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
       return idempotent(
         tx,
         keyInput(actor, tenantId, projectId, key, '/defects', body),
@@ -491,6 +491,7 @@ export class DefectsService {
               actor,
               { tenantId, projectId, documentType: 'defect', documentId: id },
               { mountIds: body.attachments.mountIds, markdown },
+              scope,
             );
           await writeAudit(tx, {
             tenantId,
@@ -501,18 +502,22 @@ export class DefectsService {
             metadata: { code: defect.code, sourceTestCaseId: source?.id ?? null },
           });
           if (defect.assigneeId) {
-            await this.notifications.emit(tx, {
-              eventId: `defect.assigned.${id}.${defect.version}`,
-              tenantId,
-              projectId,
-              type: 'defect_assigned',
-              documentType: 'defect',
-              documentId: id,
-              title: defect.title,
-              body: `缺陷 ${defect.code} 已指派给你。`,
-              actorId: actor.userId,
-              recipientIds: [defect.assigneeId],
-            });
+            await this.notifications.emit(
+              tx,
+              {
+                eventId: `defect.assigned.${id}.${defect.version}`,
+                tenantId,
+                projectId,
+                type: 'defect_assigned',
+                documentType: 'defect',
+                documentId: id,
+                title: defect.title,
+                body: `缺陷 ${defect.code} 已指派给你。`,
+                actorId: actor.userId,
+                recipientIds: [defect.assigneeId],
+              },
+              { scope, documentType: 'defect', documentId: id },
+            );
           }
           return this.responseInTransaction(tx, tenantId, projectId, id);
         },
@@ -645,6 +650,7 @@ export class DefectsService {
           actor,
           { tenantId, projectId, documentType: 'defect', documentId: id },
           { mountIds, markdown: defectReferenceMarkdown(updated) },
+          scope,
         );
       }
       await writeAudit(tx, {
@@ -659,18 +665,22 @@ export class DefectsService {
         body.assigneeId !== current.assigneeId &&
         body.assigneeId
       ) {
-        await this.notifications.emit(tx, {
-          eventId: `defect.assigned.${id}.${body.version + 1}`,
-          tenantId,
-          projectId,
-          type: 'defect_assigned',
-          documentType: 'defect',
-          documentId: id,
-          title: current.title,
-          body: `缺陷 ${current.code} 已指派给你。`,
-          actorId: actor.userId,
-          recipientIds: [body.assigneeId],
-        });
+        await this.notifications.emit(
+          tx,
+          {
+            eventId: `defect.assigned.${id}.${body.version + 1}`,
+            tenantId,
+            projectId,
+            type: 'defect_assigned',
+            documentType: 'defect',
+            documentId: id,
+            title: current.title,
+            body: `缺陷 ${current.code} 已指派给你。`,
+            actorId: actor.userId,
+            recipientIds: [body.assigneeId],
+          },
+          { scope, documentType: 'defect', documentId: id },
+        );
       }
       return this.responseInTransaction(tx, tenantId, projectId, id);
     });
@@ -753,7 +763,17 @@ export class DefectsService {
             await this.developerAssignee(tx, actor, tenantId, projectId, id, body.version);
           const current = await tx.defects.findFirst({
             where: { tenantId, projectId, id },
-            select: { ...detailSelect, reporterId: true, assigneeId: true },
+            select: {
+              version: true,
+              status: true,
+              reporterId: true,
+              assigneeId: true,
+              resolution: true,
+              resolutionReasonMd: true,
+              startedAt: true,
+              title: true,
+              code: true,
+            },
           });
           if (!current) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           const manage = this.canManage(scope, actor);
@@ -852,18 +872,25 @@ export class DefectsService {
             objectId: id,
             metadata: { fromStatus: current.status, toStatus: body.to, resolution },
           });
-          await this.notifications.emit(tx, {
-            eventId: `defect.status.${id}.${version}`,
-            tenantId,
-            projectId,
-            type: 'defect_status_changed',
-            documentType: 'defect',
-            documentId: id,
-            title: current.title,
-            body: `缺陷 ${current.code} 已变更为 ${body.to}。`,
-            actorId: actor.userId,
-            recipientIds: [current.reporterId, ...(current.assigneeId ? [current.assigneeId] : [])],
-          });
+          await this.notifications.emit(
+            tx,
+            {
+              eventId: `defect.status.${id}.${version}`,
+              tenantId,
+              projectId,
+              type: 'defect_status_changed',
+              documentType: 'defect',
+              documentId: id,
+              title: current.title,
+              body: `缺陷 ${current.code} 已变更为 ${body.to}。`,
+              actorId: actor.userId,
+              recipientIds: [
+                current.reporterId,
+                ...(current.assigneeId ? [current.assigneeId] : []),
+              ],
+            },
+            { scope, documentType: 'defect', documentId: id },
+          );
           return this.responseInTransaction(tx, tenantId, projectId, id);
         },
       );
@@ -975,21 +1002,25 @@ export class DefectsService {
                 createdAt: now,
               },
             });
-            await this.notifications.emit(tx, {
-              eventId: `defect.ci-fixed.${id}.${version}`,
-              tenantId,
-              projectId,
-              type: 'defect_status_changed',
-              documentType: 'defect',
-              documentId: id,
-              title: current.title,
-              body: `缺陷 ${current.code} 已修复，等待测试人员复测并手动关闭。`,
-              actorId: actor.userId,
-              recipientIds: [
-                current.reporterId,
-                ...(current.assigneeId ? [current.assigneeId] : []),
-              ],
-            });
+            await this.notifications.emit(
+              tx,
+              {
+                eventId: `defect.ci-fixed.${id}.${version}`,
+                tenantId,
+                projectId,
+                type: 'defect_status_changed',
+                documentType: 'defect',
+                documentId: id,
+                title: current.title,
+                body: `缺陷 ${current.code} 已修复，等待测试人员复测并手动关闭。`,
+                actorId: actor.userId,
+                recipientIds: [
+                  current.reporterId,
+                  ...(current.assigneeId ? [current.assigneeId] : []),
+                ],
+              },
+              { scope, documentType: 'defect', documentId: id },
+            );
           }
           await writeAudit(tx, {
             tenantId,

@@ -111,12 +111,11 @@ export class DeveloperRestController {
     private readonly authoring: DeveloperAuthoringService,
     private readonly plans: TaskTechnicalPlansService,
   ) {}
-  private async read<T>(actor: Actor, projectId: string | null, action: () => Promise<T>) {
+  private async read<T>(actor: Actor, action: () => Promise<T>) {
     if (!actor.tenantId) throw new BusinessError(401, 'AUTH_REQUIRED');
     return runHeavyQuery(actor.tenantId, async () => {
       const value = await action();
-      if (projectId) await this.context.authorize(actor, projectId);
-      else await this.context.tenantContext(actor);
+      // Business services authorize their own reads; content services also recheck after cloud I/O.
       if (Buffer.byteLength(JSON.stringify(value)) > 1024 * 1024)
         throw new BusinessError(413, 'TOO_LARGE');
       return value;
@@ -133,7 +132,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: tenantInput }) _input: z.infer<typeof tenantInput>,
   ) {
-    return this.read(actor, null, () => this.context.tenantContext(actor));
+    return this.read(actor, () => this.context.tenantContext(actor));
   }
   @Post('projects/query')
   @Header('Cache-Control', 'private, no-store')
@@ -142,7 +141,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: projectListInput }) input: z.infer<typeof projectListInput>,
   ) {
-    return this.read(actor, null, () => this.context.listMyProjects(actor, input));
+    return this.read(actor, () => this.context.listMyProjects(actor, input));
   }
   @Post('iterations/query')
   @Header('Cache-Control', 'private, no-store')
@@ -157,7 +156,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: availableIterationsInput }) input: z.infer<typeof availableIterationsInput>,
   ) {
-    return this.read(actor, input.projectId, () => this.context.availableIterations(actor, input));
+    return this.read(actor, () => this.context.availableIterations(actor, input));
   }
   @Post('requirements/query')
   @Header('Cache-Control', 'private, no-store')
@@ -166,7 +165,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: requirementsInput }) input: z.infer<typeof requirementsInput>,
   ) {
-    return this.read(actor, input.projectId, () => this.context.listRequirements(actor, input));
+    return this.read(actor, () => this.context.listRequirements(actor, input));
   }
   @Post('requirements/context')
   @Header('Cache-Control', 'private, no-store')
@@ -179,7 +178,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: requirementInput }) input: z.infer<typeof requirementInput>,
   ) {
-    return this.read(actor, input.projectId, () =>
+    return this.read(actor, () =>
       this.context.requirement(actor, input, AbortSignal.timeout(30000)),
     );
   }
@@ -321,9 +320,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: taskInput }) input: z.infer<typeof taskInput>,
   ) {
-    return this.read(actor, input.projectId, () =>
-      this.context.task(actor, input, AbortSignal.timeout(30000)),
-    );
+    return this.read(actor, () => this.context.task(actor, input, AbortSignal.timeout(30000)));
   }
   @Post('tasks/query')
   @Header('Cache-Control', 'private, no-store')
@@ -332,7 +329,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: myTasksInput }) input: z.infer<typeof myTasksInput>,
   ) {
-    return this.read(actor, input.projectId, () => this.context.myTasks(actor, input));
+    return this.read(actor, () => this.context.myTasks(actor, input));
   }
   @Post('comments/query')
   @Header('Cache-Control', 'private, no-store')
@@ -341,7 +338,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: documentPageInput }) input: z.infer<typeof documentPageInput>,
   ) {
-    return this.read(actor, input.projectId, () => this.context.listComments(actor, input));
+    return this.read(actor, () => this.context.listComments(actor, input));
   }
   @Post('status-history/query')
   @Header('Cache-Control', 'private, no-store')
@@ -350,7 +347,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: documentPageInput }) input: z.infer<typeof documentPageInput>,
   ) {
-    return this.read(actor, input.projectId, () => this.context.statusHistory(actor, input));
+    return this.read(actor, () => this.context.statusHistory(actor, input));
   }
   @Post('defects/query')
   @Header('Cache-Control', 'private, no-store')
@@ -359,7 +356,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: myDefectsInput }) input: z.infer<typeof myDefectsInput>,
   ) {
-    return this.read(actor, null, async () => {
+    return this.read(actor, async () => {
       const result = await this.defects.listMine(actor, input);
       await Promise.all(
         [...new Set(result.items.map((item) => item.projectId))].map((id) =>
@@ -376,7 +373,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: getDefectContextInput }) input: z.infer<typeof getDefectContextInput>,
   ) {
-    return this.read(actor, input.projectId, () => this.defects.get(actor, input));
+    return this.read(actor, () => this.defects.get(actor, input));
   }
   @Post('defects/state')
   @Header('Cache-Control', 'private, no-store')
@@ -434,7 +431,7 @@ export class DeveloperRestController {
     @CurrentActor() actor: Actor,
     @Body({ schema: developerPlanQuery }) input: z.infer<typeof developerPlanQuery>,
   ) {
-    return this.read(actor, input.projectId, () =>
+    return this.read(actor, () =>
       this.plans.get(actor, actor.tenantId ?? '', input.projectId, input.taskId),
     );
   }

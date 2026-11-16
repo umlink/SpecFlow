@@ -219,13 +219,17 @@ export class TaskTechnicalPlansService {
   ) {
     return this.db.$transaction(async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx });
-      if (
-        !(await tx.requirements.findFirst({
-          where: { tenantId, projectId, id: requirementId },
-          select: { id: true },
-        }))
-      )
-        throw new BusinessError(404, 'NOT_FOUND');
+      const requirement = await tx.requirements.findFirst({
+        where: { tenantId, projectId, id: requirementId },
+        select: {
+          id: true,
+          title: true,
+          descriptionMd: true,
+          acceptanceCriteriaMd: true,
+          prdVersion: true,
+        },
+      });
+      if (!requirement) throw new BusinessError(404, 'NOT_FOUND');
       const binding = {
         tenantId,
         projectId,
@@ -239,7 +243,10 @@ export class TaskTechnicalPlansService {
         tx.tasks.findMany({
           where: { ...where, ...(cursor ? { id: { gt: cursor.id } } : {}) },
           select: {
-            ...sourceSelect,
+            id: true,
+            title: true,
+            descriptionMd: true,
+            status: true,
             code: true,
             assigneeIdRelation: { select: { id: true, displayName: true } },
             technicalPlan: { select: planSummarySelect },
@@ -260,7 +267,10 @@ export class TaskTechnicalPlansService {
           title: task.title,
           status: task.status,
           assignee: task.assigneeIdRelation,
-          plan: planSummary(task.technicalPlan, technicalPlanSourceHash(task)),
+          plan: planSummary(
+            task.technicalPlan,
+            technicalPlanSourceHash({ ...task, requirementIdRelation: requirement }),
+          ),
         })),
         total,
         missing,

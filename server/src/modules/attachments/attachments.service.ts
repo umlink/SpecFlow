@@ -460,28 +460,44 @@ export class AttachmentsService implements OnModuleInit {
   }
 
   private async readable(actor: Actor, tenantId: string, projectId: string, id: string) {
-    return this.db.$transaction(async (tx) => {
+    return this.db.$transaction((tx) =>
+      this.readableInTransaction(tx, actor, tenantId, projectId, id),
+    );
+  }
+
+  /** Internal composition only: the supplied scope was read for this actor in this transaction. */
+  async readableInTransaction(
+    tx: Sql,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    authorizedScope?: ProjectContext,
+  ) {
+    if (
+      authorizedScope?.tenant.id !== tenantId ||
+      authorizedScope.project.tenantId !== tenantId ||
+      authorizedScope.project.id !== projectId
+    )
       await this.access.project(actor, tenantId, projectId, { tx });
-      const row = await tx.attachments.findFirst({
-        where: { id, tenantId, projectId, uploadCompletedAt: { not: null } },
-      });
-      if (!row || row.status === 'deleted')
-        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      if (
-        row.purpose !== 'general' &&
-        !(await tx.requirements.findFirst({
-          where: { id: row.intendedRequirementId ?? '', tenantId, projectId },
-          select: { id: true },
-        }))
-      )
-        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      if (row.status === 'temp') {
-        if (row.uploaderId !== actor.userId || !row.expiresAt || row.expiresAt <= new Date())
-          throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      } else if (row.status !== 'active' || !(await hasLiveReference(tx, tenantId, projectId, id)))
-        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      return row;
+    const row = await tx.attachments.findFirst({
+      where: { id, tenantId, projectId, uploadCompletedAt: { not: null } },
     });
+    if (!row || row.status === 'deleted') throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    if (
+      row.purpose !== 'general' &&
+      !(await tx.requirements.findFirst({
+        where: { id: row.intendedRequirementId ?? '', tenantId, projectId },
+        select: { id: true },
+      }))
+    )
+      throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    if (row.status === 'temp') {
+      if (row.uploaderId !== actor.userId || !row.expiresAt || row.expiresAt <= new Date())
+        throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    } else if (row.status !== 'active' || !(await hasLiveReference(tx, tenantId, projectId, id)))
+      throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+    return row;
   }
 
   async content(
@@ -490,8 +506,15 @@ export class AttachmentsService implements OnModuleInit {
     projectId: string,
     id: string,
     requestSignal: AbortSignal,
+    // Fresh metadata from readableInTransaction in the same initial read phase; never a cache.
+    initialRead?: Attachments,
   ) {
-    const row = await this.readable(actor, tenantId, projectId, id);
+    const row =
+      initialRead?.id === id &&
+      initialRead.tenantId === tenantId &&
+      initialRead.projectId === projectId
+        ? initialRead
+        : await this.readable(actor, tenantId, projectId, id);
     this.available();
     const release = this.slot('read', tenantId);
     try {

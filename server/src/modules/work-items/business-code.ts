@@ -40,7 +40,22 @@ export async function nextBusinessCode(
   projectId: string,
   kind: 'R' | 'T' | 'I' | 'D',
 ): Promise<string> {
-  await tx.$executeRaw`INSERT INTO business_code_counters (tenant_id,project_id,kind,\`last_value\`) VALUES (${tenantId},${projectId},${kind},1) ON DUPLICATE KEY UPDATE \`last_value\`=\`last_value\`+1`;
+  const [code] = await nextBusinessCodes(tx, tenantId, projectId, kind, 1);
+  if (!code) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
+  return code;
+}
+
+/** Reserve one contiguous range inside the caller's business transaction. */
+export async function nextBusinessCodes(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  kind: 'R' | 'T' | 'I' | 'D',
+  count: number,
+): Promise<string[]> {
+  if (!Number.isSafeInteger(count) || count < 1)
+    throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
+  await tx.$executeRaw`INSERT INTO business_code_counters (tenant_id,project_id,kind,\`last_value\`) VALUES (${tenantId},${projectId},${kind},${count}) ON DUPLICATE KEY UPDATE \`last_value\`=\`last_value\`+${count}`;
   const counter = await tx.businessCodeCounters.findUniqueOrThrow({
     where: { tenantId_projectId_kind: { tenantId, projectId, kind } },
   });
@@ -48,5 +63,8 @@ export async function nextBusinessCode(
     where: { tenantId, id: projectId },
     select: { key: true },
   });
-  return businessCodeSchema.parse(`${project.key}-${kind}-${counter.lastValue}`);
+  const first = counter.lastValue - count + 1;
+  return Array.from({ length: count }, (_, index) =>
+    businessCodeSchema.parse(`${project.key}-${kind}-${first + index}`),
+  );
 }

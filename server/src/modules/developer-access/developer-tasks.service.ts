@@ -100,7 +100,10 @@ export class DeveloperTasksService {
       this.db,
       async (tx) => {
         // Shared credential/scope protection is retained until this business transaction commits.
-        await this.access.project(actor, tenantId, input.projectId, { tx, write: true });
+        const scope = await this.access.project(actor, tenantId, input.projectId, {
+          tx,
+          write: true,
+        });
         const locked = await this.commands.lockTaskState(
           tx,
           tenantId,
@@ -154,6 +157,7 @@ export class DeveloperTasksService {
                   ? { blockedReason: input.blockedReason }
                   : {}),
               },
+              scope,
             );
             let commentId: string | null = null;
             if (record !== null) {
@@ -169,6 +173,7 @@ export class DeveloperTasksService {
                   mentions: [],
                   attachments: { mountIds: [] },
                 },
+                scope,
               );
               commentId = comment.id;
             }

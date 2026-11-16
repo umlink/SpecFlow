@@ -194,6 +194,15 @@ describe('REST reviewed requirement task planning', () => {
       ),
     );
     expect(result.createdTasks).toHaveLength(8);
+    const sequence = result.createdTasks.map((task) => Number(task.code.split('-').at(-1)));
+    const first = sequence[0];
+    if (first === undefined) throw new Error('Missing task sequence');
+    expect(sequence).toEqual(Array.from({ length: 8 }, (_, index) => first + index));
+    expect(
+      await f.db.taskStatusHistory.count({
+        where: { taskId: { in: result.createdTasks.map((task) => task.id) } },
+      }),
+    ).toBe(8);
   });
   it('rejects changed requirements and incomplete or changed task collections', async () => {
     const source = await requirement();
@@ -338,10 +347,13 @@ describe('REST reviewed requirement task planning', () => {
   it('rolls back tasks, events, notifications, audit and idempotency on a late batch failure', async () => {
     const source = await requirement();
     const tasks = f.app.get(TasksService),
-      original = tasks.createInTransaction.bind(tasks);
-    vi.spyOn(tasks, 'createInTransaction')
-      .mockImplementationOnce(original)
-      .mockRejectedValueOnce(new Error('Injected late task failure'));
+      original = tasks.createRequirementTasksInTransaction.bind(tasks);
+    vi.spyOn(tasks, 'createRequirementTasksInTransaction').mockImplementationOnce(
+      async (...args) => {
+        await original(...args);
+        throw new Error('Injected late task failure');
+      },
+    );
     const beforeAudits = await f.db.auditLogs.count({ where: { tenantId: f.tenantId } });
     const beforeNotifications = await f.db.notifications.count({ where: { tenantId: f.tenantId } });
     const args = input(source.id, {

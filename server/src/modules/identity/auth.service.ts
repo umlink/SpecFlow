@@ -274,17 +274,32 @@ export class AuthService {
     } catch {
       throw new BusinessError(401, 'AUTH_EXPIRED');
     }
-    const user = await this.db.users.findUnique({ where: { id: claims.sub } });
-    const session = await this.db.refreshTokens.findFirst({
-      where: {
-        userId: claims.sub,
-        familyId: claims.sid,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      select: { id: true },
-    });
-    if (!user || user.status !== 'active' || user.tokenVersion !== claims.tokenVersion || !session)
+    const [user] = z
+      .array(
+        z.object({
+          id: z.string(),
+          status: z.string(),
+          tokenVersion: z
+            .union([z.number(), z.bigint()])
+            .transform(Number)
+            .pipe(z.number().int().nonnegative()),
+          platformRole: z.string(),
+          sessionActive: z.union([z.boolean(), z.number(), z.bigint()]).transform(Boolean),
+        }),
+      )
+      .parse(
+        await this.db.$queryRaw`
+      SELECT u.id,u.status,u.token_version AS tokenVersion,u.platform_role AS platformRole,
+        EXISTS(SELECT 1 FROM refresh_tokens s WHERE s.user_id=u.id AND s.family_id=${claims.sid}
+          AND s.revoked_at IS NULL AND s.expires_at>${new Date()}) AS sessionActive
+      FROM users u WHERE u.id=${claims.sub}`,
+      );
+    if (
+      !user ||
+      user.status !== 'active' ||
+      user.tokenVersion !== claims.tokenVersion ||
+      !user.sessionActive
+    )
       throw new BusinessError(401, commonErrorCodes.AUTH_REQUIRED);
     return {
       userId: user.id,

@@ -14,17 +14,27 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId } from '../../common/utils/id.js';
-import { businessCodeReplay, nextBusinessCode } from '../work-items/business-code.js';
+import {
+  businessCodeReplay,
+  nextBusinessCode,
+  nextBusinessCodes,
+} from '../work-items/business-code.js';
 import { idempotent } from '../../common/utils/idempotency.js';
 import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
 import { todayIn, calendarDate } from '../../common/utils/calendar.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
+import type { ProjectContext } from '../access/access.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { Actor } from '../identity/actor.js';
-import { qualifiedAssignee, openIteration, scopeEvent } from '../work-items/work-item-policy.js';
+import {
+  qualifiedAssignee,
+  qualifiedAssignees,
+  openIteration,
+  scopeEvent,
+} from '../work-items/work-item-policy.js';
 import { taskTerminalStatusValues } from '../work-items/work-item-status.js';
 import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 import * as dto from './dto/tasks.dto.js';
@@ -58,6 +68,20 @@ type Summary = Prisma.TasksGetPayload<{ select: typeof summarySelect }>;
 type Detail = Prisma.TasksGetPayload<{ select: typeof detailSelect }>;
 type TaskPatch = z.infer<typeof dto.taskPatch>;
 type TaskRelationState = Pick<Detail, 'id' | 'status' | 'requirementId' | 'iterationId'>;
+type RequirementCreationSource = { id: string; status: string; iterationId: string | null };
+type PreparedRequirementTask = {
+  requirement: RequirementCreationSource;
+  assigneeIds: ReadonlySet<string>;
+  effectiveDate: Date;
+  code: string;
+};
+async function taskEffectiveDate(tx: Prisma.TransactionClient, tenantId: string): Promise<Date> {
+  const settings = await tx.tenantSettings.findUniqueOrThrow({
+    where: { tenantId },
+    select: { timezone: true },
+  });
+  return calendarDate(todayIn(settings.timezone));
+}
 const patchStateSchema = z.object({
   id: z.string(),
   version: z.union([z.number().int().nonnegative(), z.bigint()]).transform(Number),
@@ -311,7 +335,7 @@ export class TasksService {
   ) {
     projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
-      await this.access.project(actor, tenantId, projectId, {
+      const scope = await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
         exclusiveProject: Boolean(body.parentTaskId),
@@ -355,24 +379,53 @@ export class TasksService {
           },
         },
         dto.taskResponse,
-        () => this.createAuthorizedInTransaction(tx, actor, tenantId, projectId, body),
+        () => this.createAuthorizedInTransaction(tx, actor, tenantId, projectId, body, scope),
       );
     });
   }
-  /** Shared by manual creation and confirmed AI drafts; no external I/O or nested transaction. */
-  async createInTransaction(
+  /** Confirmed import: caller holds the project, open iteration and requirement source locks. */
+  async createRequirementTasksInTransaction(
     tx: Prisma.TransactionClient,
     actor: Actor,
-    tenantId: string,
-    projectId: string,
-    input: dto.TaskCreate,
-  ): Promise<dto.TaskResponse> {
-    await this.access.project(actor, tenantId, projectId, {
-      tx,
-      write: true,
-      exclusiveProject: Boolean(input.parentTaskId),
-    });
-    return this.createAuthorizedInTransaction(tx, actor, tenantId, projectId, input);
+    scope: ProjectContext,
+    requirement: RequirementCreationSource,
+    drafts: (Pick<dto.TaskCreate, 'title' | 'descriptionMd' | 'priority' | 'estimateHours'> & {
+      assigneeId: string | null;
+    })[],
+    confirmCompletedRequirement: boolean,
+  ): Promise<dto.TaskResponse[]> {
+    if (!drafts.length) return [];
+    const tenantId = scope.tenant.id,
+      projectId = scope.project.id;
+    const assigneeIds = new Set(
+      drafts.flatMap((draft) => (draft.assigneeId ? [draft.assigneeId] : [])),
+    );
+    await qualifiedAssignees(tx, tenantId, projectId, [...assigneeIds]);
+    const effectiveDate = await taskEffectiveDate(tx, tenantId);
+    const codes = await nextBusinessCodes(tx, tenantId, projectId, 'T', drafts.length);
+    const result: dto.TaskResponse[] = [];
+    for (const [index, draft] of drafts.entries()) {
+      const code = codes[index];
+      if (!code) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
+      result.push(
+        await this.createAuthorizedInTransaction(
+          tx,
+          actor,
+          tenantId,
+          projectId,
+          {
+            ...draft,
+            requirementId: requirement.id,
+            iterationId: requirement.iterationId,
+            confirmCompletedRequirement,
+            attachments: { mountIds: [] },
+          },
+          scope,
+          { requirement, assigneeIds, effectiveDate, code },
+        ),
+      );
+    }
+    return result;
   }
   private async createAuthorizedInTransaction(
     tx: Prisma.TransactionClient,
@@ -380,6 +433,8 @@ export class TasksService {
     tenantId: string,
     projectId: string,
     input: dto.TaskCreate,
+    scope: ProjectContext,
+    prepared?: PreparedRequirementTask,
   ): Promise<dto.TaskResponse> {
     const body = dto.taskCreate.parse(input);
     projectDocuments(body);
@@ -412,17 +467,22 @@ export class TasksService {
         body.iterationId = parent.iterationId;
     }
 
-    await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
+    if (body.assigneeId && !prepared?.assigneeIds.has(body.assigneeId))
+      await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
     let iterationId = body.iterationId ?? null;
     // Project scope is already held; lock iteration before requirement to preserve global order.
     if (body.requirementId) {
-      const [hint] = z
-        .array(z.object({ iterationId: z.string().nullable() }))
-        .parse(
-          await tx.$queryRaw`SELECT iteration_id AS iterationId FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${body.requirementId}`,
-        );
-      if (hint?.iterationId) await openIteration(tx, tenantId, projectId, hint.iterationId);
-      const requirement = await this.requirement(tx, tenantId, projectId, body.requirementId);
+      const source = prepared?.requirement.id === body.requirementId ? prepared.requirement : null;
+      let requirement = source;
+      if (!requirement) {
+        const [hint] = z
+          .array(z.object({ iterationId: z.string().nullable() }))
+          .parse(
+            await tx.$queryRaw`SELECT iteration_id AS iterationId FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${body.requirementId}`,
+          );
+        if (hint?.iterationId) await openIteration(tx, tenantId, projectId, hint.iterationId);
+        requirement = await this.requirement(tx, tenantId, projectId, body.requirementId);
+      }
       if (requirement.status === 'cancelled')
         throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT, 'Requirement is cancelled.');
       if (requirement.status === 'done' && !body.confirmCompletedRequirement)
@@ -433,13 +493,13 @@ export class TasksService {
           requirement.iterationId ? 'TASK_ITERATION_MISMATCH' : 'REQUIREMENT_NOT_PLANNED',
         );
       iterationId = requirement.iterationId;
-      await openIteration(tx, tenantId, projectId, iterationId);
+      if (!source) await openIteration(tx, tenantId, projectId, iterationId);
     } else await openIteration(tx, tenantId, projectId, iterationId);
     const row = await tx.tasks.create({
       data: {
         id: newId(),
         parentTaskId: body.parentTaskId ?? null,
-        code: await nextBusinessCode(tx, tenantId, projectId, 'T'),
+        code: prepared?.code ?? (await nextBusinessCode(tx, tenantId, projectId, 'T')),
         tenantId,
         projectId,
         title: body.title,
@@ -458,12 +518,8 @@ export class TasksService {
       },
       select: detailSelect,
     });
-    const settings = await tx.tenantSettings.findUniqueOrThrow({
-      where: { tenantId },
-      select: { timezone: true },
-    });
-    const effectiveDate = calendarDate(todayIn(settings.timezone));
-    await tx.taskStatusHistory.create({
+    const effectiveDate = prepared?.effectiveDate ?? (await taskEffectiveDate(tx, tenantId));
+    await tx.taskStatusHistory.createMany({
       data: {
         id: newId(),
         tenantId,
@@ -499,19 +555,24 @@ export class TasksService {
           mountIds: body.attachments.mountIds,
           markdown: resourceMarkdown(readDocuments(row.documents).descriptionMd, row.descriptionMd),
         },
+        scope,
       );
     if (body.assigneeId)
-      await this.notifications.emit(tx, {
-        eventId: 'task.create.' + row.id,
-        tenantId,
-        projectId,
-        type: 'task_assigned',
-        documentType: 'task',
-        documentId: row.id,
-        title: row.title,
-        actorId: actor.userId,
-        recipientIds: [body.assigneeId],
-      });
+      await this.notifications.emit(
+        tx,
+        {
+          eventId: 'task.create.' + row.id,
+          tenantId,
+          projectId,
+          type: 'task_assigned',
+          documentType: 'task',
+          documentId: row.id,
+          title: row.title,
+          actorId: actor.userId,
+          recipientIds: [body.assigneeId],
+        },
+        { scope, documentType: 'task', documentId: row.id },
+      );
     await writeAudit(tx, {
       tenantId,
       actorUserId: actor.userId,

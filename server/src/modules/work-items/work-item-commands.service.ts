@@ -12,6 +12,7 @@ import { writeAudit } from '../../common/utils/audit.js';
 import { calendarDate, todayIn } from '../../common/utils/calendar.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
+import type { ProjectContext } from '../access/access.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { taskStateResult } from '../tasks/dto/tasks.dto.js';
@@ -130,18 +131,23 @@ export class WorkItemCommandsService {
     row: Row,
     type: 'requirement' | 'task',
     version: number,
+    scope: ProjectContext,
   ) {
-    await this.notifications.emit(tx, {
-      eventId: `${type}.status.${row.id}.${version}`,
-      tenantId,
-      projectId,
-      type: 'status_changed',
-      documentType: type,
-      documentId: row.id,
-      title: row.title,
-      actorId: actor.userId,
-      recipientIds: [row.createdBy, ...(row.assigneeId ? [row.assigneeId] : [])],
-    });
+    await this.notifications.emit(
+      tx,
+      {
+        eventId: `${type}.status.${row.id}.${version}`,
+        tenantId,
+        projectId,
+        type: 'status_changed',
+        documentType: type,
+        documentId: row.id,
+        title: row.title,
+        actorId: actor.userId,
+        recipientIds: [row.createdBy, ...(row.assigneeId ? [row.assigneeId] : [])],
+      },
+      { scope, documentType: type, documentId: row.id },
+    );
   }
   private requirementResult(row: {
     id: string;
@@ -171,7 +177,7 @@ export class WorkItemCommandsService {
     key: string,
   ) {
     return dbTransaction(this.db, async (tx) => {
-      await this.access.project(actor, tenantId, projectId, {
+      const scope = await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
         exclusiveProject: action === 'reopen',
@@ -268,7 +274,16 @@ export class WorkItemCommandsService {
               actorId: actor.userId,
             },
           });
-          await this.notify(tx, actor, tenantId, projectId, row, 'requirement', row.version + 1);
+          await this.notify(
+            tx,
+            actor,
+            tenantId,
+            projectId,
+            row,
+            'requirement',
+            row.version + 1,
+            scope,
+          );
           await writeAudit(tx, {
             tenantId,
             actorUserId: actor.userId,
@@ -427,7 +442,7 @@ export class WorkItemCommandsService {
     key: string,
   ) {
     return dbTransaction(this.db, async (tx) => {
-      await this.access.project(actor, tenantId, projectId, {
+      const scope = await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
         exclusiveProject: action === 'reopen',
@@ -453,6 +468,7 @@ export class WorkItemCommandsService {
             { row, requirement },
             action,
             body,
+            scope,
           );
         },
       );
@@ -488,6 +504,7 @@ export class WorkItemCommandsService {
       | z.infer<typeof dto.taskTransition>
       | z.infer<typeof dto.cancelBody>
       | z.infer<typeof dto.taskReopen>,
+    scope: ProjectContext,
   ) {
     const { row, requirement } = locked;
     this.version(row, body.version);
@@ -598,7 +615,7 @@ export class WorkItemCommandsService {
         },
       },
     });
-    await this.notify(tx, actor, tenantId, projectId, row, 'task', row.version + 1);
+    await this.notify(tx, actor, tenantId, projectId, row, 'task', row.version + 1, scope);
     await writeAudit(tx, {
       tenantId,
       actorUserId: actor.userId,

@@ -175,6 +175,17 @@ export class ProjectsService {
       };
       const rows = await tx.projects.findMany({
         where,
+        select: {
+          id: true,
+          key: true,
+          name: true,
+          description: true,
+          status: true,
+          version: true,
+          startDate: true,
+          endDate: true,
+          leaderId: true,
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: input.offset,
         take: input.limit,

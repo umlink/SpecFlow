@@ -34,4 +34,4 @@
 - API 变化按 [契约同步流程](../README.md#接口契约) 更新；后端 `openapi:check` 检查源码与快照，前端 `api:check` 检查快照与类型，二者不能替代。
 - 测试设计遵循开发规范第 5 节；数据库测试按 [专用库约束](README.md#初始化与数据库) 只清理自身 fixture。选直接相关文件或用例，保留数据库测试串行及隔离；`-t` 仍运行文件准备与清理。普通 Service 整理不默认执行整套 HTTP/数据库测试、契约检查或构建；权限、状态、数据与事务变化及授权/幂等提取仍验证相关关键路径，ego-browser 页面验收不能代替这些服务端测试，也不要求再叠加同流程的浏览器 E2E。已有充分覆盖的结果按根约定复用。构建不覆盖测试类型，命令覆盖关系见 [README](README.md#验证与契约)。
 
-启动、数据库与检查方式见 [Server README](README.md)，当前契约见 [OpenAPI](openapi.json)。继续开发前核对相关模块、schema、迁移与测试；模块测试、HTTP 桩、专用 MySQL、真实七牛以及生产部署验收分别报告。编码助手仅提供 SpecFlow REST，历史 MCP 入口固定返回 HTTP 410，不保留协议执行器。
+启动、数据库与检查方式见 [Server README](README.md)，当前契约见 [OpenAPI](openapi.json)。继续开发前核对相关模块、schema、迁移与测试；模块测试、HTTP 桩、专用 MySQL、真实七牛以及生产部署验收分别报告。编码助手仅提供 SpecFlow REST，历史 MCP 路由及协议执行器已移除。

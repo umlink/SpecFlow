@@ -12,7 +12,7 @@ import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
-import { qualifiedAssignee } from '../work-items/work-item-policy.js';
+import { qualifiedAssignees } from '../work-items/work-item-policy.js';
 import { xlsxChunks } from '../exports/xlsx.js';
 import { xmindFile } from '../exports/xmind.js';
 import { testCaseCodeSchema } from './testing-cases.service.js';
@@ -252,8 +252,12 @@ export class TestingImportService {
               importedCount++;
               existing.add(duplicateKey);
             }
-            for (const assigneeId of new Set(inserts.map((item) => item.assigneeId)))
-              await qualifiedAssignee(tx, tenantId, projectId, assigneeId);
+            await qualifiedAssignees(
+              tx,
+              tenantId,
+              projectId,
+              inserts.map((item) => item.assigneeId),
+            );
             if (inserts.length) {
               await tx.$executeRaw`INSERT INTO business_code_counters (tenant_id,project_id,kind,\`last_value\`) VALUES (${tenantId},${projectId},'C',${inserts.length}) ON DUPLICATE KEY UPDATE \`last_value\`=\`last_value\`+${inserts.length}`;
               const [counter, project] = await Promise.all([

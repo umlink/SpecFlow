@@ -22,8 +22,8 @@ afterAll(async () => {
     await f.cleanup();
   }
 });
-describe('MCP disabled in the default application', () => {
-  it('rejects requests before PAT authentication even with the organization enabled', async () => {
+describe('SpecFlow REST transport', () => {
+  it('does not register the removed MCP endpoint even with the organization enabled', async () => {
     const auth = vi.spyOn(f.app.get(DeveloperTokensService), 'authenticate');
     try {
       for (const method of ['GET', 'POST', 'DELETE', 'PUT', 'PATCH'] as const) {
@@ -35,15 +35,10 @@ describe('MCP disabled in the default application', () => {
             ? { payload: { jsonrpc: '2.0', id: 1, method: 'tools/list' } }
             : {}),
         });
-        expect(response.statusCode, response.body).toBe(410);
-        expect(response.json<unknown>()).toEqual({
-          code: 'MCP_DISABLED',
-          message: 'MCP service is disabled. Use the SpecFlow REST Skill.',
-        });
-        expect(response.headers['cache-control']).toBe('no-store');
+        expect(response.statusCode, response.body).toBe(404);
       }
       const anonymous = await f.app.inject({ method: 'POST', url: '/api/mcp', payload: {} });
-      expect(anonymous.statusCode).toBe(410);
+      expect(anonymous.statusCode, anonymous.body).toBe(404);
       expect(auth).not.toHaveBeenCalled();
     } finally {
       auth.mockRestore();

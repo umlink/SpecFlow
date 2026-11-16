@@ -11,6 +11,7 @@ import { writeAudit } from '../../common/utils/audit.js';
 import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
+import type { ProjectContext } from '../access/access.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { Actor } from '../identity/actor.js';
@@ -255,7 +256,7 @@ export class CommentsService {
     key: string,
   ) {
     return this.transaction(async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
       const source = await this.source(
         tx,
         tenantId,
@@ -285,7 +286,7 @@ export class CommentsService {
         },
         dto.commentResponse,
         async () => {
-          return this.createForSource(tx, actor, tenantId, projectId, input, source);
+          return this.createForSource(tx, actor, tenantId, projectId, input, source, scope);
         },
       );
     });
@@ -298,10 +299,16 @@ export class CommentsService {
     tenantId: string,
     projectId: string,
     input: z.infer<typeof dto.commentCreate>,
+    authorizedScope?: ProjectContext,
   ) {
-    await this.access.project(actor, tenantId, projectId, { tx, write: true });
+    const scope =
+      authorizedScope?.tenant.id === tenantId &&
+      authorizedScope.project.tenantId === tenantId &&
+      authorizedScope.project.id === projectId
+        ? authorizedScope
+        : await this.access.project(actor, tenantId, projectId, { tx, write: true });
     const source = await this.source(tx, tenantId, projectId, input.documentType, input.documentId);
-    return this.createForSource(tx, actor, tenantId, projectId, input, source);
+    return this.createForSource(tx, actor, tenantId, projectId, input, source, scope);
   }
 
   private async createForSource(
@@ -311,6 +318,7 @@ export class CommentsService {
     projectId: string,
     input: z.infer<typeof dto.commentCreate>,
     source: z.infer<typeof sourceSchema>,
+    scope: ProjectContext,
   ) {
     const ids = await this.validateMentions(tx, tenantId, projectId, input.bodyMd, input.mentions);
     if (!input.bodyMd.trim() && !input.attachments.mountIds.length)
@@ -332,6 +340,7 @@ export class CommentsService {
       actor,
       { tenantId, projectId, documentType: 'comment', documentId: id },
       { mountIds: input.attachments.mountIds, markdown: input.bodyMd },
+      scope,
     );
     if (ids.length)
       await tx.mentions.createMany({
@@ -342,18 +351,22 @@ export class CommentsService {
           mentionedUserId,
         })),
       });
-    await this.notifications.emit(tx, {
-      eventId: 'comment.created.' + id,
-      tenantId,
-      projectId,
-      type: 'comment',
-      documentType: 'comment',
-      documentId: id,
-      title: source.title,
-      actorId: actor.userId,
-      recipientIds: [source.createdBy, ...(source.assigneeId ? [source.assigneeId] : [])],
-      mentionIds: ids,
-    });
+    await this.notifications.emit(
+      tx,
+      {
+        eventId: 'comment.created.' + id,
+        tenantId,
+        projectId,
+        type: 'comment',
+        documentType: 'comment',
+        documentId: id,
+        title: source.title,
+        actorId: actor.userId,
+        recipientIds: [source.createdBy, ...(source.assigneeId ? [source.assigneeId] : [])],
+        mentionIds: ids,
+      },
+      { scope, documentType: 'comment', documentId: id },
+    );
     await writeAudit(tx, {
       tenantId,
       actorUserId: actor.userId,
@@ -382,7 +395,7 @@ export class CommentsService {
     input: z.infer<typeof dto.commentPatch>,
   ) {
     return this.transaction(async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
       const hint = await this.hint(tx, tenantId, projectId, id),
         source = await this.source(tx, tenantId, projectId, hint.documentType, hint.documentId);
       const row = await this.lockedComment(tx, tenantId, projectId, id);
@@ -414,6 +427,7 @@ export class CommentsService {
         actor,
         { tenantId, projectId, documentType: 'comment', documentId: id },
         { mountIds: mounts, markdown: body },
+        scope,
       );
       await tx.comments.update({
         where: { id, version: input.version },

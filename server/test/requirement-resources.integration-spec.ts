@@ -1,5 +1,5 @@
 import { cleanupRequirementSources } from './support/requirement-cleanup.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -249,6 +249,39 @@ afterAll(async () => {
 });
 
 describe('requirement resources, real HTTP/MySQL; storage boundary replaced', () => {
+  it('rechecks access after cloud I/O when initial resource and attachment reads share a transaction', async () => {
+    const rid = await req(),
+      created = await file(rid);
+    const originalRead = cloud.read.bind(cloud);
+    const read = vi.spyOn(cloud, 'read').mockImplementationOnce(async (...args) => {
+      const stream = await originalRead(...args);
+      await db.projectMembers.update({
+        where: { projectId_userId: { projectId, userId: member } },
+        data: { status: 'removed' },
+      });
+      return stream;
+    });
+    try {
+      const response = await app.inject({
+        method: 'GET',
+        url: `${prefix}/requirements/${rid}/resources/${created.node.id}/markdown`,
+        headers: headers(member),
+      });
+      expect(response.statusCode, response.body).toBe(404);
+    } finally {
+      read.mockRestore();
+      await db.projectMembers.update({
+        where: { projectId_userId: { projectId, userId: member } },
+        data: { status: 'active' },
+      });
+    }
+    const response = await app.inject({
+      method: 'GET',
+      url: `${prefix}/requirements/${rid}/resources/${created.node.id}/markdown`,
+      headers: headers(member),
+    });
+    expect(response.statusCode, response.body).toBe(200);
+  });
   it('uploads and reads PRD; rejects same-name concurrent writes and cross-demand mounting', async () => {
     const rid = await req(),
       created = await file(rid);

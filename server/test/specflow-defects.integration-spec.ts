@@ -227,7 +227,7 @@ describe('SpecFlow assigned defects and manual closure', () => {
     expect(data.closedAt).toBeNull();
     expect(data.latestFix?.summaryMd).toContain('未全部通过');
   });
-  it('blocks token closure in the underlying service and keeps MCP disabled, including replay of a human closing key', async () => {
+  it('blocks token closure in the underlying service, including replay of a human closing key', async () => {
     const row = await create();
     const closing = {
         version: 0,
@@ -243,8 +243,6 @@ describe('SpecFlow assigned defects and manual closure', () => {
     await expect(
       f.app.get(DefectsService).transition(actor, f.tenantId, f.projectId, row.id, closing, key),
     ).rejects.toMatchObject({ status: 403 });
-    const response = await f.app.inject({ method: 'POST', url: '/api/mcp', payload: {} });
-    expect(response.statusCode).toBe(410);
   });
   it('rolls back a late fix failure and safely recovers with the original key', async () => {
     const row = await create();

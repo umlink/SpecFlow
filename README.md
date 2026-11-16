@@ -58,7 +58,7 @@ SpecFlow 以无专用运行脚本的 REST Skill 文档包分发，使用固定�
 
 这些名称是宿主 Skill 入口，具体调用形式由客户端决定，并非全局 CLI 命令。令牌继承调用者实时组织与项目权限；任务完成不会自动完成需求或迭代，缺陷修复后由人工复测关闭。
 
-安装、授权、跨平台调用与恢复说明见 [SpecFlow 接入文档](web/docs/developer-access.md)。当前接入协议为 REST，历史 `/api/mcp` 入口返回 HTTP 410。
+安装、授权、跨平台调用与恢复说明见 [SpecFlow 接入文档](web/docs/developer-access.md)。当前接入协议为 REST，历史 MCP 路由已移除。
 
 ## 架构与技术栈
 

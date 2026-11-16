@@ -301,7 +301,11 @@ export class IterationsService {
     key: string,
   ) {
     return dbTransaction(this.db, async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx, write: true, manage: true });
+      const scope = await this.access.project(actor, tenantId, projectId, {
+        tx,
+        write: true,
+        manage: true,
+      });
       return idempotent(
         tx,
         {
@@ -343,6 +347,7 @@ export class IterationsService {
             actor,
             { tenantId, projectId, documentType: 'iteration', documentId: row.id },
             { mountIds: body.attachments.mountIds, markdown: row.goalMd ?? '' },
+            scope,
           );
           await writeAudit(tx, {
             tenantId,
@@ -358,7 +363,11 @@ export class IterationsService {
   }
   async patch(actor: Actor, tenantId: string, projectId: string, id: string, body: IterationPatch) {
     return dbTransaction(this.db, async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx, write: true, manage: true });
+      const scope = await this.access.project(actor, tenantId, projectId, {
+        tx,
+        write: true,
+        manage: true,
+      });
       const row = await this.row(tx, tenantId, projectId, id, true);
       if (row.status === 'completed') throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
       if (row.version !== body.version)
@@ -398,6 +407,7 @@ export class IterationsService {
           actor,
           { tenantId, projectId, documentType: 'iteration', documentId: id },
           { mountIds, markdown: updated.goalMd ?? '' },
+          scope,
         );
       }
       await writeAudit(tx, {

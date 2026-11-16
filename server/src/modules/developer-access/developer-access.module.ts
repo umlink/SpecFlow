@@ -23,7 +23,6 @@ import { TasksModule } from '../tasks/tasks.module.js';
 import { DeveloperTokensService } from './developer-tokens.service.js';
 import { DeveloperContextService } from './developer-context.service.js';
 import { DeveloperTokensController } from './developer-tokens.controller.js';
-import { McpController } from './mcp.controller.js';
 import { DefectsModule } from '../defects/defects.module.js';
 import { DeveloperDefectsService } from './developer-defects.service.js';
 import { DeveloperGuidesService } from './developer-guides.service.js';
@@ -50,7 +49,6 @@ import {
     DeveloperRestController,
     DeveloperWorkItemsController,
     DeveloperTokensController,
-    McpController,
     PlatformDeveloperGuidesController,
     TenantDeveloperGuidesController,
   ],

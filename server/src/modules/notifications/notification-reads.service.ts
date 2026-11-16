@@ -174,12 +174,16 @@ export class NotificationReadsService {
   ) {
     return this.db.$transaction(async (tx) => {
       await this.access.tenant(actor, tenantId, { tx });
-      for (const type of [...notificationTypeSchema.options].sort())
-        await tx.notificationPreferences.upsert({
-          where: { tenantId_userId_type: { tenantId, userId: actor.userId, type } },
-          create: { id: newId(), tenantId, userId: actor.userId, type, enabled: input[type] },
-          update: { enabled: input[type] },
-        });
+      const updatedAt = new Date();
+      const rows = [...notificationTypeSchema.options]
+        .sort()
+        .map(
+          (type) =>
+            Prisma.sql`(${newId()},${tenantId},${actor.userId},${type},${input[type]},${updatedAt})`,
+        );
+      await tx.$executeRaw`INSERT INTO notification_preferences (id,tenant_id,user_id,type,enabled,updated_at)
+        VALUES ${Prisma.join(rows)} AS incoming
+        ON DUPLICATE KEY UPDATE enabled=incoming.enabled,updated_at=incoming.updated_at`;
       return input;
     });
   }

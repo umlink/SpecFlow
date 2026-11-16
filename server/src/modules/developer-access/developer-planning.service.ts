@@ -52,7 +52,7 @@ export class DeveloperPlanningService {
     return dbTransaction(this.db, async (tx) => {
       // Existing task creation takes shared project protection. This short exclusive
       // lock keeps collection comparison and batch creation atomic against all writers.
-      await this.access.project(actor, tenantId, input.projectId, {
+      const scope = await this.access.project(actor, tenantId, input.projectId, {
         tx,
         write: true,
         exclusiveProject: true,
@@ -169,22 +169,20 @@ export class DeveloperPlanningService {
               );
             titles.add(title);
           }
-          const createdTasks = [];
-          for (const task of input.tasks) {
-            createdTasks.push(
-              await this.tasks.createInTransaction(tx, actor, tenantId, input.projectId, {
-                title: task.title,
-                descriptionMd: task.descriptionMd,
-                priority: task.priority,
-                estimateHours: task.estimateHours,
-                assigneeId: task.assignment === 'me' ? actor.userId : null,
-                requirementId: input.requirementId,
-                iterationId: source.iterationId,
-                confirmCompletedRequirement: input.confirmCompletedRequirement,
-                attachments: { mountIds: [] },
-              }),
-            );
-          }
+          const createdTasks = await this.tasks.createRequirementTasksInTransaction(
+            tx,
+            actor,
+            scope,
+            { id: input.requirementId, status: source.status, iterationId: source.iterationId },
+            input.tasks.map((task) => ({
+              title: task.title,
+              descriptionMd: task.descriptionMd,
+              priority: task.priority,
+              estimateHours: task.estimateHours,
+              assigneeId: task.assignment === 'me' ? actor.userId : null,
+            })),
+            input.confirmCompletedRequirement,
+          );
           await writeAudit(tx, {
             tenantId,
             actorUserId: actor.userId,

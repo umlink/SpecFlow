@@ -441,17 +441,27 @@ export class RequirementResourcesService {
     );
   }
   async file(actor: Actor, scope: Scope, id: string, signal: AbortSignal) {
-    const node = await this.db.$transaction(async (tx) => {
-      await this.parent(tx, actor, scope);
-      return this.node(tx, scope, id);
+    const { node, attachment } = await this.db.$transaction(async (tx) => {
+      const parent = await this.parent(tx, actor, scope);
+      const node = await this.node(tx, scope, id);
+      if (!node.attachmentId) throw new BusinessError(400, 'INVALID_FILE_TYPE');
+      const attachment = await this.attachments.readableInTransaction(
+        tx,
+        actor,
+        scope.tenantId,
+        scope.projectId,
+        node.attachmentId,
+        parent.context,
+      );
+      return { node, attachment };
     });
-    if (!node.attachmentId) throw new BusinessError(400, 'INVALID_FILE_TYPE');
     const content = await this.attachments.content(
       actor,
       scope.tenantId,
       scope.projectId,
-      node.attachmentId,
+      attachment.id,
       signal,
+      attachment,
     );
     return { ...content, node };
   }

@@ -19,6 +19,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe('requirements api', () => {
+  it('accepts a sparse field update result without requiring full requirement details', async () => {
+    const mod = await import('@/lib/api/client');
+    const result = {
+      id: requirementA,
+      version: 4,
+      updatedAt: '2026-11-16T00:00:00.000Z',
+      priority: 'P0',
+    };
+    vi.spyOn(mod.apiClient, 'PATCH').mockResolvedValue({
+      response: okResponse(),
+      data: envelope(result),
+    } as never);
+    expect(
+      await api.updateRequirementFields(tenantA, projectA, requirementA, { priority: 'P0' }, 3),
+    ).toEqual(result);
+  });
   it('sends only the selected content field and its rich document on a partial update', async () => {
     const mod = await import('@/lib/api/client');
     const PATCH = vi.fn(mod.apiClient.PATCH).mockResolvedValue({

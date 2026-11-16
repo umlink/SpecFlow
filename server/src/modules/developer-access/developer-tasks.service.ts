@@ -10,7 +10,7 @@ import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { WorkItemCommandsService } from '../work-items/work-item-commands.service.js';
 import type { LockedTaskState } from '../work-items/work-item-commands.service.js';
-import { TasksService } from '../tasks/tasks.service.js';
+import { taskStateResult } from '../tasks/dto/tasks.dto.js';
 import { CommentsService } from '../comments/comments.service.js';
 import { developerTaskCommit } from './developer-task.dto.js';
 import type { UpdateMyTaskInput, CompleteMyTaskInput } from './developer-task.dto.js';
@@ -29,7 +29,6 @@ export class DeveloperTasksService {
     private readonly db: PrismaService,
     private readonly access: AccessService,
     private readonly commands: WorkItemCommandsService,
-    private readonly tasks: TasksService,
     private readonly comments: CommentsService,
     private readonly plans: TaskTechnicalPlansService,
   ) {}
@@ -127,6 +126,12 @@ export class DeveloperTasksService {
             // Historical hash identity is retained for safe REST retries.
             path: `/mcp/projects/${input.projectId}/tasks/${input.taskId}/${operation}`,
             body: { connectionTokenId: tokenId, input },
+            upgradeReplay: (result) =>
+              Promise.resolve(
+                z
+                  .object({ task: taskStateResult.strip(), commentId: z.uuid().nullable() })
+                  .parse(result),
+              ),
           },
           developerTaskCommit,
           async () => {
@@ -170,15 +175,7 @@ export class DeveloperTasksService {
             return { task, commentId };
           },
         );
-        const task = replayed
-          ? await this.tasks.responseInTransaction(
-              tx,
-              actor,
-              tenantId,
-              input.projectId,
-              input.taskId,
-            )
-          : committed.task;
+        const task = replayed ? this.commands.taskStateResult(locked.row) : committed.task;
         return {
           task,
           appliedVersion: committed.task.version,

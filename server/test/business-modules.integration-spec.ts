@@ -3,7 +3,11 @@ import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';
 import { scopedFixture, type ScopedFixture } from './support/scoped-fixture.js';
 import { newId } from '../src/common/utils/id.js';
-import { businessModuleList } from '../src/modules/requirements/dto/business-modules.dto.js';
+import {
+  businessModuleList,
+  businessModuleBatchResult,
+  businessModuleUpdateResult,
+} from '../src/modules/requirements/dto/business-modules.dto.js';
 import { testCaseList, testCaseResponse } from '../src/modules/testing/dto/testing.dto.js';
 import { xmindContent, xmindEntries } from './support/xmind.js';
 import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
@@ -41,7 +45,7 @@ async function modules(id: string, names = ['账号登录', '访问权限']) {
     names,
   });
   expect(result.statusCode, result.body).toBe(200);
-  return businessModuleList.parse(result.json<unknown>());
+  return businessModuleBatchResult.parse(result.json<unknown>());
 }
 async function createCase(requirementId: string, businessModuleId: string, extra = {}) {
   const result = await f.request(f.member, 'POST', `/requirements/${requirementId}/test-cases`, {
@@ -62,14 +66,14 @@ describe('requirement business modules and classified test cases', () => {
     const body = { version: 0, names: [' 登录 ', '登录', '权限'] };
     const first = await f.request(f.member, 'POST', path, body, key);
     expect(first.statusCode, first.body).toBe(200);
-    const list = businessModuleList.parse(first.json<unknown>());
+    const list = businessModuleBatchResult.parse(first.json<unknown>());
     expect(list.items.map((m) => m.name)).toEqual(['登录', '权限']);
     expect((await f.request(f.member, 'POST', path, body, key)).json()).toEqual(first.json());
     const duplicate = await f.request(f.member, 'POST', path, {
       version: list.version,
       names: ['登录'],
     });
-    expect(businessModuleList.parse(duplicate.json<unknown>()).version).toBe(list.version);
+    expect(businessModuleBatchResult.parse(duplicate.json<unknown>()).version).toBe(list.version);
     const rename = await f.request(
       f.member,
       'PATCH',
@@ -168,9 +172,7 @@ describe('requirement business modules and classified test cases', () => {
       { version: 0, name: '登录流程' },
     );
     expect(renamed.statusCode, renamed.body).toBe(200);
-    const current = businessModuleList
-      .parse(renamed.json<unknown>())
-      .items.find((m) => m.id === module.id);
+    const current = businessModuleUpdateResult.parse(renamed.json<unknown>()).item;
     expect(
       (
         await f.request(f.member, 'DELETE', `/requirements/${id}/business-modules/${module.id}`, {
@@ -286,6 +288,6 @@ describe('requirement business modules and classified test cases', () => {
       },
     });
     expect(saved.statusCode, saved.body).toBe(200);
-    expect(businessModuleList.parse(saved.json<unknown>()).items).toHaveLength(1);
+    expect(businessModuleBatchResult.parse(saved.json<unknown>()).items).toHaveLength(1);
   });
 });

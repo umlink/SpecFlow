@@ -1,6 +1,14 @@
 import { requirementStatus, requirementUnfinishedStatus, taskStatus } from '../work-item-status.js';
 import { z } from 'zod';
 import { versionBody } from '../work-item.dto.js';
+import { requirementSummary } from '../../requirements/dto/requirements.dto.js';
+export const requirementCommandResult = requirementSummary.pick({
+  id: true,
+  version: true,
+  status: true,
+  iterationId: true,
+  updatedAt: true,
+});
 export const requirementTransition = versionBody.extend({
   to: requirementStatus.exclude(['cancelled']),
   confirmCompletion: z.boolean().optional(),

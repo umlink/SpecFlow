@@ -69,6 +69,23 @@ export const requirementResponse = requirementSummary.extend({
   descriptionMd: z.string().nullable(),
   acceptanceCriteriaMd: z.string().nullable().default(null),
 });
+/** Only fields written by this PATCH are present; null documents explicitly clear old JSON. */
+export const requirementUpdateResult = requirementSummary
+  .pick({ id: true, version: true, updatedAt: true })
+  .extend({
+    ...requirementResponse
+      .pick({
+        title: true,
+        priority: true,
+        assignee: true,
+        labels: true,
+        descriptionMd: true,
+        acceptanceCriteriaMd: true,
+      })
+      .partial().shape,
+    acceptanceCriteriaMd: z.string().nullable().optional(),
+    documents: documentFieldsSchema(['descriptionMd', 'acceptanceCriteriaMd']),
+  });
 export const requirementList = z.strictObject({
   items: z.array(requirementSummary),
   total: z.number().int().nonnegative(),

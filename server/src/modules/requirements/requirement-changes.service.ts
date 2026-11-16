@@ -129,20 +129,24 @@ export class RequirementChangesService implements OnModuleInit {
   }
 
   private async requirement(tx: Sql, scope: RequirementChangeScope, lock = false) {
-    const row = await tx.requirements.findFirst({
-      where: { id: scope.requirementId, tenantId: scope.tenantId, projectId: scope.projectId },
-      select: {
-        id: true,
-        title: true,
-        descriptionMd: true,
-        acceptanceCriteriaMd: true,
-        contentChangeRevision: true,
-        currentSourceSnapshotId: true,
-      },
-    });
+    const [row] = z
+      .array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          descriptionMd: z.string().nullable(),
+          acceptanceCriteriaMd: z.string().nullable(),
+          contentChangeRevision: z.coerce.number().int().nonnegative(),
+          currentSourceSnapshotId: z.string().nullable(),
+        }),
+      )
+      .parse(
+        await tx.$queryRaw`SELECT id,title,description_md AS descriptionMd,acceptance_criteria_md AS acceptanceCriteriaMd,
+      content_change_revision AS contentChangeRevision,current_source_snapshot_id AS currentSourceSnapshotId
+      FROM requirements WHERE id=${scope.requirementId} AND tenant_id=${scope.tenantId} AND project_id=${scope.projectId}
+      ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
+      );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    if (lock)
-      await tx.$queryRaw`SELECT id FROM requirements WHERE id=${scope.requirementId} AND tenant_id=${scope.tenantId} AND project_id=${scope.projectId} FOR UPDATE`;
     return row;
   }
 
@@ -231,7 +235,7 @@ export class RequirementChangesService implements OnModuleInit {
       select: { seq: true },
     });
     const snapshotId = newId();
-    await tx.requirementSourceSnapshots.create({
+    await tx.requirementSourceSnapshots.createMany({
       data: {
         id: snapshotId,
         ...scope,
@@ -267,11 +271,10 @@ export class RequirementChangesService implements OnModuleInit {
         ),
       });
     }
-    await tx.requirements.update({
-      where: { id: requirement.id },
-      data: { contentChangeRevision: revision, currentSourceSnapshotId: snapshotId },
-    });
-    await tx.requirementContentChanges.create({
+    // Snapshot bookkeeping must preserve the timestamp of the effective business write.
+    await tx.$executeRaw`UPDATE requirements SET content_change_revision=${revision},current_source_snapshot_id=${snapshotId}
+      WHERE id=${requirement.id} AND tenant_id=${scope.tenantId} AND project_id=${scope.projectId}`;
+    await tx.requirementContentChanges.createMany({
       data: {
         id: newId(),
         ...scope,
@@ -324,7 +327,7 @@ export class RequirementChangesService implements OnModuleInit {
       },
       sources,
     };
-    await tx.requirementSourceSnapshots.create({
+    await tx.requirementSourceSnapshots.createMany({
       data: {
         id: snapshotId,
         ...scope,
@@ -335,10 +338,8 @@ export class RequirementChangesService implements OnModuleInit {
         actorId: actor.userId,
       },
     });
-    await tx.requirements.update({
-      where: { id: requirement.id },
-      data: { currentSourceSnapshotId: snapshotId },
-    });
+    await tx.$executeRaw`UPDATE requirements SET current_source_snapshot_id=${snapshotId}
+      WHERE id=${requirement.id} AND tenant_id=${scope.tenantId} AND project_id=${scope.projectId}`;
     return snapshotId;
   }
 

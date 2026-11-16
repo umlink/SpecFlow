@@ -72,6 +72,7 @@ import {
   updateTaskFields,
 } from './api';
 import {
+  cancelTaskReads,
   invalidateTaskScope,
   refreshTaskDerivedViews,
   taskChildrenQuery,
@@ -89,7 +90,8 @@ import {
   TaskDetailTitleSlot,
 } from './task-detail-header-slot';
 import { documentAttachmentsQuery, documentCommentsQuery } from '@/features/work-items/queries';
-import type { TaskDetail, TaskPriority, TaskStatus } from './schemas';
+import type { TaskDetail, TaskWriteResult, TaskPriority, TaskStatus } from './schemas';
+import { syncTaskListWrite } from './task-list-cache';
 import { TaskDetailSkeleton } from './task-detail-skeleton';
 
 /**
@@ -249,9 +251,9 @@ function TaskDetailPageBody({
   }
   // Status commands are idempotent by current-state checks, so each click may use a fresh key.
   async function run(
-    action: () => Promise<TaskDetail>,
+    action: () => Promise<TaskWriteResult>,
     fallback: string,
-  ): Promise<TaskDetail | null> {
+  ): Promise<TaskWriteResult | null> {
     if (actionLock.current) return null;
     actionLock.current = true;
     setActing(true);
@@ -259,9 +261,12 @@ function TaskDetailPageBody({
     setSyncWarning(false);
     try {
       const updated = await action();
-      await invalidateTaskScope(queryClient, tenantId, projectId, taskId, {
+      await cancelTaskReads(queryClient, tenantId, projectId, taskId);
+      const detailIsCurrent = syncTaskListWrite(queryClient, tenantId, projectId, updated);
+      void invalidateTaskScope(queryClient, tenantId, projectId, taskId, {
         onDerivedError: () => setSyncWarning(true),
-      });
+        detailIsCurrent,
+      }).catch(() => setSyncWarning(true));
       setConflict(false);
       return updated;
     } catch (cause) {
@@ -318,7 +323,7 @@ function TaskDetailPageBody({
       return;
     }
     const updated = await run(
-      () => updateTask(tenantId, projectId, taskId, form, original.version),
+      () => updateTask(tenantId, projectId, taskId, form, original.version, original),
       '保存任务未完成，请重试。',
     );
     if (updated) {
@@ -1148,8 +1153,18 @@ function TaskDetailFooter({
         labels={task.labels ?? []}
         disabled={acting || archived}
         onSave={async (labelIds) => {
-          await updateTaskFields(tenantId, projectId, task.id, { labelIds }, task.version);
-          await invalidateTaskScope(queryClient, tenantId, projectId, task.id);
+          const updated = await updateTaskFields(
+            tenantId,
+            projectId,
+            task.id,
+            { labelIds },
+            task.version,
+          );
+          await cancelTaskReads(queryClient, tenantId, projectId, task.id);
+          const detailIsCurrent = syncTaskListWrite(queryClient, tenantId, projectId, updated);
+          void invalidateTaskScope(queryClient, tenantId, projectId, task.id, {
+            detailIsCurrent,
+          }).catch(() => undefined);
         }}
       />
       <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">

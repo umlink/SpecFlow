@@ -19,6 +19,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe('tasks api', () => {
+  it('sends only the changed title and accepts a minimal write result', async () => {
+    const mod = await import('@/lib/api/client');
+    const updated = { id: taskA, version: 1, updatedAt: '2026-11-16T05:00:00Z', title: '新标题' };
+    const PATCH = vi
+      .fn(mod.apiClient.PATCH)
+      .mockResolvedValue({ response: okResponse(), data: envelope(updated) } as never);
+    vi.spyOn(mod.apiClient, 'PATCH').mockImplementation(PATCH);
+    const previous = { title: '旧标题', descriptionMd: '没有变化的长正文' };
+    await expect(
+      api.updateTask(tenantA, projectA, taskA, { ...previous, title: ' 新标题 ' }, 0, previous),
+    ).resolves.toEqual(updated);
+    expect(PATCH).toHaveBeenCalledWith(
+      '/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}',
+      expect.objectContaining({ body: { version: 0, title: '新标题' } }),
+    );
+  });
   it('lists tasks with filters and validates the page shape', async () => {
     const mod = await import('@/lib/api/client');
     const GET = vi.fn(mod.apiClient.GET).mockResolvedValue({

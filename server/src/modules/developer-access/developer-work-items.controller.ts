@@ -19,7 +19,7 @@ import * as defects from '../defects/dto/defects.dto.js';
 import { BusinessModulesService } from '../requirements/business-modules.service.js';
 import {
   businessModulePatch,
-  businessModuleList,
+  businessModuleUpdateResult,
 } from '../requirements/dto/business-modules.dto.js';
 
 const project = z.strictObject({ projectId: z.uuid() });
@@ -264,7 +264,7 @@ export class DeveloperWorkItemsController {
   }
   @Post('tasks/update')
   @Header('Cache-Control', 'private, no-store')
-  @ApiEndpoint({ operationId: 'developerUpdateTask', status: 200, response: tasks.taskResponse })
+  @ApiEndpoint({ operationId: 'developerUpdateTask', status: 200, response: tasks.taskWriteResult })
   updateTask(
     @CurrentActor() actor: Actor,
     @Body({ schema: updateTask }) input: z.infer<typeof updateTask>,
@@ -314,7 +314,7 @@ export class DeveloperWorkItemsController {
   @ApiEndpoint({
     operationId: 'developerUpdateBusinessModule',
     status: 200,
-    response: businessModuleList,
+    response: businessModuleUpdateResult,
   })
   renameModule(
     @CurrentActor() actor: Actor,

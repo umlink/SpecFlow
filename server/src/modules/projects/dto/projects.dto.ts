@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { projectMemberRoles } from '../../access/project-permissions.js';
 import { calendarDate } from '../../../common/utils/calendar.js';
 const date = z.string().refine((value) => {
   try {
@@ -28,6 +29,9 @@ export const projectPatchSchema = z.strictObject({
 export const versionSchema = z.strictObject({ version: z.number().int().nonnegative() });
 export const transferSchema = versionSchema.extend({ targetUserId: z.uuid() });
 export const addMemberSchema = z.strictObject({ userId: z.uuid() });
+export const memberRoleSchema = versionSchema.extend({
+  role: z.enum([projectMemberRoles.admin, projectMemberRoles.member]),
+});
 export const removeMemberSchema = z.strictObject({
   confirmUnassign: z
     .enum(['true', 'false'])
@@ -46,6 +50,7 @@ export const candidatesSchema = z.strictObject({
 });
 export const projectResponseSchema = z.strictObject({
   canManage: z.boolean().optional(),
+  canGovern: z.boolean().optional(),
   id: z.uuid(),
   key: z.string(),
   name: z.string(),

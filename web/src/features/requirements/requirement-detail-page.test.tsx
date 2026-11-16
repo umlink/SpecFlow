@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { requirementKeys } from './queries';
+import { requirementCommandResultSchema } from './schemas';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/lib/api/client';
@@ -130,6 +131,43 @@ beforeEach(() => {
   vi.mocked(api.transitionRequirement).mockReset();
   vi.mocked(api.updateRequirementFields).mockReset();
   vi.mocked(workItems.createComment).mockReset();
+});
+it('commits the returned version and unlocks while background refresh is still pending', async () => {
+  vi.mocked(api.getRequirement).mockResolvedValue(requirementDetailFixture({ status: 'draft' }));
+  const updated = requirementDetailFixture({ status: 'confirmed', version: 1 });
+  vi.mocked(api.transitionRequirement).mockResolvedValue(
+    requirementCommandResultSchema.parse(updated),
+  );
+  const { client } = harness();
+  await screen.findByText('统一登录体验');
+  const refresh = vi
+    .spyOn(client, 'invalidateQueries')
+    .mockImplementation(() => new Promise(() => {}));
+  fireEvent.click(screen.getByRole('button', { name: '状态（推进或回退）' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '已确认' }));
+  await waitFor(() => expect(api.transitionRequirement).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '状态（推进或回退）' })).toBeEnabled(),
+  );
+  expect(
+    client.getQueryData(requirementKeys.detail(tenantA, projectA, requirementA)),
+  ).toMatchObject({
+    version: 1,
+    status: 'confirmed',
+    title: '统一登录体验',
+  });
+  fireEvent.click(screen.getByRole('button', { name: '状态（推进或回退）' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '草案' }));
+  await waitFor(() => expect(api.transitionRequirement).toHaveBeenCalledTimes(2));
+  expect(api.transitionRequirement).toHaveBeenLastCalledWith(
+    tenantA,
+    projectA,
+    requirementA,
+    'draft',
+    1,
+    expect.any(Object),
+  );
+  refresh.mockRestore();
 });
 function harness(search = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -496,7 +534,7 @@ it('prevents repeated completion requests while the first command is pending', a
   const trigger = screen.getByRole('button', { name: '状态（推进或回退）' });
   fireEvent.click(trigger);
   fireEvent.click(await screen.findByRole('menuitem', { name: '标记完成' }));
-  expect(api.transitionRequirement).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(api.transitionRequirement).toHaveBeenCalledTimes(1));
   expect(trigger).toBeDisabled();
 });
 it('loads the latest requirement for comparison without replacing its conflicting draft', async () => {

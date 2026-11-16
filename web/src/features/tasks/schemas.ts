@@ -51,6 +51,24 @@ export const taskDetailSchema = taskSummarySchema.extend({
 }) satisfies z.ZodType<
   operations['getTask']['responses'][200]['content']['application/json']['data']
 >;
+export const taskWriteResultSchema = taskDetailSchema
+  .pick({
+    title: true,
+    priority: true,
+    assignee: true,
+    requirementId: true,
+    iterationId: true,
+    estimateHours: true,
+    dueDate: true,
+    labels: true,
+    documents: true,
+    descriptionMd: true,
+    status: true,
+    blockedReason: true,
+  })
+  .partial()
+  .extend(taskDetailSchema.pick({ id: true, version: true, updatedAt: true }).shape);
+export type TaskWriteResult = z.infer<typeof taskWriteResultSchema>;
 export const taskHistorySchema = z.object({
   items: z.array(
     z.object({

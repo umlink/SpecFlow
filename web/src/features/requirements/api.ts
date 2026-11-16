@@ -2,6 +2,8 @@ import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/l
 import type { operations } from '@/lib/api/schema';
 import {
   requirementTaskSummarySchema,
+  requirementCommandResultSchema,
+  requirementUpdateResultSchema,
   requirementDetailSchema,
   requirementHistorySchema,
   requirementListSchema,
@@ -21,7 +23,13 @@ export function getRequirementTaskSummary(
     requirementTaskSummarySchema,
   );
 }
-import type { RequirementDetail, RequirementFormValues, RequirementStatus } from './schemas';
+import type {
+  RequirementDetail,
+  RequirementCommandResult,
+  RequirementUpdateResult,
+  RequirementFormValues,
+  RequirementStatus,
+} from './schemas';
 
 const idempotencyHeaders = (key: string) => ({
   'Idempotency-Key': key,
@@ -133,7 +141,7 @@ export async function updateRequirementFields(
     documents?: RequirementFormValues['documents'];
   },
   version: number,
-): Promise<RequirementDetail> {
+): Promise<RequirementUpdateResult> {
   const result = await apiClient.PATCH(
     '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}',
     {
@@ -144,7 +152,7 @@ export async function updateRequirementFields(
       },
     },
   );
-  return expectApi(result, requirementDetailSchema);
+  return expectApi(result, requirementUpdateResultSchema);
 }
 /** 204 responses carry no envelope, so deletion skips response parsing. */
 function expectNoContent(result: { response: Response; error?: unknown }): void {
@@ -157,7 +165,7 @@ export async function attachRequirementFiles(
   requirementId: string,
   mountIds: string[],
   version: number,
-): Promise<RequirementDetail> {
+): Promise<RequirementUpdateResult> {
   const result = await apiClient.PATCH(
     '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}',
     {
@@ -165,7 +173,7 @@ export async function attachRequirementFiles(
       body: { version, attachments: { mountIds } },
     },
   );
-  return expectApi(result, requirementDetailSchema);
+  return expectApi(result, requirementUpdateResultSchema);
 }
 export async function deleteRequirement(
   tenantId: string,
@@ -193,7 +201,7 @@ export function transitionRequirement(
   to: Exclude<RequirementStatus, 'cancelled'>,
   version: number,
   options: { confirmCompletion?: boolean; idempotencyKey: string },
-): Promise<RequirementDetail> {
+): Promise<RequirementCommandResult> {
   return idempotentWriteApi(
     () =>
       apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/transition', {
@@ -207,7 +215,7 @@ export function transitionRequirement(
           ...(options.confirmCompletion ? { confirmCompletion: true } : {}),
         },
       }),
-    requirementDetailSchema,
+    requirementCommandResultSchema,
   );
 }
 export function cancelRequirement(
@@ -216,7 +224,7 @@ export function cancelRequirement(
   requirementId: string,
   version: number,
   idempotencyKey: string,
-): Promise<RequirementDetail> {
+): Promise<RequirementCommandResult> {
   return idempotentWriteApi(
     () =>
       apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/cancel', {
@@ -226,7 +234,7 @@ export function cancelRequirement(
         },
         body: { version, confirm: true },
       }),
-    requirementDetailSchema,
+    requirementCommandResultSchema,
   );
 }
 export function reopenRequirement(
@@ -236,7 +244,7 @@ export function reopenRequirement(
   target: 'draft' | 'confirmed' | 'in_progress',
   version: number,
   idempotencyKey: string,
-): Promise<RequirementDetail> {
+): Promise<RequirementCommandResult> {
   return idempotentWriteApi(
     () =>
       apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/reopen', {
@@ -246,7 +254,7 @@ export function reopenRequirement(
         },
         body: { version, target },
       }),
-    requirementDetailSchema,
+    requirementCommandResultSchema,
   );
 }
 export function moveRequirementIteration(
@@ -256,7 +264,7 @@ export function moveRequirementIteration(
   iterationId: string | null,
   version: number,
   idempotencyKey: string,
-): Promise<RequirementDetail> {
+): Promise<RequirementCommandResult> {
   return idempotentWriteApi(
     () =>
       apiClient.POST(
@@ -269,7 +277,7 @@ export function moveRequirementIteration(
           body: { version, iterationId },
         },
       ),
-    requirementDetailSchema,
+    requirementCommandResultSchema,
   );
 }
 export function listRequirementHistory(

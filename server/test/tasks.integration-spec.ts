@@ -56,6 +56,90 @@ async function requirement(iterationId: string | null = null, status = 'draft') 
   return id;
 }
 describe('tasks basic APIs and relationship invariants', () => {
+  it('returns only changed fields and preserves rich content, precision, relationships and optimistic locking', async () => {
+    const row = await create({ descriptionMd: 'Large existing description. '.repeat(2000) });
+    const priority = await f.request(f.member, 'PATCH', `/tasks/${row.id}`, {
+      version: 0,
+      priority: 'P0',
+    });
+    expect(priority.statusCode, priority.body).toBe(200);
+    const result = dto.taskWriteResult.parse(priority.json<unknown>());
+    expect(Object.keys(result).sort()).toEqual(['id', 'priority', 'updatedAt', 'version']);
+    expect(result).toMatchObject({ id: row.id, version: 1, priority: 'P0' });
+    expect(JSON.stringify(result).length).toBeLessThan(200);
+    const stored = await f.db.tasks.findUniqueOrThrow({ where: { id: row.id } });
+    expect(stored.descriptionMd).toBe(row.descriptionMd);
+    expect(stored.updatedAt.toISOString()).toBe(result.updatedAt);
+    expect(
+      (await f.request(f.member, 'PATCH', `/tasks/${row.id}`, { version: 0, priority: 'P3' }))
+        .statusCode,
+    ).toBe(409);
+    const facts = await f.request(f.member, 'PATCH', `/tasks/${row.id}`, {
+      version: 1,
+      estimateHours: '1.5',
+      dueDate: null,
+      assigneeId: f.leader.userId,
+    });
+    expect(facts.statusCode, facts.body).toBe(200);
+    expect(dto.taskWriteResult.parse(facts.json<unknown>())).toMatchObject({
+      version: 2,
+      estimateHours: '1.50',
+      dueDate: null,
+      assignee: { id: f.leader.userId },
+    });
+    const text = await f.request(f.member, 'PATCH', `/tasks/${row.id}`, {
+      version: 2,
+      title: 'Updated',
+      descriptionMd: null,
+    });
+    expect(text.statusCode, text.body).toBe(200);
+    expect(dto.taskWriteResult.parse(text.json<unknown>())).toMatchObject({
+      version: 3,
+      title: 'Updated',
+      descriptionMd: null,
+      documents: {},
+    });
+    expect(
+      (await f.db.tasks.findUniqueOrThrow({ where: { id: row.id } })).descriptionMd,
+    ).toBeNull();
+    const replayKey = newId();
+    const state = await f.request(
+      f.member,
+      'POST',
+      `/tasks/${row.id}/transition`,
+      { version: 3, to: 'in_progress' },
+      replayKey,
+    );
+    expect(state.statusCode, state.body).toBe(200);
+    const stateResult = dto.taskWriteResult.parse(state.json<unknown>());
+    expect(Object.keys(stateResult).sort()).toEqual([
+      'blockedReason',
+      'id',
+      'iterationId',
+      'status',
+      'updatedAt',
+      'version',
+    ]);
+    expect(stateResult).toMatchObject({ version: 4, status: 'in_progress' });
+    // Old deployments persisted full details for this same idempotency identity.
+    const full = await f.request(f.member, 'GET', `/tasks/${row.id}`);
+    await f.db.idempotencyKeys.updateMany({
+      where: { tenantId: f.tenantId, key: replayKey },
+      data: { responseJson: full.json<dto.TaskResponse>() },
+    });
+    const replay = await f.request(
+      f.member,
+      'POST',
+      `/tasks/${row.id}/transition`,
+      { version: 3, to: 'in_progress' },
+      replayKey,
+    );
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(replay.json()).toEqual(stateResult);
+    expect(await f.db.taskStatusHistory.count({ where: { taskId: row.id, taskVersion: 4 } })).toBe(
+      1,
+    );
+  });
   it('creates todo with optional estimate and iteration, preserves decimal strings and history', async () => {
     const row = await create({
       estimateHours: '0.25',
@@ -164,7 +248,8 @@ describe('tasks basic APIs and relationship invariants', () => {
       dueDate: null,
     });
     expect(facts.statusCode, facts.body).toBe(200);
-    expect(dto.taskResponse.parse(facts.json<unknown>()).status).toBe('done');
+    expect(dto.taskWriteResult.parse(facts.json<unknown>()).estimateHours).toBeNull();
+    expect((await f.db.tasks.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('done');
   });
   it('wraps success and error bodies in the transport envelope', async () => {
     const success = await f.request(f.member, 'GET', '/tasks');

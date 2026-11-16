@@ -22,6 +22,7 @@ import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import {
   addBusinessModules,
   businessModulesQuery,
+  businessModulesKey,
   deleteBusinessModule,
   updateBusinessModule,
   type BusinessModule,
@@ -66,31 +67,48 @@ export function BusinessModulesPanel({
       lock.current = false;
     }
   }
-  async function refresh() {
-    await Promise.all([
+  function refresh(): void {
+    void Promise.all([
       client.invalidateQueries({
         queryKey: ['tenant', tenantId, 'project', projectId, 'business-modules'],
       }),
       client.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId, 'testing'] }),
-    ]);
+    ]).catch(() => undefined);
+  }
+  async function commitModules(
+    result: { version: number; items?: BusinessModule[]; item?: BusinessModule },
+    removedId?: string,
+  ): Promise<void> {
+    const key = businessModulesKey(tenantId, projectId, requirementId);
+    await client.cancelQueries({ queryKey: key });
+    client.setQueryData<{ version: number; items: BusinessModule[] }>(key, (previous) => {
+      if (!previous || previous.version > result.version) return previous;
+      const items = new Map(
+        previous.items.filter((item) => item.id !== removedId).map((item) => [item.id, item]),
+      );
+      for (const item of result.items ?? (result.item ? [result.item] : []))
+        items.set(item.id, item);
+      return { ...previous, version: result.version, items: [...items.values()] };
+    });
+    refresh();
   }
   async function save(names: string[]) {
     if (!query.data) return;
     const body = { version: query.data.version, names };
     pending.current ??= { key: crypto.randomUUID(), body };
     try {
-      await addBusinessModules(
+      const result = await addBusinessModules(
         tenantId,
         projectId,
         requirementId,
         pending.current.body,
         pending.current.key,
       );
+      await commitModules(result);
       pending.current = null;
       setUncertain(false);
       setEditing(null);
       setName('');
-      await refresh();
     } catch (cause) {
       if (
         cause instanceof ApiError &&
@@ -203,13 +221,19 @@ export function BusinessModulesPanel({
                 void run(async () => {
                   if (editing === 'new') await save([name.trim()]);
                   else {
-                    await updateBusinessModule(tenantId, projectId, requirementId, editing.id, {
-                      name: name.trim(),
-                      version: editing.version,
-                    });
+                    const result = await updateBusinessModule(
+                      tenantId,
+                      projectId,
+                      requirementId,
+                      editing.id,
+                      {
+                        name: name.trim(),
+                        version: editing.version,
+                      },
+                    );
+                    await commitModules(result);
                     setEditing(null);
                     setName('');
-                    await refresh();
                   }
                 });
               }}
@@ -242,16 +266,16 @@ export function BusinessModulesPanel({
                     onClick={() => {
                       if (window.confirm(`删除“${editing.name}”？关联测试用例将改为未分类。`))
                         void run(async () => {
-                          await deleteBusinessModule(
+                          const result = await deleteBusinessModule(
                             tenantId,
                             projectId,
                             requirementId,
                             editing.id,
                             editing.version,
                           );
+                          await commitModules(result, editing.id);
                           setEditing(null);
                           setName('');
-                          await refresh();
                         });
                     }}
                   >

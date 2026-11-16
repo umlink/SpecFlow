@@ -15,7 +15,8 @@ import { Empty, EmptyHeader, EmptyDescription, EmptyTitle } from '@/components/u
 import { projectQuery, taskStatusLabels } from '@/features/projects';
 import { ApiError, isAbortError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
-import { invalidateTaskScope } from './queries';
+import { cancelTaskReads, invalidateTaskScope } from './queries';
+import { syncTaskListWrite } from './task-list-cache';
 import { taskSummarySchema } from './schemas';
 import type { TaskSummary } from './schemas';
 import { getTask, completeTask, transitionTask, cancelTask, reopenTask } from './api';
@@ -126,7 +127,11 @@ export function TaskBoard({
     setMove({ task: current.task, to: current.action });
     try {
       const updated = await performRequest(tenantId, projectId, current, reason);
-      await invalidateTaskScope(client, tenantId, projectId, updated.id);
+      await cancelTaskReads(client, tenantId, projectId, updated.id);
+      const detailIsCurrent = syncTaskListWrite(client, tenantId, projectId, updated);
+      void invalidateTaskScope(client, tenantId, projectId, updated.id, {
+        detailIsCurrent,
+      }).catch(() => undefined);
       if (!live.current) return;
       setRequest(null);
       setUnknown(false);

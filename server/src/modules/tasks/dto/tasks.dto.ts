@@ -102,6 +102,35 @@ export const taskResponse = taskSummary.extend({
   descriptionMd: z.string().nullable(),
   blockedReason: z.string().nullable(),
 });
+/** Writes return only the fields needed to reconcile the caller's existing task. */
+export const taskWriteResult = taskResponse
+  .pick({
+    title: true,
+    priority: true,
+    assignee: true,
+    requirementId: true,
+    iterationId: true,
+    estimateHours: true,
+    dueDate: true,
+    labels: true,
+    documents: true,
+    descriptionMd: true,
+    status: true,
+    blockedReason: true,
+  })
+  .partial()
+  .extend(taskResponse.pick({ id: true, version: true, updatedAt: true }).shape);
+export type TaskWriteResult = z.infer<typeof taskWriteResult>;
+export const taskStateResult = taskWriteResult
+  .pick({
+    id: true,
+    version: true,
+    updatedAt: true,
+    status: true,
+    iterationId: true,
+    blockedReason: true,
+  })
+  .required();
 export const taskList = z.strictObject({
   items: z.array(taskSummary),
   total: z.number().int().nonnegative(),

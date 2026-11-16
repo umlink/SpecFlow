@@ -51,7 +51,7 @@ export class BusinessModulesController {
   @ApiEndpoint({
     operationId: 'addRequirementBusinessModules',
     status: 200,
-    response: dto.businessModuleList,
+    response: dto.businessModuleBatchResult,
   })
   batch(
     @CurrentActor() actor: Actor,
@@ -70,7 +70,7 @@ export class BusinessModulesController {
   @ApiEndpoint({
     operationId: 'updateRequirementBusinessModule',
     status: 200,
-    response: dto.businessModuleList,
+    response: dto.businessModuleUpdateResult,
   })
   patch(
     @CurrentActor() actor: Actor,
@@ -88,7 +88,7 @@ export class BusinessModulesController {
   @ApiEndpoint({
     operationId: 'deleteRequirementBusinessModule',
     status: 200,
-    response: dto.businessModuleList,
+    response: dto.businessModuleDeleteResult,
   })
   remove(
     @CurrentActor() actor: Actor,

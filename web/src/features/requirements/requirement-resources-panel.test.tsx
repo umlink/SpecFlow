@@ -149,7 +149,7 @@ describe('requirement document workspace', () => {
     expect(api.patchResource).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '业务规则.md' }));
     vi.mocked(api.patchResource).mockResolvedValue({
-      node: { ...node(), sortOrder: 1, version: 2 },
+      node: { id: fileA, contentRevision: 1, version: 2 },
       treeVersion: 3,
       prdVersion: 2,
     });

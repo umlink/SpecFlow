@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 793d1b9f1e44c5dfa97a9ab9827ca1f12bd3494ceef94fb31f9a22f6d17d269a
+// Generated from web/openapi.json; SHA-256: 915d096863db0246bbed5f40765304d515a194bf48f8a3a38facc39d5defb600
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -1860,6 +1860,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/members/{userId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateProjectMemberRole"];
         trace?: never;
     };
     "/api/tenants/{tenantId}/projects/{projectId}/leader-transfer": {
@@ -11939,8 +11955,6 @@ export interface operations {
                                 version: number;
                             }[];
                             version: number;
-                            sourceVersion: number;
-                            prdVersion: number;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -12090,17 +12104,7 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
-                            items: {
-                                /** Format: uuid */
-                                id: string;
-                                /** Format: uuid */
-                                requirementId: string;
-                                name: string;
-                                version: number;
-                            }[];
                             version: number;
-                            sourceVersion: number;
-                            prdVersion: number;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -12251,17 +12255,15 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
-                            items: {
+                            item: {
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: uuid */
                                 requirementId: string;
                                 name: string;
                                 version: number;
-                            }[];
+                            };
                             version: number;
-                            sourceVersion: number;
-                            prdVersion: number;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -13174,28 +13176,16 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
+                            version: number;
+                            updatedAt: string;
+                            title?: string;
                             /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
+                            priority?: "P0" | "P1" | "P2" | "P3";
+                            assignee?: {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
                             } | null;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
-                            version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
-                            updatedAt: string;
                             labels?: {
                                 /** Format: uuid */
                                 id: string;
@@ -13203,8 +13193,8 @@ export interface operations {
                                 /** @enum {string} */
                                 color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
                             }[];
-                            /** @enum {string} */
-                            status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            descriptionMd?: string | null;
+                            acceptanceCriteriaMd?: string | null;
                             documents?: {
                                 [key: string]: {
                                     /** @enum {number} */
@@ -13213,11 +13203,8 @@ export interface operations {
                                     content: {
                                         [key: string]: unknown;
                                     };
-                                };
+                                } | null;
                             };
-                            descriptionMd: string | null;
-                            /** @default null */
-                            acceptanceCriteriaMd: string | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -13870,32 +13857,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
-                                prototypeBundle?: {
-                                    entries: string[];
-                                    defaultEntry: string | null;
-                                } | null;
                                 /** Format: uuid */
                                 id: string;
-                                /** @enum {string} */
-                                category: "prd" | "prototype";
-                                /** @enum {string} */
-                                nodeType: "folder" | "file";
-                                /** Format: uuid */
-                                parentId: string | null;
-                                name: string;
-                                sortOrder: number;
-                                /** Format: uuid */
-                                attachmentId: string | null;
-                                contentRevision: number;
                                 version: number;
-                                /** Format: uuid */
-                                createdBy: string;
-                                /** Format: uuid */
-                                uploaderId: string | null;
-                                /** Format: date-time */
-                                updatedAt: string;
-                                mimeType: string | null;
-                                sizeBytes: number | null;
+                                contentRevision: number;
                             };
                             treeVersion: number;
                             prdVersion: number;
@@ -14189,32 +14154,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
-                                prototypeBundle?: {
-                                    entries: string[];
-                                    defaultEntry: string | null;
-                                } | null;
                                 /** Format: uuid */
                                 id: string;
-                                /** @enum {string} */
-                                category: "prd" | "prototype";
-                                /** @enum {string} */
-                                nodeType: "folder" | "file";
-                                /** Format: uuid */
-                                parentId: string | null;
-                                name: string;
-                                sortOrder: number;
-                                /** Format: uuid */
-                                attachmentId: string | null;
-                                contentRevision: number;
                                 version: number;
-                                /** Format: uuid */
-                                createdBy: string;
-                                /** Format: uuid */
-                                uploaderId: string | null;
-                                /** Format: date-time */
-                                updatedAt: string;
-                                mimeType: string | null;
-                                sizeBytes: number | null;
+                                contentRevision: number;
                             };
                             treeVersion: number;
                             prdVersion: number;
@@ -14373,32 +14316,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
-                                prototypeBundle?: {
-                                    entries: string[];
-                                    defaultEntry: string | null;
-                                } | null;
                                 /** Format: uuid */
                                 id: string;
-                                /** @enum {string} */
-                                category: "prd" | "prototype";
-                                /** @enum {string} */
-                                nodeType: "folder" | "file";
-                                /** Format: uuid */
-                                parentId: string | null;
-                                name: string;
-                                sortOrder: number;
-                                /** Format: uuid */
-                                attachmentId: string | null;
-                                contentRevision: number;
                                 version: number;
-                                /** Format: uuid */
-                                createdBy: string;
-                                /** Format: uuid */
-                                uploaderId: string | null;
-                                /** Format: date-time */
-                                updatedAt: string;
-                                mimeType: string | null;
-                                sizeBytes: number | null;
+                                contentRevision: number;
                             };
                             treeVersion: number;
                             prdVersion: number;
@@ -16204,33 +16125,21 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
-                            /** Format: uuid */
-                            id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
+                            title?: string;
                             /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
+                            priority?: "P0" | "P1" | "P2" | "P3";
+                            assignee?: {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
                                 avatarUrl?: string | null;
                             } | null;
                             /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
-                            version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
-                            updatedAt: string;
+                            requirementId?: string | null;
                             /** Format: uuid */
-                            parentTaskId?: string | null;
+                            iterationId?: string | null;
+                            estimateHours?: string | null;
+                            dueDate?: string | null;
                             labels?: {
                                 /** Format: uuid */
                                 id: string;
@@ -16238,12 +16147,6 @@ export interface operations {
                                 /** @enum {string} */
                                 color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
                             }[];
-                            /** @enum {string} */
-                            status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
-                            /** Format: uuid */
-                            requirementId: string | null;
-                            estimateHours: string | null;
-                            dueDate: string | null;
                             documents?: {
                                 [key: string]: {
                                     /** @enum {number} */
@@ -16254,8 +16157,14 @@ export interface operations {
                                     };
                                 };
                             };
-                            descriptionMd: string | null;
-                            blockedReason: string | null;
+                            descriptionMd?: string | null;
+                            /** @enum {string} */
+                            status?: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
+                            blockedReason?: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            updatedAt: string;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -17058,50 +16967,12 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
-                            /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            } | null;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
-                            updatedAt: string;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
-                            documents?: {
-                                [key: string]: {
-                                    /** @enum {number} */
-                                    version: 1;
-                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
-                                    content: {
-                                        [key: string]: unknown;
-                                    };
-                                };
-                            };
-                            descriptionMd: string | null;
-                            /** @default null */
-                            acceptanceCriteriaMd: string | null;
+                            /** Format: uuid */
+                            iterationId: string | null;
+                            updatedAt: string;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -17256,50 +17127,12 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
-                            /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            } | null;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
-                            updatedAt: string;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
-                            documents?: {
-                                [key: string]: {
-                                    /** @enum {number} */
-                                    version: 1;
-                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
-                                    content: {
-                                        [key: string]: unknown;
-                                    };
-                                };
-                            };
-                            descriptionMd: string | null;
-                            /** @default null */
-                            acceptanceCriteriaMd: string | null;
+                            /** Format: uuid */
+                            iterationId: string | null;
+                            updatedAt: string;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -17454,50 +17287,12 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
-                            /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            } | null;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
-                            updatedAt: string;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
-                            documents?: {
-                                [key: string]: {
-                                    /** @enum {number} */
-                                    version: 1;
-                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
-                                    content: {
-                                        [key: string]: unknown;
-                                    };
-                                };
-                            };
-                            descriptionMd: string | null;
-                            /** @default null */
-                            acceptanceCriteriaMd: string | null;
+                            /** Format: uuid */
+                            iterationId: string | null;
+                            updatedAt: string;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -17652,50 +17447,12 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
-                            /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            } | null;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
-                            updatedAt: string;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
-                            documents?: {
-                                [key: string]: {
-                                    /** @enum {number} */
-                                    version: 1;
-                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
-                                    content: {
-                                        [key: string]: unknown;
-                                    };
-                                };
-                            };
-                            descriptionMd: string | null;
-                            /** @default null */
-                            acceptanceCriteriaMd: string | null;
+                            /** Format: uuid */
+                            iterationId: string | null;
+                            updatedAt: string;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -17851,55 +17608,12 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
-                            /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                                avatarUrl?: string | null;
-                            } | null;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
                             updatedAt: string;
-                            /** Format: uuid */
-                            parentTaskId?: string | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                             /** Format: uuid */
-                            requirementId: string | null;
-                            estimateHours: string | null;
-                            dueDate: string | null;
-                            documents?: {
-                                [key: string]: {
-                                    /** @enum {number} */
-                                    version: 1;
-                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
-                                    content: {
-                                        [key: string]: unknown;
-                                    };
-                                };
-                            };
-                            descriptionMd: string | null;
+                            iterationId: string | null;
                             blockedReason: string | null;
                         };
                         message: string;
@@ -18055,55 +17769,12 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
-                            /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                                avatarUrl?: string | null;
-                            } | null;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
                             updatedAt: string;
-                            /** Format: uuid */
-                            parentTaskId?: string | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                             /** Format: uuid */
-                            requirementId: string | null;
-                            estimateHours: string | null;
-                            dueDate: string | null;
-                            documents?: {
-                                [key: string]: {
-                                    /** @enum {number} */
-                                    version: 1;
-                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
-                                    content: {
-                                        [key: string]: unknown;
-                                    };
-                                };
-                            };
-                            descriptionMd: string | null;
+                            iterationId: string | null;
                             blockedReason: string | null;
                         };
                         message: string;
@@ -18259,55 +17930,12 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
-                            /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                                avatarUrl?: string | null;
-                            } | null;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
                             updatedAt: string;
-                            /** Format: uuid */
-                            parentTaskId?: string | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                             /** Format: uuid */
-                            requirementId: string | null;
-                            estimateHours: string | null;
-                            dueDate: string | null;
-                            documents?: {
-                                [key: string]: {
-                                    /** @enum {number} */
-                                    version: 1;
-                                    /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
-                                    content: {
-                                        [key: string]: unknown;
-                                    };
-                                };
-                            };
-                            descriptionMd: string | null;
+                            iterationId: string | null;
                             blockedReason: string | null;
                         };
                         message: string;
@@ -24706,6 +24334,7 @@ export interface operations {
                         data: {
                             items: {
                                 canManage?: boolean;
+                                canGovern?: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 key: string;
@@ -24878,6 +24507,7 @@ export interface operations {
                         code: 0;
                         data: {
                             canManage?: boolean;
+                            canGovern?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -25035,6 +24665,7 @@ export interface operations {
                         code: 0;
                         data: {
                             canManage?: boolean;
+                            canGovern?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -25202,6 +24833,7 @@ export interface operations {
                         code: 0;
                         data: {
                             canManage?: boolean;
+                            canGovern?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -25359,6 +24991,7 @@ export interface operations {
                         code: 0;
                         data: {
                             canManage?: boolean;
+                            canGovern?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -25524,6 +25157,7 @@ export interface operations {
                         code: 0;
                         data: {
                             canManage?: boolean;
+                            canGovern?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -25689,6 +25323,7 @@ export interface operations {
                         code: 0;
                         data: {
                             canManage?: boolean;
+                            canGovern?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -26456,6 +26091,166 @@ export interface operations {
             };
         };
     };
+    updateProjectMemberRole: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                tenantId: string;
+                projectId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** @enum {string} */
+                    role: "admin" | "member";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            userId: string;
+                            displayName: string;
+                            role: string;
+                            status: string;
+                            joinedAt: string;
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     transferProjectLeader: {
         parameters: {
             query?: never;
@@ -26488,6 +26283,7 @@ export interface operations {
                         code: 0;
                         data: {
                             canManage?: boolean;
+                            canGovern?: boolean;
                             /** Format: uuid */
                             id: string;
                             key: string;
@@ -29130,28 +28926,16 @@ export interface operations {
                         data: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
+                            version: number;
+                            updatedAt: string;
+                            title?: string;
                             /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
+                            priority?: "P0" | "P1" | "P2" | "P3";
+                            assignee?: {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
                             } | null;
-                            /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
-                            version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
-                            updatedAt: string;
                             labels?: {
                                 /** Format: uuid */
                                 id: string;
@@ -29159,8 +28943,8 @@ export interface operations {
                                 /** @enum {string} */
                                 color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
                             }[];
-                            /** @enum {string} */
-                            status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            descriptionMd?: string | null;
+                            acceptanceCriteriaMd?: string | null;
                             documents?: {
                                 [key: string]: {
                                     /** @enum {number} */
@@ -29169,11 +28953,8 @@ export interface operations {
                                     content: {
                                         [key: string]: unknown;
                                     };
-                                };
+                                } | null;
                             };
-                            descriptionMd: string | null;
-                            /** @default null */
-                            acceptanceCriteriaMd: string | null;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -29493,8 +29274,6 @@ export interface operations {
                                 version: number;
                             }[];
                             version: number;
-                            sourceVersion: number;
-                            prdVersion: number;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -29650,32 +29429,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
-                                prototypeBundle?: {
-                                    entries: string[];
-                                    defaultEntry: string | null;
-                                } | null;
                                 /** Format: uuid */
                                 id: string;
-                                /** @enum {string} */
-                                category: "prd" | "prototype";
-                                /** @enum {string} */
-                                nodeType: "folder" | "file";
-                                /** Format: uuid */
-                                parentId: string | null;
-                                name: string;
-                                sortOrder: number;
-                                /** Format: uuid */
-                                attachmentId: string | null;
-                                contentRevision: number;
                                 version: number;
-                                /** Format: uuid */
-                                createdBy: string;
-                                /** Format: uuid */
-                                uploaderId: string | null;
-                                /** Format: date-time */
-                                updatedAt: string;
-                                mimeType: string | null;
-                                sizeBytes: number | null;
+                                contentRevision: number;
                             };
                             treeVersion: number;
                             prdVersion: number;
@@ -29834,32 +29591,10 @@ export interface operations {
                         code: 0;
                         data: {
                             node: {
-                                prototypeBundle?: {
-                                    entries: string[];
-                                    defaultEntry: string | null;
-                                } | null;
                                 /** Format: uuid */
                                 id: string;
-                                /** @enum {string} */
-                                category: "prd" | "prototype";
-                                /** @enum {string} */
-                                nodeType: "folder" | "file";
-                                /** Format: uuid */
-                                parentId: string | null;
-                                name: string;
-                                sortOrder: number;
-                                /** Format: uuid */
-                                attachmentId: string | null;
-                                contentRevision: number;
                                 version: number;
-                                /** Format: uuid */
-                                createdBy: string;
-                                /** Format: uuid */
-                                uploaderId: string | null;
-                                /** Format: date-time */
-                                updatedAt: string;
-                                mimeType: string | null;
-                                sizeBytes: number | null;
+                                contentRevision: number;
                             };
                             treeVersion: number;
                             prdVersion: number;
@@ -32300,55 +32035,12 @@ export interface operations {
                             task: {
                                 /** Format: uuid */
                                 id: string;
-                                code: string;
-                                /** Format: uuid */
-                                projectId: string;
-                                title: string;
-                                /** @enum {string} */
-                                priority: "P0" | "P1" | "P2" | "P3";
-                                assignee: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    displayName: string;
-                                    avatarUrl?: string | null;
-                                } | null;
-                                /** Format: uuid */
-                                iterationId: string | null;
-                                hasCloseSnapshot: boolean;
                                 version: number;
-                                createdBy: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    displayName: string;
-                                };
-                                createdAt: string;
                                 updatedAt: string;
-                                /** Format: uuid */
-                                parentTaskId?: string | null;
-                                labels?: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    /** @enum {string} */
-                                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                }[];
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                                 /** Format: uuid */
-                                requirementId: string | null;
-                                estimateHours: string | null;
-                                dueDate: string | null;
-                                documents?: {
-                                    [key: string]: {
-                                        /** @enum {number} */
-                                        version: 1;
-                                        /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
-                                        content: {
-                                            [key: string]: unknown;
-                                        };
-                                    };
-                                };
-                                descriptionMd: string | null;
+                                iterationId: string | null;
                                 blockedReason: string | null;
                             };
                             /** Format: uuid */
@@ -32848,55 +32540,12 @@ export interface operations {
                             task: {
                                 /** Format: uuid */
                                 id: string;
-                                code: string;
-                                /** Format: uuid */
-                                projectId: string;
-                                title: string;
-                                /** @enum {string} */
-                                priority: "P0" | "P1" | "P2" | "P3";
-                                assignee: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    displayName: string;
-                                    avatarUrl?: string | null;
-                                } | null;
-                                /** Format: uuid */
-                                iterationId: string | null;
-                                hasCloseSnapshot: boolean;
                                 version: number;
-                                createdBy: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    displayName: string;
-                                };
-                                createdAt: string;
                                 updatedAt: string;
-                                /** Format: uuid */
-                                parentTaskId?: string | null;
-                                labels?: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    /** @enum {string} */
-                                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                }[];
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                                 /** Format: uuid */
-                                requirementId: string | null;
-                                estimateHours: string | null;
-                                dueDate: string | null;
-                                documents?: {
-                                    [key: string]: {
-                                        /** @enum {number} */
-                                        version: 1;
-                                        /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
-                                        content: {
-                                            [key: string]: unknown;
-                                        };
-                                    };
-                                };
-                                descriptionMd: string | null;
+                                iterationId: string | null;
                                 blockedReason: string | null;
                             };
                             /** Format: uuid */
@@ -34935,33 +34584,21 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
-                            /** Format: uuid */
-                            id: string;
-                            code: string;
-                            /** Format: uuid */
-                            projectId: string;
-                            title: string;
+                            title?: string;
                             /** @enum {string} */
-                            priority: "P0" | "P1" | "P2" | "P3";
-                            assignee: {
+                            priority?: "P0" | "P1" | "P2" | "P3";
+                            assignee?: {
                                 /** Format: uuid */
                                 id: string;
                                 displayName: string;
                                 avatarUrl?: string | null;
                             } | null;
                             /** Format: uuid */
-                            iterationId: string | null;
-                            hasCloseSnapshot: boolean;
-                            version: number;
-                            createdBy: {
-                                /** Format: uuid */
-                                id: string;
-                                displayName: string;
-                            };
-                            createdAt: string;
-                            updatedAt: string;
+                            requirementId?: string | null;
                             /** Format: uuid */
-                            parentTaskId?: string | null;
+                            iterationId?: string | null;
+                            estimateHours?: string | null;
+                            dueDate?: string | null;
                             labels?: {
                                 /** Format: uuid */
                                 id: string;
@@ -34969,12 +34606,6 @@ export interface operations {
                                 /** @enum {string} */
                                 color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
                             }[];
-                            /** @enum {string} */
-                            status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
-                            /** Format: uuid */
-                            requirementId: string | null;
-                            estimateHours: string | null;
-                            dueDate: string | null;
                             documents?: {
                                 [key: string]: {
                                     /** @enum {number} */
@@ -34985,8 +34616,14 @@ export interface operations {
                                     };
                                 };
                             };
-                            descriptionMd: string | null;
-                            blockedReason: string | null;
+                            descriptionMd?: string | null;
+                            /** @enum {string} */
+                            status?: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
+                            blockedReason?: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            updatedAt: string;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -35692,17 +35329,15 @@ export interface operations {
                         /** @enum {integer} */
                         code: 0;
                         data: {
-                            items: {
+                            item: {
                                 /** Format: uuid */
                                 id: string;
                                 /** Format: uuid */
                                 requirementId: string;
                                 name: string;
                                 version: number;
-                            }[];
+                            };
                             version: number;
-                            sourceVersion: number;
-                            prdVersion: number;
                         };
                         message: string;
                         /** @enum {boolean} */

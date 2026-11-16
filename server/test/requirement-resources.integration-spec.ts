@@ -108,7 +108,10 @@ async function file(
     },
   });
   expect(response.statusCode, response.body).toBe(200);
-  return resourceMutation.parse(response.json<unknown>());
+  const result = resourceMutation.parse(response.json<unknown>());
+  const node = (await tree(rid, category)).items.find((node) => node.id === result.node.id);
+  if (!node) throw new Error('Missing persisted resource');
+  return { ...result, node };
 }
 
 beforeAll(async () => {

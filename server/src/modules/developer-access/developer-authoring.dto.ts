@@ -10,6 +10,7 @@ import {
   requirementCreate,
   requirementPatch,
   requirementResponse,
+  requirementUpdateResult,
 } from '../requirements/dto/requirements.dto.js';
 
 const uuid = z.uuid().transform((value) => value.toLowerCase());
@@ -44,7 +45,7 @@ export const updateRequirementInput = z
       ),
     'At least one requirement field must be supplied.',
   );
-export const updateRequirementResponse = requirementResponse;
+export const updateRequirementResponse = requirementUpdateResult;
 
 export const resourceUploadQuery = z.strictObject({
   projectId: uuid,

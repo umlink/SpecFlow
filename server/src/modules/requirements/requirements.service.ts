@@ -233,7 +233,10 @@ export class RequirementsService {
   ) {
     projectDocuments(body);
     return dbTransaction(this.db, async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      const authorizedScope = await this.access.project(actor, tenantId, projectId, {
+        tx,
+        write: true,
+      });
       return idempotent(
         tx,
         {
@@ -294,7 +297,7 @@ export class RequirementsService {
             },
             select: detailSelect,
           });
-          await tx.requirementStatusHistory.create({
+          await tx.requirementStatusHistory.createMany({
             data: {
               id: newId(),
               tenantId,
@@ -305,10 +308,6 @@ export class RequirementsService {
             },
           });
           if (row.iterationId) {
-            const settings = await tx.tenantSettings.findUniqueOrThrow({
-              where: { tenantId },
-              select: { timezone: true },
-            });
             await scopeEvent(tx, {
               tenantId,
               iterationId: row.iterationId,
@@ -324,6 +323,7 @@ export class RequirementsService {
             actor,
             { tenantId, projectId, documentType: 'requirement', documentId: row.id },
             { mountIds: body.attachments.mountIds, markdown: referenceMarkdown(row) },
+            authorizedScope,
           );
           await this.changes.initialize(tx, actor, {
             tenantId,
@@ -358,6 +358,32 @@ export class RequirementsService {
       );
     });
   }
+  private patchResult(body: z.infer<typeof dto.requirementPatch>, value: unknown) {
+    const result = dto.requirementUpdateResult.strip().parse(value);
+    const documentFields = ['descriptionMd', 'acceptanceCriteriaMd'].filter(
+      (field) => Object.hasOwn(body, field) || Object.hasOwn(body.documents ?? {}, field),
+    );
+    return dto.requirementUpdateResult.parse({
+      id: result.id,
+      version: result.version,
+      updatedAt: result.updatedAt,
+      ...(body.title === undefined ? {} : { title: result.title }),
+      ...(body.priority === undefined ? {} : { priority: result.priority }),
+      ...(body.assigneeId === undefined ? {} : { assignee: result.assignee }),
+      ...(body.labelIds === undefined ? {} : { labels: result.labels }),
+      ...(body.descriptionMd === undefined ? {} : { descriptionMd: result.descriptionMd }),
+      ...(body.acceptanceCriteriaMd === undefined
+        ? {}
+        : { acceptanceCriteriaMd: result.acceptanceCriteriaMd }),
+      ...(documentFields.length
+        ? {
+            documents: Object.fromEntries(
+              documentFields.map((field) => [field, result.documents?.[field] ?? null]),
+            ),
+          }
+        : {}),
+    });
+  }
   async patch(
     actor: Actor,
     tenantId: string,
@@ -370,42 +396,81 @@ export class RequirementsService {
     return dbTransaction(
       this.db,
       async (tx) => {
-        await this.access.project(actor, tenantId, projectId, { tx, write: true });
+        const authorizedScope = await this.access.project(actor, tenantId, projectId, {
+          tx,
+          write: true,
+        });
         const apply = async () => {
-          await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
-          await tx.$queryRaw`SELECT id FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
-          const old = await tx.requirements.findFirst({
-            where: { id, tenantId, projectId },
-            select: { ...detailSelect, assigneeId: true },
-          });
+          const assignee = await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
+          const contentChanged =
+            body.descriptionMd !== undefined ||
+            body.acceptanceCriteriaMd !== undefined ||
+            body.documents !== undefined;
+          const needsContent = contentChanged || body.attachments !== undefined;
+          const [old] = z
+            .array(
+              z.object({
+                id: z.string(),
+                version: z.coerce.number().int().nonnegative(),
+                title: z.string(),
+                assigneeId: z.string().nullable(),
+                descriptionMd: z.string().nullable().optional(),
+                acceptanceCriteriaMd: z.string().nullable().optional(),
+                documents: z.unknown().optional(),
+              }),
+            )
+            .parse(
+              await tx.$queryRaw`SELECT id,version,title,assignee_id AS assigneeId
+            ${needsContent ? Prisma.sql`,documents_json AS documents,description_md AS descriptionMd,acceptance_criteria_md AS acceptanceCriteriaMd` : Prisma.empty}
+            FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
+            );
           if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           if (old.version !== body.version)
             throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-          if (body.labelIds !== undefined)
-            await replaceLabels(tx, tenantId, projectId, id, 'requirement', body.labelIds);
-          const row = await tx.requirements.update({
-            where: { id, version: body.version },
+          const labels =
+            body.labelIds === undefined
+              ? undefined
+              : await replaceLabels(tx, tenantId, projectId, id, 'requirement', body.labelIds);
+          const updatedAt = new Date();
+          const row = {
+            ...old,
+            title: body.title ?? old.title,
+            descriptionMd:
+              body.descriptionMd === undefined ? (old.descriptionMd ?? null) : body.descriptionMd,
+            acceptanceCriteriaMd:
+              body.acceptanceCriteriaMd === undefined
+                ? (old.acceptanceCriteriaMd ?? null)
+                : body.acceptanceCriteriaMd,
+            documents: mergeDocuments(
+              body,
+              ['descriptionMd', 'acceptanceCriteriaMd'],
+              old.documents,
+            ),
+            version: old.version + 1,
+          };
+          const changed = await tx.requirements.updateMany({
+            where: { id, tenantId, projectId, version: body.version },
             data: {
-              documents: mergeDocuments(
-                body,
-                ['descriptionMd', 'acceptanceCriteriaMd'],
-                old.documents,
-              ),
-              ...(body.title === undefined ? {} : { title: body.title }),
-              ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
+              ...(contentChanged ? { documents: row.documents } : {}),
+              ...(body.title === undefined ? {} : { title: row.title }),
+              ...(body.descriptionMd === undefined ? {} : { descriptionMd: row.descriptionMd }),
               ...(body.acceptanceCriteriaMd === undefined
                 ? {}
-                : { acceptanceCriteriaMd: body.acceptanceCriteriaMd }),
+                : { acceptanceCriteriaMd: row.acceptanceCriteriaMd }),
               ...(body.priority === undefined ? {} : { priority: body.priority }),
               ...(body.assigneeId === undefined ? {} : { assigneeId: body.assigneeId }),
               version: { increment: 1 },
+              updatedAt,
             },
-            select: detailSelect,
           });
+          if (changed.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           const changedFields = [
-            ...(old.title !== row.title ? ['title'] : []),
-            ...(old.descriptionMd !== row.descriptionMd ? ['descriptionMd'] : []),
-            ...(old.acceptanceCriteriaMd !== row.acceptanceCriteriaMd
+            ...(body.title !== undefined && old.title !== row.title ? ['title'] : []),
+            ...(body.descriptionMd !== undefined && old.descriptionMd !== row.descriptionMd
+              ? ['descriptionMd']
+              : []),
+            ...(body.acceptanceCriteriaMd !== undefined &&
+            old.acceptanceCriteriaMd !== row.acceptanceCriteriaMd
               ? ['acceptanceCriteriaMd']
               : []),
           ];
@@ -433,6 +498,7 @@ export class RequirementsService {
               actor,
               { tenantId, projectId, documentType: 'requirement', documentId: id },
               { mountIds, markdown: referenceMarkdown(row) },
+              authorizedScope,
             );
           }
           if (changedFields.length)
@@ -467,7 +533,18 @@ export class RequirementsService {
             objectType: 'requirement',
             objectId: id,
           });
-          return detail(row);
+          return this.patchResult(body, {
+            id,
+            version: row.version,
+            updatedAt: updatedAt.toISOString(),
+            title: row.title,
+            priority: body.priority,
+            assignee,
+            labels,
+            descriptionMd: row.descriptionMd,
+            acceptanceCriteriaMd: row.acceptanceCriteriaMd,
+            documents: readDocuments(row.documents),
+          });
         };
         if (!key) return apply();
         return idempotent(
@@ -476,6 +553,7 @@ export class RequirementsService {
             tenantId,
             userId: actor.userId,
             scope: 'requirement.update',
+            upgradeReplay: (result) => Promise.resolve(this.patchResult(body, result)),
             key,
             method: 'PATCH',
             path: `/tenants/${tenantId}/projects/${projectId}/requirements/${id}`,
@@ -488,7 +566,7 @@ export class RequirementsService {
               if (!exists) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
             },
           },
-          dto.requirementResponse,
+          dto.requirementUpdateResult,
           apply,
         );
       },

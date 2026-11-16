@@ -1,24 +1,16 @@
 import { canEditDefect } from './permissions';
 import { priorityLabels } from '@/lib/work-item-definitions';
-import { PriorityBadge } from '@/components/business/priority-badge';
-import { Badge } from '@/components/ui/badge';
 import { useCallback, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
-import { TableCellEdit } from '@/components/common/table-cell-edit';
 import { useProjectAccess } from '@/features/projects';
 import { useQueryClient } from '@tanstack/react-query';
-import { updateDefect } from './api';
-import {
-  defectPrioritySchema,
-  defectSeveritySchema,
-  defectSceneSchema,
-  defectSceneLabels,
-  type DefectSummary,
-} from './schemas';
-import { Search, Users } from 'lucide-react';
+import { defectSceneSchema, defectSceneLabels, type DefectSummary } from './schemas';
+import { ArrowUpRight, Bug, Search, Users } from 'lucide-react';
+import { DefectInlineField } from './defect-inline-field';
+import { statusLabels, severityLabels, resolutionLabels } from './defect-definitions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -37,7 +29,6 @@ import {
   SelectValue,
 } from '@/components/common/option-dropdown';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatusBadge } from '@/components/business/status-badge';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { projectCandidatesQuery } from '@/features/projects';
 import { IterationSearchSelect, iterationDetailQuery } from '@/features/iterations';
@@ -48,25 +39,6 @@ import { CreateDefectDialog } from './create-defect-dialog';
 import { defectListQuery } from './queries';
 import type { DefectFilters } from './api';
 import type { DefectResolution, DefectSeverity, DefectStatus, DefectPriority } from './schemas';
-
-const statusLabels: Record<DefectStatus, string> = {
-  reported: '待处理',
-  in_progress: '处理中',
-  waiting_design: '待需求设计',
-  ready_for_retest: '已修复',
-  closed: '已关闭',
-  reopened: '已重开',
-};
-const severityLabels = { critical: '致命', high: '高', medium: '中', low: '低' } as const;
-
-const resolutionLabels: Record<DefectResolution, string> = {
-  fixed: '已修复',
-  not_a_bug: '不是问题',
-  duplicate: '重复缺陷',
-  cannot_reproduce: '无法复现',
-  wont_fix: '拒绝修复',
-  design_change_required: '需求/设计调整',
-};
 
 function parseIds(value: string | null): string[] {
   return (
@@ -161,102 +133,105 @@ export function DefectListPage() {
   );
   const tableColumns = useMemo<ColumnDef<DefectSummary>[]>(
     () => [
-      { id: 'code', header: '编码', accessorKey: 'code', size: 130, enableHiding: false },
       {
-        id: 'title',
-        header: '标题',
-        size: 340,
+        id: 'code',
+        header: '编码',
+        accessorKey: 'code',
+        size: 128,
+        minSize: 112,
         enableHiding: false,
         cell: ({ row }) => (
-          <Button
-            variant="link"
-            className="min-w-0 truncate"
+          <span
+            title={row.original.code}
+            className="truncate font-mono text-[11px] text-muted-foreground"
+          >
+            {row.original.code}
+          </span>
+        ),
+      },
+      {
+        id: 'title',
+        header: '缺陷',
+        size: 360,
+        minSize: 260,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <button
+            type="button"
+            title={row.original.title}
+            aria-label={`打开缺陷 ${row.original.title}`}
+            className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onClick={() => update({ defectId: row.original.id })}
           >
-            {row.original.title}
-          </Button>
+            <span className="min-w-0 flex-1 truncate font-medium">{row.original.title}</span>
+            <ArrowUpRight
+              className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+              aria-hidden="true"
+            />
+          </button>
         ),
       },
       {
         id: 'status',
         header: '状态',
-        size: 130,
+        size: 128,
+        minSize: 112,
         cell: ({ row }) => (
-          <StatusBadge status={row.original.status} label={statusLabels[row.original.status]} />
+          <DefectInlineField
+            tenantId={tenantId}
+            projectId={projectId}
+            defect={row.original}
+            field="status"
+            disabled={!canEditDefect(row.original, access)}
+            onRefresh={refresh}
+          />
         ),
       },
       {
         id: 'scene',
         header: '场景',
-        size: 110,
+        size: 112,
+        minSize: 112,
         cell: ({ row }) => (
-          <TableCellEdit
-            variant="compact"
-            label={`修改缺陷 ${row.original.code} 的场景`}
-            value={row.original.scene}
-            display={defectSceneLabels[row.original.scene]}
-            options={defectSceneSchema.options.map((value) => ({
-              value,
-              label: defectSceneLabels[value],
-            }))}
+          <DefectInlineField
+            tenantId={tenantId}
+            projectId={projectId}
+            defect={row.original}
+            field="scene"
             disabled={!canEditDefect(row.original, access)}
             onRefresh={refresh}
-            onSave={async (value) => {
-              await updateDefect(tenantId, projectId, row.original.id, {
-                version: row.original.version,
-                scene: defectSceneSchema.parse(value),
-              });
-              await refresh();
-            }}
           />
         ),
       },
       {
         id: 'priority',
         header: '优先级',
-        size: 148,
+        size: 120,
+        minSize: 112,
         cell: ({ row }) => (
-          <TableCellEdit
-            variant="compact"
-            label={`修改缺陷 ${row.original.code} 的优先级`}
-            value={row.original.priority}
-            triggerContent={<PriorityBadge priority={row.original.priority} />}
-            options={defectPrioritySchema.options.map((value) => ({ value, label: value }))}
+          <DefectInlineField
+            tenantId={tenantId}
+            projectId={projectId}
+            defect={row.original}
+            field="priority"
             disabled={!canEditDefect(row.original, access)}
             onRefresh={refresh}
-            onSave={async (value) => {
-              await updateDefect(tenantId, projectId, row.original.id, {
-                version: row.original.version,
-                priority: defectPrioritySchema.parse(value),
-              });
-              await refresh();
-            }}
           />
         ),
       },
       {
         id: 'severity',
         header: '严重程度',
-        size: 140,
+        size: 128,
+        minSize: 112,
         cell: ({ row }) => (
-          <TableCellEdit
-            variant="compact"
-            label={`修改缺陷 ${row.original.code} 的严重程度`}
-            value={row.original.severity}
-            display={severityLabels[row.original.severity]}
-            options={defectSeveritySchema.options.map((value) => ({
-              value,
-              label: severityLabels[value],
-            }))}
+          <DefectInlineField
+            tenantId={tenantId}
+            projectId={projectId}
+            defect={row.original}
+            field="severity"
             disabled={!canEditDefect(row.original, access)}
             onRefresh={refresh}
-            onSave={async (value) => {
-              await updateDefect(tenantId, projectId, row.original.id, {
-                version: row.original.version,
-                severity: defectSeveritySchema.parse(value),
-              });
-              await refresh();
-            }}
           />
         ),
       },
@@ -264,14 +239,26 @@ export function DefectListPage() {
         id: 'assignee',
         header: '负责人',
         size: 140,
-        cell: ({ row }) => row.original.assignee?.displayName ?? '未分配',
+        cell: ({ row }) => (
+          <span
+            title={row.original.assignee?.displayName ?? '未分配'}
+            className="truncate text-xs text-muted-foreground"
+          >
+            {row.original.assignee?.displayName ?? '未分配'}
+          </span>
+        ),
       },
       {
         id: 'requirement',
         header: '关联需求',
         size: 170,
-        cell: ({ row }) =>
-          row.original.requirement?.code ?? row.original.requirementSnapshot?.code ?? '未关联需求',
+        cell: ({ row }) => (
+          <span className="truncate text-xs text-muted-foreground">
+            {row.original.requirement?.code ??
+              row.original.requirementSnapshot?.code ??
+              '未关联需求'}
+          </span>
+        ),
       },
     ],
     [access, tenantId, projectId, refresh, update],
@@ -463,12 +450,13 @@ export function DefectListPage() {
           </Button>
         </form>
       </div>
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          缺陷列表{' '}
-          <Badge variant="secondary" className="font-bold text-foreground">
-            {query.data?.pages[0]?.total ?? 0}
-          </Badge>
+      <header className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-4">
+        <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+          <Bug className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="shrink-0">缺陷列表</span>
+          <span className="truncate text-xs font-normal text-muted-foreground">
+            ·跟踪缺陷处理与复测结果
+          </span>
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           <ExportExcelButton
@@ -492,7 +480,7 @@ export function DefectListPage() {
       ) : query.isPending ? (
         <div role="status" className="flex flex-col gap-2">
           {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} className="h-14 w-full" />
+            <Skeleton key={index} className="h-11 w-full" />
           ))}
         </div>
       ) : query.isError ? (

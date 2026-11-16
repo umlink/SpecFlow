@@ -10,16 +10,19 @@ export async function qualifiedAssignee(
   projectId: string,
   id: string | null | undefined,
 ) {
-  if (!id) return;
-  const rows = await tx.$queryRaw<
-    unknown[]
-  >`SELECT pm.id FROM project_members pm JOIN tenant_members tm ON tm.tenant_id=pm.tenant_id AND tm.user_id=pm.user_id JOIN users u ON u.id=pm.user_id WHERE pm.tenant_id=${tenantId} AND pm.project_id=${projectId} AND pm.user_id=${id} AND pm.status='active' AND tm.status='active' AND u.status='active' FOR SHARE`;
+  if (!id) return null;
+  const rows = z
+    .array(z.object({ id: z.string(), displayName: z.string() }))
+    .parse(
+      await tx.$queryRaw`SELECT u.id,u.display_name AS displayName FROM project_members pm JOIN tenant_members tm ON tm.tenant_id=pm.tenant_id AND tm.user_id=pm.user_id JOIN users u ON u.id=pm.user_id WHERE pm.tenant_id=${tenantId} AND pm.project_id=${projectId} AND pm.user_id=${id} AND pm.status='active' AND tm.status='active' AND u.status='active' FOR SHARE`,
+    );
   if (!rows.length)
     throw new BusinessError(
       400,
       commonErrorCodes.FIELD_VALIDATION,
       'Assignee must be a current project member.',
     );
+  return rows[0] ?? null;
 }
 export async function openIteration(
   tx: Prisma.TransactionClient,
@@ -50,7 +53,7 @@ export async function scopeEvent(
     metadata?: Prisma.InputJsonObject;
   },
 ) {
-  return tx.iterationScopeEvents.create({
+  return tx.iterationScopeEvents.createMany({
     data: {
       id: newId(),
       tenantId: input.tenantId,

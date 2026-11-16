@@ -1,4 +1,8 @@
-import { isProjectManager } from '../access/project-permissions.js';
+import {
+  canGovernProject,
+  isProjectManager,
+  projectMemberRoles,
+} from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -17,6 +21,7 @@ import {
   projectResponseSchema,
   memberResponseSchema,
   emptyResultSchema,
+  memberRoleSchema,
 } from './dto/projects.dto.js';
 import type { ProjectCreate, ProjectPatch } from './dto/projects.dto.js';
 import {
@@ -211,6 +216,7 @@ export class ProjectsService {
         await this.db.projects.findUniqueOrThrow({ where: { id: projectId, tenantId } }),
       )),
       canManage: isProjectManager(actor, scope),
+      canGovern: canGovernProject(actor, scope),
     };
   }
 
@@ -269,12 +275,13 @@ export class ProjectsService {
     key: string,
   ) {
     return dbTransaction(this.db, async (tx) => {
-      await this.access.project(actor, tenantId, projectId, {
+      const scope = await this.access.project(actor, tenantId, projectId, {
         tx,
         manage: true,
         requireContent: false,
         exclusiveProject: true,
       });
+      this.requireGovernance(actor, scope);
       return idempotent(
         tx,
         this.keyInput(
@@ -522,6 +529,88 @@ export class ProjectsService {
     });
   }
 
+  private requireGovernance(actor: Actor, scope: Parameters<typeof canGovernProject>[1]): void {
+    if (!canGovernProject(actor, scope)) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+  }
+
+  async updateMemberRole(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    userId: string,
+    input: z.infer<typeof memberRoleSchema>,
+    key: string,
+  ) {
+    return dbTransaction(this.db, async (tx) => {
+      await this.targetAccount(tx, actor, userId);
+      await this.access.tenant(actor, tenantId, { tx });
+      await this.target(tx, tenantId, userId);
+      const scope = await this.access.project(actor, tenantId, projectId, {
+        tx,
+        manage: true,
+        requireContent: false,
+        exclusiveProject: true,
+      });
+      this.requireGovernance(actor, scope);
+      return idempotent(
+        tx,
+        this.keyInput(
+          actor,
+          tenantId,
+          'project.member.role',
+          key,
+          '/projects/' + projectId + '/members/' + userId + '/role',
+          input,
+          'PATCH',
+        ),
+        memberResponseSchema,
+        async () => {
+          if (scope.project.version !== input.version)
+            throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+          const membership = await tx.projectMembers.findUnique({
+            where: { projectId_userId: { projectId, userId } },
+          });
+          if (!membership || membership.status !== 'active')
+            throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+          if (scope.project.leaderId === userId || membership.role === projectMemberRoles.leader)
+            throw new BusinessError(
+              409,
+              commonErrorCodes.STATE_CONFLICT,
+              'Transfer the project leader first.',
+            );
+          const updated = await tx.projectMembers.update({
+            where: { id: membership.id },
+            data: { role: input.role },
+          });
+          await tx.projects.update({
+            where: { id: projectId, version: input.version },
+            data: { version: { increment: 1 } },
+          });
+          await writeAudit(tx, {
+            tenantId,
+            actorUserId: actor.userId,
+            action: 'project.member.role',
+            objectType: 'project',
+            objectId: projectId,
+            metadata: { userId, previousRole: membership.role, role: input.role },
+          });
+          const user = await tx.users.findUniqueOrThrow({
+            where: { id: userId },
+            select: { displayName: true },
+          });
+          return {
+            id: updated.id,
+            userId: updated.userId,
+            role: updated.role,
+            status: updated.status,
+            displayName: user.displayName,
+            joinedAt: updated.joinedAt.toISOString(),
+          };
+        },
+      );
+    });
+  }
+
   async transfer(
     actor: Actor,
     tenantId: string,
@@ -540,6 +629,7 @@ export class ProjectsService {
         requireContent: false,
         exclusiveProject: true,
       });
+      this.requireGovernance(actor, scope);
       return idempotent(
         tx,
         this.keyInput(
@@ -623,6 +713,11 @@ export class ProjectsService {
             });
             if (!membership || membership.status !== 'active')
               throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+            if (
+              !canGovernProject(actor, scope) &&
+              (membership.role !== projectMemberRoles.member || userId === actor.userId)
+            )
+              throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
             const requirementWhere = {
               tenantId,
               projectId,

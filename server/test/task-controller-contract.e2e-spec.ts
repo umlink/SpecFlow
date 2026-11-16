@@ -13,7 +13,7 @@ import { WorkItemCommandsService } from '../src/modules/work-items/work-item-com
 import { BusinessError } from '../src/common/errors/business-error.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { problemSchema, successEnvelopeSchema } from '../src/common/dto/problem.dto.js';
-import { taskResponse } from '../src/modules/tasks/dto/tasks.dto.js';
+import { taskResponse, taskWriteResult } from '../src/modules/tasks/dto/tasks.dto.js';
 
 const tenantId = '01900000-0000-7000-8000-000000000001';
 const projectId = '01900000-0000-7000-8000-000000000002';
@@ -39,17 +39,25 @@ const task = taskResponse.parse({
   descriptionMd: null,
   blockedReason: null,
 });
+const writeResult = taskWriteResult.parse({
+  id: task.id,
+  version: task.version,
+  updatedAt: task.updatedAt,
+  status: task.status,
+  iterationId: task.iterationId,
+  blockedReason: task.blockedReason,
+});
 const page = { items: [], total: 0, pageInfo: { nextCursor: null, hasMore: false } };
 const tasks = {
   list: vi.fn(() => Promise.resolve(page)),
   get: vi.fn<() => Promise<unknown>>(() => Promise.resolve(task)),
   create: vi.fn(() => Promise.resolve(task)),
-  patch: vi.fn(() => Promise.resolve(task)),
+  patch: vi.fn(() => Promise.resolve(writeResult)),
   history: vi.fn(() => Promise.resolve(page)),
 };
 const commands = {
   remove: vi.fn(() => Promise.resolve()),
-  taskState: vi.fn(() => Promise.resolve(task)),
+  taskState: vi.fn(() => Promise.resolve(writeResult)),
 };
 const base = `/api/tenants/${tenantId}/projects/${projectId}/tasks`;
 const headers = { authorization: 'Bearer contract-fixture', 'idempotency-key': 'same-fixture-key' };

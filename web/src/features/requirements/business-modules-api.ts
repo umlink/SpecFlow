@@ -9,6 +9,8 @@ const moduleSchema = z.object({
   version: z.number(),
 });
 export const moduleListSchema = z.object({ items: z.array(moduleSchema), version: z.number() });
+const moduleUpdateSchema = z.object({ item: moduleSchema, version: z.number() });
+const moduleDeleteSchema = z.object({ version: z.number() });
 export type BusinessModule = z.infer<typeof moduleSchema>;
 const base =
   '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/business-modules' as const;
@@ -52,7 +54,7 @@ export function updateBusinessModule(
         '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/business-modules/{moduleId}',
         { params: { path: { tenantId, projectId, id, moduleId } }, body },
       ),
-    moduleListSchema,
+    moduleUpdateSchema,
   );
 }
 export function deleteBusinessModule(
@@ -68,7 +70,7 @@ export function deleteBusinessModule(
         '/api/tenants/{tenantId}/projects/{projectId}/requirements/{id}/business-modules/{moduleId}',
         { params: { path: { tenantId, projectId, id, moduleId } }, body: { version } },
       ),
-    moduleListSchema,
+    moduleDeleteSchema,
   );
 }
 export function listBusinessModuleOptions(

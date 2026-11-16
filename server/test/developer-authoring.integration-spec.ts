@@ -7,6 +7,7 @@ import { DeveloperTokensService } from '../src/modules/developer-access/develope
 import { sessionResponse } from '../src/modules/developer-access/developer-rest.dto.js';
 import {
   createRequirementResponse,
+  updateRequirementResponse,
   createResourceResponse,
 } from '../src/modules/developer-access/developer-authoring.dto.js';
 import { attachmentSchema } from '../src/modules/attachments/dto/attachments.dto.js';
@@ -238,8 +239,13 @@ describe('developer requirement authoring', () => {
         })
       ).json<unknown>(),
     );
-    expect(prdNode.node.name).toBe('需求说明.md');
-    expect(prototypeNode.node.name).toBe('交互稿.html');
+    expect(
+      (await f.db.requirementResources.findUniqueOrThrow({ where: { id: prdNode.node.id } })).name,
+    ).toBe('需求说明.md');
+    expect(
+      (await f.db.requirementResources.findUniqueOrThrow({ where: { id: prototypeNode.node.id } }))
+        .name,
+    ).toBe('交互稿.html');
 
     const read = await post('requirements/context', {
       projectId: f.projectId,
@@ -276,8 +282,10 @@ describe('developer requirement authoring', () => {
     };
     const result = await post('requirements/update', body);
     expect(result.statusCode, result.body).toBe(200);
-    const updated = requirementEnvelope.parse(result.json<unknown>());
-    expect(updated).toMatchObject({
+    const updated = updateRequirementResponse.parse(result.json<unknown>());
+    expect(Object.keys(updated).sort()).toEqual(['id', 'title', 'updatedAt', 'version']);
+    const persisted = (await context(created.id)).requirement;
+    expect(persisted).toMatchObject({
       id: created.id,
       title: body.title,
       version: before.requirement.version + 1,
@@ -286,7 +294,7 @@ describe('developer requirement authoring', () => {
       iterationId: before.requirement.iterationId,
       assignee: before.requirement.assignee,
     });
-    expect(updated.documents).toEqual(before.requirement.documents);
+    expect(persisted.documents).toEqual(before.requirement.documents);
     const count = await f.db.requirementContentChanges.count({
       where: { requirementId: created.id },
     });
@@ -307,9 +315,11 @@ describe('developer requirement authoring', () => {
       idempotencyKey: newId(),
     });
     expect(cleared.statusCode, cleared.body).toBe(200);
-    expect(requirementEnvelope.parse(cleared.json<unknown>()).acceptanceCriteriaMd).toBeNull();
+    expect(
+      updateRequirementResponse.parse(cleared.json<unknown>()).acceptanceCriteriaMd,
+    ).toBeNull();
     expect((await context(created.id)).requirement.descriptionMd).toContain('保留的正文');
-    const clearedRow = requirementEnvelope.parse(cleared.json<unknown>());
+    const clearedRow = updateRequirementResponse.parse(cleared.json<unknown>());
     const description = before.requirement.descriptionMd + '\n\n补充后的范围';
     const contentUpdate = await post('requirements/update', {
       projectId: f.projectId,
@@ -475,11 +485,14 @@ describe('developer requirement authoring', () => {
       const result = await post('requirements/resources/replace', body);
       expect(result.statusCode, result.body).toBe(200);
       const updated = resourceEnvelope.parse(result.json<unknown>());
-      expect(updated.node).toMatchObject({
+      const persistedNode = await f.db.requirementResources.findUniqueOrThrow({
+        where: { id: updated.node.id },
+      });
+      expect(persistedNode).toMatchObject({
         id: old.node.id,
-        name: old.node.name,
+        name: 'Original node',
         category,
-        parentId: old.node.parentId,
+        parentId: null,
         attachmentId: replacement.id,
         version: old.node.version + 1,
         contentRevision: old.node.contentRevision + 1,

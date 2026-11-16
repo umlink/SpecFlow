@@ -128,7 +128,7 @@ describe('requirements basic content APIs', () => {
       assigneeId: null,
     });
     expect(clear.statusCode, clear.body).toBe(200);
-    expect(dto.requirementResponse.parse(clear.json<unknown>()).descriptionMd).toBe('');
+    expect(dto.requirementUpdateResult.parse(clear.json<unknown>()).descriptionMd).toBe('');
     expect(await f.db.requirementStatusHistory.count({ where: { requirementId: row.id } })).toBe(1);
     expect(
       (

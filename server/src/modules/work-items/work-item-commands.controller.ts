@@ -9,8 +9,7 @@ import { ApiEndpoint } from '../../common/decorators/api-endpoint.js';
 import { ApiIdempotencyHeader } from '../../common/decorators/api-idempotency-header.js';
 import { projectItemParams } from '../../common/dto/project-params.dto.js';
 import type { ProjectItemParams } from '../../common/dto/project-params.dto.js';
-import { requirementResponse } from '../requirements/dto/requirements.dto.js';
-import { taskResponse } from '../tasks/dto/tasks.dto.js';
+import { taskStateResult } from '../tasks/dto/tasks.dto.js';
 import { WorkItemCommandsService } from './work-item-commands.service.js';
 import * as dto from './dto/work-item-commands.dto.js';
 
@@ -35,7 +34,11 @@ export class RequirementCommandsController {
 
   @Post('transition')
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'transitionRequirement', status: 200, response: requirementResponse })
+  @ApiEndpoint({
+    operationId: 'transitionRequirement',
+    status: 200,
+    response: dto.requirementCommandResult,
+  })
   transitionRequirement(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams })
@@ -47,7 +50,11 @@ export class RequirementCommandsController {
   }
   @Post('cancel')
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'cancelRequirement', status: 200, response: requirementResponse })
+  @ApiEndpoint({
+    operationId: 'cancelRequirement',
+    status: 200,
+    response: dto.requirementCommandResult,
+  })
   cancelRequirement(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams })
@@ -59,7 +66,11 @@ export class RequirementCommandsController {
   }
   @Post('reopen')
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'reopenRequirement', status: 200, response: requirementResponse })
+  @ApiEndpoint({
+    operationId: 'reopenRequirement',
+    status: 200,
+    response: dto.requirementCommandResult,
+  })
   reopenRequirement(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams })
@@ -74,7 +85,7 @@ export class RequirementCommandsController {
   @ApiEndpoint({
     operationId: 'move_iterationRequirement',
     status: 200,
-    response: requirementResponse,
+    response: dto.requirementCommandResult,
   })
   move_iterationRequirement(
     @CurrentActor() actor: Actor,
@@ -115,7 +126,7 @@ export class TaskCommandsController {
 
   @Post('transition')
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'transitionTask', status: 200, response: taskResponse })
+  @ApiEndpoint({ operationId: 'transitionTask', status: 200, response: taskStateResult })
   transitionTask(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams }) params: ProjectItemParams,
@@ -134,7 +145,7 @@ export class TaskCommandsController {
   }
   @Post('cancel')
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'cancelTask', status: 200, response: taskResponse })
+  @ApiEndpoint({ operationId: 'cancelTask', status: 200, response: taskStateResult })
   cancelTask(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams }) params: ProjectItemParams,
@@ -153,7 +164,7 @@ export class TaskCommandsController {
   }
   @Post('reopen')
   @ApiIdempotencyHeader()
-  @ApiEndpoint({ operationId: 'reopenTask', status: 200, response: taskResponse })
+  @ApiEndpoint({ operationId: 'reopenTask', status: 200, response: taskStateResult })
   reopenTask(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams }) params: ProjectItemParams,

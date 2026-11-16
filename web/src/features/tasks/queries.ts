@@ -13,6 +13,17 @@ export const taskKeys = {
   history: (tenantId: string, projectId: string, taskId: string) =>
     ['tenant', tenantId, 'project', projectId, 'task', taskId, 'history'] as const,
 };
+export function cancelTaskReads(
+  client: QueryClient,
+  tenantId: string,
+  projectId: string,
+  taskId: string,
+) {
+  return Promise.all([
+    client.cancelQueries({ queryKey: taskScope(tenantId, projectId) }),
+    client.cancelQueries({ queryKey: taskKeys.detail(tenantId, projectId, taskId) }),
+  ]);
+}
 export const taskListQuery = (
   tenantId: string,
   projectId: string,
@@ -79,7 +90,7 @@ export function invalidateTaskScope(
   tenantId: string,
   projectId: string,
   taskId: string,
-  options: { onDerivedError?: () => void } = {},
+  options: { onDerivedError?: () => void; detailIsCurrent?: boolean } = {},
 ): Promise<void> {
   void refreshTaskDerivedViews(queryClient, tenantId, projectId).catch(() =>
     options.onDerivedError?.(),
@@ -103,8 +114,10 @@ export function invalidateTaskScope(
       queryKey: ['tenant', tenantId, 'project', projectId, 'task-children'],
     }),
     queryClient.invalidateQueries({
-      queryKey: ['tenant', tenantId, 'project', projectId, 'task', taskId],
+      queryKey: taskKeys.detail(tenantId, projectId, taskId),
+      refetchType: options.detailIsCurrent ? 'none' : 'active',
     }),
+    queryClient.invalidateQueries({ queryKey: taskKeys.history(tenantId, projectId, taskId) }),
     queryClient.invalidateQueries({ queryKey: taskScope(tenantId, projectId) }),
   ]).then(() => undefined);
 }

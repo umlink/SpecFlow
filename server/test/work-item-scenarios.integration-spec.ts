@@ -1,3 +1,4 @@
+import { requirementCommandResult } from '../src/modules/work-items/dto/work-item-commands.dto.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { todayIn } from '../src/common/utils/calendar.js';
@@ -7,7 +8,7 @@ import {
   closePreview,
   closeResponse,
 } from '../src/modules/iterations/dto/iteration-execution.dto.js';
-import { taskResponse } from '../src/modules/tasks/dto/tasks.dto.js';
+import { taskResponse, taskWriteResult } from '../src/modules/tasks/dto/tasks.dto.js';
 import { requirementResponse } from '../src/modules/requirements/dto/requirements.dto.js';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
@@ -77,7 +78,7 @@ async function taskState(id: string, action: 'transition' | 'cancel' | 'reopen',
     ...extra,
   });
   expect(r.statusCode, r.body).toBe(200);
-  return taskResponse.parse(r.json<unknown>());
+  return taskWriteResult.parse(r.json<unknown>());
 }
 async function requirementState(id: string, action: 'transition' | 'reopen', extra: object) {
   const row = await f.db.requirements.findUniqueOrThrow({ where: { id } });
@@ -86,7 +87,7 @@ async function requirementState(id: string, action: 'transition' | 'reopen', ext
     ...extra,
   });
   expect(r.statusCode, r.body).toBe(200);
-  return requirementResponse.parse(r.json<unknown>());
+  return requirementCommandResult.parse(r.json<unknown>());
 }
 async function move(id: string, iterationId: string | null) {
   const row = await f.db.requirements.findUniqueOrThrow({ where: { id } });
@@ -95,7 +96,7 @@ async function move(id: string, iterationId: string | null) {
     iterationId,
   });
   expect(r.statusCode, r.body).toBe(200);
-  return requirementResponse.parse(r.json<unknown>());
+  return requirementCommandResult.parse(r.json<unknown>());
 }
 
 describe('precise work-item state review scenarios', () => {
@@ -111,13 +112,15 @@ describe('precise work-item state review scenarios', () => {
     const reopened = await taskState(t.id, 'reopen', { confirm: true });
     expect(reopened.status).toBe('todo');
     expect(reopened.iterationId).toBeNull();
-    expect(reopened.hasCloseSnapshot).toBe(true);
+    expect((await f.db.tasks.findUniqueOrThrow({ where: { id: t.id } })).hasCloseSnapshot).toBe(
+      true,
+    );
     const moved = await f.request(f.member, 'PATCH', `/tasks/${t.id}`, {
       version: reopened.version,
       iterationId: b.id,
     });
     expect(moved.statusCode, moved.body).toBe(200);
-    const current = taskResponse.parse(moved.json<unknown>());
+    const current = taskWriteResult.parse(moved.json<unknown>());
     const settings = await f.db.tenantSettings.findUniqueOrThrow({
       where: { tenantId: f.tenantId },
     });

@@ -13,6 +13,7 @@ import { idempotent } from '../../common/utils/idempotency.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { ProjectContext } from '../access/access.service.js';
+import { isProjectManager } from '../access/project-permissions.js';
 import type { Actor } from '../identity/actor.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import * as dto from './dto/requirement-resources.dto.js';
@@ -26,9 +27,8 @@ const parentSchema = z.object({
   version: dbCounter,
   resourceVersion: dbCounter,
   prdVersion: dbCounter,
-  title: z.string(),
-  descriptionMd: z.string().nullable(),
-  acceptanceCriteriaMd: z.string().nullable(),
+  status: z.string(),
+  businessModulesVersion: dbCounter,
 });
 type Sql = Prisma.TransactionClient;
 type Scope = { tenantId: string; projectId: string; requirementId: string };
@@ -45,15 +45,18 @@ export class RequirementResourcesService {
   ) {}
 
   async parent(tx: Sql, actor: Actor, scope: Scope, write = false) {
-    await this.access.project(actor, scope.tenantId, scope.projectId, { tx, write });
+    const context = await this.access.project(actor, scope.tenantId, scope.projectId, {
+      tx,
+      write,
+    });
     const rows = z.array(parentSchema).parse(
       await tx.$queryRaw`
-      SELECT id,version,resource_version AS resourceVersion,prd_version AS prdVersion,title,description_md AS descriptionMd,acceptance_criteria_md AS acceptanceCriteriaMd
+      SELECT id,version,resource_version AS resourceVersion,prd_version AS prdVersion,status,business_modules_version AS businessModulesVersion
       FROM requirements WHERE id=${scope.requirementId} AND tenant_id=${scope.tenantId} AND project_id=${scope.projectId} ${write ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`,
     );
     const row = rows[0];
     if (!row) throw new BusinessError(404, 'NOT_FOUND');
-    return row;
+    return { ...row, context };
   }
   private nodes(tx: Sql, scope: Scope) {
     return tx.requirementResources.findMany({
@@ -66,25 +69,10 @@ export class RequirementResourcesService {
     if (!node) throw new BusinessError(404, 'NOT_FOUND');
     return node;
   }
-  private async view(tx: Sql, node: RequirementResources) {
-    const file = node.attachmentId
-      ? await tx.attachments.findFirst({
-          where: { id: node.attachmentId, tenantId: node.tenantId, projectId: node.projectId },
-        })
-      : null;
-    return dto.resourceNode.parse({
-      ...node,
-      uploaderId: file?.uploaderId ?? null,
-      updatedAt: node.updatedAt.toISOString(),
-      prototypeBundle: bundleInfo(file?.prototypeBundle),
-      mimeType: file?.mimeType ?? null,
-      sizeBytes: file ? Number(file.sizeBytes) : null,
-    });
-  }
   async list(actor: Actor, scope: Scope, category: z.infer<typeof dto.resourceCategory>) {
     return this.db.$transaction(async (tx) => {
       const parent = await this.parent(tx, actor, scope);
-      const context = await this.access.project(actor, scope.tenantId, scope.projectId, { tx });
+      const context = parent.context;
       const nodes = await this.nodes(tx, scope);
       const ids = nodes.flatMap((n) => (n.attachmentId ? [n.attachmentId] : []));
       const files = await tx.attachments.findMany({
@@ -97,9 +85,7 @@ export class RequirementResourcesService {
       });
       const byId = new Map(files.map((f) => [f.id, f]));
       return dto.resourceTree.parse({
-        canManage:
-          ['owner', 'admin'].includes(context.member.role) ||
-          context.project.leaderId === actor.userId,
+        canManage: isProjectManager(actor, context) || context.project.leaderId === actor.userId,
         treeVersion: parent.resourceVersion,
         prdVersion: parent.prdVersion,
         previewAvailable: Boolean(this.config.get<string>('REQUIREMENT_PREVIEW_ORIGIN')),
@@ -122,21 +108,26 @@ export class RequirementResourcesService {
   private version(actual: number, wanted: number) {
     if (actual !== wanted) throw new BusinessError(409, 'RESOURCE_VERSION_CONFLICT');
   }
-  private async filePermission(tx: Sql, actor: Actor, scope: Scope, node: RequirementResources) {
-    const access = await this.access.project(actor, scope.tenantId, scope.projectId, {
-      tx,
-      write: true,
-    });
+  private async filePermission(
+    tx: Sql,
+    actor: Actor,
+    node: RequirementResources,
+    context: ProjectContext,
+  ) {
     let author = node.createdBy;
     if (node.attachmentId)
-      author = (await tx.attachments.findUniqueOrThrow({ where: { id: node.attachmentId } }))
-        .uploaderId;
-    this.requireAuthor(actor, access, author);
+      author = (
+        await tx.attachments.findUniqueOrThrow({
+          where: { id: node.attachmentId },
+          select: { uploaderId: true },
+        })
+      ).uploaderId;
+    this.requireAuthor(actor, context, author);
   }
   private requireAuthor(actor: Actor, context: ProjectContext, author: string) {
     if (
       actor.userId !== author &&
-      !['owner', 'admin'].includes(context.member.role) &&
+      !isProjectManager(actor, context) &&
       context.project.leaderId !== actor.userId
     )
       throw new BusinessError(403, 'FORBIDDEN');
@@ -147,6 +138,7 @@ export class RequirementResourcesService {
     scope: Scope,
     node: RequirementResources,
     attachmentId: string,
+    authorizedScope: ProjectContext,
   ) {
     const file = await tx.attachments.findFirst({
       where: {
@@ -172,6 +164,7 @@ export class RequirementResourcesService {
         documentId: node.id,
       },
       { mountIds: [attachmentId], markdown: '' },
+      authorizedScope,
     );
   }
   private async changed(
@@ -181,8 +174,9 @@ export class RequirementResourcesService {
     node: RequirementResources,
     contentChanged: boolean,
     action: string,
+    parent: z.infer<typeof parentSchema>,
   ) {
-    const parent = await tx.requirements.update({
+    await tx.requirements.updateMany({
       where: { id: scope.requirementId },
       data: {
         resourceVersion: { increment: 1 },
@@ -211,9 +205,9 @@ export class RequirementResourcesService {
       objectId: scope.requirementId,
     });
     return {
-      node: await this.view(tx, node),
-      treeVersion: parent.resourceVersion,
-      prdVersion: parent.prdVersion,
+      node: { id: node.id, version: node.version, contentRevision: node.contentRevision },
+      treeVersion: parent.resourceVersion + 1,
+      prdVersion: parent.prdVersion + (contentChanged && node.category === 'prd' ? 1 : 0),
     };
   }
   async create(actor: Actor, scope: Scope, body: z.infer<typeof dto.resourceCreate>, key: string) {
@@ -231,6 +225,7 @@ export class RequirementResourcesService {
             method: 'POST',
             path: scope.projectId + '/' + scope.requirementId + '/resources',
             body,
+            upgradeReplay: (result) => Promise.resolve(dto.resourceMutation.parse(result)),
             validateReplay: async (result) => {
               await this.node(tx, scope, result.node.id);
             },
@@ -261,23 +256,28 @@ export class RequirementResourcesService {
                 { ...body, id: 'new' },
               );
             }
-            const node = await tx.requirementResources.create({
-              data: {
-                id: newId(),
-                ...scope,
-                category: body.category,
-                nodeType: body.nodeType,
-                parentId: body.parentId,
-                name: body.name,
-                normalizedName: normalizedResourceName(body.name),
-                sortOrder: nodes.length,
-                attachmentId: body.attachmentId ?? null,
-                createdBy: actor.userId,
-                updatedBy: actor.userId,
-              },
-            });
-            if (body.attachmentId) await this.bind(tx, actor, scope, node, body.attachmentId);
-            return this.changed(tx, actor, scope, node, body.nodeType === 'file', 'create');
+            const now = new Date();
+            const node: RequirementResources = {
+              id: newId(),
+              ...scope,
+              category: body.category,
+              nodeType: body.nodeType,
+              parentId: body.parentId,
+              name: body.name,
+              normalizedName: normalizedResourceName(body.name),
+              sortOrder: nodes.length,
+              attachmentId: body.attachmentId ?? null,
+              createdBy: actor.userId,
+              updatedBy: actor.userId,
+              contentRevision: 1,
+              version: 1,
+              createdAt: now,
+              updatedAt: now,
+            };
+            await tx.requirementResources.createMany({ data: node });
+            if (body.attachmentId)
+              await this.bind(tx, actor, scope, node, body.attachmentId, parent.context);
+            return this.changed(tx, actor, scope, node, body.nodeType === 'file', 'create', parent);
           },
         );
       },
@@ -288,41 +288,61 @@ export class RequirementResourcesService {
     return this.db.$transaction(async (tx) => {
       const parent = await this.parent(tx, actor, scope, true);
       this.version(parent.resourceVersion, body.treeVersion);
-      const old = await this.node(tx, scope, id);
+      const nodes = await this.nodes(tx, scope);
+      const old = nodes.find((node) => node.id === id);
+      if (!old) throw new BusinessError(404, 'NOT_FOUND');
       this.version(old.version, body.version);
-      const next = { ...old, ...body };
-      validateResourcePosition(await this.nodes(tx, scope), next);
-      let node = await tx.requirementResources.update({
-        where: { id },
-        data: {
-          name: body.name,
-          normalizedName: body.name === undefined ? undefined : normalizedResourceName(body.name),
-          parentId: body.parentId,
-          sortOrder: body.sortOrder,
-          updatedBy: actor.userId,
-          version: { increment: 1 },
-        },
-      });
-      if (body.sortOrder !== undefined) {
-        const siblings = (await this.nodes(tx, scope)).filter(
+      const node = {
+        ...old,
+        name: body.name ?? old.name,
+        normalizedName:
+          body.name === undefined ? old.normalizedName : normalizedResourceName(body.name),
+        parentId: body.parentId === undefined ? old.parentId : body.parentId,
+        sortOrder: body.sortOrder ?? old.sortOrder,
+        updatedBy: actor.userId,
+        updatedAt: new Date(),
+        version: old.version + 1,
+      };
+      validateResourcePosition(nodes, node);
+      if (body.sortOrder === undefined) {
+        await tx.requirementResources.updateMany({
+          where: { ...scope, id },
+          data: {
+            name: node.name,
+            normalizedName: node.normalizedName,
+            parentId: node.parentId,
+            updatedBy: node.updatedBy,
+            updatedAt: node.updatedAt,
+            version: { increment: 1 },
+          },
+        });
+      } else {
+        const siblings = nodes.filter(
           (n) => n.parentId === node.parentId && n.category === node.category && n.id !== id,
         );
-        const targetOrder = body.sortOrder;
-        let at = siblings.findIndex((n) => n.sortOrder >= targetOrder);
-        if (at >= 0 && targetOrder > old.sortOrder) at++;
+        let at = siblings.findIndex((n) => n.sortOrder >= node.sortOrder);
+        if (at >= 0 && node.sortOrder > old.sortOrder) at++;
         siblings.splice(at < 0 ? siblings.length : at, 0, node);
-        for (const [index, sibling] of siblings.entries())
-          if (sibling.sortOrder !== index)
-            await tx.requirementResources.update({
-              where: { id: sibling.id },
-              data: {
-                sortOrder: index,
-                ...(sibling.id === id ? {} : { version: { increment: 1 } }),
-              },
-            });
-        node = await this.node(tx, scope, id);
+        const positions = siblings.flatMap((sibling, index) =>
+          sibling.id === id || sibling.sortOrder !== index
+            ? [{ id: sibling.id, sortOrder: index }]
+            : [],
+        );
+        const order = Prisma.sql`CASE id ${Prisma.join(
+          positions.map((entry) => Prisma.sql`WHEN ${entry.id} THEN ${entry.sortOrder}`),
+          ' ',
+        )} ELSE sort_order END`;
+        // The parent requirement lock protects the entire reorder; every affected node advances once.
+        await tx.$executeRaw`UPDATE requirement_resources SET
+          name=CASE WHEN id=${id} THEN ${node.name} ELSE name END,
+          normalized_name=CASE WHEN id=${id} THEN ${node.normalizedName} ELSE normalized_name END,
+          parent_id=CASE WHEN id=${id} THEN ${node.parentId} ELSE parent_id END,
+          updated_by=CASE WHEN id=${id} THEN ${actor.userId} ELSE updated_by END,
+          sort_order=${order},version=version+1,updated_at=${node.updatedAt}
+          WHERE tenant_id=${scope.tenantId} AND project_id=${scope.projectId} AND requirement_id=${scope.requirementId}
+            AND id IN (${Prisma.join(positions.map((entry) => entry.id))})`;
       }
-      return this.changed(tx, actor, scope, node, false, 'update');
+      return this.changed(tx, actor, scope, node, false, 'update', parent);
     });
   }
   async replace(
@@ -336,7 +356,7 @@ export class RequirementResourcesService {
       async (tx) => {
         const parent = await this.parent(tx, actor, scope, true);
         const old = await this.node(tx, scope, id);
-        await this.filePermission(tx, actor, scope, old);
+        await this.filePermission(tx, actor, old, parent.context);
         return idempotent(
           tx,
           {
@@ -347,19 +367,29 @@ export class RequirementResourcesService {
             method: 'POST',
             path: scope.projectId + '/' + scope.requirementId + '/resources/' + id,
             body,
+            upgradeReplay: (result) => Promise.resolve(dto.resourceMutation.parse(result)),
           },
           dto.resourceMutation,
           async () => {
             this.version(parent.resourceVersion, body.treeVersion);
             this.version(old.version, body.version);
             if (old.nodeType !== 'file') throw new BusinessError(400, 'INVALID_FILE_TYPE');
-            const node = await tx.requirementResources.update({
-              where: { id },
+            const node = {
+              ...old,
+              attachmentId: body.attachmentId,
+              contentRevision: old.contentRevision + 1,
+              version: old.version + 1,
+              updatedBy: actor.userId,
+              updatedAt: new Date(),
+            };
+            await tx.requirementResources.updateMany({
+              where: { ...scope, id },
               data: {
-                attachmentId: body.attachmentId,
-                contentRevision: { increment: 1 },
-                version: { increment: 1 },
-                updatedBy: actor.userId,
+                attachmentId: node.attachmentId,
+                contentRevision: node.contentRevision,
+                version: node.version,
+                updatedBy: node.updatedBy,
+                updatedAt: node.updatedAt,
               },
             });
             const hashes = await tx.attachments.findMany({
@@ -377,8 +407,8 @@ export class RequirementResourcesService {
             const byId = new Map(hashes.map((file) => [file.id, file.sha256]));
             const contentChanged = byId.get(old.attachmentId ?? '') !== byId.get(body.attachmentId);
             if (contentChanged) await this.changes.retainCurrentSourceAttachments(tx, actor, scope);
-            await this.bind(tx, actor, scope, node, body.attachmentId);
-            return this.changed(tx, actor, scope, node, contentChanged, 'replace');
+            await this.bind(tx, actor, scope, node, body.attachmentId, parent.context);
+            return this.changed(tx, actor, scope, node, contentChanged, 'replace', parent);
           },
         );
       },
@@ -393,7 +423,7 @@ export class RequirementResourcesService {
         if (!old) return;
         this.version(parent.resourceVersion, body.treeVersion);
         this.version(old.version, body.version);
-        await this.filePermission(tx, actor, scope, old);
+        await this.filePermission(tx, actor, old, parent.context);
         if (await tx.requirementResources.count({ where: { ...scope, parentId: id } }))
           throw new BusinessError(409, 'FOLDER_NOT_EMPTY');
         if (old.nodeType === 'file')
@@ -404,8 +434,8 @@ export class RequirementResourcesService {
           documentType: 'requirement_resource',
           documentId: id,
         });
-        await tx.requirementResources.delete({ where: { id } });
-        await this.changed(tx, actor, scope, old, old.nodeType === 'file', 'delete');
+        await tx.requirementResources.deleteMany({ where: { ...scope, id } });
+        await this.changed(tx, actor, scope, old, old.nodeType === 'file', 'delete', parent);
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
@@ -509,7 +539,7 @@ export class RequirementResourcesService {
       } else if (entryPath) throw new BusinessError(400, 'FIELD_VALIDATION');
       const ticket = randomBytes(32).toString('base64url'),
         expiresAt = new Date(Date.now() + 60000);
-      await tx.requirementPreviewTickets.create({
+      await tx.requirementPreviewTickets.createMany({
         data: {
           id: newId(),
           ...scope,

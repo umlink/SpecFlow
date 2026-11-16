@@ -13,7 +13,7 @@ export function writeAudit(
     metadata?: Prisma.InputJsonObject;
   },
 ) {
-  return tx.auditLogs.create({
+  return tx.auditLogs.createMany({
     data: {
       id: newId(),
       tenantId: input.tenantId ?? null,

@@ -73,12 +73,15 @@ import {
 import {
   invalidateRequirementScope,
   requirementDetailQuery,
+  requirementKeys,
+  requirementScope,
   requirementHistoryQuery,
 } from './queries';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
-import type { RequirementDetail, RequirementStatus } from './schemas';
+import { syncRequirementListWrite } from './requirement-list-cache';
+import type { RequirementWriteResult, RequirementStatus } from './schemas';
 import { prioritySchema, requirementFormSchema } from './schemas';
 
 type EditTarget = 'title' | 'descriptionMd' | 'acceptanceCriteriaMd';
@@ -203,18 +206,35 @@ function RequirementDetailPageBody() {
     }
     return fallback;
   }
+  async function cancelRequirementReads(): Promise<void> {
+    await Promise.all([
+      queryClient.cancelQueries({
+        queryKey: requirementKeys.detail(tenantId, projectId, requirementId),
+      }),
+      queryClient.cancelQueries({ queryKey: requirementScope(tenantId, projectId) }),
+    ]);
+  }
+  async function commitResult(updated: RequirementWriteResult): Promise<void> {
+    await cancelRequirementReads();
+    syncRequirementListWrite(queryClient, tenantId, projectId, updated);
+    // A committed write stays successful even if a background read fails.
+    void invalidateRequirementScope(queryClient, tenantId, projectId, requirementId).catch(
+      () => undefined,
+    );
+  }
   // Status commands are idempotent by current-state checks, so each click may use a fresh key.
   async function run(
-    action: () => Promise<RequirementDetail>,
+    action: () => Promise<RequirementWriteResult>,
     fallback: string,
-  ): Promise<RequirementDetail | null> {
+  ): Promise<RequirementWriteResult | null> {
     if (actionLock.current) return null;
     actionLock.current = true;
     setActing(true);
     setError(null);
     try {
+      await cancelRequirementReads();
       const updated = await action();
-      await invalidateRequirementScope(queryClient, tenantId, projectId, requirementId);
+      await commitResult(updated);
       setConflict(false);
       return updated;
     } catch (cause) {
@@ -232,10 +252,18 @@ function RequirementDetailPageBody() {
     setActing(true);
     setError(null);
     try {
-      await transitionRequirement(tenantId, projectId, requirementId, 'done', requirement.version, {
-        idempotencyKey: crypto.randomUUID(),
-      });
-      await invalidateRequirementScope(queryClient, tenantId, projectId, requirementId);
+      await cancelRequirementReads();
+      const updated = await transitionRequirement(
+        tenantId,
+        projectId,
+        requirementId,
+        'done',
+        requirement.version,
+        {
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
+      await commitResult(updated);
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === serverErrorCodes.CONFIRMATION_REQUIRED) {
         await summary.refetch();
@@ -255,11 +283,19 @@ function RequirementDetailPageBody() {
     setActing(true);
     setCompletionOpen(false);
     try {
-      await transitionRequirement(tenantId, projectId, requirementId, 'done', requirement.version, {
-        confirmCompletion: true,
-        idempotencyKey: crypto.randomUUID(),
-      });
-      await invalidateRequirementScope(queryClient, tenantId, projectId, requirementId);
+      await cancelRequirementReads();
+      const updated = await transitionRequirement(
+        tenantId,
+        projectId,
+        requirementId,
+        'done',
+        requirement.version,
+        {
+          confirmCompletion: true,
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
+      await commitResult(updated);
     } catch (cause) {
       setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
       setError(message(cause, '标记完成未完成，请重试。'));

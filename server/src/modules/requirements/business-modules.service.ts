@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId } from '../../common/utils/id.js';
@@ -39,12 +39,8 @@ export class BusinessModulesService {
   }
   async parent(tx: Prisma.TransactionClient, actor: Actor, scope: ResourceScope, write = false) {
     const parent = await this.resources.parent(tx, actor, scope, write);
-    const row = await tx.requirements.findFirstOrThrow({
-      where: { id: scope.requirementId, tenantId: scope.tenantId, projectId: scope.projectId },
-      select: { status: true, businessModulesVersion: true },
-    });
-    if (write && row.status === 'cancelled') throw new BusinessError(409, 'STATE_CONFLICT');
-    return { ...parent, ...row };
+    if (write && parent.status === 'cancelled') throw new BusinessError(409, 'STATE_CONFLICT');
+    return parent;
   }
   list(actor: Actor, scope: ResourceScope) {
     return this.db.$transaction(async (tx) => {
@@ -105,7 +101,7 @@ export class BusinessModulesService {
     actor: Actor,
     action: string,
   ) {
-    await tx.requirements.update({
+    await tx.requirements.updateMany({
       where: { id: scope.requirementId },
       data: { businessModulesVersion: { increment: 1 } },
     });
@@ -135,8 +131,15 @@ export class BusinessModulesService {
           method: 'POST',
           path: scope.projectId + '/' + scope.requirementId,
           body,
+          upgradeReplay: (result) => {
+            const parsed = dto.businessModuleBatchResult.strip().parse(result);
+            return Promise.resolve({
+              ...parsed,
+              items: parsed.items.filter((item) => body.names.includes(item.name)),
+            });
+          },
         },
-        dto.businessModuleList,
+        dto.businessModuleBatchResult,
         async () => {
           if (parent.businessModulesVersion !== body.version)
             throw new BusinessError(409, 'VERSION_CONFLICT');
@@ -153,13 +156,19 @@ export class BusinessModulesService {
           const names = [...new Set(body.names)].filter((name) => !known.has(name));
           if (existing.length + names.length > 100)
             throw new BusinessError(400, 'FIELD_VALIDATION', '每个需求最多保存 100 个业务模块。');
-          if (names.length) {
+          const items = names.map((name) => ({
+            id: newId(),
+            requirementId: scope.requirementId,
+            name,
+            version: 0,
+          }));
+          if (items.length) {
             await tx.requirementBusinessModules.createMany({
-              data: names.map((name) => ({ id: newId(), ...scope, name })),
+              data: items.map((item) => ({ ...scope, ...item })),
             });
             await this.changed(tx, scope, actor, 'requirement.modules.add');
           }
-          return this.view(tx, scope);
+          return { items, version: parent.businessModulesVersion + (items.length ? 1 : 0) };
         },
       );
     });
@@ -171,20 +180,34 @@ export class BusinessModulesService {
     body: z.infer<typeof dto.businessModulePatch>,
   ) {
     return this.db.$transaction(async (tx) => {
-      await this.parent(tx, actor, scope, true);
-      const current = await tx.requirementBusinessModules.findFirst({ where: { ...scope, id } });
+      const parent = await this.parent(tx, actor, scope, true);
+      const current = await tx.requirementBusinessModules.findFirst({
+        where: { ...scope, id },
+        select: { version: true },
+      });
       if (!current) throw new BusinessError(404, 'NOT_FOUND');
       if (current.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
-      const duplicate = await tx.requirementBusinessModules.findFirst({
-        where: { ...scope, name: body.name, id: { not: id } },
-      });
-      if (duplicate) throw new BusinessError(409, 'STATE_CONFLICT', '该需求已存在同名业务模块。');
-      await tx.requirementBusinessModules.update({
-        where: { id },
-        data: { name: body.name, version: { increment: 1 } },
-      });
+      try {
+        await tx.requirementBusinessModules.updateMany({
+          where: { ...scope, id, version: body.version },
+          data: { name: body.name, version: { increment: 1 } },
+        });
+      } catch (error) {
+        // The scoped unique name constraint replaces a duplicate-name lookup.
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+          throw new BusinessError(409, 'STATE_CONFLICT', '该需求已存在同名业务模块。');
+        throw error;
+      }
       await this.changed(tx, scope, actor, 'requirement.modules.rename');
-      return this.view(tx, scope);
+      return {
+        item: {
+          id,
+          requirementId: scope.requirementId,
+          name: body.name,
+          version: body.version + 1,
+        },
+        version: parent.businessModulesVersion + 1,
+      };
     });
   }
   remove(
@@ -194,17 +217,20 @@ export class BusinessModulesService {
     body: z.infer<typeof dto.businessModuleDelete>,
   ) {
     return this.db.$transaction(async (tx) => {
-      await this.parent(tx, actor, scope, true);
-      const current = await tx.requirementBusinessModules.findFirst({ where: { ...scope, id } });
+      const parent = await this.parent(tx, actor, scope, true);
+      const current = await tx.requirementBusinessModules.findFirst({
+        where: { ...scope, id },
+        select: { version: true },
+      });
       if (!current) throw new BusinessError(404, 'NOT_FOUND');
       if (current.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
       await tx.testCases.updateMany({
         where: { ...scope, businessModuleId: id },
         data: { businessModuleId: null, version: { increment: 1 }, updatedBy: actor.userId },
       });
-      await tx.requirementBusinessModules.delete({ where: { id } });
+      await tx.requirementBusinessModules.deleteMany({ where: { ...scope, id } });
       await this.changed(tx, scope, actor, 'requirement.modules.delete');
-      return this.view(tx, scope);
+      return { version: parent.businessModulesVersion + 1 };
     });
   }
 }

@@ -12,7 +12,7 @@ import {
   transitionTask,
   updateTaskFields,
 } from './api';
-import { invalidateTaskScope, taskScope } from './queries';
+import { cancelTaskReads, invalidateTaskScope } from './queries';
 import { syncTaskListWrite } from './task-list-cache';
 import type { TaskPriority, TaskSummary } from './schemas';
 
@@ -66,9 +66,11 @@ export function useTaskInlineEdit(tenantId: string, projectId: string, canWrite:
     };
   }, []);
 
-  function refreshLists(taskId: string): void {
+  function refreshLists(taskId: string, detailIsCurrent = false): void {
     // A completed write must remain completed even if a background read fails.
-    void invalidateTaskScope(client, tenantId, projectId, taskId).catch(() => undefined);
+    void invalidateTaskScope(client, tenantId, projectId, taskId, { detailIsCurrent }).catch(
+      () => undefined,
+    );
   }
 
   async function save(current: InlineRequest, reason?: string): Promise<void> {
@@ -78,19 +80,19 @@ export function useTaskInlineEdit(tenantId: string, projectId: string, canWrite:
     setPending(true);
     setError(null);
     try {
-      await client.cancelQueries({ queryKey: taskScope(tenantId, projectId) });
+      await cancelTaskReads(client, tenantId, projectId, current.task.id);
       if (!live.current) return;
       const updated = await perform(tenantId, projectId, current, reason);
       if (!live.current) {
         refreshLists(updated.id);
         return;
       }
-      await client.cancelQueries({ queryKey: taskScope(tenantId, projectId) });
+      await cancelTaskReads(client, tenantId, projectId, current.task.id);
       if (!live.current) return;
-      syncTaskListWrite(client, tenantId, projectId, updated);
+      const detailIsCurrent = syncTaskListWrite(client, tenantId, projectId, updated);
       setRequest(null);
       setShowDialog(false);
-      refreshLists(updated.id);
+      refreshLists(updated.id, detailIsCurrent);
     } catch (cause: unknown) {
       if (!live.current || isAbortError(cause)) return;
       setUnknown(!(cause instanceof ApiError) || cause.status === null || cause.status >= 500);
@@ -133,10 +135,10 @@ export function useTaskInlineEdit(tenantId: string, projectId: string, canWrite:
     try {
       const latest = await getTask(tenantId, projectId, request.task.id, controller.signal);
       if (!live.current) return;
-      await client.cancelQueries({ queryKey: taskScope(tenantId, projectId) });
+      await cancelTaskReads(client, tenantId, projectId, latest.id);
       if (!live.current) return;
-      syncTaskListWrite(client, tenantId, projectId, latest);
-      refreshLists(latest.id);
+      const detailIsCurrent = syncTaskListWrite(client, tenantId, projectId, latest);
+      refreshLists(latest.id, detailIsCurrent);
       setNeedsRefresh(false);
       if (unknown) {
         setUnknown(false);

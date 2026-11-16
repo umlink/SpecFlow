@@ -349,7 +349,7 @@ export function ProjectSettingsPage() {
       return (
         <ProjectEmpty
           title="没有管理权限"
-          description="项目设置仅项目负责人与组织管理员可访问；普通成员可使用概览与业务页签。"
+          description="项目设置仅项目负责人、项目管理员与组织管理员可访问；普通成员可使用概览与业务页签。"
           action={
             <Link
               to={paths.project(tenantId, projectId)}
@@ -375,7 +375,7 @@ export function ProjectSettingsPage() {
       <div>
         <h2 className="text-lg font-semibold">项目设置</h2>
         <p className="text-xs text-muted-foreground">
-          仅项目负责人与组织管理员可访问；全部变更写入审计日志。
+          项目管理员可协助日常维护；管理员任免、负责人交接和归档恢复仅负责人及组织管理员可操作。
         </p>
       </div>
       {query.isError && (
@@ -403,13 +403,14 @@ export function ProjectSettingsPage() {
           leaderId={project.leader.id}
           leaderName={project.leader.displayName}
           version={project.version}
+          canGovern={project.canGovern === true}
         />
         <ProjectLabelsPanel
           key={`${tenantId}:${projectId}`}
           tenantId={tenantId}
           projectId={projectId}
         />
-        <LifecycleCard tenantId={tenantId} project={project} />
+        {project.canGovern === true && <LifecycleCard tenantId={tenantId} project={project} />}
       </div>
     </div>
   );

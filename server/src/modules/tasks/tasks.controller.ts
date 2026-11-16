@@ -54,7 +54,7 @@ export class TasksController {
     return this.tasks.create(actor, params.tenantId, params.projectId, body, key);
   }
   @Patch(':id')
-  @ApiEndpoint({ operationId: 'updateTask', status: 200, response: dto.taskResponse })
+  @ApiEndpoint({ operationId: 'updateTask', status: 200, response: dto.taskWriteResult })
   updateTask(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams }) params: ProjectItemParams,

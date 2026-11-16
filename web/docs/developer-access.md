@@ -117,7 +117,7 @@ PRD 为 UTF-8 `.md` ≤1 MiB，HTML/ZIP ≤5 MiB。HTML 自包含；ZIP 保留�
 
 ### 更新已有需求
 
-明确要求更新时由 specflow-prd 接收原需求引用、详情链接或已确认项目中的编码/名称，只补目标和本次变更的缺口。读取当前版本并展示具体差异，按已授权内容调用 `POST /api/developer/requirements/update`，只传 title/priority/descriptionMd/acceptanceCriteriaMd 中实际变动的字段，省略表示保留，正文/验收明确清空才传 null。支持 expectedVersion 和稳定幂等键，未修改的富文本、负责人、迭代及状态保留；409 不只换版本重提。普通需求引用按明确目标进入任务拆解或用例生成，缺少意图时先选择；明确更新意图进入此分支。
+明确要求更新时由 specflow-prd 接收原需求引用、详情链接或已确认项目中的编码/名称，只补目标和本次变更的缺口。读取当前版本并展示具体差异，按已授权内容调用 `POST /api/developer/requirements/update`，只传 title/priority/descriptionMd/acceptanceCriteriaMd 中实际变动的字段，省略表示保留，正文/验收明确清空才传 null。支持 expectedVersion 和稳定幂等键，未修改的富文本、负责人、迭代及状态保留；409 不只换版本重提。普通需求引用按明确目标进入任务拆解或用例生成，缺少意图时先选择；明确更新意图进入此分支。 写入成功响应只含 id/version/updatedAt 和本次修改字段，资料写入只含节点标识与版本；业务模块新增/重命名返回增量项及集合版本，完整详情或列表按需回读。
 
 只改字段不重做文件；用户要求修订 PRD/交互稿时，先选原节点并确认实际文件，再上传并调用 `POST /api/developer/requirements/resources/replace`，校验 node.version 和共享 treeVersion，保留原节点 ID、名称及父目录。仅明确新增资料时才新建挂载，不以重复挂载绕过文件权限。HTML 目录不代表已读取原稿，局部修订需要可核对的实际原文件。模块仅按确认清单补充，不自动删除或改名。各步骤独立记录和回读，成功幂等重放不重复变更；未知上传不自动重传。
 

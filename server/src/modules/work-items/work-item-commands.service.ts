@@ -1,4 +1,5 @@
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
+import { isProjectManager } from '../access/project-permissions.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { CommentsService } from '../comments/comments.service.js';
 import { Injectable } from '@nestjs/common';
@@ -13,10 +14,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { RequirementsService } from '../requirements/requirements.service.js';
-import { TasksService } from '../tasks/tasks.service.js';
-import { requirementResponse } from '../requirements/dto/requirements.dto.js';
-import { taskResponse } from '../tasks/dto/tasks.dto.js';
+import { taskStateResult } from '../tasks/dto/tasks.dto.js';
 import type { Actor } from '../identity/actor.js';
 import { openIteration, scopeEvent } from './work-item-policy.js';
 import {
@@ -46,7 +44,7 @@ const rowSchema = z.object({
   hasCloseSnapshot: z.union([z.boolean(), z.number(), z.bigint()]).transform(Boolean),
 });
 type Row = z.infer<typeof rowSchema>;
-export type LockedTaskState = { row: Row; requirement: Row | null };
+export type LockedTaskState = { row: Row & { updatedAt: Date }; requirement: Row | null };
 @Injectable()
 export class WorkItemCommandsService {
   constructor(
@@ -54,8 +52,6 @@ export class WorkItemCommandsService {
     private readonly access: AccessService,
     private readonly attachments: AttachmentsService,
     private readonly notifications: NotificationsService,
-    private readonly requirements: RequirementsService,
-    private readonly tasks: TasksService,
     private readonly comments: CommentsService,
   ) {}
   private async requirement(
@@ -66,9 +62,9 @@ export class WorkItemCommandsService {
     exclusive = true,
   ) {
     const [row] = z
-      .array(rowSchema)
+      .array(rowSchema.extend({ updatedAt: z.date() }))
       .parse(
-        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} ${exclusive ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`,
+        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot,updated_at AS updatedAt FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} ${exclusive ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`,
       );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
@@ -83,9 +79,9 @@ export class WorkItemCommandsService {
     if (hint?.requirementId)
       requirement = await this.requirement(tx, tenantId, projectId, hint.requirementId, false);
     const [row] = z
-      .array(rowSchema)
+      .array(rowSchema.extend({ updatedAt: z.date() }))
       .parse(
-        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot,requirement_id AS requirementId,blocked_reason AS blockedReason FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
+        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot,requirement_id AS requirementId,blocked_reason AS blockedReason,updated_at AS updatedAt FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
       );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     if ((row.requirementId ?? null) !== (hint?.requirementId ?? null))
@@ -147,6 +143,21 @@ export class WorkItemCommandsService {
       recipientIds: [row.createdBy, ...(row.assigneeId ? [row.assigneeId] : [])],
     });
   }
+  private requirementResult(row: {
+    id: string;
+    version: number;
+    status: string;
+    iterationId: string | null;
+    updatedAt: Date;
+  }) {
+    return dto.requirementCommandResult.parse({
+      id: row.id,
+      version: row.version,
+      status: row.status,
+      iterationId: row.iterationId,
+      updatedAt: row.updatedAt.toISOString(),
+    });
+  }
   async requirementState(
     actor: Actor,
     tenantId: string,
@@ -170,16 +181,20 @@ export class WorkItemCommandsService {
       const row = await this.requirement(tx, tenantId, projectId, id);
       return idempotent(
         tx,
-        this.input(actor, tenantId, projectId, id, 'requirement', action, key, body),
-        requirementResponse,
+        {
+          ...this.input(actor, tenantId, projectId, id, 'requirement', action, key, body),
+          // Old keys contain full details; project them onto the new command contract.
+          upgradeReplay: (result) =>
+            Promise.resolve(dto.requirementCommandResult.strip().parse(result)),
+        },
+        dto.requirementCommandResult,
         async () => {
           this.version(row, body.version);
           let target: string,
             iterationId = row.iterationId;
           if (action === 'cancel') {
             dto.cancelBody.parse(body);
-            if (row.status === 'cancelled')
-              return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+            if (row.status === 'cancelled') return this.requirementResult(row);
             target = 'cancelled';
           } else if (action === 'reopen') {
             const input = dto.requirementReopen.parse(body);
@@ -201,8 +216,7 @@ export class WorkItemCommandsService {
             if (!unfinishedRequirements.includes(row.status))
               throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
             target = input.to;
-            if (target === row.status)
-              return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+            if (target === row.status) return this.requirementResult(row);
             if (target === 'done') {
               const groups = await tx.tasks.groupBy({
                 by: ['status'],
@@ -223,24 +237,28 @@ export class WorkItemCommandsService {
             if (!iterationId) throw new BusinessError(400, 'REQUIREMENT_NOT_PLANNED');
             await openIteration(tx, tenantId, projectId, iterationId);
           }
-          const effectiveDate = await this.date(tx, tenantId);
-          if (action === 'reopen')
-            await this.alignTasks(tx, actor, tenantId, projectId, id, iterationId, effectiveDate);
-          if (iterationId !== row.iterationId)
-            await this.requirementScope(
-              tx,
-              actor,
-              tenantId,
-              projectId,
-              row,
-              iterationId,
-              effectiveDate,
-            );
-          await tx.requirements.update({
-            where: { id, version: row.version },
-            data: { status: target, iterationId, version: { increment: 1 } },
+          if (action === 'reopen' || iterationId !== row.iterationId) {
+            const effectiveDate = await this.date(tx, tenantId);
+            if (action === 'reopen')
+              await this.alignTasks(tx, actor, tenantId, projectId, id, iterationId, effectiveDate);
+            if (iterationId !== row.iterationId)
+              await this.requirementScope(
+                tx,
+                actor,
+                tenantId,
+                projectId,
+                row,
+                iterationId,
+                effectiveDate,
+              );
+          }
+          const updatedAt = new Date();
+          const changed = await tx.requirements.updateMany({
+            where: { id, tenantId, projectId, version: row.version },
+            data: { status: target, iterationId, version: { increment: 1 }, updatedAt },
           });
-          await tx.requirementStatusHistory.create({
+          if (changed.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+          await tx.requirementStatusHistory.createMany({
             data: {
               id: newId(),
               tenantId,
@@ -259,7 +277,13 @@ export class WorkItemCommandsService {
             objectId: id,
             metadata: { from: row.status, to: target },
           });
-          return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+          return this.requirementResult({
+            ...row,
+            status: target,
+            iterationId,
+            version: row.version + 1,
+            updatedAt,
+          });
         },
       );
     });
@@ -303,7 +327,13 @@ export class WorkItemCommandsService {
     target: string | null,
     effectiveDate: Date,
   ) {
-    await tx.$queryRaw`SELECT COUNT(*) AS count FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND requirement_id=${requirementId} AND status IN (${Prisma.join(executing)}) FOR UPDATE`;
+    const [locked] = z
+      .array(z.object({ count: counter }))
+      .length(1)
+      .parse(
+        await tx.$queryRaw`SELECT COUNT(*) AS count FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND requirement_id=${requirementId} AND status IN (${Prisma.join(executing)}) FOR UPDATE`,
+      );
+    if (!locked?.count) return;
     const filter = Prisma.sql`t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.requirement_id=${requirementId} AND t.status IN (${Prisma.join(executing)}) AND NOT(t.iteration_id <=> ${target})`;
     await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`t.id`)},${tenantId},t.iteration_id,'task',t.id,NULL,'removed',${effectiveDate},${actor.userId},JSON_OBJECT('reason','requirement_alignment'),UTC_TIMESTAMP(3) FROM tasks t WHERE ${filter} AND t.iteration_id IS NOT NULL`;
     if (target)
@@ -322,22 +352,25 @@ export class WorkItemCommandsService {
       await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
-        exclusiveProject: true,
       });
-      await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} ORDER BY id FOR UPDATE`;
+      // Shared project qualification excludes iteration close and relationship rewrites.
+      // The requirement lock serializes its task alignment without blocking other requirements.
       const row = await this.requirement(tx, tenantId, projectId, id);
       return idempotent(
         tx,
-        this.input(actor, tenantId, projectId, id, 'requirement', 'move-iteration', key, body),
-        requirementResponse,
+        {
+          ...this.input(actor, tenantId, projectId, id, 'requirement', 'move-iteration', key, body),
+          upgradeReplay: (result) =>
+            Promise.resolve(dto.requirementCommandResult.strip().parse(result)),
+        },
+        dto.requirementCommandResult,
         async () => {
           await openIteration(tx, tenantId, projectId, body.iterationId);
           this.version(row, body.version);
           if (!unfinishedRequirements.includes(row.status))
             throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           if (row.iterationId) await openIteration(tx, tenantId, projectId, row.iterationId);
-          if (row.iterationId === body.iterationId)
-            return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+          if (row.iterationId === body.iterationId) return this.requirementResult(row);
           const effectiveDate = await this.date(tx, tenantId);
           await this.alignTasks(
             tx,
@@ -357,10 +390,12 @@ export class WorkItemCommandsService {
             body.iterationId,
             effectiveDate,
           );
-          await tx.requirements.update({
-            where: { id, version: row.version },
-            data: { iterationId: body.iterationId, version: { increment: 1 } },
+          const updatedAt = new Date();
+          const changed = await tx.requirements.updateMany({
+            where: { id, tenantId, projectId, version: row.version },
+            data: { iterationId: body.iterationId, version: { increment: 1 }, updatedAt },
           });
+          if (changed.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           await writeAudit(tx, {
             tenantId,
             actorUserId: actor.userId,
@@ -369,7 +404,12 @@ export class WorkItemCommandsService {
             objectId: id,
             metadata: { from: row.iterationId, to: body.iterationId },
           });
-          return this.requirements.responseInTransaction(tx, actor, tenantId, projectId, id);
+          return this.requirementResult({
+            ...row,
+            iterationId: body.iterationId,
+            version: row.version + 1,
+            updatedAt,
+          });
         },
       );
     });
@@ -397,8 +437,12 @@ export class WorkItemCommandsService {
       const { row, requirement } = await this.lockTaskState(tx, tenantId, projectId, id);
       return idempotent(
         tx,
-        this.input(actor, tenantId, projectId, id, 'task', action, key, body),
-        taskResponse,
+        {
+          ...this.input(actor, tenantId, projectId, id, 'task', action, key, body),
+          // Retained keys may contain full task details from the earlier response contract.
+          upgradeReplay: (result) => Promise.resolve(taskStateResult.strip().parse(result)),
+        },
+        taskStateResult,
         async () => {
           return this.taskStateInTransaction(
             tx,
@@ -412,6 +456,23 @@ export class WorkItemCommandsService {
           );
         },
       );
+    });
+  }
+  taskStateResult(row: {
+    id: string;
+    version: number;
+    updatedAt: Date | string;
+    status: string;
+    iterationId: string | null;
+    blockedReason?: string | null;
+  }) {
+    return taskStateResult.parse({
+      id: row.id,
+      version: row.version,
+      updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : row.updatedAt,
+      status: row.status,
+      iterationId: row.iterationId,
+      blockedReason: row.blockedReason ?? null,
     });
   }
   /** Caller must authorize writes and acquire the requirement/task locks in this transaction. */
@@ -469,8 +530,7 @@ export class WorkItemCommandsService {
             commonErrorCodes.STATE_CONFLICT,
             'Reopen the requirement to align the carried-over task.',
           );
-        if (target === row.status)
-          return this.tasks.responseInTransaction(tx, actor, tenantId, projectId, id);
+        if (target === row.status) return this.taskStateResult(row);
         if (target === 'blocked') {
           if (!input.blockedReason)
             throw new BusinessError(
@@ -505,11 +565,19 @@ export class WorkItemCommandsService {
           effectiveDate,
         });
     }
-    await tx.tasks.update({
-      where: { id, version: row.version },
-      data: { status: target, iterationId, blockedReason: reason, version: { increment: 1 } },
+    const updatedAt = new Date();
+    const changed = await tx.tasks.updateMany({
+      where: { id, tenantId, projectId, version: row.version },
+      data: {
+        status: target,
+        iterationId,
+        blockedReason: reason,
+        version: { increment: 1 },
+        updatedAt,
+      },
     });
-    await tx.taskStatusHistory.create({
+    if (changed.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+    await tx.taskStatusHistory.createMany({
       data: {
         id: newId(),
         tenantId,
@@ -545,7 +613,14 @@ export class WorkItemCommandsService {
           : {}),
       },
     });
-    return this.tasks.responseInTransaction(tx, actor, tenantId, projectId, id);
+    return this.taskStateResult({
+      id,
+      version: row.version + 1,
+      status: target,
+      iterationId,
+      blockedReason: reason,
+      updatedAt,
+    });
   }
   async remove(
     actor: Actor,
@@ -572,7 +647,7 @@ export class WorkItemCommandsService {
         if (
           row.createdBy !== actor.userId &&
           scope.project.leaderId !== actor.userId &&
-          !['owner', 'admin'].includes(scope.member.role)
+          !isProjectManager(actor, scope)
         )
           throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
         return idempotent(

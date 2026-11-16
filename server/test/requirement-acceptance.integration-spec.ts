@@ -1,3 +1,4 @@
+import { requirementUpdateResult } from '../src/modules/requirements/dto/requirements.dto.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { scopedFixture } from './support/scoped-fixture.js';
@@ -44,9 +45,10 @@ describe('requirement acceptance criteria', () => {
       descriptionMd: 'Updated description',
     });
     expect(patched.statusCode, patched.body).toBe(200);
-    expect(requirementResponse.parse(patched.json<unknown>()).acceptanceCriteriaMd).toBe(
-      row.acceptanceCriteriaMd,
-    );
+    expect(patched.json<unknown>()).not.toHaveProperty('acceptanceCriteriaMd');
+    expect(
+      (await f.db.requirements.findUniqueOrThrow({ where: { id: row.id } })).acceptanceCriteriaMd,
+    ).toBe(row.acceptanceCriteriaMd);
     const detail = await f.request(f.member, 'GET', '/requirements/' + row.id);
     expect(requirementResponse.parse(detail.json<unknown>()).descriptionMd).toBe(
       'Updated description',
@@ -62,7 +64,7 @@ describe('requirement acceptance criteria', () => {
       acceptanceCriteriaMd: null,
     });
     expect(cleared.statusCode, cleared.body).toBe(200);
-    expect(requirementResponse.parse(cleared.json<unknown>()).acceptanceCriteriaMd).toBeNull();
+    expect(requirementUpdateResult.parse(cleared.json<unknown>()).acceptanceCriteriaMd).toBeNull();
   });
   it('enforces the UTF-8 budget without partial creation', async () => {
     const boundary = 'a'.repeat(100 * 1024);

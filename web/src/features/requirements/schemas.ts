@@ -1,5 +1,5 @@
 import { prioritySchema, requirementStatusSchema } from '@/lib/work-item-definitions';
-import { documentsSchema } from '@/lib/rich-text';
+import { documentsSchema, richDocumentSchema } from '@/lib/rich-text';
 import { labelSummarySchema } from '@/features/labels';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
@@ -43,6 +43,15 @@ export const requirementDetailSchema = requirementSummarySchema.extend({
   acceptanceCriteriaMd: z.string().nullable().default(null),
 }) satisfies z.ZodType<
   operations['getRequirement']['responses'][200]['content']['application/json']['data']
+>;
+export const requirementCommandResultSchema = requirementSummarySchema.pick({
+  id: true,
+  version: true,
+  status: true,
+  iterationId: true,
+  updatedAt: true,
+}) satisfies z.ZodType<
+  operations['transitionRequirement']['responses'][200]['content']['application/json']['data']
 >;
 export const requirementHistorySchema = z.object({
   items: z.array(
@@ -97,6 +106,32 @@ export type RequirementTaskSummary = z.infer<typeof requirementTaskSummarySchema
 export type RequirementSummary = z.infer<typeof requirementSummarySchema>;
 export type RequirementList = z.infer<typeof requirementListSchema>;
 export type RequirementDetail = z.infer<typeof requirementDetailSchema>;
+export type RequirementCommandResult = z.infer<typeof requirementCommandResultSchema>;
+export const requirementUpdateResultSchema = requirementSummarySchema
+  .pick({
+    id: true,
+    version: true,
+    updatedAt: true,
+  })
+  .extend({
+    ...requirementDetailSchema
+      .pick({
+        title: true,
+        priority: true,
+        assignee: true,
+        labels: true,
+        descriptionMd: true,
+        acceptanceCriteriaMd: true,
+      })
+      .partial().shape,
+    acceptanceCriteriaMd: z.string().nullable().optional(),
+    documents: z.record(z.string(), richDocumentSchema.nullable()).optional(),
+  }) satisfies z.ZodType<
+  operations['updateRequirement']['responses'][200]['content']['application/json']['data']
+>;
+export type RequirementUpdateResult = z.infer<typeof requirementUpdateResultSchema>;
+export type RequirementWriteResult =
+  RequirementDetail | RequirementCommandResult | RequirementUpdateResult;
 export type RequirementHistory = z.infer<typeof requirementHistorySchema>;
 export type RequirementFormValues = z.infer<typeof requirementFormSchema>;
 

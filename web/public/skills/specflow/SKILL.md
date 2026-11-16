@@ -2,10 +2,10 @@
 name: specflow
 description: AIFlow SpecFlow 总入口，选择初始化、登录、分析或维护需求与 PRD、规划任务、生成或执行测试用例、执行本人任务或修复缺陷；也用于查看版本、检查更新、只读查看状态和退出当前项目登录。
 metadata:
-  version: 1.2.0
+  version: 1.2.1
 ---
 
-版本：`1.2.0`。
+版本：`1.2.1`。
 
 # SpecFlow
 

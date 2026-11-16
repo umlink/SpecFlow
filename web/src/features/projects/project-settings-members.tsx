@@ -26,13 +26,19 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
-import { addProjectMember, removeProjectMember, transferProjectLeader } from './api';
+import {
+  addProjectMember,
+  removeProjectMember,
+  transferProjectLeader,
+  updateProjectMemberRole,
+} from './api';
 import { joinedLabel, memberRoleLabels } from './format';
 import { projectMembersQuery, invalidateProjectScope, projectAddCandidatesQuery } from './queries';
 import type { ProjectMember } from './schemas';
 
 const PAGE_SIZE = 20;
 type PendingAction = { userId: string; displayName: string };
+type RoleAction = PendingAction & { role: 'admin' | 'member'; version: number };
 /** Same lifecycle as project creation: keep the key while the result is undetermined. */
 function useIdempotencyKey(): { current: () => string; settled: () => void } {
   const ref = useRef<string | null>(null);
@@ -285,6 +291,102 @@ function RemoveMemberDialog({
     </Dialog>
   );
 }
+function MemberRoleDialog({
+  tenantId,
+  projectId,
+  target,
+  onOpenChange,
+}: {
+  tenantId: string;
+  projectId: string;
+  target: RoleAction;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const idempotency = useIdempotencyKey();
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: () =>
+      updateProjectMemberRole(
+        tenantId,
+        projectId,
+        target.userId,
+        target.role,
+        target.version,
+        idempotency.current(),
+      ),
+  });
+  const title = target.role === 'admin' ? '设为管理员' : '取消管理员';
+  function changeOpen(open: boolean): void {
+    if (!open && mutation.isPending) return;
+    onOpenChange(open);
+  }
+  async function submit(): Promise<void> {
+    if (mutation.isPending || stale) return;
+    setError(null);
+    try {
+      await mutation.mutateAsync();
+      idempotency.settled();
+      await invalidateProjectScope(queryClient, tenantId, projectId);
+      onOpenChange(false);
+    } catch (cause) {
+      if (!(cause instanceof ApiError) || cause.code !== clientErrorCodes.NETWORK_ERROR)
+        idempotency.settled();
+      const conflict =
+        cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT;
+      setStale(conflict);
+      setError(
+        conflict
+          ? '项目或成员角色已被更新，请刷新后重新选择。'
+          : failureMessage(cause, '角色修改未完成，请重试。'),
+      );
+      if (cause instanceof ApiError && [401, 403, 404].includes(cause.status ?? 0))
+        await invalidateProjectScope(queryClient, tenantId, projectId);
+    }
+  }
+  return (
+    <Dialog open onOpenChange={changeOpen}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
+            {target.role === 'admin'
+              ? `将 ${target.displayName} 设为项目管理员？可维护项目设置、普通成员及项目业务，包括全部成员工时；不能任免管理员、交接负责人或归档恢复项目。`
+              : `取消 ${target.displayName} 的管理员身份？该成员保留项目访问与普通成员权限。`}
+          </DialogDescription>
+        </DialogHeader>
+        <ActionError message={error} />
+        <DialogFooter>
+          <Button
+            variant="secondary"
+            disabled={mutation.isPending}
+            onClick={() => changeOpen(false)}
+          >
+            取消
+          </Button>
+          {stale ? (
+            <Button
+              onClick={() => {
+                void invalidateProjectScope(queryClient, tenantId, projectId).then(() =>
+                  onOpenChange(false),
+                );
+              }}
+            >
+              刷新成员列表
+            </Button>
+          ) : (
+            <Button disabled={mutation.isPending} onClick={() => void submit()}>
+              {mutation.isPending && <Spinner data-icon="inline-start" />}
+              确认{title}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function TransferLeaderDialog({
   tenantId,
   projectId,
@@ -368,12 +470,14 @@ export function ProjectMembersCard({
   leaderId,
   leaderName,
   version,
+  canGovern,
 }: {
   tenantId: string;
   projectId: string;
   leaderId: string;
   leaderName: string;
   version: number;
+  canGovern: boolean;
 }) {
   const [keyword, setKeyword] = useState('');
   const [applied, setApplied] = useState('');
@@ -381,6 +485,7 @@ export function ProjectMembersCard({
   const [addOpen, setAddOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<PendingAction | null>(null);
   const [transferTarget, setTransferTarget] = useState<PendingAction | null>(null);
+  const [roleTarget, setRoleTarget] = useState<RoleAction | null>(null);
   const query = useQuery(projectMembersQuery(tenantId, projectId, applied, offset, PAGE_SIZE));
   function search(next: string): void {
     setApplied(next);
@@ -481,37 +586,59 @@ export function ProjectMembersCard({
               {
                 id: 'actions',
                 header: '操作',
-                size: 220,
+                size: canGovern ? 320 : 100,
                 cell: ({ row }) =>
                   row.original.userId === leaderId || row.original.role === 'leader' ? null : (
                     <div className="flex gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          setTransferTarget({
-                            userId: row.original.userId,
-                            displayName: row.original.displayName,
-                          })
-                        }
-                      >
-                        设为负责人
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() =>
-                          setRemoveTarget({
-                            userId: row.original.userId,
-                            displayName: row.original.displayName,
-                          })
-                        }
-                      >
-                        移除
-                      </Button>
+                      {canGovern && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setTransferTarget({
+                              userId: row.original.userId,
+                              displayName: row.original.displayName,
+                            })
+                          }
+                        >
+                          设为负责人
+                        </Button>
+                      )}
+                      {canGovern &&
+                        (row.original.role === 'admin' || row.original.role === 'member') && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setRoleTarget({
+                                userId: row.original.userId,
+                                displayName: row.original.displayName,
+                                role: row.original.role === 'admin' ? 'member' : 'admin',
+                                version,
+                              })
+                            }
+                          >
+                            {row.original.role === 'admin' ? '取消管理员' : '设为管理员'}
+                          </Button>
+                        )}
+                      {(canGovern || row.original.role === 'member') && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() =>
+                            setRemoveTarget({
+                              userId: row.original.userId,
+                              displayName: row.original.displayName,
+                            })
+                          }
+                        >
+                          移除
+                        </Button>
+                      )}
                     </div>
                   ),
               },
@@ -571,16 +698,29 @@ export function ProjectMembersCard({
           if (!open) setRemoveTarget(null);
         }}
       />
-      <TransferLeaderDialog
-        tenantId={tenantId}
-        projectId={projectId}
-        target={transferTarget}
-        version={version}
-        currentLeaderName={leaderName}
-        onOpenChange={(open) => {
-          if (!open) setTransferTarget(null);
-        }}
-      />
+      {canGovern && roleTarget && (
+        <MemberRoleDialog
+          key={`${roleTarget.userId}:${roleTarget.role}:${roleTarget.version}`}
+          tenantId={tenantId}
+          projectId={projectId}
+          target={roleTarget}
+          onOpenChange={(open) => {
+            if (!open) setRoleTarget(null);
+          }}
+        />
+      )}
+      {canGovern && (
+        <TransferLeaderDialog
+          tenantId={tenantId}
+          projectId={projectId}
+          target={transferTarget}
+          version={version}
+          currentLeaderName={leaderName}
+          onOpenChange={(open) => {
+            if (!open) setTransferTarget(null);
+          }}
+        />
+      )}
     </Card>
   );
 }

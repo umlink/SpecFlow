@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { taskResponse } from '../tasks/dto/tasks.dto.js';
+import { taskStateResult } from '../tasks/dto/tasks.dto.js';
 import { taskExecutionStatus } from '../work-items/work-item-status.js';
 const uuid = z.uuid().transform((value) => value.toLowerCase());
 const sources = z
@@ -54,7 +54,7 @@ export const completeMyTaskInput = base.extend({
   clientName: z.string().trim().min(1).max(100).default('未提供'),
 });
 export const developerTaskCommit = z.strictObject({
-  task: taskResponse,
+  task: taskStateResult,
   commentId: z.uuid().nullable(),
 });
 export type UpdateMyTaskInput = z.infer<typeof updateMyTaskInput>;

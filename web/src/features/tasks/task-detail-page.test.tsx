@@ -213,6 +213,7 @@ describe('task detail page', () => {
         taskA,
         expect.objectContaining({ title: '本人尚未保存的标题' }),
         0,
+        expect.objectContaining({ title: '实现登录表单校验' }),
       ),
     );
     await screen.findByText('任务已被他人更新，请核对最新内容后重试。');
@@ -265,9 +266,14 @@ describe('task detail page', () => {
     });
   });
   it('completes the task with the optimistic-lock version', async () => {
-    vi.mocked(api.completeTask).mockResolvedValue(
-      taskDetailFixture({ status: 'done', version: 1 }),
-    );
+    vi.mocked(api.completeTask).mockResolvedValue({
+      id: taskA,
+      version: 1,
+      status: 'done',
+      iterationId: iterationA,
+      blockedReason: null,
+      updatedAt: '2026-11-16T05:00:00Z',
+    });
     harness();
     await screen.findByText('实现登录表单校验');
     fireEvent.click(screen.getByRole('button', { name: '标记完成' }));
@@ -280,6 +286,11 @@ describe('task detail page', () => {
         expect.any(String),
       );
     });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '标记完成' })).not.toBeInTheDocument(),
+    );
+    expect(api.getTask).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('实现登录表单校验')).toBeInTheDocument();
   });
   it('confirms reopening a terminal task to todo', async () => {
     vi.mocked(api.getTask).mockResolvedValue(taskDetailFixture({ status: 'done' }));

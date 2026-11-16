@@ -80,7 +80,10 @@ async function mount(id: string) {
     treeVersion: (await tree()).treeVersion,
   });
   expect(result.statusCode, result.body).toBe(200);
-  return resourceMutation.parse(result.json<unknown>()).node;
+  const resourceId = resourceMutation.parse(result.json<unknown>()).node.id;
+  const node = (await tree()).items.find((node) => node.id === resourceId);
+  if (!node) throw new Error('Missing persisted prototype');
+  return node;
 }
 async function developer(path: string, payload: object) {
   return f.app.inject({

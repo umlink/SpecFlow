@@ -57,14 +57,15 @@ const detailSelect = {
 type Summary = Prisma.TasksGetPayload<{ select: typeof summarySelect }>;
 type Detail = Prisma.TasksGetPayload<{ select: typeof detailSelect }>;
 type TaskPatch = z.infer<typeof dto.taskPatch>;
+type TaskRelationState = Pick<Detail, 'id' | 'status' | 'requirementId' | 'iterationId'>;
 function taskPatchData(
   body: TaskPatch,
-  old: Detail,
+  documents: Prisma.InputJsonValue | undefined,
   requirementId: string | null,
   iterationId: string | null,
 ): Prisma.TasksUncheckedUpdateInput {
   return {
-    documents: mergeDocuments(body, ['descriptionMd'], old.documents),
+    ...(documents === undefined ? {} : { documents }),
     ...(body.title === undefined ? {} : { title: body.title }),
     ...(body.descriptionMd === undefined ? {} : { descriptionMd: body.descriptionMd }),
     ...(body.priority === undefined ? {} : { priority: body.priority }),
@@ -535,7 +536,7 @@ export class TasksService {
       if (relations) {
         const hint = await tx.tasks.findFirst({
           where: { tenantId, projectId, id },
-          select: { requirementId: true, iterationId: true },
+          select: { requirementId: true },
         });
         if (!hint) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
         const requirementId =
@@ -545,9 +546,23 @@ export class TasksService {
           targetRequirement = await this.requirement(tx, tenantId, projectId, requirementId);
       }
       await tx.$queryRaw`SELECT id FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
+      const needsContent =
+        body.descriptionMd !== undefined ||
+        body.documents !== undefined ||
+        body.attachments !== undefined;
       const old = await tx.tasks.findFirst({
         where: { tenantId, projectId, id },
-        select: { ...detailSelect, assigneeId: true },
+        select: {
+          id: true,
+          version: true,
+          status: true,
+          assigneeId: true,
+          requirementId: true,
+          iterationId: true,
+          title: body.assigneeId !== undefined,
+          descriptionMd: needsContent,
+          documents: needsContent,
+        },
       });
       if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (actor.personalTokenId && old.assigneeId !== actor.userId)
@@ -564,18 +579,27 @@ export class TasksService {
       );
       if (body.labelIds !== undefined)
         await replaceLabels(tx, tenantId, projectId, id, 'task', body.labelIds);
-      const row = await tx.tasks.update({
-        where: { id, version: body.version },
-        data: taskPatchData(body, old, requirementId, iterationId),
-        select: detailSelect,
+      const updatedAt = new Date();
+      const version = old.version + 1;
+      const changedDocuments =
+        body.descriptionMd !== undefined || body.documents !== undefined
+          ? mergeDocuments(body, ['descriptionMd'], old.documents)
+          : undefined;
+      const documents = changedDocuments ?? old.documents;
+      const descriptionMd =
+        body.descriptionMd === undefined ? old.descriptionMd : body.descriptionMd;
+      const changed = await tx.tasks.updateMany({
+        where: { id, tenantId, projectId, version: body.version },
+        data: { ...taskPatchData(body, changedDocuments, requirementId, iterationId), updatedAt },
       });
+      if (changed.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       await this.recordIterationChange(tx, actor, tenantId, old, iterationId);
       // Reference sync only consumes the stored document plus an explicit mount list, so an
       // unchanged body would revalidate identical rows and rewrite nothing; skipping is exact.
       const referencesChanged =
         body.attachments !== undefined ||
-        row.descriptionMd !== old.descriptionMd ||
-        !sameJson(row.documents, old.documents);
+        (needsContent &&
+          (descriptionMd !== old.descriptionMd || !sameJson(documents, old.documents)));
       if (referencesChanged) {
         const mountIds =
           body.attachments?.mountIds ??
@@ -597,23 +621,20 @@ export class TasksService {
           { tenantId, projectId, documentType: 'task', documentId: id },
           {
             mountIds,
-            markdown: resourceMarkdown(
-              readDocuments(row.documents).descriptionMd,
-              row.descriptionMd,
-            ),
+            markdown: resourceMarkdown(readDocuments(documents).descriptionMd, descriptionMd),
           },
           scope,
         );
       }
       if (body.assigneeId !== undefined && old.assigneeId !== body.assigneeId)
         await this.notifications.emit(tx, {
-          eventId: `task.assignment.${id}.${row.version}`,
+          eventId: `task.assignment.${id}.${version}`,
           tenantId,
           projectId,
           type: 'task_assigned',
           documentType: 'task',
           documentId: id,
-          title: row.title,
+          title: body.title ?? old.title,
           actorId: actor.userId,
           recipientIds: [old.assigneeId, body.assigneeId].filter((id): id is string => id !== null),
         });
@@ -624,14 +645,51 @@ export class TasksService {
         objectType: 'task',
         objectId: id,
       });
-      return detail(row);
+      // Select related display fields only when the write changed that relationship.
+      const assignee = body.assigneeId
+        ? await tx.users.findUniqueOrThrow({
+            where: { id: body.assigneeId },
+            select: { id: true, displayName: true, avatarUrl: true },
+          })
+        : null;
+      const labels = body.labelIds?.length
+        ? await tx.projectLabels.findMany({
+            where: { tenantId, projectId, id: { in: body.labelIds } },
+            select: { id: true, name: true, color: true },
+          })
+        : [];
+      return dto.taskWriteResult.parse({
+        id,
+        version,
+        updatedAt: updatedAt.toISOString(),
+        ...(body.title === undefined ? {} : { title: body.title }),
+        ...(body.priority === undefined ? {} : { priority: body.priority }),
+        ...(body.assigneeId === undefined ? {} : { assignee }),
+        ...(body.labelIds === undefined ? {} : { labels }),
+        ...(body.requirementId === undefined ? {} : { requirementId }),
+        ...(body.iterationId !== undefined || iterationId !== old.iterationId
+          ? { iterationId }
+          : {}),
+        ...(body.estimateHours === undefined
+          ? {}
+          : {
+              estimateHours:
+                body.estimateHours === null
+                  ? null
+                  : new Prisma.Decimal(body.estimateHours).toFixed(2),
+            }),
+        ...(body.dueDate === undefined ? {} : { dueDate: body.dueDate }),
+        ...(body.descriptionMd !== undefined || body.documents !== undefined
+          ? { descriptionMd, documents: readDocuments(documents) }
+          : {}),
+      });
     });
   }
   private async resolvePatchRelations(
     tx: Prisma.TransactionClient,
     tenantId: string,
     projectId: string,
-    old: Detail,
+    old: TaskRelationState,
     body: TaskPatch,
     targetRequirement: { status: string; iterationId: string | null } | null,
   ) {
@@ -668,7 +726,7 @@ export class TasksService {
     tx: Prisma.TransactionClient,
     actor: Actor,
     tenantId: string,
-    old: Detail,
+    old: TaskRelationState,
     iterationId: string | null,
   ): Promise<void> {
     if (iterationId === old.iterationId) return;

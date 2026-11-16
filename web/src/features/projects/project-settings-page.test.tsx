@@ -31,6 +31,7 @@ beforeEach(() => {
   vi.mocked(api.transferProjectLeader).mockReset();
   vi.mocked(api.archiveProject).mockReset();
   vi.mocked(api.restoreProject).mockReset();
+  vi.mocked(api.updateProjectMemberRole).mockReset();
 });
 function harness(
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }),
@@ -49,6 +50,78 @@ function harness(
   );
 }
 describe('project settings page', () => {
+  it('lets project admins maintain members without exposing governance actions', async () => {
+    vi.mocked(api.getProjectManagement).mockResolvedValue(
+      project({ canManage: true, canGovern: false }),
+    );
+    vi.mocked(api.listProjectMembers).mockResolvedValue(
+      memberList([
+        member({ userId: leaderId, displayName: '林沐', role: 'leader' }),
+        member({
+          userId: '00000000-0000-4000-8000-000000000088',
+          displayName: '另一位管理员',
+          role: 'admin',
+        }),
+        member(),
+      ]),
+    );
+    harness();
+    await screen.findByText('另一位管理员');
+    expect(screen.getByText('管理员')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '添加成员' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: '移除' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: '设为负责人' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '设为管理员' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '取消管理员' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '归档项目' })).not.toBeInTheDocument();
+  });
+
+  it('assigns an administrator with the selected project version and refreshes capabilities', async () => {
+    vi.mocked(api.updateProjectMemberRole).mockResolvedValue(member({ role: 'admin' }));
+    harness();
+    fireEvent.click(await screen.findByRole('button', { name: '设为管理员' }));
+    await screen.findByText(/包括全部成员工时/);
+    fireEvent.click(screen.getByRole('button', { name: '确认设为管理员' }));
+    await waitFor(() =>
+      expect(api.updateProjectMemberRole).toHaveBeenCalledWith(
+        tenantA,
+        projectA,
+        '00000000-0000-4000-8000-000000000004',
+        'admin',
+        0,
+        expect.any(String),
+      ),
+    );
+    await waitFor(() => expect(api.getProjectManagement).toHaveBeenCalledTimes(2));
+  });
+
+  it('requires an explicit refresh after a member-role version conflict', async () => {
+    vi.mocked(api.updateProjectMemberRole).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'conflict'),
+    );
+    harness();
+    fireEvent.click(await screen.findByRole('button', { name: '设为管理员' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认设为管理员' }));
+    await screen.findByText('项目或成员角色已被更新，请刷新后重新选择。');
+    expect(screen.queryByRole('button', { name: '确认设为管理员' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '刷新成员列表' }));
+    await waitFor(() => expect(api.getProjectManagement).toHaveBeenCalledTimes(2));
+    expect(api.updateProjectMemberRole).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes governance controls when refreshed capabilities are revoked', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    harness(client);
+    await screen.findByRole('button', { name: '设为管理员' });
+    act(() => {
+      client.setQueryData(projectKeys.management(tenantA, projectA), project({ canGovern: false }));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '设为管理员' })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('button', { name: '归档项目' })).not.toBeInTheDocument();
+  });
+
   it('saves basic info with the optimistic-lock version', async () => {
     vi.mocked(api.updateProject).mockResolvedValueOnce(project({ version: 1 }));
     harness();

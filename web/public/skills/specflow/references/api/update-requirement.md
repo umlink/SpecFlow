@@ -41,10 +41,10 @@
 
 ## 成功与恢复
 
-HTTP 200、外壳 success=true 后，data 为与 [创建响应](create-requirement.md#成功数据与后续操作) 相同的需求详情，包含原 id、实际字段和 version。保存结果后 get-requirement 回读实际当前状态（includeRelatedTasks=false）；不据此自动更新 PRD/HTML、改变负责人或推进需求。
+HTTP 200、外壳 success=true 后，data 包含原 id、最新 version、updatedAt，以及本次实际提交字段的服务端结果；省略未修改字段。修改 Markdown 时还返回对应 documents 项，null 表示清除该字段的旧 JSON。此结果用于合并更新，完整内容仍通过读取需求获取。保存结果后 get-requirement 回读实际当前状态（includeRelatedTasks=false）；不据此自动更新 PRD/HTML、改变负责人或推进需求。
 
 expectedVersion 过期返回 409 VERSION_CONFLICT；同键不同参数返回幂等冲突。无权/归档按现有规则拒绝；同键重放仍重验访问、归档和对象存在。成功重放返回原操作快照，不重复递增版本或新增变更记录。
 
 结果未知时保留原身份、对象、完整字段与 expectedVersion、稳定键，按协议最多一次原请求恢复。不能仅替换版本/键重发；重读发现变化时保留草稿、比较并确认新的具体操作。
 
-<!-- contract-operation: developerUpdateRequirement; sha256: 11ffb719f6040aab286f602136242f1b114d85f6e398103d46774bc3d1c813ca; source: server/openapi.json; checked: 2026-11-14 -->
+<!-- contract-operation: developerUpdateRequirement; sha256: 0eac742444604d4d2a699193cefd5dac0773fa285077a5dffb84301b6898eca6; source: server/openapi.json; checked: 2026-11-16 -->

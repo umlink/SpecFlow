@@ -11,14 +11,16 @@ export async function replaceLabels(
   kind: 'task' | 'requirement',
   ids: string[],
 ) {
+  let labels: { id: string; name: string; color: string }[] = [];
   if (ids.length) {
     const rows = z
-      .array(z.object({ id: z.string() }))
+      .array(z.object({ id: z.string(), name: z.string(), color: z.string() }))
       .parse(
-        await tx.$queryRaw`SELECT id FROM project_labels WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id IN (${Prisma.join([...ids].sort())}) ORDER BY id FOR SHARE`,
+        await tx.$queryRaw`SELECT id,name,color FROM project_labels WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id IN (${Prisma.join([...ids].sort())}) ORDER BY id FOR SHARE`,
       );
     if (rows.length !== ids.length)
       throw new BusinessError(400, 'FIELD_VALIDATION', 'A label is unavailable in this project.');
+    labels = rows;
   }
   const where = { tenantId, projectId, itemId };
   const data = ids.map((labelId) => ({ ...where, labelId }));
@@ -29,4 +31,5 @@ export async function replaceLabels(
     await tx.requirementLabels.deleteMany({ where });
     if (data.length) await tx.requirementLabels.createMany({ data });
   }
+  return labels;
 }

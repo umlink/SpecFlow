@@ -14,6 +14,7 @@ import {
   versionSchema,
   transferSchema,
   addMemberSchema,
+  memberRoleSchema,
   removeMemberSchema,
   listSchema,
   candidatesSchema,
@@ -157,6 +158,23 @@ export class ProjectsController {
   ) {
     return this.projects.addMember(actor, tid, pid, body.userId, key);
   }
+  @Patch(':projectId/members/:userId/role')
+  @ApiIdempotencyHeader()
+  @ApiEndpoint({
+    operationId: 'updateProjectMemberRole',
+    status: 200,
+    response: memberResponseSchema,
+  })
+  updateMemberRole(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: memberParams })
+    { tenantId, projectId, userId }: z.infer<typeof memberParams>,
+    @Body({ schema: memberRoleSchema }) body: z.infer<typeof memberRoleSchema>,
+    @Headers('idempotency-key') key: string,
+  ) {
+    return this.projects.updateMemberRole(actor, tenantId, projectId, userId, body, key);
+  }
+
   @Post(':projectId/leader-transfer')
   @ApiIdempotencyHeader()
   @ApiEndpoint({

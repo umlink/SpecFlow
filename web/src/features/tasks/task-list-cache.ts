@@ -7,6 +7,7 @@ import {
   type TaskDetail,
   type TaskList,
   type TaskSummary,
+  type TaskWriteResult,
 } from './schemas';
 import { taskKeys, taskScope } from './queries';
 
@@ -45,8 +46,8 @@ export function syncTaskListWrite(
   client: QueryClient,
   tenantId: string,
   projectId: string,
-  updated: TaskDetail,
-): void {
+  updated: TaskWriteResult,
+): boolean {
   for (const [key, data] of client.getQueriesData<InfiniteData<TaskList, string | null>>({
     queryKey: taskScope(tenantId, projectId),
   })) {
@@ -56,7 +57,8 @@ export function syncTaskListWrite(
     const previous = data.pages
       .flatMap((page) => page.items)
       .find((task) => task.id === updated.id);
-    if (!previous) continue;
+    if (!previous || previous.version > updated.version || previous.version < updated.version - 1)
+      continue;
     const next = { ...previous, ...updated, labels: updated.labels ?? previous.labels };
     const keep = matches(next, parsed.data);
     client.setQueryData<InfiniteData<TaskList, string | null>>(key, {
@@ -70,5 +72,12 @@ export function syncTaskListWrite(
       })),
     });
   }
-  client.setQueryData(taskKeys.detail(tenantId, projectId, updated.id), updated);
+  let detailIsCurrent = false;
+  client.setQueryData<TaskDetail>(taskKeys.detail(tenantId, projectId, updated.id), (previous) => {
+    if (!previous || previous.version < updated.version - 1) return previous;
+    detailIsCurrent = true;
+    if (previous.version > updated.version) return previous;
+    return { ...previous, ...updated };
+  });
+  return detailIsCurrent;
 }

@@ -311,6 +311,26 @@ export function addProjectMember(
     memberSchema,
   );
 }
+export function updateProjectMemberRole(
+  tenantId: string,
+  projectId: string,
+  userId: string,
+  role: 'admin' | 'member',
+  version: number,
+  idempotencyKey: string,
+): Promise<ProjectMemberList['items'][number]> {
+  return idempotentWriteApi(
+    () =>
+      apiClient.PATCH('/api/tenants/{tenantId}/projects/{projectId}/members/{userId}/role', {
+        params: {
+          path: { tenantId, projectId, userId },
+          header: idempotencyHeaders(idempotencyKey),
+        },
+        body: { role, version },
+      }),
+    memberSchema,
+  );
+}
 export function transferProjectLeader(
   tenantId: string,
   projectId: string,

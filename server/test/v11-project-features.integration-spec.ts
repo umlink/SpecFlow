@@ -3,7 +3,7 @@ import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
 import { newId } from '../src/common/utils/id.js';
 import { labelResponse, labelsResponse } from '../src/modules/labels/labels.dto.js';
-import { taskResponse, taskList } from '../src/modules/tasks/dto/tasks.dto.js';
+import { taskResponse, taskWriteResult, taskList } from '../src/modules/tasks/dto/tasks.dto.js';
 import {
   requirementResponse,
   requirementList,
@@ -118,7 +118,7 @@ describe('project labels and velocity, real HTTP and dedicated MySQL', () => {
       labelIds: [],
     });
     expect(patch.statusCode, patch.body).toBe(200);
-    expect(taskResponse.parse(patch.json<unknown>()).labels).toEqual([]);
+    expect(taskWriteResult.parse(patch.json<unknown>()).labels).toEqual([]);
     expect(
       (
         await f.request(f.member, 'PATCH', `/tasks/${task.id}`, {

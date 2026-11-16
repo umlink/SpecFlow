@@ -14,6 +14,12 @@ export const businessModuleList = z.strictObject({
   sourceVersion: z.number().int().nonnegative(),
   prdVersion: z.number().int().nonnegative(),
 });
+export const businessModuleBatchResult = businessModuleList.pick({ items: true, version: true });
+export const businessModuleUpdateResult = z.strictObject({
+  item: businessModule,
+  version: z.number().int().nonnegative(),
+});
+export const businessModuleDeleteResult = businessModuleList.pick({ version: true });
 export const businessModuleBatch = z.strictObject({
   version: z.number().int().nonnegative(),
   names: z.array(moduleName).min(1).max(100),

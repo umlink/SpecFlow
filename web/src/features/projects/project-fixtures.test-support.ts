@@ -115,6 +115,7 @@ export const memberList = (
 ): ProjectMemberList => ({ items, total: items.length, offset: 0, limit: 20, ...overrides });
 export const project = (overrides: Partial<Project> = {}): Project => ({
   canManage: true,
+  canGovern: true,
   id: projectA,
   key: 'FLOW',
   name: '协作平台',

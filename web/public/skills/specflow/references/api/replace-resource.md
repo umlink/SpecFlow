@@ -44,8 +44,8 @@
 
 ## 成功与恢复
 
-HTTP 200、外壳 success=true 后，data 与 [挂载响应](attach-resource.md#成功数据与后续操作) 同形：node、treeVersion、prdVersion。记录真实 node.id、attachmentId、version/contentRevision，回读同节点；PRD 重新取实际正文，HTML 目录回读不等于执行预览。相同内容不承诺一定产生新的内容修订。
+HTTP 200、外壳 success=true 后，data 与 [挂载响应](attach-resource.md#成功数据与后续操作) 同形：node、treeVersion、prdVersion。记录真实 node.id、version/contentRevision 与本次请求的 attachmentId，回读同节点；PRD 重新取实际正文，HTML 目录回读不等于执行预览。相同内容不承诺一定产生新的内容修订。
 
 版本冲突保留候选文件及成功上传的 attachmentId，比较后确认新的操作；不换键绕过原未知结果。替换结果未知可按通用协议最多一次同身份/同参数/同键恢复；上传本身没有业务幂等，未知时不自动重传。各份文件分别记录，不承诺与需求字段更新整体回滚。
 
-<!-- contract-operation: developerReplaceRequirementResource; sha256: 2aa8d15c292d299bded26d92839520e2e0e3f1bea6c77c54514ab503375ec71e; source: server/openapi.json; checked: 2026-11-14 -->
+<!-- contract-operation: developerReplaceRequirementResource; sha256: 19fca97d1f08489e3f611a844705b555199956a6ba865c6b3ea74705040d5c8b; source: server/openapi.json; checked: 2026-11-16 -->

@@ -9,6 +9,7 @@ export const projectStatusLabels: Record<string, string> = {
 };
 export const memberRoleLabels: Record<string, string> = {
   leader: '负责人',
+  admin: '管理员',
   member: '成员',
 };
 export function joinedLabel(value: string): string {

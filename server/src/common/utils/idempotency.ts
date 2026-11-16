@@ -105,7 +105,7 @@ export async function idempotent<T extends Prisma.InputJsonValue>(
   }
 
   const result = schema.parse(await action());
-  await tx.idempotencyKeys.update({
+  await tx.idempotencyKeys.updateMany({
     where: { id },
     data: { status: 'success', responseJson: result },
   });

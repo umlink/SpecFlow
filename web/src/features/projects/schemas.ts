@@ -9,6 +9,7 @@ const amount = z.string();
 export const projectStatusSchema = z.enum(['active', 'archived']);
 export const projectSchema = z.object({
   canManage: z.boolean().optional(),
+  canGovern: z.boolean().optional(),
   id: z.uuid(),
   key: z.string().min(1).max(16),
   name: z.string().min(1).max(120),

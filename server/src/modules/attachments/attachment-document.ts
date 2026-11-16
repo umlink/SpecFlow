@@ -103,7 +103,7 @@ export function requireDocumentEdit(
     throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
   if (
     doc.documentType === 'defect' &&
-    !(['owner', 'admin'].includes(scope.member.role) || scope.project.leaderId === actor.userId) &&
+    !(manager || scope.project.leaderId === actor.userId) &&
     row.reporterId !== actor.userId &&
     row.assigneeId !== actor.userId
   )

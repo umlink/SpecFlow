@@ -11,11 +11,12 @@ import {
 import {
   invalidateRequirementScope,
   requirementScope,
+  requirementKeys,
   requirementTaskSummaryQuery,
 } from './queries';
 import { syncRequirementListWrite } from './requirement-list-cache';
 import type {
-  RequirementDetail,
+  RequirementWriteResult,
   RequirementPriority,
   RequirementStatus,
   RequirementSummary,
@@ -76,7 +77,7 @@ export function useRequirementInlineEdit(tenantId: string, projectId: string, ca
     onConfirmationRequired,
   }: {
     requirement: RequirementSummary;
-    operation: () => Promise<RequirementDetail>;
+    operation: () => Promise<RequirementWriteResult>;
     onConfirmationRequired?: () => Promise<void>;
   }): Promise<void> {
     if (!canWrite || lock.current || needsRefresh) return;
@@ -85,14 +86,24 @@ export function useRequirementInlineEdit(tenantId: string, projectId: string, ca
     setPending(true);
     setError(null);
     try {
-      await client.cancelQueries({ queryKey: requirementScope(tenantId, projectId) });
+      await Promise.all([
+        client.cancelQueries({ queryKey: requirementScope(tenantId, projectId) }),
+        client.cancelQueries({
+          queryKey: requirementKeys.detail(tenantId, projectId, requirement.id),
+        }),
+      ]);
       if (!live.current) return;
       const updated = await operation();
       if (!live.current) {
         refreshLists(updated.id);
         return;
       }
-      await client.cancelQueries({ queryKey: requirementScope(tenantId, projectId) });
+      await Promise.all([
+        client.cancelQueries({ queryKey: requirementScope(tenantId, projectId) }),
+        client.cancelQueries({
+          queryKey: requirementKeys.detail(tenantId, projectId, requirement.id),
+        }),
+      ]);
       if (!live.current) return;
       syncRequirementListWrite(client, tenantId, projectId, updated);
       setConfirm(null);

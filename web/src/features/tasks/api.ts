@@ -1,8 +1,19 @@
 import { childTasksSchema } from './schemas';
 import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
-import { taskDetailSchema, taskHistorySchema, taskListSchema } from './schemas';
-import type { TaskDetail, TaskFormValues, TaskPriority, TaskStatus } from './schemas';
+import {
+  taskDetailSchema,
+  taskWriteResultSchema,
+  taskHistorySchema,
+  taskListSchema,
+} from './schemas';
+import type {
+  TaskDetail,
+  TaskWriteResult,
+  TaskFormValues,
+  TaskPriority,
+  TaskStatus,
+} from './schemas';
 
 const idempotencyHeaders = (key: string) => ({
   'Idempotency-Key': key,
@@ -118,17 +129,24 @@ export async function updateTask(
   taskId: string,
   values: Pick<TaskFormValues, 'documents' | 'title' | 'descriptionMd'>,
   version: number,
-): Promise<TaskDetail> {
+  previous?: Pick<TaskFormValues, 'documents' | 'title' | 'descriptionMd'>,
+): Promise<TaskWriteResult> {
+  const title = values.title.trim();
+  const descriptionMd = values.descriptionMd.trim() ? values.descriptionMd : null;
+  const previousDescription = previous?.descriptionMd.trim() ? previous.descriptionMd : null;
   const result = await apiClient.PATCH('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}', {
     params: { path: { tenantId, projectId, id: taskId } },
     body: {
       version,
-      title: values.title.trim(),
-      ...(values.documents ? { documents: values.documents } : {}),
-      descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
+      ...(previous?.title === title ? {} : { title }),
+      ...(values.documents &&
+      JSON.stringify(values.documents) !== JSON.stringify(previous?.documents)
+        ? { documents: values.documents }
+        : {}),
+      ...(previous && previousDescription === descriptionMd ? {} : { descriptionMd }),
     },
   });
-  return expectApi(result, taskDetailSchema);
+  return expectApi(result, taskWriteResultSchema);
 }
 export async function updateTaskFields(
   tenantId: string,
@@ -143,7 +161,7 @@ export async function updateTaskFields(
     dueDate?: string | null;
   },
   version: number,
-): Promise<TaskDetail> {
+): Promise<TaskWriteResult> {
   const result = await apiClient.PATCH('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}', {
     params: { path: { tenantId, projectId, id: taskId } },
     body: {
@@ -156,7 +174,7 @@ export async function updateTaskFields(
       ...(fields.dueDate !== undefined ? { dueDate: fields.dueDate } : {}),
     },
   });
-  return expectApi(result, taskDetailSchema);
+  return expectApi(result, taskWriteResultSchema);
 }
 /** Mounting or unmounting attachments; resubmitting the full mount set activates temp uploads. */
 export async function attachTaskFiles(
@@ -165,12 +183,12 @@ export async function attachTaskFiles(
   taskId: string,
   mountIds: string[],
   version: number,
-): Promise<TaskDetail> {
+): Promise<TaskWriteResult> {
   const result = await apiClient.PATCH('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}', {
     params: { path: { tenantId, projectId, id: taskId } },
     body: { version, attachments: { mountIds } },
   });
-  return expectApi(result, taskDetailSchema);
+  return expectApi(result, taskWriteResultSchema);
 }
 /** 204 responses carry no envelope, so deletion skips response parsing. */
 export async function deleteTask(
@@ -196,7 +214,7 @@ export function transitionTask(
   to: Exclude<TaskStatus, 'done' | 'cancelled'>,
   version: number,
   options: { blockedReason?: string; idempotencyKey: string },
-): Promise<TaskDetail> {
+): Promise<TaskWriteResult> {
   return idempotentWriteApi(
     () =>
       apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}/transition', {
@@ -210,7 +228,7 @@ export function transitionTask(
           ...(options.blockedReason ? { blockedReason: options.blockedReason } : {}),
         },
       }),
-    taskDetailSchema,
+    taskWriteResultSchema,
   );
 }
 export function completeTask(
@@ -219,7 +237,7 @@ export function completeTask(
   taskId: string,
   version: number,
   idempotencyKey: string,
-): Promise<TaskDetail> {
+): Promise<TaskWriteResult> {
   return idempotentWriteApi(
     () =>
       apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}/transition', {
@@ -229,7 +247,7 @@ export function completeTask(
         },
         body: { version, to: 'done' },
       }),
-    taskDetailSchema,
+    taskWriteResultSchema,
   );
 }
 export function cancelTask(
@@ -238,7 +256,7 @@ export function cancelTask(
   taskId: string,
   version: number,
   idempotencyKey: string,
-): Promise<TaskDetail> {
+): Promise<TaskWriteResult> {
   return idempotentWriteApi(
     () =>
       apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}/cancel', {
@@ -248,7 +266,7 @@ export function cancelTask(
         },
         body: { version, confirm: true },
       }),
-    taskDetailSchema,
+    taskWriteResultSchema,
   );
 }
 export function reopenTask(
@@ -257,7 +275,7 @@ export function reopenTask(
   taskId: string,
   version: number,
   idempotencyKey: string,
-): Promise<TaskDetail> {
+): Promise<TaskWriteResult> {
   return idempotentWriteApi(
     () =>
       apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/tasks/{id}/reopen', {
@@ -267,7 +285,7 @@ export function reopenTask(
         },
         body: { version, confirm: true },
       }),
-    taskDetailSchema,
+    taskWriteResultSchema,
   );
 }
 export function listTaskHistory(

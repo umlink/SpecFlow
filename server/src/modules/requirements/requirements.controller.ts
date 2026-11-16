@@ -61,7 +61,11 @@ export class RequirementsController {
     return this.requirements.create(actor, tenantId, projectId, body, key);
   }
   @Patch(':id')
-  @ApiEndpoint({ operationId: 'updateRequirement', status: 200, response: dto.requirementResponse })
+  @ApiEndpoint({
+    operationId: 'updateRequirement',
+    status: 200,
+    response: dto.requirementUpdateResult,
+  })
   updateRequirement(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectItemParams })

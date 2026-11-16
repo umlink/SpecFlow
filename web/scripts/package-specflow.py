@@ -41,12 +41,13 @@ for path in files:
             header += f'\nmetadata:\n  version: {version}'
         body = re.sub(r'^版本：`[^`]+`。\n\n', '', body.lstrip('\n'), count=1)
         content = f'---\n{header}\n---\n\n版本：`{version}`。\n\n{body}'
-    expected[str(path.relative_to(public))] = content.encode('utf-8')
+    archive_name = path.relative_to(public).as_posix()
+    expected[archive_name] = content.encode('utf-8')
     if args.check:
-        if path.read_bytes() != expected[str(path.relative_to(public))]:
+        if path.read_bytes() != expected[archive_name]:
             raise SystemExit(f'Outdated Skill version: {path}')
-    elif path.read_bytes() != expected[str(path.relative_to(public))]:
-        path.write_bytes(expected[str(path.relative_to(public))])
+    elif path.read_bytes() != expected[archive_name]:
+        path.write_bytes(expected[archive_name])
 
 manifest = public / 'specflow-release.json'
 manifest_bytes = (json.dumps(release, ensure_ascii=False, indent=2) + '\n').encode('utf-8')

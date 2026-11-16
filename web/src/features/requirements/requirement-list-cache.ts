@@ -7,6 +7,7 @@ import {
   type RequirementDetail,
   type RequirementList,
   type RequirementSummary,
+  type RequirementWriteResult,
 } from './schemas';
 import { requirementKeys, requirementScope } from './queries';
 
@@ -42,8 +43,10 @@ export function syncRequirementListWrite(
   client: QueryClient,
   tenantId: string,
   projectId: string,
-  updated: RequirementDetail,
+  updated: RequirementWriteResult,
 ): void {
+  const { documents: patch, ...fields } =
+    'documents' in updated ? updated : { ...updated, documents: undefined };
   for (const [key, data] of client.getQueriesData<InfiniteData<RequirementList, string | null>>({
     queryKey: requirementScope(tenantId, projectId),
   })) {
@@ -53,8 +56,8 @@ export function syncRequirementListWrite(
     const previous = data.pages
       .flatMap((page) => page.items)
       .find((requirement) => requirement.id === updated.id);
-    if (!previous) continue;
-    const next = { ...previous, ...updated, labels: updated.labels ?? previous.labels };
+    if (!previous || previous.version > updated.version) continue;
+    const next = { ...previous, ...fields };
     const keep = matches(next, parsed.data);
     client.setQueryData<InfiniteData<RequirementList, string | null>>(key, {
       ...data,
@@ -67,5 +70,19 @@ export function syncRequirementListWrite(
       })),
     });
   }
-  client.setQueryData(requirementKeys.detail(tenantId, projectId, updated.id), updated);
+  client.setQueryData<RequirementDetail>(
+    requirementKeys.detail(tenantId, projectId, updated.id),
+    (previous) => {
+      if (previous && previous.version > updated.version) return previous;
+      if ('createdAt' in updated) return updated;
+      // A command acknowledgement cannot populate an unloaded full detail.
+      if (!previous) return undefined;
+      const documents = { ...previous.documents };
+      for (const [field, document] of Object.entries(patch ?? {})) {
+        if (document === null) delete documents[field];
+        else documents[field] = document;
+      }
+      return { ...previous, ...fields, ...(patch ? { documents } : {}) };
+    },
+  );
 }

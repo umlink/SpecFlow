@@ -16,6 +16,8 @@ import { newId } from '../../common/utils/id.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
+import type { ProjectContext } from '../access/access.service.js';
+import { isProjectManager } from '../access/project-permissions.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { inlineAttachmentReferences } from '../attachments/markdown-references.js';
@@ -290,13 +292,8 @@ export class DefectsService {
     return row;
   }
 
-  private canManage(
-    scope: { member: { role: string }; project: { leaderId: string } },
-    actor: Actor,
-  ) {
-    return (
-      ['owner', 'admin'].includes(scope.member.role) || scope.project.leaderId === actor.userId
-    );
+  private canManage(scope: ProjectContext, actor: Actor) {
+    return isProjectManager(actor, scope) || scope.project.leaderId === actor.userId;
   }
 
   private canWrite(

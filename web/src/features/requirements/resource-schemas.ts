@@ -40,7 +40,7 @@ export const resourceTreeSchema = z.object({
   canManage: z.boolean(),
 });
 export const resourceMutationSchema = z.object({
-  node: resourceNodeSchema,
+  node: resourceNodeSchema.pick({ id: true, version: true, contentRevision: true }),
   treeVersion: version,
   prdVersion: version,
 });

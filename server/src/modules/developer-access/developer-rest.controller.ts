@@ -3,6 +3,7 @@ import { BusinessModulesService } from '../requirements/business-modules.service
 import {
   businessModuleBatch,
   businessModuleList,
+  businessModuleBatchResult,
 } from '../requirements/dto/business-modules.dto.js';
 import {
   myDefectsInput,
@@ -232,7 +233,7 @@ export class DeveloperRestController {
   @ApiEndpoint({
     operationId: 'developerAddRequirementBusinessModules',
     status: 200,
-    response: businessModuleList,
+    response: businessModuleBatchResult,
   })
   addBusinessModules(
     @CurrentActor() actor: Actor,

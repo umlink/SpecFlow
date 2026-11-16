@@ -281,7 +281,7 @@ export function RequirementResourcesPanel({
       .filter((n) => n.nodeType === 'file')
       .sort((a, b) => (a.parentId ?? '').localeCompare(b.parentId ?? '')),
     selected = files.find((n) => n.id === params.get('resourceId')) ?? files[0];
-  const choose = (node: ResourceNode) =>
+  const choose = (node: Pick<ResourceNode, 'id'>) =>
     setParams(
       (old) => {
         const next = new URLSearchParams(old);

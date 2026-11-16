@@ -1,10 +1,12 @@
+import { requirementCommandResult } from '../src/modules/work-items/dto/work-item-commands.dto.js';
 import { fixtureCode } from './support/business-code.js';
-import { beforeAll, afterAll, describe, it, expect } from 'vitest';
+import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+import { AccessService } from '../src/modules/access/access.service.js';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
 import { newId } from '../src/common/utils/id.js';
 import { requirementResponse } from '../src/modules/requirements/dto/requirements.dto.js';
-import { taskResponse } from '../src/modules/tasks/dto/tasks.dto.js';
+import { taskResponse, taskWriteResult } from '../src/modules/tasks/dto/tasks.dto.js';
 let f: ScopedFixture;
 beforeAll(async () => {
   f = await scopedFixture();
@@ -40,6 +42,166 @@ async function task(extra: object = {}) {
   return taskResponse.parse(r.json<unknown>());
 }
 describe('explicit requirement/task state and atomic alignment', () => {
+  it('returns only committed command fields and replays the same result without another update', async () => {
+    const row = await requirement();
+    const key = newId();
+    const body = { version: row.version, to: 'confirmed' };
+    const response = await f.request(
+      f.member,
+      'POST',
+      `/requirements/${row.id}/transition`,
+      body,
+      key,
+    );
+    expect(response.statusCode, response.body).toBe(200);
+    const result = response.json<Record<string, unknown>>();
+    expect(Object.keys(result).sort()).toEqual([
+      'id',
+      'iterationId',
+      'status',
+      'updatedAt',
+      'version',
+    ]);
+    expect(result).toMatchObject({
+      id: row.id,
+      version: 1,
+      status: 'confirmed',
+      iterationId: null,
+    });
+    const persisted = await f.db.requirements.findUniqueOrThrow({ where: { id: row.id } });
+    expect(result.updatedAt).toBe(persisted.updatedAt.toISOString());
+    const replay = await f.request(
+      f.member,
+      'POST',
+      `/requirements/${row.id}/transition`,
+      body,
+      key,
+    );
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(replay.json<unknown>()).toEqual(result);
+    expect(await f.db.requirementStatusHistory.count({ where: { requirementId: row.id } })).toBe(2);
+    // In-flight clients may replay keys stored before the contract was reduced.
+    await f.db.idempotencyKeys.updateMany({
+      where: { tenantId: f.tenantId, key },
+      data: { responseJson: { ...row, ...result } },
+    });
+    const legacyReplay = await f.request(
+      f.member,
+      'POST',
+      `/requirements/${row.id}/transition`,
+      body,
+      key,
+    );
+    expect(legacyReplay.statusCode, legacyReplay.body).toBe(200);
+    expect(legacyReplay.json<unknown>()).toEqual(result);
+  });
+  it('allows a different requirement to move while one requirement is locked', async () => {
+    const a = await requirement(),
+      b = await requirement(),
+      target = await iteration();
+    let release = () => {},
+      ready = () => {},
+      entered = () => {};
+    const resumed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const locked = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const qualified = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const hold = f.db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM requirements WHERE id=${a.id} FOR UPDATE`;
+        ready();
+        await resumed;
+      },
+      { timeout: 15000 },
+    );
+    await locked;
+    const access = f.app.get(AccessService);
+    const project = access.project.bind(access);
+    const spy = vi.spyOn(access, 'project').mockImplementation(async (...args) => {
+      const result = await project(...args);
+      if (args[0].userId === f.member.userId && args[3]?.write) entered();
+      return result;
+    });
+    const first = f.request(f.member, 'POST', `/requirements/${a.id}/move-iteration`, {
+      version: a.version,
+      iterationId: target,
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let second: ReturnType<ScopedFixture['request']> | undefined;
+    try {
+      await qualified;
+      second = f.request(f.leader, 'POST', `/requirements/${b.id}/move-iteration`, {
+        version: b.version,
+        iterationId: target,
+      });
+      const result = await Promise.race([
+        second,
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), 5000);
+        }),
+      ]);
+      expect(
+        result,
+        'an unrelated requirement must not wait for the blocked requirement',
+      ).not.toBeNull();
+      expect(result?.statusCode, result?.body).toBe(200);
+    } finally {
+      if (timer) clearTimeout(timer);
+      release();
+      spy.mockRestore();
+      await hold;
+      await second;
+      const response = await first;
+      expect(response.statusCode, response.body).toBe(200);
+    }
+  });
+  it('commits one of two same-version requirement updates with one history and audit', async () => {
+    const row = await requirement();
+    const responses = await Promise.all(
+      ['confirmed', 'done'].map((to) =>
+        f.request(f.member, 'POST', `/requirements/${row.id}/transition`, {
+          version: row.version,
+          to,
+          confirmCompletion: true,
+        }),
+      ),
+    );
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+    expect(await f.db.requirementStatusHistory.count({ where: { requirementId: row.id } })).toBe(2);
+    expect(
+      await f.db.auditLogs.count({ where: { objectId: row.id, action: 'requirement.transition' } }),
+    ).toBe(1);
+  });
+  it('rechecks membership and project archival before replaying command results', async () => {
+    const row = await requirement(),
+      key = newId();
+    const path = `/requirements/${row.id}/transition`;
+    const body = { version: row.version, to: 'confirmed' };
+    expect((await f.request(f.member, 'POST', path, body, key)).statusCode).toBe(200);
+    expect((await f.request(f.outsider, 'POST', path, body, key)).statusCode).toBe(404);
+    try {
+      await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
+      expect((await f.request(f.member, 'POST', path, body, key)).statusCode).toBe(409);
+      await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'active' } });
+      await f.db.projectMembers.updateMany({
+        where: { projectId: f.projectId, userId: f.member.userId },
+        data: { status: 'removed' },
+      });
+      expect((await f.request(f.member, 'POST', path, body, key)).statusCode).toBe(404);
+    } finally {
+      await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'active' } });
+      await f.db.projectMembers.updateMany({
+        where: { projectId: f.projectId, userId: f.member.userId },
+        data: { status: 'active' },
+      });
+    }
+    expect((await f.db.requirements.findUniqueOrThrow({ where: { id: row.id } })).version).toBe(1);
+  });
   it('requires completion confirmation and planning, never creates fake same-state history', async () => {
     const row = await requirement();
     expect(
@@ -130,9 +292,11 @@ describe('explicit requirement/task state and atomic alignment', () => {
       target: 'confirmed',
     });
     expect(r.statusCode, r.body).toBe(200);
-    const reopened = requirementResponse.parse(r.json<unknown>());
+    const reopened = requirementCommandResult.parse(r.json<unknown>());
     expect(reopened.iterationId).toBeNull();
-    expect(reopened.hasCloseSnapshot).toBe(true);
+    expect(
+      (await f.db.requirements.findUniqueOrThrow({ where: { id: row.id } })).hasCloseSnapshot,
+    ).toBe(true);
     expect((await f.db.tasks.findUniqueOrThrow({ where: { id: todo.id } })).iterationId).toBeNull();
     expect((await f.db.tasks.findUniqueOrThrow({ where: { id: todo.id } })).status).toBe('todo');
     expect((await f.db.tasks.findUniqueOrThrow({ where: { id: done.id } })).iterationId).toBe(iid);
@@ -162,7 +326,7 @@ describe('explicit requirement/task state and atomic alignment', () => {
       confirm: true,
     });
     expect(response.statusCode, response.body).toBe(200);
-    const result = taskResponse.parse(response.json<unknown>());
+    const result = taskWriteResult.parse(response.json<unknown>());
     expect(result.status).toBe('todo');
     expect(result.iterationId).toBe(b);
   });
@@ -182,7 +346,7 @@ describe('explicit requirement/task state and atomic alignment', () => {
       confirm: true,
     });
     expect(cancelled.statusCode, cancelled.body).toBe(200);
-    expect(taskResponse.parse(cancelled.json<unknown>()).status).toBe('cancelled');
+    expect(taskWriteResult.parse(cancelled.json<unknown>()).status).toBe('cancelled');
   });
   it('validates blocked reason and same-key replay cannot undo later transitions or duplicate events', async () => {
     const row = await task({ assigneeId: f.leader.userId });

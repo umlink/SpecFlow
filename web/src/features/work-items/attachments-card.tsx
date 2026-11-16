@@ -95,6 +95,13 @@ export function DocumentAttachmentsCard({
     version: number;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [syncWarning, setSyncWarning] = useState(false);
+  const refreshRevision = useRef(0);
+  // A second upload must include confirmed mounts even while the list is refreshing.
+  const [mountChanges, setMountChanges] = useState<{ added: string[]; removed: string[] }>({
+    added: [],
+    removed: [],
+  });
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; name: string; mime: string } | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -112,6 +119,26 @@ export function DocumentAttachmentsCard({
     mutationFn: (target: { referenceId: string; version: number }) =>
       unlinkAttachmentReference(tenantId, projectId, target.referenceId, target.version),
   });
+  function refreshViews(): void {
+    const revision = ++refreshRevision.current;
+    void Promise.all([
+      onChanged(),
+      queryClient.invalidateQueries(
+        { queryKey: documentKeys.attachments(tenantId, projectId, documentType, documentId) },
+        { throwOnError: true },
+      ),
+    ]).then(
+      () => {
+        if (refreshRevision.current === revision) {
+          setMountChanges({ added: [], removed: [] });
+          setSyncWarning(false);
+        }
+      },
+      () => {
+        if (refreshRevision.current === revision) setSyncWarning(true);
+      },
+    );
+  }
   async function onPick(files: FileList | null): Promise<void> {
     const file = files?.[0];
     if (!file || disabled || actionLock.current) return;
@@ -121,14 +148,18 @@ export function DocumentAttachmentsCard({
     try {
       const attachment = await upload.mutateAsync(file);
       // Mounting activates the temp upload server-side; resubmit the full mount set.
-      const existing = (query.data?.items ?? [])
+      const listed = (query.data?.items ?? [])
         .filter((item) => item.referenceType === 'mount')
         .map((item) => item.id);
+      const existing = [...new Set([...listed, ...mountChanges.added])].filter(
+        (id) => !mountChanges.removed.includes(id),
+      );
       await onAttach([...existing, attachment.id]);
-      await onChanged();
-      await queryClient.invalidateQueries({
-        queryKey: documentKeys.attachments(tenantId, projectId, documentType, documentId),
-      });
+      setMountChanges((previous) => ({
+        ...previous,
+        added: [...previous.added, attachment.id],
+      }));
+      refreshViews();
     } catch (cause) {
       const message =
         cause instanceof ApiError
@@ -200,15 +231,18 @@ export function DocumentAttachmentsCard({
     actionLock.current = true;
     setBusy(true);
     setError(null);
+    const removedId = query.data?.items.find(
+      (item) => item.referenceId === removeTarget.referenceId,
+    )?.id;
     try {
       await remove.mutateAsync(removeTarget);
+      if (removedId)
+        setMountChanges((previous) => ({
+          added: previous.added.filter((id) => id !== removedId),
+          removed: [...previous.removed, removedId],
+        }));
       setRemoveTarget(null);
-      await Promise.all([
-        onChanged(),
-        queryClient.invalidateQueries({
-          queryKey: documentKeys.attachments(tenantId, projectId, documentType, documentId),
-        }),
-      ]);
+      refreshViews();
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : '移除附件未完成，请重试。');
     } finally {
@@ -216,7 +250,9 @@ export function DocumentAttachmentsCard({
       setBusy(false);
     }
   }
-  const items = (query.data?.items ?? []).filter((item) => item.referenceType === 'mount');
+  const items = (query.data?.items ?? []).filter(
+    (item) => item.referenceType === 'mount' && !mountChanges.removed.includes(item.id),
+  );
   return (
     <Card
       className={
@@ -265,6 +301,16 @@ export function DocumentAttachmentsCard({
       <CardContent
         className={variant === 'section' ? 'flex flex-col gap-3 px-0' : 'flex flex-col gap-3'}
       >
+        {syncWarning && (
+          <Alert>
+            <AlertTitle>附件已保存，界面未同步</AlertTitle>
+            <AlertDescription>
+              <Button type="button" variant="secondary" size="sm" onClick={refreshViews}>
+                重新同步
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {error && !removeTarget && (
           <Alert variant="destructive">
             <AlertTitle>操作未完成</AlertTitle>

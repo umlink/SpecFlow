@@ -58,6 +58,15 @@ type Summary = Prisma.TasksGetPayload<{ select: typeof summarySelect }>;
 type Detail = Prisma.TasksGetPayload<{ select: typeof detailSelect }>;
 type TaskPatch = z.infer<typeof dto.taskPatch>;
 type TaskRelationState = Pick<Detail, 'id' | 'status' | 'requirementId' | 'iterationId'>;
+const patchStateSchema = z.object({
+  id: z.string(),
+  version: z.union([z.number().int().nonnegative(), z.bigint()]).transform(Number),
+  status: dto.taskStatus,
+  assigneeId: z.string().nullable(),
+  requirementId: z.string().nullable(),
+  iterationId: z.string().nullable(),
+  title: z.string(),
+});
 function taskPatchData(
   body: TaskPatch,
   documents: Prisma.InputJsonValue | undefined,
@@ -79,8 +88,9 @@ function taskPatchData(
     ...(body.dueDate === undefined
       ? {}
       : { dueDate: body.dueDate ? calendarDate(body.dueDate) : null }),
-    requirementId,
-    iterationId,
+    ...(body.requirementId !== undefined || body.iterationId !== undefined
+      ? { requirementId, iterationId }
+      : {}),
     version: { increment: 1 },
   };
 }
@@ -530,7 +540,7 @@ export class TasksService {
         write: true,
         exclusiveProject: relations,
       });
-      await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
+      const assignee = await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
       // Relationship changes protect a parent invariant from the start; ordinary content edits use shared project locks.
       let targetRequirement: Awaited<ReturnType<TasksService['requirement']>> | null = null;
       if (relations) {
@@ -545,26 +555,28 @@ export class TasksService {
         if (requirementId)
           targetRequirement = await this.requirement(tx, tenantId, projectId, requirementId);
       }
-      await tx.$queryRaw`SELECT id FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
+      const [locked] = z.array(patchStateSchema).parse(
+        await tx.$queryRaw`SELECT id,version,status,assignee_id AS assigneeId,
+          requirement_id AS requirementId,iteration_id AS iterationId,
+          ${body.assigneeId === undefined ? Prisma.sql`''` : Prisma.sql`title`} AS title
+          FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
+      );
+      if (!locked) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       const needsContent =
         body.descriptionMd !== undefined ||
         body.documents !== undefined ||
         body.attachments !== undefined;
-      const old = await tx.tasks.findFirst({
-        where: { tenantId, projectId, id },
-        select: {
-          id: true,
-          version: true,
-          status: true,
-          assigneeId: true,
-          requirementId: true,
-          iterationId: true,
-          title: body.assigneeId !== undefined,
-          descriptionMd: needsContent,
-          documents: needsContent,
-        },
-      });
-      if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      const content = needsContent
+        ? await tx.tasks.findUniqueOrThrow({
+            where: { id, tenantId, projectId },
+            select: { documents: true, descriptionMd: true },
+          })
+        : null;
+      const old = {
+        ...locked,
+        documents: content?.documents ?? null,
+        descriptionMd: content?.descriptionMd ?? null,
+      };
       if (actor.personalTokenId && old.assigneeId !== actor.userId)
         throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       if (old.version !== body.version)
@@ -627,16 +639,13 @@ export class TasksService {
         );
       }
       if (body.assigneeId !== undefined && old.assigneeId !== body.assigneeId)
-        await this.notifications.emit(tx, {
-          eventId: `task.assignment.${id}.${version}`,
-          tenantId,
-          projectId,
-          type: 'task_assigned',
-          documentType: 'task',
-          documentId: id,
+        await this.notifications.emitTaskAssignment(tx, scope, {
+          taskId: id,
+          taskVersion: version,
           title: body.title ?? old.title,
           actorId: actor.userId,
-          recipientIds: [old.assigneeId, body.assigneeId].filter((id): id is string => id !== null),
+          previousAssigneeId: old.assigneeId,
+          assigneeId: body.assigneeId,
         });
       await writeAudit(tx, {
         tenantId,
@@ -645,13 +654,6 @@ export class TasksService {
         objectType: 'task',
         objectId: id,
       });
-      // Select related display fields only when the write changed that relationship.
-      const assignee = body.assigneeId
-        ? await tx.users.findUniqueOrThrow({
-            where: { id: body.assigneeId },
-            select: { id: true, displayName: true, avatarUrl: true },
-          })
-        : null;
       const labels = body.labelIds?.length
         ? await tx.projectLabels.findMany({
             where: { tenantId, projectId, id: { in: body.labelIds } },

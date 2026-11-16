@@ -64,6 +64,30 @@ export const taskHistoryQuery = (tenantId: string, projectId: string, taskId: st
     staleTime: 15000,
     retry: retryReadFailure,
   });
+/** Assignment changes invalidate affected views without starting a project-wide refetch. */
+export async function refreshTaskAssignment(
+  client: QueryClient,
+  tenantId: string,
+  projectId: string,
+  taskId: string,
+  parentTaskId?: string | null,
+) {
+  await cancelTaskReads(client, tenantId, projectId, taskId);
+  const affectedKeys: readonly unknown[][] = [
+    [...taskScope(tenantId, projectId)],
+    ['tenant', tenantId, 'my-tasks'],
+    ['tenant', tenantId, 'workbench'],
+    ['tenant', tenantId, 'project', projectId, 'overview'],
+    ['tenant', tenantId, 'project', projectId, 'dashboard'],
+    ...(parentTaskId
+      ? [['tenant', tenantId, 'project', projectId, 'task-children', parentTaskId]]
+      : []),
+  ];
+  await Promise.all(
+    affectedKeys.map((queryKey) => client.invalidateQueries({ queryKey, refetchType: 'none' })),
+  );
+  return client.fetchQuery({ ...taskDetailQuery(tenantId, projectId, taskId), retry: false });
+}
 /** Derived read models: they settle behind the write instead of holding it open. */
 const derivedTaskKeys = (tenantId: string, projectId: string) => [
   ['tenant', tenantId, 'project', projectId, 'overview'],

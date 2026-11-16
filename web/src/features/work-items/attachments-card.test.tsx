@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as api from './api';
 import { DocumentAttachmentsCard } from './attachments-card';
+import { attachmentSchema } from './schemas';
 
 vi.mock('./api');
 const writeText = vi.fn();
@@ -38,6 +39,7 @@ vi.mock('./queries', () => ({
 }));
 
 const changed = vi.fn(() => Promise.resolve());
+const attach = vi.fn(() => Promise.resolve());
 function harness(disabled = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -51,7 +53,7 @@ function harness(disabled = false) {
         version={7}
         onChanged={changed}
         disabled={disabled}
-        onAttach={() => Promise.resolve()}
+        onAttach={attach}
       />
     </QueryClientProvider>,
   );
@@ -59,8 +61,69 @@ function harness(disabled = false) {
 
 beforeEach(() => {
   items = [attachment()];
+  changed.mockReset().mockResolvedValue(undefined);
+  attach.mockReset().mockResolvedValue(undefined);
   writeText.mockReset().mockResolvedValue(undefined);
   Object.assign(navigator, { clipboard: { writeText } });
+});
+
+it('preserves confirmed mounts when another upload starts before detail refresh finishes', async () => {
+  let finishRead = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finishRead = resolve;
+  });
+  changed.mockReturnValue(pending);
+  const first = attachmentSchema.parse(attachment({ id: '01a18000-0000-7000-8000-0000000000a2' }));
+  const second = attachmentSchema.parse(attachment({ id: '01a18000-0000-7000-8000-0000000000a3' }));
+  vi.mocked(api.uploadAttachment)
+    .mockReset()
+    .mockResolvedValueOnce(first)
+    .mockResolvedValueOnce(second);
+  try {
+    harness();
+    await screen.findByText('看板截图.png');
+    const input = screen.getByLabelText('选择要上传的文件');
+    fireEvent.change(input, { target: { files: [new File(['1'], 'first.png')] } });
+    await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: '上传附件' })).toBeEnabled());
+    fireEvent.change(input, { target: { files: [new File(['2'], 'second.png')] } });
+    await waitFor(() => expect(attach).toHaveBeenCalledTimes(2));
+    expect(attach).toHaveBeenLastCalledWith([items[0]?.id, first.id, second.id]);
+  } finally {
+    await act(async () => {
+      finishRead();
+      await pending;
+    });
+  }
+});
+
+it('ends attachment saving before detail refresh and retries only the failed reads', async () => {
+  let failRead = () => {};
+  const pending = new Promise<void>((_resolve, reject) => {
+    failRead = () => reject(new Error('Detail unavailable'));
+  });
+  changed.mockReturnValueOnce(pending);
+  vi.mocked(api.unlinkAttachmentReference).mockClear().mockResolvedValue(undefined);
+  try {
+    harness();
+    fireEvent.click(await screen.findByRole('button', { name: /移除 看板截图.png 的挂载/ }));
+    fireEvent.click(screen.getByRole('button', { name: '确认移除' }));
+    await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: '上传附件' })).toBeEnabled());
+    await act(async () => {
+      failRead();
+      await pending.catch(() => undefined);
+    });
+    await screen.findByText('附件已保存，界面未同步');
+    fireEvent.click(screen.getByRole('button', { name: '重新同步' }));
+    await waitFor(() =>
+      expect(screen.queryByText('附件已保存，界面未同步')).not.toBeInTheDocument(),
+    );
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(api.unlinkAttachmentReference).toHaveBeenCalledTimes(1);
+  } finally {
+    failRead();
+  }
 });
 
 describe('attachment inline reference', () => {

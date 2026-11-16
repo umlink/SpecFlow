@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { TaskTechnicalPlanPanel } from './task-technical-plan-panel';
 import { saveTechnicalPlan, taskPlanQuery } from './technical-plans.api';
 import { projectA, taskA, tenantA } from './task-fixtures.test-support';
+import * as taskQueries from './queries';
 vi.mock('@/components/business/markdown-editor', () => ({
   MarkdownEditor: ({ value, onChange }: { value: string; onChange: (s: string) => void }) => (
     <textarea aria-label="技术方案正文" value={value} onChange={(e) => onChange(e.target.value)} />
@@ -57,6 +58,32 @@ function mount(readOnly = false) {
   );
 }
 describe('single Markdown technical plan', () => {
+  it('ends saving before task detail refresh completes and reports read failure separately', async () => {
+    let failRead = () => {};
+    const pending = new Promise<void>((_resolve, reject) => {
+      failRead = () => reject(new Error('Detail unavailable'));
+    });
+    const refresh = vi.spyOn(taskQueries, 'invalidateTaskScope').mockReturnValueOnce(pending);
+    vi.mocked(saveTechnicalPlan).mockResolvedValue({ ...plan, bodyMd: '# 新版方案', revision: 2 });
+    try {
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: '编辑方案' }));
+      fireEvent.change(screen.getByLabelText('技术方案正文'), { target: { value: '# 新版方案' } });
+      fireEvent.click(screen.getByRole('button', { name: '保存方案' }));
+      await screen.findByText('新版方案');
+      fireEvent.click(screen.getByRole('button', { name: '编辑方案' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: '保存方案' })).toBeEnabled());
+      await act(async () => {
+        failRead();
+        await pending.catch(() => undefined);
+      });
+      await screen.findByText('方案已保存，部分界面刷新失败，请重新加载。');
+      expect(saveTechnicalPlan).toHaveBeenCalledTimes(1);
+    } finally {
+      failRead();
+      refresh.mockRestore();
+    }
+  });
   it('keeps the editing version and Markdown when a save conflicts', async () => {
     vi.mocked(saveTechnicalPlan).mockRejectedValue(new ApiError(409, 1007, 'Conflict'));
     mount();

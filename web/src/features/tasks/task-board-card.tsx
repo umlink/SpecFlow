@@ -163,7 +163,6 @@ export function TaskBoardCard({
               {task.dueDate}
             </span>
           )}
-          {saving && <span role="status">正在保存…</span>}
         </CardFooter>
       </Card>
     </div>

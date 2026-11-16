@@ -53,7 +53,6 @@ export function TaskTechnicalPlanPanel({
     const fingerprint = JSON.stringify(draft);
     if (request.current?.fingerprint !== fingerprint)
       request.current = { fingerprint, key: crypto.randomUUID() };
-    let committed = false;
     try {
       const result = await saveTechnicalPlan(
         tenantId,
@@ -63,19 +62,18 @@ export function TaskTechnicalPlanPanel({
         request.current.key,
       );
       client.setQueryData(taskPlanQuery(tenantId, projectId, taskId).queryKey, result);
-      committed = true;
       setDraft(null);
       request.current = null;
-      await invalidateTaskScope(client, tenantId, projectId, taskId);
+      void invalidateTaskScope(client, tenantId, projectId, taskId).catch(() =>
+        setError('方案已保存，部分界面刷新失败，请重新加载。'),
+      );
     } catch (cause) {
       if (cause instanceof ApiError && [403, 404].includes(cause.status ?? 0))
         setAccessDenied(true);
       setError(
-        committed
-          ? '方案已保存，部分界面刷新失败，请重新加载。'
-          : cause instanceof ApiError && cause.status === 409
-            ? '来源或任务已变化。草稿已保留；请核对最新上下文后修订，不能直接覆盖。'
-            : '方案保存或刷新失败，请保留草稿并核对平台结果。',
+        cause instanceof ApiError && cause.status === 409
+          ? '来源或任务已变化。草稿已保留；请核对最新上下文后修订，不能直接覆盖。'
+          : '方案保存失败，请保留草稿并核对平台结果。',
       );
     } finally {
       lock.current = false;

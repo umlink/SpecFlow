@@ -7,11 +7,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import * as api from './api';
+import * as projectApi from '@/features/projects/api';
 import * as workItems from '@/features/work-items/api';
 import { TaskDetailPage } from './task-detail-page';
 import {
   iterationA,
   memberA,
+  memberB,
   projectA,
   taskA,
   taskDetailFixture,
@@ -159,6 +161,96 @@ function harness() {
   return { ...view, client };
 }
 describe('task detail page', () => {
+  it.each([false, true])(
+    'refreshes assignment detail once and retries only the read after failure=%s',
+    async (fails) => {
+      const candidate = vi.spyOn(projectApi, 'listProjectMemberCandidates').mockResolvedValue({
+        items: [
+          {
+            id: '00000000-0000-4000-8000-000000000051',
+            userId: memberB,
+            displayName: '新负责人',
+            role: 'member',
+            status: 'active',
+            joinedAt: '2026-09-02T00:00:00Z',
+          },
+        ],
+        total: 1,
+        offset: 0,
+        limit: 100,
+      });
+      const latest = taskDetailFixture({
+        version: 1,
+        assignee: { id: memberB, displayName: '新负责人' },
+      });
+      vi.mocked(api.updateTaskFields).mockReset().mockResolvedValue({
+        id: taskA,
+        version: 1,
+        updatedAt: latest.updatedAt,
+        assignee: latest.assignee,
+      });
+      let finishRead = () => {};
+      const pendingRead = new Promise<typeof latest>((resolve, reject) => {
+        finishRead = () => {
+          if (fails) reject(new Error('Read unavailable'));
+          else resolve(latest);
+        };
+      });
+      vi.mocked(api.getTask)
+        .mockReset()
+        .mockResolvedValueOnce(taskDetailFixture())
+        .mockReturnValueOnce(pendingRead)
+        .mockResolvedValue(latest);
+      vi.mocked(api.listChildTasks).mockResolvedValue({
+        items: [],
+        total: 0,
+        completed: 0,
+        cancelled: 0,
+        estimateHours: '0.00',
+        actualHours: '0.00',
+        cancelledActualHours: '0.00',
+        parentActualHours: '0.00',
+      });
+      try {
+        const { client } = harness();
+        await screen.findByText('实现登录表单校验');
+        fireEvent.click(screen.getByRole('combobox', { name: '负责人' }));
+        fireEvent.click(await screen.findByRole('option', { name: '新负责人' }));
+        await waitFor(() => expect(api.getTask).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.getByRole('combobox', { name: '负责人' })).toBeEnabled());
+        expect(screen.getByRole('combobox', { name: '负责人' })).toHaveTextContent('新负责人');
+        expect(client.getQueryData(taskKeys.detail(tenantA, projectA, taskA))).toMatchObject({
+          version: 1,
+          assignee: { id: memberB },
+        });
+        await act(async () => {
+          finishRead();
+          await pendingRead.catch(() => undefined);
+        });
+        if (fails) {
+          await screen.findByText('负责人已保存，但最新详情读取失败；请重新同步，无需再次提交。');
+          expect(api.getTask).toHaveBeenCalledTimes(2);
+          fireEvent.click(screen.getByRole('button', { name: '重新同步' }));
+        }
+        await waitFor(() =>
+          expect(screen.getByRole('combobox', { name: '负责人' })).toHaveTextContent('新负责人'),
+        );
+        expect(api.updateTaskFields).toHaveBeenCalledTimes(1);
+        expect(api.updateTaskFields).toHaveBeenCalledWith(
+          tenantA,
+          projectA,
+          taskA,
+          { assigneeId: memberB },
+          0,
+        );
+        await waitFor(() => expect(api.getTask).toHaveBeenCalledTimes(fails ? 3 : 2));
+        await waitFor(() => expect(client.isFetching()).toBe(0));
+      } finally {
+        finishRead();
+        candidate.mockRestore();
+      }
+    },
+  );
   it('copies only the selected task locator and excludes saved and unsaved display content', async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', {

@@ -74,6 +74,7 @@ import {
 import {
   cancelTaskReads,
   invalidateTaskScope,
+  refreshTaskAssignment,
   refreshTaskDerivedViews,
   taskChildrenQuery,
   taskDetailQuery,
@@ -173,6 +174,7 @@ function TaskDetailPageBody({
   const queryClient = useQueryClient();
   const { canManage, userId } = useProjectAccess(tenantId, projectId);
   const actionLock = useRef(false);
+  const syncRevision = useRef(0);
   const [acting, setActing] = useState(false);
   const [conflict, setConflict] = useState(false);
   const navigate = useNavigate();
@@ -185,7 +187,7 @@ function TaskDetailPageBody({
     enabled: Boolean(query.data?.requirementId),
   });
   const [error, setError] = useState<string | null>(null);
-  const [syncWarning, setSyncWarning] = useState(false);
+  const [syncWarning, setSyncWarning] = useState<'detail' | 'derived' | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const [titleEditing, setTitleEditing] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -253,20 +255,29 @@ function TaskDetailPageBody({
   async function run(
     action: () => Promise<TaskWriteResult>,
     fallback: string,
+    reloadDetail = false,
   ): Promise<TaskWriteResult | null> {
     if (actionLock.current) return null;
+    const revision = ++syncRevision.current;
     actionLock.current = true;
     setActing(true);
     setError(null);
-    setSyncWarning(false);
+    setSyncWarning(null);
     try {
       const updated = await action();
       await cancelTaskReads(queryClient, tenantId, projectId, taskId);
       const detailIsCurrent = syncTaskListWrite(queryClient, tenantId, projectId, updated);
+      if (reloadDetail) {
+        void reloadAssignment().catch(() => {
+          if (syncRevision.current === revision) setSyncWarning('detail');
+        });
+        setConflict(false);
+        return updated;
+      }
       void invalidateTaskScope(queryClient, tenantId, projectId, taskId, {
-        onDerivedError: () => setSyncWarning(true),
+        onDerivedError: () => setSyncWarning('derived'),
         detailIsCurrent,
-      }).catch(() => setSyncWarning(true));
+      }).catch(() => setSyncWarning('derived'));
       setConflict(false);
       return updated;
     } catch (cause) {
@@ -278,24 +289,51 @@ function TaskDetailPageBody({
       setActing(false);
     }
   }
-  // The task itself is already saved; only the derived dashboards failed to refresh.
-  async function retryDerived(): Promise<void> {
+  async function reloadAssignment(): Promise<void> {
+    const latest = await refreshTaskAssignment(
+      queryClient,
+      tenantId,
+      projectId,
+      taskId,
+      query.data?.parentTaskId,
+    );
+    syncTaskListWrite(queryClient, tenantId, projectId, {
+      id: latest.id,
+      version: latest.version,
+      updatedAt: latest.updatedAt,
+      assignee: latest.assignee,
+    });
+  }
+  // A refresh failure must never turn a completed write into another submission.
+  async function retrySync(): Promise<void> {
+    const revision = ++syncRevision.current;
     try {
-      await refreshTaskDerivedViews(queryClient, tenantId, projectId);
-      setSyncWarning(false);
+      if (syncWarning === 'detail') await reloadAssignment();
+      else await refreshTaskDerivedViews(queryClient, tenantId, projectId);
+      if (syncRevision.current === revision) setSyncWarning(null);
     } catch {
-      setSyncWarning(true);
+      // Keep the existing warning and retry only the failed read.
     }
   }
   if (query.isPending) return <TaskDetailSkeleton />;
-  if (query.isError)
+  const detailRestricted =
+    query.error instanceof ApiError && (query.error.status === 403 || query.error.status === 404);
+  if (query.isError && (!query.data || syncWarning !== 'detail' || detailRestricted)) {
+    let message = query.error instanceof ApiError ? query.error.message : '请稍后重试。';
+    if (syncWarning === 'detail')
+      message = '负责人已保存，但最新详情读取失败，请重新加载；无需再次提交。';
     return (
       <DetailError
-        message={query.error instanceof ApiError ? query.error.message : '请稍后重试。'}
-        onRetry={() => void query.refetch()}
+        message={message}
+        onRetry={() => {
+          if (syncWarning === 'detail') void retrySync();
+          else void query.refetch();
+        }}
       />
     );
+  }
   const task = query.data;
+  if (!task) return <TaskDetailSkeleton />;
   const archived = project.data?.status === 'archived';
   const actions = statusActions(task.status);
   async function submitBlocked(): Promise<void> {
@@ -352,6 +390,7 @@ function TaskDetailPageBody({
     void run(
       () => updateTaskFields(tenantId, projectId, taskId, { assigneeId: value }, task.version),
       '更新负责人未完成，请重试。',
+      true,
     );
   }
   function changePriority(value: TaskPriority): void {
@@ -681,14 +720,20 @@ function TaskDetailPageBody({
           )}
           {syncWarning && (
             <Alert>
-              <AlertTitle>概览数据未同步</AlertTitle>
+              <AlertTitle>
+                {syncWarning === 'detail' ? '任务详情未同步' : '概览数据未同步'}
+              </AlertTitle>
               <AlertDescription className="flex flex-wrap items-center gap-2">
-                <span>任务本身已保存；工作台、概览与风险视图刷新失败，可能暂时显示旧值。</span>
+                <span>
+                  {syncWarning === 'detail'
+                    ? '负责人已保存，但最新详情读取失败；请重新同步，无需再次提交。'
+                    : '任务本身已保存；工作台、概览与风险视图刷新失败，可能暂时显示旧值。'}
+                </span>
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() => void retryDerived()}
+                  onClick={() => void retrySync()}
                 >
                   重新同步
                 </Button>
@@ -819,9 +864,17 @@ function TaskDetailPageBody({
           onCommentDirty={setCommentDirty}
           onPlanDirty={setPlanDirty}
           onAttachmentsChanged={() => invalidateTaskScope(queryClient, tenantId, projectId, taskId)}
-          onAttach={(mountIds) =>
-            attachTaskFiles(tenantId, projectId, taskId, mountIds, task.version)
-          }
+          onAttach={async (mountIds) => {
+            const updated = await attachTaskFiles(
+              tenantId,
+              projectId,
+              taskId,
+              mountIds,
+              task.version,
+            );
+            await cancelTaskReads(queryClient, tenantId, projectId, taskId);
+            syncTaskListWrite(queryClient, tenantId, projectId, updated);
+          }}
         />
       </div>
       {/* 进入阻塞：B-05 要求必填阻塞原因。 */}

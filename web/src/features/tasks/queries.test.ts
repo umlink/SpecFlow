@@ -1,7 +1,45 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { invalidateTaskScope, refreshTaskDerivedViews } from './queries';
+import {
+  invalidateTaskScope,
+  refreshTaskDerivedViews,
+  refreshTaskAssignment,
+  taskDetailQuery,
+  taskScope,
+} from './queries';
+import * as api from './api';
+import { projectA, taskA, taskDetailFixture, tenantA } from './task-fixtures.test-support';
+
+it('refreshes only the assigned task detail and marks affected active views stale without reading them', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const readOther = vi.fn(() => Promise.resolve('refetched'));
+  const overviewKey = ['tenant', tenantA, 'project', projectA, 'overview'];
+  const timeKey = ['tenant', tenantA, 'time'];
+  const overview = new QueryObserver(client, {
+    queryKey: overviewKey,
+    initialData: 'cached',
+    staleTime: Infinity,
+    queryFn: readOther,
+  });
+  const unsubscribe = overview.subscribe(() => undefined);
+  client.setQueryData(timeKey, 'unchanged');
+  client.setQueryData([...taskScope(tenantA, projectA), 'list', {}], { items: [] });
+  const latest = taskDetailFixture({ version: 1 });
+  const read = vi.spyOn(api, 'getTask').mockResolvedValue(latest);
+  try {
+    await expect(refreshTaskAssignment(client, tenantA, projectA, taskA)).resolves.toEqual(latest);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(readOther).not.toHaveBeenCalled();
+    expect(client.getQueryState(overviewKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(timeKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryData(taskDetailQuery(tenantA, projectA, taskA).queryKey)).toEqual(latest);
+  } finally {
+    read.mockRestore();
+    unsubscribe();
+    client.clear();
+  }
+});
 
 it('reports a derived refresh failure and only resolves a retry after a successful read', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

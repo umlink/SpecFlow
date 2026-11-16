@@ -6,9 +6,100 @@ import { requestHash } from '../../common/utils/idempotency.js';
 import { notificationEventSchema, notificationTypeSchema } from './notification-event.js';
 import type { NotificationEvent, NotificationType } from './notification-event.js';
 import { taskTerminalStatusValues } from '../work-items/work-item-status.js';
+import type { ProjectContext } from '../access/access.service.js';
+
+function notificationData(
+  event: NotificationEvent,
+  userId: string,
+  type: NotificationType,
+): Prisma.NotificationsCreateManyInput {
+  return {
+    id: newId(),
+    tenantId: event.tenantId,
+    projectId: event.projectId,
+    userId,
+    type,
+    actorId: event.actorId,
+    documentType: event.documentType,
+    documentId: event.documentId,
+    titleSnapshot: event.title,
+    bodySnapshot: event.body ?? null,
+    dedupeKey: requestHash({
+      eventId: event.eventId,
+      projectId: event.projectId,
+      documentType: event.documentType,
+      documentId: event.documentId,
+    }),
+  };
+}
+
+const preferenceFlag = z
+  .union([z.boolean(), z.literal(0), z.literal(1), z.literal(0n), z.literal(1n)])
+  .transform((value) => value === true || value === 1 || value === 1n);
 
 @Injectable()
 export class NotificationsService {
+  /** Caller holds this active scope and the updated task row until the SAME transaction commits. */
+  async emitTaskAssignment(
+    tx: Prisma.TransactionClient,
+    scope: ProjectContext,
+    input: {
+      taskId: string;
+      taskVersion: number;
+      title: string;
+      actorId: string;
+      previousAssigneeId: string | null;
+      assigneeId: string | null;
+    },
+  ): Promise<number> {
+    if (scope.tenant.status !== 'active' || scope.project.status !== 'active') return 0;
+    const event = notificationEventSchema.parse({
+      eventId: `task.assignment.${input.taskId}.${input.taskVersion}`,
+      tenantId: scope.tenant.id,
+      projectId: scope.project.id,
+      type: 'task_assigned',
+      documentType: 'task',
+      documentId: input.taskId,
+      title: input.title,
+      actorId: input.actorId,
+      recipientIds: [input.previousAssigneeId, input.assigneeId].filter((id) => id !== null),
+    });
+    const candidates = [...new Set(event.recipientIds)].filter((id) => id !== event.actorId).sort();
+    if (!candidates.length) return 0;
+    // This current locking read retains membership, account and preference protection.
+    // Source existence and scope are already protected by the owning task update.
+    const receivers = z
+      .array(
+        z.object({
+          userId: z.string(),
+          enabled: preferenceFlag.nullable(),
+          defaultEnabled: z
+            .enum(['true', 'false'])
+            .nullable()
+            .transform((value) => (value === null ? null : value === 'true')),
+        }),
+      )
+      .parse(
+        await tx.$queryRaw`
+      SELECT pm.user_id AS userId,pref.enabled,
+        JSON_UNQUOTE(JSON_EXTRACT(settings.notification_defaults,'$.task_assigned')) AS defaultEnabled
+      FROM project_members pm
+      INNER JOIN tenant_members tm ON tm.tenant_id=pm.tenant_id AND tm.user_id=pm.user_id
+      INNER JOIN users u ON u.id=pm.user_id
+      LEFT JOIN tenant_settings settings ON settings.tenant_id=pm.tenant_id
+      LEFT JOIN notification_preferences pref ON pref.tenant_id=pm.tenant_id AND pref.user_id=pm.user_id AND pref.type='task_assigned'
+      WHERE pm.tenant_id=${event.tenantId} AND pm.project_id=${event.projectId}
+        AND pm.status='active' AND tm.status='active' AND u.status='active'
+        AND pm.user_id IN (${Prisma.join(candidates)})
+      ORDER BY pm.user_id FOR SHARE
+    `,
+      );
+    const data = receivers
+      .filter((row) => row.enabled ?? row.defaultEnabled ?? true)
+      .map((row) => notificationData(event, row.userId, 'task_assigned'));
+    if (!data.length) return 0;
+    return (await tx.notifications.createMany({ data, skipDuplicates: true })).count;
+  }
   // The caller supplies a REAL successful business event and its complete receiver
   // matrix, inside the same transaction as the source change. Never emit on click.
   async emit(tx: Prisma.TransactionClient, input: NotificationEvent): Promise<number> {
@@ -91,11 +182,10 @@ export class NotificationsService {
     const defaults = z
       .partialRecord(notificationTypeSchema, z.boolean())
       .parse(settings?.defaults ?? {});
-    const flag = z
-      .union([z.boolean(), z.literal(0), z.literal(1), z.literal(0n), z.literal(1n)])
-      .transform((value) => value === true || value === 1 || value === 1n);
     const preferences = z
-      .array(z.object({ userId: z.string(), type: notificationTypeSchema, enabled: flag }))
+      .array(
+        z.object({ userId: z.string(), type: notificationTypeSchema, enabled: preferenceFlag }),
+      )
       .parse(
         await tx.$queryRaw`SELECT user_id AS userId,type,enabled FROM notification_preferences WHERE tenant_id=${event.tenantId} AND user_id IN (${Prisma.join(receivers.map((row) => row.userId))}) FOR SHARE`,
       );
@@ -106,24 +196,7 @@ export class NotificationsService {
         event.type === 'comment' && mentions.has(userId) ? 'mention' : event.type;
       const personal = preferences.find((pref) => pref.userId === userId && pref.type === type);
       if (!(personal?.enabled ?? defaults[type] ?? true)) continue;
-      data.push({
-        id: newId(),
-        tenantId: event.tenantId,
-        projectId: event.projectId,
-        userId,
-        type,
-        actorId: event.actorId,
-        documentType: event.documentType,
-        documentId: event.documentId,
-        titleSnapshot: event.title,
-        bodySnapshot: event.body ?? null,
-        dedupeKey: requestHash({
-          eventId: event.eventId,
-          projectId: event.projectId,
-          documentType: event.documentType,
-          documentId: event.documentId,
-        }),
-      });
+      data.push(notificationData(event, userId, type));
     }
     if (!data.length) return 0;
     return (await tx.notifications.createMany({ data, skipDuplicates: true })).count;

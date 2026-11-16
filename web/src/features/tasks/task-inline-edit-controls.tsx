@@ -107,11 +107,6 @@ export function TaskInlineEditFeedback({
           {edit.notice}
         </p>
       )}
-      {edit.pending && (
-        <p role="status" className="text-xs text-muted-foreground">
-          正在保存任务…
-        </p>
-      )}
       {edit.unknown && !edit.showDialog && (
         <Alert variant="destructive">
           <AlertDescription>

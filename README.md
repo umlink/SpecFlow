@@ -200,6 +200,7 @@ pnpm --dir web api:check
 | 内容           | 入口                                                                                    |
 | -------------- | --------------------------------------------------------------------------------------- |
 | 产品设计       | [产品定位、业务流程、功能与交互边界](docs/product-design.md)                            |
+| 流程待办       | [测试、缺陷与并行迭代复核和待办](docs/testing-defects-iterations-backlog.md)              |
 | 权限体系       | [权限速览、规则依据与变更约定](docs/permissions.md)                                     |
 | 工作区开发约定 | [根 AGENTS.md](AGENTS.md) · [Web 约定](web/AGENTS.md) · [Server 约定](server/AGENTS.md) |
 | 前端开发       | [Web README](web/README.md) · [前端规范](web/docs/development.md)                       |

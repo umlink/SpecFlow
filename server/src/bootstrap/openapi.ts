@@ -6,8 +6,8 @@ import { problemSchema } from '../common/dto/problem.dto.js';
 
 export function createOpenApiDocument(app: NestFastifyApplication) {
   const config = new DocumentBuilder()
-    .setTitle('AIFlow API')
-    .setDescription('AIFlow v1 API; only implemented controller operations are exported.')
+    .setTitle('SpecFlow API')
+    .setDescription('SpecFlow v1 API; only implemented controller operations are exported.')
     .addBearerAuth()
     .addCookieAuth(
       REFRESH_COOKIE_NAME,

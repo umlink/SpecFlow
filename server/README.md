@@ -1,4 +1,4 @@
-# AIFlow Server
+# SpecFlow Server
 
 NestJS 12 / Fastify 5 / Prisma 6 / MySQL，使用 TypeScript strict、ESM、Zod 4 和 Vitest；版本以 package.json 和锁文件为准。业务按模块组织，覆盖身份与多租户授权、项目协作、需求/任务/迭代、测试/缺陷、工时、附件与 SpecFlow REST。开发遵循 [根约定](../AGENTS.md) 与 [后端约定](AGENTS.md)。
 

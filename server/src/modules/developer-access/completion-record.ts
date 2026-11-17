@@ -9,7 +9,7 @@ export function completionRecord(input: CompleteMyTaskInput): string {
   const text = [
     '### 编码助手完成记录',
     `客户端（自报）：${literal(input.clientName)}`,
-    '检查结果由客户端报告，未由 AIFlow 执行或证明。',
+    '检查结果由客户端报告，未由 SpecFlow 执行或证明。',
     '#### 工作摘要',
     literal(input.summary),
     '#### 实际检查',

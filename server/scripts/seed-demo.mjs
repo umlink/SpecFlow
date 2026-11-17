@@ -76,7 +76,7 @@ export async function seedDemo(db, raw) {
           data: {
             id: DEMO_IDS.tenant,
             slug: 'aiflow-demo',
-            name: 'AIFlow 独立演示组织',
+            name: 'SpecFlow 独立演示组织',
             status: 'active',
             ownerUserId: DEMO_IDS.owner,
             activatedAt: new Date(),

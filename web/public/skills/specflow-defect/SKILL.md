@@ -1,11 +1,11 @@
 ---
 name: specflow-defect
-description: 粘贴 AIFlow 缺陷的“复制给 AI”内容后，直接定位、复现、修复和验证，确认后简短回写，等待网页人工复测。也支持查询、新建或更新本人缺陷。
+description: 粘贴 SpecFlow 缺陷的“复制给 AI”内容后，直接定位、复现、修复和验证，确认后简短回写，等待网页人工复测。也支持查询、新建或更新本人缺陷。
 metadata:
-  version: 1.2.1
+  version: 1.2.2
 ---
 
-版本：`1.2.1`。
+版本：`1.2.2`。
 
 # SpecFlow 本人缺陷
 

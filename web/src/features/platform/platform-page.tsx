@@ -43,7 +43,7 @@ export function PlatformPage() {
       <div className="flex w-full flex-col gap-6">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <Link to={paths.home} aria-label="AIFlow 首页">
+            <Link to={paths.home} aria-label="SpecFlow 首页">
               <Brand />
             </Link>
             <span className="rounded-full bg-foreground/5 px-2.5 py-1 text-xs text-muted-foreground">

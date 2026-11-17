@@ -20,7 +20,7 @@ export function Brand({
       </span>
       {!compact && (
         <span className="flex flex-col text-left">
-          <strong className="text-base font-semibold tracking-tight">AIFlow</strong>
+          <strong className="text-base font-semibold tracking-tight">SpecFlow</strong>
           <span className="text-[10px] tracking-[0.16em] opacity-60">让协作自然发生</span>
         </span>
       )}

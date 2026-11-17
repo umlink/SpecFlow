@@ -2,10 +2,10 @@
 name: specflow-init
 description: 在当前项目初始化 SpecFlow，接收网页复制的 origin/token JSON，保存 .specflow/config.json 并配置 Git 忽略。只准备本地配置，不登录、不扫描工程。
 metadata:
-  version: 1.2.1
+  version: 1.2.2
 ---
 
-版本：`1.2.1`。
+版本：`1.2.2`。
 
 # SpecFlow 初始化
 

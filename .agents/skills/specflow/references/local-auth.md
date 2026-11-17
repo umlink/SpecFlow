@@ -8,12 +8,12 @@ init、login 与业务入口共用本节。项目目录取用户指定目录，�
 
 ```json
 {
-  "origin": "https://aiflow.example.com",
+  "origin": "https://specflow.example.com",
   "token": "<网页生成的组织授权 Token>"
 }
 ```
 
-固定保存到 `<项目目录>/.specflow/config.json`。`token` 是长期授权 PAT，不是网页 JWT 或短期 accessToken。提示统一为：**请粘贴 AIFlow 接入页「复制配置」得到的完整 JSON。** 已有完整配置且未提供新值时复用；不分别询问地址和 Token，不读取旧的分离凭据文件。
+固定保存到 `<项目目录>/.specflow/config.json`。`token` 是长期授权 PAT，不是网页 JWT 或短期 accessToken。提示统一为：**请粘贴 SpecFlow 接入页「复制配置」得到的完整 JSON。** 已有完整配置且未提供新值时复用；不分别询问地址和 Token，不读取旧的分离凭据文件。
 
 ## 校验、目录与保存
 

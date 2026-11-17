@@ -1,11 +1,11 @@
 ---
 name: specflow-plan
-description: 分析 AIFlow 需求与 PRD 的任务覆盖，规划增量任务，并在确认具体清单后导入。用于需求拆解和补齐任务，不执行代码或自动完成任务。
+description: 分析 SpecFlow 需求与 PRD 的任务覆盖，规划增量任务，并在确认具体清单后导入。用于需求拆解和补齐任务，不执行代码或自动完成任务。
 metadata:
-  version: 1.2.1
+  version: 1.2.2
 ---
 
-版本：`1.2.1`。
+版本：`1.2.2`。
 
 # SpecFlow 任务规划
 

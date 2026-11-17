@@ -56,7 +56,7 @@ flowchart TD
 sequenceDiagram
   actor U as 用户
   participant S as SpecFlow
-  participant A as AIFlow
+  participant A as SpecFlow
   U->>S: 查询选定任务
   S->>A: 读取任务上下文
   A-->>S: 正文、版本与来源

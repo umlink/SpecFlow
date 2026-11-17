@@ -42,7 +42,7 @@ describe('structured AI work item request', () => {
       expect(text).toContain(action);
       expect(text).not.toContain('http');
       expect(text).not.toContain('requirementId');
-      expect(text).not.toContain('AIFlow 引用');
+      expect(text).not.toContain('SpecFlow 引用');
       expect(text.length).toBeLessThan(420);
     },
   );

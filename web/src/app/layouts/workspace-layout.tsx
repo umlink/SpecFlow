@@ -81,7 +81,7 @@ function WorkspaceSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="h-16 shrink-0 justify-center border-b border-sidebar-border px-4 py-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
-        <Link to={paths.workbench(tenantId)} aria-label="AIFlow 工作台">
+        <Link to={paths.workbench(tenantId)} aria-label="SpecFlow 工作台">
           <Brand compact={state === 'collapsed' && !isMobile} />
         </Link>
       </SidebarHeader>

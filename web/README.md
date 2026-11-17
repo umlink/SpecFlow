@@ -1,4 +1,4 @@
-# AIFlow Web
+# SpecFlow Web
 
 React 19 / TypeScript / Vite 8 / React Router 7，沿用 shadcn Base UI / neutral 主题。包含工作台、项目、需求与验收标准、任务列表/看板、迭代、测试与缺陷、工时、组织/平台管理与需求资料等业务页面。项目由根 Git 仓库统一管理，开发遵循 [根约定](../AGENTS.md) 与 [前端约定](AGENTS.md)。
 

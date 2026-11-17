@@ -101,8 +101,8 @@ export function LoginPage() {
   }
   return (
     <main className="login-page">
-      <section className="login-story" aria-label="AIFlow 团队协作">
-        <Link to={paths.home} className="w-fit" aria-label="AIFlow 首页">
+      <section className="login-story" aria-label="SpecFlow 团队协作">
+        <Link to={paths.home} className="w-fit" aria-label="SpecFlow 首页">
           <Brand inverse />
         </Link>
         <div className="login-story-body">
@@ -155,7 +155,7 @@ export function LoginPage() {
           </div>
         </div>
         <p className="login-story-footer">
-          清晰的工作，默契的团队。<span>AIFlow · 团队协作平台</span>
+          清晰的工作，默契的团队。<span>SpecFlow · 团队协作平台</span>
         </p>
       </section>
       <section className="login-form-side">
@@ -168,7 +168,7 @@ export function LoginPage() {
           </span>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight">欢迎回来</h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            登录 AIFlow，继续推进今天的重要工作。
+            登录 SpecFlow，继续推进今天的重要工作。
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
             还没有账号？
@@ -288,7 +288,7 @@ export function LoginPage() {
           </p>
         </div>
         <footer className="login-footer">
-          加入组织需要管理员提供的有效邀请。<span>AIFlow，让协作自然发生。</span>
+          加入组织需要管理员提供的有效邀请。<span>SpecFlow，让协作自然发生。</span>
         </footer>
       </section>
     </main>

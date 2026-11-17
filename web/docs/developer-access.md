@@ -1,6 +1,6 @@
 # 编码助手接入：SpecFlow REST Skills
 
-SpecFlow 使用宿主 HTTP 能力直接调用开发者 REST，运行时无专用脚本、Node.js、MCP 或全局 CLI 依赖。可选的一键安装方式使用 Node.js 与 `skills` CLI；人工安装不需要它们。历史 MCP 路由已移除；宿主通过 specflow-test 和开发者 REST 直接执行与回写单条用例。
+SpecFlow Skills 使用宿主 HTTP 能力直接调用开发者 REST，运行时无专用脚本、Node.js、MCP 或全局 CLI 依赖。可选的一键安装方式使用 Node.js 与 `skills` CLI；人工安装不需要它们。历史 MCP 路由已移除；宿主通过 specflow-test 和开发者 REST 直接执行与回写单条用例。
 
 ## 安装全部独立入口
 
@@ -51,7 +51,7 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill "
 
 ```json
 {
-  "origin": "https://aiflow.example.com",
+  "origin": "https://specflow.example.com",
   "token": "<网页生成的组织授权 Token>"
 }
 ```

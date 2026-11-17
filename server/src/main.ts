@@ -36,11 +36,11 @@ async function bootstrap(): Promise<void> {
       // Stop accepting HTTP and claiming jobs, then keep Prisma alive until both drain.
       const httpClosed = app.getHttpAdapter().getInstance().close();
       const jobsDrained = await app.get(JobsScheduler).stopAndDrain(10000);
-      if (!jobsDrained) process.stderr.write('AIFlow job drain timed out.\n');
+      if (!jobsDrained) process.stderr.write('SpecFlow job drain timed out.\n');
       await httpClosed;
       await app.close();
     } catch {
-      process.stderr.write('AIFlow graceful shutdown failed.\n');
+      process.stderr.write('SpecFlow graceful shutdown failed.\n');
       process.exitCode = 1;
     } finally {
       clearTimeout(deadline);
@@ -55,6 +55,6 @@ async function bootstrap(): Promise<void> {
 }
 
 bootstrap().catch(() => {
-  process.stderr.write('AIFlow server failed to start. Check configuration and server logs.\n');
+  process.stderr.write('SpecFlow server failed to start. Check configuration and server logs.\n');
   process.exitCode = 1;
 });

@@ -1,11 +1,11 @@
 ---
 name: specflow-prd
-description: 分析或维护 AIFlow 需求及 PRD、HTML/ZIP 交互稿。新建时逐项收集字段并确认创建；更新时读取指定已有需求、确认差异并按版本保存，仅按需替换原资料节点或补充业务模块。
+description: 分析或维护 SpecFlow 需求及 PRD、HTML/ZIP 交互稿。新建时逐项收集字段并确认创建；更新时读取指定已有需求、确认差异并按版本保存，仅按需替换原资料节点或补充业务模块。
 metadata:
-  version: 1.2.1
+  version: 1.2.2
 ---
 
-版本：`1.2.1`。
+版本：`1.2.2`。
 
 # SpecFlow 创建或更新需求与资料
 

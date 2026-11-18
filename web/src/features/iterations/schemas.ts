@@ -3,7 +3,14 @@ import type { operations } from '@/lib/api/schema';
 
 const instant = z.iso.datetime({ offset: true });
 const count = z.number().int().nonnegative();
-export const iterationStatusSchema = z.enum(['planned', 'active', 'completed']);
+export const iterationStatusValues = [
+  'not_started',
+  'in_development',
+  'in_testing',
+  'pending_release',
+  'published',
+] as const;
+export const iterationStatusSchema = z.enum(iterationStatusValues);
 /** The contract distinguishes a measured segment (with date range) from no execution. */
 const summaryBase = {
   taskCount: count,
@@ -45,7 +52,6 @@ export const iterationSummarySchema = z.union([
 export const iterationExecutionSchema = z.object({
   startedAt: instant,
   endedAt: instant.nullable(),
-  closeSeq: count.nullable(),
 });
 export const iterationOptionSchema = z.object({
   id: z.uuid(),
@@ -77,44 +83,37 @@ export const iterationDetailSchema = iterationOptionSchema.extend({
 }) satisfies z.ZodType<
   operations['getIteration']['responses'][200]['content']['application/json']['data']
 >;
-/** Status actions additionally return the fresh close snapshot id. */
-export const iterationClosedSchema = iterationDetailSchema.extend({
-  closeSnapshotId: z.uuid(),
-}) satisfies z.ZodType<
-  operations['closeIteration']['responses'][200]['content']['application/json']['data']
->;
-export const closePreviewSchema = z.object({
-  version: count,
-  summaryHash: z.string(),
-  summary: measuredSummarySchema,
-}) satisfies z.ZodType<
-  operations['previewIteration']['responses'][200]['content']['application/json']['data']
->;
-export const closeRecordSchema = z.object({
+const riskItemSchema = z.object({
   id: z.uuid(),
-  closeSeq: count,
-  executionStartedAt: instant,
-  executionEndedAt: instant,
-  completedCount: count,
-  cancelledCount: count,
-  remainingCount: count,
-  requirementCount: count,
-  completedRequirementCount: count,
-  cancelledRequirementCount: count,
-  remainingRequirementCount: count,
-  estimateHours: z.string(),
-  actualHours: z.string(),
-}) satisfies z.ZodType<
-  operations['closesIteration']['responses'][200]['content']['application/json']['data']['items'][number]
->;
-export const closeListSchema = z.object({
-  items: z.array(closeRecordSchema),
+  code: z.string(),
+  title: z.string(),
+  status: z.string(),
+});
+export const iterationRisksSchema = z.object({
+  tasks: z.array(riskItemSchema),
+  testCases: z.array(riskItemSchema),
+  defects: z.array(riskItemSchema),
+});
+export const releasePreviewSchema = z.object({
+  version: count,
+  riskHash: z.string(),
+  risks: iterationRisksSchema,
+});
+export const iterationHistorySchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      from: iterationStatusSchema,
+      to: iterationStatusSchema,
+      actor: z.object({ id: z.uuid(), displayName: z.string() }),
+      reasonMd: z.string().nullable(),
+      risks: iterationRisksSchema.nullable(),
+      createdAt: z.string(),
+    }),
+  ),
   total: count,
-  offset: count,
-  limit: count,
-}) satisfies z.ZodType<
-  operations['closesIteration']['responses'][200]['content']['application/json']['data']
->;
+});
+export type IterationRisks = z.infer<typeof iterationRisksSchema>;
 export const burndownSchema = z.object({
   unit: z.enum(['tasks']),
   historyInsufficient: z.boolean(),
@@ -123,52 +122,6 @@ export const burndownSchema = z.object({
   idealPoints: z.array(z.object({ date: z.string(), remaining: z.number() })),
 }) satisfies z.ZodType<
   operations['burndownIteration']['responses'][200]['content']['application/json']['data']
->;
-export const closeSnapshotSchema = z.object({
-  id: z.uuid(),
-  closeSeq: count,
-  executionStartedAt: instant,
-  executionEndedAt: instant,
-  completedCount: count,
-  cancelledCount: count,
-  remainingCount: count,
-  requirementCount: count,
-  completedRequirementCount: count,
-  cancelledRequirementCount: count,
-  remainingRequirementCount: count,
-  estimateHours: z.string(),
-  actualHours: z.string(),
-  snapshot: z.object({
-    schemaVersion: z.literal(1),
-    iteration: z.object({
-      id: z.uuid(),
-      name: z.string(),
-      plannedStartDate: z.string(),
-      plannedEndDate: z.string(),
-    }),
-    summary: measuredSummarySchema,
-    tasks: z.array(
-      z.object({
-        id: z.uuid(),
-        title: z.string(),
-        status: z.string(),
-        version: count,
-        estimateHours: z.string().nullable(),
-        actualHours: z.string(),
-      }),
-    ),
-    requirements: z.array(
-      z.object({
-        id: z.uuid(),
-        title: z.string(),
-        status: z.string(),
-        version: count,
-      }),
-    ),
-    burndown: burndownSchema,
-  }),
-}) satisfies z.ZodType<
-  operations['closeDetailIteration']['responses'][200]['content']['application/json']['data']
 >;
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '请选择日期');
 export const iterationFormSchema = z
@@ -188,9 +141,5 @@ export type IterationSummary = z.infer<typeof iterationSummarySchema>;
 export type IterationOption = z.infer<typeof iterationOptionSchema>;
 export type IterationList = z.infer<typeof iterationListSchema>;
 export type IterationDetail = z.infer<typeof iterationDetailSchema>;
-export type ClosePreview = z.infer<typeof closePreviewSchema>;
-export type CloseRecord = z.infer<typeof closeRecordSchema>;
-export type CloseList = z.infer<typeof closeListSchema>;
 export type Burndown = z.infer<typeof burndownSchema>;
-export type CloseSnapshot = z.infer<typeof closeSnapshotSchema>;
 export type IterationFormValues = z.infer<typeof iterationFormSchema>;

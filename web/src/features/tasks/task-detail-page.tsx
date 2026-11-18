@@ -690,11 +690,7 @@ function TaskDetailPageBody({
                   editing ||
                   titleEditing ||
                   commentDirty ||
-                  task.hasCloseSnapshot ||
                   (!canManage && task.createdBy.id !== userId)
-                }
-                title={
-                  task.hasCloseSnapshot ? '已进入关闭快照的任务不能删除，请改用取消。' : undefined
                 }
                 onClick={() => setDeleteOpen(true)}
               >
@@ -954,9 +950,7 @@ function TaskDetailPageBody({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>重开任务</DialogTitle>
-            <DialogDescription>
-              任务将重开为待办；重开不改变需求状态。关联需求仍属已完成迭代时会失败，请先重开需求。
-            </DialogDescription>
+            <DialogDescription>任务将重开为待办，需求状态和迭代归属保持不变。</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button

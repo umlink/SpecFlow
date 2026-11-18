@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 5fb4f6ea854b9969a09ecfb6d19f7f6107d39f418f2166c0e31979c0f1240945
+// Generated from web/openapi.json; SHA-256: 116af6bacacfd5f85b07c907bc7d706c8335b21e902d1e4acb963eadef3f9f38
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -595,22 +595,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/velocity": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getIterationVelocity"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}": {
         parameters: {
             query?: never;
@@ -627,7 +611,7 @@ export interface paths {
         patch: operations["updateIteration"];
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/start": {
+    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/transition": {
         parameters: {
             query?: never;
             header?: never;
@@ -636,53 +620,21 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["startIteration"];
+        post: operations["transitionIteration"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/reopen": {
+    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/release-preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post: operations["reopenIteration"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["closeIteration"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/close-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["previewIteration"];
+        get: operations["previewIterationRelease"];
         put?: never;
         post?: never;
         delete?: never;
@@ -691,30 +643,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/closes": {
+    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/history": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["closesIteration"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/closes/{seq}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["closeDetailIteration"];
+        get: operations["listIterationHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2064,7 +2000,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description List planned and active iterations visible in the current project for requirement creation. */
+        /** @description List schedulable iterations visible in the current project for requirement creation. */
         post: operations["developerAvailableIterations"];
         delete?: never;
         options?: never;
@@ -9066,7 +9002,7 @@ export interface operations {
             query?: {
                 q?: string;
                 code?: string;
-                status?: "planned" | "active" | "completed";
+                status?: "not_started" | "in_development" | "in_testing" | "pending_release" | "published";
                 offset?: number;
                 limit?: number;
             };
@@ -9143,7 +9079,7 @@ export interface operations {
                                 code: string;
                                 name: string;
                                 /** @enum {string} */
-                                status: "planned" | "active" | "completed";
+                                status: "not_started" | "in_development" | "in_testing" | "pending_release" | "published";
                                 plannedStartDate: string;
                                 plannedEndDate: string;
                                 actualStartedAt: string | null;
@@ -9152,7 +9088,6 @@ export interface operations {
                                 currentExecution: {
                                     startedAt: string;
                                     endedAt: string | null;
-                                    closeSeq: number | null;
                                 } | null;
                                 requirementCount: number;
                                 taskCount: number;
@@ -9375,7 +9310,7 @@ export interface operations {
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
-                            status: "planned" | "active" | "completed";
+                            status: "not_started" | "in_development" | "in_testing" | "pending_release" | "published";
                             plannedStartDate: string;
                             plannedEndDate: string;
                             actualStartedAt: string | null;
@@ -9384,164 +9319,9 @@ export interface operations {
                             currentExecution: {
                                 startedAt: string;
                                 endedAt: string | null;
-                                closeSeq: number | null;
                             } | null;
                             requirementCount: number;
                             taskCount: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getIterationVelocity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantId: string;
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** @enum {string} */
-                            unit: "tasks";
-                            /** @enum {string} */
-                            basis: "latest_close_snapshot_per_iteration";
-                            items: {
-                                /** Format: uuid */
-                                iterationId: string;
-                                code: string;
-                                name: string;
-                                closeSeq: number;
-                                closedAt: string;
-                                completedCount: number;
-                            }[];
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -9739,7 +9519,7 @@ export interface operations {
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
-                            status: "planned" | "active" | "completed";
+                            status: "not_started" | "in_development" | "in_testing" | "pending_release" | "published";
                             plannedStartDate: string;
                             plannedEndDate: string;
                             actualStartedAt: string | null;
@@ -9748,7 +9528,6 @@ export interface operations {
                             currentExecution: {
                                 startedAt: string;
                                 endedAt: string | null;
-                                closeSeq: number | null;
                             } | null;
                             requirementCount: number;
                             taskCount: number;
@@ -10097,7 +9876,7 @@ export interface operations {
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
-                            status: "planned" | "active" | "completed";
+                            status: "not_started" | "in_development" | "in_testing" | "pending_release" | "published";
                             plannedStartDate: string;
                             plannedEndDate: string;
                             actualStartedAt: string | null;
@@ -10106,7 +9885,6 @@ export interface operations {
                             currentExecution: {
                                 startedAt: string;
                                 endedAt: string | null;
-                                closeSeq: number | null;
                             } | null;
                             requirementCount: number;
                             taskCount: number;
@@ -10230,7 +10008,7 @@ export interface operations {
             };
         };
     };
-    startIteration: {
+    transitionIteration: {
         parameters: {
             query?: never;
             header: {
@@ -10247,445 +10025,12 @@ export interface operations {
             content: {
                 "application/json": {
                     version: number;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            summary?: ({
-                                taskCount: number;
-                                completedCount: number;
-                                cancelledCount: number;
-                                remainingCount: number;
-                                unestimatedCount: number;
-                                requirementCount: number;
-                                completedRequirementCount: number;
-                                cancelledRequirementCount: number;
-                                remainingRequirementCount: number;
-                                requirementCompletionRate: string | null;
-                                estimateHours: string;
-                                actualHours: string;
-                                cancelledActualHours: string;
-                                /** @enum {string} */
-                                timeBasis: "task_work_date_range";
-                                dateRange: {
-                                    startDate: string;
-                                    endDate: string;
-                                };
-                                statsAsOf: string;
-                                /** @enum {boolean} */
-                                nonExclusive: true;
-                                timezone: string;
-                            } | {
-                                taskCount: number;
-                                completedCount: number;
-                                cancelledCount: number;
-                                remainingCount: number;
-                                unestimatedCount: number;
-                                requirementCount: number;
-                                completedRequirementCount: number;
-                                cancelledRequirementCount: number;
-                                remainingRequirementCount: number;
-                                requirementCompletionRate: string | null;
-                                estimateHours: string;
-                                /** @enum {string|null} */
-                                actualHours: null;
-                                /** @enum {string|null} */
-                                cancelledActualHours: null;
-                                /** @enum {string|null} */
-                                timeBasis: null;
-                                /** @enum {string|null} */
-                                dateRange: null;
-                                statsAsOf: string;
-                                /** @enum {boolean} */
-                                nonExclusive: true;
-                                timezone: string;
-                            }) | null;
-                            /** Format: uuid */
-                            id: string;
-                            code: string;
-                            name: string;
-                            goalMd: string | null;
-                            /** @enum {string} */
-                            status: "planned" | "active" | "completed";
-                            plannedStartDate: string;
-                            plannedEndDate: string;
-                            actualStartedAt: string | null;
-                            actualEndedAt: string | null;
-                            version: number;
-                            currentExecution: {
-                                startedAt: string;
-                                endedAt: string | null;
-                                closeSeq: number | null;
-                            } | null;
-                            requirementCount: number;
-                            taskCount: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    reopenIteration: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    version: number;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            summary?: ({
-                                taskCount: number;
-                                completedCount: number;
-                                cancelledCount: number;
-                                remainingCount: number;
-                                unestimatedCount: number;
-                                requirementCount: number;
-                                completedRequirementCount: number;
-                                cancelledRequirementCount: number;
-                                remainingRequirementCount: number;
-                                requirementCompletionRate: string | null;
-                                estimateHours: string;
-                                actualHours: string;
-                                cancelledActualHours: string;
-                                /** @enum {string} */
-                                timeBasis: "task_work_date_range";
-                                dateRange: {
-                                    startDate: string;
-                                    endDate: string;
-                                };
-                                statsAsOf: string;
-                                /** @enum {boolean} */
-                                nonExclusive: true;
-                                timezone: string;
-                            } | {
-                                taskCount: number;
-                                completedCount: number;
-                                cancelledCount: number;
-                                remainingCount: number;
-                                unestimatedCount: number;
-                                requirementCount: number;
-                                completedRequirementCount: number;
-                                cancelledRequirementCount: number;
-                                remainingRequirementCount: number;
-                                requirementCompletionRate: string | null;
-                                estimateHours: string;
-                                /** @enum {string|null} */
-                                actualHours: null;
-                                /** @enum {string|null} */
-                                cancelledActualHours: null;
-                                /** @enum {string|null} */
-                                timeBasis: null;
-                                /** @enum {string|null} */
-                                dateRange: null;
-                                statsAsOf: string;
-                                /** @enum {boolean} */
-                                nonExclusive: true;
-                                timezone: string;
-                            }) | null;
-                            /** Format: uuid */
-                            id: string;
-                            code: string;
-                            name: string;
-                            goalMd: string | null;
-                            /** @enum {string} */
-                            status: "planned" | "active" | "completed";
-                            plannedStartDate: string;
-                            plannedEndDate: string;
-                            actualStartedAt: string | null;
-                            actualEndedAt: string | null;
-                            version: number;
-                            currentExecution: {
-                                startedAt: string;
-                                endedAt: string | null;
-                                closeSeq: number | null;
-                            } | null;
-                            requirementCount: number;
-                            taskCount: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    closeIteration: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    version: number;
-                    summaryHash: string;
+                    /** @enum {string} */
+                    to: "not_started" | "in_development" | "in_testing" | "pending_release" | "published";
+                    reasonMd?: string;
+                    riskHash?: string;
                     /** @enum {boolean} */
-                    confirmCarryOver: true;
+                    confirmRisk?: true;
                 };
             };
         };
@@ -10754,7 +10099,7 @@ export interface operations {
                             name: string;
                             goalMd: string | null;
                             /** @enum {string} */
-                            status: "planned" | "active" | "completed";
+                            status: "not_started" | "in_development" | "in_testing" | "pending_release" | "published";
                             plannedStartDate: string;
                             plannedEndDate: string;
                             actualStartedAt: string | null;
@@ -10763,12 +10108,9 @@ export interface operations {
                             currentExecution: {
                                 startedAt: string;
                                 endedAt: string | null;
-                                closeSeq: number | null;
                             } | null;
                             requirementCount: number;
                             taskCount: number;
-                            /** Format: uuid */
-                            closeSnapshotId: string;
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -10889,7 +10231,7 @@ export interface operations {
             };
         };
     };
-    previewIteration: {
+    previewIterationRelease: {
         parameters: {
             query?: never;
             header?: never;
@@ -10912,31 +10254,29 @@ export interface operations {
                         code: 0;
                         data: {
                             version: number;
-                            summaryHash: string;
-                            summary: {
-                                taskCount: number;
-                                completedCount: number;
-                                cancelledCount: number;
-                                remainingCount: number;
-                                unestimatedCount: number;
-                                requirementCount: number;
-                                completedRequirementCount: number;
-                                cancelledRequirementCount: number;
-                                remainingRequirementCount: number;
-                                requirementCompletionRate: string | null;
-                                estimateHours: string;
-                                actualHours: string;
-                                cancelledActualHours: string;
-                                /** @enum {string} */
-                                timeBasis: "task_work_date_range";
-                                dateRange: {
-                                    startDate: string;
-                                    endDate: string;
-                                };
-                                statsAsOf: string;
-                                /** @enum {boolean} */
-                                nonExclusive: true;
-                                timezone: string;
+                            riskHash: string;
+                            risks: {
+                                tasks: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    title: string;
+                                    status: string;
+                                }[];
+                                testCases: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    title: string;
+                                    status: string;
+                                }[];
+                                defects: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    title: string;
+                                    status: string;
+                                }[];
                             };
                         };
                         message: string;
@@ -11058,7 +10398,7 @@ export interface operations {
             };
         };
     };
-    closesIteration: {
+    listIterationHistory: {
         parameters: {
             query?: {
                 offset?: number;
@@ -11086,245 +10426,43 @@ export interface operations {
                             items: {
                                 /** Format: uuid */
                                 id: string;
-                                closeSeq: number;
-                                executionStartedAt: string;
-                                executionEndedAt: string;
-                                completedCount: number;
-                                cancelledCount: number;
-                                remainingCount: number;
-                                requirementCount: number;
-                                completedRequirementCount: number;
-                                cancelledRequirementCount: number;
-                                remainingRequirementCount: number;
-                                estimateHours: string;
-                                actualHours: string;
+                                /** @enum {string} */
+                                from: "not_started" | "in_development" | "in_testing" | "pending_release" | "published";
+                                /** @enum {string} */
+                                to: "not_started" | "in_development" | "in_testing" | "pending_release" | "published";
+                                actor: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                };
+                                reasonMd: string | null;
+                                risks: {
+                                    tasks: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        code: string;
+                                        title: string;
+                                        status: string;
+                                    }[];
+                                    testCases: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        code: string;
+                                        title: string;
+                                        status: string;
+                                    }[];
+                                    defects: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        code: string;
+                                        title: string;
+                                        status: string;
+                                    }[];
+                                } | null;
+                                /** Format: date-time */
+                                createdAt: string;
                             }[];
                             total: number;
-                            offset: number;
-                            limit: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    closeDetailIteration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantId: string;
-                projectId: string;
-                id: string;
-                seq: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** Format: uuid */
-                            id: string;
-                            closeSeq: number;
-                            executionStartedAt: string;
-                            executionEndedAt: string;
-                            completedCount: number;
-                            cancelledCount: number;
-                            remainingCount: number;
-                            requirementCount: number;
-                            completedRequirementCount: number;
-                            cancelledRequirementCount: number;
-                            remainingRequirementCount: number;
-                            estimateHours: string;
-                            actualHours: string;
-                            snapshot: {
-                                /** @enum {number} */
-                                schemaVersion: 1;
-                                iteration: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    plannedStartDate: string;
-                                    plannedEndDate: string;
-                                };
-                                summary: {
-                                    taskCount: number;
-                                    completedCount: number;
-                                    cancelledCount: number;
-                                    remainingCount: number;
-                                    unestimatedCount: number;
-                                    requirementCount: number;
-                                    completedRequirementCount: number;
-                                    cancelledRequirementCount: number;
-                                    remainingRequirementCount: number;
-                                    requirementCompletionRate: string | null;
-                                    estimateHours: string;
-                                    actualHours: string;
-                                    cancelledActualHours: string;
-                                    /** @enum {string} */
-                                    timeBasis: "task_work_date_range";
-                                    dateRange: {
-                                        startDate: string;
-                                        endDate: string;
-                                    };
-                                    statsAsOf: string;
-                                    /** @enum {boolean} */
-                                    nonExclusive: true;
-                                    timezone: string;
-                                };
-                                tasks: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    status: string;
-                                    version: number;
-                                    estimateHours: string | null;
-                                    actualHours: string;
-                                }[];
-                                requirements: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    title: string;
-                                    status: string;
-                                    version: number;
-                                }[];
-                                burndown: {
-                                    /** @enum {string} */
-                                    unit: "tasks";
-                                    historyInsufficient: boolean;
-                                    plannedOverdue: boolean;
-                                    points: {
-                                        date: string;
-                                        remaining: number | null;
-                                    }[];
-                                    idealPoints: {
-                                        date: string;
-                                        remaining: number;
-                                    }[];
-                                };
-                            };
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -11447,9 +10585,7 @@ export interface operations {
     };
     burndownIteration: {
         parameters: {
-            query?: {
-                closeSeq?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 tenantId: string;
@@ -12433,7 +11569,6 @@ export interface operations {
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
-                                hasCloseSnapshot: boolean;
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -12651,7 +11786,6 @@ export interface operations {
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -12839,7 +11973,6 @@ export interface operations {
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -15163,7 +14296,6 @@ export interface operations {
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
-                                hasCloseSnapshot: boolean;
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -15394,7 +14526,6 @@ export interface operations {
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -15589,7 +14720,6 @@ export interface operations {
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
-                                hasCloseSnapshot: boolean;
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -15779,7 +14909,6 @@ export interface operations {
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -24170,7 +23299,6 @@ export interface operations {
                 personField?: "assignee" | "reporter";
                 personIds?: string[];
                 requirementIds?: string[];
-                iterationIds?: string[];
                 status?: ("reported" | "in_progress" | "waiting_design" | "ready_for_retest" | "closed" | "reopened")[];
                 resolution?: ("fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required")[];
                 severity?: ("critical" | "high" | "medium" | "low")[];
@@ -28014,7 +27142,7 @@ export interface operations {
                                 code: string;
                                 name: string;
                                 /** @enum {string} */
-                                status: "planned" | "active";
+                                status: "not_started" | "in_development" | "in_testing" | "pending_release";
                                 version: number;
                                 plannedStartDate: string;
                                 plannedEndDate: string;
@@ -28205,7 +27333,6 @@ export interface operations {
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
-                                hasCloseSnapshot: boolean;
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -28398,7 +27525,6 @@ export interface operations {
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
-                                hasCloseSnapshot: boolean;
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -28501,7 +27627,6 @@ export interface operations {
                                     } | null;
                                     /** Format: uuid */
                                     iterationId: string | null;
-                                    hasCloseSnapshot: boolean;
                                     version: number;
                                     createdBy: {
                                         /** Format: uuid */
@@ -28739,7 +27864,6 @@ export interface operations {
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -29931,7 +29055,6 @@ export interface operations {
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
-                                hasCloseSnapshot: boolean;
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -29985,7 +29108,6 @@ export interface operations {
                                     } | null;
                                     /** Format: uuid */
                                     iterationId: string | null;
-                                    hasCloseSnapshot: boolean;
                                     version: number;
                                     createdBy: {
                                         /** Format: uuid */
@@ -30088,7 +29210,6 @@ export interface operations {
                                         } | null;
                                         /** Format: uuid */
                                         iterationId: string | null;
-                                        hasCloseSnapshot: boolean;
                                         version: number;
                                         createdBy: {
                                             /** Format: uuid */
@@ -30865,7 +29986,6 @@ export interface operations {
                                 updatedAt: string;
                                 requirementCodeSnapshot: string | null;
                                 requirementTitleSnapshot: string | null;
-                                iterationNameSnapshot: string | null;
                                 projectKey: string | null;
                                 projectName: string | null;
                             }[];
@@ -31057,19 +30177,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -31077,8 +30187,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -31310,19 +30418,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -31330,8 +30428,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -31575,19 +30671,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -31595,8 +30681,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -31834,7 +30918,6 @@ export interface operations {
                                 } | null;
                                 /** Format: uuid */
                                 iterationId: string | null;
-                                hasCloseSnapshot: boolean;
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -34392,7 +33475,6 @@ export interface operations {
                             } | null;
                             /** Format: uuid */
                             iterationId: string | null;
-                            hasCloseSnapshot: boolean;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -34793,12 +33875,11 @@ export interface operations {
                          * @enum {string}
                          */
                         priority?: "P0" | "P1" | "P2" | "P3";
-                        /** Format: uuid */
+                        /**
+                         * Format: uuid
+                         * @description Required for standalone defects; can be derived from the source test case.
+                         */
                         requirementId?: string | null;
-                        /** Format: uuid */
-                        iterationId?: string | null;
-                        /** Format: uuid */
-                        relatedTaskId?: string | null;
                         /** Format: uuid */
                         sourceTestCaseId?: string | null;
                     };
@@ -34851,19 +33932,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -34871,8 +33942,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -35112,19 +34181,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -35132,8 +34191,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -39352,7 +38409,6 @@ export interface operations {
                 personField?: "assignee" | "reporter";
                 personIds?: string[];
                 requirementIds?: string[];
-                iterationIds?: string[];
                 status?: ("reported" | "in_progress" | "waiting_design" | "ready_for_retest" | "closed" | "reopened")[];
                 resolution?: ("fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required")[];
                 severity?: ("critical" | "high" | "medium" | "low")[];
@@ -39414,19 +38470,9 @@ export interface operations {
                                     code: string;
                                     title: string;
                                 } | null;
-                                iteration: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    code: string;
-                                    name: string;
-                                } | null;
                                 requirementSnapshot: {
                                     code: string | null;
                                     title: string | null;
-                                } | null;
-                                iterationSnapshot: {
-                                    code: string | null;
-                                    name: string | null;
                                 } | null;
                                 source: {
                                     /** Format: uuid */
@@ -39434,8 +38480,6 @@ export interface operations {
                                     caseCode: string | null;
                                     caseTitle: string | null;
                                 } | null;
-                                /** Format: uuid */
-                                relatedTaskId: string | null;
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -39623,14 +38667,13 @@ export interface operations {
                      * @enum {string}
                      */
                     priority?: "P0" | "P1" | "P2" | "P3";
-                    /** Format: uuid */
+                    /**
+                     * Format: uuid
+                     * @description Required for standalone defects; can be derived from the source test case.
+                     */
                     requirementId?: string | null;
                     /** Format: uuid */
-                    iterationId?: string | null;
-                    /** Format: uuid */
                     assigneeId?: string | null;
-                    /** Format: uuid */
-                    relatedTaskId?: string | null;
                     /** Format: uuid */
                     sourceTestCaseId?: string | null;
                 };
@@ -39681,19 +38724,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -39701,8 +38734,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -39922,19 +38953,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -39942,8 +38963,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -40149,11 +39168,7 @@ export interface operations {
                     /** Format: uuid */
                     requirementId?: string | null;
                     /** Format: uuid */
-                    iterationId?: string | null;
-                    /** Format: uuid */
                     assigneeId?: string | null;
-                    /** Format: uuid */
-                    relatedTaskId?: string | null;
                 };
             };
         };
@@ -40202,19 +39217,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -40222,8 +39227,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -40456,19 +39459,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -40476,8 +39469,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -40721,19 +39712,9 @@ export interface operations {
                                 code: string;
                                 title: string;
                             } | null;
-                            iteration: {
-                                /** Format: uuid */
-                                id: string;
-                                code: string;
-                                name: string;
-                            } | null;
                             requirementSnapshot: {
                                 code: string | null;
                                 title: string | null;
-                            } | null;
-                            iterationSnapshot: {
-                                code: string | null;
-                                name: string | null;
                             } | null;
                             source: {
                                 /** Format: uuid */
@@ -40741,8 +39722,6 @@ export interface operations {
                                 caseCode: string | null;
                                 caseTitle: string | null;
                             } | null;
-                            /** Format: uuid */
-                            relatedTaskId: string | null;
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -40940,6 +39919,21 @@ export interface operations {
                                 /** @enum {string|null} */
                                 resolution: "fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required" | null;
                                 reasonMd: string | null;
+                                /** @enum {string} */
+                                action: "transition" | "edit" | "fix_available" | "not_fixed";
+                                evidence: {
+                                    commitSha: string | null;
+                                    branch: string | null;
+                                    pullRequestUrl: string | null;
+                                    ciRunUrl: string | null;
+                                    clientName: string | null;
+                                    checks: {
+                                        name: string;
+                                        /** @enum {string} */
+                                        status: "passed" | "failed" | "skipped" | "unknown";
+                                        details?: string | null;
+                                    }[];
+                                } | null;
                                 actor: {
                                     /** Format: uuid */
                                     id: string;

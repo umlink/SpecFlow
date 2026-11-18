@@ -41,7 +41,7 @@ export function IterationSearchSelect({
         items: page.items.map((item) => ({
           value: item.id,
           label: item.name,
-          disabled: mode === 'assign' && item.status === 'completed',
+          disabled: mode === 'assign' && item.status === 'published',
         })),
         total: page.total,
       };

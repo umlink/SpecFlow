@@ -42,7 +42,6 @@ const rowSchema = z.object({
   title: z.string(),
   requirementId: z.string().nullable().optional(),
   blockedReason: z.string().nullable().optional(),
-  hasCloseSnapshot: z.union([z.boolean(), z.number(), z.bigint()]).transform(Boolean),
 });
 type Row = z.infer<typeof rowSchema>;
 export type LockedTaskState = { row: Row & { updatedAt: Date }; requirement: Row | null };
@@ -65,7 +64,7 @@ export class WorkItemCommandsService {
     const [row] = z
       .array(rowSchema.extend({ updatedAt: z.date() }))
       .parse(
-        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot,updated_at AS updatedAt FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} ${exclusive ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`,
+        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,updated_at AS updatedAt FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} ${exclusive ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`,
       );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
@@ -82,7 +81,7 @@ export class WorkItemCommandsService {
     const [row] = z
       .array(rowSchema.extend({ updatedAt: z.date() }))
       .parse(
-        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,has_close_snapshot AS hasCloseSnapshot,requirement_id AS requirementId,blocked_reason AS blockedReason,updated_at AS updatedAt FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
+        await tx.$queryRaw`SELECT id,version,status,iteration_id AS iterationId,assignee_id AS assigneeId,created_by AS createdBy,title,requirement_id AS requirementId,blocked_reason AS blockedReason,updated_at AS updatedAt FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
       );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     if ((row.requirementId ?? null) !== (hint?.requirementId ?? null))
@@ -196,8 +195,8 @@ export class WorkItemCommandsService {
         dto.requirementCommandResult,
         async () => {
           this.version(row, body.version);
-          let target: string,
-            iterationId = row.iterationId;
+          const iterationId = row.iterationId;
+          let target: string;
           if (action === 'cancel') {
             dto.cancelBody.parse(body);
             if (row.status === 'cancelled') return this.requirementResult(row);
@@ -210,13 +209,6 @@ export class WorkItemCommandsService {
             )
               throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
             target = input.target;
-            if (iterationId) {
-              const iteration = await tx.iterations.findFirst({
-                where: { id: iterationId, tenantId, projectId },
-                select: { status: true },
-              });
-              if (iteration?.status === 'completed') iterationId = null;
-            }
           } else {
             const input = dto.requirementTransition.parse(body);
             if (!unfinishedRequirements.includes(row.status))
@@ -241,22 +233,6 @@ export class WorkItemCommandsService {
           }
           if (target === 'in_progress') {
             if (!iterationId) throw new BusinessError(400, 'REQUIREMENT_NOT_PLANNED');
-            await openIteration(tx, tenantId, projectId, iterationId);
-          }
-          if (action === 'reopen' || iterationId !== row.iterationId) {
-            const effectiveDate = await this.date(tx, tenantId);
-            if (action === 'reopen')
-              await this.alignTasks(tx, actor, tenantId, projectId, id, iterationId, effectiveDate);
-            if (iterationId !== row.iterationId)
-              await this.requirementScope(
-                tx,
-                actor,
-                tenantId,
-                projectId,
-                row,
-                iterationId,
-                effectiveDate,
-              );
           }
           const updatedAt = new Date();
           const changed = await tx.requirements.updateMany({
@@ -346,10 +322,10 @@ export class WorkItemCommandsService {
       .array(z.object({ count: counter }))
       .length(1)
       .parse(
-        await tx.$queryRaw`SELECT COUNT(*) AS count FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND requirement_id=${requirementId} AND status IN (${Prisma.join(executing)}) FOR UPDATE`,
+        await tx.$queryRaw`SELECT COUNT(*) AS count FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND requirement_id=${requirementId} FOR UPDATE`,
       );
     if (!locked?.count) return;
-    const filter = Prisma.sql`t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.requirement_id=${requirementId} AND t.status IN (${Prisma.join(executing)}) AND NOT(t.iteration_id <=> ${target})`;
+    const filter = Prisma.sql`t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.requirement_id=${requirementId} AND NOT(t.iteration_id <=> ${target})`;
     await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`t.id`)},${tenantId},t.iteration_id,'task',t.id,NULL,'removed',${effectiveDate},${actor.userId},JSON_OBJECT('reason','requirement_alignment'),UTC_TIMESTAMP(3) FROM tasks t WHERE ${filter} AND t.iteration_id IS NOT NULL`;
     if (target)
       await tx.$executeRaw`INSERT INTO iteration_scope_events(id,tenant_id,iteration_id,object_type,task_id,requirement_id,event_type,effective_date,actor_id,metadata,created_at) SELECT ${setEventId(newId(), Prisma.sql`t.id`)},${tenantId},${target},'task',t.id,NULL,'added',${effectiveDate},${actor.userId},JSON_OBJECT('reason','requirement_alignment'),UTC_TIMESTAMP(3) FROM tasks t WHERE ${filter}`;
@@ -384,7 +360,6 @@ export class WorkItemCommandsService {
           this.version(row, body.version);
           if (!unfinishedRequirements.includes(row.status))
             throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-          if (row.iterationId) await openIteration(tx, tenantId, projectId, row.iterationId);
           if (row.iterationId === body.iterationId) return this.requirementResult(row);
           const effectiveDate = await this.date(tx, tenantId);
           await this.alignTasks(
@@ -506,10 +481,10 @@ export class WorkItemCommandsService {
       | z.infer<typeof dto.taskReopen>,
     scope: ProjectContext,
   ) {
-    const { row, requirement } = locked;
+    const { row } = locked;
     this.version(row, body.version);
+    const iterationId = row.iterationId;
     let target: string,
-      iterationId = row.iterationId,
       reason = row.blockedReason ?? null;
     if (action === 'reopen') {
       dto.taskReopen.parse(body);
@@ -517,16 +492,6 @@ export class WorkItemCommandsService {
         throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
       target = 'todo';
       reason = null;
-      if (requirement) {
-        iterationId = requirement.iterationId;
-        if (iterationId) await openIteration(tx, tenantId, projectId, iterationId);
-      } else if (iterationId) {
-        const iteration = await tx.iterations.findFirst({
-          where: { tenantId, projectId, id: iterationId },
-          select: { status: true },
-        });
-        if (iteration?.status === 'completed') iterationId = null;
-      }
     } else {
       if (!executing.includes(row.status))
         throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
@@ -536,17 +501,6 @@ export class WorkItemCommandsService {
       } else {
         const input = dto.taskTransition.parse(body);
         target = input.to;
-        if (
-          requirement &&
-          requirementTerminalStatusValues.some((status) => status === requirement.status) &&
-          requirement.iterationId &&
-          !row.iterationId
-        )
-          throw new BusinessError(
-            409,
-            commonErrorCodes.STATE_CONFLICT,
-            'Reopen the requirement to align the carried-over task.',
-          );
         if (target === row.status) return this.taskStateResult(row);
         if (target === 'blocked') {
           if (!input.blockedReason)
@@ -560,28 +514,6 @@ export class WorkItemCommandsService {
       }
     }
     const effectiveDate = await this.date(tx, tenantId);
-    if (iterationId !== row.iterationId) {
-      if (row.iterationId)
-        await scopeEvent(tx, {
-          tenantId,
-          iterationId: row.iterationId,
-          objectType: 'task',
-          objectId: id,
-          eventType: 'removed',
-          actorId: actor.userId,
-          effectiveDate,
-        });
-      if (iterationId)
-        await scopeEvent(tx, {
-          tenantId,
-          iterationId,
-          objectType: 'task',
-          objectId: id,
-          eventType: 'added',
-          actorId: actor.userId,
-          effectiveDate,
-        });
-    }
     const updatedAt = new Date();
     const changed = await tx.tasks.updateMany({
       where: { id, tenantId, projectId, version: row.version },
@@ -610,8 +542,6 @@ export class WorkItemCommandsService {
             : {}),
           effectiveDate: effectiveDate.toISOString().slice(0, 10),
           blockedReason: reason,
-          fromIterationId: row.iterationId,
-          toIterationId: iterationId,
         },
       },
     });
@@ -677,12 +607,6 @@ export class WorkItemCommandsService {
           z.strictObject({}),
           async () => {
             this.version(row, version);
-            if (row.hasCloseSnapshot)
-              throw new BusinessError(
-                409,
-                commonErrorCodes.STATE_CONFLICT,
-                'Closed snapshot history must be preserved.',
-              );
             if (
               type === 'task' &&
               (await tx.timeEntries.count({ where: { tenantId, projectId, taskId: id } }))
@@ -702,6 +626,12 @@ export class WorkItemCommandsService {
                 'Remove child tasks before deleting the parent.',
               );
             if (type === 'requirement') {
+              if (await tx.defects.count({ where: { tenantId, projectId, requirementId: id } }))
+                throw new BusinessError(
+                  409,
+                  'REQUIREMENT_HAS_DEFECTS',
+                  'Requirement has linked defects.',
+                );
               // Test cases are independent records. Source snapshots belong to this
               // requirement and are released with its internal history below.
               if (await tx.testCases.count({ where: { tenantId, projectId, requirementId: id } }))

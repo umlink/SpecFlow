@@ -154,7 +154,6 @@ export async function scopedFixture(storage?: StorageProvider) {
         await tx.requirementBusinessModules.deleteMany({ where });
         await cleanupRequirementSources(tx, where);
         await tx.requirements.deleteMany({ where });
-        await tx.iterationCloseSnapshots.deleteMany({ where });
         await tx.iterations.deleteMany({ where });
         await tx.projectMemberPeriods.deleteMany({ where });
         await tx.projectMembers.deleteMany({ where });

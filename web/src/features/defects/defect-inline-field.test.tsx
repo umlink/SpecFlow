@@ -42,11 +42,11 @@ const defect: DefectDetail = {
   assignee: null,
   createdBy: { id: 'reporter', displayName: '报告人' },
   requirement: null,
-  iteration: null,
+
   requirementSnapshot: null,
-  iterationSnapshot: null,
+
   source: null,
-  relatedTaskId: null,
+
   version: 8,
   createdAt: '2026-11-16T00:00:00Z',
   updatedAt: '2026-11-16T00:00:00Z',

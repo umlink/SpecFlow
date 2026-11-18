@@ -1,3 +1,4 @@
+import { schedulableIterationStatus } from '../iterations/iteration-status.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Prisma } from '@prisma/client';
 import { newId } from '../../common/utils/id.js';
@@ -50,8 +51,8 @@ export async function openIteration(
       await tx.$queryRaw`SELECT status FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR SHARE`,
     );
   if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-  if (!['planned', 'active'].includes(row.status))
-    throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT, 'Iteration is completed.');
+  if (!schedulableIterationStatus.safeParse(row.status).success)
+    throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT, 'Iteration is published.');
 }
 export async function scopeEvent(
   tx: Prisma.TransactionClient,
@@ -60,7 +61,7 @@ export async function scopeEvent(
     iterationId: string;
     objectType: 'requirement' | 'task';
     objectId: string;
-    eventType: 'added' | 'removed' | 'carried_over' | 'reopened';
+    eventType: 'added' | 'removed' | 'reopened';
     actorId: string;
     effectiveDate: Date;
     metadata?: Prisma.InputJsonObject;

@@ -13,6 +13,11 @@ import { cn } from '@/lib/utils';
 const appearances = {
   todo: { label: '待办', tone: 'todo', icon: CircleDashed },
   draft: { label: '草案', tone: 'todo', icon: CircleDashed },
+  not_started: { label: '待开始', tone: 'todo', icon: CircleDashed },
+  in_development: { label: '开发中', tone: 'progress', icon: CircleDot },
+  in_testing: { label: '测试中', tone: 'progress', icon: CircleDot },
+  pending_release: { label: '待发布', tone: 'confirmed', icon: CircleCheck },
+  published: { label: '已发布', tone: 'done', icon: CircleCheck },
   planned: { label: '计划中', tone: 'todo', icon: CircleDashed },
   confirmed: { label: '已确认', tone: 'confirmed', icon: CircleCheck },
   in_progress: { label: '进行中', tone: 'progress', icon: CircleDot },

@@ -48,7 +48,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 | data 字段  | 结构                                                                                                                                                                                                          |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `items`    | array<object>；元素字段：id, code, projectId, title, status, scene, severity, priority, version, updatedAt, requirementCodeSnapshot, requirementTitleSnapshot, iterationNameSnapshot, projectKey, projectName |
+| `items`    | array<object>；元素字段：id, code, projectId, title, status, scene, severity, priority, version, updatedAt, requirementCodeSnapshot, requirementTitleSnapshot, projectKey, projectName |
 | `total`    | integer                                                                                                                                                                                                       |
 | `statuses` | array<string>                                                                                                                                                                                                 |
 | `pageInfo` | object；字段：hasMore, nextCursor                                                                                                                                                                             |
@@ -59,4 +59,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerMyDefects; sha256: e515a778a6021b2945dce91e21da3201a8df59cf5ef3c09614f49370c9271733; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->
+<!-- contract-operation: developerMyDefects; sha256: 9d92eba4db03b6d9a4a387b450eba9c8dc9d7158ea4b5300fbf5b650e3b83a85; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-18 -->

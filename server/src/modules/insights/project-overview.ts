@@ -210,7 +210,7 @@ export async function overviewIterationDelays(
         ${query.iteration === 'unplanned' ? Prisma.sql`AND FALSE` : query.iteration ? Prisma.sql`AND i.id=${query.iteration}` : Prisma.empty}
       UNION ALL SELECT NULL,'未排入迭代','unplanned' WHERE EXISTS(SELECT 1 FROM tasks t FORCE INDEX (idx_tasks_project_iteration) ${taskWhere} AND t.iteration_id IS NULL)
     ), selected AS (
-      SELECT * FROM candidates ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'planned' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END,id LIMIT ${query.limit} OFFSET ${query.offset}
+      SELECT * FROM candidates ORDER BY CASE status WHEN 'pending_release' THEN 0 WHEN 'in_testing' THEN 1 WHEN 'in_development' THEN 2 WHEN 'not_started' THEN 3 WHEN 'published' THEN 4 ELSE 5 END,id LIMIT ${query.limit} OFFSET ${query.offset}
     ), selected_tasks AS (
       SELECT t.id,t.iteration_id,t.status,t.due_date FROM selected i STRAIGHT_JOIN tasks t FORCE INDEX (idx_tasks_project_iteration) ON t.iteration_id<=>i.id ${taskWhere}
     ), latest_done AS (
@@ -234,9 +234,22 @@ export async function overviewIterationDelays(
         .filter((row) => row.name !== '')
         .sort(
           (a, b) =>
-            ['active', 'planned', 'completed', 'unplanned'].indexOf(a.status) -
-              ['active', 'planned', 'completed', 'unplanned'].indexOf(b.status) ||
-            compareId(a.id, b.id),
+            [
+              'pending_release',
+              'in_testing',
+              'in_development',
+              'not_started',
+              'published',
+              'unplanned',
+            ].indexOf(a.status) -
+              [
+                'pending_release',
+                'in_testing',
+                'in_development',
+                'not_started',
+                'published',
+                'unplanned',
+              ].indexOf(b.status) || compareId(a.id, b.id),
         )
         .map(({ total: _total, ...row }) => ({
           ...row,

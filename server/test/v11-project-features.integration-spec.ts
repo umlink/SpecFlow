@@ -8,7 +8,6 @@ import {
   requirementResponse,
   requirementList,
 } from '../src/modules/requirements/dto/requirements.dto.js';
-import { velocityResponse } from '../src/modules/iterations/dto/iterations.dto.js';
 import { fixtureCode } from './support/business-code.js';
 let f: ScopedFixture;
 beforeAll(async () => {
@@ -22,7 +21,7 @@ async function label(name = newId().slice(-20)) {
   expect(response.statusCode, response.body).toBe(200);
   return labelResponse.parse(response.json<unknown>());
 }
-describe('project labels and velocity, real HTTP and dedicated MySQL', () => {
+describe('project labels, real HTTP and dedicated MySQL', () => {
   it('isolates catalog membership, manager writes, idempotency and versions', async () => {
     expect((await f.request(f.outsider, 'GET', '/labels')).statusCode).toBe(404);
     expect((await f.request(f.member, 'POST', '/labels', { name: 'forbidden' })).statusCode).toBe(
@@ -132,58 +131,6 @@ describe('project labels and velocity, real HTTP and dedicated MySQL', () => {
     ).toBe(204);
     expect(await f.db.requirementLabels.count({ where: { itemId: requirement.id } })).toBe(0);
     expect(await f.db.requirements.count({ where: { id: requirement.id } })).toBe(1);
-  });
-  it('reads only latest close snapshot once per iteration; has no live task or effort totals', async () => {
-    const id = newId();
-    await f.db.iterations.create({
-      data: {
-        id,
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        code: fixtureCode('I'),
-        name: 'Current renamed iteration',
-        plannedStartDate: new Date('2026-10-01'),
-        plannedEndDate: new Date('2026-10-10'),
-        createdBy: f.leader.userId,
-      },
-    });
-    for (const [closeSeq, completedCount] of [
-      [1, 2],
-      [2, 5],
-    ] as const)
-      await f.db.iterationCloseSnapshots.create({
-        data: {
-          id: newId(),
-          tenantId: f.tenantId,
-          iterationId: id,
-          closeSeq,
-          executionStartedAt: new Date('2026-10-01'),
-          executionEndedAt: new Date('2026-10-10'),
-          completedCount,
-          cancelledCount: 1,
-          remainingCount: 2,
-          requirementCount: 0,
-          completedRequirementCount: 0,
-          cancelledRequirementCount: 0,
-          remainingRequirementCount: 0,
-          estimateHours: '10',
-          actualHours: '12',
-          snapshotJson: { iteration: { name: 'Snapshot name' } },
-          closedBy: f.leader.userId,
-          closedAt: new Date(`2026-10-${10 + closeSeq}T00:00:00Z`),
-        },
-      });
-    const response = await f.request(f.member, 'GET', '/iterations/velocity');
-    expect(response.statusCode, response.body).toBe(200);
-    const data = velocityResponse.parse(response.json<unknown>());
-    expect(data.items).toHaveLength(1);
-    expect(data.items[0]).toMatchObject({
-      iterationId: id,
-      name: 'Snapshot name',
-      closeSeq: 2,
-      completedCount: 5,
-    });
-    expect((await f.request(f.outsider, 'GET', '/iterations/velocity')).statusCode).toBe(404);
   });
   it('keeps reads available but blocks catalog and assignment writes after archive', async () => {
     const current = await label();

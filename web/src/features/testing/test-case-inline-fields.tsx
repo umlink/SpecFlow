@@ -97,11 +97,13 @@ export function TestCaseExecutionStatusField({
   edit,
   tenantId,
   projectId,
+  onFailed,
 }: {
   row: TestCaseSummary;
   edit: TestCaseInlineEdit;
   tenantId: string;
   projectId: string;
+  onFailed?: (updated: Awaited<ReturnType<typeof setTestCaseExecutionStatus>>) => void;
 }) {
   if (edit.disabled) return <TestCaseStatus status={row.executionStatus} />;
   return (
@@ -115,15 +117,19 @@ export function TestCaseExecutionStatusField({
       edit={edit}
       pending={edit.pendingCaseId === row.id}
       onSelect={(next) => {
-        void edit.save(row, (key) =>
-          setTestCaseExecutionStatus(
-            tenantId,
-            projectId,
-            row.id,
-            { version: row.version, status: next as 'pending' | 'passed' | 'failed' },
-            key,
-          ),
-        );
+        void edit
+          .save(row, (key) =>
+            setTestCaseExecutionStatus(
+              tenantId,
+              projectId,
+              row.id,
+              { version: row.version, status: next as 'pending' | 'passed' | 'failed' },
+              key,
+            ),
+          )
+          .then((updated) => {
+            if (next === 'failed' && updated?.executionStatus === 'failed') onFailed?.(updated);
+          });
       }}
     >
       <TestCaseStatus status={row.executionStatus} />

@@ -23,7 +23,6 @@ export const commonResponse = {
   priority: prioritySchema,
   assignee: userSummary.nullable(),
   iterationId: z.uuid().nullable(),
-  hasCloseSnapshot: z.boolean(),
   version: z.number().int().nonnegative(),
   createdBy: userSummary,
   createdAt: z.string(),

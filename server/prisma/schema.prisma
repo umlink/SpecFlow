@@ -60,7 +60,8 @@ model Users {
   tasksByCreatedBy                              Tasks[]                      @relation("tasks_created_by")
   taskStatusHistoryByActorId                    TaskStatusHistory[]          @relation("task_status_history_actor_id")
   iterationsByCreatedBy                         Iterations[]                 @relation("iterations_created_by")
-  iterationCloseSnapshotsByClosedBy             IterationCloseSnapshots[]    @relation("iteration_close_snapshots_closed_by")
+  iterationStatusHistories IterationStatusHistories[]
+
   iterationScopeEventsByActorId                 IterationScopeEvents[]       @relation("iteration_scope_events_actor_id")
   commentsByAuthorId                            Comments[]                   @relation("comments_author_id")
   commentsByDeletedBy                           Comments[]                   @relation("comments_deleted_by")
@@ -118,7 +119,7 @@ model Tenants {
   tasksByTenantId                      Tasks[]                                @relation("tasks_tenant_id")
   taskStatusHistoryByTenantId          TaskStatusHistory[]                    @relation("task_status_history_tenant_id")
   iterationsByTenantId                 Iterations[]                           @relation("iterations_tenant_id")
-  iterationCloseSnapshotsByTenantId    IterationCloseSnapshots[]              @relation("iteration_close_snapshots_tenant_id")
+
   iterationScopeEventsByTenantId       IterationScopeEvents[]                 @relation("iteration_scope_events_tenant_id")
   commentsByTenantId                   Comments[]                             @relation("comments_tenant_id")
   mentionsByTenantId                   Mentions[]                             @relation("mentions_tenant_id")
@@ -387,7 +388,7 @@ model Requirements {
   priority                                String                                @db.VarChar(8)
   status                                  String                                @default("draft") @db.VarChar(20)
   assigneeId                              String?                               @map("assignee_id") @db.Char(36)
-  hasCloseSnapshot                        Boolean                               @default(false) @map("has_close_snapshot")
+
   createdBy                               String                                @map("created_by") @db.Char(36)
   version                                 Int                                   @default(0) @db.UnsignedInt
   createdAt                               DateTime                              @default(now()) @map("created_at") @db.DateTime(3)
@@ -458,7 +459,7 @@ model Tasks {
   estimateHours          Decimal?      @map("estimate_hours") @db.Decimal(6, 2)
   dueDate                DateTime?     @map("due_date") @db.Date
   blockedReason          String?       @map("blocked_reason") @db.Text
-  hasCloseSnapshot       Boolean       @default(false) @map("has_close_snapshot")
+
   createdBy              String        @map("created_by") @db.Char(36)
   version                Int           @default(0) @db.UnsignedInt
   createdAt              DateTime      @default(now()) @map("created_at") @db.DateTime(3)
@@ -470,7 +471,6 @@ model Tasks {
   assigneeIdRelation     Users?        @relation("tasks_assignee_id", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   createdByRelation      Users         @relation("tasks_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   timeEntriesByTaskId    TimeEntries[] @relation("time_entries_task_id")
-  defectsByRelatedTaskId Defects[]     @relation("defects_related_task_id")
 
   @@unique([tenantId, projectId, id], map: "uk_task_scope_id")
   @@unique([tenantId, code], map: "uq_tasks_tenant_code")
@@ -533,9 +533,6 @@ model Defects {
   requirementId            String?                 @map("requirement_id") @db.Char(36)
   requirementCodeSnapshot  String?                 @map("requirement_code_snapshot") @db.VarChar(32)
   requirementTitleSnapshot String?                 @map("requirement_title_snapshot") @db.VarChar(200)
-  iterationId              String?                 @map("iteration_id") @db.Char(36)
-  iterationCodeSnapshot    String?                 @map("iteration_code_snapshot") @db.VarChar(32)
-  iterationNameSnapshot    String?                 @map("iteration_name_snapshot") @db.VarChar(120)
   sourceTestCaseId         String?                 @map("source_test_case_id") @db.Char(36)
   sourceCaseCodeSnapshot   String?                 @map("source_case_code_snapshot") @db.VarChar(32)
   sourceCaseTitleSnapshot  String?                 @map("source_case_title_snapshot") @db.VarChar(200)
@@ -553,7 +550,6 @@ model Defects {
   resolutionReasonMd       String?                 @map("resolution_reason_md") @db.MediumText
   reporterId               String                  @map("reporter_id") @db.Char(36)
   assigneeId               String?                 @map("assignee_id") @db.Char(36)
-  relatedTaskId            String?                 @map("related_task_id") @db.Char(36)
   latestCommitSha          String?                 @map("latest_commit_sha") @db.VarChar(128)
   latestBranch             String?                 @map("latest_branch") @db.VarChar(255)
   latestPullRequestUrl     String?                 @map("latest_pull_request_url") @db.VarChar(500)
@@ -570,11 +566,9 @@ model Defects {
   updatedAt                DateTime                @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
   tenantIdRelation         Tenants                 @relation("defects_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   projectIdRelation        Projects                @relation("defects_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  requirementIdRelation    Requirements?           @relation("defects_requirement_id", fields: [requirementId], references: [id], onDelete: SetNull, onUpdate: Restrict)
-  iterationIdRelation      Iterations?             @relation("defects_iteration_id", fields: [iterationId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  requirementIdRelation    Requirements?           @relation("defects_requirement_id", fields: [requirementId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   reporterIdRelation       Users                   @relation("defects_reporter_id", fields: [reporterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   assigneeIdRelation       Users?                  @relation("defects_assignee_id", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  relatedTaskIdRelation    Tasks?                  @relation("defects_related_task_id", fields: [relatedTaskId], references: [id], onDelete: SetNull, onUpdate: Restrict)
   createdByRelation        Users                   @relation("defects_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
   statusHistory            DefectStatusHistories[] @relation("defect_status_history_defect")
 
@@ -584,7 +578,6 @@ model Defects {
   @@index([tenantId, projectId, assigneeId, updatedAt, id], map: "idx_defects_assignee_updated")
   @@index([tenantId, projectId, reporterId, updatedAt, id], map: "idx_defects_reporter_updated")
   @@index([tenantId, projectId, requirementId, status, updatedAt, id], map: "idx_defects_requirement_status")
-  @@index([tenantId, projectId, iterationId, status, updatedAt, id], map: "idx_defects_iteration_status")
   @@index([tenantId, projectId, status, severity, updatedAt, id], map: "idx_defects_status_severity")
   @@index([tenantId, projectId, scene, updatedAt, id], map: "idx_defects_scene")
   @@index([tenantId, projectId, sourceTestCaseId, updatedAt, id], map: "idx_defects_test_case")
@@ -601,6 +594,8 @@ model DefectStatusHistories {
   toStatus          String   @map("to_status") @db.VarChar(24)
   resolution        String?  @db.VarChar(32)
   reasonMd          String?  @map("reason_md") @db.MediumText
+  action            String   @default("transition") @db.VarChar(24)
+  evidence          Json?
   actorId           String   @map("actor_id") @db.Char(36)
   source            String   @default("web") @db.VarChar(16)
   createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
@@ -621,7 +616,7 @@ model Iterations {
   projectId                            String                    @map("project_id") @db.Char(36)
   name                                 String                    @db.VarChar(120)
   goalMd                               String?                   @map("goal_md") @db.MediumText
-  status                               String                    @default("planned") @db.VarChar(20)
+  status                               String                    @default("not_started") @db.VarChar(20)
   plannedStartDate                     DateTime                  @map("planned_start_date") @db.Date
   plannedEndDate                       DateTime                  @map("planned_end_date") @db.Date
   actualStartedAt                      DateTime?                 @map("actual_started_at") @db.DateTime(3)
@@ -632,11 +627,11 @@ model Iterations {
   updatedAt                            DateTime                  @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
   requirementsByIterationId            Requirements[]            @relation("requirements_iteration_id")
   tasksByIterationId                   Tasks[]                   @relation("tasks_iteration_id")
+  statusHistory IterationStatusHistories[]
   tenantIdRelation                     Tenants                   @relation("iterations_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   projectIdRelation                    Projects                  @relation("iterations_project_id", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   createdByRelation                    Users                     @relation("iterations_created_by", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  iterationCloseSnapshotsByIterationId IterationCloseSnapshots[] @relation("iteration_close_snapshots_iteration_id")
-  defectsByIterationId                 Defects[]                 @relation("defects_iteration_id")
+
 
   @@unique([tenantId, code], map: "uq_iterations_tenant_code")
   @@index([tenantId, projectId, status], map: "idx_iter_project_status")
@@ -644,33 +639,21 @@ model Iterations {
   @@map("iterations")
 }
 
-model IterationCloseSnapshots {
-  id                        String     @id @db.Char(36)
-  tenantId                  String     @map("tenant_id") @db.Char(36)
-  iterationId               String     @map("iteration_id") @db.Char(36)
-  closeSeq                  Int        @map("close_seq") @db.UnsignedInt
-  executionStartedAt        DateTime   @map("execution_started_at") @db.DateTime(3)
-  executionEndedAt          DateTime   @map("execution_ended_at") @db.DateTime(3)
-  completedCount            Int        @map("completed_count") @db.UnsignedInt
-  cancelledCount            Int        @map("cancelled_count") @db.UnsignedInt
-  remainingCount            Int        @map("remaining_count") @db.UnsignedInt
-  requirementCount          Int        @map("requirement_count") @db.UnsignedInt
-  completedRequirementCount Int        @map("completed_requirement_count") @db.UnsignedInt
-  cancelledRequirementCount Int        @map("cancelled_requirement_count") @db.UnsignedInt
-  remainingRequirementCount Int        @map("remaining_requirement_count") @db.UnsignedInt
-  estimateHours             Decimal    @map("estimate_hours") @db.Decimal(12, 2)
-  actualHours               Decimal    @map("actual_hours") @db.Decimal(12, 2)
-  snapshotJson              Json       @map("snapshot_json")
-  closedBy                  String     @map("closed_by") @db.Char(36)
-  closedAt                  DateTime   @map("closed_at") @db.DateTime(3)
-  createdAt                 DateTime   @default(now()) @map("created_at") @db.DateTime(3)
-  tenantIdRelation          Tenants    @relation("iteration_close_snapshots_tenant_id", fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  iterationIdRelation       Iterations @relation("iteration_close_snapshots_iteration_id", fields: [iterationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  closedByRelation          Users      @relation("iteration_close_snapshots_closed_by", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+model IterationStatusHistories {
+  id          String     @id @db.Char(36)
+  iterationId String     @map("iteration_id") @db.Char(36)
+  version     Int        @db.UnsignedInt
+  fromStatus  String     @map("from_status") @db.VarChar(20)
+  toStatus    String     @map("to_status") @db.VarChar(20)
+  actorId     String     @map("actor_id") @db.Char(36)
+  reasonMd    String?    @map("reason_md") @db.MediumText
+  risks       Json?
+  createdAt   DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  iteration   Iterations @relation(fields: [iterationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  actor       Users      @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@unique([iterationId, closeSeq], map: "uk_iter_close")
-  @@index([tenantId, closedAt], map: "idx_close_tenant")
-  @@map("iteration_close_snapshots")
+  @@unique([iterationId, version], map: "uk_iteration_status_history_version")
+  @@map("iteration_status_histories")
 }
 
 model IterationScopeEvents {

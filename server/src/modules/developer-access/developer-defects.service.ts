@@ -99,7 +99,6 @@ export class DeveloperDefectsService {
             updatedAt: true,
             requirementCodeSnapshot: true,
             requirementTitleSnapshot: true,
-            iterationNameSnapshot: true,
           },
         }),
         tx.defects.count({ where }),

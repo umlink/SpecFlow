@@ -162,7 +162,7 @@ describe('workbench HTTP boundary', () => {
         documents,
         version: 0,
         iterationId: null,
-        hasCloseSnapshot: false,
+
         blockedReason: null,
         estimateHours: null,
         requirementId: null,
@@ -188,7 +188,7 @@ describe('workbench HTTP boundary', () => {
         descriptionMd: null,
         version: 0,
         iterationId: null,
-        hasCloseSnapshot: false,
+
         blockedReason: null,
         estimateHours: null,
         requirementId: null,

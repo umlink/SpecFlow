@@ -1,7 +1,5 @@
 import type {
   Burndown,
-  ClosePreview,
-  CloseRecord,
   IterationDetail,
   IterationOption,
   IterationSummaryMeasured,
@@ -38,13 +36,13 @@ export const iterationOption = (overrides: Partial<IterationOption> = {}): Itera
   id: iterationA,
   code: 'FLOW-I-1',
   name: '迭代一',
-  status: 'active',
+  status: 'in_development',
   plannedStartDate: '2026-10-01',
   plannedEndDate: '2026-10-31',
   actualStartedAt: '2026-10-02T00:00:00Z',
   actualEndedAt: null,
   version: 0,
-  currentExecution: { startedAt: '2026-10-02T00:00:00Z', endedAt: null, closeSeq: null },
+  currentExecution: { startedAt: '2026-10-02T00:00:00Z', endedAt: null },
   requirementCount: 2,
   taskCount: 5,
   ...overrides,
@@ -57,27 +55,14 @@ export const iterationDetailFixture = (
   summary: summaryFixture(),
   ...overrides,
 });
-export const closePreviewFixture = (overrides: Partial<ClosePreview> = {}): ClosePreview => ({
+export const releasePreviewFixture = () => ({
   version: 0,
-  summaryHash: 'a'.repeat(64),
-  summary: summaryFixture(),
-  ...overrides,
-});
-export const closeRecordFixture = (overrides: Partial<CloseRecord> = {}): CloseRecord => ({
-  id: '00000000-0000-4000-8000-000000000080',
-  closeSeq: 1,
-  executionStartedAt: '2026-10-02T00:00:00Z',
-  executionEndedAt: '2026-10-28T16:00:00Z',
-  completedCount: 2,
-  cancelledCount: 1,
-  remainingCount: 2,
-  requirementCount: 2,
-  completedRequirementCount: 1,
-  cancelledRequirementCount: 0,
-  remainingRequirementCount: 1,
-  estimateHours: '16.00',
-  actualHours: '9.50',
-  ...overrides,
+  riskHash: 'a'.repeat(64),
+  risks: {
+    tasks: [{ id: memberA, title: '尚未完成', code: 'FLOW-T-1', status: 'todo' }],
+    testCases: [],
+    defects: [],
+  },
 });
 export const burndownFixture = (overrides: Partial<Burndown> = {}): Burndown => ({
   unit: 'tasks',

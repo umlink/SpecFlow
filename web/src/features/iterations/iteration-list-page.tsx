@@ -1,3 +1,4 @@
+import { iterationStatusValues } from './schemas';
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import { withDetailReturn } from '@/lib/detail-navigation';
@@ -29,7 +30,6 @@ import { iterationStatusLabels } from './format';
 import type { IterationFilters } from './api';
 import type { IterationOption } from './schemas';
 
-const iterationStatuses = ['planned', 'active', 'completed'] as const;
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
   return options.find((option) => option === value) ?? '';
 }
@@ -57,7 +57,7 @@ export function IterationListPage() {
   const sourcePath = location.pathname + location.search;
   const navigate = useNavigate();
   const [codeDraft, setCodeDraft] = useUrlDraft(parseParam(params.get('code')));
-  const status = parseEnum(params.get('status'), iterationStatuses);
+  const status = parseEnum(params.get('status'), iterationStatusValues);
   const code = parseParam(params.get('code'));
   const filters: IterationFilters = useMemo(() => {
     const parsed: IterationFilters = {};

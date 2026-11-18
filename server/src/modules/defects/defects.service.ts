@@ -42,19 +42,14 @@ const summarySelect = {
   requirementId: true,
   requirementCodeSnapshot: true,
   requirementTitleSnapshot: true,
-  iterationId: true,
-  iterationCodeSnapshot: true,
-  iterationNameSnapshot: true,
   sourceTestCaseId: true,
   sourceCaseCodeSnapshot: true,
   sourceCaseTitleSnapshot: true,
-  relatedTaskId: true,
   version: true,
   reporterIdRelation: { select: { id: true, displayName: true } },
   assigneeIdRelation: { select: { id: true, displayName: true } },
   createdByRelation: { select: { id: true, displayName: true } },
   requirementIdRelation: { select: { id: true, code: true, title: true } },
-  iterationIdRelation: { select: { id: true, code: true, name: true } },
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.DefectsSelect;
@@ -118,14 +113,9 @@ function summary(row: SummaryRow): z.infer<typeof dto.defectSummary> {
     reporter: row.reporterIdRelation,
     assignee: row.assigneeIdRelation,
     requirement: row.requirementIdRelation,
-    iteration: row.iterationIdRelation,
     requirementSnapshot:
       row.requirementCodeSnapshot || row.requirementTitleSnapshot
         ? { code: row.requirementCodeSnapshot, title: row.requirementTitleSnapshot }
-        : null,
-    iterationSnapshot:
-      row.iterationCodeSnapshot || row.iterationNameSnapshot
-        ? { code: row.iterationCodeSnapshot, name: row.iterationNameSnapshot }
         : null,
     source: row.sourceTestCaseId
       ? {
@@ -134,7 +124,6 @@ function summary(row: SummaryRow): z.infer<typeof dto.defectSummary> {
           caseTitle: row.sourceCaseTitleSnapshot,
         }
       : null,
-    relatedTaskId: row.relatedTaskId,
     version: row.version,
     createdBy: row.createdByRelation,
     createdAt: row.createdAt.toISOString(),
@@ -230,40 +219,10 @@ export class DefectsService {
     requirementId: string | null | undefined,
   ) {
     if (!requirementId) return null;
-    const row = await tx.requirements.findFirst({
-      where: { tenantId, projectId, id: requirementId },
-      select: { id: true, code: true, title: true, iterationId: true },
-    });
-    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    return row;
-  }
-
-  private async iterationSnapshot(
-    tx: Tx,
-    tenantId: string,
-    projectId: string,
-    iterationId: string | null | undefined,
-  ) {
-    if (!iterationId) return null;
-    const row = await tx.iterations.findFirst({
-      where: { tenantId, projectId, id: iterationId },
-      select: { id: true, code: true, name: true },
-    });
-    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    return row;
-  }
-
-  private async relatedTask(
-    tx: Tx,
-    tenantId: string,
-    projectId: string,
-    taskId: string | null | undefined,
-  ) {
-    if (!taskId) return null;
-    const row = await tx.tasks.findFirst({
-      where: { tenantId, projectId, id: taskId },
-      select: { id: true },
-    });
+    const [row] = z.array(z.object({ code: z.string(), title: z.string() })).parse(
+      await tx.$queryRaw`SELECT code,title FROM requirements
+        WHERE id=${requirementId} AND tenant_id=${tenantId} AND project_id=${projectId} FOR SHARE`,
+    );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
@@ -344,7 +303,6 @@ export class DefectsService {
         ...personFilter,
         ...(query.sourceTestCaseId ? { sourceTestCaseId: query.sourceTestCaseId } : {}),
         ...(query.requirementIds?.length ? { requirementId: { in: query.requirementIds } } : {}),
-        ...(query.iterationIds?.length ? { iterationId: { in: query.iterationIds } } : {}),
         ...(query.status?.length ? { status: { in: query.status } } : {}),
         ...(query.resolution?.length ? { resolution: { in: query.resolution } } : {}),
         ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
@@ -409,15 +367,18 @@ export class DefectsService {
           const source = await this.sourceCase(tx, tenantId, projectId, body.sourceTestCaseId);
           const derivedRequirementId = source?.requirementId ?? null;
           const requirementId = body.requirementId ?? derivedRequirementId;
+          if (!requirementId)
+            throw new BusinessError(
+              400,
+              commonErrorCodes.FIELD_VALIDATION,
+              'A requirement is required.',
+            );
           const requirement = await this.requirementSnapshot(
             tx,
             tenantId,
             projectId,
             requirementId,
           );
-          const iterationId = body.iterationId ?? requirement?.iterationId ?? null;
-          const iteration = await this.iterationSnapshot(tx, tenantId, projectId, iterationId);
-          await this.relatedTask(tx, tenantId, projectId, body.relatedTaskId);
           if (source && body.requirementId && body.requirementId !== source.requirementId)
             throw new BusinessError(
               400,
@@ -435,9 +396,6 @@ export class DefectsService {
               requirementId,
               requirementCodeSnapshot: requirement?.code ?? null,
               requirementTitleSnapshot: requirement?.title ?? null,
-              iterationId,
-              iterationCodeSnapshot: iteration?.code ?? null,
-              iterationNameSnapshot: iteration?.name ?? null,
               sourceTestCaseId: source?.id ?? null,
               sourceCaseCodeSnapshot: source?.code ?? null,
               sourceCaseTitleSnapshot: source?.title ?? null,
@@ -461,7 +419,6 @@ export class DefectsService {
               status: 'reported',
               reporterId: actor.userId,
               assigneeId: body.assigneeId ?? null,
-              relatedTaskId: body.relatedTaskId ?? null,
               createdBy: actor.userId,
               version: 0,
               createdAt: now,
@@ -558,6 +515,18 @@ export class DefectsService {
         throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       if (current.version !== body.version)
         throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+      if (current.status === 'closed')
+        throw new BusinessError(
+          409,
+          commonErrorCodes.STATE_CONFLICT,
+          'Reopen the defect before editing.',
+        );
+      if (current.requirementId && body.requirementId === null)
+        throw new BusinessError(
+          400,
+          commonErrorCodes.FIELD_VALIDATION,
+          'The linked requirement cannot be cleared.',
+        );
       await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
       const requirement =
         body.requirementId === undefined
@@ -572,12 +541,6 @@ export class DefectsService {
             'Test source requirement does not match.',
           );
       }
-      const iteration =
-        body.iterationId === undefined
-          ? null
-          : await this.iterationSnapshot(tx, tenantId, projectId, body.iterationId);
-      if (body.relatedTaskId !== undefined)
-        await this.relatedTask(tx, tenantId, projectId, body.relatedTaskId);
       const updated = await tx.defects.update({
         where: { id, version: body.version },
         data: {
@@ -596,19 +559,11 @@ export class DefectsService {
           ...(body.scene !== undefined ? { scene: body.scene } : {}),
           ...(body.priority !== undefined ? { priority: body.priority } : {}),
           ...(body.assigneeId !== undefined ? { assigneeId: body.assigneeId } : {}),
-          ...(body.relatedTaskId !== undefined ? { relatedTaskId: body.relatedTaskId } : {}),
           ...(body.requirementId !== undefined
             ? {
                 requirementId: body.requirementId,
                 requirementCodeSnapshot: requirement?.code ?? null,
                 requirementTitleSnapshot: requirement?.title ?? null,
-              }
-            : {}),
-          ...(body.iterationId !== undefined
-            ? {
-                iterationId: body.iterationId,
-                iterationCodeSnapshot: iteration?.code ?? null,
-                iterationNameSnapshot: iteration?.name ?? null,
               }
             : {}),
           version: { increment: 1 },
@@ -653,6 +608,20 @@ export class DefectsService {
           scope,
         );
       }
+      await tx.defectStatusHistories.create({
+        data: {
+          id: newId(),
+          tenantId,
+          projectId,
+          defectId: id,
+          defectVersion: body.version + 1,
+          fromStatus: current.status,
+          toStatus: current.status,
+          action: 'edit',
+          actorId: actor.userId,
+          source: actor.personalTokenId ? 'developer-rest' : 'web',
+        },
+      });
       await writeAudit(tx, {
         tenantId,
         actorUserId: actor.userId,
@@ -768,8 +737,6 @@ export class DefectsService {
               status: true,
               reporterId: true,
               assigneeId: true,
-              resolution: true,
-              resolutionReasonMd: true,
               startedAt: true,
               title: true,
               code: true,
@@ -795,7 +762,21 @@ export class DefectsService {
               commonErrorCodes.STATE_CONFLICT,
               'Invalid defect state transition.',
             );
-          const resolution = body.resolution === undefined ? current.resolution : body.resolution;
+          const reason = body.reasonMd?.trim() || null;
+          if (body.to === 'reopened' && !reason)
+            throw new BusinessError(
+              400,
+              commonErrorCodes.FIELD_VALIDATION,
+              'A reopening reason is required.',
+            );
+          const resolution =
+            body.to === 'reopened' || body.to === 'in_progress'
+              ? null
+              : body.resolution === undefined
+                ? body.to === 'closed' && current.status === 'ready_for_retest'
+                  ? 'fixed'
+                  : null
+                : body.resolution;
           if (body.to === 'waiting_design' && resolution !== 'design_change_required')
             throw new BusinessError(
               400,
@@ -836,18 +817,20 @@ export class DefectsService {
             );
           const now = new Date();
           const version = body.version + 1;
-          await tx.defects.update({
-            where: { id, version: body.version },
+          const updated = await tx.defects.updateMany({
+            where: { id, tenantId, projectId, version: body.version },
             data: {
               status: body.to,
               resolution,
-              resolutionReasonMd: body.reasonMd ?? current.resolutionReasonMd,
+              resolutionReasonMd: reason,
               startedAt: body.to === 'in_progress' && !current.startedAt ? now : undefined,
-              fixedAt: body.to === 'ready_for_retest' ? now : undefined,
+              fixedAt:
+                body.to === 'ready_for_retest' ? now : body.to === 'reopened' ? null : undefined,
               closedAt: body.to === 'closed' ? now : body.to === 'reopened' ? null : undefined,
               version: { increment: 1 },
             },
           });
+          if (updated.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           await tx.defectStatusHistories.create({
             data: {
               id: newId(),
@@ -858,7 +841,7 @@ export class DefectsService {
               fromStatus: current.status,
               toStatus: body.to,
               resolution,
-              reasonMd: body.reasonMd ?? null,
+              reasonMd: reason,
               actorId: actor.userId,
               source: origin ?? (actor.personalTokenId ? 'mcp' : 'web'),
               createdAt: now,
@@ -963,16 +946,16 @@ export class DefectsService {
               'Only active defects can report a failed fix.',
             );
           const now = new Date();
-          const version = body.result === 'fix_available' ? body.version + 1 : body.version;
-          await tx.defects.update({
-            where: { id, version: body.version },
+          const version = body.version + 1;
+          const updated = await tx.defects.updateMany({
+            where: { id, tenantId, projectId, version: body.version },
             data: {
+              version: { increment: 1 },
               ...(body.result === 'fix_available'
                 ? {
                     status: 'ready_for_retest',
                     resolution: 'fixed',
                     fixedAt: now,
-                    version: { increment: 1 },
                   }
                 : {}),
               latestCommitSha: body.commitSha ?? null,
@@ -985,23 +968,33 @@ export class DefectsService {
               updatedAt: now,
             },
           });
-          if (body.result === 'fix_available') {
-            await tx.defectStatusHistories.create({
-              data: {
-                id: newId(),
-                tenantId,
-                projectId,
-                defectId: id,
-                defectVersion: version,
-                fromStatus: current.status,
-                toStatus: 'ready_for_retest',
-                resolution: 'fixed',
-                reasonMd: body.summaryMd ?? null,
-                actorId: actor.userId,
-                source: origin ?? (actor.personalTokenId ? 'mcp' : 'ci'),
-                createdAt: now,
+          if (updated.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+          await tx.defectStatusHistories.create({
+            data: {
+              id: newId(),
+              tenantId,
+              projectId,
+              defectId: id,
+              defectVersion: version,
+              fromStatus: current.status,
+              toStatus: body.result === 'fix_available' ? 'ready_for_retest' : current.status,
+              resolution: body.result === 'fix_available' ? 'fixed' : null,
+              action: body.result,
+              reasonMd: body.summaryMd ?? null,
+              evidence: {
+                commitSha: body.commitSha ?? null,
+                branch: body.branch ?? null,
+                pullRequestUrl: body.pullRequestUrl ?? null,
+                ciRunUrl: body.ciRunUrl ?? null,
+                clientName: body.clientName ?? null,
+                checks: body.checks ?? [],
               },
-            });
+              actorId: actor.userId,
+              source: origin ?? (actor.personalTokenId ? 'mcp' : 'ci'),
+              createdAt: now,
+            },
+          });
+          if (body.result === 'fix_available') {
             await this.notifications.emit(
               tx,
               {
@@ -1089,6 +1082,8 @@ export class DefectsService {
           toStatus: row.toStatus,
           resolution: row.resolution,
           reasonMd: row.reasonMd,
+          action: row.action,
+          evidence: row.evidence,
           actor: row.actor,
           source: row.source,
           createdAt: row.createdAt.toISOString(),

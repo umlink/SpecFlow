@@ -43,7 +43,10 @@ export async function attachmentDocument(
   const table = documentTable(doc.documentType);
   const extra = doc.documentType === 'comment' ? Prisma.sql`AND deleted_at IS NULL` : Prisma.empty;
   const author = doc.documentType === 'comment' ? Prisma.sql`,author_id AS authorId` : Prisma.empty;
-  const state = doc.documentType === 'iteration' ? Prisma.sql`,status` : Prisma.empty;
+  const state =
+    doc.documentType === 'iteration' || doc.documentType === 'defect'
+      ? Prisma.sql`,status`
+      : Prisma.empty;
   const defect =
     doc.documentType === 'defect'
       ? Prisma.sql`,reporter_id AS reporterId,assignee_id AS assigneeId`
@@ -97,7 +100,7 @@ export function requireDocumentEdit(
   const manager = isProjectManager(actor, scope);
   if (doc.documentType === 'iteration' && !manager)
     throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
-  if (doc.documentType === 'iteration' && row.status === 'completed')
+  if (doc.documentType === 'iteration' && row.status === 'published')
     throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
   if (doc.documentType === 'comment' && row.authorId !== actor.userId)
     throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
@@ -108,6 +111,8 @@ export function requireDocumentEdit(
     row.assigneeId !== actor.userId
   )
     throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
+  if (doc.documentType === 'defect' && row.status === 'closed')
+    throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
 }
 
 export async function hasLiveReferences(

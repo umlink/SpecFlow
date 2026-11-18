@@ -8,8 +8,14 @@ import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';
 
 let f: ScopedFixture;
+let defectRequirementId: string;
 beforeAll(async () => {
   f = await scopedFixture();
+  const requirement = await f.request(f.member, 'POST', '/requirements', {
+    title: 'Defect fixture requirement',
+  });
+  expect(requirement.statusCode, requirement.body).toBe(200);
+  defectRequirementId = requirement.json<{ id: string }>().id;
 });
 afterAll(async () => {
   await f?.cleanup();
@@ -48,7 +54,10 @@ it('creates the default version table in the organization timezone for a normal 
   expect(requirementResponse.parse(response.json<unknown>()).descriptionMd).toContain(date);
 });
 it('unlinks defect mounts with reporter permission and rejects unrelated members', async () => {
-  const created = await f.request(f.member, 'POST', '/defects', { title: 'defect attachment' });
+  const created = await f.request(f.member, 'POST', '/defects', {
+    requirementId: defectRequirementId,
+    title: 'defect attachment',
+  });
   const d = defectResponse.parse(created.json<unknown>());
   const attachmentId = newId(),
     referenceId = newId();
@@ -182,6 +191,7 @@ it('defect patch rejects a mismatched source case and requirement', async () => 
     },
   });
   const created = await f.request(f.member, 'POST', '/defects', {
+    requirementId: defectRequirementId,
     title: 'source defect',
     sourceTestCaseId: caseId,
   });

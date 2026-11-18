@@ -4,11 +4,11 @@ import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { detailReturnPath } from '@/lib/detail-navigation';
 import { useSearchParams } from 'react-router';
-import { iterationFormSchema } from './schemas';
+import { iterationFormSchema, iterationStatusValues } from './schemas';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Eye, History, Pencil, Save } from 'lucide-react';
+import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -33,6 +33,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@/components/common/option-dropdown';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/client';
@@ -40,27 +47,23 @@ import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { formatHours, formatPercent } from '@/features/projects/format';
 import { projectQuery } from '@/features/projects';
-import { requirementStatusLabels, taskStatusLabels } from '@/features/projects/format';
 import {
   attachIterationFiles,
-  closeIteration,
   deleteIteration,
-  reopenIteration,
-  startIteration,
+  transitionIteration,
   updateIterationFields,
 } from './api';
 import {
   iterationBurndownQuery,
-  iterationClosePreviewQuery,
-  iterationCloseQuery,
-  iterationClosesQuery,
+  iterationHistoryQuery,
   iterationDetailQuery,
   invalidateIterationScope,
 } from './queries';
 import { BurndownChart } from './burndown-chart';
 import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
 import { iterationStatusLabels } from './format';
-import type { ClosePreview, IterationDetail } from './schemas';
+import type { IterationDetail, IterationStatus } from './schemas';
+import { IterationActionDialog, ReleaseRisks } from './iteration-action-dialog';
 
 function DetailSkeleton() {
   return (
@@ -207,15 +210,13 @@ function IterationDetailPageBody() {
   const [conflict, setConflict] = useState(false);
   const query = useQuery(iterationDetailQuery(tenantId, projectId, iterationId));
   const burndown = useQuery(iterationBurndownQuery(tenantId, projectId, iterationId));
-  const closes = useInfiniteQuery(iterationClosesQuery(tenantId, projectId, iterationId));
+  const history = useInfiniteQuery(iterationHistoryQuery(tenantId, projectId, iterationId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<'title' | 'goalMd' | 'dates' | null>(null);
   const [preview, setPreview] = useState(false);
-  const [closeOpen, setCloseOpen] = useState(false);
+  const [actionTarget, setActionTarget] = useState<IterationStatus | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [reopenOpen, setReopenOpen] = useState(false);
-  const [snapshotSeq, setSnapshotSeq] = useState<number | null>(null);
   const [form, setForm] = useState({
     name: '',
     goalMd: '',
@@ -231,8 +232,6 @@ function IterationDetailPageBody() {
     if (cause instanceof ApiError) {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
         return '迭代已被他人更新，请核对最新内容后重试。';
-      if (cause.code === serverErrorCodes.ITERATION_ALREADY_ACTIVE)
-        return '同项目已有进行中的迭代；请先完成它，再开始当前迭代。';
       if (cause.code === serverErrorCodes.STATE_CONFLICT)
         return '迭代状态已变化，请刷新页面后重试。';
       if (cause.code === serverErrorCodes.PROJECT_ARCHIVED)
@@ -270,7 +269,10 @@ function IterationDetailPageBody() {
     );
   const iteration = query.data;
   const archived = project.data?.status === 'archived';
-  const readOnly = archived || iteration.status === 'completed' || !canManage;
+  const readOnly = archived || iteration.status === 'published' || !canManage;
+  const phaseIndex = iterationStatusValues.indexOf(iteration.status);
+  const nextPhase = iterationStatusValues[phaseIndex + 1];
+  const previousPhases = iterationStatusValues.slice(0, phaseIndex);
   const plannedRange = `${iteration.plannedStartDate} ~ ${iteration.plannedEndDate}`;
   function beginEdit(target: 'title' | 'goalMd' | 'dates'): void {
     const initial = {
@@ -509,55 +511,69 @@ function IterationDetailPageBody() {
             <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
           </Alert>
         )}
-        {iteration.status === 'completed' && !archived && (
+        {iteration.status === 'published' && !archived && (
           <Alert>
-            <AlertTitle>迭代已完成</AlertTitle>
+            <AlertTitle>迭代已发布</AlertTitle>
             <AlertDescription>
-              详情与统计只读；重开不会拉回已移出的需求或任务，旧关闭快照保留。
+              发布记录保留当时的风险和说明。未完成事项可按各自规则人工调整。
             </AlertDescription>
           </Alert>
         )}
-        {!editing && !archived && canManage && (
+        {!editing && !readOnly && (
           <div className="flex flex-wrap items-center gap-2">
-            {iteration.status === 'planned' && (
+            {nextPhase && (
               <Button
-                disabled={acting}
                 type="button"
                 size="sm"
-                onClick={() =>
+                disabled={acting}
+                onClick={() => {
+                  if (nextPhase === 'published') {
+                    setActionTarget(nextPhase);
+                    return;
+                  }
                   void run(
                     () =>
-                      startIteration(
+                      transitionIteration(
                         tenantId,
                         projectId,
                         iterationId,
-                        iteration.version,
+                        {
+                          version: iteration.version,
+                          to: nextPhase,
+                        },
                         crypto.randomUUID(),
                       ),
-                    '开始迭代未完成，请重试。',
-                  )
-                }
+                    '迭代阶段变更未完成，请重试。',
+                  );
+                }}
               >
-                开始迭代
+                {nextPhase === 'published'
+                  ? '标记已发布'
+                  : `进入${iterationStatusLabels[nextPhase]}`}
               </Button>
             )}
-            {iteration.status === 'active' && (
-              <Button disabled={acting} type="button" size="sm" onClick={() => setCloseOpen(true)}>
-                完成迭代
-              </Button>
-            )}
-            {iteration.status === 'completed' && (
-              <Button
+            {previousPhases.length > 0 && (
+              <Select<IterationStatus>
+                value={null}
                 disabled={acting}
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setReopenOpen(true)}
+                onValueChange={(value) => {
+                  const phase = previousPhases.find((candidate) => candidate === value);
+                  if (phase) setActionTarget(phase);
+                }}
               >
-                重开迭代
-              </Button>
+                <SelectTrigger aria-label="回退迭代阶段">
+                  <SelectValue placeholder="回退阶段" />
+                </SelectTrigger>
+                <SelectContent>
+                  {previousPhases.map((phase) => (
+                    <SelectItem key={phase} value={phase}>
+                      {iterationStatusLabels[phase]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-            {iteration.status === 'planned' && (
+            {iteration.status === 'not_started' && !iteration.actualStartedAt && (
               <Button
                 type="button"
                 variant="destructive"
@@ -755,131 +771,76 @@ function IterationDetailPageBody() {
           </IterationSection>
           <IterationSection>
             <IterationSectionHeader>
-              <IterationSectionTitle>关闭历史</IterationSectionTitle>
+              <IterationSectionTitle>阶段与发布记录</IterationSectionTitle>
               <IterationSectionDescription>
-                每次完成形成一个只读关闭快照；补记工时不回写。
+                保留当次操作、回退说明和发布风险。
               </IterationSectionDescription>
             </IterationSectionHeader>
             <IterationSectionContent>
-              {closes.isError && !closes.data ? (
-                <Alert variant="destructive">
-                  <AlertTitle>关闭记录加载失败</AlertTitle>
-                  <AlertDescription>
-                    <Button
-                      disabled={acting}
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void closes.refetch()}
-                    >
-                      重新加载关闭记录
-                    </Button>
-                  </AlertDescription>
-                </Alert>
-              ) : closes.isPending ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  正在加载…
-                </p>
-              ) : closes.data?.pages.some((page) => page.items.length) ? (
-                <ol className="flex list-none flex-col divide-y p-0">
-                  {closes.data.pages
-                    .flatMap((page) => page.items)
-                    .map((record) => (
-                      <li key={record.id} className="flex items-start gap-2 py-3 text-sm">
-                        <History
-                          aria-hidden="true"
-                          className="mt-0.5 size-3.5 text-muted-foreground"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <button
-                            type="button"
-                            className="text-left text-[13px] font-medium underline-offset-2 hover:underline focus-visible:underline"
-                            onClick={() => setSnapshotSeq(record.closeSeq)}
-                          >
-                            第 {record.closeSeq} 次关闭
-                          </button>
-                          <span className="block text-xs text-muted-foreground">
-                            任务 完成 {record.completedCount} / 取消 {record.cancelledCount} / 结转{' '}
-                            {record.remainingCount}；需求 完成 {record.completedRequirementCount} /{' '}
-                            {record.requirementCount} · {instantLabel(record.executionEndedAt)}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-muted-foreground">暂无关闭记录。</p>
+              {history.isError && !history.data && (
+                <Button variant="secondary" size="sm" onClick={() => void history.refetch()}>
+                  记录加载失败，重试
+                </Button>
               )}
-              {closes.hasNextPage && (
+              {history.isPending && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  正在加载记录…
+                </p>
+              )}
+              {history.data?.pages.every((page) => page.items.length === 0) && (
+                <p className="text-sm text-muted-foreground">暂无阶段操作记录。</p>
+              )}
+              <ol className="flex flex-col divide-y">
+                {history.data?.pages
+                  .flatMap((page) => page.items)
+                  .map((record) => (
+                    <li key={record.id} className="flex flex-col gap-1 py-3 text-sm">
+                      <strong>
+                        {iterationStatusLabels[record.from]} → {iterationStatusLabels[record.to]}
+                      </strong>
+                      <span className="text-xs text-muted-foreground">
+                        {record.actor.displayName} · {instantLabel(record.createdAt)}
+                      </span>
+                      {record.reasonMd && <MarkdownPreview source={record.reasonMd} />}
+                      {record.risks && (
+                        <details className="text-xs">
+                          <summary className="cursor-pointer">查看发布时的风险</summary>
+                          <ReleaseRisks risks={record.risks} />
+                        </details>
+                      )}
+                    </li>
+                  ))}
+              </ol>
+              {history.hasNextPage && (
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
-                  disabled={closes.isFetchingNextPage}
-                  onClick={() => void closes.fetchNextPage()}
+                  disabled={history.isFetchingNextPage}
+                  onClick={() => void history.fetchNextPage()}
                 >
-                  加载更多关闭记录
+                  加载更多记录
                 </Button>
-              )}
-              {closes.isFetchNextPageError && (
-                <p role="status" className="text-sm text-destructive">
-                  下一页加载失败，请重试。
-                </p>
               )}
             </IterationSectionContent>
           </IterationSection>
         </div>
       </div>
-      <CloseConfirmDialog
-        open={closeOpen}
-        onOpenChange={setCloseOpen}
-        tenantId={tenantId}
-        projectId={projectId}
-        iterationId={iterationId}
-        onClosed={async () => {
-          await invalidateIterationScope(queryClient, tenantId, projectId, iterationId);
-        }}
-        message={message}
-      />
-      <Dialog open={reopenOpen} onOpenChange={setReopenOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-lg">重开迭代</DialogTitle>
-            <DialogDescription>
-              重开进入进行中，需同项目当前没有其他进行中迭代；不会拉回已移出的需求或任务，旧关闭快照保留，再次完成形成新的关闭记录。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="border-t pt-4">
-            <Button
-              disabled={acting}
-              type="button"
-              variant="secondary"
-              onClick={() => setReopenOpen(false)}
-            >
-              返回
-            </Button>
-            <Button
-              disabled={acting}
-              type="button"
-              onClick={() => {
-                setReopenOpen(false);
-                void run(
-                  () =>
-                    reopenIteration(
-                      tenantId,
-                      projectId,
-                      iterationId,
-                      iteration.version,
-                      crypto.randomUUID(),
-                    ),
-                  '重开迭代未完成，请重试。',
-                );
-              }}
-            >
-              确认重开
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {actionTarget && (
+        <IterationActionDialog
+          tenantId={tenantId}
+          projectId={projectId}
+          iterationId={iterationId}
+          target={actionTarget}
+          version={iteration.version}
+          onOpenChange={(open) => {
+            if (!open) setActionTarget(null);
+          }}
+          onSaved={() =>
+            void invalidateIterationScope(queryClient, tenantId, projectId, iterationId)
+          }
+        />
+      )}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -926,258 +887,9 @@ function IterationDetailPageBody() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <SnapshotDialog
-        tenantId={tenantId}
-        projectId={projectId}
-        iterationId={iterationId}
-        closeSeq={snapshotSeq}
-        onOpenChange={(open) => {
-          if (!open) setSnapshotSeq(null);
-        }}
-      />
     </div>
   );
 }
-function CloseConfirmDialog({
-  open,
-  onOpenChange,
-  tenantId,
-  projectId,
-  iterationId,
-  onClosed,
-  message,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  tenantId: string;
-  projectId: string;
-  iterationId: string;
-  onClosed: () => Promise<void>;
-  message: (cause: unknown, fallback: string) => string;
-}) {
-  const queryClient = useQueryClient();
-  const previewQuery = useQuery({
-    ...iterationClosePreviewQuery(tenantId, projectId, iterationId),
-    enabled: open,
-  });
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  async function confirm(preview: ClosePreview): Promise<void> {
-    setSubmitting(true);
-    setError(null);
-    try {
-      await closeIteration(
-        tenantId,
-        projectId,
-        iterationId,
-        { version: preview.version, summaryHash: preview.summaryHash },
-        crypto.randomUUID(),
-      );
-      await onClosed();
-      await queryClient.invalidateQueries({
-        queryKey: ['tenant', tenantId, 'project', projectId, 'iteration', iterationId],
-      });
-      onOpenChange(false);
-    } catch (cause) {
-      setError(message(cause, '完成迭代未完成，请重试。'));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-  const summary = previewQuery.data?.summary;
-  return (
-    <Dialog open={open} onOpenChange={(next) => (!submitting ? onOpenChange(next) : undefined)}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="text-lg">完成迭代</DialogTitle>
-          <DialogDescription>
-            确认后先保留关闭快照，再将该迭代内未完成需求及全部执行态任务移出至无迭代（含无需求任务，不改需求/任务状态）；已完成/已取消需求与终态任务保留归属。
-          </DialogDescription>
-        </DialogHeader>
-        {previewQuery.isPending ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            正在生成结转预览…
-          </p>
-        ) : previewQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertTitle>预览获取失败</AlertTitle>
-            <AlertDescription>请关闭后重试；数据已变化时以刷新后的预览为准。</AlertDescription>
-          </Alert>
-        ) : summary ? (
-          <div className="flex flex-col gap-2 text-sm">
-            <p>
-              任务：完成 <strong>{summary.completedCount}</strong> · 取消{' '}
-              <strong>{summary.cancelledCount}</strong> · 结转{' '}
-              <strong>{summary.remainingCount}</strong>
-              {summary.unestimatedCount ? `（未估算 ${summary.unestimatedCount}）` : ''}
-            </p>
-            <p>
-              需求：完成 <strong>{summary.completedRequirementCount}</strong> /{' '}
-              {summary.requirementCount}
-              {summary.cancelledRequirementCount
-                ? ` · 取消 ${summary.cancelledRequirementCount} 单列`
-                : ''}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              快照统计截止 {instantLabel(summary.statsAsOf)}；结转说明以上方描述为准。
-            </p>
-          </div>
-        ) : null}
-        {error && (
-          <Alert variant="destructive">
-            <AlertTitle>操作未完成</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        <DialogFooter className="border-t pt-4">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={submitting}
-            onClick={() => onOpenChange(false)}
-          >
-            返回
-          </Button>
-          <Button
-            type="button"
-            disabled={submitting || !previewQuery.data}
-            onClick={() => {
-              if (previewQuery.data) void confirm(previewQuery.data);
-            }}
-          >
-            确认完成迭代
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-function SnapshotDialog({
-  tenantId,
-  projectId,
-  iterationId,
-  closeSeq,
-  onOpenChange,
-}: {
-  tenantId: string;
-  projectId: string;
-  iterationId: string;
-  closeSeq: number | null;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const query = useQuery({
-    ...iterationCloseQuery(tenantId, projectId, iterationId, closeSeq ?? 0),
-    enabled: closeSeq != null,
-  });
-  const snapshot = query.data?.snapshot;
-  return (
-    <Dialog open={closeSeq != null} onOpenChange={onOpenChange}>
-      <DialogContent
-        scrollable={false}
-        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl"
-      >
-        <DialogHeader>
-          <DialogTitle className="text-lg">
-            关闭快照{query.data ? `（第 ${query.data.closeSeq} 次）` : ''}
-          </DialogTitle>
-          <DialogDescription>
-            快照冻结于 {query.data ? instantLabel(query.data.executionEndedAt) : '—'}
-            ；后续移出、重开或补记工时均不回写。
-          </DialogDescription>
-        </DialogHeader>
-        <ScrollArea className="min-h-0">
-          {query.isPending ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              正在加载快照…
-            </p>
-          ) : query.isError || !snapshot ? (
-            <p className="text-sm text-muted-foreground">快照加载失败，请关闭后重试。</p>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <p className="text-sm">
-                任务 完成{' '}
-                <strong className="font-bold text-foreground tabular-nums">
-                  {snapshot.summary.completedCount}
-                </strong>{' '}
-                / 取消{' '}
-                <strong className="font-bold text-foreground tabular-nums">
-                  {snapshot.summary.cancelledCount}
-                </strong>{' '}
-                / 结转{' '}
-                <strong className="font-bold text-foreground tabular-nums">
-                  {snapshot.summary.remainingCount}
-                </strong>
-                ；需求 完成{' '}
-                <strong className="font-bold text-foreground tabular-nums">
-                  {snapshot.summary.completedRequirementCount}
-                </strong>{' '}
-                /{' '}
-                <strong className="font-bold text-foreground tabular-nums">
-                  {snapshot.summary.requirementCount}
-                </strong>
-                。
-              </p>
-              <div>
-                <h3 className="mb-2 text-sm font-medium">
-                  需求清单（{snapshot.requirements.length}）
-                </h3>
-                <ul className="flex list-none flex-col divide-y p-0 text-sm">
-                  {snapshot.requirements.map((item) => (
-                    <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <Tooltip>
-                        <TooltipTrigger render={<span className="min-w-0 flex-1 truncate" />}>
-                          {item.title}
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-md break-words">
-                          {item.title}
-                        </TooltipContent>
-                      </Tooltip>
-                      <Badge variant="secondary">
-                        {requirementStatusLabels[item.status] ?? item.status}
-                      </Badge>
-                    </li>
-                  ))}
-                  {snapshot.requirements.length === 0 && (
-                    <li className="text-muted-foreground">无关联需求。</li>
-                  )}
-                </ul>
-              </div>
-              <div>
-                <h3 className="mb-2 text-sm font-medium">任务清单（{snapshot.tasks.length}）</h3>
-                <ul className="flex list-none flex-col divide-y p-0 text-sm">
-                  {snapshot.tasks.map((item) => (
-                    <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <Tooltip>
-                        <TooltipTrigger render={<span className="min-w-0 flex-1 truncate" />}>
-                          {item.title}
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-md break-words">
-                          {item.title}
-                        </TooltipContent>
-                      </Tooltip>
-                      <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                        {item.estimateHours != null
-                          ? `预估 ${formatHours(item.estimateHours)}h`
-                          : null}
-                        <Badge variant="secondary">
-                          {taskStatusLabels[item.status] ?? item.status}
-                        </Badge>
-                      </span>
-                    </li>
-                  ))}
-                  {snapshot.tasks.length === 0 && (
-                    <li className="text-muted-foreground">无关联任务。</li>
-                  )}
-                </ul>
-              </div>
-            </div>
-          )}
-        </ScrollArea>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function IterationDetailPage() {
   const { tenantId = '', projectId = '' } = useParams();
   return (

@@ -1,3 +1,4 @@
+import { schedulableIterationStatus } from '../iterations/iteration-status.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -16,11 +17,7 @@ import { CommentsService } from '../comments/comments.service.js';
 import { commentsQuery } from '../comments/dto/comments.dto.js';
 import { DefectsService } from '../defects/defects.service.js';
 import { historyQuery } from '../work-items/work-item.dto.js';
-import {
-  taskExecutionStatusValues,
-  taskStatus,
-  taskTerminalStatusValues,
-} from '../work-items/work-item-status.js';
+import { taskExecutionStatusValues, taskStatus } from '../work-items/work-item-status.js';
 
 export const projectInput = z.strictObject({ projectId: z.uuid() });
 export const documentPageInput = commentsQuery.extend({ projectId: z.uuid() });
@@ -223,7 +220,7 @@ export class DeveloperContextService {
       const where: Prisma.IterationsWhereInput = {
         tenantId,
         projectId: input.projectId,
-        status: { in: ['planned', 'active'] },
+        status: { in: [...schedulableIterationStatus.options] },
       };
       const [rows, total] = await Promise.all([
         tx.iterations.findMany({
@@ -285,7 +282,11 @@ export class DeveloperContextService {
         select: { id: true, name: true, key: true, description: true, version: true, status: true },
       });
       const iterations = await tx.iterations.findMany({
-        where: { tenantId, projectId: input.projectId, status: { in: ['planned', 'active'] } },
+        where: {
+          tenantId,
+          projectId: input.projectId,
+          status: { in: [...schedulableIterationStatus.options] },
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 11,
         select: { id: true, code: true, name: true, goalMd: true, status: true, version: true },
@@ -511,18 +512,10 @@ export class DeveloperContextService {
         )
       : null;
     const scope = await this.access.project(actor, this.tenant(actor), input.projectId);
-    const parent = requirement?.requirement;
-    const carried = Boolean(
-      parent &&
-      taskTerminalStatusValues.some((status) => status === parent.status) &&
-      parent.iterationId &&
-      !task.iterationId,
-    );
     const writable =
       scope.project.status === 'active' &&
       task.assignee?.id === actor.userId &&
-      taskExecutionStatusValues.some((status) => status === task.status) &&
-      !carried;
+      taskExecutionStatusValues.some((status) => status === task.status);
     return {
       task,
       requirement,

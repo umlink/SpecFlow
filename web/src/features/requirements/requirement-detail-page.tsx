@@ -201,7 +201,9 @@ function RequirementDetailPageBody() {
       if (cause.code === serverErrorCodes.VERSION_CONFLICT)
         return '需求已被他人更新，请核对最新内容后重试。';
       if (cause.code === serverErrorCodes.REQUIREMENT_NOT_PLANNED)
-        return '进入实现中前，请先在下方把需求排入计划中或进行中的迭代。';
+        return '进入实现中前，请先把需求排入迭代。';
+      if (cause.code === serverErrorCodes.REQUIREMENT_HAS_DEFECTS)
+        return '该需求仍有关联缺陷，不能永久删除。';
       return cause.message || fallback;
     }
     return fallback;
@@ -738,21 +740,12 @@ function RequirementDetailPageBody() {
                     )}
                     <DropdownMenuItem
                       variant="destructive"
-                      disabled={
-                        dirty ||
-                        requirement.hasCloseSnapshot ||
-                        (!canManage && requirement.createdBy.id !== userId)
-                      }
+                      disabled={dirty || (!canManage && requirement.createdBy.id !== userId)}
                       onClick={() => setDeleteOpen(true)}
                     >
                       删除需求
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
-                  {requirement.hasCloseSnapshot && (
-                    <p className="max-w-56 p-2 text-xs text-muted-foreground">
-                      已进入关闭快照，不能删除，可改用取消。
-                    </p>
-                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </>

@@ -184,7 +184,7 @@ describe('developer requirement authoring', () => {
     const created = requirementEnvelope.parse(response.json<unknown>());
     expect(created.assignee?.id).toBe(f.member.userId);
     expect(created.iterationId).toBe(iterationId);
-    await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'completed' } });
+    await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'published' } });
     expect((await createRequirement({ iterationId })).statusCode).toBe(409);
     expect((await createRequirement({ iterationId: newId() })).statusCode).toBe(404);
   });

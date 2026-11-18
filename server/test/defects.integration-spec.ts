@@ -2,15 +2,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
 import { newId } from '../src/common/utils/id.js';
+import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
 import * as dto from '../src/modules/defects/dto/defects.dto.js';
 import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';
 import { z } from 'zod';
 
 let f: ScopedFixture;
+let requirementId: string;
 
 beforeAll(async () => {
   f = await scopedFixture();
+  const created = await f.request(f.member, 'POST', '/requirements', { title: '缺陷所属需求' });
+  expect(created.statusCode, created.body).toBe(200);
+  requirementId = created.json<{ id: string }>().id;
 });
 afterAll(async () => {
   await f?.cleanup();
@@ -20,6 +25,7 @@ async function create(extra: Record<string, unknown> = {}) {
   const response = await f.request(f.member, 'POST', '/defects', {
     title: '登录按钮失败',
     actualMd: '点击后没有反应',
+    requirementId,
     assigneeId: f.member.userId,
     ...extra,
   });
@@ -65,7 +71,7 @@ async function failedTestItem() {
 describe('defects lifecycle', () => {
   it('replays a pre-scene request and response without changing its key or creating another defect', async () => {
     const key = newId();
-    const body = { title: '旧客户端重试', assigneeId: null };
+    const body = { title: '旧客户端重试', assigneeId: null, requirementId };
     const first = await f.request(f.member, 'POST', '/defects', body, key);
     expect(first.statusCode, first.body).toBe(200);
     const original = dto.defectResponse.parse(first.json<unknown>());
@@ -245,6 +251,158 @@ describe('defects lifecycle', () => {
     ).toBe(409);
   });
 
+  it('records a single transition when different requests race with the same version', async () => {
+    const defect = await create();
+    const path = `/defects/${defect.id}/transition`;
+    const transition = { version: defect.version, to: 'in_progress' };
+    const responses = await Promise.all([
+      f.request(f.member, 'POST', path, transition, newId()),
+      f.request(f.member, 'POST', path, transition, newId()),
+    ]);
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+    expect(responses.find((response) => response.statusCode === 409)?.json()).toMatchObject({
+      code: errorCodeNumbers.VERSION_CONFLICT,
+    });
+    expect(
+      await f.db.defectStatusHistories.count({
+        where: { defectId: defect.id, toStatus: 'in_progress' },
+      }),
+    ).toBe(1);
+  });
+
+  it('protects the requirement association, including after a defect closes', async () => {
+    const missing = await f.request(f.member, 'POST', '/defects', { title: 'Missing requirement' });
+    expect(missing.statusCode, missing.body).toBe(400);
+    const parent = await f.request(f.member, 'POST', '/requirements', {
+      title: 'Protected requirement',
+    });
+    expect(parent.statusCode, parent.body).toBe(200);
+    const requirement = parent.json<{ id: string; version: number }>();
+    const defect = await create({ requirementId: requirement.id });
+    const unlink = await f.request(f.member, 'PATCH', `/defects/${defect.id}`, {
+      version: defect.version,
+      requirementId: null,
+    });
+    expect(unlink.statusCode, unlink.body).toBe(400);
+    const closing = await f.request(f.member, 'POST', `/defects/${defect.id}/transition`, {
+      version: defect.version,
+      to: 'closed',
+      resolution: 'duplicate',
+    });
+    expect(closing.statusCode, closing.body).toBe(200);
+    const version = dto.defectResponse.parse(closing.json<unknown>()).version;
+    const edit = await f.request(f.member, 'PATCH', `/defects/${defect.id}`, {
+      version,
+      title: 'Forbidden',
+    });
+    expect(edit.statusCode, edit.body).toBe(409);
+    const remove = await f.request(
+      f.member,
+      'DELETE',
+      `/requirements/${requirement.id}?version=${requirement.version}`,
+    );
+    expect(remove.statusCode, remove.body).toBe(409);
+    const noReason = await f.request(f.member, 'POST', `/defects/${defect.id}/transition`, {
+      version,
+      to: 'reopened',
+    });
+    expect(noReason.statusCode, noReason.body).toBe(400);
+    const reopened = await f.request(f.member, 'POST', `/defects/${defect.id}/transition`, {
+      version,
+      to: 'reopened',
+      reasonMd: 'Still occurs',
+    });
+    expect(reopened.statusCode, reopened.body).toBe(200);
+    expect(dto.defectResponse.parse(reopened.json<unknown>())).toMatchObject({
+      requirement: { id: requirement.id },
+      status: 'reopened',
+      resolution: null,
+      closedAt: null,
+    });
+  });
+
+  it('preserves both report nodes across a stale write, a replay, and retest failure', async () => {
+    const defect = await create();
+    const current = await f.request(f.member, 'POST', `/defects/${defect.id}/transition`, {
+      version: 0,
+      to: 'in_progress',
+    });
+    expect(current.statusCode, current.body).toBe(200);
+    const reportPath = `/defects/${defect.id}/ci-callback`;
+    const key = newId();
+    const failed = {
+      version: 1,
+      result: 'not_fixed',
+      commitSha: 'first',
+      summaryMd: 'Still broken',
+    };
+    const reported = await f.request(f.member, 'POST', reportPath, failed, key);
+    expect(reported.statusCode, reported.body).toBe(200);
+    expect(dto.defectResponse.parse(reported.json<unknown>()).version).toBe(2);
+    expect((await f.request(f.member, 'POST', reportPath, failed, key)).json()).toEqual(
+      reported.json(),
+    );
+    expect((await f.request(f.member, 'POST', reportPath, failed)).statusCode).toBe(409);
+    const fixed = await f.request(f.member, 'POST', reportPath, {
+      version: 2,
+      result: 'fix_available',
+      commitSha: 'second',
+    });
+    expect(fixed.statusCode, fixed.body).toBe(200);
+    const reopened = await f.request(f.member, 'POST', `/defects/${defect.id}/transition`, {
+      version: 3,
+      to: 'reopened',
+      reasonMd: 'Retest fails',
+    });
+    expect(reopened.statusCode, reopened.body).toBe(200);
+    expect(dto.defectResponse.parse(reopened.json<unknown>())).toMatchObject({
+      status: 'reopened',
+      resolution: null,
+      fixedAt: null,
+    });
+    const history = await f.request(f.member, 'GET', `/defects/${defect.id}/history`);
+    expect(history.statusCode, history.body).toBe(200);
+    const reports = dto.defectHistory
+      .parse(history.json<unknown>())
+      .items.filter((item) => item.evidence);
+    expect(reports.map((item) => [item.action, item.evidence?.commitSha])).toEqual([
+      ['fix_available', 'second'],
+      ['not_fixed', 'first'],
+    ]);
+  });
+
+  it('serializes requirement deletion with defect creation without detaching a defect', async () => {
+    const parent = await f.request(f.member, 'POST', '/requirements', {
+      title: 'Association race',
+    });
+    expect(parent.statusCode, parent.body).toBe(200);
+    const requirement = parent.json<{ id: string; version: number }>();
+    const [creating, deleting] = await Promise.all([
+      f.request(f.member, 'POST', '/defects', {
+        title: 'Linked race defect',
+        requirementId: requirement.id,
+      }),
+      f.request(
+        f.member,
+        'DELETE',
+        `/requirements/${requirement.id}?version=${requirement.version}`,
+      ),
+    ]);
+    if (creating.statusCode === 200) {
+      expect(deleting.statusCode, deleting.body).toBe(409);
+      const defect = dto.defectResponse.parse(creating.json<unknown>());
+      expect(await f.db.defects.findUniqueOrThrow({ where: { id: defect.id } })).toMatchObject({
+        requirementId: requirement.id,
+      });
+    } else {
+      expect(creating.statusCode, creating.body).toBe(404);
+      expect(deleting.statusCode, deleting.body).toBe(204);
+      expect(
+        await f.db.defects.count({ where: { tenantId: f.tenantId, title: 'Linked race defect' } }),
+      ).toBe(0);
+    }
+  });
+
   it('exports the same project-scoped defect view as xlsx', async () => {
     await create({ title: '导出缺陷' });
     const response = await f.request(
@@ -313,7 +471,7 @@ describe('defects lifecycle', () => {
   });
   it('replays a create with its original key without persisting a duplicate', async () => {
     const key = newId();
-    const body = { title: '创建结果丢失后重试', attachments: { mountIds: [] } };
+    const body = { title: '创建结果丢失后重试', requirementId, attachments: { mountIds: [] } };
     const first = await f.request(f.member, 'POST', '/defects', body, key);
     expect(first.statusCode, first.body).toBe(200);
     const replay = await f.request(f.member, 'POST', '/defects', body, key);

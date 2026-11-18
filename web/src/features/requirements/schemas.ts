@@ -22,7 +22,6 @@ export const requirementSummarySchema = z.object({
   status: requirementStatusSchema,
   assignee: userSummary.nullable(),
   iterationId: z.uuid().nullable(),
-  hasCloseSnapshot: z.boolean(),
   version: count,
   createdBy: userSummary,
   createdAt: instant,

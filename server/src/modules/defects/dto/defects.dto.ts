@@ -40,7 +40,6 @@ export const defectQuery = z
     personField: defectPersonField.optional(),
     personIds: queryArray(z.uuid()),
     requirementIds: queryArray(z.uuid()),
-    iterationIds: queryArray(z.uuid()),
     status: queryArray(defectStatus),
     resolution: queryArray(defectResolution),
     severity: queryArray(defectSeverity),
@@ -83,10 +82,12 @@ export const defectCreate = z.strictObject({
   severity: defectSeverity.default('medium'),
   scene: defectScene.optional(),
   priority: prioritySchema.default('P2'),
-  requirementId: z.uuid().nullable().optional(),
-  iterationId: z.uuid().nullable().optional(),
+  requirementId: z
+    .uuid()
+    .nullable()
+    .optional()
+    .describe('Required for standalone defects; can be derived from the source test case.'),
   assigneeId: z.uuid().nullable().optional(),
-  relatedTaskId: z.uuid().nullable().optional(),
   sourceTestCaseId: z.uuid().nullable().optional(),
 });
 
@@ -110,9 +111,7 @@ export const defectPatch = z.strictObject({
   scene: defectScene.optional(),
   priority: prioritySchema.optional(),
   requirementId: z.uuid().nullable().optional(),
-  iterationId: z.uuid().nullable().optional(),
   assigneeId: z.uuid().nullable().optional(),
-  relatedTaskId: z.uuid().nullable().optional(),
 });
 
 export const defectTransition = z.strictObject({
@@ -158,14 +157,8 @@ export const defectSummary = z.strictObject({
   requirement: z
     .strictObject({ id: z.uuid(), code: businessCodeSchema, title: z.string() })
     .nullable(),
-  iteration: z
-    .strictObject({ id: z.uuid(), code: businessCodeSchema, name: z.string() })
-    .nullable(),
   requirementSnapshot: z
     .strictObject({ code: z.string().nullable(), title: z.string().nullable() })
-    .nullable(),
-  iterationSnapshot: z
-    .strictObject({ code: z.string().nullable(), name: z.string().nullable() })
     .nullable(),
   source: z
     .strictObject({
@@ -174,7 +167,6 @@ export const defectSummary = z.strictObject({
       caseTitle: z.string().nullable(),
     })
     .nullable(),
-  relatedTaskId: z.uuid().nullable(),
   version: z.number().int().nonnegative(),
   createdBy: userSummary,
   createdAt: z.iso.datetime(),
@@ -217,6 +209,17 @@ export const defectHistoryItem = z.strictObject({
   toStatus: defectStatus,
   resolution: defectResolution.nullable(),
   reasonMd: z.string().nullable(),
+  action: z.enum(['transition', 'edit', 'fix_available', 'not_fixed']),
+  evidence: z
+    .strictObject({
+      commitSha: z.string().nullable(),
+      branch: z.string().nullable(),
+      pullRequestUrl: z.string().nullable(),
+      ciRunUrl: z.string().nullable(),
+      clientName: z.string().nullable(),
+      checks: defectCiCallback.shape.checks.unwrap(),
+    })
+    .nullable(),
   actor: userSummary,
   source: z.string(),
   createdAt: z.iso.datetime(),

@@ -3,10 +3,9 @@ import { retryReadFailure } from '@/lib/api/client';
 import {
   getIteration,
   getIterationBurndown,
-  getIterationClose,
-  listIterationCloses,
+  listIterationHistory,
   listIterations,
-  previewIterationClose,
+  previewIterationRelease,
 } from './api';
 import type { IterationFilters } from './api';
 
@@ -17,9 +16,11 @@ export const iterationKeys = {
     [...iterationScope(tenantId, projectId), 'list', filters] as const,
   detail: (tenantId: string, projectId: string, iterationId: string) =>
     ['tenant', tenantId, 'project', projectId, 'iteration', iterationId, 'detail'] as const,
-  closes: (tenantId: string, projectId: string, iterationId: string) =>
-    ['tenant', tenantId, 'project', projectId, 'iteration', iterationId, 'closes'] as const,
-  close: (tenantId: string, projectId: string, iterationId: string, closeSeq: number) =>
+  history: (tenantId: string, projectId: string, iterationId: string) =>
+    ['tenant', tenantId, 'project', projectId, 'iteration', iterationId, 'history'] as const,
+  burndown: (tenantId: string, projectId: string, iterationId: string) =>
+    ['tenant', tenantId, 'project', projectId, 'iteration', iterationId, 'burndown'] as const,
+  releasePreview: (tenantId: string, projectId: string, iterationId: string) =>
     [
       'tenant',
       tenantId,
@@ -27,13 +28,8 @@ export const iterationKeys = {
       projectId,
       'iteration',
       iterationId,
-      'close',
-      closeSeq,
+      'release-preview',
     ] as const,
-  burndown: (tenantId: string, projectId: string, iterationId: string) =>
-    ['tenant', tenantId, 'project', projectId, 'iteration', iterationId, 'burndown'] as const,
-  closePreview: (tenantId: string, projectId: string, iterationId: string) =>
-    ['tenant', tenantId, 'project', projectId, 'iteration', iterationId, 'close-preview'] as const,
 };
 export const iterationListQuery = (
   tenantId: string,
@@ -60,27 +56,16 @@ export const iterationDetailQuery = (tenantId: string, projectId: string, iterat
     staleTime: 0,
     retry: retryReadFailure,
   });
-export const iterationClosesQuery = (tenantId: string, projectId: string, iterationId: string) =>
+export const iterationHistoryQuery = (tenantId: string, projectId: string, iterationId: string) =>
   infiniteQueryOptions({
-    queryKey: iterationKeys.closes(tenantId, projectId, iterationId),
+    queryKey: iterationKeys.history(tenantId, projectId, iterationId),
     queryFn: ({ signal, pageParam }) =>
-      listIterationCloses(tenantId, projectId, iterationId, signal, pageParam),
+      listIterationHistory(tenantId, projectId, iterationId, signal, pageParam),
     initialPageParam: 0,
-    getNextPageParam: (page) =>
-      page.offset + page.items.length < page.total ? page.offset + page.items.length : undefined,
-    staleTime: 30000,
-    retry: retryReadFailure,
-  });
-export const iterationCloseQuery = (
-  tenantId: string,
-  projectId: string,
-  iterationId: string,
-  closeSeq: number,
-) =>
-  queryOptions({
-    queryKey: iterationKeys.close(tenantId, projectId, iterationId, closeSeq),
-    queryFn: ({ signal }) => getIterationClose(tenantId, projectId, iterationId, closeSeq, signal),
-    staleTime: Infinity,
+    getNextPageParam: (page, _, offset) => {
+      const next = offset + page.items.length;
+      return next < page.total ? next : undefined;
+    },
     retry: retryReadFailure,
   });
 export const iterationBurndownQuery = (tenantId: string, projectId: string, iterationId: string) =>
@@ -90,14 +75,14 @@ export const iterationBurndownQuery = (tenantId: string, projectId: string, iter
     staleTime: 15000,
     retry: retryReadFailure,
   });
-export const iterationClosePreviewQuery = (
+export const iterationReleasePreviewQuery = (
   tenantId: string,
   projectId: string,
   iterationId: string,
 ) =>
   queryOptions({
-    queryKey: iterationKeys.closePreview(tenantId, projectId, iterationId),
-    queryFn: ({ signal }) => previewIterationClose(tenantId, projectId, iterationId, signal),
+    queryKey: iterationKeys.releasePreview(tenantId, projectId, iterationId),
+    queryFn: ({ signal }) => previewIterationRelease(tenantId, projectId, iterationId, signal),
     staleTime: 0,
     retry: retryReadFailure,
   });

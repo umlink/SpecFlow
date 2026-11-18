@@ -128,7 +128,7 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
           tenantId: f.tenantId,
           projectId: f.projectId,
           name: 'Dense baseline iteration',
-          status: 'active',
+          status: 'pending_release',
           plannedStartDate: new Date('2025-10-01'),
           plannedEndDate: new Date('2026-10-28'),
           actualStartedAt: new Date('2025-10-01'),
@@ -337,8 +337,8 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
       );
       await measure('iteration-detail', base + '/iterations/' + iterationId, null, 3);
       await measure(
-        'iteration-close-preview',
-        base + '/iterations/' + iterationId + '/close-preview',
+        'iteration-release-preview',
+        base + '/iterations/' + iterationId + '/release-preview',
         null,
         3,
       );

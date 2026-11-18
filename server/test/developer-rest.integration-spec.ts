@@ -88,9 +88,9 @@ describe('SpecFlow dedicated developer REST', () => {
       activeId = newId();
     const updatedAt = new Date('2026-11-11T00:00:00Z');
     for (const [id, status, index] of [
-      [plannedId, 'planned', 1],
-      [activeId, 'active', 2],
-      [newId(), 'completed', 3],
+      [plannedId, 'not_started', 1],
+      [activeId, 'in_development', 2],
+      [newId(), 'published', 3],
     ] as const) {
       await f.db.iterations.create({
         data: {
@@ -132,7 +132,7 @@ describe('SpecFlow dedicated developer REST', () => {
       400,
     );
     expect(
-      (await post('iterations/query', { projectId: f.projectId, status: 'completed' })).statusCode,
+      (await post('iterations/query', { projectId: f.projectId, status: 'published' })).statusCode,
     ).toBe(400);
     expect(
       (

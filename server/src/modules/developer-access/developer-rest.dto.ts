@@ -3,7 +3,7 @@ import { requirementResponse } from '../requirements/dto/requirements.dto.js';
 import { taskResponse, taskList } from '../tasks/dto/tasks.dto.js';
 import { resourceNode, resourceMarkdown } from '../requirements/dto/requirement-resources.dto.js';
 import { developerTaskCommit } from './developer-task.dto.js';
-import { iterationStatus } from '../iterations/iteration-status.js';
+import { schedulableIterationStatus } from '../iterations/iteration-status.js';
 
 export const sessionResponse = z.strictObject({
   accessToken: z.string(),
@@ -60,7 +60,7 @@ export const availableIterationsResponse = z.strictObject({
       id: z.uuid(),
       code: z.string(),
       name: z.string(),
-      status: iterationStatus.exclude(['completed']),
+      status: schedulableIterationStatus,
       version: z.number().int().nonnegative(),
       plannedStartDate: z.string(),
       plannedEndDate: z.string(),

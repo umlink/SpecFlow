@@ -27,7 +27,6 @@ describe('requirements basic content APIs', () => {
     const row = await create({ assigneeId: f.leader.userId });
     expect(row.status).toBe('draft');
     expect(row.iterationId).toBeNull();
-    expect(row.hasCloseSnapshot).toBe(false);
     expect(
       await f.db.notifications.count({
         where: { tenantId: f.tenantId, userId: f.leader.userId, documentId: row.id },
@@ -104,7 +103,7 @@ describe('requirements basic content APIs', () => {
         tenantId: f.tenantId,
         projectId: f.projectId,
         name: 'Closed',
-        status: 'completed',
+        status: 'published',
         plannedStartDate: new Date('2026-10-01'),
         plannedEndDate: new Date('2026-10-28'),
         createdBy: f.leader.userId,

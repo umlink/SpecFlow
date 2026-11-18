@@ -150,7 +150,7 @@ export class DeveloperRestController {
     status: 200,
     response: dto.availableIterationsResponse,
     description:
-      'List planned and active iterations visible in the current project for requirement creation.',
+      'List schedulable iterations visible in the current project for requirement creation.',
   })
   iterations(
     @CurrentActor() actor: Actor,

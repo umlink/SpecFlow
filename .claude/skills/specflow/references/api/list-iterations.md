@@ -31,7 +31,7 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 ## 调用前
 
-`specflow-prd` 已确认项目，用户希望选择迭代时才调用；明确跳过则不查询并传 `iterationId=null`。只返回 `planned` 和 `active`，已完成迭代不可选择；本接口不是初始化/登录的步骤。
+`specflow-prd` 已确认项目，用户希望选择迭代时才调用；明确跳过则不查询并传 `iterationId=null`。返回待开始、开发中、测试中和待发布迭代；已发布不可选择；本接口不是初始化/登录的步骤。
 
 ## 请求字段
 
@@ -56,6 +56,6 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 名称、编码、状态和计划日期足够供用户选择，不读取迭代完整内容、工时或任务。按 `hasMore/nextCursor` 续页，允许用户选择已展示项或加载更多，不能宣称首页为全部候选。无候选可跳过；`readOnly=true` 时停止需求创建。项目授权不因拿到游标而延续，每页都实时重验。
 
-选定后在创建确认中展示真实迭代名称/编码，提交其真实 ID；创建时服务端再次检查同项目及可用状态。若期间已关闭，保留需求草稿，请用户重新选择或跳过，不静默替换。失败按通用协议有界处理，404/HTML 说明目标版本可能尚未部署，不用网页 JWT、MCP 或数据库绕过。
+选定后在创建确认中展示真实迭代名称/编码，提交其真实 ID；创建时服务端再次检查同项目及可用状态。若期间已发布，保留需求草稿，请用户重新选择或跳过，不静默替换。失败按通用协议有界处理，404/HTML 说明目标版本可能尚未部署，不用网页 JWT、MCP 或数据库绕过。
 
-<!-- contract-operation: developerAvailableIterations; sha256: be84664d34fe3cb50cec576e9e5c203dfd90499969a9a107dfa31179915e9f4a; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerAvailableIterations; sha256: eea9e32c8761d75249371a2fed69a48c3cb4d013e1582273f56888e1d9e14145; source: server/openapi.json; checked: 2026-11-18 -->

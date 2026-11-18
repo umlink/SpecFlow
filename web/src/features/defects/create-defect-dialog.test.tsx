@@ -1,9 +1,9 @@
 import type { ComponentProps } from 'react';
 import type { RichDocument } from '@/lib/rich-text';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
 import { CreateDefectDialog } from './create-defect-dialog';
@@ -63,11 +63,11 @@ const created: Awaited<ReturnType<typeof createDefect>> = {
   reporter: actor,
   assignee: null,
   requirement: null,
-  iteration: null,
+
   requirementSnapshot: null,
-  iterationSnapshot: null,
+
   source: null,
-  relatedTaskId: null,
+
   version: 0,
   createdBy: actor,
   createdAt: '2026-11-03T00:00:00Z',
@@ -91,7 +91,15 @@ function harness(props: Partial<ComponentProps<typeof CreateDefectDialog>> = {})
   const router = createMemoryRouter([
     {
       path: '/',
-      element: <CreateDefectDialog tenantId={id} projectId={id} onCreated={onCreated} {...props} />,
+      element: (
+        <CreateDefectDialog
+          tenantId={id}
+          projectId={id}
+          initialRequirementId={id}
+          onCreated={onCreated}
+          {...props}
+        />
+      ),
     },
   ]);
   render(
@@ -167,4 +175,65 @@ it('unlocks an explicitly rejected request and uses a new key for corrected inpu
   const [first, corrected] = vi.mocked(createDefect).mock.calls;
   expect(corrected?.[2].title).toBe('修正后的缺陷标题');
   expect(corrected?.[3]).not.toBe(first?.[3]);
+});
+
+it('keeps a failed submission scoped to its original source and initializes a different source independently', async () => {
+  const firstSource = '01900000-0000-7000-8000-000000000002';
+  const secondSource = '01900000-0000-7000-8000-000000000003';
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  vi.mocked(createDefect)
+    .mockRejectedValueOnce(new ApiError(null, clientErrorCodes.NETWORK_ERROR, '网络结果未知'))
+    .mockResolvedValue(created);
+  const onOpenChange = vi.fn();
+  function DifferentSources() {
+    const location = useLocation();
+    const second = location.search === '?case=B';
+    const source = second ? secondSource : firstSource;
+    return (
+      <CreateDefectDialog
+        tenantId={id}
+        projectId={id}
+        initialRequirementId={source}
+        sourceTestCaseId={source}
+        initialTitle={second ? '来源 B' : '来源 A'}
+        open={location.search !== '?closed'}
+        onOpenChange={onOpenChange}
+        keepRequestsOnSearchChange
+      />
+    );
+  }
+  const router = createMemoryRouter([
+    { path: '/', element: <DifferentSources /> },
+    { path: '/other', element: <p>另一页面</p> },
+  ]);
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByLabelText('缺陷实际结果'), {
+    target: { value: '仅 A 的结果' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '提交缺陷' }));
+  await screen.findByRole('button', { name: '重试原提交' });
+  await act(() => router.navigate('/?closed'));
+  await act(() => router.navigate('/?case=B'));
+  expect(await screen.findByLabelText('标题')).toHaveValue('来源 B');
+  expect(screen.getByLabelText('缺陷实际结果')).toHaveValue('');
+  expect(screen.queryByRole('button', { name: '重试原提交' })).not.toBeInTheDocument();
+  await act(() => router.navigate('/other'));
+  fireEvent.click(await screen.findByRole('button', { name: '继续编辑' }));
+  expect(router.state.location.search).toBe('?case=B');
+  await act(() => router.navigate('/?case=A'));
+  expect(await screen.findByLabelText('缺陷实际结果')).toHaveValue('仅 A 的结果');
+  fireEvent.click(await screen.findByRole('button', { name: '重试原提交' }));
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  expect(vi.mocked(createDefect).mock.calls[1]).toEqual(vi.mocked(createDefect).mock.calls[0]);
+  expect(vi.mocked(createDefect).mock.calls[0]?.[2]).toMatchObject({
+    sourceTestCaseId: firstSource,
+    requirementId: firstSource,
+    actualMd: '仅 A 的结果',
+  });
 });

@@ -2,10 +2,8 @@ import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/l
 import type { operations } from '@/lib/api/schema';
 import {
   burndownSchema,
-  closeListSchema,
-  closePreviewSchema,
-  closeSnapshotSchema,
-  iterationClosedSchema,
+  releasePreviewSchema,
+  iterationHistorySchema,
   iterationDetailSchema,
   iterationListSchema,
 } from './schemas';
@@ -151,113 +149,63 @@ export async function deleteIteration(
   );
   if (!result.response.ok) throw apiError(result.response.status, result.error);
 }
-export function startIteration(
+export type IterationTransition = NonNullable<
+  operations['transitionIteration']['requestBody']
+>['content']['application/json'];
+
+export function transitionIteration(
   tenantId: string,
   projectId: string,
-  iterationId: string,
-  version: number,
-  idempotencyKey: string,
-): Promise<IterationDetail> {
+  id: string,
+  body: IterationTransition,
+  key: string,
+) {
   return idempotentWriteApi(
     () =>
-      apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/start', {
-        params: {
-          path: { tenantId, projectId, id: iterationId },
-          header: idempotencyHeaders(idempotencyKey),
-        },
-        body: { version },
+      apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/transition', {
+        params: { path: { tenantId, projectId, id }, header: idempotencyHeaders(key) },
+        body,
       }),
     iterationDetailSchema,
   );
 }
-export function closeIteration(
+
+export function previewIterationRelease(
   tenantId: string,
   projectId: string,
-  iterationId: string,
-  preview: { version: number; summaryHash: string },
-  idempotencyKey: string,
-): Promise<IterationDetail> {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/close', {
-        params: {
-          path: { tenantId, projectId, id: iterationId },
-          header: idempotencyHeaders(idempotencyKey),
-        },
-        body: {
-          version: preview.version,
-          summaryHash: preview.summaryHash,
-          confirmCarryOver: true,
-        },
-      }),
-    iterationClosedSchema,
-  );
-}
-export function reopenIteration(
-  tenantId: string,
-  projectId: string,
-  iterationId: string,
-  version: number,
-  idempotencyKey: string,
-): Promise<IterationDetail> {
-  return idempotentWriteApi(
-    () =>
-      apiClient.POST('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/reopen', {
-        params: {
-          path: { tenantId, projectId, id: iterationId },
-          header: idempotencyHeaders(idempotencyKey),
-        },
-        body: { version },
-      }),
-    iterationDetailSchema,
-  );
-}
-/** Pre-close summary; its version and hash must be echoed by the close command. */
-export function previewIterationClose(
-  tenantId: string,
-  projectId: string,
-  iterationId: string,
+  id: string,
   signal: AbortSignal,
 ) {
   return readApi(
     () =>
-      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/close-preview', {
-        params: { path: { tenantId, projectId, id: iterationId }, signal },
-      }),
-    closePreviewSchema,
+      apiClient.GET(
+        '/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/release-preview',
+        {
+          params: { path: { tenantId, projectId, id } },
+          signal,
+        },
+      ),
+    releasePreviewSchema,
   );
 }
-export function listIterationCloses(
+
+export function listIterationHistory(
   tenantId: string,
   projectId: string,
-  iterationId: string,
+  id: string,
   signal: AbortSignal,
-  offset = 0,
+  offset: number,
 ) {
   return readApi(
     () =>
-      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/closes', {
-        params: { path: { tenantId, projectId, id: iterationId }, query: { offset, limit: 20 } },
+      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/history', {
+        params: { path: { tenantId, projectId, id }, query: { offset, limit: 20 } },
         signal,
       }),
-    closeListSchema,
+    iterationHistorySchema,
   );
 }
-export function getIterationClose(
-  tenantId: string,
-  projectId: string,
-  iterationId: string,
-  closeSeq: number,
-  signal: AbortSignal,
-) {
-  return readApi(
-    () =>
-      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/closes/{seq}', {
-        params: { path: { tenantId, projectId, id: iterationId, seq: closeSeq }, signal },
-      }),
-    closeSnapshotSchema,
-  );
-}
+
 export function getIterationBurndown(
   tenantId: string,
   projectId: string,

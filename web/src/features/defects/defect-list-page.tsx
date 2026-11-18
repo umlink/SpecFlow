@@ -31,7 +31,6 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { projectCandidatesQuery } from '@/features/projects';
-import { IterationSearchSelect, iterationDetailQuery } from '@/features/iterations';
 import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requirements';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { defectFilterQuery } from './api';
@@ -64,7 +63,6 @@ export function DefectListPage() {
   const scene = sceneResult.success ? sceneResult.data : '';
   const priority = (params.get('priority') as DefectPriority | null) ?? '';
   const requirementIds = parseIds(params.get('requirementIds'));
-  const iterationIds = parseIds(params.get('iterationIds'));
   const keyword = params.get('keyword') ?? '';
   const [peopleOpen, setPeopleOpen] = useState(false);
   const update = useCallback(
@@ -90,11 +88,9 @@ export function DefectListPage() {
       ...(scene ? { scene: [scene] } : {}),
       ...(priority ? { priority: [priority] } : {}),
       ...(requirementIds.length ? { requirementIds } : {}),
-      ...(iterationIds.length ? { iterationIds } : {}),
       ...(keyword.trim() ? { keyword: keyword.trim() } : {}),
     }),
     [
-      iterationIds,
       keyword,
       personField,
       personIds,
@@ -115,10 +111,6 @@ export function DefectListPage() {
   const selectedRequirement = useQuery({
     ...requirementDetailQuery(tenantId, projectId, requirementIds[0] ?? ''),
     enabled: Boolean(requirementIds[0]),
-  });
-  const selectedIteration = useQuery({
-    ...iterationDetailQuery(tenantId, projectId, iterationIds[0] ?? ''),
-    enabled: Boolean(iterationIds[0]),
   });
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const cache = useQueryClient();
@@ -198,7 +190,7 @@ export function DefectListPage() {
             projectId={projectId}
             defect={row.original}
             field="scene"
-            disabled={!canEditDefect(row.original, access)}
+            disabled={row.original.status === 'closed' || !canEditDefect(row.original, access)}
             onRefresh={refresh}
           />
         ),
@@ -214,7 +206,7 @@ export function DefectListPage() {
             projectId={projectId}
             defect={row.original}
             field="priority"
-            disabled={!canEditDefect(row.original, access)}
+            disabled={row.original.status === 'closed' || !canEditDefect(row.original, access)}
             onRefresh={refresh}
           />
         ),
@@ -230,7 +222,7 @@ export function DefectListPage() {
             projectId={projectId}
             defect={row.original}
             field="severity"
-            disabled={!canEditDefect(row.original, access)}
+            disabled={row.original.status === 'closed' || !canEditDefect(row.original, access)}
             onRefresh={refresh}
           />
         ),
@@ -421,14 +413,6 @@ export function DefectListPage() {
             `${selectedRequirement.data.code} · ${selectedRequirement.data.title}`
           }
           onChange={(value) => update({ requirementIds: value })}
-        />
-        <IterationSearchSelect
-          tenantId={tenantId}
-          projectId={projectId}
-          includeUnplanned={false}
-          value={iterationIds[0] ?? ''}
-          selectedLabel={selectedIteration.data?.name}
-          onChange={(value) => update({ iterationIds: value })}
         />
         <form
           className="flex gap-2"

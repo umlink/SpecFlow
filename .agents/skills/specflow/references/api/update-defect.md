@@ -1,5 +1,7 @@
 # 更新本人缺陷字段
 
+已关闭缺陷的业务字段只读，须先在网页填写原因重开。
+
 - 方法与路径：`POST /api/developer/defects/update`
 - operationId：`developerUpdateDefect`
 - 性质：非幂等版本写入；使用开发者 accessToken，服务端实时复核访问与对象规则。
@@ -35,4 +37,4 @@
 
 此操作无幂等键，禁止自动重放；保留草稿与未知结果，核对后由用户确认后续具体操作。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerUpdateDefect; sha256: 3e6a360c8b8e81f2e54a077ee8d8fbf3cf279c50ebae2e3ab7a33612c135530f; source: server/openapi.json; checked: 2026-11-15 -->
+<!-- contract-operation: developerUpdateDefect; sha256: c89998cf2ece3c3098b3f9c5cae7a993037fe5bbcf025c2d9a720856f669e95e; source: server/openapi.json; checked: 2026-11-18 -->

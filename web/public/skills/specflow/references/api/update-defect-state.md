@@ -34,11 +34,11 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 | --------------------- | ----------------------------------------------------------------------------------- |
 | defectVersion         | 最新 get-defect 的 data.version。                                                   |
 | to                    | 本次明确开始为 in_progress；已有明确产品决定需要等待设计时才为 waiting_design。     |
-| resolution / reasonMd | waiting_design 时必须 design_change_required 和真实非空原因；其他分支未提供时删除。 |
+| resolution / reasonMd | waiting_design 时必须 design_change_required，原因可选；其他分支未提供时删除。 |
 
 ## 调用前
 
-仅当前负责人为本人且有实时项目写资格时允许；仅为报告人或管理者不能绕过。to 仅 in_progress 或 waiting_design；待设计必须 resolution=design_change_required 且 reasonMd 非空。不能重开或关闭。网页复制指令明确要求修复时已授权开始处理，未决业务语义仍须先澄清。
+仅当前负责人为本人且有实时项目写资格时允许；仅为报告人或管理者不能绕过。to 仅 in_progress 或 waiting_design；待设计必须 resolution=design_change_required，reasonMd 可选。不能重开或关闭。网页复制指令明确要求修复时已授权开始处理，未决业务语义仍须先澄清。
 
 ## 请求字段
 
@@ -69,11 +69,8 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `reporter`            | object；字段：id, displayName                                                                       |
 | `assignee`            | object / null；字段：id, displayName                                                                |
 | `requirement`         | object / null；字段：id, code, title                                                                |
-| `iteration`           | object / null；字段：id, code, name                                                                 |
 | `requirementSnapshot` | object / null；字段：code, title                                                                    |
-| `iterationSnapshot`   | object / null；字段：code, name                                                                     |
 | `source`              | object / null；字段：testCaseId, caseCode, caseTitle                                                |
-| `relatedTaskId`       | string / null (uuid)                                                                                |
 | `version`             | integer                                                                                             |
 | `createdBy`           | object；字段：id, displayName                                                                       |
 | `createdAt`           | string (date-time)                                                                                  |
@@ -96,4 +93,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerDefectState; sha256: 05a8db4cb4056a8469df3a0c06d3145fc1bea028ed6399188da7fae19c93eea6; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->
+<!-- contract-operation: developerDefectState; sha256: 4b9d1698eaa50951035ba3c920af231d31e1c76bdb45c407df06f49640087c5b; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-18 -->

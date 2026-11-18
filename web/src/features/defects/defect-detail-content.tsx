@@ -4,10 +4,12 @@ import {
   resolutionLabels,
   transitions,
   transitionNeedsResolution,
+  transitionNeedsReason,
   resolutionOptionsFor,
 } from './defect-definitions';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { ExternalLink, History, MessageSquare, Pencil, Save, XIcon } from 'lucide-react';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
@@ -45,6 +47,7 @@ import {
 import { DocumentCommentsCard } from '@/features/work-items/comments-card';
 import { documentCommentsQuery } from '@/features/work-items/queries';
 import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
+import { RequirementSearchSelect } from '@/features/requirements/requirement-search-select';
 import {
   TaskDetailControlsSlot,
   TaskDetailFooterSlot,
@@ -52,12 +55,12 @@ import {
 } from '@/features/tasks/task-detail-header-slot';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
+import { paths } from '@/lib/paths';
 import { transitionDefect, updateDefect } from './api';
 import { defectHistoryQuery, defectDetailQuery, invalidateDefectScope } from './queries';
 import { canEditDefect } from './permissions';
 import type {
   DefectDetail,
-  DefectHistory,
   DefectPriority,
   DefectResolution,
   DefectScene,
@@ -107,7 +110,6 @@ export function DefectDetailContent({
   const queryClient = useQueryClient();
   const access = useProjectAccess(tenantId, projectId);
   const detail = useQuery(defectDetailQuery(tenantId, projectId, defectId));
-  const history = useQuery(defectHistoryQuery(tenantId, projectId, defectId));
   const actionLock = useRef(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const [acting, setActing] = useState(false);
@@ -193,7 +195,8 @@ export function DefectDetailContent({
       </Alert>
     );
   const defect = detail.data;
-  const canEdit = canEditDefect(defect, access);
+  const canTransition = canEditDefect(defect, access);
+  const canEdit = canTransition && defect.status !== 'closed';
   const nextStatuses = transitions[defect.status];
   async function submitTitle(): Promise<void> {
     if (!titleDraft.trim()) {
@@ -253,7 +256,7 @@ export function DefectDetailContent({
   }
   function changeStatus(value: DefectStatus): void {
     if (!nextStatuses.includes(value)) return;
-    if (transitionNeedsResolution(value)) {
+    if (transitionNeedsResolution(value) || transitionNeedsReason(value)) {
       const options = resolutionOptionsFor(value, defect.status);
       setResolution(options.length === 1 ? (options[0] as DefectResolution) : '');
       setReasonMd('');
@@ -484,7 +487,7 @@ export function DefectDetailContent({
                 <FilterTrigger
                   type="button"
                   aria-label="缺陷状态"
-                  disabled={acting || !canEdit || nextStatuses.length === 0}
+                  disabled={acting || !canTransition || nextStatuses.length === 0}
                 />
               }
             >
@@ -648,82 +651,58 @@ export function DefectDetailContent({
             </CardContent>
           </Card>
         </div>
-        {defect.resolution && (
-          <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium">处理结论</h2>
-            <p className="text-sm text-muted-foreground">{resolutionLabels[defect.resolution]}</p>
-            {defect.resolutionReasonMd?.trim() && (
-              <MarkdownPreview source={defect.resolutionReasonMd} />
-            )}
-          </section>
-        )}
-        {defect.latestFix && (
-          <section className="flex flex-col gap-2 text-sm">
-            <h2 className="text-sm font-medium">最新修复证据</h2>
-            <div className="text-muted-foreground">
-              提交：{defect.latestFix.commitSha ?? '未提供'} · 分支：
-              {defect.latestFix.branch ?? '未提供'}
-            </div>
-            {defect.latestFix.pullRequestUrl && (
-              <a
-                href={defect.latestFix.pullRequestUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-primary hover:underline"
-              >
-                打开 PR <ExternalLink className="size-3" />
-              </a>
-            )}
-            {defect.latestFix.ciRunUrl && (
-              <a
-                href={defect.latestFix.ciRunUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-primary hover:underline"
-              >
-                打开 CI 运行 <ExternalLink className="size-3" />
-              </a>
-            )}
-            {defect.latestFix.summaryMd?.trim() ? (
-              <MarkdownPreview source={defect.latestFix.summaryMd} />
-            ) : (
-              <p className="text-muted-foreground">暂无说明</p>
-            )}
-          </section>
-        )}
-        <DefectTabs
-          tenantId={tenantId}
-          projectId={projectId}
-          defect={defect}
-          history={history.data}
-        />
+        <DefectTabs tenantId={tenantId} projectId={projectId} defect={defect} />
       </div>
       <TaskDetailFooterSlot>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-xs">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-            <span>
-              需求{' '}
-              <strong className="font-bold text-foreground">
-                {defect.requirement?.code ?? defect.requirementSnapshot?.code ?? '未关联'}
-              </strong>
-            </span>
-            <span>
-              发现迭代{' '}
-              <strong className="font-bold text-foreground">
-                {defect.iteration?.code ?? defect.iterationSnapshot?.code ?? '未排期'}
-              </strong>
-            </span>
+            {canEdit ? (
+              <RequirementSearchSelect
+                tenantId={tenantId}
+                projectId={projectId}
+                required
+                value={defect.requirement?.id ?? ''}
+                selectedLabel={
+                  defect.requirement
+                    ? `${defect.requirement.code} · ${defect.requirement.title}`
+                    : undefined
+                }
+                disabled={acting || Boolean(defect.source?.testCaseId)}
+                onChange={(requirementId) => {
+                  if (!requirementId || requirementId === defect.requirement?.id) return;
+                  void run(
+                    () =>
+                      updateDefect(tenantId, projectId, defectId, {
+                        version: defect.version,
+                        requirementId,
+                      }),
+                    '更新关联需求未完成，请重试。',
+                  );
+                }}
+              />
+            ) : (
+              <span>
+                需求{' '}
+                <strong className="font-bold text-foreground">
+                  {defect.requirement?.code ?? defect.requirementSnapshot?.code ?? '未关联'}
+                </strong>
+              </span>
+            )}
             <span>
               测试用例{' '}
-              <strong className="font-bold text-foreground">
-                {defect.source?.caseCode ?? '无'}
-              </strong>
-            </span>
-            <span>
-              关联任务{' '}
-              <strong className="font-bold text-foreground">
-                {defect.relatedTaskId ?? '未关联'}
-              </strong>
+              {defect.source?.testCaseId ? (
+                <Link
+                  to={{
+                    pathname: paths.testCases(tenantId, projectId),
+                    search: new URLSearchParams({ caseId: defect.source.testCaseId }).toString(),
+                  }}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {defect.source.caseCode ?? '打开来源用例'}
+                </Link>
+              ) : (
+                '无'
+              )}
             </span>
           </span>
         </div>
@@ -743,29 +722,35 @@ export function DefectDetailContent({
             <DialogTitle>{transitionTarget === 'closed' ? '关闭缺陷' : '状态流转'}</DialogTitle>
             <DialogDescription>
               {transitionTarget === 'closed'
-                ? '关闭前请选择处理结论；开发修复完成后标记为已修复，测试人员复测通过后手动关闭。'
-                : `转为「${transitionTarget ? statusLabels[transitionTarget] : ''}」需要选择处理结论。`}
+                ? '按当前处理结论关闭；待复测缺陷应在人工确认复测通过后关闭。'
+                : transitionTarget === 'reopened'
+                  ? '请填写本次重开原因。'
+                  : `转为「${transitionTarget ? statusLabels[transitionTarget] : ''}」需要选择处理结论。`}
             </DialogDescription>
           </DialogHeader>
-          <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium">处理结论</h2>
-            <Select
-              disabled={acting}
-              value={resolution}
-              onValueChange={(value) => setResolution(value as DefectResolution)}
-            >
-              <SelectTrigger aria-label="处理结论">
-                <SelectValue placeholder="选择结论" />
-              </SelectTrigger>
-              <SelectContent>
-                {resolutionOptionsFor(transitionTarget ?? 'closed', defect.status).map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {resolutionLabels[value]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </section>
+          {transitionTarget && transitionNeedsResolution(transitionTarget) && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-medium">处理结论</h2>
+              <Select
+                disabled={acting}
+                value={resolution}
+                onValueChange={(value) => setResolution(value as DefectResolution)}
+              >
+                <SelectTrigger aria-label="处理结论">
+                  <SelectValue placeholder="选择结论" />
+                </SelectTrigger>
+                <SelectContent>
+                  {resolutionOptionsFor(transitionTarget ?? 'closed', defect.status).map(
+                    (value) => (
+                      <SelectItem key={value} value={value}>
+                        {resolutionLabels[value]}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+            </section>
+          )}
           <section className="flex flex-col gap-2">
             <h2 className="text-sm font-medium">说明</h2>
             <MarkdownEditor
@@ -774,7 +759,11 @@ export function DefectDetailContent({
               height={120}
               ariaLabel="处理说明"
               disabled={acting}
-              placeholder="补充处理原因或回归说明（可留空）"
+              placeholder={
+                transitionTarget === 'reopened'
+                  ? '本次重开原因（必填）'
+                  : '补充处理原因或回归说明（可留空）'
+              }
             />
           </section>
           {error && (
@@ -797,7 +786,12 @@ export function DefectDetailContent({
             </Button>
             <Button
               type="button"
-              disabled={acting || !resolution}
+              disabled={
+                acting ||
+                !transitionTarget ||
+                (transitionNeedsResolution(transitionTarget) && !resolution) ||
+                (transitionNeedsReason(transitionTarget) && !reasonMd.trim())
+              }
               onClick={() => void submitTransition()}
             >
               {transitionTarget === 'closed' ? '确认关闭缺陷' : '确认流转'}
@@ -819,18 +813,24 @@ function emptyBody(): Record<BodyFieldKey, string> {
   };
 }
 
-/** 线型页签：评论与状态历史，沿用任务详情弹窗的页签规范。 */
 function DefectTabs({
   tenantId,
   projectId,
   defect,
-  history,
 }: {
   tenantId: string;
   projectId: string;
   defect: DefectDetail;
-  history: DefectHistory | undefined;
 }) {
+  const history = useInfiniteQuery(defectHistoryQuery(tenantId, projectId, defect.id));
+  const records = history.data?.pages.flatMap((page) => page.items) ?? [];
+  const historicalReport =
+    history.isSuccess &&
+    defect.latestFix &&
+    !history.hasNextPage &&
+    !records.some((record) => record.evidence && record.createdAt === defect.latestFix?.reportedAt)
+      ? defect.latestFix
+      : null;
   const comments = useInfiniteQuery(
     documentCommentsQuery(tenantId, projectId, 'defect', defect.id),
   );
@@ -849,7 +849,7 @@ function DefectTabs({
           </TabsTrigger>
           <TabsTrigger value="history">
             <History data-icon="inline-start" />
-            状态历史 {count(history?.total)}
+            处理记录 {count(history.data?.pages[0]?.total)}
           </TabsTrigger>
         </TabsList>
       </div>
@@ -864,31 +864,112 @@ function DefectTabs({
       </TabsContent>
       <TabsContent value="history" keepMounted className="min-h-[360px]">
         <div className="flex flex-col gap-3">
-          {history?.items.length ? (
-            history.items.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col gap-1 border-l-2 border-border pl-3 text-sm"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status={item.toStatus} label={statusLabels[item.toStatus]} />
-                  <span className="text-muted-foreground">
-                    {item.actor.displayName} · {new Date(item.createdAt).toLocaleString('zh-CN')}
-                  </span>
-                </div>
-                {item.resolution && (
-                  <div className="text-muted-foreground">
-                    结论：{resolutionLabels[item.resolution]}
-                  </div>
+          {history.isPending && <p className="text-sm text-muted-foreground">正在加载处理记录…</p>}
+          {history.isError && (
+            <Button size="sm" variant="secondary" onClick={() => void history.refetch()}>
+              处理记录加载失败，重试
+            </Button>
+          )}
+          {records.map((item) => (
+            <div
+              key={item.id}
+              className="flex flex-col gap-1 border-l-2 border-border pl-3 text-sm"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={item.toStatus} label={statusLabels[item.toStatus]} />
+                {item.action === 'edit' && <span>修改缺陷</span>}
+                {item.action === 'not_fixed' && <span>未修复报告</span>}
+                {item.action === 'fix_available' && <span>提交修复</span>}
+                {item.fromStatus === 'ready_for_retest' && item.toStatus === 'closed' && (
+                  <span>人工复测通过</span>
                 )}
-                {item.reasonMd && <MarkdownPreview source={item.reasonMd} />}
+                {item.fromStatus === 'ready_for_retest' && item.toStatus === 'reopened' && (
+                  <span>人工复测失败</span>
+                )}
+                <span className="text-muted-foreground">
+                  {item.actor.displayName} · {new Date(item.createdAt).toLocaleString('zh-CN')}
+                </span>
               </div>
-            ))
-          ) : (
-            <p className="text-sm text-muted-foreground">暂无状态变更记录。</p>
+              {item.resolution && (
+                <div className="text-muted-foreground">
+                  结论：{resolutionLabels[item.resolution]}
+                </div>
+              )}
+              {item.reasonMd && <MarkdownPreview source={item.reasonMd} />}
+              {item.evidence && <FixEvidenceDetails evidence={item.evidence} />}
+              {item.evidence?.checks.map((check, index) => (
+                <p key={`${index}:${check.name}`} className="text-muted-foreground">
+                  {check.name}：{check.status}
+                  {check.details ? ` · ${check.details}` : ''}
+                </p>
+              ))}
+            </div>
+          ))}
+          {history.hasNextPage && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={history.isFetchingNextPage}
+              onClick={() => void history.fetchNextPage()}
+            >
+              加载更多处理记录
+            </Button>
+          )}
+          {historicalReport && (
+            <div className="flex flex-col gap-1 border-l-2 border-border pl-3 text-sm">
+              <strong>既有修复回报</strong>
+              {historicalReport.reportedAt && (
+                <span className="text-muted-foreground">
+                  {new Date(historicalReport.reportedAt).toLocaleString('zh-CN')}
+                </span>
+              )}
+              {historicalReport.summaryMd && (
+                <MarkdownPreview source={historicalReport.summaryMd} />
+              )}
+              <FixEvidenceDetails evidence={historicalReport} />
+            </div>
+          )}
+          {history.isSuccess && !records.length && !historicalReport && (
+            <p className="text-sm text-muted-foreground">暂无处理记录。</p>
           )}
         </div>
       </TabsContent>
     </Tabs>
+  );
+}
+
+function FixEvidenceDetails({
+  evidence,
+}: {
+  evidence: Pick<
+    NonNullable<DefectDetail['latestFix']>,
+    'commitSha' | 'branch' | 'pullRequestUrl' | 'ciRunUrl'
+  >;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
+      {evidence.commitSha && <span>提交：{evidence.commitSha}</span>}
+      {evidence.branch && <span>分支：{evidence.branch}</span>}
+      {evidence.pullRequestUrl && /^https?:\/\//i.test(evidence.pullRequestUrl) && (
+        <a
+          className="inline-flex items-center gap-1 text-primary hover:underline"
+          href={evidence.pullRequestUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          PR <ExternalLink className="size-3" />
+        </a>
+      )}
+      {evidence.ciRunUrl && /^https?:\/\//i.test(evidence.ciRunUrl) && (
+        <a
+          className="inline-flex items-center gap-1 text-primary hover:underline"
+          href={evidence.ciRunUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          CI <ExternalLink className="size-3" />
+        </a>
+      )}
+    </div>
   );
 }

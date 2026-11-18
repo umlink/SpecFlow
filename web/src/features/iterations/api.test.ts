@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as api from './api';
 import {
   burndownFixture,
-  closePreviewFixture,
+  releasePreviewFixture,
   iterationA,
   iterationDetailFixture,
   projectA,
@@ -30,7 +30,7 @@ describe('iterations api', () => {
     const page = await api.listIterations(
       tenantA,
       projectA,
-      { status: 'active', code: 'FLOW-I-1' },
+      { status: 'in_development', code: 'FLOW-I-1' },
       20,
       20,
       new AbortController().signal,
@@ -40,7 +40,7 @@ describe('iterations api', () => {
       '/api/tenants/{tenantId}/projects/{projectId}/iterations',
       expect.objectContaining({
         params: expect.objectContaining({
-          query: { offset: 20, limit: 20, status: 'active', code: 'FLOW-I-1' },
+          query: { offset: 20, limit: 20, status: 'in_development', code: 'FLOW-I-1' },
         }),
       }),
     );
@@ -79,30 +79,41 @@ describe('iterations api', () => {
       }),
     );
   });
-  it('sends version, summary hash and carry-over confirmation on close', async () => {
+  it('sends version, risk hash and confirmation when publishing', async () => {
     const mod = await import('@/lib/api/client');
     const POST = vi.fn(mod.apiClient.POST).mockResolvedValue({
       response: okResponse(),
       data: envelope({
         ...iterationDetailFixture({
-          status: 'completed',
+          status: 'published',
           actualEndedAt: '2026-10-29T03:00:00Z',
         }),
-        closeSnapshotId: '00000000-0000-4000-8000-000000000090',
       }),
     } as never);
     vi.spyOn(mod.apiClient, 'POST').mockImplementation(POST);
-    await api.closeIteration(
+    await api.transitionIteration(
       tenantA,
       projectA,
       iterationA,
-      { version: 3, summaryHash: 'a'.repeat(64) },
+      {
+        version: 3,
+        to: 'published',
+        riskHash: 'a'.repeat(64),
+        confirmRisk: true,
+        reasonMd: 'Accepted',
+      },
       'key-2',
     );
     expect(POST).toHaveBeenCalledWith(
-      '/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/close',
+      '/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/transition',
       expect.objectContaining({
-        body: { version: 3, summaryHash: 'a'.repeat(64), confirmCarryOver: true },
+        body: {
+          version: 3,
+          to: 'published',
+          riskHash: 'a'.repeat(64),
+          confirmRisk: true,
+          reasonMd: 'Accepted',
+        },
       }),
     );
   });
@@ -123,13 +134,13 @@ describe('iterations api', () => {
       }),
     );
   });
-  it('loads the close preview, burndown and validates shapes', async () => {
+  it('loads the release preview, burndown and validates shapes', async () => {
     const mod = await import('@/lib/api/client');
     const GET = vi.fn(mod.apiClient.GET).mockImplementation(((path: string) => {
-      if (path.endsWith('/close-preview'))
+      if (path.endsWith('/release-preview'))
         return Promise.resolve({
           response: okResponse(),
-          data: envelope(closePreviewFixture()),
+          data: envelope(releasePreviewFixture()),
         } as never);
       return Promise.resolve({
         response: okResponse(),
@@ -137,13 +148,13 @@ describe('iterations api', () => {
       } as never);
     }) as typeof mod.apiClient.GET);
     vi.spyOn(mod.apiClient, 'GET').mockImplementation(GET);
-    const preview = await api.previewIterationClose(
+    const preview = await api.previewIterationRelease(
       tenantA,
       projectA,
       iterationA,
       new AbortController().signal,
     );
-    expect(preview.summary.remainingCount).toBe(2);
+    expect(preview.risks.tasks).toHaveLength(1);
     const burndown = await api.getIterationBurndown(
       tenantA,
       projectA,
@@ -169,23 +180,14 @@ it('accepts summary-less responses from every iteration write endpoint', async (
   };
   expect((await api.createIteration(tenantA, projectA, form, 'create')).summary).toBeNull();
   expect((await api.updateIteration(tenantA, projectA, iterationA, form, 0)).summary).toBeNull();
-  expect((await api.startIteration(tenantA, projectA, iterationA, 0, 'start')).summary).toBeNull();
-  expect(
-    (await api.reopenIteration(tenantA, projectA, iterationA, 0, 'reopen')).summary,
-  ).toBeNull();
-  expect((await api.attachIterationFiles(tenantA, projectA, iterationA, [], 0)).summary).toBeNull();
-  vi.spyOn(mod.apiClient, 'POST').mockResolvedValue({
-    response: okResponse(),
-    data: envelope({ ...response, closeSnapshotId: iterationA }),
-  } as never);
   expect(
     (
-      await api.closeIteration(
+      await api.transitionIteration(
         tenantA,
         projectA,
         iterationA,
-        { version: 0, summaryHash: 'a'.repeat(64) },
-        'close',
+        { version: 0, to: 'in_testing' },
+        'phase',
       )
     ).summary,
   ).toBeNull();

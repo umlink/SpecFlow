@@ -15,7 +15,6 @@ export const taskSummary = (overrides: Partial<TaskSummary> = {}): TaskSummary =
   priority: 'P1',
   assignee: { id: memberA, displayName: '林沐' },
   iterationId: iterationA,
-  hasCloseSnapshot: false,
   version: 0,
   createdBy: { id: memberA, displayName: '林沐' },
   createdAt: '2026-10-28T08:00:00Z',

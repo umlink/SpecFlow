@@ -149,7 +149,6 @@ describe('tasks basic APIs and relationship invariants', () => {
     expect(row.status).toBe('todo');
     expect(row.estimateHours).toBe('0.25');
     expect(row.iterationId).toBeNull();
-    expect(row.hasCloseSnapshot).toBe(false);
     expect(row.blockedReason).toBeNull();
     expect(
       await f.db.taskStatusHistory.count({
@@ -195,7 +194,7 @@ describe('tasks basic APIs and relationship invariants', () => {
       ).statusCode,
     ).toBe(409);
     await create({ requirementId: rid, confirmCompletedRequirement: true });
-    await f.db.iterations.update({ where: { id: iid }, data: { status: 'completed' } });
+    await f.db.iterations.update({ where: { id: iid }, data: { status: 'published' } });
     expect(
       (
         await f.request(f.member, 'POST', '/tasks', {

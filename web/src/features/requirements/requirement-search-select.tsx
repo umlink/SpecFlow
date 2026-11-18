@@ -21,6 +21,7 @@ export function RequirementSearchSelect({
   onChange,
   mode = 'assign',
   includeUnlinked = true,
+  required = false,
 }: {
   tenantId: string;
   projectId: string;
@@ -31,8 +32,9 @@ export function RequirementSearchSelect({
   /** assign is for the create dialog; filter is for the task list. */
   mode?: 'filter' | 'assign';
   includeUnlinked?: boolean;
+  required?: boolean;
 }) {
-  const options = (mode === 'assign' ? assignOptions : filterOptions).filter(
+  const options = (mode === 'assign' ? (required ? [] : assignOptions) : filterOptions).filter(
     (option) => includeUnlinked || option.value !== 'unlinked',
   );
   const [selected, setSelected] = useState<SearchSelectOption | null>(null);
@@ -68,7 +70,7 @@ export function RequirementSearchSelect({
   return (
     <RemoteSearchSelect
       label={mode === 'assign' ? '关联需求' : '按需求筛选'}
-      placeholder={mode === 'assign' ? '不关联需求' : '全部需求'}
+      placeholder={mode === 'assign' ? (required ? '选择需求' : '不关联需求') : '全部需求'}
       searchPlaceholder="搜索需求名称或编号"
       queryKey={['tenant', tenantId, 'project', projectId, 'requirements', 'search-options', mode]}
       loadOptions={loadOptions}

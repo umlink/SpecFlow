@@ -83,11 +83,8 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `reporter`            | object；字段：id, displayName                                                                       |
 | `assignee`            | object / null；字段：id, displayName                                                                |
 | `requirement`         | object / null；字段：id, code, title                                                                |
-| `iteration`           | object / null；字段：id, code, name                                                                 |
 | `requirementSnapshot` | object / null；字段：code, title                                                                    |
-| `iterationSnapshot`   | object / null；字段：code, name                                                                     |
 | `source`              | object / null；字段：testCaseId, caseCode, caseTitle                                                |
-| `relatedTaskId`       | string / null (uuid)                                                                                |
 | `version`             | integer                                                                                             |
 | `createdBy`           | object；字段：id, displayName                                                                       |
 | `createdAt`           | string (date-time)                                                                                  |
@@ -104,10 +101,10 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `fixedAt`             | string / null (date-time)                                                                           |
 | `closedAt`            | string / null (date-time)                                                                           |
 
-fix_available 进入 ready_for_retest 并记录客户端自报，not_fixed 保持处理状态；缺陷检查枚举 passed/failed/skipped/unknown。summaryMd 必填，检查最多20项，证据 URL 仅真实无凭据 HTTP(S)。返回为原提交快照，始终再 get-defect，等待网页人工复测。
+fix_available 进入 ready_for_retest 并记录客户端自报，not_fixed 保持处理状态，但同样递增版本并记录本次回报；缺陷检查枚举 passed/failed/skipped/unknown。summaryMd 必填，检查最多20项，证据 URL 仅真实无凭据 HTTP(S)。返回为原提交快照，始终再 get-defect，等待网页人工复测。
 
 ## 失败与恢复
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerDefectFix; sha256: 046aae3b7a6bd86913136d61b54a860c0e089297e6f72d25263d7308bcd7dc30; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->
+<!-- contract-operation: developerDefectFix; sha256: 3a81e56fe74a179aa74821b6dc6783cfc568258218d82ff3a8cc2c64c807089e; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-18 -->

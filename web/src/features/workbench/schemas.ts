@@ -168,7 +168,6 @@ const detailFields = {
   createdBy: user,
   createdAt: instant,
   updatedAt: instant,
-  hasCloseSnapshot: z.boolean(),
   version: count,
   iterationId: z.uuid().nullable(),
 };

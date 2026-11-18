@@ -59,11 +59,11 @@ const defect: DefectDetail = {
   assignee: person('assignee'),
   createdBy: person('reporter'),
   requirement: null,
-  iteration: null,
+
   requirementSnapshot: null,
-  iterationSnapshot: null,
+
   source: null,
-  relatedTaskId: null,
+
   version: 1,
   createdAt: '2026-11-15T00:00:00Z',
   updatedAt: '2026-11-15T00:00:00Z',
@@ -119,9 +119,9 @@ it.each([
         />
       </QueryClientProvider>,
     );
-    await screen.findByRole('combobox');
+    await screen.findByRole('combobox', { name: '负责人' });
     // 头部负责人与状态控件的可编辑性与 canEditDefect 一致。
-    const assignee = screen.getByRole('combobox');
+    const assignee = screen.getByRole('combobox', { name: '负责人' });
     expect(assignee).toHaveProperty('disabled', !allowed);
     const statusTrigger = screen.getByRole('button', { name: '缺陷状态' });
     expect(statusTrigger).toHaveProperty('disabled', !allowed);

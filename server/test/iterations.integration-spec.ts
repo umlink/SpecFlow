@@ -147,7 +147,6 @@ afterAll(async () => {
       await cleanupRequirementSources(tx, where);
       await tx.requirements.deleteMany({ where });
       await tx.iterationScopeEvents.deleteMany({ where });
-      await tx.iterationCloseSnapshots.deleteMany({ where });
       await tx.iterations.deleteMany({ where });
       await tx.projectMembers.deleteMany({ where });
       await tx.projects.deleteMany({ where });
@@ -203,7 +202,7 @@ describe('iteration planned maintenance', () => {
     ).toBe(400);
     await db.iterations.update({
       where: { id: row.id },
-      data: { status: 'completed', actualStartedAt: new Date(), actualEndedAt: new Date() },
+      data: { status: 'published', actualStartedAt: new Date(), actualEndedAt: new Date() },
     });
     expect(
       (await req(leader, 'PATCH', '/' + row.id, { version: 1, name: 'forbidden' })).statusCode,

@@ -27,7 +27,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { listRequirements } from '@/features/requirements/api';
 import { requirementDetailQuery } from '@/features/requirements/queries';
-import { testCaseListInfiniteQuery } from './queries';
+import { testCaseListInfiniteQuery, testCaseQuery } from './queries';
 import { testCaseExecutionStatusSchema, type TestCase, type TestCaseSummary } from './schemas';
 import { executionStatusLabels } from './test-case-status';
 import { RequirementChangeNotice } from './requirement-change-notice';
@@ -68,7 +68,13 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
   const [editingCase, setEditingCase] = useState<TestCase>();
   const [editorOpen, setEditorOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [defectTarget, setDefectTarget] = useState<TestCaseSummary | null>(null);
+  const [defectTarget, setDefectTarget] = useState<TestCaseSummary | TestCase | null>(null);
+  const summarySelected = Boolean(defectTarget && !('steps' in defectTarget));
+  const defectCaseQuery = useQuery({
+    ...testCaseQuery(tenantId, projectId, defectTarget?.id ?? ''),
+    enabled: summarySelected,
+  });
+  const defectCase = defectTarget && 'steps' in defectTarget ? defectTarget : defectCaseQuery.data;
   const { canWrite } = useProjectAccess(tenantId, projectId);
   const inlineEdit = useTestCaseInlineEdit({ tenantId, projectId, canWrite });
   const [dismissedFailure, setDismissedFailure] = useState(inlineEdit.failure);
@@ -201,6 +207,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           edit={inlineEdit}
           tenantId={tenantId}
           projectId={projectId}
+          onFailed={(updated) => setDefectTarget((current) => current ?? updated)}
         />
       ),
     },
@@ -240,6 +247,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             variant="ghost"
             size="sm"
             className="h-7 px-2 text-primary"
+            disabled={summarySelected && defectTarget?.id === row.id && defectCaseQuery.isFetching}
             onClick={() => setDefectTarget(row)}
           >
             添加缺陷
@@ -508,6 +516,12 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             : []
         }
       />
+      <ErrorDialog
+        error={
+          summarySelected && defectCaseQuery.isError ? '用例详情加载失败，请重新添加缺陷。' : null
+        }
+        onClose={() => setDefectTarget(null)}
+      />
       {failureDismissed && (
         <Button
           type="button"
@@ -549,6 +563,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
         projectId={projectId}
         caseId={caseId}
         onClose={() => update('caseId', null)}
+        onCreateDefect={(testCase) => setDefectTarget((current) => current ?? testCase)}
       />
       <TestCaseEditorDialog
         tenantId={tenantId}
@@ -569,12 +584,20 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       <CreateDefectDialog
         tenantId={tenantId}
         projectId={projectId}
-        open={Boolean(defectTarget)}
+        keepRequestsOnSearchChange
+        open={Boolean(defectTarget && defectCase)}
         onOpenChange={(next) => {
           if (!next) setDefectTarget(null);
         }}
-        sourceTestCaseId={defectTarget?.id}
-        initialRequirementId={defectTarget?.requirementId}
+        sourceTestCaseId={defectCase?.id}
+        initialTitle={defectCase?.title}
+        initialRequirementId={defectCase?.requirementId}
+        initialReproStepsMd={defectCase?.steps
+          .map((step, index) => `${index + 1}. ${step.action}`)
+          .join('\n')}
+        initialExpectedMd={defectCase?.steps
+          .map((step, index) => `${index + 1}. ${step.expected}`)
+          .join('\n')}
       />
     </div>
   );

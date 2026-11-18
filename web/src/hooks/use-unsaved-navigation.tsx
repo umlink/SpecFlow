@@ -23,7 +23,13 @@ import {
 } from '@/components/ui/dialog';
 
 type Surface = 'page' | 'task';
-type Registration = { dirty: boolean; description: string; saving?: boolean; surface: Surface };
+type Registration = {
+  dirty: boolean;
+  description: string;
+  saving?: boolean;
+  surface: Surface;
+  allowSearchChanges?: boolean;
+};
 const SurfaceContext = createContext<Surface>('page');
 const NavigationContext = createContext<((id: string, value: Registration | null) => void) | null>(
   null,
@@ -57,25 +63,30 @@ export function UnsavedNavigation({
   dirty,
   description = '正文、排期或评论还有未保存输入，离开会丢失本次编辑。',
   saving = false,
+  allowSearchChanges = false,
 }: {
   dirty: boolean;
   description?: string;
   saving?: boolean;
+  allowSearchChanges?: boolean;
 }) {
   const register = useContext(NavigationContext);
   const surface = useContext(SurfaceContext);
   const id = useId();
   useEffect(() => {
     if (!register) return;
-    register(id, { dirty, description, saving, surface });
+    register(id, { dirty, description, saving, surface, allowSearchChanges });
     return () => register(id, null);
-  }, [register, id, dirty, description, saving, surface]);
+  }, [register, id, dirty, description, saving, surface, allowSearchChanges]);
   return register ? null : (
-    <NavigationConfirmation entries={[{ dirty, description, saving, surface }]} />
+    <NavigationConfirmation
+      entries={[{ dirty, description, saving, surface, allowSearchChanges }]}
+    />
   );
 }
 
 function leavesSurface(entry: Registration, current: Location, next: Location): boolean {
+  if (entry.allowSearchChanges && current.pathname === next.pathname) return false;
   const currentPath = current.pathname + current.search + current.hash;
   const nextPath = next.pathname + next.search + next.hash;
   return entry.surface === 'task'

@@ -58,7 +58,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 | data 字段              | 结构                                                                                                                                                                                                  |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `requirement`          | object；字段：id, code, projectId, title, priority, assignee, iterationId, hasCloseSnapshot, version, createdBy, createdAt, updatedAt, labels, status, documents, descriptionMd, acceptanceCriteriaMd |
+| `requirement`          | object；字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, labels, status, documents, descriptionMd, acceptanceCriteriaMd |
 | `iteration`            | object / null；字段：id, code, name, goalMd, status, version                                                                                                                                          |
 | `prds`                 | object；字段：treeVersion, items, document                                                                                                                                                            |
 | `tasks`                | object / null；字段：items, total, pageInfo                                                                                                                                                           |
@@ -77,4 +77,4 @@ data.requirement 包含正文/验收/版本；prds.items 只是目录，prds.doc
 
 ZIP 交互稿节点的 prototypeBundle 提供 entries（HTML 路径）及 defaultEntry（默认入口/null）。目录只表示文件存在，不表示已读取入口或依赖；按需读取指定入口静态语义或下载原包。
 
-<!-- contract-operation: developerRequirementContext; sha256: 6dcccbf14b06092c4efb00bad8bd7fe77ea865a5cba28ce65e1b4177a5689ef7; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerRequirementContext; sha256: 8c57a5ef9274bad29ed967c647cfcceef47f9d78181628d0dc1947e4b19627a4; source: server/openapi.json; checked: 2026-11-18 -->

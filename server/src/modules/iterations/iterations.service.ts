@@ -1,7 +1,6 @@
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { iterationStatistics } from './iteration-queries.js';
-import { iterationSummary } from './dto/iteration-statistics.dto.js';
 import { runHeavyQuery } from '../../common/utils/query-budget.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -20,10 +19,6 @@ import type { Actor } from '../identity/actor.js';
 import { iterationResponseSchema, iterationListItemSchema } from './dto/iterations.dto.js';
 import type { IterationCreate, IterationPatch, iterationListQuery } from './dto/iterations.dto.js';
 type Tx = Prisma.TransactionClient;
-const snapshotCount = z
-  .union([z.number(), z.bigint()])
-  .transform(Number)
-  .pipe(z.number().int().nonnegative().max(4294967295));
 const emptySchema = z.strictObject({});
 
 @Injectable()
@@ -47,46 +42,18 @@ export class IterationsService {
     counts?: {
       requirementCount: number;
       taskCount: number;
-      closed?: { requirementCount: number; taskCount: number; closeSeq: number } | null;
     },
   ) {
-    const closed =
-      row.status === 'completed'
-        ? (counts?.closed ??
-          (await tx.iterationCloseSnapshots
-            .findFirst({
-              where: { tenantId: row.tenantId, iterationId: row.id },
-              orderBy: { closeSeq: 'desc' },
-              select: {
-                closeSeq: true,
-                requirementCount: true,
-                completedCount: true,
-                cancelledCount: true,
-                remainingCount: true,
-              },
-            })
-            .then((value) =>
-              value
-                ? {
-                    closeSeq: value.closeSeq,
-                    requirementCount: value.requirementCount,
-                    taskCount: value.completedCount + value.cancelledCount + value.remainingCount,
-                  }
-                : null,
-            )))
-        : null;
-    const [requirementCount, taskCount] = closed
-      ? [closed.requirementCount, closed.taskCount]
-      : counts
-        ? [counts.requirementCount, counts.taskCount]
-        : await Promise.all([
-            tx.requirements.count({
-              where: { tenantId: row.tenantId, projectId: row.projectId, iterationId: row.id },
-            }),
-            tx.tasks.count({
-              where: { tenantId: row.tenantId, projectId: row.projectId, iterationId: row.id },
-            }),
-          ]);
+    const [requirementCount, taskCount] = counts
+      ? [counts.requirementCount, counts.taskCount]
+      : await Promise.all([
+          tx.requirements.count({
+            where: { tenantId: row.tenantId, projectId: row.projectId, iterationId: row.id },
+          }),
+          tx.tasks.count({
+            where: { tenantId: row.tenantId, projectId: row.projectId, iterationId: row.id },
+          }),
+        ]);
     return iterationResponseSchema.parse({
       id: row.id,
       code: row.code,
@@ -102,45 +69,11 @@ export class IterationsService {
         ? {
             startedAt: row.actualStartedAt.toISOString(),
             endedAt: row.actualEndedAt?.toISOString() ?? null,
-            closeSeq: closed?.closeSeq ?? null,
           }
         : null,
       requirementCount,
       taskCount,
     });
-  }
-  async velocity(actor: Actor, tenantId: string, projectId: string) {
-    return runHeavyQuery(tenantId, () =>
-      this.db.$transaction(async (tx) => {
-        await this.access.project(actor, tenantId, projectId, { tx });
-        const rows = z
-          .array(
-            z.object({
-              iterationId: z.string(),
-              code: z.string(),
-              name: z.string(),
-              closeSeq: snapshotCount,
-              closedAt: z.date(),
-              completedCount: snapshotCount,
-            }),
-          )
-          .parse(
-            await tx.$queryRaw`
-        SELECT /*+ MAX_EXECUTION_TIME(2000) */ s.iteration_id AS iterationId,i.code,
-          COALESCE(JSON_UNQUOTE(JSON_EXTRACT(s.snapshot_json,'$.iteration.name')),i.name) AS name,
-          s.close_seq AS closeSeq,s.closed_at AS closedAt,s.completed_count AS completedCount
-        FROM iteration_close_snapshots s JOIN iterations i ON i.id=s.iteration_id AND i.tenant_id=s.tenant_id
-        WHERE s.tenant_id=${tenantId} AND i.project_id=${projectId}
-          AND NOT EXISTS (SELECT 1 FROM iteration_close_snapshots n WHERE n.iteration_id=s.iteration_id AND n.close_seq>s.close_seq)
-        ORDER BY s.closed_at DESC,s.id DESC LIMIT 12`,
-          );
-        return {
-          unit: 'tasks' as const,
-          basis: 'latest_close_snapshot_per_iteration' as const,
-          items: rows.reverse().map((row) => ({ ...row, closedAt: row.closedAt.toISOString() })),
-        };
-      }),
-    );
   }
   async list(
     actor: Actor,
@@ -197,45 +130,6 @@ export class IterationsService {
           _count: true,
         }),
       ]);
-      const latest = await tx.iterationCloseSnapshots.groupBy({
-        by: ['iterationId'],
-        where: {
-          tenantId,
-          iterationId: {
-            in: rows.filter((row) => row.status === 'completed').map((row) => row.id),
-          },
-        },
-        _max: { closeSeq: true },
-      });
-      const closeRows = latest.length
-        ? await tx.iterationCloseSnapshots.findMany({
-            where: {
-              tenantId,
-              OR: latest.map((row) => ({
-                iterationId: row.iterationId,
-                closeSeq: row._max.closeSeq ?? 0,
-              })),
-            },
-            select: {
-              iterationId: true,
-              closeSeq: true,
-              requirementCount: true,
-              completedCount: true,
-              cancelledCount: true,
-              remainingCount: true,
-            },
-          })
-        : [];
-      const closes = new Map(
-        closeRows.map((row) => [
-          row.iterationId,
-          {
-            closeSeq: row.closeSeq,
-            requirementCount: row.requirementCount,
-            taskCount: row.completedCount + row.cancelledCount + row.remainingCount,
-          },
-        ]),
-      );
       const reqCounts = new Map(requirements.map((row) => [row.iterationId, row._count]));
       const taskCounts = new Map(tasks.map((row) => [row.iterationId, row._count]));
       return {
@@ -248,7 +142,6 @@ export class IterationsService {
                 {
                   requirementCount: reqCounts.get(row.id) ?? 0,
                   taskCount: taskCounts.get(row.id) ?? 0,
-                  closed: closes.get(row.id) ?? null,
                 },
               ),
             ),
@@ -277,18 +170,15 @@ export class IterationsService {
         await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR SHARE`;
         const row = await this.row(tx, tenantId, projectId, id),
           response = await this.view(tx, row);
-        if (row.status === 'completed') {
-          const [snapshot] = await tx.$queryRaw<
-            { summary: unknown }[]
-          >`SELECT JSON_EXTRACT(snapshot_json,'$.summary') AS summary FROM iteration_close_snapshots WHERE tenant_id=${tenantId} AND iteration_id=${id} ORDER BY close_seq DESC LIMIT 1`;
-          return {
-            ...response,
-            summary: snapshot ? iterationSummary.parse(snapshot.summary) : null,
-          };
-        }
         return {
           ...response,
-          summary: await iterationStatistics(tx, tenantId, projectId, row, new Date()),
+          summary: await iterationStatistics(
+            tx,
+            tenantId,
+            projectId,
+            row,
+            row.actualEndedAt ?? new Date(),
+          ),
         };
       }),
     );
@@ -369,7 +259,7 @@ export class IterationsService {
         manage: true,
       });
       const row = await this.row(tx, tenantId, projectId, id, true);
-      if (row.status === 'completed') throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
+      if (row.status === 'published') throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
       if (row.version !== body.version)
         throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
       const start = body.plannedStartDate
@@ -446,7 +336,7 @@ export class IterationsService {
         async () => {
           if (row.version !== version)
             throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-          if (row.status !== 'planned' || row.actualStartedAt)
+          if (row.status !== 'not_started' || row.actualStartedAt)
             throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           const count =
             (await tx.requirements.count({ where: { tenantId, projectId, iterationId: id } })) +

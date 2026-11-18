@@ -30,8 +30,8 @@ import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { useProjectAccess } from '@/features/projects';
-import { CreateDefectDialog } from '@/features/defects/create-defect-dialog';
 import { listDefects, getDefect } from '@/features/defects/api';
+import { defectScope } from '@/features/defects/queries';
 import { paths } from '@/lib/paths';
 import { ApiError } from '@/lib/api/client';
 import { Textarea } from '@/components/ui/textarea';
@@ -64,6 +64,7 @@ export function TestCaseDetailSheet(props: {
   projectId: string;
   caseId: string | null;
   onClose: () => void;
+  onCreateDefect: (testCase: TestCase) => void;
 }) {
   return (
     <Sheet
@@ -92,10 +93,12 @@ function ScopedDetail({
   tenantId,
   projectId,
   caseId,
+  onCreateDefect,
 }: {
   tenantId: string;
   projectId: string;
   caseId: string;
+  onCreateDefect: (testCase: TestCase) => void;
 }) {
   const query = useQuery(testCaseQuery(tenantId, projectId, caseId));
   const access = useProjectAccess(tenantId, projectId);
@@ -110,12 +113,11 @@ function ScopedDetail({
   const [uncertain, setUncertain] = useState(false);
   const [conflicted, setConflicted] = useState(false);
   const reviewed = useRef<TestCase | null>(null);
-  const [defectOpen, setDefectOpen] = useState(false);
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const request = useRef<Request | null>(null);
   const lock = useRef(false);
   const defects = useInfiniteQuery({
-    queryKey: [...testingScope(tenantId, projectId), 'case-defects', caseId],
+    queryKey: [...defectScope(tenantId, projectId), 'case', caseId],
     queryFn: ({ pageParam, signal }) =>
       listDefects(
         tenantId,
@@ -206,7 +208,7 @@ function ScopedDetail({
       body: { version: query.data.version, status },
       key: crypto.randomUUID(),
     });
-    if (row && status === 'failed') setDefectOpen(true);
+    if (row?.executionStatus === 'failed') onCreateDefect(row);
   }
   function begin(field: Field) {
     if (!query.data || draft || busy || readonly || uncertain) return;
@@ -463,28 +465,15 @@ function ScopedDetail({
                 <RotateCcw data-icon="inline-start" />
                 {query.data.state === 'active' ? '停用' : '恢复'}
               </Button>
-              <CreateDefectDialog
-                sourceTestCaseId={caseId}
-                tenantId={tenantId}
-                projectId={projectId}
-                initialTitle={query.data.title}
-                initialRequirementId={query.data.requirementId}
-                initialReproStepsMd={query.data.steps
-                  .map((step, index) => `${index + 1}. ${step.action}`)
-                  .join('\n')}
-                initialExpectedMd={query.data.steps
-                  .map((step, index) => `${index + 1}. ${step.expected}`)
-                  .join('\n')}
-                open={defectOpen}
-                onOpenChange={setDefectOpen}
-                trigger={
-                  <Button size="sm" variant="outline" disabled={readonly || busy || uncertain}>
-                    <Bug data-icon="inline-start" />
-                    新建缺陷
-                  </Button>
-                }
-                onCreated={() => void defects.refetch()}
-              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={readonly || busy || uncertain}
+                onClick={() => onCreateDefect(query.data)}
+              >
+                <Bug data-icon="inline-start" />
+                新建缺陷
+              </Button>
             </div>
             {error && (
               <Alert variant="destructive">
@@ -525,7 +514,8 @@ function ScopedDetail({
                           void send(request.current).then((row) => {
                             if (!row) return;
                             setDraft(null);
-                            if (failedStatus) setDefectOpen(true);
+                            if (failedStatus && row.executionStatus === 'failed')
+                              onCreateDefect(row);
                           });
                         }
                       }}

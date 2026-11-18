@@ -4,7 +4,7 @@ import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media'
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
-import { useCallback, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { Maximize, Minimize, Plus, XIcon } from 'lucide-react';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { Button } from '@/components/ui/button';
@@ -39,7 +39,6 @@ import { ApiError } from '@/lib/api/client';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ProjectMemberSearchSelect } from '@/features/projects';
 import { uploadAttachment } from '@/features/work-items/api';
-import { listIterations } from '@/features/iterations/api';
 import { listRequirements } from '@/features/requirements/api';
 import { requirementDetailQuery } from '@/features/requirements';
 import { cn } from '@/lib/utils';
@@ -65,24 +64,17 @@ const formSchema = z.object({
   scene: defectSceneSchema,
   priority: defectPrioritySchema,
   requirementId: z.string(),
-  iterationId: z.string(),
   assigneeId: z.string(),
 });
 type FormValues = z.infer<typeof formSchema>;
 
-export function CreateDefectDialog({
-  tenantId,
-  projectId,
-  sourceTestCaseId,
-  initialTitle = '',
-  initialRequirementId = '',
-  initialReproStepsMd = '',
-  initialExpectedMd = '',
-  open: controlledOpen,
-  onOpenChange,
-  trigger,
-  onCreated,
-}: {
+type DefectCreateRequest = {
+  key: string;
+  body: Parameters<typeof createDefect>[2];
+  pending: boolean;
+};
+
+type CreateDefectDialogProps = {
   tenantId: string;
   projectId: string;
   sourceTestCaseId?: string;
@@ -94,65 +86,126 @@ export function CreateDefectDialog({
   onOpenChange?: (open: boolean) => void;
   trigger?: ReactElement;
   onCreated?: (defect: Awaited<ReturnType<typeof createDefect>>) => void;
+  keepRequestsOnSearchChange?: boolean;
+};
+
+export function CreateDefectDialog(props: CreateDefectDialogProps) {
+  const scope = JSON.stringify([props.tenantId, props.projectId]);
+  return <ScopedDefectDialog key={scope} {...props} />;
+}
+
+function ScopedDefectDialog(props: CreateDefectDialogProps) {
+  const source = props.sourceTestCaseId ?? '';
+  const [requests, setRequests] = useState<Map<string, DefectCreateRequest>>(() => new Map());
+  return (
+    <>
+      <UnsavedNavigation
+        dirty={requests.size > 0}
+        saving={[...requests.values()].some((request) => request.pending)}
+        allowSearchChanges={props.keepRequestsOnSearchChange}
+        description="缺陷提交结果尚未确认。请重试原提交确认结果，离开后可能无法判断是否已经创建。"
+      />
+      <DefectForm
+        key={source}
+        {...props}
+        request={requests.get(source)}
+        saveRequest={(request) =>
+          setRequests((previous) => {
+            const next = new Map(previous);
+            if (request) next.set(source, request);
+            else next.delete(source);
+            return next;
+          })
+        }
+      />
+    </>
+  );
+}
+
+function DefectForm({
+  tenantId,
+  projectId,
+  sourceTestCaseId,
+  initialTitle = '',
+  initialRequirementId = '',
+  initialReproStepsMd = '',
+  initialExpectedMd = '',
+  open: controlledOpen,
+  onOpenChange,
+  trigger,
+  onCreated,
+  request,
+  saveRequest,
+}: CreateDefectDialogProps & {
+  request?: DefectCreateRequest;
+  saveRequest: (request: DefectCreateRequest | undefined) => void;
 }) {
   const [localOpen, setLocalOpen] = useState(false);
   const [full, setFull] = useState(false);
   const [selectedRequirement, setSelectedRequirement] = useState<SearchSelectOption | null>(null);
-  const [selectedIteration, setSelectedIteration] = useState<SearchSelectOption | null>(null);
   const open = controlledOpen ?? localOpen;
+  const isPending = request?.pending ?? false;
+  const resultUnknown = Boolean(request && !request.pending);
+  const mounted = useRef(false);
+  const submitting = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const setOpen = (next: boolean) => {
-    if (!next && mutation.isPending) return;
+    if (!next && isPending) return;
     if (!next) setFull(false);
     setLocalOpen(next);
     onOpenChange?.(next);
   };
   const queryClient = useQueryClient();
-  const request = useRef<{ key: string; body: Parameters<typeof createDefect>[2] } | null>(null);
-  const [resultUnknown, setResultUnknown] = useState(false);
+  const submitted = request?.body;
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      title: initialTitle,
-      descriptionMd: '',
-      expectedMd: initialExpectedMd,
-      actualMd: '',
-      reproStepsMd: initialReproStepsMd,
-      environmentMd: '',
-      severity: 'medium',
-      scene: 'offline',
-      priority: 'P2',
-      requirementId: initialRequirementId,
-      iterationId: '',
-      assigneeId: '',
+      documents: documentsSchema.parse(submitted?.documents),
+      title: submitted?.title ?? initialTitle,
+      descriptionMd: submitted?.descriptionMd ?? '',
+      expectedMd: submitted ? (submitted.expectedMd ?? '') : initialExpectedMd,
+      actualMd: submitted?.actualMd ?? '',
+      reproStepsMd: submitted ? (submitted.reproStepsMd ?? '') : initialReproStepsMd,
+      environmentMd: submitted?.environmentMd ?? '',
+      severity: submitted?.severity ?? 'medium',
+      scene: submitted?.scene ?? 'offline',
+      priority: submitted?.priority ?? 'P2',
+      requirementId: submitted ? (submitted.requirementId ?? '') : initialRequirementId,
+      assigneeId: submitted?.assigneeId ?? '',
     },
   });
   const [error, setError] = useState<string | null>(null);
   const mutation = useMutation({
-    mutationFn: (values: FormValues) => {
-      // An uncertain response must replay the exact request, including its key and payload.
-      request.current ??= {
-        key: crypto.randomUUID(),
-        body: {
-          title: values.title,
-          documents: values.documents,
-          attachments: { mountIds: [] },
-          descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
-          expectedMd: values.expectedMd.trim() ? values.expectedMd : null,
-          actualMd: values.actualMd.trim() ? values.actualMd : null,
-          reproStepsMd: values.reproStepsMd.trim() ? values.reproStepsMd : null,
-          environmentMd: values.environmentMd.trim() ? values.environmentMd : null,
-          severity: values.severity,
-          scene: values.scene,
-          priority: values.priority,
-          requirementId: values.requirementId || null,
-          iterationId: values.iterationId || null,
-          assigneeId: values.assigneeId || null,
-          ...(sourceTestCaseId ? { sourceTestCaseId } : {}),
-        },
-      };
-      return createDefect(tenantId, projectId, request.current.body, request.current.key);
-    },
+    mutationFn: ({ body, key }: DefectCreateRequest) =>
+      createDefect(tenantId, projectId, body, key),
   });
+  function createRequest(values: FormValues): DefectCreateRequest {
+    return {
+      pending: true,
+      key: crypto.randomUUID(),
+      body: {
+        title: values.title,
+        documents: values.documents,
+        attachments: { mountIds: [] },
+        descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
+        expectedMd: values.expectedMd.trim() ? values.expectedMd : null,
+        actualMd: values.actualMd.trim() ? values.actualMd : null,
+        reproStepsMd: values.reproStepsMd.trim() ? values.reproStepsMd : null,
+        environmentMd: values.environmentMd.trim() ? values.environmentMd : null,
+        severity: values.severity,
+        scene: values.scene,
+        priority: values.priority,
+        requirementId: values.requirementId || null,
+        assigneeId: values.assigneeId || null,
+        ...(sourceTestCaseId ? { sourceTestCaseId } : {}),
+      },
+    };
+  }
   const severity = useWatch({ control: form.control, name: 'severity' });
   const scene = useWatch({ control: form.control, name: 'scene' });
   const priority = useWatch({ control: form.control, name: 'priority' });
@@ -163,7 +216,6 @@ export function CreateDefectDialog({
   const reproStepsMd = useWatch({ control: form.control, name: 'reproStepsMd' });
   const environmentMd = useWatch({ control: form.control, name: 'environmentMd' });
   const requirementId = useWatch({ control: form.control, name: 'requirementId' });
-  const iterationId = useWatch({ control: form.control, name: 'iterationId' });
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const initialRequirement = useQuery({
     ...requirementDetailQuery(tenantId, projectId, initialRequirementId),
@@ -190,40 +242,19 @@ export function CreateDefectDialog({
     },
     [tenantId, projectId],
   );
-  const loadIterations = useCallback(
-    async ({ search, offset, limit, signal }: SearchSelectRequest) => {
-      const page = await listIterations(tenantId, projectId, { q: search }, offset, limit, signal);
-      return {
-        items: page.items.map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` })),
-        total: page.total,
-      };
-    },
-    [tenantId, projectId],
-  );
   async function submit(values: FormValues): Promise<void> {
+    if (submitting.current || isPending) return;
+    if (!request && !sourceTestCaseId && !values.requirementId) {
+      setError('请选择关联需求。');
+      return;
+    }
+    submitting.current = true;
+    const currentRequest = request ? { ...request, pending: true } : createRequest(values);
+    saveRequest(currentRequest);
     setError(null);
+    let defect: Awaited<ReturnType<typeof createDefect>>;
     try {
-      const defect = await mutation.mutateAsync(values);
-      request.current = null;
-      setResultUnknown(false);
-      setOpen(false);
-      form.reset({
-        title: initialTitle,
-        descriptionMd: '',
-        actualMd: '',
-        expectedMd: initialExpectedMd,
-        reproStepsMd: initialReproStepsMd,
-        environmentMd: '',
-        requirementId: initialRequirementId,
-        iterationId: '',
-        assigneeId: '',
-        severity: 'medium',
-        scene: 'offline',
-        priority: 'P2',
-        documents: undefined,
-      });
-      await invalidateDefectScope(queryClient, tenantId, projectId, defect.id);
-      onCreated?.(defect);
+      defect = await mutation.mutateAsync(currentRequest);
     } catch (cause) {
       const rejected =
         cause instanceof ApiError &&
@@ -231,13 +262,23 @@ export function CreateDefectDialog({
         cause.status !== null &&
         cause.status >= 400 &&
         cause.status < 500;
-      if (rejected) request.current = null;
-      setResultUnknown(!rejected);
+      saveRequest(rejected ? undefined : { ...currentRequest, pending: false });
       const message = cause instanceof ApiError ? cause.message : '创建缺陷未完成。';
-      setError(rejected ? message : `${message} 请重试原提交确认结果，避免重复创建。`);
+      if (mounted.current)
+        setError(rejected ? message : `${message} 请重试原提交确认结果，避免重复创建。`);
+      return;
+    } finally {
+      submitting.current = false;
     }
+    saveRequest(undefined);
+    if (mounted.current) {
+      setOpen(false);
+      form.reset();
+      onCreated?.(defect);
+    }
+    void invalidateDefectScope(queryClient, tenantId, projectId, defect.id);
   }
-  const disabled = mutation.isPending || resultUnknown;
+  const disabled = isPending || resultUnknown;
   // 受控模式下弹窗由调用方打开，未指定触发器时不再渲染多余的默认入口。
   const dialogTrigger =
     trigger ??
@@ -249,11 +290,6 @@ export function CreateDefectDialog({
     ) : null);
   return (
     <>
-      <UnsavedNavigation
-        dirty={mutation.isPending || resultUnknown}
-        saving={mutation.isPending}
-        description="缺陷提交结果尚未确认。请重试原提交确认结果，离开后可能无法判断是否已经创建。"
-      />
       <Dialog
         open={open}
         onOpenChange={(next, details) => {
@@ -276,7 +312,14 @@ export function CreateDefectDialog({
           <form
             className="flex min-h-0 flex-1 flex-col"
             noValidate
-            onSubmit={(event) => void form.handleSubmit(submit)(event)}
+            onSubmit={(event) => {
+              if (resultUnknown) {
+                event.preventDefault();
+                void submit(form.getValues());
+              } else {
+                void form.handleSubmit(submit)(event);
+              }
+            }}
           >
             <DialogHeader className="shrink-0 gap-3 border-b p-4 pr-4">
               <div className="flex items-start justify-between gap-3">
@@ -328,7 +371,7 @@ export function CreateDefectDialog({
                           size="icon"
                           className="size-8"
                           aria-label="关闭"
-                          disabled={mutation.isPending}
+                          disabled={isPending}
                           onClick={() => setOpen(false)}
                         />
                       }
@@ -417,7 +460,7 @@ export function CreateDefectDialog({
                   <span className="shrink-0 text-xs text-muted-foreground">关联需求</span>
                   <RemoteSearchSelect
                     label="关联需求"
-                    placeholder="未关联"
+                    placeholder={sourceTestCaseId ? '来源用例所属需求' : '选择需求'}
                     searchPlaceholder="搜索需求名称或编号"
                     queryKey={[
                       'tenant',
@@ -429,9 +472,8 @@ export function CreateDefectDialog({
                       'requirements',
                     ]}
                     loadOptions={loadRequirements}
-                    disabled={disabled}
+                    disabled={disabled || Boolean(sourceTestCaseId)}
                     className="w-60 max-w-full"
-                    pinnedOptions={[{ value: '', label: '未关联' }]}
                     value={
                       requirementId
                         ? {
@@ -451,42 +493,6 @@ export function CreateDefectDialog({
                     }}
                   />
                 </div>
-                <div className="flex min-w-0 max-w-full items-center gap-2">
-                  <span className="shrink-0 text-xs text-muted-foreground">发现迭代</span>
-                  <RemoteSearchSelect
-                    label="发现迭代"
-                    placeholder="未排期"
-                    searchPlaceholder="搜索迭代名称或编号"
-                    queryKey={[
-                      'tenant',
-                      tenantId,
-                      'project',
-                      projectId,
-                      'defects',
-                      'create',
-                      'iterations',
-                    ]}
-                    loadOptions={loadIterations}
-                    disabled={disabled}
-                    className="w-44 max-w-full"
-                    pinnedOptions={[{ value: '', label: '未排期' }]}
-                    value={
-                      iterationId
-                        ? {
-                            value: iterationId,
-                            label:
-                              selectedIteration?.value === iterationId
-                                ? selectedIteration.label
-                                : '所选迭代',
-                          }
-                        : null
-                    }
-                    onChange={(next) => {
-                      setSelectedIteration(next);
-                      form.setValue('iterationId', next?.value ?? '', { shouldDirty: true });
-                    }}
-                  />
-                </div>
               </div>
             </DialogHeader>
             <ScrollArea className="min-h-0 flex-1" viewportProps={{ 'aria-label': '新建缺陷正文' }}>
@@ -497,7 +503,7 @@ export function CreateDefectDialog({
                     <MarkdownEditor
                       document={documents?.descriptionMd}
                       value={descriptionMd}
-                      disabled={mutation.isPending || resultUnknown}
+                      disabled={disabled}
                       onChange={(next, document) => {
                         form.setValue('descriptionMd', next, { shouldValidate: true });
                         form.setValue(
@@ -520,7 +526,7 @@ export function CreateDefectDialog({
                     <MarkdownEditor
                       document={documents?.expectedMd}
                       value={expectedMd}
-                      disabled={mutation.isPending || resultUnknown}
+                      disabled={disabled}
                       onChange={(next, document) => {
                         form.setValue('expectedMd', next, { shouldValidate: true });
                         form.setValue(
@@ -543,7 +549,7 @@ export function CreateDefectDialog({
                     <MarkdownEditor
                       document={documents?.actualMd}
                       value={actualMd}
-                      disabled={mutation.isPending || resultUnknown}
+                      disabled={disabled}
                       onChange={(next, document) => {
                         form.setValue('actualMd', next, { shouldValidate: true });
                         form.setValue(
@@ -566,7 +572,7 @@ export function CreateDefectDialog({
                     <MarkdownEditor
                       document={documents?.reproStepsMd}
                       value={reproStepsMd}
-                      disabled={mutation.isPending || resultUnknown}
+                      disabled={disabled}
                       onChange={(next, document) => {
                         form.setValue('reproStepsMd', next, { shouldValidate: true });
                         form.setValue(
@@ -589,7 +595,7 @@ export function CreateDefectDialog({
                     <MarkdownEditor
                       document={documents?.environmentMd}
                       value={environmentMd}
-                      disabled={mutation.isPending || resultUnknown}
+                      disabled={disabled}
                       onChange={(next, document) => {
                         form.setValue('environmentMd', next, { shouldValidate: true });
                         form.setValue(
@@ -618,13 +624,13 @@ export function CreateDefectDialog({
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={mutation.isPending}
+                  disabled={isPending}
                   onClick={() => setOpen(false)}
                 >
                   取消
                 </Button>
-                <Button type="submit" disabled={mutation.isPending}>
-                  {mutation.isPending ? <Spinner /> : null}
+                <Button type="submit" disabled={isPending}>
+                  {isPending ? <Spinner /> : null}
                   {resultUnknown ? '重试原提交' : '提交缺陷'}
                 </Button>
               </div>

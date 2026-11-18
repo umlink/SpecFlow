@@ -58,7 +58,6 @@ export const iterationResponseSchema = z.strictObject({
     .strictObject({
       startedAt: z.string(),
       endedAt: z.string().nullable(),
-      closeSeq: z.number().int().positive().nullable(),
     })
     .nullable(),
   requirementCount: z.number().int().nonnegative(),
@@ -73,20 +72,3 @@ export const iterationListResponse = z.strictObject({
 });
 export type IterationCreate = z.infer<typeof iterationCreateSchema>;
 export type IterationPatch = z.infer<typeof iterationPatchSchema>;
-
-export const velocityResponse = z.strictObject({
-  unit: z.literal('tasks'),
-  basis: z.literal('latest_close_snapshot_per_iteration'),
-  items: z
-    .array(
-      z.strictObject({
-        iterationId: z.uuid(),
-        code: z.string(),
-        name: z.string(),
-        closeSeq: z.number().int().nonnegative(),
-        closedAt: z.string(),
-        completedCount: z.number().int().nonnegative(),
-      }),
-    )
-    .max(12),
-});

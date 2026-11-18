@@ -42,10 +42,8 @@ export const developerDefectStateInput = updateMyDefectWorkInput
     resolution: z.literal('design_change_required').nullable().optional(),
   })
   .refine(
-    (value) =>
-      value.to !== 'waiting_design' ||
-      (value.resolution === 'design_change_required' && Boolean(value.reasonMd?.trim())),
-    'Waiting for design requires an explicit conclusion and reason',
+    (value) => value.to !== 'waiting_design' || value.resolution === 'design_change_required',
+    'Waiting for design requires an explicit conclusion',
   );
 export const developerDefectFixInput = reportMyDefectFixInput
   .extend({
@@ -73,7 +71,6 @@ export const myDefectsResponse = z.strictObject({
       updatedAt: z.iso.datetime(),
       requirementCodeSnapshot: z.string().nullable(),
       requirementTitleSnapshot: z.string().nullable(),
-      iterationNameSnapshot: z.string().nullable(),
       projectKey: z.string().nullable(),
       projectName: z.string().nullable(),
     }),

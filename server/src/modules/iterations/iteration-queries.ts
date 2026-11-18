@@ -1,142 +1,11 @@
-import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Prisma } from '@prisma/client';
+import { BusinessError } from '../../common/errors/business-error.js';
+import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Temporal } from '@js-temporal/polyfill';
 import { z } from 'zod';
 import { calendarDate, todayIn } from '../../common/utils/calendar.js';
-import { requestHash } from '../../common/utils/idempotency.js';
-import { BusinessError } from '../../common/errors/business-error.js';
-import {
-  requirementStatus,
-  requirementUnfinishedStatusValues,
-  taskExecutionStatusValues,
-  taskStatus,
-} from '../work-items/work-item-status.js';
+import { taskExecutionStatusValues } from '../work-items/work-item-status.js';
 type Tx = Prisma.TransactionClient;
-const taskRow = z.object({
-  id: z.string(),
-  title: z.string(),
-  status: taskStatus,
-  version: z.union([z.number(), z.bigint()]).transform(Number),
-  estimate: z
-    .union([z.instanceof(Prisma.Decimal), z.string().regex(/^\d+(?:\.\d+)?$/)])
-    .transform((value) => new Prisma.Decimal(value))
-    .nullable(),
-  actual: z
-    .union([z.instanceof(Prisma.Decimal), z.string().regex(/^\d+(?:\.\d+)?$/)])
-    .transform((value) => new Prisma.Decimal(value)),
-});
-const reqRow = z.object({
-  id: z.string(),
-  title: z.string(),
-  status: requirementStatus,
-  version: z.union([z.number(), z.bigint()]).transform(Number),
-});
-export async function iterationContext(
-  tx: Tx,
-  tenantId: string,
-  projectId: string,
-  iteration: { id: string; actualStartedAt: Date | null },
-  statsAsOf: Date,
-) {
-  if (!iteration.actualStartedAt) throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-  const { timezone } = await tx.tenantSettings.findUniqueOrThrow({
-    where: { tenantId },
-    select: { timezone: true },
-  });
-  const startDate = todayIn(timezone, iteration.actualStartedAt),
-    endDate = todayIn(timezone, statsAsOf);
-  const taskMetadata: Omit<z.infer<typeof taskRow>, 'actual'>[] = [];
-  let afterId: string | null = null;
-  // Bulk snapshots use bounded keyset reads, all in the same transaction/view.
-  // The public DB link needs seconds for 40k rows; each 8k statement stays bounded.
-  for (;;) {
-    const page = z.array(taskRow.omit({ actual: true })).parse(
-      await tx.$queryRaw`
-      SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,title,status,version,estimate_hours AS estimate FROM tasks FORCE INDEX (idx_tasks_project_iteration)
-      WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${iteration.id}
-      ${afterId ? Prisma.sql`AND id>${afterId}` : Prisma.empty} ORDER BY id LIMIT 8000`,
-    );
-    taskMetadata.push(...page);
-    const last = page.at(-1);
-    if (page.length < 8000 || !last) break;
-    afterId = last.id;
-  }
-  const hourRows = z.array(z.object({ id: z.string(), actual: taskRow.shape.actual })).parse(
-    await tx.$queryRaw`
-   SELECT /*+ MAX_EXECUTION_TIME(2000) */ h.task_id AS id,h.actual FROM
-   (SELECT task_id,SUM(hours) AS actual FROM time_entries FORCE INDEX (idx_te_project_task_hours)
-    WHERE tenant_id=${tenantId} AND project_id=${projectId} AND work_date BETWEEN ${calendarDate(startDate)} AND ${calendarDate(endDate)} AND created_at<=${statsAsOf} AND task_id IS NOT NULL GROUP BY task_id) h
-   INNER JOIN tasks t ON t.id=h.task_id AND t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${iteration.id}`,
-  );
-  const actualByTask = new Map(hourRows.map((row) => [row.id, row.actual]));
-  // Two collection reads avoid one large JSON/protocol conversion. Both use the
-  // same protected read view and cutoff; no per-task queries or large ID arrays.
-  const tasks = taskMetadata.map((row) => ({
-    ...row,
-    actual: actualByTask.get(row.id) ?? new Prisma.Decimal(0),
-  }));
-  const requirements = z
-    .array(reqRow)
-    .parse(
-      await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,title,status,version FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${iteration.id} ORDER BY id`,
-    );
-  const taskItems = tasks.map((row) => ({
-    id: row.id,
-    title: row.title,
-    status: row.status,
-    version: row.version,
-    estimateHours: row.estimate?.toFixed(2) ?? null,
-    actualHours: row.actual.toFixed(2),
-  }));
-  let estimate = new Prisma.Decimal(0),
-    actual = new Prisma.Decimal(0),
-    cancelledActual = new Prisma.Decimal(0);
-  for (const row of tasks) {
-    if (row.status === 'cancelled') cancelledActual = cancelledActual.plus(row.actual);
-    else {
-      estimate = estimate.plus(row.estimate ?? 0);
-      actual = actual.plus(row.actual);
-    }
-  }
-  const counts = {
-    taskCount: tasks.length,
-    completedCount: tasks.filter((row) => row.status === 'done').length,
-    cancelledCount: tasks.filter((row) => row.status === 'cancelled').length,
-    remainingCount: tasks.filter((row) =>
-      taskExecutionStatusValues.some((status) => status === row.status),
-    ).length,
-    unestimatedCount: tasks.filter((row) => row.status !== 'cancelled' && !row.estimate).length,
-    requirementCount: requirements.length,
-    completedRequirementCount: requirements.filter((row) => row.status === 'done').length,
-    cancelledRequirementCount: requirements.filter((row) => row.status === 'cancelled').length,
-    remainingRequirementCount: requirements.filter((row) =>
-      requirementUnfinishedStatusValues.some((status) => status === row.status),
-    ).length,
-  };
-  const denominator = counts.requirementCount - counts.cancelledRequirementCount;
-  const summary = {
-    ...counts,
-    requirementCompletionRate: denominator
-      ? new Prisma.Decimal(counts.completedRequirementCount).div(denominator).toFixed(4)
-      : null,
-    estimateHours: estimate.toFixed(2),
-    actualHours: actual.toFixed(2),
-    cancelledActualHours: cancelledActual.toFixed(2),
-    timeBasis: 'task_work_date_range' as const,
-    dateRange: { startDate, endDate },
-    statsAsOf: statsAsOf.toISOString(),
-    nonExclusive: true as const,
-    timezone,
-  };
-  // The confirmation hash excludes the ticking wall clock but includes every source
-  // version and all values that affect the snapshot, plus the calendar coverage.
-  const summaryHash = requestHash({
-    tasks: taskItems,
-    requirements,
-    summary: { ...summary, statsAsOf: null },
-  });
-  return { summaryHash, summary, tasks: taskItems, requirements };
-}
 const numberValue = z
   .union([z.number(), z.bigint(), z.instanceof(Prisma.Decimal)])
   .transform(Number);
@@ -280,8 +149,6 @@ export async function iterationBurndown(
   };
 }
 
-// Detail statistics aggregate in SQL; reading an iteration does not materialize
-// its full close-preview task/version collection in application memory.
 export async function iterationStatistics(
   tx: Tx,
   tenantId: string,

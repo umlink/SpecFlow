@@ -45,6 +45,7 @@ import {
   resolutionLabels,
   transitions,
   transitionNeedsResolution,
+  transitionNeedsReason,
   resolutionOptionsFor,
 } from './defect-definitions';
 
@@ -146,7 +147,7 @@ export function DefectInlineField({
         version: defect.version,
         key: crypto.randomUUID(),
       };
-      if (transitionNeedsResolution(to)) {
+      if (transitionNeedsResolution(to) || transitionNeedsReason(to)) {
         const options = resolutionOptionsFor(to, defect.status);
         setTransition(request);
         setResolution(options.length === 1 ? (options[0] ?? '') : '');
@@ -253,33 +254,39 @@ export function DefectInlineField({
             <DialogTitle>{transition?.to === 'closed' ? '关闭缺陷' : '状态流转'}</DialogTitle>
             <DialogDescription>
               将 {defect.code} 切换为{transition ? statusLabels[transition.to] : ''}
-              ，请选择处理结论。
+              {transition?.to === 'reopened' ? '，请填写本次重开原因。' : '，请选择处理结论。'}
             </DialogDescription>
           </DialogHeader>
-          <Select
-            value={resolution}
-            onValueChange={(value) => setResolution(value ?? '')}
-            disabled={pending || needsRefresh || disabled}
-          >
-            <SelectTrigger aria-label="处理结论" className="w-full">
-              <SelectValue placeholder="选择处理结论" />
-            </SelectTrigger>
-            <SelectContent>
-              {transition &&
-                resolutionOptionsFor(transition.to, transition.from).map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {resolutionLabels[value]}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
+          {transition && transitionNeedsResolution(transition.to) && (
+            <Select
+              value={resolution}
+              onValueChange={(value) => setResolution(value ?? '')}
+              disabled={pending || needsRefresh || disabled}
+            >
+              <SelectTrigger aria-label="处理结论" className="w-full">
+                <SelectValue placeholder="选择处理结论" />
+              </SelectTrigger>
+              <SelectContent>
+                {transition &&
+                  resolutionOptionsFor(transition.to, transition.from).map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {resolutionLabels[value]}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          )}
           <MarkdownEditor
             ariaLabel="处理说明"
             value={reason}
             onChange={setReason}
             height={120}
             disabled={pending || needsRefresh || disabled}
-            placeholder="补充处理原因或回归说明（可留空）"
+            placeholder={
+              transition?.to === 'reopened'
+                ? '本次重开原因（必填）'
+                : '补充处理原因或回归说明（可留空）'
+            }
           />
           {error && (
             <Alert variant="destructive">
@@ -303,9 +310,15 @@ export function DefectInlineField({
               </Button>
             ) : (
               <Button
-                disabled={pending || disabled || !resolution}
+                disabled={
+                  pending ||
+                  disabled ||
+                  !transition ||
+                  (transitionNeedsResolution(transition.to) && !resolution) ||
+                  (transitionNeedsReason(transition.to) && !reason.trim())
+                }
                 onClick={() => {
-                  if (!transition || !resolution) return;
+                  if (!transition) return;
                   void run(() =>
                     transitionDefect(
                       tenantId,
@@ -314,7 +327,7 @@ export function DefectInlineField({
                       {
                         version: transition.version,
                         to: transition.to,
-                        resolution,
+                        ...(resolution ? { resolution } : {}),
                         ...(reason.trim() ? { reasonMd: reason.trim() } : {}),
                       },
                       transition.key,

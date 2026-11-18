@@ -1,6 +1,6 @@
 import { fixtureCode } from './support/business-code.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
-import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest';
+import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
 import { newId } from '../src/common/utils/id.js';
@@ -11,12 +11,6 @@ import { taskResponse } from '../src/modules/tasks/dto/tasks.dto.js';
 let f: ScopedFixture;
 beforeAll(async () => {
   f = await scopedFixture();
-});
-beforeEach(async () => {
-  await f.db.iterations.updateMany({
-    where: { tenantId: f.tenantId, status: 'active' },
-    data: { status: 'completed', actualEndedAt: new Date() },
-  });
 });
 afterAll(async () => {
   await f?.cleanup();
@@ -30,203 +24,183 @@ async function iteration() {
   expect(r.statusCode, r.body).toBe(200);
   return iterationResponseSchema.parse(r.json<unknown>());
 }
+async function transition(id: string, version: number, to: string) {
+  return f.request(f.leader, 'POST', `/iterations/${id}/transition`, { version, to });
+}
+
 async function start(id: string) {
-  const r = await f.request(f.leader, 'POST', `/iterations/${id}/start`, { version: 0 });
-  expect(r.statusCode, r.body).toBe(200);
-  return iterationResponseSchema.parse(r.json<unknown>());
+  const response = await transition(id, 0, 'in_development');
+  expect(response.statusCode, response.body).toBe(200);
+  return iterationResponseSchema.parse(response.json<unknown>());
 }
+
+async function pendingRelease(id: string) {
+  await start(id);
+  expect((await transition(id, 1, 'in_testing')).statusCode).toBe(200);
+  expect((await transition(id, 2, 'pending_release')).statusCode).toBe(200);
+}
+
 async function preview(id: string) {
-  const r = await f.request(f.leader, 'GET', `/iterations/${id}/close-preview`);
-  expect(r.statusCode, r.body).toBe(200);
-  return dto.closePreview.parse(r.json<unknown>());
+  const response = await f.request(f.leader, 'GET', `/iterations/${id}/release-preview`);
+  expect(response.statusCode, response.body).toBe(200);
+  return dto.releasePreview.parse(response.json<unknown>());
 }
-async function close(id: string) {
-  const p = await preview(id),
-    r = await f.request(f.leader, 'POST', `/iterations/${id}/close`, {
-      version: p.version,
-      summaryHash: p.summaryHash,
-      confirmCarryOver: true,
-    });
-  expect(r.statusCode, r.body).toBe(200);
-  return dto.closeResponse.parse(r.json<unknown>());
-}
-async function detail(id: string, seq: number) {
-  const r = await f.request(f.member, 'GET', `/iterations/${id}/closes/${seq}`);
-  expect(r.statusCode, r.body).toBe(200);
-  return dto.closeDetail.parse(r.json<unknown>());
-}
-describe('iteration execution, snapshots and burndown', () => {
-  it('enforces management and one active iteration under concurrent starts', async () => {
-    const a = await iteration(),
-      b = await iteration();
-    expect(
-      (await f.request(f.member, 'POST', `/iterations/${a.id}/start`, { version: 0 })).statusCode,
-    ).toBe(403);
-    const r = await Promise.all([
-      f.request(f.leader, 'POST', `/iterations/${a.id}/start`, { version: 0 }),
-      f.request(f.leader, 'POST', `/iterations/${b.id}/start`, { version: 0 }),
-    ]);
-    expect(r.map((x) => x.statusCode).sort()).toEqual([200, 409]);
-    expect(
-      await f.db.iterations.count({
-        where: { tenantId: f.tenantId, projectId: f.projectId, status: 'active' },
-      }),
-    ).toBe(1);
+
+describe('parallel iterations, release and burndown', () => {
+  it('allows parallel starts but rejects outsider writes, stale versions, skips and rollback without reason', async () => {
+    const first = await iteration();
+    const second = await iteration();
     expect(
       (
-        await f.request(f.leader, 'POST', `/iterations/${b.id}/close`, {
+        await f.request(f.member, 'POST', `/iterations/${first.id}/transition`, {
           version: 0,
-          summaryHash: '0'.repeat(64),
-          confirmCarryOver: true,
+          to: 'in_development',
         })
       ).statusCode,
+    ).toBe(403);
+    expect((await transition(first.id, 0, 'in_testing')).statusCode).toBe(409);
+    const started = await Promise.all([
+      transition(first.id, 0, 'in_development'),
+      transition(second.id, 0, 'in_development'),
+    ]);
+    expect(started.map((response) => response.statusCode)).toEqual([200, 200]);
+    const competing = await Promise.all([
+      transition(second.id, 1, 'in_testing'),
+      transition(second.id, 1, 'in_testing'),
+    ]);
+    expect(competing.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+    expect((await transition(first.id, 0, 'in_testing')).statusCode).toBe(409);
+    expect((await transition(first.id, 1, 'not_started')).statusCode).toBe(400);
+    const rollback = await f.request(f.leader, 'POST', `/iterations/${first.id}/transition`, {
+      version: 1,
+      to: 'not_started',
+      reasonMd: 'Need more clarification',
+    });
+    expect(rollback.statusCode, rollback.body).toBe(200);
+    expect(iterationResponseSchema.parse(rollback.json<unknown>()).actualStartedAt).not.toBeNull();
+    expect(
+      (await f.request(f.leader, 'DELETE', `/iterations/${first.id}?version=2`)).statusCode,
     ).toBe(409);
   });
-  it('detects preview context changes and atomically snapshots mixed states before carry-over', async () => {
-    const row = await iteration();
-    await start(row.id);
-    const reqs = ['draft', 'done', 'cancelled'].map((status) => ({
-      id: newId(),
-      code: fixtureCode('R'),
-      tenantId: f.tenantId,
-      projectId: f.projectId,
-      iterationId: row.id,
-      title: status,
-      priority: 'P2',
-      status,
-      createdBy: f.member.userId,
-    }));
-    await f.db.requirements.createMany({ data: reqs });
-    const states = ['todo', 'in_progress', 'blocked', 'done', 'cancelled', 'todo'];
-    const tasks = states.map((status, i) => ({
-      id: newId(),
-      code: fixtureCode('T'),
-      tenantId: f.tenantId,
-      projectId: f.projectId,
-      iterationId: row.id,
-      requirementId: i < 3 ? (reqs[i]?.id ?? null) : null,
-      title: status,
-      priority: 'P2',
-      status,
-      estimateHours: i < 2 ? '9999.99' : null,
-      createdBy: f.member.userId,
-    }));
-    await f.db.tasks.createMany({ data: tasks });
-    const p = await preview(row.id);
-    expect(p.summary.remainingCount).toBe(4);
-    expect(p.summary.remainingRequirementCount).toBe(1);
-    expect(p.summary.estimateHours).toBe('19999.98');
-    const first = tasks[0];
-    if (!first) throw new Error('fixture');
-    await f.db.tasks.update({
-      where: { id: first.id },
-      data: { title: 'Changed', version: { increment: 1 } },
-    });
-    const stale = await f.request(f.leader, 'POST', `/iterations/${row.id}/close`, {
-      version: p.version,
-      summaryHash: p.summaryHash,
-      confirmCarryOver: true,
-    });
-    expect(stale.statusCode, stale.body).toBe(409);
-    expect(stale.json<{ code: number }>().code).toBe(errorCodeNumbers.CONTEXT_CHANGED);
-    expect(await f.db.iterationCloseSnapshots.count({ where: { iterationId: row.id } })).toBe(0);
-    await close(row.id);
-    const snapshot = await detail(row.id, 1);
-    expect(snapshot.snapshot.tasks).toHaveLength(6);
-    const frozen = await f.request(f.member, 'GET', `/iterations/${row.id}`);
-    expect(frozen.statusCode, frozen.body).toBe(200);
-    const frozenDetail = iterationResponseSchema.parse(frozen.json<unknown>());
-    expect(frozenDetail.taskCount).toBe(6);
-    expect(frozenDetail.requirementCount).toBe(3);
-    expect(frozenDetail.currentExecution?.closeSeq).toBe(1);
-    expect(frozenDetail.summary?.estimateHours).toBe('19999.98');
 
-    expect(snapshot.snapshot.requirements).toHaveLength(3);
-    expect(snapshot.snapshot.summary.estimateHours).toBe('19999.98');
-    expect(snapshot.snapshot.burndown.historyInsufficient).toBe(true);
-    const savedTasks = await f.db.tasks.findMany({
-      where: { tenantId: f.tenantId, iterationId: row.id },
-    });
-    expect(savedTasks.map((t) => t.status).sort()).toEqual(['cancelled', 'done']);
-    expect(
-      await f.db.tasks.count({
-        where: { tenantId: f.tenantId, id: { in: tasks.map((t) => t.id) }, hasCloseSnapshot: true },
-      }),
-    ).toBe(6);
-    for (const t of tasks) {
-      const saved = await f.db.tasks.findUniqueOrThrow({ where: { id: t.id } });
-      expect(saved.status).toBe(t.status);
-      expect(saved.iterationId).toBe(['done', 'cancelled'].includes(t.status) ? row.id : null);
-    }
-    for (const req of reqs) {
-      const saved = await f.db.requirements.findUniqueOrThrow({ where: { id: req.id } });
-      expect(saved.hasCloseSnapshot).toBe(true);
-      expect(saved.iterationId).toBe(req.status === 'draft' ? null : row.id);
-    }
-  });
-  it('freezes same-day 4h/6h closes without adding snapshots or pulling carried tasks on reopen', async () => {
+  it('publishes an empty risk list without a note', async () => {
     const row = await iteration();
-    await start(row.id);
-    const created = await f.request(f.member, 'POST', '/tasks', {
-      title: 'Measured',
-      iterationId: row.id,
-      estimateHours: '5',
+    await pendingRelease(row.id);
+    const clean = await preview(row.id);
+    expect(clean.risks).toEqual({ tasks: [], testCases: [], defects: [] });
+    const response = await f.request(f.leader, 'POST', `/iterations/${row.id}/transition`, {
+      version: clean.version,
+      to: 'published',
+      riskHash: clean.riskHash,
     });
-    expect(created.statusCode, created.body).toBe(200);
-    const task = taskResponse.parse(created.json<unknown>());
-    const settings = await f.db.tenantSettings.findUniqueOrThrow({
-        where: { tenantId: f.tenantId },
-      }),
-      workDate = todayIn(settings.timezone);
-    const time = await f.request(f.member, 'POST', '/time-entries', {
-      taskId: task.id,
-      workDate,
-      hours: '4',
-    });
-    expect(time.statusCode, time.body).toBe(200);
-    await f.request(f.member, 'POST', `/tasks/${task.id}/transition`, { version: 0, to: 'done' });
-    const first = await close(row.id);
-    const old = await detail(row.id, 1);
-    expect(old.snapshot.summary.actualHours).toBe('4.00');
-    expect(old.snapshot.summary.nonExclusive).toBe(true);
-    const reopened = await f.request(f.leader, 'POST', `/iterations/${row.id}/reopen`, {
-      version: first.version,
-    });
-    expect(reopened.statusCode, reopened.body).toBe(200);
-    const iterationState = iterationResponseSchema.parse(reopened.json<unknown>());
-    const saved = await f.db.tasks.findUniqueOrThrow({ where: { id: task.id } });
-    expect(
-      (
-        await f.request(f.member, 'POST', `/tasks/${task.id}/reopen`, {
-          version: saved.version,
-          confirm: true,
-        })
-      ).statusCode,
-    ).toBe(200);
-    expect(
-      (
-        await f.request(f.member, 'POST', '/time-entries', {
-          taskId: task.id,
-          workDate,
-          hours: '2',
-        })
-      ).statusCode,
-    ).toBe(200);
-    const taskNow = await f.db.tasks.findUniqueOrThrow({ where: { id: task.id } });
-    await f.request(f.member, 'POST', `/tasks/${task.id}/transition`, {
-      version: taskNow.version,
-      to: 'done',
-    });
-    const second = await close(row.id);
-    expect(second.version).toBe(iterationState.version + 1);
-    expect((await detail(row.id, 2)).snapshot.summary.actualHours).toBe('6.00');
-    expect((await detail(row.id, 1)).snapshot).toEqual(old.snapshot);
-    const totals = await f.db.timeEntries.aggregate({
-      where: { tenantId: f.tenantId, taskId: task.id, workDate: calendarDate(workDate) },
-      _sum: { hours: true },
-    });
-    expect(totals._sum.hours?.toFixed(2)).toBe('6.00');
+    expect(response.statusCode, response.body).toBe(200);
+    expect(iterationResponseSchema.parse(response.json<unknown>()).status).toBe('published');
   });
+
+  it('detects replaced risks with unchanged counts and retains the confirmed record without moving work', async () => {
+    const first = await iteration();
+    const next = await iteration();
+    await pendingRelease(first.id);
+    const requirementResponse = await f.request(f.member, 'POST', '/requirements', {
+      title: 'Requirement',
+      iterationId: first.id,
+    });
+    expect(requirementResponse.statusCode, requirementResponse.body).toBe(200);
+    const requirement = requirementResponse.json<{ id: string }>();
+    const createTask = async (title: string, linked: boolean) => {
+      const response = await f.request(f.member, 'POST', '/tasks', {
+        title,
+        ...(linked ? { requirementId: requirement.id } : { iterationId: first.id }),
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      return taskResponse.parse(response.json<unknown>());
+    };
+    const oldRisk = await createTask('Old risk', false);
+    const complete = await createTask('Completed linked task', true);
+    await f.db.tasks.update({ where: { id: complete.id }, data: { status: 'done' } });
+    const bug = await f.request(f.member, 'POST', '/defects', {
+      title: 'Active bug',
+      requirementId: requirement.id,
+    });
+    expect(bug.statusCode, bug.body).toBe(200);
+    const original = await preview(first.id);
+    expect(original.risks.tasks.map((item) => item.id)).toEqual([oldRisk.id]);
+    expect(original.risks.defects).toHaveLength(1);
+    await f.db.tasks.update({ where: { id: oldRisk.id }, data: { status: 'done' } });
+    const newRisk = await createTask('New risk', true);
+    const rejected = await f.request(f.leader, 'POST', `/iterations/${first.id}/transition`, {
+      version: original.version,
+      to: 'published',
+      riskHash: original.riskHash,
+      confirmRisk: true,
+      reasonMd: 'Known issue',
+    });
+    expect(rejected.statusCode, rejected.body).toBe(409);
+    expect(rejected.json<{ code: number }>().code).toBe(errorCodeNumbers.CONTEXT_CHANGED);
+    const current = await preview(first.id);
+    expect(current.risks.tasks.map((item) => item.id)).toEqual([newRisk.id]);
+    const body = {
+      version: current.version,
+      to: 'published',
+      riskHash: current.riskHash,
+      confirmRisk: true,
+    };
+    expect(
+      (await f.request(f.leader, 'POST', `/iterations/${first.id}/transition`, body)).statusCode,
+    ).toBe(400);
+    const key = newId();
+    const confirmed = { ...body, reasonMd: 'Known issue' };
+    const publish = await f.request(
+      f.leader,
+      'POST',
+      `/iterations/${first.id}/transition`,
+      confirmed,
+      key,
+    );
+    expect(publish.statusCode, publish.body).toBe(200);
+    expect(await f.db.tasks.findUnique({ where: { id: newRisk.id } })).toMatchObject({
+      iterationId: first.id,
+      status: 'todo',
+    });
+    expect(
+      (
+        await f.request(f.leader, 'POST', `/iterations/${first.id}/transition`, confirmed, key)
+      ).json(),
+    ).toEqual(publish.json());
+    expect((await transition(first.id, current.version + 1, 'in_testing')).statusCode).toBe(409);
+    const move = await f.request(
+      f.member,
+      'POST',
+      `/requirements/${requirement.id}/move-iteration`,
+      {
+        version: 0,
+        iterationId: next.id,
+      },
+    );
+    expect(move.statusCode, move.body).toBe(200);
+    expect(await f.db.tasks.findUnique({ where: { id: newRisk.id } })).toMatchObject({
+      iterationId: next.id,
+      status: 'todo',
+    });
+    expect(await f.db.tasks.findUnique({ where: { id: complete.id } })).toMatchObject({
+      iterationId: next.id,
+      status: 'done',
+    });
+    expect(await f.db.tasks.findUnique({ where: { id: oldRisk.id } })).toMatchObject({
+      iterationId: first.id,
+      status: 'done',
+    });
+    const records = await f.request(f.member, 'GET', `/iterations/${first.id}/history`);
+    expect(records.statusCode, records.body).toBe(200);
+    const history = dto.iterationHistory.parse(records.json<unknown>());
+    expect(history.items.filter((item) => item.to === 'published')).toHaveLength(1);
+    expect(history.items[0]).toMatchObject({
+      to: 'published',
+      reasonMd: 'Known issue',
+      risks: current.risks,
+    });
+  });
+
   it('reconstructs task-count burndown from state/scope events, preserves deleted task history and future boundary', async () => {
     const row = await iteration();
     const created = await f.request(f.member, 'POST', '/tasks', {
@@ -257,35 +231,6 @@ describe('iteration execution, snapshots and burndown', () => {
     );
     expect(data.points.every((point) => point.date <= now)).toBe(true);
   });
-  it('forbids deleting snapshot work items, keeps completed stats/curve immutable after edits and detects other active reopen', async () => {
-    const row = await iteration();
-    await start(row.id);
-    const created = await f.request(f.member, 'POST', '/tasks', {
-      title: 'Remaining',
-      iterationId: row.id,
-    });
-    const t = taskResponse.parse(created.json<unknown>());
-    const closed = await close(row.id),
-      snapshot = await detail(row.id, 1);
-    const saved = await f.db.tasks.findUniqueOrThrow({ where: { id: t.id } });
-    expect(
-      (await f.request(f.member, 'DELETE', `/tasks/${t.id}?version=${saved.version}`)).statusCode,
-    ).toBe(409);
-    await f.request(f.member, 'PATCH', '/tasks/' + t.id, {
-      version: saved.version,
-      title: 'Later',
-    });
-    expect((await detail(row.id, 1)).snapshot).toEqual(snapshot.snapshot);
-    const other = await iteration();
-    await start(other.id);
-    expect(
-      (
-        await f.request(f.leader, 'POST', `/iterations/${row.id}/reopen`, {
-          version: closed.version,
-        })
-      ).statusCode,
-    ).toBe(409);
-  });
   it('rejects unbounded ideal dates before generating daily arrays or SQL parameters', async () => {
     const row = await iteration();
     await start(row.id);
@@ -296,14 +241,13 @@ describe('iteration execution, snapshots and burndown', () => {
     const response = await f.request(f.member, 'GET', `/iterations/${row.id}/burndown`);
     expect(response.statusCode, response.body).toBe(400);
     expect(response.json<{ code: number }>().code).toBe(errorCodeNumbers.FIELD_VALIDATION);
-    expect(await f.db.iterationCloseSnapshots.count({ where: { iterationId: row.id } })).toBe(0);
   });
   it('reconstructs multi-day scope/status interleavings and legacy date buckets without clamping', async () => {
     const row = await iteration();
     await f.db.iterations.update({
       where: { id: row.id },
       data: {
-        status: 'active',
+        status: 'in_development',
         actualStartedAt: new Date('2026-10-20T00:00:00Z'),
         plannedEndDate: new Date('2026-10-30'),
       },

@@ -10171,9 +10171,11 @@
             "schema": {
               "type": "string",
               "enum": [
-                "planned",
-                "active",
-                "completed"
+                "not_started",
+                "in_development",
+                "in_testing",
+                "pending_release",
+                "published"
               ]
             }
           },
@@ -10504,9 +10506,11 @@
                               "status": {
                                 "type": "string",
                                 "enum": [
-                                  "planned",
-                                  "active",
-                                  "completed"
+                                  "not_started",
+                                  "in_development",
+                                  "in_testing",
+                                  "pending_release",
+                                  "published"
                                 ]
                               },
                               "plannedStartDate": {
@@ -10546,21 +10550,11 @@
                                       "string",
                                       "null"
                                     ]
-                                  },
-                                  "closeSeq": {
-                                    "type": [
-                                      "integer",
-                                      "null"
-                                    ],
-                                    "minimum": 0,
-                                    "exclusiveMinimum": true,
-                                    "maximum": 9007199254740991
                                   }
                                 },
                                 "required": [
                                   "startedAt",
-                                  "endedAt",
-                                  "closeSeq"
+                                  "endedAt"
                                 ],
                                 "additionalProperties": false
                               },
@@ -11169,9 +11163,11 @@
                         "status": {
                           "type": "string",
                           "enum": [
-                            "planned",
-                            "active",
-                            "completed"
+                            "not_started",
+                            "in_development",
+                            "in_testing",
+                            "pending_release",
+                            "published"
                           ]
                         },
                         "plannedStartDate": {
@@ -11211,21 +11207,11 @@
                                 "string",
                                 "null"
                               ]
-                            },
-                            "closeSeq": {
-                              "type": [
-                                "integer",
-                                "null"
-                              ],
-                              "minimum": 0,
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "startedAt",
-                            "endedAt",
-                            "closeSeq"
+                            "endedAt"
                           ],
                           "additionalProperties": false
                         },
@@ -11254,275 +11240,6 @@
                         "currentExecution",
                         "requirementCount",
                         "taskCount"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Error envelope",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds before explicitly retrying after a rate/capacity rejection.",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "iterations"
-        ]
-      }
-    },
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/velocity": {
-      "get": {
-        "operationId": "getIterationVelocity",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "projectId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "data",
-                    "message",
-                    "success",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "enum": [
-                        0
-                      ]
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "unit": {
-                          "type": "string",
-                          "enum": [
-                            "tasks"
-                          ]
-                        },
-                        "basis": {
-                          "type": "string",
-                          "enum": [
-                            "latest_close_snapshot_per_iteration"
-                          ]
-                        },
-                        "items": {
-                          "maxItems": 12,
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "iterationId": {
-                                "type": "string",
-                                "format": "uuid",
-                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                              },
-                              "code": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "closeSeq": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              },
-                              "closedAt": {
-                                "type": "string"
-                              },
-                              "completedCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              }
-                            },
-                            "required": [
-                              "iterationId",
-                              "code",
-                              "name",
-                              "closeSeq",
-                              "closedAt",
-                              "completedCount"
-                            ],
-                            "additionalProperties": false
-                          }
-                        }
-                      },
-                      "required": [
-                        "unit",
-                        "basis",
-                        "items"
                       ],
                       "additionalProperties": false
                     },
@@ -12024,9 +11741,11 @@
                         "status": {
                           "type": "string",
                           "enum": [
-                            "planned",
-                            "active",
-                            "completed"
+                            "not_started",
+                            "in_development",
+                            "in_testing",
+                            "pending_release",
+                            "published"
                           ]
                         },
                         "plannedStartDate": {
@@ -12066,21 +11785,11 @@
                                 "string",
                                 "null"
                               ]
-                            },
-                            "closeSeq": {
-                              "type": [
-                                "integer",
-                                "null"
-                              ],
-                              "minimum": 0,
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "startedAt",
-                            "endedAt",
-                            "closeSeq"
+                            "endedAt"
                           ],
                           "additionalProperties": false
                         },
@@ -12664,9 +12373,11 @@
                         "status": {
                           "type": "string",
                           "enum": [
-                            "planned",
-                            "active",
-                            "completed"
+                            "not_started",
+                            "in_development",
+                            "in_testing",
+                            "pending_release",
+                            "published"
                           ]
                         },
                         "plannedStartDate": {
@@ -12706,21 +12417,11 @@
                                 "string",
                                 "null"
                               ]
-                            },
-                            "closeSeq": {
-                              "type": [
-                                "integer",
-                                "null"
-                              ],
-                              "minimum": 0,
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "startedAt",
-                            "endedAt",
-                            "closeSeq"
+                            "endedAt"
                           ],
                           "additionalProperties": false
                         },
@@ -13109,1245 +12810,9 @@
         ]
       }
     },
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/start": {
+    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/transition": {
       "post": {
-        "operationId": "startIteration",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "projectId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "idempotency-key",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "pattern": "^[\\x21-\\x7e]{1,64}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "version"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "data",
-                    "message",
-                    "success",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "enum": [
-                        0
-                      ]
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "summary": {
-                          "anyOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "taskCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "completedCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "cancelledCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "remainingCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "unestimatedCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "requirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "completedRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "cancelledRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "remainingRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "requirementCompletionRate": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "estimateHours": {
-                                      "type": "string"
-                                    },
-                                    "actualHours": {
-                                      "type": "string"
-                                    },
-                                    "cancelledActualHours": {
-                                      "type": "string"
-                                    },
-                                    "timeBasis": {
-                                      "type": "string",
-                                      "enum": [
-                                        "task_work_date_range"
-                                      ]
-                                    },
-                                    "dateRange": {
-                                      "type": "object",
-                                      "properties": {
-                                        "startDate": {
-                                          "type": "string"
-                                        },
-                                        "endDate": {
-                                          "type": "string"
-                                        }
-                                      },
-                                      "required": [
-                                        "startDate",
-                                        "endDate"
-                                      ],
-                                      "additionalProperties": false
-                                    },
-                                    "statsAsOf": {
-                                      "type": "string"
-                                    },
-                                    "nonExclusive": {
-                                      "type": "boolean",
-                                      "enum": [
-                                        true
-                                      ]
-                                    },
-                                    "timezone": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "taskCount",
-                                    "completedCount",
-                                    "cancelledCount",
-                                    "remainingCount",
-                                    "unestimatedCount",
-                                    "requirementCount",
-                                    "completedRequirementCount",
-                                    "cancelledRequirementCount",
-                                    "remainingRequirementCount",
-                                    "requirementCompletionRate",
-                                    "estimateHours",
-                                    "actualHours",
-                                    "cancelledActualHours",
-                                    "timeBasis",
-                                    "dateRange",
-                                    "statsAsOf",
-                                    "nonExclusive",
-                                    "timezone"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "taskCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "completedCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "cancelledCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "remainingCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "unestimatedCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "requirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "completedRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "cancelledRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "remainingRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "requirementCompletionRate": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "estimateHours": {
-                                      "type": "string"
-                                    },
-                                    "actualHours": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ],
-                                      "enum": [
-                                        null
-                                      ]
-                                    },
-                                    "cancelledActualHours": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ],
-                                      "enum": [
-                                        null
-                                      ]
-                                    },
-                                    "timeBasis": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ],
-                                      "enum": [
-                                        null
-                                      ]
-                                    },
-                                    "dateRange": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ],
-                                      "enum": [
-                                        null
-                                      ]
-                                    },
-                                    "statsAsOf": {
-                                      "type": "string"
-                                    },
-                                    "nonExclusive": {
-                                      "type": "boolean",
-                                      "enum": [
-                                        true
-                                      ]
-                                    },
-                                    "timezone": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "taskCount",
-                                    "completedCount",
-                                    "cancelledCount",
-                                    "remainingCount",
-                                    "unestimatedCount",
-                                    "requirementCount",
-                                    "completedRequirementCount",
-                                    "cancelledRequirementCount",
-                                    "remainingRequirementCount",
-                                    "requirementCompletionRate",
-                                    "estimateHours",
-                                    "actualHours",
-                                    "cancelledActualHours",
-                                    "timeBasis",
-                                    "dateRange",
-                                    "statsAsOf",
-                                    "nonExclusive",
-                                    "timezone"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "id": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        },
-                        "code": {
-                          "type": "string",
-                          "maxLength": 32,
-                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "goalMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "planned",
-                            "active",
-                            "completed"
-                          ]
-                        },
-                        "plannedStartDate": {
-                          "type": "string"
-                        },
-                        "plannedEndDate": {
-                          "type": "string"
-                        },
-                        "actualStartedAt": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualEndedAt": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "version": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "currentExecution": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "startedAt": {
-                              "type": "string"
-                            },
-                            "endedAt": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "closeSeq": {
-                              "type": [
-                                "integer",
-                                "null"
-                              ],
-                              "minimum": 0,
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991
-                            }
-                          },
-                          "required": [
-                            "startedAt",
-                            "endedAt",
-                            "closeSeq"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "requirementCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "taskCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "code",
-                        "name",
-                        "goalMd",
-                        "status",
-                        "plannedStartDate",
-                        "plannedEndDate",
-                        "actualStartedAt",
-                        "actualEndedAt",
-                        "version",
-                        "currentExecution",
-                        "requirementCount",
-                        "taskCount"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Error envelope",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds before explicitly retrying after a rate/capacity rejection.",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "iterations"
-        ]
-      }
-    },
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/reopen": {
-      "post": {
-        "operationId": "reopenIteration",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "projectId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "idempotency-key",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64,
-              "pattern": "^[\\x21-\\x7e]{1,64}$"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "version"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "data",
-                    "message",
-                    "success",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "enum": [
-                        0
-                      ]
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "summary": {
-                          "anyOf": [
-                            {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "taskCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "completedCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "cancelledCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "remainingCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "unestimatedCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "requirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "completedRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "cancelledRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "remainingRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "requirementCompletionRate": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "estimateHours": {
-                                      "type": "string"
-                                    },
-                                    "actualHours": {
-                                      "type": "string"
-                                    },
-                                    "cancelledActualHours": {
-                                      "type": "string"
-                                    },
-                                    "timeBasis": {
-                                      "type": "string",
-                                      "enum": [
-                                        "task_work_date_range"
-                                      ]
-                                    },
-                                    "dateRange": {
-                                      "type": "object",
-                                      "properties": {
-                                        "startDate": {
-                                          "type": "string"
-                                        },
-                                        "endDate": {
-                                          "type": "string"
-                                        }
-                                      },
-                                      "required": [
-                                        "startDate",
-                                        "endDate"
-                                      ],
-                                      "additionalProperties": false
-                                    },
-                                    "statsAsOf": {
-                                      "type": "string"
-                                    },
-                                    "nonExclusive": {
-                                      "type": "boolean",
-                                      "enum": [
-                                        true
-                                      ]
-                                    },
-                                    "timezone": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "taskCount",
-                                    "completedCount",
-                                    "cancelledCount",
-                                    "remainingCount",
-                                    "unestimatedCount",
-                                    "requirementCount",
-                                    "completedRequirementCount",
-                                    "cancelledRequirementCount",
-                                    "remainingRequirementCount",
-                                    "requirementCompletionRate",
-                                    "estimateHours",
-                                    "actualHours",
-                                    "cancelledActualHours",
-                                    "timeBasis",
-                                    "dateRange",
-                                    "statsAsOf",
-                                    "nonExclusive",
-                                    "timezone"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "taskCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "completedCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "cancelledCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "remainingCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "unestimatedCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "requirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "completedRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "cancelledRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "remainingRequirementCount": {
-                                      "type": "integer",
-                                      "minimum": 0,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "requirementCompletionRate": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "estimateHours": {
-                                      "type": "string"
-                                    },
-                                    "actualHours": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ],
-                                      "enum": [
-                                        null
-                                      ]
-                                    },
-                                    "cancelledActualHours": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ],
-                                      "enum": [
-                                        null
-                                      ]
-                                    },
-                                    "timeBasis": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ],
-                                      "enum": [
-                                        null
-                                      ]
-                                    },
-                                    "dateRange": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ],
-                                      "enum": [
-                                        null
-                                      ]
-                                    },
-                                    "statsAsOf": {
-                                      "type": "string"
-                                    },
-                                    "nonExclusive": {
-                                      "type": "boolean",
-                                      "enum": [
-                                        true
-                                      ]
-                                    },
-                                    "timezone": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "taskCount",
-                                    "completedCount",
-                                    "cancelledCount",
-                                    "remainingCount",
-                                    "unestimatedCount",
-                                    "requirementCount",
-                                    "completedRequirementCount",
-                                    "cancelledRequirementCount",
-                                    "remainingRequirementCount",
-                                    "requirementCompletionRate",
-                                    "estimateHours",
-                                    "actualHours",
-                                    "cancelledActualHours",
-                                    "timeBasis",
-                                    "dateRange",
-                                    "statsAsOf",
-                                    "nonExclusive",
-                                    "timezone"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "id": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        },
-                        "code": {
-                          "type": "string",
-                          "maxLength": 32,
-                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "goalMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "planned",
-                            "active",
-                            "completed"
-                          ]
-                        },
-                        "plannedStartDate": {
-                          "type": "string"
-                        },
-                        "plannedEndDate": {
-                          "type": "string"
-                        },
-                        "actualStartedAt": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualEndedAt": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "version": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "currentExecution": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "startedAt": {
-                              "type": "string"
-                            },
-                            "endedAt": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "closeSeq": {
-                              "type": [
-                                "integer",
-                                "null"
-                              ],
-                              "minimum": 0,
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991
-                            }
-                          },
-                          "required": [
-                            "startedAt",
-                            "endedAt",
-                            "closeSeq"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "requirementCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "taskCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "code",
-                        "name",
-                        "goalMd",
-                        "status",
-                        "plannedStartDate",
-                        "plannedEndDate",
-                        "actualStartedAt",
-                        "actualEndedAt",
-                        "version",
-                        "currentExecution",
-                        "requirementCount",
-                        "taskCount"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Error envelope",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds before explicitly retrying after a rate/capacity rejection.",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "iterations"
-        ]
-      }
-    },
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/close": {
-      "post": {
-        "operationId": "closeIteration",
+        "operationId": "transitionIteration",
         "parameters": [
           {
             "name": "tenantId",
@@ -14403,11 +12868,25 @@
                     "minimum": 0,
                     "maximum": 9007199254740991
                   },
-                  "summaryHash": {
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "not_started",
+                      "in_development",
+                      "in_testing",
+                      "pending_release",
+                      "published"
+                    ]
+                  },
+                  "reasonMd": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "riskHash": {
                     "type": "string",
                     "pattern": "^[a-f0-9]{64}$"
                   },
-                  "confirmCarryOver": {
+                  "confirmRisk": {
                     "type": "boolean",
                     "enum": [
                       true
@@ -14416,8 +12895,7 @@
                 },
                 "required": [
                   "version",
-                  "summaryHash",
-                  "confirmCarryOver"
+                  "to"
                 ],
                 "additionalProperties": false
               }
@@ -14729,9 +13207,11 @@
                         "status": {
                           "type": "string",
                           "enum": [
-                            "planned",
-                            "active",
-                            "completed"
+                            "not_started",
+                            "in_development",
+                            "in_testing",
+                            "pending_release",
+                            "published"
                           ]
                         },
                         "plannedStartDate": {
@@ -14771,21 +13251,11 @@
                                 "string",
                                 "null"
                               ]
-                            },
-                            "closeSeq": {
-                              "type": [
-                                "integer",
-                                "null"
-                              ],
-                              "minimum": 0,
-                              "exclusiveMinimum": true,
-                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "startedAt",
-                            "endedAt",
-                            "closeSeq"
+                            "endedAt"
                           ],
                           "additionalProperties": false
                         },
@@ -14798,11 +13268,6 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991
-                        },
-                        "closeSnapshotId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         }
                       },
                       "required": [
@@ -14818,8 +13283,7 @@
                         "version",
                         "currentExecution",
                         "requirementCount",
-                        "taskCount",
-                        "closeSnapshotId"
+                        "taskCount"
                       ],
                       "additionalProperties": false
                     },
@@ -14981,9 +13445,9 @@
         ]
       }
     },
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/close-preview": {
+    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/release-preview": {
       "get": {
-        "operationId": "previewIteration",
+        "operationId": "previewIterationRelease",
         "parameters": [
           {
             "name": "tenantId",
@@ -15045,134 +13509,112 @@
                           "minimum": 0,
                           "maximum": 9007199254740991
                         },
-                        "summaryHash": {
+                        "riskHash": {
                           "type": "string"
                         },
-                        "summary": {
+                        "risks": {
                           "type": "object",
                           "properties": {
-                            "taskCount": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "completedCount": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "cancelledCount": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "remainingCount": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "unestimatedCount": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "requirementCount": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "completedRequirementCount": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "cancelledRequirementCount": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "remainingRequirementCount": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991
-                            },
-                            "requirementCompletionRate": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "estimateHours": {
-                              "type": "string"
-                            },
-                            "actualHours": {
-                              "type": "string"
-                            },
-                            "cancelledActualHours": {
-                              "type": "string"
-                            },
-                            "timeBasis": {
-                              "type": "string",
-                              "enum": [
-                                "task_work_date_range"
-                              ]
-                            },
-                            "dateRange": {
-                              "type": "object",
-                              "properties": {
-                                "startDate": {
-                                  "type": "string"
+                            "tasks": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string"
+                                  }
                                 },
-                                "endDate": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "startDate",
-                                "endDate"
-                              ],
-                              "additionalProperties": false
+                                "required": [
+                                  "id",
+                                  "code",
+                                  "title",
+                                  "status"
+                                ],
+                                "additionalProperties": false
+                              }
                             },
-                            "statsAsOf": {
-                              "type": "string"
+                            "testCases": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "code",
+                                  "title",
+                                  "status"
+                                ],
+                                "additionalProperties": false
+                              }
                             },
-                            "nonExclusive": {
-                              "type": "boolean",
-                              "enum": [
-                                true
-                              ]
-                            },
-                            "timezone": {
-                              "type": "string"
+                            "defects": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "code",
+                                  "title",
+                                  "status"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
-                            "taskCount",
-                            "completedCount",
-                            "cancelledCount",
-                            "remainingCount",
-                            "unestimatedCount",
-                            "requirementCount",
-                            "completedRequirementCount",
-                            "cancelledRequirementCount",
-                            "remainingRequirementCount",
-                            "requirementCompletionRate",
-                            "estimateHours",
-                            "actualHours",
-                            "cancelledActualHours",
-                            "timeBasis",
-                            "dateRange",
-                            "statsAsOf",
-                            "nonExclusive",
-                            "timezone"
+                            "tasks",
+                            "testCases",
+                            "defects"
                           ],
                           "additionalProperties": false
                         }
                       },
                       "required": [
                         "version",
-                        "summaryHash",
-                        "summary"
+                        "riskHash",
+                        "risks"
                       ],
                       "additionalProperties": false
                     },
@@ -15334,9 +13776,9 @@
         ]
       }
     },
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/closes": {
+    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/history": {
       "get": {
-        "operationId": "closesIteration",
+        "operationId": "listIterationHistory",
         "parameters": [
           {
             "name": "tenantId",
@@ -15387,7 +13829,7 @@
               "default": 20,
               "type": "integer",
               "minimum": 1,
-              "maximum": 100
+              "maximum": 50
             }
           }
         ],
@@ -15425,73 +13867,165 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
-                              "closeSeq": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
+                              "from": {
+                                "type": "string",
+                                "enum": [
+                                  "not_started",
+                                  "in_development",
+                                  "in_testing",
+                                  "pending_release",
+                                  "published"
+                                ]
                               },
-                              "executionStartedAt": {
-                                "type": "string"
+                              "to": {
+                                "type": "string",
+                                "enum": [
+                                  "not_started",
+                                  "in_development",
+                                  "in_testing",
+                                  "pending_release",
+                                  "published"
+                                ]
                               },
-                              "executionEndedAt": {
-                                "type": "string"
+                              "actor": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "displayName": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "displayName"
+                                ],
+                                "additionalProperties": false
                               },
-                              "completedCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
+                              "reasonMd": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
-                              "cancelledCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
+                              "risks": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "tasks": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                        },
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "title": {
+                                          "type": "string"
+                                        },
+                                        "status": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "code",
+                                        "title",
+                                        "status"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "testCases": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                        },
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "title": {
+                                          "type": "string"
+                                        },
+                                        "status": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "code",
+                                        "title",
+                                        "status"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "defects": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                        },
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "title": {
+                                          "type": "string"
+                                        },
+                                        "status": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "code",
+                                        "title",
+                                        "status"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "tasks",
+                                  "testCases",
+                                  "defects"
+                                ],
+                                "additionalProperties": false
                               },
-                              "remainingCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              },
-                              "requirementCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              },
-                              "completedRequirementCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              },
-                              "cancelledRequirementCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              },
-                              "remainingRequirementCount": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991
-                              },
-                              "estimateHours": {
-                                "type": "string"
-                              },
-                              "actualHours": {
-                                "type": "string"
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                               }
                             },
                             "required": [
                               "id",
-                              "closeSeq",
-                              "executionStartedAt",
-                              "executionEndedAt",
-                              "completedCount",
-                              "cancelledCount",
-                              "remainingCount",
-                              "requirementCount",
-                              "completedRequirementCount",
-                              "cancelledRequirementCount",
-                              "remainingRequirementCount",
-                              "estimateHours",
-                              "actualHours"
+                              "from",
+                              "to",
+                              "actor",
+                              "reasonMd",
+                              "risks",
+                              "createdAt"
                             ],
                             "additionalProperties": false
                           }
@@ -15500,629 +14034,11 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991
-                        },
-                        "offset": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "limit": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
                         "items",
-                        "total",
-                        "offset",
-                        "limit"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Error envelope",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds before explicitly retrying after a rate/capacity rejection.",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "iterations"
-        ]
-      }
-    },
-    "/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/closes/{seq}": {
-      "get": {
-        "operationId": "closeDetailIteration",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "projectId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "seq",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "code",
-                    "data",
-                    "message",
-                    "success",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "enum": [
-                        0
-                      ]
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        },
-                        "closeSeq": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "executionStartedAt": {
-                          "type": "string"
-                        },
-                        "executionEndedAt": {
-                          "type": "string"
-                        },
-                        "completedCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "cancelledCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "remainingCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "requirementCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "completedRequirementCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "cancelledRequirementCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "remainingRequirementCount": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "estimateHours": {
-                          "type": "string"
-                        },
-                        "actualHours": {
-                          "type": "string"
-                        },
-                        "snapshot": {
-                          "type": "object",
-                          "properties": {
-                            "schemaVersion": {
-                              "type": "number",
-                              "enum": [
-                                1
-                              ]
-                            },
-                            "iteration": {
-                              "type": "object",
-                              "properties": {
-                                "id": {
-                                  "type": "string",
-                                  "format": "uuid",
-                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                                },
-                                "name": {
-                                  "type": "string"
-                                },
-                                "plannedStartDate": {
-                                  "type": "string"
-                                },
-                                "plannedEndDate": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "id",
-                                "name",
-                                "plannedStartDate",
-                                "plannedEndDate"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "summary": {
-                              "type": "object",
-                              "properties": {
-                                "taskCount": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "completedCount": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "cancelledCount": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "remainingCount": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "unestimatedCount": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "requirementCount": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "completedRequirementCount": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "cancelledRequirementCount": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "remainingRequirementCount": {
-                                  "type": "integer",
-                                  "minimum": 0,
-                                  "maximum": 9007199254740991
-                                },
-                                "requirementCompletionRate": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ]
-                                },
-                                "estimateHours": {
-                                  "type": "string"
-                                },
-                                "actualHours": {
-                                  "type": "string"
-                                },
-                                "cancelledActualHours": {
-                                  "type": "string"
-                                },
-                                "timeBasis": {
-                                  "type": "string",
-                                  "enum": [
-                                    "task_work_date_range"
-                                  ]
-                                },
-                                "dateRange": {
-                                  "type": "object",
-                                  "properties": {
-                                    "startDate": {
-                                      "type": "string"
-                                    },
-                                    "endDate": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "startDate",
-                                    "endDate"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                "statsAsOf": {
-                                  "type": "string"
-                                },
-                                "nonExclusive": {
-                                  "type": "boolean",
-                                  "enum": [
-                                    true
-                                  ]
-                                },
-                                "timezone": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "taskCount",
-                                "completedCount",
-                                "cancelledCount",
-                                "remainingCount",
-                                "unestimatedCount",
-                                "requirementCount",
-                                "completedRequirementCount",
-                                "cancelledRequirementCount",
-                                "remainingRequirementCount",
-                                "requirementCompletionRate",
-                                "estimateHours",
-                                "actualHours",
-                                "cancelledActualHours",
-                                "timeBasis",
-                                "dateRange",
-                                "statsAsOf",
-                                "nonExclusive",
-                                "timezone"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "tasks": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "id": {
-                                    "type": "string",
-                                    "format": "uuid",
-                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                                  },
-                                  "title": {
-                                    "type": "string"
-                                  },
-                                  "status": {
-                                    "type": "string"
-                                  },
-                                  "version": {
-                                    "type": "integer",
-                                    "minimum": 0,
-                                    "maximum": 9007199254740991
-                                  },
-                                  "estimateHours": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "actualHours": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "id",
-                                  "title",
-                                  "status",
-                                  "version",
-                                  "estimateHours",
-                                  "actualHours"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "requirements": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "id": {
-                                    "type": "string",
-                                    "format": "uuid",
-                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                                  },
-                                  "title": {
-                                    "type": "string"
-                                  },
-                                  "status": {
-                                    "type": "string"
-                                  },
-                                  "version": {
-                                    "type": "integer",
-                                    "minimum": 0,
-                                    "maximum": 9007199254740991
-                                  }
-                                },
-                                "required": [
-                                  "id",
-                                  "title",
-                                  "status",
-                                  "version"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "burndown": {
-                              "type": "object",
-                              "properties": {
-                                "unit": {
-                                  "type": "string",
-                                  "enum": [
-                                    "tasks"
-                                  ]
-                                },
-                                "historyInsufficient": {
-                                  "type": "boolean"
-                                },
-                                "plannedOverdue": {
-                                  "type": "boolean"
-                                },
-                                "points": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "date": {
-                                        "type": "string"
-                                      },
-                                      "remaining": {
-                                        "type": [
-                                          "number",
-                                          "null"
-                                        ]
-                                      }
-                                    },
-                                    "required": [
-                                      "date",
-                                      "remaining"
-                                    ],
-                                    "additionalProperties": false
-                                  }
-                                },
-                                "idealPoints": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "date": {
-                                        "type": "string"
-                                      },
-                                      "remaining": {
-                                        "type": "number"
-                                      }
-                                    },
-                                    "required": [
-                                      "date",
-                                      "remaining"
-                                    ],
-                                    "additionalProperties": false
-                                  }
-                                }
-                              },
-                              "required": [
-                                "unit",
-                                "historyInsufficient",
-                                "plannedOverdue",
-                                "points",
-                                "idealPoints"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "required": [
-                            "schemaVersion",
-                            "iteration",
-                            "summary",
-                            "tasks",
-                            "requirements",
-                            "burndown"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "closeSeq",
-                        "executionStartedAt",
-                        "executionEndedAt",
-                        "completedCount",
-                        "cancelledCount",
-                        "remainingCount",
-                        "requirementCount",
-                        "completedRequirementCount",
-                        "cancelledRequirementCount",
-                        "remainingRequirementCount",
-                        "estimateHours",
-                        "actualHours",
-                        "snapshot"
+                        "total"
                       ],
                       "additionalProperties": false
                     },
@@ -16316,17 +14232,6 @@
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
-            }
-          },
-          {
-            "name": "closeSeq",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "exclusiveMinimum": true,
-              "maximum": 9007199254740991
             }
           }
         ],
@@ -18268,9 +16173,6 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
-                              "hasCloseSnapshot": {
-                                "type": "boolean"
-                              },
                               "version": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -18352,7 +16254,6 @@
                               "priority",
                               "assignee",
                               "iterationId",
-                              "hasCloseSnapshot",
                               "version",
                               "createdBy",
                               "createdAt",
@@ -18782,9 +16683,6 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "hasCloseSnapshot": {
-                          "type": "boolean"
-                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -18903,7 +16801,6 @@
                         "priority",
                         "assignee",
                         "iterationId",
-                        "hasCloseSnapshot",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -19187,9 +17084,6 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "hasCloseSnapshot": {
-                          "type": "boolean"
-                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -19308,7 +17202,6 @@
                         "priority",
                         "assignee",
                         "iterationId",
-                        "hasCloseSnapshot",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -23731,9 +21624,6 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
-                              "hasCloseSnapshot": {
-                                "type": "boolean"
-                              },
                               "version": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -23843,7 +21733,6 @@
                               "priority",
                               "assignee",
                               "iterationId",
-                              "hasCloseSnapshot",
                               "version",
                               "createdBy",
                               "createdAt",
@@ -24306,9 +22195,6 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "hasCloseSnapshot": {
-                          "type": "boolean"
-                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -24454,7 +22340,6 @@
                         "priority",
                         "assignee",
                         "iterationId",
-                        "hasCloseSnapshot",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -24754,9 +22639,6 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
-                              "hasCloseSnapshot": {
-                                "type": "boolean"
-                              },
                               "version": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -24866,7 +22748,6 @@
                               "priority",
                               "assignee",
                               "iterationId",
-                              "hasCloseSnapshot",
                               "version",
                               "createdBy",
                               "createdAt",
@@ -25199,9 +23080,6 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "hasCloseSnapshot": {
-                          "type": "boolean"
-                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -25347,7 +23225,6 @@
                         "priority",
                         "assignee",
                         "iterationId",
-                        "hasCloseSnapshot",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -43279,20 +41156,6 @@
             }
           },
           {
-            "name": "iterationIds",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxItems": 50,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-              }
-            }
-          },
-          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -50213,7 +48076,7 @@
     },
     "/api/developer/iterations/query": {
       "post": {
-        "description": "List planned and active iterations visible in the current project for requirement creation.",
+        "description": "List schedulable iterations visible in the current project for requirement creation.",
         "operationId": "developerAvailableIterations",
         "parameters": [],
         "requestBody": {
@@ -50290,8 +48153,10 @@
                               "status": {
                                 "type": "string",
                                 "enum": [
-                                  "planned",
-                                  "active"
+                                  "not_started",
+                                  "in_development",
+                                  "in_testing",
+                                  "pending_release"
                                 ]
                               },
                               "version": {
@@ -50689,9 +48554,6 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
-                              "hasCloseSnapshot": {
-                                "type": "boolean"
-                              },
                               "version": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -50773,7 +48635,6 @@
                               "priority",
                               "assignee",
                               "iterationId",
-                              "hasCloseSnapshot",
                               "version",
                               "createdBy",
                               "createdAt",
@@ -51110,9 +48971,6 @@
                               "format": "uuid",
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             },
-                            "hasCloseSnapshot": {
-                              "type": "boolean"
-                            },
                             "version": {
                               "type": "integer",
                               "minimum": 0,
@@ -51231,7 +49089,6 @@
                             "priority",
                             "assignee",
                             "iterationId",
-                            "hasCloseSnapshot",
                             "version",
                             "createdBy",
                             "createdAt",
@@ -51574,9 +49431,6 @@
                                     "format": "uuid",
                                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                   },
-                                  "hasCloseSnapshot": {
-                                    "type": "boolean"
-                                  },
                                   "version": {
                                     "type": "integer",
                                     "minimum": 0,
@@ -51686,7 +49540,6 @@
                                   "priority",
                                   "assignee",
                                   "iterationId",
-                                  "hasCloseSnapshot",
                                   "version",
                                   "createdBy",
                                   "createdAt",
@@ -52216,9 +50069,6 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "hasCloseSnapshot": {
-                          "type": "boolean"
-                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -52337,7 +50187,6 @@
                         "priority",
                         "assignee",
                         "iterationId",
-                        "hasCloseSnapshot",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -54474,9 +52323,6 @@
                               "format": "uuid",
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             },
-                            "hasCloseSnapshot": {
-                              "type": "boolean"
-                            },
                             "version": {
                               "type": "integer",
                               "minimum": 0,
@@ -54622,7 +52468,6 @@
                             "priority",
                             "assignee",
                             "iterationId",
-                            "hasCloseSnapshot",
                             "version",
                             "createdBy",
                             "createdAt",
@@ -54700,9 +52545,6 @@
                                   ],
                                   "format": "uuid",
                                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                                },
-                                "hasCloseSnapshot": {
-                                  "type": "boolean"
                                 },
                                 "version": {
                                   "type": "integer",
@@ -54822,7 +52664,6 @@
                                 "priority",
                                 "assignee",
                                 "iterationId",
-                                "hasCloseSnapshot",
                                 "version",
                                 "createdBy",
                                 "createdAt",
@@ -55165,9 +53006,6 @@
                                         "format": "uuid",
                                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                       },
-                                      "hasCloseSnapshot": {
-                                        "type": "boolean"
-                                      },
                                       "version": {
                                         "type": "integer",
                                         "minimum": 0,
@@ -55277,7 +53115,6 @@
                                       "priority",
                                       "assignee",
                                       "iterationId",
-                                      "hasCloseSnapshot",
                                       "version",
                                       "createdBy",
                                       "createdAt",
@@ -56901,12 +54738,6 @@
                                   "null"
                                 ]
                               },
-                              "iterationNameSnapshot": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
                               "projectKey": {
                                 "type": [
                                   "string",
@@ -56933,7 +54764,6 @@
                               "updatedAt",
                               "requirementCodeSnapshot",
                               "requirementTitleSnapshot",
-                              "iterationNameSnapshot",
                               "projectKey",
                               "projectName"
                             ],
@@ -57336,33 +55166,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -57385,31 +55188,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -57446,14 +55224,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -57648,11 +55418,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -58055,33 +55822,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -58104,31 +55844,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -58165,14 +55880,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -58367,11 +56074,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -58837,33 +56541,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -58886,31 +56563,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -58947,14 +56599,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -59149,11 +56793,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -59572,9 +57213,6 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
-                              "hasCloseSnapshot": {
-                                "type": "boolean"
-                              },
                               "version": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -59720,7 +57358,6 @@
                               "priority",
                               "assignee",
                               "iterationId",
-                              "hasCloseSnapshot",
                               "version",
                               "createdBy",
                               "createdAt",
@@ -65220,9 +62857,6 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
-                        "hasCloseSnapshot": {
-                          "type": "boolean"
-                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -65368,7 +63002,6 @@
                         "priority",
                         "assignee",
                         "iterationId",
-                        "hasCloseSnapshot",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -66099,22 +63732,7 @@
                         ]
                       },
                       "requirementId": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      },
-                      "iterationId": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      },
-                      "relatedTaskId": {
+                        "description": "Required for standalone defects; can be derived from the source test case.",
                         "type": [
                           "string",
                           "null"
@@ -66311,33 +63929,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -66360,31 +63951,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -66421,14 +63987,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -66623,11 +64181,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -67069,33 +64624,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -67118,31 +64646,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -67179,14 +64682,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -67381,11 +64876,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -76067,20 +73559,6 @@
             }
           },
           {
-            "name": "iterationIds",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxItems": 50,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-              }
-            }
-          },
-          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -76347,33 +73825,6 @@
                                 ],
                                 "additionalProperties": false
                               },
-                              "iteration": {
-                                "type": [
-                                  "object",
-                                  "null"
-                                ],
-                                "properties": {
-                                  "id": {
-                                    "type": "string",
-                                    "format": "uuid",
-                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                                  },
-                                  "code": {
-                                    "type": "string",
-                                    "maxLength": 32,
-                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                                  },
-                                  "name": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "id",
-                                  "code",
-                                  "name"
-                                ],
-                                "additionalProperties": false
-                              },
                               "requirementSnapshot": {
                                 "type": [
                                   "object",
@@ -76396,31 +73847,6 @@
                                 "required": [
                                   "code",
                                   "title"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "iterationSnapshot": {
-                                "type": [
-                                  "object",
-                                  "null"
-                                ],
-                                "properties": {
-                                  "code": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "name": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "code",
-                                  "name"
                                 ],
                                 "additionalProperties": false
                               },
@@ -76457,14 +73883,6 @@
                                   "caseTitle"
                                 ],
                                 "additionalProperties": false
-                              },
-                              "relatedTaskId": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "format": "uuid",
-                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                               },
                               "version": {
                                 "type": "integer",
@@ -76513,11 +73931,8 @@
                               "reporter",
                               "assignee",
                               "requirement",
-                              "iteration",
                               "requirementSnapshot",
-                              "iterationSnapshot",
                               "source",
-                              "relatedTaskId",
                               "version",
                               "createdBy",
                               "createdAt",
@@ -76868,14 +74283,7 @@
                     ]
                   },
                   "requirementId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "iterationId": {
+                    "description": "Required for standalone defects; can be derived from the source test case.",
                     "type": [
                       "string",
                       "null"
@@ -76884,14 +74292,6 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "assigneeId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "relatedTaskId": {
                     "type": [
                       "string",
                       "null"
@@ -77076,33 +74476,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -77125,31 +74498,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -77186,14 +74534,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -77388,11 +74728,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -77763,33 +75100,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -77812,31 +75122,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -77873,14 +75158,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -78075,11 +75352,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -78413,23 +75687,7 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
-                  "iterationId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
                   "assigneeId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  },
-                  "relatedTaskId": {
                     "type": [
                       "string",
                       "null"
@@ -78606,33 +75864,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -78655,31 +75886,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -78716,14 +75922,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -78918,11 +76116,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -79358,33 +76553,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -79407,31 +76575,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -79468,14 +76611,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -79670,11 +76805,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -80163,33 +77295,6 @@
                           ],
                           "additionalProperties": false
                         },
-                        "iteration": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "format": "uuid",
-                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                            },
-                            "code": {
-                              "type": "string",
-                              "maxLength": 32,
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "name"
-                          ],
-                          "additionalProperties": false
-                        },
                         "requirementSnapshot": {
                           "type": [
                             "object",
@@ -80212,31 +77317,6 @@
                           "required": [
                             "code",
                             "title"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "iterationSnapshot": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "code": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "name": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "name"
                           ],
                           "additionalProperties": false
                         },
@@ -80273,14 +77353,6 @@
                             "caseTitle"
                           ],
                           "additionalProperties": false
-                        },
-                        "relatedTaskId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "version": {
                           "type": "integer",
@@ -80475,11 +77547,8 @@
                         "reporter",
                         "assignee",
                         "requirement",
-                        "iteration",
                         "requirementSnapshot",
-                        "iterationSnapshot",
                         "source",
-                        "relatedTaskId",
                         "version",
                         "createdBy",
                         "createdAt",
@@ -80791,6 +77860,97 @@
                                   "null"
                                 ]
                               },
+                              "action": {
+                                "type": "string",
+                                "enum": [
+                                  "transition",
+                                  "edit",
+                                  "fix_available",
+                                  "not_fixed"
+                                ]
+                              },
+                              "evidence": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "commitSha": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "branch": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "pullRequestUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "ciRunUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "clientName": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "checks": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "name": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 120
+                                        },
+                                        "status": {
+                                          "type": "string",
+                                          "enum": [
+                                            "passed",
+                                            "failed",
+                                            "skipped",
+                                            "unknown"
+                                          ]
+                                        },
+                                        "details": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ],
+                                          "maxLength": 500
+                                        }
+                                      },
+                                      "required": [
+                                        "name",
+                                        "status"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "commitSha",
+                                  "branch",
+                                  "pullRequestUrl",
+                                  "ciRunUrl",
+                                  "clientName",
+                                  "checks"
+                                ],
+                                "additionalProperties": false
+                              },
                               "actor": {
                                 "type": "object",
                                 "properties": {
@@ -80824,6 +77984,8 @@
                               "toStatus",
                               "resolution",
                               "reasonMd",
+                              "action",
+                              "evidence",
                               "actor",
                               "source",
                               "createdAt"

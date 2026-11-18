@@ -34,7 +34,6 @@ const sourceSchema = z
   })
   .nullable();
 const relatedSchema = z.object({ id: z.uuid(), code: z.string(), title: z.string() }).nullable();
-const iterationSchema = z.object({ id: z.uuid(), code: z.string(), name: z.string() }).nullable();
 export const defectSummarySchema = z.object({
   id: z.uuid(),
   code: z.string(),
@@ -48,15 +47,10 @@ export const defectSummarySchema = z.object({
   reporter: userSummary,
   assignee: userSummary.nullable(),
   requirement: relatedSchema,
-  iteration: iterationSchema,
   requirementSnapshot: z
     .object({ code: z.string().nullable(), title: z.string().nullable() })
     .nullable(),
-  iterationSnapshot: z
-    .object({ code: z.string().nullable(), name: z.string().nullable() })
-    .nullable(),
   source: sourceSchema,
-  relatedTaskId: z.uuid().nullable(),
   version: z.number().int().nonnegative(),
   createdBy: userSummary,
   createdAt: instant,
@@ -104,6 +98,23 @@ export const defectHistorySchema = z.object({
       toStatus: defectStatusSchema,
       resolution: defectResolutionSchema.nullable(),
       reasonMd: z.string().nullable(),
+      action: z.enum(['transition', 'edit', 'fix_available', 'not_fixed']),
+      evidence: z
+        .object({
+          commitSha: z.string().nullable(),
+          branch: z.string().nullable(),
+          pullRequestUrl: z.string().nullable(),
+          ciRunUrl: z.string().nullable(),
+          clientName: z.string().nullable(),
+          checks: z.array(
+            z.object({
+              name: z.string(),
+              status: z.enum(['passed', 'failed', 'skipped', 'unknown']),
+              details: z.string().nullable().optional(),
+            }),
+          ),
+        })
+        .nullable(),
       actor: userSummary,
       source: z.string(),
       createdAt: instant,

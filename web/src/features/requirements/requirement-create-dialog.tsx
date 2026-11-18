@@ -212,7 +212,7 @@ export function CreateRequirementDialog({
                   <SelectContent>
                     <SelectItem value="none">未规划</SelectItem>
                     {(iterations.data?.items ?? [])
-                      .filter((item) => item.status !== 'completed')
+                      .filter((item) => item.status !== 'published')
                       .map((item) => (
                         <SelectItem key={item.id} value={item.id}>
                           {item.name}

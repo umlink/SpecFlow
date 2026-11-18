@@ -75,7 +75,7 @@ export function TaskBoardActionDialog({
           ? '重开任务'
           : '更新任务状态';
   const iid = request.task.requirementId ? req.data?.iterationId : request.task.iterationId;
-  const closed = iid ? iterationStates.get(iid) === 'completed' : false;
+  const closed = iid ? iterationStates.get(iid) === 'published' : false;
   const target =
     iid && (!closed || request.task.requirementId)
       ? (iterationNames.get(iid) ?? '关联迭代')
@@ -113,7 +113,7 @@ export function TaskBoardActionDialog({
                   : `重开后迭代：${target}；以服务端提交时校验为准。`}
             </p>
             {request.task.requirementId && closed && (
-              <p>关联需求仍属已完成迭代，请先重开需求并核对排期。</p>
+              <p>关联需求仍属已发布迭代，请先重开需求并核对排期。</p>
             )}
           </div>
         )}

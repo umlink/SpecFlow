@@ -223,6 +223,9 @@ describe('SpecFlow assigned defects and manual closure', () => {
     expect(failed.statusCode, failed.body).toBe(200);
     const data = defectResponse.parse(failed.json<unknown>());
     expect(data.status).toBe('in_progress');
+    expect(data.version).toBe(2);
+    const stale = await post('fix', fix(row.id, { result: 'not_fixed' }));
+    expect(stale.statusCode).toBe(409);
     expect(data.fixedAt).toBeNull();
     expect(data.closedAt).toBeNull();
     expect(data.latestFix?.summaryMd).toContain('未全部通过');

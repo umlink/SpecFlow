@@ -14,7 +14,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await f?.cleanup();
 });
-async function iteration(status = 'planned') {
+async function iteration(status = 'not_started') {
   const id = newId();
   await f.db.iterations.create({
     data: {
@@ -244,7 +244,7 @@ describe('explicit requirement/task state and atomic alignment', () => {
       ).statusCode,
     ).toBe(409);
   });
-  it('moves all unfinished tasks together, keeps terminal tasks and writes valid UUIDv7 events', async () => {
+  it('moves all linked tasks regardless of status and writes valid UUIDv7 events', async () => {
     const a = await iteration(),
       b = await iteration(),
       row = await requirement({ iterationId: a });
@@ -260,7 +260,7 @@ describe('explicit requirement/task state and atomic alignment', () => {
     expect(moved.statusCode, moved.body).toBe(200);
     expect((await f.db.tasks.findUniqueOrThrow({ where: { id: todo.id } })).iterationId).toBe(b);
     for (const id of [done.id, cancelled.id])
-      expect((await f.db.tasks.findUniqueOrThrow({ where: { id } })).iterationId).toBe(a);
+      expect((await f.db.tasks.findUniqueOrThrow({ where: { id } })).iterationId).toBe(b);
     const events = await f.db.iterationScopeEvents.findMany({ where: { taskId: todo.id } });
     expect(events).toHaveLength(3);
     for (const event of events)
@@ -268,85 +268,36 @@ describe('explicit requirement/task state and atomic alignment', () => {
         /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
       );
   });
-  it('reopens closed requirement by clearing scope and aligning only unfinished tasks without changing states', async () => {
-    const iid = await iteration(),
-      row = await requirement({ iterationId: iid }),
-      todo = await task({ requirementId: row.id }),
-      done = await task({ requirementId: row.id });
-    await f.db.tasks.update({ where: { id: done.id }, data: { status: 'done' } });
-    await f.db.requirements.update({
-      where: { id: row.id },
-      data: { status: 'done', hasCloseSnapshot: true },
-    });
-    await f.db.iterations.update({ where: { id: iid }, data: { status: 'completed' } });
-    expect(
-      (
-        await f.request(f.member, 'POST', `/requirements/${row.id}/reopen`, {
-          version: 0,
-          target: 'in_progress',
-        })
-      ).statusCode,
-    ).toBe(400);
-    const r = await f.request(f.member, 'POST', `/requirements/${row.id}/reopen`, {
-      version: 0,
-      target: 'confirmed',
-    });
-    expect(r.statusCode, r.body).toBe(200);
-    const reopened = requirementCommandResult.parse(r.json<unknown>());
-    expect(reopened.iterationId).toBeNull();
-    expect(
-      (await f.db.requirements.findUniqueOrThrow({ where: { id: row.id } })).hasCloseSnapshot,
-    ).toBe(true);
-    expect((await f.db.tasks.findUniqueOrThrow({ where: { id: todo.id } })).iterationId).toBeNull();
-    expect((await f.db.tasks.findUniqueOrThrow({ where: { id: todo.id } })).status).toBe('todo');
-    expect((await f.db.tasks.findUniqueOrThrow({ where: { id: done.id } })).iterationId).toBe(iid);
-  });
-  it('refuses task reopen from closed requirement, then follows the current reopened requirement', async () => {
-    const a = await iteration(),
-      b = await iteration(),
-      row = await requirement({ iterationId: a }),
-      t = await task({ requirementId: row.id });
-    await f.db.tasks.update({ where: { id: t.id }, data: { status: 'done' } });
+  it('reopens tasks and requirements without changing their published iteration', async () => {
+    const iterationId = await iteration();
+    const row = await requirement({ iterationId });
+    const linked = await task({ requirementId: row.id });
+    await f.db.tasks.update({ where: { id: linked.id }, data: { status: 'done' } });
     await f.db.requirements.update({ where: { id: row.id }, data: { status: 'done' } });
-    await f.db.iterations.update({ where: { id: a }, data: { status: 'completed' } });
-    expect(
-      (await f.request(f.member, 'POST', `/tasks/${t.id}/reopen`, { version: 0, confirm: true }))
-        .statusCode,
-    ).toBe(409);
-    await f.request(f.member, 'POST', `/requirements/${row.id}/reopen`, {
-      version: 0,
-      target: 'draft',
-    });
-    await f.request(f.member, 'POST', `/requirements/${row.id}/move-iteration`, {
-      version: 1,
-      iterationId: b,
-    });
-    const response = await f.request(f.member, 'POST', `/tasks/${t.id}/reopen`, {
+    await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'published' } });
+
+    const reopenedRequirement = await f.request(
+      f.member,
+      'POST',
+      `/requirements/${row.id}/reopen`,
+      {
+        version: 0,
+        target: 'confirmed',
+      },
+    );
+    expect(reopenedRequirement.statusCode, reopenedRequirement.body).toBe(200);
+    expect(requirementCommandResult.parse(reopenedRequirement.json<unknown>()).iterationId).toBe(
+      iterationId,
+    );
+    const reopenedTask = await f.request(f.member, 'POST', `/tasks/${linked.id}/reopen`, {
       version: 0,
       confirm: true,
     });
-    expect(response.statusCode, response.body).toBe(200);
-    const result = taskWriteResult.parse(response.json<unknown>());
-    expect(result.status).toBe('todo');
-    expect(result.iterationId).toBe(b);
-  });
-  it('preserves carry-over exception even if old iteration is open, permits confirmed cancellation', async () => {
-    const iid = await iteration('active'),
-      row = await requirement({ iterationId: iid }),
-      t = await task({ requirementId: row.id });
-    await f.db.requirements.update({ where: { id: row.id }, data: { status: 'done' } });
-    await f.db.tasks.update({ where: { id: t.id }, data: { iterationId: null } });
-    for (const to of ['in_progress', 'done'])
-      expect(
-        (await f.request(f.member, 'POST', `/tasks/${t.id}/transition`, { version: 0, to }))
-          .statusCode,
-      ).toBe(409);
-    const cancelled = await f.request(f.member, 'POST', `/tasks/${t.id}/cancel`, {
-      version: 0,
-      confirm: true,
+    expect(reopenedTask.statusCode, reopenedTask.body).toBe(200);
+    expect(taskWriteResult.parse(reopenedTask.json<unknown>())).toMatchObject({
+      status: 'todo',
+      iterationId,
     });
-    expect(cancelled.statusCode, cancelled.body).toBe(200);
-    expect(taskWriteResult.parse(cancelled.json<unknown>()).status).toBe('cancelled');
   });
   it('validates blocked reason and same-key replay cannot undo later transitions or duplicate events', async () => {
     const row = await task({ assigneeId: f.leader.userId });
@@ -399,7 +350,7 @@ describe('explicit requirement/task state and atomic alignment', () => {
     const tasks = await f.db.tasks.findMany({ where: { requirementId: row.id } });
     expect(tasks.every((t) => t.iterationId === b)).toBe(true);
   });
-  it('deletes only authorized unsnapshotted objects, preserves time and unlinks surviving tasks', async () => {
+  it('deletes only authorized objects, preserves time and unlinks surviving tasks', async () => {
     const row = await requirement(),
       t = await task({ requirementId: row.id });
     const comment = await f.request(f.leader, 'POST', '/comments', {

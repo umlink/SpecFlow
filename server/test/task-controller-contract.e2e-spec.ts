@@ -28,7 +28,6 @@ const task = taskResponse.parse({
   status: 'todo',
   assignee: null,
   iterationId: null,
-  hasCloseSnapshot: false,
   version: 0,
   createdBy: { id, displayName: 'Contract fixture' },
   createdAt: '2026-10-30T00:00:00Z',

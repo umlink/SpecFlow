@@ -25,15 +25,6 @@ export class IterationsController {
   ) {
     return this.iterations.list(actor, tenantId, projectId, query);
   }
-  @Get('velocity')
-  @ApiEndpoint({ operationId: 'getIterationVelocity', status: 200, response: dto.velocityResponse })
-  velocity(
-    @CurrentActor() actor: Actor,
-    @Param({ schema: projectScopeParams })
-    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
-  ) {
-    return this.iterations.velocity(actor, tenantId, projectId);
-  }
   @Get(':id')
   @ApiEndpoint({ operationId: 'getIteration', status: 200, response: dto.iterationResponseSchema })
   getIteration(

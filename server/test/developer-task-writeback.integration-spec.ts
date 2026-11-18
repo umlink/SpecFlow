@@ -448,28 +448,11 @@ describe('REST own-task writes in real MySQL transactions', () => {
     );
     await assertUntouched(unrelated.id);
   });
-  it('preserves the closed carry-over exception and never offers reopen or cancel writes', async () => {
-    const iteration = newId();
-    await f.db.iterations.create({
-      data: {
-        id: iteration,
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        code: fixtureCode('I'),
-        name: 'Closed',
-        plannedStartDate: new Date('2026-10-01'),
-        plannedEndDate: new Date('2026-10-10'),
-        status: 'completed',
-        createdBy: f.leader.userId,
-      },
-    });
-    const parent = await requirement({ status: 'done', iterationId: iteration }),
-      row = await task({ requirementId: parent.id });
-    fail(await write('complete', complete(row.id, 0, { requirementVersion: 0 })), 'STATE_CONFLICT');
-    fail(await write('state', update(row.id, 0, { requirementVersion: 0 })), 'STATE_CONFLICT');
-    await assertUntouched(row.id);
+  it('keeps reopen and cancel outside developer task writes', async () => {
+    const row = await task();
     fail(await write('state', update(row.id, 0, { to: 'cancelled' })));
     fail(await write('complete', { ...complete(row.id), confirmed: true }));
+    await assertUntouched(row.id);
     const terminal = await task({ status: 'cancelled' });
     fail(await write('state', update(terminal.id)), 'STATE_CONFLICT');
   });

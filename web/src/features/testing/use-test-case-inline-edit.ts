@@ -13,7 +13,10 @@ export type TestCaseInlineFailure = {
 };
 
 export type TestCaseInlineEdit = {
-  save: (row: TestCaseSummary, run: (key: string) => Promise<TestCase>) => Promise<void>;
+  save: (
+    row: TestCaseSummary,
+    run: (key: string) => Promise<TestCase>,
+  ) => Promise<TestCase | undefined>;
   refresh: (caseId: string) => Promise<void>;
   pendingCaseId: string | null;
   failure: TestCaseInlineFailure | null;
@@ -65,6 +68,7 @@ export function useTestCaseInlineEdit({
         await client.cancelQueries({ queryKey: testingScope(tenantId, projectId) });
         syncTestCaseListWrite(client, tenantId, projectId, updated);
         void client.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
+        return updated;
       } catch (cause) {
         setFailure({ caseId: row.id, ...describeFailure(cause) });
       } finally {

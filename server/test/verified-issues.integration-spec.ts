@@ -106,7 +106,7 @@ describe('verified review fixes with real auth, HTTP and MySQL', () => {
     const first = await f.request(f.leader, 'POST', '/requirements', body, key);
     expect(first.statusCode, first.body).toBe(200);
     const created = first.json<{ id: string }>();
-    await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'completed' } });
+    await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'published' } });
     await f.db.projectMembers.updateMany({
       where: { tenantId: f.tenantId, projectId: f.projectId, userId: f.member.userId },
       data: { status: 'removed' },
@@ -196,7 +196,11 @@ describe('verified review fixes with real auth, HTTP and MySQL', () => {
     ).toBe(204);
   });
 
-  it('replays a requirement iteration move even after the destination has closed', async () => {
+  it('replays a requirement iteration move even after the destination has published', async () => {
+    await f.db.iterations.update({
+      where: { id: iterationId },
+      data: { status: 'in_development' },
+    });
     const created = await f.request(f.leader, 'POST', '/requirements', {
       title: 'Replay moved requirement',
     });
@@ -212,7 +216,7 @@ describe('verified review fixes with real auth, HTTP and MySQL', () => {
       key,
     );
     expect(first.statusCode, first.body).toBe(200);
-    await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'completed' } });
+    await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'published' } });
     const replay = await f.request(
       f.leader,
       'POST',

@@ -38,9 +38,12 @@ export const defectDetailQuery = (tenantId: string, projectId: string, defectId:
     retry: retryReadFailure,
   });
 export const defectHistoryQuery = (tenantId: string, projectId: string, defectId: string) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: defectKeys.history(tenantId, projectId, defectId),
-    queryFn: ({ signal }) => listDefectHistory(tenantId, projectId, defectId, signal),
+    queryFn: ({ signal, pageParam }) =>
+      listDefectHistory(tenantId, projectId, defectId, signal, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.pageInfo.nextCursor,
     staleTime: 5000,
     retry: retryReadFailure,
   });

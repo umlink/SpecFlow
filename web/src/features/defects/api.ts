@@ -13,7 +13,6 @@ export type DefectFilters = {
   personField?: 'assignee' | 'reporter';
   personIds?: string[];
   requirementIds?: string[];
-  iterationIds?: string[];
   status?: DefectStatus[];
   resolution?: DefectResolution[];
   severity?: ('critical' | 'high' | 'medium' | 'low')[];
@@ -29,7 +28,6 @@ export function defectFilterQuery(filters: DefectFilters): Omit<ListQuery, 'curs
     ...(filters.personField ? { personField: filters.personField } : {}),
     ...(filters.personIds?.length ? { personIds: filters.personIds } : {}),
     ...(filters.requirementIds?.length ? { requirementIds: filters.requirementIds } : {}),
-    ...(filters.iterationIds?.length ? { iterationIds: filters.iterationIds } : {}),
     ...(filters.status?.length ? { status: filters.status } : {}),
     ...(filters.resolution?.length ? { resolution: filters.resolution } : {}),
     ...(filters.severity?.length ? { severity: filters.severity } : {}),
@@ -78,11 +76,15 @@ export function listDefectHistory(
   projectId: string,
   defectId: string,
   signal: AbortSignal,
+  cursor: string | null = null,
 ) {
   return readApi(
     () =>
       apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/defects/{id}/history', {
-        params: { path: { tenantId, projectId, id: defectId }, query: { limit: 50 } },
+        params: {
+          path: { tenantId, projectId, id: defectId },
+          query: { limit: 50, ...(cursor ? { cursor } : {}) },
+        },
         signal,
       }),
     defectHistorySchema,

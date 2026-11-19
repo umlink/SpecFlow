@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import {
   Dialog,
   DialogContent,
@@ -66,14 +66,12 @@ function PrdReader({ scope, node }: { scope: ResourceScope; node: ResourceNode }
     );
   if (query.isError)
     return (
-      <Alert variant="destructive">
-        <AlertDescription>
-          读取失败，请重试。
-          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
-            重试
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <>
+        <FeedbackDialog title="读取 PRD 失败" message="读取失败，请重试。" eventKey={query.error} />
+        <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
+          重试
+        </Button>
+      </>
     );
   return (
     <div className="flex flex-col gap-5 py-5">
@@ -218,11 +216,7 @@ function PrototypeReader({
       {!available && (
         <p className="p-6 text-sm text-muted-foreground">尚未配置独立预览来源，可下载文件查看。</p>
       )}
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackDialog message={error} eventKey={previewQuery.error} />
       {ticket && (
         <>
           <form
@@ -280,6 +274,7 @@ export function RequirementResourcesPanel({
   const [confirmDelete, setConfirmDelete] = useState<ResourceSnapshot | null>(null),
     [replace, setReplace] = useState<ResourceNode | null>(null);
   const [dialogError, setDialogError] = useState('');
+
   const [conflict, setConflict] = useState(false);
   const [missingTarget, setUnavailable] = useState(false);
   const queryUnavailable = query.error instanceof ApiError && query.error.status === 404;
@@ -308,6 +303,7 @@ export function RequirementResourcesPanel({
       candidate.current = null;
     }
   }
+  const [reviewReadError, setReviewReadError] = useState<unknown>(null);
   async function loadLatest() {
     const current = edit ?? confirmDelete;
     if (!current || archived || readOnly || restricted || unavailable)
@@ -327,6 +323,7 @@ export function RequirementResourcesPanel({
       candidate.current = { node: latest, treeVersion: result.data.treeVersion };
       return { version: latest.version, content: latest.name };
     } catch (cause) {
+      setReviewReadError(cause);
       terminal(cause);
       if (cause instanceof ApiError && cause.status === 404) setDialogError(cause.message);
       throw cause;
@@ -433,10 +430,14 @@ export function RequirementResourcesPanel({
       }
     }
     setReplace(null);
-    setNotice(`已完成 ${succeeded} 份${failures.length ? `；未完成：${failures.join('、')}` : ''}`);
+    if (failures.length) {
+      setNotice(`已完成 ${succeeded} 份；未完成：${failures.join('、')}`);
+      return;
+    }
+    setNotice('');
   }
   if (restricted || (query.error instanceof ApiError && query.error.status === 403))
-    return <p role="alert">无权访问资料。</p>;
+    return <FeedbackDialog message="无权访问资料。" eventKey={query.error ?? mutation.error} />;
   if (query.isPending)
     return (
       <p role="status" className="p-6 text-sm text-muted-foreground">
@@ -445,14 +446,16 @@ export function RequirementResourcesPanel({
     );
   if (!query.data)
     return (
-      <Alert variant="destructive">
-        <AlertDescription>
-          资料加载失败。
-          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
-            重试
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <>
+        <FeedbackDialog
+          title="资料加载失败"
+          message="资料加载失败，请重试。"
+          eventKey={query.error}
+        />
+        <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
+          重试
+        </Button>
+      </>
     );
   const canManage = (node: ResourceNode) => {
     const current = query.data.items.find((item) => item.id === node.id);
@@ -474,15 +477,22 @@ export function RequirementResourcesPanel({
       aria-label={category === 'prd' ? 'PRD 文档' : '需求交互稿'}
       className="min-w-0 space-y-3"
     >
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      {notice && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {notice}
-        </p>
+      <FeedbackDialog
+        message={error || dialogError}
+        eventKey={mutation.error ?? (error || dialogError)}
+        onClose={() => {
+          setError('');
+          setDialogError('');
+        }}
+      />
+      <FeedbackDialog message={notice} type="warning" onClose={() => setNotice('')} />
+      {query.isError && query.error !== reviewReadError && (
+        <>
+          <FeedbackDialog title="资料加载失败" message="请重新加载资料。" eventKey={query.error} />
+          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
+            重试
+          </Button>
+        </>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
@@ -703,11 +713,6 @@ export function RequirementResourcesPanel({
                 onChange={(event) => setName(event.target.value)}
               />
             </label>
-            {dialogError && (
-              <p role="alert" className="text-sm text-destructive">
-                {dialogError}
-              </p>
-            )}
             {conflict && !unavailable && !archived && !readOnly && (
               <ConflictReview draft={name} load={loadLatest} onReviewed={reviewed} />
             )}
@@ -737,49 +742,32 @@ export function RequirementResourcesPanel({
           </form>
         </DialogContent>
       </Dialog>
-      <Dialog
-        open={confirmDelete !== null}
-        onOpenChange={(open) => {
-          if (!open && !mutation.isPending) setConfirmDelete(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>删除文件</DialogTitle>
-            <DialogDescription>
-              {confirmDelete?.node.name} 删除后不可恢复；旧 AI 回答会标记其来源不可用。
-            </DialogDescription>
-          </DialogHeader>
-          {dialogError && (
-            <p role="alert" className="text-sm text-destructive">
-              {dialogError}
-            </p>
-          )}
-          {conflict && !unavailable && !archived && !readOnly && (
-            <ConflictReview
-              draft={confirmDelete?.node.name ?? ''}
-              load={loadLatest}
-              onReviewed={reviewed}
-            />
-          )}
-          <DialogFooter>
-            <Button
-              variant="secondary"
-              disabled={mutation.isPending}
-              onClick={() => setConfirmDelete(null)}
-            >
-              取消
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={
-                mutation.isPending ||
-                conflict ||
-                unavailable ||
-                !confirmDelete ||
-                !canManage(confirmDelete.node)
-              }
-              onClick={() => {
+      <FeedbackDialog
+        type="confirm"
+        title="删除文件"
+        eventKey={confirmDelete}
+        message={
+          confirmDelete ? (
+            <>
+              <p>{confirmDelete.node.name} 删除后不可恢复；旧 AI 回答会标记其来源不可用。</p>
+              {conflict && !unavailable && !archived && !readOnly && (
+                <ConflictReview
+                  draft={confirmDelete.node.name}
+                  load={loadLatest}
+                  onReviewed={reviewed}
+                />
+              )}
+            </>
+          ) : null
+        }
+        destructive
+        pending={mutation.isPending}
+        onClose={() => setConfirmDelete(null)}
+        confirmLabel="确认删除"
+        onConfirm={
+          conflict || unavailable || !confirmDelete || !canManage(confirmDelete.node)
+            ? undefined
+            : () => {
                 if (
                   confirmDelete &&
                   canManage(confirmDelete.node) &&
@@ -796,13 +784,9 @@ export function RequirementResourcesPanel({
                     );
                     setConfirmDelete(null);
                   });
-              }}
-            >
-              确认删除
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              }
+        }
+      />
     </section>
   );
 }

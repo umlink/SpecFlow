@@ -7,6 +7,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { Check, Search } from 'lucide-react';
+import { FeedbackDialog } from './error-dialog';
 import { FilterTrigger } from './filter-trigger';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -112,6 +113,10 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
   const optionLabel = (option: SearchSelectOption) =>
     items.find((item) => item.value === option.value)?.label ?? option.label;
   const loading = waiting || query.isPending;
+  let failureMessage: string | null = null;
+  if (query.isError) {
+    failureMessage = query.isFetchNextPageError ? '更多结果加载失败' : '搜索失败，请重试';
+  }
 
   return (
     <Combobox.Root<SearchSelectOption, boolean>
@@ -230,11 +235,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
               <p className="px-3 py-4 text-center text-xs text-muted-foreground">没有匹配结果</p>
             )}
             {query.isError && (
-              <div
-                role="alert"
-                className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-destructive"
-              >
-                <span>{query.isFetchNextPageError ? '更多结果加载失败' : '搜索失败，请重试'}</span>
+              <div className="flex justify-end px-3 py-2">
                 <Button
                   size="xs"
                   variant="ghost"
@@ -283,6 +284,23 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
           </Combobox.Popup>
         </Combobox.Positioner>
       </Combobox.Portal>
+      <FeedbackDialog
+        title={`${label}加载失败`}
+        message={failureMessage}
+        eventKey={query.error}
+        actions={
+          <Button
+            type="button"
+            disabled={query.isFetching}
+            onClick={() => {
+              if (query.isFetchNextPageError) void query.fetchNextPage();
+              else void query.refetch();
+            }}
+          >
+            重试
+          </Button>
+        }
+      />
     </Combobox.Root>
   );
 }

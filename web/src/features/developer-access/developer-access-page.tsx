@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -66,8 +67,9 @@ function DeveloperAccessContent({
     queryFn: ({ signal }) => listDeveloperTokens(tenantId, offset, signal),
     retry: retryReadFailure,
   });
-  const failure = (error: unknown) =>
+  const failure = (error: unknown) => {
     setMessage(error instanceof ApiError ? error.message : '操作未完成，请稍后重试。');
+  };
   const create = useMutation({
     mutationFn: (values: z.infer<typeof tokenNameSchema>) =>
       createDeveloperToken(tenantId, values.name),
@@ -92,7 +94,7 @@ function DeveloperAccessContent({
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setMessage('已复制。');
+      setMessage(null);
     } catch {
       setMessage('复制失败，请手动复制。');
     }
@@ -105,9 +107,7 @@ function DeveloperAccessContent({
         <p className="text-sm text-muted-foreground">{tenantName}</p>
       </header>
       {message && !deleting && (
-        <p role="status" className="text-sm">
-          {message}
-        </p>
+        <FeedbackDialog title="操作未完成" message={message} onClose={() => setMessage(null)} />
       )}
       <Card variant="section" className="border-0">
         <CardHeader>
@@ -121,14 +121,18 @@ function DeveloperAccessContent({
           {query.isPending ? (
             <Skeleton className="h-24" />
           ) : query.isError ? (
-            <Alert variant="destructive">
-              <AlertTitle>令牌列表加载失败</AlertTitle>
-              <AlertDescription>
+            <>
+              <FeedbackDialog
+                title="令牌列表加载失败"
+                eventKey={query.error}
+                message="请稍后重试。"
+              />
+              <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={() => void query.refetch()}>
                   重试
                 </Button>
-              </AlertDescription>
-            </Alert>
+              </div>
+            </>
           ) : (
             <>
               {!query.data.enabled && (
@@ -266,11 +270,7 @@ function DeveloperAccessContent({
               并登录。
             </DialogDescription>
           </DialogHeader>
-          {message && (
-            <p role="alert" className="text-sm text-destructive">
-              {message}
-            </p>
-          )}
+          {message && <FeedbackDialog message={message} onClose={() => setMessage(null)} />}
           <DialogFooter>
             <Button
               variant="secondary"

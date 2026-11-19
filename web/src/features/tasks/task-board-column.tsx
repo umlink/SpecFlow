@@ -1,10 +1,10 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useRef } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useDroppable } from '@dnd-kit/core';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -133,24 +133,25 @@ export function BoardColumn({
             ))}
           </div>
         ) : query.isError && !query.isFetchNextPageError ? (
-          <Alert variant="destructive">
-            <AlertTitle>任务加载失败</AlertTitle>
-            <AlertDescription>
-              <p>
-                {query.error instanceof ApiError && [403, 404].includes(query.error.status ?? 0)
+          <>
+            <FeedbackDialog
+              title="任务加载失败"
+              eventKey={query.errorUpdatedAt}
+              message={
+                query.error instanceof ApiError && [403, 404].includes(query.error.status ?? 0)
                   ? '当前项目或内容已不可用。'
-                  : '请检查网络后重试。'}
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => void query.refetch()}
-              >
-                重试该列
-              </Button>
-            </AlertDescription>
-          </Alert>
+                  : '请检查网络后重试。'
+              }
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void query.refetch()}
+            >
+              重试该列
+            </Button>
+          </>
         ) : (
           <>
             <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
@@ -216,7 +217,7 @@ export function BoardColumn({
                 {query.isFetchingNextPage
                   ? '正在加载…'
                   : query.isFetchNextPageError
-                    ? '加载失败，重试更多'
+                    ? '重试加载更多'
                     : '加载更多'}
               </Button>
             )}
@@ -245,6 +246,12 @@ export function BoardColumn({
           </>
         )}
       </ScrollArea>
+      {query.isFetchNextPageError && (
+        <FeedbackDialog
+          message="更多任务加载失败，已加载内容已保留。"
+          eventKey={query.errorUpdatedAt}
+        />
+      )}
     </section>
   );
 }

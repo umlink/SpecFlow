@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { priorityValues } from '@/lib/work-item-definitions';
 import { documentsSchema } from '@/lib/rich-text';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
@@ -180,6 +181,8 @@ function DefectForm({
     },
   });
   const [error, setError] = useState<string | null>(null);
+  const [feedbackDismissed, setFeedbackDismissed] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: ({ body, key }: DefectCreateRequest) =>
       createDefect(tenantId, projectId, body, key),
@@ -245,13 +248,15 @@ function DefectForm({
   async function submit(values: FormValues): Promise<void> {
     if (submitting.current || isPending) return;
     if (!request && !sourceTestCaseId && !values.requirementId) {
-      setError('请选择关联需求。');
+      setLocalError('请选择关联需求。');
       return;
     }
     submitting.current = true;
     const currentRequest = request ? { ...request, pending: true } : createRequest(values);
     saveRequest(currentRequest);
     setError(null);
+    setLocalError(null);
+    setFeedbackDismissed(false);
     let defect: Awaited<ReturnType<typeof createDefect>>;
     try {
       defect = await mutation.mutateAsync(currentRequest);
@@ -615,10 +620,17 @@ function DefectForm({
               </div>
             </ScrollArea>
             <footer className="flex shrink-0 flex-col gap-3 border-t bg-popover p-4">
-              {error && (
+              {localError && (
                 <p role="alert" className="text-sm text-destructive">
-                  {error}
+                  {localError}
                 </p>
+              )}
+              {error && (
+                <FeedbackDialog
+                  type={resultUnknown ? 'warning' : 'error'}
+                  message={feedbackDismissed ? null : error}
+                  onClose={() => setFeedbackDismissed(true)}
+                />
               )}
               <div className="flex items-center justify-end gap-2">
                 <Button

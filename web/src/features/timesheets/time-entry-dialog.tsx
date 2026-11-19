@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { TimeTaskPicker } from './time-task-picker';
 import { useRef, useState } from 'react';
@@ -5,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -270,13 +271,17 @@ export function TimeEntryDialog({
             </Field>
           </FieldGroup>
           {errors.root?.message && (
-            <Alert variant="destructive">
-              <AlertTitle>保存未完成</AlertTitle>
-              <AlertDescription>
-                {errors.root.message}
-                {unknown && <p>内容已锁定；重试会使用原请求标识。</p>}
-              </AlertDescription>
-            </Alert>
+            <FeedbackDialog
+              type={unknown ? 'warning' : 'error'}
+              title={unknown ? '结果尚未确认' : '保存未完成'}
+              eventKey={errors.root}
+              message={
+                <>
+                  {errors.root.message}
+                  {unknown && <p>内容已锁定；重试会使用原请求标识。</p>}
+                </>
+              }
+            />
           )}
           <DialogFooter>
             <Button

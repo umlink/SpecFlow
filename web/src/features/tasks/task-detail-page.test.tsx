@@ -37,6 +37,8 @@ vi.mock('@/features/timesheets', () => ({
   }),
 }));
 vi.mock('./api');
+// Technical-plan loading is covered by its own component tests.
+vi.mock('./task-technical-plan-panel', () => ({ TaskTechnicalPlanPanel: () => null }));
 vi.mock('@/features/work-items/api');
 vi.mock('@/features/projects', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects')>();
@@ -229,6 +231,8 @@ describe('task detail page', () => {
         });
         if (fails) {
           await screen.findByText('负责人已保存，但最新详情读取失败；请重新同步，无需再次提交。');
+          expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+          fireEvent.click(screen.getByRole('button', { name: '知道了' }));
           expect(api.getTask).toHaveBeenCalledTimes(2);
           fireEvent.click(screen.getByRole('button', { name: '重新同步' }));
         }
@@ -391,9 +395,7 @@ describe('task detail page', () => {
     await screen.findByText('实现登录表单校验');
     fireEvent.click(screen.getByRole('button', { name: '更多' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: '重开任务' }));
-    await screen.findByText(
-      '任务将重开为待办；重开不改变需求状态。关联需求仍属已完成迭代时会失败，请先重开需求。',
-    );
+    await screen.findByText('任务将重开为待办，需求状态和迭代归属保持不变。');
     fireEvent.click(screen.getByRole('button', { name: '确认重开为待办' }));
     await waitFor(() => {
       expect(api.reopenTask).toHaveBeenCalledWith(tenantA, projectA, taskA, 0, expect.any(String));
@@ -423,5 +425,7 @@ it('retains a blocked reason inside the dialog when the command conflicts', asyn
   fireEvent.change(screen.getByLabelText('阻塞原因'), { target: { value: '保留这条阻塞原因' } });
   await user.click(screen.getByRole('button', { name: '确认转入阻塞' }));
   await waitFor(() => expect(screen.getByLabelText('阻塞原因')).toHaveValue('保留这条阻塞原因'));
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.getByRole('dialog', { name: '转入阻塞' })).toBeInTheDocument();
 });

@@ -1,10 +1,11 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { AlertCircle, KeyRound } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -136,11 +137,12 @@ export function PasswordResetPage() {
               </Field>
             </FieldGroup>
             {message && (
-              <Alert variant="destructive">
-                <AlertCircle />
-                <AlertTitle>密码未重置</AlertTitle>
-                <AlertDescription>{message}</AlertDescription>
-              </Alert>
+              <FeedbackDialog
+                title="密码未重置"
+                eventKey={message}
+                message={message}
+                onClose={() => setMessage(null)}
+              />
             )}
             <Button type="submit" disabled={submit.isPending}>
               {submit.isPending && <Spinner />}

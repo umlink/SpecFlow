@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -6,8 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useParams, useSearchParams } from 'react-router';
-import { AlertCircle, ShieldAlert } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -311,11 +311,12 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
         </CardContent>
       </Card>
       {message && (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>保存未完成</AlertTitle>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
+        <FeedbackDialog
+          title="保存未完成"
+          eventKey={message}
+          message={message}
+          onClose={() => setMessage(null)}
+        />
       )}
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>
@@ -360,15 +361,21 @@ export function TenantSettingsPage() {
     const denied = query.error instanceof ApiError && [403, 404].includes(query.error.status ?? 0);
     return (
       <div className="flex flex-col gap-4">
-        <Alert variant={denied ? 'default' : 'destructive'}>
-          {denied ? <ShieldAlert /> : <AlertCircle />}
-          <AlertTitle>{denied ? '无权访问组织设置' : '组织设置加载失败'}</AlertTitle>
-          <AlertDescription>
-            <p>
-              {denied
-                ? '组织设置仅组织 Owner 与 Admin 可查看和修改；如需调整请联系管理员。'
-                : '请稍后重试，或检查网络连接。'}
-            </p>
+        <>
+          <FeedbackDialog
+            title={denied ? '无权访问组织设置' : '组织设置加载失败'}
+            eventKey={query.error}
+            message={
+              <>
+                <p>
+                  {denied
+                    ? '组织设置仅组织 Owner 与 Admin 可查看和修改；如需调整请联系管理员。'
+                    : '请稍后重试，或检查网络连接。'}
+                </p>
+              </>
+            }
+          />
+          <div className="flex flex-wrap gap-2">
             {!denied && (
               <Button
                 type="button"
@@ -379,8 +386,8 @@ export function TenantSettingsPage() {
                 重新加载
               </Button>
             )}
-          </AlertDescription>
-        </Alert>
+          </div>
+        </>
       </div>
     );
   }

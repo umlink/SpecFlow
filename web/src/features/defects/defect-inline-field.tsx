@@ -1,5 +1,5 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useRef, useState } from 'react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FilterTrigger } from '@/components/common/filter-trigger';
-import { ErrorDialog } from '@/components/common/error-dialog';
 import {
   Select,
   SelectContent,
@@ -110,7 +109,9 @@ export function DefectInlineField({
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorEvent, setErrorEvent] = useState(0);
   const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [uncertainResult, setUncertainResult] = useState(false);
   const [transition, setTransition] = useState<Transition | null>(null);
   const [resolution, setResolution] = useState<DefectResolution | ''>('');
   const [reason, setReason] = useState('');
@@ -129,7 +130,9 @@ export function DefectInlineField({
       const uncertain =
         !(cause instanceof ApiError) || cause.status === null || cause.status >= 500;
       setNeedsRefresh(stale || uncertain);
+      setUncertainResult(uncertain);
       setError(failureMessage(cause));
+      setErrorEvent((event) => event + 1);
     } finally {
       lock.current = false;
       setPending(false);
@@ -198,7 +201,9 @@ export function DefectInlineField({
       setError(null);
       setNeedsRefresh(false);
     } catch {
+      setUncertainResult(false);
       setError('刷新缺陷未完成，当前输入已保留，请重试。');
+      setErrorEvent((event) => event + 1);
     } finally {
       lock.current = false;
       setPending(false);
@@ -226,12 +231,22 @@ export function DefectInlineField({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      {!transition && (
-        <ErrorDialog
-          error={error}
-          onClose={() => setError(null)}
-          actions={[{ label: '刷新列表', pending, onClick: () => void refresh() }]}
-        />
+      <FeedbackDialog
+        type={uncertainResult ? 'warning' : 'error'}
+        message={error}
+        eventKey={errorEvent}
+        actions={
+          !transition && (
+            <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>
+              刷新列表
+            </Button>
+          )
+        }
+      />
+      {!transition && error && (
+        <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>
+          刷新列表
+        </Button>
       )}
       {transition && (
         <UnsavedNavigation
@@ -288,11 +303,6 @@ export function DefectInlineField({
                 : '补充处理原因或回归说明（可留空）'
             }
           />
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
           <DialogFooter>
             <Button
               variant="secondary"

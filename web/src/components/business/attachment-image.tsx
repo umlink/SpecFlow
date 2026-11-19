@@ -1,5 +1,14 @@
 import { FileLink } from './file-link';
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { FeedbackDialog } from '@/components/common/error-dialog';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
@@ -15,6 +24,7 @@ type AttachmentMedia = {
   projectId: string;
   loader: AttachmentImageLoader;
   fileHref?: (id: string, name: string) => string;
+  reportImageError: (attachmentId: string, error: unknown) => void;
 };
 const AttachmentMediaContext = createContext<AttachmentMedia | null>(null);
 
@@ -37,12 +47,36 @@ export function AttachmentMediaProvider({
   fileHref?: (id: string, name: string) => string;
   children: ReactNode;
 }) {
+  const [failures, setFailures] = useState(() => new Map<string, unknown>());
+  const scope = `${tenantId}:${projectId}:`;
+  const reportImageError = useCallback(
+    (attachmentId: string, error: unknown) => {
+      const key = `${scope}${attachmentId}`;
+      setFailures((previous) => {
+        if (previous.has(key) && Object.is(previous.get(key), error)) return previous;
+        return new Map(previous).set(key, error);
+      });
+    },
+    [scope],
+  );
   const value = useMemo(
-    () => ({ tenantId, projectId, loader, fileHref }),
-    [tenantId, projectId, loader, fileHref],
+    () => ({ tenantId, projectId, loader, fileHref, reportImageError }),
+    [tenantId, projectId, loader, fileHref, reportImageError],
   );
   return (
-    <AttachmentMediaContext.Provider value={value}>{children}</AttachmentMediaContext.Provider>
+    <AttachmentMediaContext.Provider value={value}>
+      {children}
+      {Array.from(failures, ([key, error]) =>
+        key.startsWith(scope) ? (
+          <FeedbackDialog
+            key={key}
+            title="图片加载未完成"
+            message="内嵌图片无法加载或已无权访问。"
+            eventKey={error}
+          />
+        ) : null,
+      )}
+    </AttachmentMediaContext.Provider>
   );
 }
 
@@ -61,6 +95,7 @@ export function useAttachmentImageUrl(attachmentId: string | null): {
   url: string | null;
   loading: boolean;
   failed: boolean;
+  error: unknown;
 } {
   const media = useAttachmentMedia();
   const query = useQuery({
@@ -71,11 +106,12 @@ export function useAttachmentImageUrl(attachmentId: string | null): {
     gcTime: 30 * 60 * 1000,
     retry: false,
   });
-  if (!media || !attachmentId) return { url: null, loading: false, failed: false };
+  if (!media || !attachmentId) return { url: null, loading: false, failed: false, error: null };
   return {
     url: query.data ?? null,
     loading: query.isPending,
     failed: query.isError,
+    error: query.error,
   };
 }
 
@@ -94,7 +130,11 @@ export function InlineImage({
   const [open, setOpen] = useState(false);
   const media = useAttachmentMedia();
   const attachmentId = inlineAttachmentId(src);
-  const { url, loading, failed } = useAttachmentImageUrl(attachmentId);
+  const { url, loading, failed, error } = useAttachmentImageUrl(attachmentId);
+  const reportImageError = media?.reportImageError;
+  useEffect(() => {
+    if (failed && attachmentId) reportImageError?.(attachmentId, error);
+  }, [failed, attachmentId, error, reportImageError]);
   if (!attachmentId || !media) {
     return <span className="text-xs text-muted-foreground">（正文图片暂不可用）</span>;
   }
@@ -107,12 +147,9 @@ export function InlineImage({
       />
     );
   }
-  if (failed || !url) {
-    return (
-      <span className="text-xs text-muted-foreground">
-        （内嵌图片无法加载{failed ? '或已无权访问' : ''}）
-      </span>
-    );
+  if (failed) return null;
+  if (!url) {
+    return <span className="text-xs text-muted-foreground">（内嵌图片无法加载）</span>;
   }
   // Width is the only adjustable dimension; height follows the intrinsic ratio.
   const image = (

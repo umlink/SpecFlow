@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -211,6 +212,18 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
         </div>
         <ProjectRecorder tenantId={tenantId} />
       </header>
+      {previous.isError && (
+        <>
+          <FeedbackDialog
+            title="上一周数据暂不可用"
+            message="请重新加载上一周投入数据。"
+            eventKey={previous.error}
+          />
+          <Button variant="secondary" onClick={() => void previous.refetch()}>
+            重新加载上一周数据
+          </Button>
+        </>
+      )}
       <section aria-label="本周投入概览" className="space-y-6 border-b pb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -287,9 +300,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
                 小时
               </span>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {previous.isError ? '上一周数据暂不可用' : '投入变化，仅供记录参考'}
-            </p>
+            <p className="mt-2 text-xs text-muted-foreground">投入变化，仅供记录参考</p>
           </div>
         </div>
         <DailyTimeOverview

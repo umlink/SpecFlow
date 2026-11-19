@@ -1,4 +1,5 @@
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { TaskDetailDialogHost } from '@/features/tasks';
 import { DefectDetailDialogHost } from '@/features/defects';
 import { UnsavedNavigationProvider } from '@/hooks/use-unsaved-navigation';
@@ -54,7 +55,12 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { useSession, logoutSession, switchTenantSession } from '@/lib/auth/session';
+import {
+  useSession,
+  getSessionSnapshot,
+  logoutSession,
+  switchTenantSession,
+} from '@/lib/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { paths } from '@/lib/paths';
 import {
@@ -128,31 +134,49 @@ function WorkspaceUserMenu() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    message: string;
+    type: 'error' | 'warning';
+  } | null>(null);
   const tenant = session.tenants.find((item) => item.id === tenantId);
   async function switchOrganization(id: string) {
     if (busy || id === tenantId) return;
     setBusy(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       await switchTenantSession(id);
       setOpen(false);
       await navigate(paths.workbench(id));
     } catch (error: unknown) {
-      setMessage(error instanceof ApiError ? error.message : '切换组织未完成，请重试。');
+      const currentSession = getSessionSnapshot();
+      // ConnectionNotice owns the same session failure so one result is not announced twice.
+      if (currentSession.status === 'unavailable' && currentSession.error === error) return;
+      setFeedback({
+        type: 'error',
+        message: error instanceof ApiError ? error.message : '切换组织未完成，请重试。',
+      });
     } finally {
       setBusy(false);
     }
   }
   async function logout() {
     setBusy(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       await logoutSession();
       setOpen(false);
       await navigate(paths.login, { replace: true });
     } catch (error: unknown) {
-      setMessage(error instanceof ApiError ? error.message : '退出结果未确认，请检查连接后重试。');
+      const currentSession = getSessionSnapshot();
+      // ConnectionNotice owns the same session failure so one result is not announced twice.
+      if (currentSession.status === 'unavailable' && currentSession.error === error) return;
+      setFeedback({
+        type:
+          error instanceof ApiError && error.status !== null && error.status < 500
+            ? 'error'
+            : 'warning',
+        message: error instanceof ApiError ? error.message : '退出结果未确认，请检查连接后重试。',
+      });
     } finally {
       setBusy(false);
     }
@@ -300,11 +324,6 @@ function WorkspaceUserMenu() {
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            {message && (
-              <p role="status" className="px-2 py-1.5 text-xs text-destructive">
-                {message}
-              </p>
-            )}
             <DropdownMenuItem
               disabled={busy}
               className="text-destructive hover:text-destructive"
@@ -333,6 +352,12 @@ function WorkspaceUserMenu() {
           </Button>
         )}
       </SidebarMenuItem>
+      <FeedbackDialog
+        type={feedback?.type}
+        message={feedback?.message}
+        eventKey={feedback}
+        onClose={() => setFeedback(null)}
+      />
       <AppearanceSettings open={appearanceOpen} onOpenChange={setAppearanceOpen} />
       <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>

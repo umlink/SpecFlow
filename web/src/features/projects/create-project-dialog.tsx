@@ -1,9 +1,10 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -25,11 +26,6 @@ import { projectFormSchema } from './schemas';
 import type { Project, ProjectFormValues } from './schemas';
 import { projectsScope } from './queries';
 
-const fields = ['key', 'name', 'description', 'startDate', 'endDate'] as const;
-type FieldName = (typeof fields)[number];
-function isFieldName(value: string): value is FieldName {
-  return (fields as readonly string[]).includes(value);
-}
 export function CreateProjectDialog({
   tenantId,
   onCreated,
@@ -59,18 +55,10 @@ export function CreateProjectDialog({
     // Keep the key only when the result is undetermined; a server response means the request ran.
     if (error.code !== clientErrorCodes.NETWORK_ERROR) idempotency.current = null;
     if (error.code === serverErrorCodes.STATE_CONFLICT) {
-      form.setError('key', { message: '该项目标识已被使用，请更换。' });
+      form.setError('root', { message: '该项目标识已被使用，请更换。' });
       return;
     }
-    let mapped = false;
-    for (const issue of error.errors ?? []) {
-      const field = issue.path.split('.')[0] ?? '';
-      if (isFieldName(field)) {
-        form.setError(field, { message: '请检查该字段的填写内容。' });
-        mapped = true;
-      }
-    }
-    if (!mapped) form.setError('root', { message: error.message });
+    form.setError('root', { message: error.message });
   }
   async function submit(values: ProjectFormValues): Promise<void> {
     if (mutation.isPending) return;
@@ -179,10 +167,17 @@ export function CreateProjectDialog({
             </div>
           </FieldGroup>
           {errors.root?.message && (
-            <Alert variant="destructive">
-              <AlertTitle>创建项目未完成</AlertTitle>
-              <AlertDescription>{errors.root.message}</AlertDescription>
-            </Alert>
+            <FeedbackDialog
+              type={
+                mutation.error instanceof ApiError &&
+                mutation.error.code === clientErrorCodes.NETWORK_ERROR
+                  ? 'warning'
+                  : 'error'
+              }
+              title="创建项目未完成"
+              eventKey={errors.root}
+              message={errors.root.message}
+            />
           )}
           <DialogFooter>
             <Button

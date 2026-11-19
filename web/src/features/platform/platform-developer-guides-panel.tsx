@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -77,11 +78,7 @@ function GuideEditor({
             dirty={form.formState.isDirty || save.isPending}
             description="教程仍有未保存修改，离开将丢失本次输入。"
           />
-          {message && (
-            <p role="status" className="text-sm">
-              {message}
-            </p>
-          )}
+          {message && <FeedbackDialog message={message} onClose={() => setMessage(null)} />}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="guide-type">类型标识</FieldLabel>
@@ -193,15 +190,16 @@ function EditGuide({
   if (id && query.isPending) return <p role="status">正在加载教程…</p>;
   if (id && query.isError)
     return (
-      <div role="alert">
-        教程读取失败。
+      <>
+        {' '}
+        <FeedbackDialog title="教程读取失败" message="请重新加载教程。" eventKey={query.error} />
         <Button variant="secondary" onClick={() => void query.refetch()}>
           重试
         </Button>
         <Button variant="ghost" onClick={onBack}>
           返回教程列表
         </Button>
-      </div>
+      </>
     );
   return (
     <GuideEditor
@@ -240,12 +238,17 @@ export function PlatformDeveloperGuidesPanel() {
         {query.isPending ? (
           <p role="status">正在加载教程列表…</p>
         ) : query.isError ? (
-          <div role="alert">
-            教程列表加载失败。
+          <>
+            {' '}
+            <FeedbackDialog
+              title="教程列表加载失败"
+              message="请重新加载教程列表。"
+              eventKey={query.error}
+            />
             <Button variant="secondary" onClick={() => void query.refetch()}>
               重试
             </Button>
-          </div>
+          </>
         ) : (
           <>
             {query.data.items.length === 0 && (

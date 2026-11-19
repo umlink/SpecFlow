@@ -320,8 +320,9 @@ describe('requirement list page', () => {
     await screen.findByText('统一登录体验');
     fireEvent.click(screen.getByRole('button', { name: '修改需求 FLOW-R-1 的优先级' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /P0/ }));
-    const dialog = await screen.findByRole('dialog', { name: '操作未完成' });
+    const dialog = await screen.findByRole('alertdialog', { name: '操作未完成' });
     expect(dialog).toHaveTextContent(/需求已被他人更新/);
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByRole('button', { name: '刷新列表' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: '修改需求 FLOW-R-1 的优先级', hidden: true }),
@@ -354,6 +355,7 @@ describe('requirement list page', () => {
     await screen.findByText('统一登录体验');
     fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
     await screen.findByText('加载更多失败，已加载内容已保留');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByText('统一登录体验')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '重试加载' }));
     await screen.findByText('下一条需求');

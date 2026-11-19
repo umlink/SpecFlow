@@ -1,4 +1,5 @@
 import { ATTACHMENT_ACCEPT } from '@/lib/attachment-file-types';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { richTextExtensions, editorContentClass } from './rich-text-extensions';
 import { richDocumentSchema, type RichDocument } from '@/lib/rich-text';
 import type { EditorEvents } from '@tiptap/core';
@@ -198,8 +199,10 @@ export function MarkdownEditor({
   const previousFullScreen = useRef(false);
   const imageInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadErrorPhase, setUploadErrorPhase] = useState<'upload' | 'insert'>('upload');
+  const [uploadFeedback, setUploadFeedback] = useState<{
+    message: string;
+    phase: 'upload' | 'insert';
+  } | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkDraft, setLinkDraft] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -241,7 +244,7 @@ export function MarkdownEditor({
     };
     current.on('transaction', track);
     setUploading(true);
-    setUploadError(null);
+    setUploadFeedback(null);
     let phase: 'upload' | 'insert' = 'upload';
     try {
       for (const file of files) {
@@ -272,14 +275,10 @@ export function MarkdownEditor({
       }
     } catch (cause: unknown) {
       if (generation === uploadGeneration.current) {
-        setUploadErrorPhase(phase);
-        setUploadError(
-          phase === 'insert'
-            ? '文件已上传，但正文插入未完成，请在普通正文位置重试。'
-            : cause instanceof Error
-              ? `上传失败：${cause.message}`
-              : '上传失败，请重试。',
-        );
+        let message = '上传失败，请重试。';
+        if (phase === 'insert') message = '文件已上传，但正文插入未完成，请在普通正文位置重试。';
+        else if (cause instanceof Error) message = `上传失败：${cause.message}`;
+        setUploadFeedback({ phase, message });
       }
     } finally {
       current.off('transaction', track);
@@ -723,26 +722,13 @@ export function MarkdownEditor({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog
-        open={Boolean(uploadError)}
-        onOpenChange={(open) => {
-          if (!open) setUploadError(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {uploadErrorPhase === 'insert' ? '正文插入未完成' : '上传未完成'}
-            </DialogTitle>
-            <DialogDescription>{uploadError}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setUploadError(null)}>
-              知道了
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FeedbackDialog
+        title={uploadFeedback?.phase === 'insert' ? '正文插入未完成' : '上传未完成'}
+        type={uploadFeedback?.phase === 'insert' ? 'warning' : 'error'}
+        message={uploadFeedback?.message}
+        eventKey={uploadFeedback}
+        onClose={() => setUploadFeedback(null)}
+      />
     </div>
   );
   return fullScreen ? (

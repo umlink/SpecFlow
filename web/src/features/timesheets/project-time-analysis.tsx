@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DataTable, DataTableValue } from '@/components/common/data-table';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -128,6 +129,7 @@ function MemberDistribution({
   totalHours,
   names,
   state,
+  feedbackKey,
   onRetry,
 }: {
   members: { userId: string; hours: string }[];
@@ -135,6 +137,7 @@ function MemberDistribution({
   totalHours: string;
   names: Map<string, string>;
   state: 'loading' | 'error' | 'ready';
+  feedbackKey?: unknown;
   onRetry: () => void;
 }) {
   const sorted = [...members].sort((left, right) => Number(right.hours) - Number(left.hours));
@@ -166,7 +169,11 @@ function MemberDistribution({
         </div>
       ) : state === 'error' ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-destructive">成员投入加载失败，已保留其它汇总。</span>
+          <FeedbackDialog
+            title="成员投入加载失败"
+            message="已保留其它汇总，请重新加载成员投入。"
+            eventKey={feedbackKey}
+          />
           <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
             重试
           </Button>
@@ -313,6 +320,7 @@ export function ProjectTimeAnalysis({
   memberCount,
   memberNames,
   memberState,
+  membersFeedbackKey,
   onRetryMembers,
   canManage,
   showMembers,
@@ -322,6 +330,7 @@ export function ProjectTimeAnalysis({
   memberCount: number;
   memberNames: Map<string, string>;
   memberState: 'loading' | 'error' | 'ready';
+  membersFeedbackKey?: unknown;
   onRetryMembers: () => void;
   canManage: boolean;
   showMembers: boolean;
@@ -339,6 +348,7 @@ export function ProjectTimeAnalysis({
           totalHours={data.interval.totalHours}
           names={memberNames}
           state={memberState}
+          feedbackKey={membersFeedbackKey}
           onRetry={onRetryMembers}
         />
       ) : (

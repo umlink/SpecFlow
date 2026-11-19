@@ -281,10 +281,13 @@ describe('DataTable user preferences', () => {
     }
   });
 
-  it('preserves rows on a next-page failure and only retries on explicit request', () => {
+  it('preserves rows on a next-page failure and only retries on explicit request', async () => {
     const loadMore = vi.fn();
     render(<DataTable {...props} hasMore loadMoreError onLoadMore={loadMore} />);
     expect(screen.getByText('需求一')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: '加载更多失败' })).toBeInTheDocument();
+    expect(loadMore).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '知道了' }));
     fireEvent.scroll(screen.getByRole('region', { name: '示例列表滚动区域' }));
     expect(loadMore).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '重试加载' }));

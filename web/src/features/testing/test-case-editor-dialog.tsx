@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { prioritySchema, priorityValues } from '@/lib/work-item-definitions';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
@@ -481,9 +482,7 @@ export function TestCaseEditorDialog({
                   />
                 </Field>
                 {form.formState.errors.root?.message && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {form.formState.errors.root.message}
-                  </p>
+                  <FeedbackDialog message={form.formState.errors.root.message} />
                 )}
               </FieldGroup>
             </ScrollArea>

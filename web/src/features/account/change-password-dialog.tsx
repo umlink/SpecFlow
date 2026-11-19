@@ -1,9 +1,9 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -40,7 +40,6 @@ export function ChangePasswordDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const [message, setMessage] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
   const form = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
@@ -52,7 +51,7 @@ export function ChangePasswordDialog({
     onSuccess: () => {
       form.reset();
       setMessage(null);
-      setDone(true);
+      onOpenChange(false);
     },
     onError: (error: unknown) => setMessage(failureMessage(error)),
   });
@@ -60,7 +59,6 @@ export function ChangePasswordDialog({
     if (change.isPending) return;
     form.reset();
     setMessage(null);
-    setDone(false);
     onOpenChange(false);
   }
   return (
@@ -70,7 +68,6 @@ export function ChangePasswordDialog({
         if (!next) close();
         else {
           setMessage(null);
-          setDone(false);
           onOpenChange(true);
         }
       }}
@@ -82,88 +79,73 @@ export function ChangePasswordDialog({
             保存后其它设备上的登录会被全部退出，当前窗口继续使用。
           </DialogDescription>
         </DialogHeader>
-        {done ? (
-          <div className="flex flex-col gap-4">
-            <Alert>
-              <AlertTitle>密码已更新</AlertTitle>
-              <AlertDescription>
-                其它设备上的登录已退出。当前窗口已更新登录凭证，无需重新登录。
-              </AlertDescription>
-            </Alert>
-            <DialogFooter>
-              <Button type="button" onClick={close}>
-                知道了
-              </Button>
-            </DialogFooter>
-          </div>
-        ) : (
-          <form
-            noValidate
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              void form.handleSubmit((values) => {
-                setMessage(null);
-                change.mutate(values);
-              })(event);
-            }}
-          >
-            <FieldGroup>
-              <Field data-invalid={Boolean(form.formState.errors.currentPassword)}>
-                <FieldLabel htmlFor="current-password">当前密码</FieldLabel>
-                <Input
-                  id="current-password"
-                  type="password"
-                  autoComplete="current-password"
-                  aria-invalid={Boolean(form.formState.errors.currentPassword)}
-                  {...form.register('currentPassword')}
-                />
-                <FieldError>{form.formState.errors.currentPassword?.message}</FieldError>
-              </Field>
-              <Field data-invalid={Boolean(form.formState.errors.newPassword)}>
-                <FieldLabel htmlFor="new-password">新密码</FieldLabel>
-                <Input
-                  id="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  aria-invalid={Boolean(form.formState.errors.newPassword)}
-                  aria-describedby="new-password-hint"
-                  {...form.register('newPassword')}
-                />
-                <p id="new-password-hint" className="text-xs text-muted-foreground">
-                  8–128 个字符。
-                </p>
-                <FieldError>{form.formState.errors.newPassword?.message}</FieldError>
-              </Field>
-              <Field data-invalid={Boolean(form.formState.errors.confirmPassword)}>
-                <FieldLabel htmlFor="confirm-password">确认新密码</FieldLabel>
-                <Input
-                  id="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  aria-invalid={Boolean(form.formState.errors.confirmPassword)}
-                  {...form.register('confirmPassword')}
-                />
-                <FieldError>{form.formState.errors.confirmPassword?.message}</FieldError>
-              </Field>
-            </FieldGroup>
-            {message && (
-              <Alert variant="destructive">
-                <AlertCircle />
-                <AlertTitle>密码未修改</AlertTitle>
-                <AlertDescription>{message}</AlertDescription>
-              </Alert>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="secondary" disabled={change.isPending} onClick={close}>
-                取消
-              </Button>
-              <Button type="submit" disabled={change.isPending}>
-                {change.isPending && <Spinner />}
-                保存新密码
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            void form.handleSubmit((values) => {
+              setMessage(null);
+              change.mutate(values);
+            })(event);
+          }}
+        >
+          <FieldGroup>
+            <Field data-invalid={Boolean(form.formState.errors.currentPassword)}>
+              <FieldLabel htmlFor="current-password">当前密码</FieldLabel>
+              <Input
+                id="current-password"
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={Boolean(form.formState.errors.currentPassword)}
+                {...form.register('currentPassword')}
+              />
+              <FieldError>{form.formState.errors.currentPassword?.message}</FieldError>
+            </Field>
+            <Field data-invalid={Boolean(form.formState.errors.newPassword)}>
+              <FieldLabel htmlFor="new-password">新密码</FieldLabel>
+              <Input
+                id="new-password"
+                type="password"
+                autoComplete="new-password"
+                aria-invalid={Boolean(form.formState.errors.newPassword)}
+                aria-describedby="new-password-hint"
+                {...form.register('newPassword')}
+              />
+              <p id="new-password-hint" className="text-xs text-muted-foreground">
+                8–128 个字符。
+              </p>
+              <FieldError>{form.formState.errors.newPassword?.message}</FieldError>
+            </Field>
+            <Field data-invalid={Boolean(form.formState.errors.confirmPassword)}>
+              <FieldLabel htmlFor="confirm-password">确认新密码</FieldLabel>
+              <Input
+                id="confirm-password"
+                type="password"
+                autoComplete="new-password"
+                aria-invalid={Boolean(form.formState.errors.confirmPassword)}
+                {...form.register('confirmPassword')}
+              />
+              <FieldError>{form.formState.errors.confirmPassword?.message}</FieldError>
+            </Field>
+          </FieldGroup>
+          {message && (
+            <FeedbackDialog
+              title="密码未修改"
+              eventKey={message}
+              message={message}
+              onClose={() => setMessage(null)}
+            />
+          )}
+          <DialogFooter>
+            <Button type="button" variant="secondary" disabled={change.isPending} onClick={close}>
+              取消
+            </Button>
+            <Button type="submit" disabled={change.isPending}>
+              {change.isPending && <Spinner />}
+              保存新密码
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

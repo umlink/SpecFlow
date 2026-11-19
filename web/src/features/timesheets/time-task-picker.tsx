@@ -1,8 +1,9 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useId, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { timeTaskOptionsQuery } from './queries';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -83,7 +84,24 @@ export function TimeTaskPicker({
           加载更多任务
         </Button>
       )}
-      {tasks.isError && <FieldDescription>任务选项加载失败，请调整编码后重试。</FieldDescription>}
+      {tasks.isError && (
+        <>
+          <FeedbackDialog
+            title="任务选项加载失败"
+            message="请调整编码或重新加载。"
+            eventKey={tasks.error}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              void (tasks.isFetchNextPageError ? tasks.fetchNextPage() : tasks.refetch())
+            }
+          >
+            重新加载任务
+          </Button>
+        </>
+      )}
     </Field>
   );
 }

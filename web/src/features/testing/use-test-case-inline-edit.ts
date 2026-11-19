@@ -10,6 +10,8 @@ export type TestCaseInlineFailure = {
   caseId: string;
   message: string;
   needsRefresh: boolean;
+  /** The write may have committed; only an explicit read can settle it. */
+  unknown: boolean;
 };
 
 export type TestCaseInlineEdit = {
@@ -23,19 +25,35 @@ export type TestCaseInlineEdit = {
   disabled: boolean;
 };
 
-function describeFailure(cause: unknown): { message: string; needsRefresh: boolean } {
+function describeFailure(cause: unknown): {
+  message: string;
+  needsRefresh: boolean;
+  unknown: boolean;
+} {
   if (cause instanceof ApiError) {
     if (cause.code === serverErrorCodes.VERSION_CONFLICT)
-      return { message: '该用例已被他人更新，请回查最新内容后重新提交。', needsRefresh: true };
+      return {
+        message: '该用例已被他人更新，请回查最新内容后重新提交。',
+        needsRefresh: true,
+        unknown: false,
+      };
     if (cause.code === serverErrorCodes.STATE_CONFLICT)
-      return { message: '当前状态不允许该操作，请回查后核对。', needsRefresh: true };
+      return {
+        message: '当前状态不允许该操作，请回查后核对。',
+        needsRefresh: true,
+        unknown: false,
+      };
     if (cause.code === serverErrorCodes.PROJECT_ARCHIVED)
-      return { message: '项目已归档，无法修改用例。', needsRefresh: true };
+      return { message: '项目已归档，无法修改用例。', needsRefresh: true, unknown: false };
     if (cause.status === null || cause.status >= 500)
-      return { message: '结果未知：请求可能已生效，请回查该用例后再操作。', needsRefresh: true };
-    return { message: cause.message || '保存失败，请重试。', needsRefresh: false };
+      return {
+        message: '结果未知：请求可能已生效，请回查该用例后再操作。',
+        needsRefresh: true,
+        unknown: true,
+      };
+    return { message: cause.message || '保存失败，请重试。', needsRefresh: false, unknown: false };
   }
-  return { message: '网络异常，结果未知，请回查该用例。', needsRefresh: true };
+  return { message: '网络异常，结果未知，请回查该用例。', needsRefresh: true, unknown: true };
 }
 
 /**
@@ -87,7 +105,12 @@ export function useTestCaseInlineEdit({
         syncTestCaseListWrite(client, tenantId, projectId, fresh);
         setFailure(null);
       } catch {
-        setFailure({ caseId, message: '回查失败，请稍后重试。', needsRefresh: true });
+        setFailure({
+          caseId,
+          message: '回查失败，请稍后重试。',
+          needsRefresh: true,
+          unknown: false,
+        });
       }
     },
     [client, tenantId, projectId],

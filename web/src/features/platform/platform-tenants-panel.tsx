@@ -1,11 +1,12 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { DataTable } from '@/components/common/data-table';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Building2, Check, Copy, MailPlus, Plus, RefreshCw } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Building2, Check, Copy, MailPlus, Plus, RefreshCw } from 'lucide-react';
+
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -89,7 +90,11 @@ function CopyLink({ label, url }: { label: string; url: string }) {
           {state === 'done' ? '已复制' : '复制链接'}
         </Button>
         {state === 'failed' && (
-          <span className="text-xs text-destructive">复制失败，请手动选择上方链接。</span>
+          <FeedbackDialog
+            title="复制失败"
+            message="请手动选择上方链接。"
+            onClose={() => setState('idle')}
+          />
         )}
       </div>
     </div>
@@ -169,11 +174,12 @@ function InviteDialog({
               </Field>
             </FieldGroup>
             {message && (
-              <Alert variant="destructive">
-                <AlertCircle />
-                <AlertTitle>邀请未生成</AlertTitle>
-                <AlertDescription>{message}</AlertDescription>
-              </Alert>
+              <FeedbackDialog
+                title="邀请未生成"
+                eventKey={message}
+                message={message}
+                onClose={() => setMessage(null)}
+              />
             )}
             <DialogFooter>
               <Button
@@ -283,11 +289,12 @@ function CreateTenantDialog({ onClose }: { onClose: () => void }) {
               </Field>
             </FieldGroup>
             {message && (
-              <Alert variant="destructive">
-                <AlertCircle />
-                <AlertTitle>组织未创建</AlertTitle>
-                <AlertDescription>{message}</AlertDescription>
-              </Alert>
+              <FeedbackDialog
+                title="组织未创建"
+                eventKey={message}
+                message={message}
+                onClose={() => setMessage(null)}
+              />
             )}
             <DialogFooter>
               <Button
@@ -348,11 +355,12 @@ export function PlatformTenantsPanel() {
         </Button>
       </div>
       {message && (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>操作未完成</AlertTitle>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
+        <FeedbackDialog
+          title="操作未完成"
+          eventKey={message}
+          message={message}
+          onClose={() => setMessage(null)}
+        />
       )}
       {query.isPending ? (
         <div role="status" aria-label="正在加载组织" className="flex flex-col gap-2">
@@ -361,11 +369,13 @@ export function PlatformTenantsPanel() {
           ))}
         </div>
       ) : query.isError ? (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>无法加载组织列表</AlertTitle>
-          <AlertDescription>
-            {query.error instanceof ApiError ? query.error.message : '请稍后重试。'}
+        <>
+          <FeedbackDialog
+            title="无法加载组织列表"
+            eventKey={query.error}
+            message={<>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</>}
+          />
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="secondary"
@@ -375,8 +385,8 @@ export function PlatformTenantsPanel() {
               <RefreshCw data-icon="inline-start" />
               重试
             </Button>
-          </AlertDescription>
-        </Alert>
+          </div>
+        </>
       ) : rows.length === 0 ? (
         <Card variant="section">
           <CardHeader>

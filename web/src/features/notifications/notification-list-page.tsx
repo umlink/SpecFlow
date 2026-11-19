@@ -1,8 +1,9 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
-import { AlertCircle, Bell, RefreshCw } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Bell, RefreshCw } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -66,6 +67,8 @@ export function NotificationListPage() {
   });
   const markError = markAll.isError ? markAll.error : markRead.error;
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const accessLost =
+    query.error instanceof ApiError && [401, 403, 404].includes(query.error.status ?? 0);
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
       const values = new URLSearchParams(previous);
@@ -109,24 +112,23 @@ export function NotificationListPage() {
         </div>
       </header>
       {(markRead.isError || markAll.isError) && (
-        <Alert variant="destructive">
-          <AlertTitle>标记已读未完成</AlertTitle>
-          <AlertDescription>
-            {markError instanceof ApiError
-              ? markError.message
-              : '请检查网络后重试，本次未确认成功。'}
-          </AlertDescription>
-        </Alert>
+        <FeedbackDialog
+          title="标记已读未完成"
+          eventKey={markError}
+          message={
+            markError instanceof ApiError ? markError.message : '请检查网络后重试，本次未确认成功。'
+          }
+        />
       )}
       {unread.isError && (
-        <Alert variant="destructive">
-          <AlertTitle>未读数量加载失败</AlertTitle>
-          <AlertDescription>
+        <>
+          <FeedbackDialog title="未读数量加载失败" eventKey={unread.error} message="请稍后重试。" />
+          <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={() => void unread.refetch()}>
               重新加载未读数量
             </Button>
-          </AlertDescription>
-        </Alert>
+          </div>
+        </>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Tabs
@@ -165,21 +167,34 @@ export function NotificationListPage() {
           刷新
         </Button>
       </div>
+      {query.isFetchNextPageError && !accessLost && (
+        <FeedbackDialog
+          title="更多通知加载失败"
+          eventKey={query.error}
+          message="已保留当前通知，请点击加载更多通知重试。"
+        />
+      )}
       {query.isPending ? (
         listSkeleton()
-      ) : query.isError ? (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>通知加载失败</AlertTitle>
-          <AlertDescription>
-            <p>
-              {query.error instanceof ApiError && [403, 404].includes(query.error.status ?? 0)
-                ? '当前组织或账号已不可用，请重新确认访问资格。'
-                : '请稍后重试，或检查网络连接。'}
-            </p>
-            {query.error instanceof ApiError && query.error.requestId && (
-              <p className="break-all text-xs">请求编号：{query.error.requestId}</p>
-            )}
+      ) : query.isError && (!query.isFetchNextPageError || accessLost) ? (
+        <>
+          <FeedbackDialog
+            title="通知加载失败"
+            eventKey={query.error}
+            message={
+              <>
+                <p>
+                  {query.error instanceof ApiError && [403, 404].includes(query.error.status ?? 0)
+                    ? '当前组织或账号已不可用，请重新确认访问资格。'
+                    : '请稍后重试，或检查网络连接。'}
+                </p>
+                {query.error instanceof ApiError && query.error.requestId && (
+                  <p className="break-all text-xs">请求编号：{query.error.requestId}</p>
+                )}
+              </>
+            }
+          />
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="secondary"
@@ -189,8 +204,8 @@ export function NotificationListPage() {
               <RefreshCw data-icon="inline-start" />
               重新加载
             </Button>
-          </AlertDescription>
-        </Alert>
+          </div>
+        </>
       ) : rows.length ? (
         <div className="flex min-w-0 flex-col gap-3">
           <ul className="m-0 list-none divide-y rounded-xl p-0 ring-1 ring-border">

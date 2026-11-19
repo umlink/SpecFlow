@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, FileUp, Upload } from 'lucide-react';
@@ -63,11 +64,13 @@ export function TestCaseImportDialog({
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [result, setResult] = useState<TestCaseImportResult | null>(null);
   const [templatePending, setTemplatePending] = useState<TestCaseImportFormat | null>(null);
   const scope = `${tenantId}:${projectId}:${requirementId ?? ''}`;
   function selectFile(next: File | undefined) {
     setError(null);
+    setLocalError(null);
     setResult(null);
     idempotency.current = null;
     if (!next) {
@@ -76,12 +79,12 @@ export function TestCaseImportDialog({
     }
     if (next.size > maxSize) {
       setFile(null);
-      setError('上传文件不能超过 5 MiB。');
+      setLocalError('上传文件不能超过 5 MiB。');
       return;
     }
     if (!next.name.toLowerCase().endsWith(extension[format])) {
       setFile(null);
-      setError(`当前格式请选择 ${extension[format]} 文件。`);
+      setLocalError(`当前格式请选择 ${extension[format]} 文件。`);
       return;
     }
     setFile(next);
@@ -113,6 +116,7 @@ export function TestCaseImportDialog({
     setFormat(value);
     setFile(null);
     setError(null);
+    setLocalError(null);
     setResult(null);
     idempotency.current = null;
   }
@@ -120,6 +124,7 @@ export function TestCaseImportDialog({
     if (!requirementId) return;
     setTemplatePending(value);
     setError(null);
+    setLocalError(null);
     void downloadTestCaseImportTemplate(tenantId, projectId, requirementId, value)
       .catch((cause: unknown) => setError(failureMessage(cause)))
       .finally(() => setTemplatePending(null));
@@ -222,31 +227,41 @@ export function TestCaseImportDialog({
                 event.target.value = '';
               }}
             />
-            {error && (
+            {localError && (
               <Alert variant="destructive">
                 <AlertTitle>导入失败</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>{localError}</AlertDescription>
               </Alert>
             )}
-            {result && (
-              <Alert>
-                <AlertTitle>导入完成</AlertTitle>
-                <AlertDescription className="space-y-2">
-                  <p>
-                    成功导入 {result.importedCount} 条，重复跳过 {result.duplicateCount}{' '}
-                    条，校验失败 {result.invalidCount} 条。
-                  </p>
-                  {result.errors.length > 0 && (
-                    <ul className="max-h-48 list-inside list-disc space-y-1 overflow-y-auto pr-1">
-                      {result.errors.map((item, index) => (
-                        <li key={`${item.row}:${item.title ?? ''}:${index}`}>
-                          第 {item.row} 行{item.title ? `「${item.title}」` : ''}：{item.reason}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </AlertDescription>
-              </Alert>
+            {error && <FeedbackDialog title="导入失败" message={error} />}
+            {result && result.invalidCount === 0 && (
+              <div aria-label="导入报告" className="text-sm text-muted-foreground">
+                新增 {result.importedCount} 条，重复跳过 {result.duplicateCount} 条。
+              </div>
+            )}
+            {result && result.invalidCount > 0 && (
+              <FeedbackDialog
+                type="warning"
+                title="导入完成"
+                eventKey={result}
+                message={
+                  <div className="space-y-2">
+                    <p>
+                      成功导入 {result.importedCount} 条，重复跳过 {result.duplicateCount}{' '}
+                      条，校验失败 {result.invalidCount} 条。
+                    </p>
+                    {result.errors.length > 0 && (
+                      <ul className="max-h-48 list-inside list-disc space-y-1 overflow-y-auto pr-1">
+                        {result.errors.map((item, index) => (
+                          <li key={`${item.row}:${item.title ?? ''}:${index}`}>
+                            第 {item.row} 行{item.title ? `「${item.title}」` : ''}：{item.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                }
+              />
             )}
           </div>
         )}

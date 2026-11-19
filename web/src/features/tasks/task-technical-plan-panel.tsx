@@ -1,10 +1,10 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Save } from 'lucide-react';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { Button } from '@/components/ui/button';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Empty, EmptyHeader, EmptyTitle, EmptyContent } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
@@ -36,6 +36,7 @@ export function TaskTechnicalPlanPanel({
   const lock = useRef(false);
   const request = useRef<{ fingerprint: string; key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [feedbackType, setFeedbackType] = useState<'error' | 'warning'>('error');
   const [accessDenied, setAccessDenied] = useState(false);
   const unavailable =
     accessDenied ||
@@ -64,17 +65,20 @@ export function TaskTechnicalPlanPanel({
       client.setQueryData(taskPlanQuery(tenantId, projectId, taskId).queryKey, result);
       setDraft(null);
       request.current = null;
-      void invalidateTaskScope(client, tenantId, projectId, taskId).catch(() =>
-        setError('方案已保存，部分界面刷新失败，请重新加载。'),
-      );
+      void invalidateTaskScope(client, tenantId, projectId, taskId).catch(() => {
+        setFeedbackType('warning');
+        setError('方案已保存，部分界面刷新失败，请重新加载。');
+      });
     } catch (cause) {
+      setFeedbackType('error');
       if (cause instanceof ApiError && [403, 404].includes(cause.status ?? 0))
         setAccessDenied(true);
-      setError(
-        cause instanceof ApiError && cause.status === 409
-          ? '来源或任务已变化。草稿已保留；请核对最新上下文后修订，不能直接覆盖。'
-          : '方案保存失败，请保留草稿并核对平台结果。',
-      );
+      let feedbackMessage = '方案保存失败，请保留草稿并核对平台结果。';
+      if (cause instanceof ApiError && cause.status === 409)
+        feedbackMessage = '来源或任务已变化。草稿已保留；请核对最新上下文后修订，不能直接覆盖。';
+      else if (cause instanceof ApiError && [403, 404].includes(cause.status ?? 0))
+        feedbackMessage = '当前无权查看或编辑此方案。';
+      setError(feedbackMessage);
     } finally {
       lock.current = false;
       setSaving(false);
@@ -96,25 +100,19 @@ export function TaskTechnicalPlanPanel({
       {query.isPending ? (
         <Skeleton className="h-32 w-full" />
       ) : query.isError ? (
-        <Alert variant="destructive">
-          <AlertTitle>技术方案加载失败</AlertTitle>
-          <AlertDescription>
-            <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
-              重新加载
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <>
+          <FeedbackDialog
+            title="技术方案加载失败"
+            message="技术方案加载失败"
+            eventKey={query.errorUpdatedAt}
+          />
+          <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
+            重新加载
+          </Button>
+        </>
       ) : null}
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      {unavailable ? (
-        <Alert variant="destructive">
-          <AlertDescription>当前无权查看或编辑此方案。</AlertDescription>
-        </Alert>
-      ) : draft ? (
+      {error && <FeedbackDialog type={feedbackType} message={error} />}
+      {unavailable ? null : draft ? (
         <>
           <MarkdownEditor
             ariaLabel="技术方案正文"

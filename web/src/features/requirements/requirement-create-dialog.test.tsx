@@ -21,6 +21,11 @@ it('unknown result freezes input and closing/reopening replays the original comm
   fireEvent.change(screen.getByLabelText('需求描述'), { target: { value: '完整原正文' } });
   submit();
   await screen.findByText('网络结果尚未确定，请手动恢复后再试。');
+  await acknowledgeResult();
+  expect(server.writes).toHaveLength(1);
+  const beforeUnload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(beforeUnload);
+  expect(beforeUnload.defaultPrevented).toBe(true);
   expect(screen.getByLabelText('需求描述')).toBeDisabled();
   expect(screen.getByLabelText('需求验收标准')).toBeDisabled();
   expect(screen.getByLabelText('负责人', { exact: true })).toBeDisabled();
@@ -32,6 +37,7 @@ it('unknown result freezes input and closing/reopening replays the original comm
   fireEvent.click(screen.getByRole('button', { name: '收起' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: '新建需求' }));
+  if (screen.queryByRole('button', { name: '知道了' })) await acknowledgeResult();
   expect(screen.getByLabelText('标题')).toHaveValue('原始创建');
   recover();
   await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
@@ -61,6 +67,7 @@ it.each(['500', 'invalid', 'malformed'] as const)(
     const { onCreated } = await openCreate();
     submit();
     await screen.findByText('结果尚未确定，可能已创建');
+    await acknowledgeResult();
     recover();
     await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
     expect(server.rows).toHaveLength(1);
@@ -132,6 +139,7 @@ it('a validation rejection without prior uncertainty unlocks corrected input as 
   const { onCreated } = await openCreate();
   submit();
   await screen.findByText('标题不合规则');
+  await acknowledgeResult();
   expect(screen.getByLabelText('标题')).not.toBeDisabled();
   fireEvent.change(screen.getByLabelText('标题'), { target: { value: '修正标题' } });
   submit();
@@ -148,8 +156,10 @@ it('a business 409 after uncertainty never clears the first identity or unlocks 
   const { onCreated } = await openCreate();
   submit();
   await screen.findByText('结果尚未确定，可能已创建');
+  await acknowledgeResult();
   recover();
   await screen.findByText('状态冲突');
+  await acknowledgeResult();
   expect(screen.getByLabelText('标题')).toBeDisabled();
   recover();
   await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
@@ -169,8 +179,10 @@ it.each([
   await openCreate();
   submit();
   await screen.findByText('结果尚未确定，可能已创建');
+  await acknowledgeResult();
   recover();
   await screen.findByText('需要核验');
+  await acknowledgeResult();
   expect(screen.getByRole('button', { name: '重试原请求/找回结果' })).toBeDisabled();
   expect(screen.getByLabelText('标题')).toBeDisabled();
   recover();
@@ -186,6 +198,7 @@ it('SPA remount restores only its user/tenant/project and success clears no othe
   });
   submit();
   await screen.findByText('结果尚未确定，可能已创建');
+  await acknowledgeResult();
   original.view.unmount();
   const anotherProject = await openCreate({ project: uuid(42), fill: false });
   expect(screen.getByLabelText('标题')).not.toBeDisabled();
@@ -201,6 +214,7 @@ it('SPA remount restores only its user/tenant/project and success clears no othe
   anotherTenant.view.unmount();
   setIdentity(server.userId);
   const restored = await openCreate({ fill: false });
+  await acknowledgeResult();
   expect(screen.getByLabelText('标题')).toBeDisabled();
   expect(screen.getByLabelText('标题')).toHaveValue('原始创建');
   recover();
@@ -224,10 +238,12 @@ it('after seven days remount keeps the record but cannot blindly replay', async 
   const started = Date.now();
   submit();
   await screen.findByText('结果尚未确定，可能已创建');
+  await acknowledgeResult();
   original.view.unmount();
   vi.spyOn(Date, 'now').mockReturnValue(started + 7 * 24 * 60 * 60 * 1000 + 1000);
   await openCreate({ fill: false });
   expect(screen.getByText(/原请求已超过7天/)).toBeInTheDocument();
+  await acknowledgeResult();
   expect(screen.getByRole('button', { name: '重试原请求/找回结果' })).toBeDisabled();
   recover();
   expect(server.writes).toHaveLength(1);
@@ -238,6 +254,7 @@ it('route leave confirmation preserves a collapsed unknown operation across list
   const { router, onCreated } = await openCreate();
   submit();
   await screen.findByText('结果尚未确定，可能已创建');
+  await acknowledgeResult();
   fireEvent.click(screen.getByRole('button', { name: '收起' }));
   await act(async () => {
     await router.navigate('/away');
@@ -249,6 +266,7 @@ it('route leave confirmation preserves a collapsed unknown operation across list
     await router.navigate('/');
   });
   fireEvent.click(screen.getByRole('button', { name: '新建需求' }));
+  if (screen.queryByRole('button', { name: '知道了' })) await acknowledgeResult();
   expect(screen.getByLabelText('标题')).toHaveValue('原始创建');
   recover();
   await waitFor(() => expect(onCreated).toHaveBeenCalledOnce());
@@ -276,11 +294,23 @@ it('a late success under a different user cannot clear or write the prior record
   expect(original.onCreated).not.toHaveBeenCalled();
   setIdentity(server.userId);
   const restored = await openCreate({ fill: false });
+  await acknowledgeResult();
   expect(screen.getByLabelText('标题')).toBeDisabled();
   recover();
   await screen.findByText('回放校验拒绝');
+  await acknowledgeResult();
   expect(screen.getByLabelText('标题')).toBeDisabled();
   recover();
   await waitFor(() => expect(restored.onCreated).toHaveBeenCalledOnce());
   expect(server.rows).toHaveLength(1);
 });
+
+async function acknowledgeResult() {
+  const dialog = await screen.findByRole('alertdialog');
+  expect(dialog).toHaveAttribute(
+    'data-feedback-type',
+    dialog.textContent?.includes('结果尚未确定') ? 'warning' : 'error',
+  );
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+}

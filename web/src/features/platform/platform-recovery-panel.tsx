@@ -1,9 +1,10 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Check, Copy, KeyRound } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Check, Copy, KeyRound } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -65,12 +66,9 @@ export function PlatformRecoveryPanel() {
         <CardContent className="flex flex-col gap-4">
           {issued ? (
             <div className="flex flex-col gap-3">
-              <Alert>
-                <AlertTitle>重置链接已签发</AlertTitle>
-                <AlertDescription>
-                  {expiresLabel(issued.expiresAt)} 前有效，只能使用一次。
-                </AlertDescription>
-              </Alert>
+              <p className="text-sm text-muted-foreground">
+                {expiresLabel(issued.expiresAt)} 前有效，只能使用一次。
+              </p>
               <code className="block overflow-x-auto rounded-lg bg-muted px-3 py-2 text-xs break-all">
                 {issued.resetUrl}
               </code>
@@ -84,7 +82,11 @@ export function PlatformRecoveryPanel() {
                   {copied === 'done' ? '已复制' : '复制链接'}
                 </Button>
                 {copied === 'failed' && (
-                  <span className="text-xs text-destructive">复制失败，请手动选择上方链接。</span>
+                  <FeedbackDialog
+                    title="复制失败"
+                    message="请手动选择上方链接。"
+                    onClose={() => setCopied('idle')}
+                  />
                 )}
                 <Button
                   type="button"
@@ -137,11 +139,12 @@ export function PlatformRecoveryPanel() {
                 </Field>
               </FieldGroup>
               {message && (
-                <Alert variant="destructive">
-                  <AlertCircle />
-                  <AlertTitle>链接未签发</AlertTitle>
-                  <AlertDescription>{message}</AlertDescription>
-                </Alert>
+                <FeedbackDialog
+                  title="链接未签发"
+                  eventKey={message}
+                  message={message}
+                  onClose={() => setMessage(null)}
+                />
               )}
               <Button type="submit" disabled={issue.isPending} className="w-fit">
                 {issue.isPending && <Spinner />}

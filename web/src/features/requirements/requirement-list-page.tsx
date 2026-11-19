@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import {
   priorityValues,
   requirementStatusValues as requirementStatuses,
@@ -11,7 +12,7 @@ import { useMemo } from 'react';
 import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { FileText, RotateCcw, Search, TriangleAlert } from 'lucide-react';
+import { FileText, RotateCcw, Search } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -323,10 +324,11 @@ export function RequirementListPage() {
           />
         )}
         {query.isSuccess && rows.length === 0 && (query.data.pages[0]?.total ?? 0) > 0 && (
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <TriangleAlert className="size-3.5" aria-hidden="true" />
-            列表数据与统计不一致，请刷新重试。
-          </p>
+          <FeedbackDialog
+            type="warning"
+            message="列表数据与统计不一致，请刷新重试。"
+            eventKey={query.data}
+          />
         )}
       </div>
     </div>

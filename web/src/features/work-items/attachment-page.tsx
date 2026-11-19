@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 /* eslint-disable jsx-a11y/media-has-caption -- Uploaded media has no caption-track API; retain native playback controls. */
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -53,9 +54,7 @@ export function AttachmentPage() {
         )}
       </header>
       {error ? (
-        <p role="alert" className="p-5 text-sm text-destructive">
-          {error}
-        </p>
+        <FeedbackDialog title="附件打开失败" message={error} />
       ) : !file ? (
         <p role="status" className="p-5 text-sm text-muted-foreground">
           正在打开附件…

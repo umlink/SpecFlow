@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { ProjectLabelsPanel } from '@/features/labels';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +34,7 @@ import {
 } from './queries';
 import { projectSettingsFormSchema } from './schemas';
 import type { Project, ProjectSettingsFormValues } from './schemas';
-import { ProjectEmpty, ProjectError } from './project-feedback';
+import { ProjectError } from './project-feedback';
 import { ProjectMembersCard } from './project-settings-members';
 
 function SettingsLoading() {
@@ -187,17 +188,20 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
             </Alert>
           )}
           {errors.root?.message && (
-            <Alert variant="destructive">
-              <AlertTitle>保存未完成</AlertTitle>
-              <AlertDescription>
-                {errors.root.message}
+            <>
+              <FeedbackDialog
+                title="保存未完成"
+                eventKey={errors.root}
+                message={<>{errors.root.message}</>}
+              />
+              <div className="flex flex-wrap gap-2">
                 {stale && (
                   <Button type="button" variant="secondary" size="sm" onClick={() => void reload()}>
                     加载最新内容
                   </Button>
                 )}
-              </AlertDescription>
-            </Alert>
+              </div>
+            </>
           )}
           <div>
             <Button type="submit" disabled={archived || mutation.isPending || isSubmitting}>
@@ -291,10 +295,9 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
             </DialogDescription>
           </DialogHeader>
           {error && (
-            <Alert variant="destructive">
-              <AlertTitle>操作未完成</AlertTitle>
-              <AlertDescription>
-                {error}
+            <>
+              <FeedbackDialog title="操作未完成" eventKey={error} message={<>{error}</>} />
+              <div className="flex flex-wrap gap-2">
                 {stale && (
                   <Button
                     type="button"
@@ -310,8 +313,8 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
                     刷新设置
                   </Button>
                 )}
-              </AlertDescription>
-            </Alert>
+              </div>
+            </>
           )}
           <DialogFooter>
             <Button
@@ -347,18 +350,19 @@ export function ProjectSettingsPage() {
     const denied = query.error instanceof ApiError && query.error.status === 403;
     if (denied)
       return (
-        <ProjectEmpty
-          title="没有管理权限"
-          description="项目设置仅项目负责人、项目管理员与组织管理员可访问；普通成员可使用概览与业务页签。"
-          action={
-            <Link
-              to={paths.project(tenantId, projectId)}
-              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-            >
-              返回项目概览
-            </Link>
-          }
-        />
+        <>
+          <FeedbackDialog
+            title="没有管理权限"
+            message="项目设置仅项目负责人、项目管理员与组织管理员可访问；普通成员可使用概览与业务页签。"
+            eventKey={query.error}
+          />
+          <Link
+            to={paths.project(tenantId, projectId)}
+            className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+          >
+            返回项目概览
+          </Link>
+        </>
       );
     return (
       <ProjectError
@@ -379,10 +383,17 @@ export function ProjectSettingsPage() {
         </p>
       </div>
       {query.isError && (
-        <Alert variant="destructive">
-          <AlertTitle>项目信息刷新失败</AlertTitle>
-          <AlertDescription>
-            <p>上次确认的内容与当前输入已保留，请重试刷新。</p>
+        <>
+          <FeedbackDialog
+            title="项目信息刷新失败"
+            eventKey={query.error}
+            message={
+              <>
+                <p>上次确认的内容与当前输入已保留，请重试刷新。</p>
+              </>
+            }
+          />
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="secondary"
@@ -392,8 +403,8 @@ export function ProjectSettingsPage() {
             >
               重试刷新
             </Button>
-          </AlertDescription>
-        </Alert>
+          </div>
+        </>
       )}
       <div className="flex flex-col gap-6">
         <BasicInfoCard tenantId={tenantId} project={project} />

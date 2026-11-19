@@ -68,7 +68,7 @@ it('requires explicit review before retrying module save or delete and preserves
     target: { value: 'local draft' },
   });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
-  await screen.findByRole('alert');
+  await dismissFeedback();
   expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
   expect(screen.getByRole('button', { name: '删除模块 original' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
@@ -100,7 +100,7 @@ it('blocks module review and writes after a background 404 while retaining its d
     target: { value: 'draft' },
   });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
-  await screen.findByRole('alert');
+  await dismissFeedback();
   fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
   await screen.findByRole('textbox', { name: '服务器最新内容' });
   vi.mocked(readApi).mockRejectedValue(new ApiError(404, serverErrorCodes.NOT_FOUND, 'missing'));
@@ -110,6 +110,7 @@ it('blocks module review and writes after a background 404 while retaining its d
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: '已核对，保留我的编辑' })).not.toBeInTheDocument(),
   );
+  await closeReadFeedback();
   expect(screen.getByRole('textbox', { name: '业务模块名称' })).toHaveValue('draft');
   expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
   expect(screen.getByRole('button', { name: '删除模块 original' })).toBeDisabled();
@@ -122,17 +123,19 @@ it('uses the reviewed module version only after a new delete confirmation', asyn
   vi.mocked(api.deleteBusinessModule)
     .mockRejectedValueOnce(new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'conflict'))
     .mockResolvedValue({ version: 3 });
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
   conflictHarness();
   fireEvent.click(await screen.findByRole('button', { name: '编辑模块 original' }));
   fireEvent.click(screen.getByRole('button', { name: '删除模块 original' }));
-  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: '删除模块' }));
+  await dismissFeedback();
   expect(screen.getByRole('button', { name: '删除模块 original' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
   await screen.findByRole('textbox', { name: '服务器最新内容' });
   fireEvent.click(screen.getByRole('button', { name: '已核对，保留我的编辑' }));
   expect(api.deleteBusinessModule).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: '删除模块 latest' }));
+  expect(api.deleteBusinessModule).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: '删除模块' }));
   await waitFor(() =>
     expect(api.deleteBusinessModule).toHaveBeenLastCalledWith(
       tenantA,
@@ -142,7 +145,6 @@ it('uses the reviewed module version only after a new delete confirmation', asyn
       2,
     ),
   );
-  expect(confirm).toHaveBeenCalledTimes(2);
 });
 it.each([403, 404, 500])(
   'handles module recovery read %s without losing or exposing inappropriate drafts',
@@ -159,7 +161,7 @@ it.each([403, 404, 500])(
       target: { value: 'draft' },
     });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await screen.findByRole('alert');
+    await dismissFeedback();
     fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
     if (status === 403) {
       await screen.findByText('无权访问业务模块。');
@@ -171,6 +173,7 @@ it.each([403, 404, 500])(
           expect(screen.queryByRole('button', { name: '查看最新内容' })).not.toBeInTheDocument(),
         );
       else await screen.findByText('最新内容加载失败，当前输入已保留，请重试。');
+      await closeReadFeedback();
       expect(screen.getByRole('textbox', { name: '业务模块名称' })).toHaveValue('draft');
       expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
     }
@@ -190,7 +193,8 @@ it.each(['STATE_CONFLICT', 'PROJECT_ARCHIVED'] as const)(
       target: { value: 'draft' },
     });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(code);
+    expect(await screen.findByRole('alertdialog', { name: '操作未完成' })).toHaveTextContent(code);
+    await dismissFeedback();
     expect(screen.getByRole('textbox', { name: '业务模块名称' })).toHaveValue('draft');
     expect(screen.queryByRole('button', { name: '查看最新内容' })).not.toBeInTheDocument();
     if (code === 'PROJECT_ARCHIVED') {
@@ -215,9 +219,10 @@ it('does not rebind a missing module to another module during review', async () 
     target: { value: 'draft' },
   });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
-  await screen.findByRole('alert');
+  await dismissFeedback();
   fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
   await screen.findByText('模块已删除，不能继续写入。');
+  await closeReadFeedback();
   expect(screen.getByRole('textbox', { name: '业务模块名称' })).toHaveValue('draft');
   expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
   expect(screen.getByRole('button', { name: '删除模块 original' })).toBeDisabled();
@@ -272,3 +277,17 @@ it('merges added modules without dropping existing ones and unlocks before backg
   view.unmount();
   client.clear();
 });
+
+async function dismissFeedback() {
+  const dialog = await screen.findByRole('alertdialog', { name: '操作未完成' });
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  return dialog;
+}
+async function closeReadFeedback() {
+  const buttons = screen.queryAllByRole('button', { name: '知道了' });
+  for (const button of buttons) fireEvent.click(button);
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: '知道了' })).not.toBeInTheDocument(),
+  );
+}

@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ArrowRight, Building2, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
@@ -12,7 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import { ApiError } from '@/lib/api/client';
 import { useSession, switchTenantSession, logoutSession, recoverSession } from '@/lib/auth/session';
 import { paths } from '@/lib/paths';
@@ -23,11 +24,13 @@ export function OrganizationsPage() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [feedbackType, setFeedbackType] = useState<'error' | 'warning'>('error');
   const isPlatformAdmin = session.user?.platformRole === 'platform_admin';
   async function enter(id: string) {
     if (busy) return;
     setBusy(id);
     setError(null);
+    setFeedbackType('error');
     try {
       await switchTenantSession(id);
       await navigate(paths.workbench(id));
@@ -39,6 +42,7 @@ export function OrganizationsPage() {
   }
   async function refresh() {
     setBusy('refresh');
+    setFeedbackType('error');
     try {
       await recoverSession();
     } catch (cause: unknown) {
@@ -53,6 +57,7 @@ export function OrganizationsPage() {
       await logoutSession();
       await navigate(paths.login, { replace: true });
     } catch (cause: unknown) {
+      setFeedbackType('warning');
       setError(cause instanceof ApiError ? cause.message : '退出结果尚未确认，请重试。');
     } finally {
       setBusy(null);
@@ -95,10 +100,13 @@ export function OrganizationsPage() {
             </p>
           </div>
           {error && (
-            <Alert variant="destructive">
-              <AlertTitle>操作未完成</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
+            <FeedbackDialog
+              type={feedbackType}
+              title={feedbackType === 'warning' ? '退出结果尚未确认' : '操作未完成'}
+              eventKey={error}
+              message={error}
+              onClose={() => setError(null)}
+            />
           )}
           <Card variant="section">
             <CardHeader>

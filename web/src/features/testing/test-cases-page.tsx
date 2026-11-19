@@ -1,4 +1,4 @@
-import { ErrorDialog } from '@/components/common/error-dialog';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { isPriority } from '@/lib/work-item-definitions';
 import { priorityValues } from '@/lib/work-item-definitions';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -15,7 +15,6 @@ import {
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Select,
@@ -507,20 +506,30 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           requirementId={requirementId}
         />
       )}
-      <ErrorDialog
-        error={failure && !failureDismissed ? failure.message : null}
+      <FeedbackDialog
+        type={failure?.unknown ? 'warning' : 'error'}
+        title={failure?.unknown ? '结果尚未确定' : '操作未完成'}
+        eventKey={failure}
+        message={failure && !failureDismissed ? failure.message : null}
         onClose={() => setDismissedFailure(failure)}
         actions={
-          failure
-            ? [{ label: '回查该用例', onClick: () => void inlineEdit.refresh(failure.caseId) }]
-            : []
+          failure && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void inlineEdit.refresh(failure.caseId)}
+            >
+              回查该用例
+            </Button>
+          )
         }
       />
-      <ErrorDialog
-        error={
+      <FeedbackDialog
+        message={
           summarySelected && defectCaseQuery.isError ? '用例详情加载失败，请重新添加缺陷。' : null
         }
-        onClose={() => setDefectTarget(null)}
+        eventKey={defectCaseQuery.errorUpdatedAt}
       />
       {failureDismissed && (
         <Button
@@ -534,11 +543,17 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       )}
       {query.isPending ? (
         <Skeleton className="min-h-80" />
-      ) : query.isError ? (
-        <Alert variant="destructive">
-          <AlertTitle>用例加载失败</AlertTitle>
-          <AlertDescription>请检查项目权限或刷新重试。</AlertDescription>
-        </Alert>
+      ) : query.isError && !query.isFetchNextPageError ? (
+        <>
+          <FeedbackDialog
+            title="用例加载失败"
+            message="请检查项目权限或刷新重试。"
+            eventKey={query.errorUpdatedAt}
+          />
+          <Button variant="secondary" onClick={() => void query.refetch()}>
+            重新加载
+          </Button>
+        </>
       ) : (
         <DataTable
           label="测试用例"
@@ -550,7 +565,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           storageKey="aiflow:test-cases:v2"
           growColumnId="title"
           fitContent
-          totalCount={query.data.pages[0]?.total}
+          totalCount={query.data?.pages[0]?.total}
           hasMore={query.hasNextPage}
           isLoadingMore={query.isFetchingNextPage}
           loadMoreError={query.isFetchNextPageError}

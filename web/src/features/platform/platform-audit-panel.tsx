@@ -1,8 +1,9 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DataTable } from '@/components/common/data-table';
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { AlertCircle, RefreshCw, Search } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { RefreshCw, Search } from 'lucide-react';
+
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -36,6 +37,8 @@ export function PlatformAuditPanel() {
   const [error, setError] = useState<string | null>(null);
   const query = useInfiniteQuery(platformAuditQuery(filters));
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const accessLost =
+    query.error instanceof ApiError && [401, 403, 404].includes(query.error.status ?? 0);
   const total = query.data?.pages[0]?.total ?? rows.length;
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -114,18 +117,27 @@ export function PlatformAuditPanel() {
           </div>
         </div>
       </form>
+      {query.isFetchNextPageError && !accessLost && (
+        <FeedbackDialog
+          title="更多审计日志加载失败"
+          eventKey={query.error}
+          message="已保留当前记录，请点击加载更多重试。"
+        />
+      )}
       {query.isPending ? (
         <div role="status" aria-label="正在加载平台审计" className="flex flex-col gap-2">
           {Array.from({ length: 5 }, (_, index) => (
             <Skeleton key={index} className="h-12 w-full rounded-lg" />
           ))}
         </div>
-      ) : query.isError ? (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>无法加载审计日志</AlertTitle>
-          <AlertDescription>
-            {query.error instanceof ApiError ? query.error.message : '请稍后重试。'}
+      ) : query.isError && (!query.isFetchNextPageError || accessLost) ? (
+        <>
+          <FeedbackDialog
+            title="无法加载审计日志"
+            eventKey={query.error}
+            message={<>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</>}
+          />
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="secondary"
@@ -135,8 +147,8 @@ export function PlatformAuditPanel() {
               <RefreshCw data-icon="inline-start" />
               重试
             </Button>
-          </AlertDescription>
-        </Alert>
+          </div>
+        </>
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">没有符合条件的审计记录。</p>
       ) : (

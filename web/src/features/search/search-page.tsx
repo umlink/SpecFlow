@@ -1,9 +1,10 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { useUrlDraft } from '@/hooks/use-url-draft';
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
-import { AlertCircle, FileText, ListTodo, MessageSquare, Search } from 'lucide-react';
+import { FileText, ListTodo, MessageSquare, Search } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -133,6 +134,8 @@ function SearchResults({
   sourcePath: string;
 }) {
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const accessLost =
+    query.error instanceof ApiError && [401, 403, 404].includes(query.error.status ?? 0);
   if (q.trim().length > 100)
     return (
       <Alert variant="destructive">
@@ -151,22 +154,35 @@ function SearchResults({
         <span className="sr-only">正在搜索</span>
       </div>
     );
-  if (query.isError)
+  if (query.isError && (!query.isFetchNextPageError || accessLost))
     return (
-      <Alert variant="destructive">
-        <AlertCircle />
-        <AlertTitle>搜索失败</AlertTitle>
-        <AlertDescription>
-          <p>{searchErrorMessage(query.error)}</p>
+      <>
+        <FeedbackDialog
+          title="搜索失败"
+          eventKey={query.error}
+          message={
+            <>
+              <p>{searchErrorMessage(query.error)}</p>
+            </>
+          }
+        />
+        <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" size="sm" onClick={() => void query.refetch()}>
             重新搜索
           </Button>
-        </AlertDescription>
-      </Alert>
+        </div>
+      </>
     );
   if (rows.length > 0)
     return (
       <div className="flex min-w-0 flex-col gap-3">
+        {query.isFetchNextPageError && !accessLost && (
+          <FeedbackDialog
+            title="更多搜索结果加载失败"
+            eventKey={query.error}
+            message="已保留当前结果，请点击加载更多重试。"
+          />
+        )}
         <ul className="m-0 list-none divide-y rounded-xl p-0 ring-1 ring-border">
           {rows.map((hit) => {
             const Icon = icons[hit.type];

@@ -1,8 +1,9 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { projectMemberIdsQuery } from './queries';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, UserPlus } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -51,12 +52,7 @@ function useIdempotencyKey(): { current: () => string; settled: () => void } {
 }
 function ActionError({ message }: { message: string | null }) {
   if (!message) return null;
-  return (
-    <Alert variant="destructive">
-      <AlertTitle>操作未完成</AlertTitle>
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
-  );
+  return <FeedbackDialog title="操作未完成" eventKey={message} message={message} />;
 }
 function failureMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
@@ -139,11 +135,26 @@ function AddMemberDialog({
           {query.isPending || memberships.isPending ? (
             <p className="py-4 text-center text-sm text-muted-foreground">正在加载候选成员…</p>
           ) : query.isError || memberships.isError ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">
-              {query.error instanceof ApiError && query.error.status === 403
-                ? '当前账号无项目成员管理权限。'
-                : '候选成员加载失败，请重试。'}
-            </p>
+            <>
+              <FeedbackDialog
+                title="候选成员加载失败"
+                eventKey={query.error ?? memberships.error}
+                message={
+                  query.error instanceof ApiError && query.error.status === 403
+                    ? '当前账号无项目成员管理权限。'
+                    : '请重新加载候选成员。'
+                }
+              />
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  void query.refetch();
+                  void memberships.refetch();
+                }}
+              >
+                重新加载
+              </Button>
+            </>
           ) : candidates.length ? (
             <ul className="flex max-h-64 list-none flex-col divide-y divide-border overflow-y-auto p-0">
               {candidates.map((item) => (
@@ -204,7 +215,9 @@ function RemoveMemberDialog({
   target: PendingAction | null;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [confirmUnassign, setConfirmUnassign] = useState(false);
+  const [unassignConflict, setUnassignConflict] = useState<ApiError | null>(null);
+  const [unassignConfirmOpen, setUnassignConfirmOpen] = useState(false);
+  const confirmUnassign = unassignConflict !== null;
   const [error, setError] = useState<string | null>(null);
   const idempotency = useIdempotencyKey();
   const queryClient = useQueryClient();
@@ -222,7 +235,8 @@ function RemoveMemberDialog({
     if (!next && mutation.isPending) return;
     onOpenChange(next);
     if (!next) {
-      setConfirmUnassign(false);
+      setUnassignConflict(null);
+      setUnassignConfirmOpen(false);
       setError(null);
       idempotency.settled();
     }
@@ -232,17 +246,20 @@ function RemoveMemberDialog({
     setError(null);
     try {
       await mutation.mutateAsync({ userId: target.userId, confirmUnassign: nextConfirm });
+      setUnassignConfirmOpen(false);
       idempotency.settled();
       await invalidateProjectScope(queryClient, tenantId, projectId);
       changeOpen(false);
     } catch (cause) {
+      setUnassignConfirmOpen(false);
       if (!(cause instanceof ApiError)) {
         setError('移除成员未完成，请重试。');
         return;
       }
       if (cause.code !== clientErrorCodes.NETWORK_ERROR) idempotency.settled();
       if (cause.code === serverErrorCodes.STATE_CONFLICT && !nextConfirm) {
-        setConfirmUnassign(true);
+        setUnassignConflict(cause);
+        setUnassignConfirmOpen(true);
         return;
       }
       setError(failureMessage(cause, '移除成员未完成，请重试。'));
@@ -258,13 +275,18 @@ function RemoveMemberDialog({
               确定将 {target.displayName} 移出项目？历史记录与工时保留，移除后无法再访问项目内容。
             </DialogDescription>
           </DialogHeader>
-          {confirmUnassign && (
-            <Alert variant="destructive">
-              <AlertTitle>该成员还有未完成的需求或任务</AlertTitle>
-              <AlertDescription>
-                确认移除后，这些事项将改为未分配，可稍后重新指派。
-              </AlertDescription>
-            </Alert>
+          {unassignConfirmOpen && (
+            <FeedbackDialog
+              type="confirm"
+              title="该成员还有未完成的需求或任务"
+              eventKey={unassignConflict}
+              message="确认移除后，这些事项将改为未分配，可稍后重新指派。"
+              destructive
+              confirmLabel="确认未分配并移除"
+              pending={mutation.isPending}
+              onConfirm={() => void submit(true)}
+              onClose={() => setUnassignConfirmOpen(false)}
+            />
           )}
           <ActionError message={error} />
           <DialogFooter>
@@ -280,7 +302,14 @@ function RemoveMemberDialog({
               type="button"
               variant={confirmUnassign ? 'destructive' : 'outline'}
               disabled={mutation.isPending}
-              onClick={() => void submit(confirmUnassign)}
+              onClick={() => {
+                if (confirmUnassign) {
+                  setError(null);
+                  setUnassignConfirmOpen(true);
+                  return;
+                }
+                void submit(false);
+              }}
             >
               {mutation.isPending && <Spinner data-icon="inline-start" />}
               {confirmUnassign ? '确认未分配并移除' : '移除成员'}
@@ -536,9 +565,16 @@ export function ProjectMembersCard({
             正在加载项目成员…
           </p>
         ) : query.isError ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">
-            成员列表加载失败，请重试。
-          </p>
+          <>
+            <FeedbackDialog
+              title="成员列表加载失败"
+              eventKey={query.error}
+              message="请重新加载项目成员。"
+            />
+            <Button variant="secondary" onClick={() => void query.refetch()}>
+              重新加载
+            </Button>
+          </>
         ) : (
           <DataTable
             label="项目成员"

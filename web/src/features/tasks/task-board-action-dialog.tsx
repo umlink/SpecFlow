@@ -1,3 +1,4 @@
+import { FeedbackDialog, type FeedbackType } from '@/components/common/error-dialog';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -12,7 +13,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { FieldGroup, Field, FieldLabel, FieldError } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
@@ -38,6 +38,7 @@ export function TaskBoardActionDialog({
   pending,
   error,
   unknown,
+  feedbackType = unknown ? 'warning' : 'error',
   onSubmit,
   onClose,
   onRefresh,
@@ -53,6 +54,7 @@ export function TaskBoardActionDialog({
   pending: boolean;
   error: string | null;
   unknown: boolean;
+  feedbackType?: FeedbackType;
   onSubmit: (reason?: string) => void;
   onClose: () => void;
   onRefresh: () => Promise<void>;
@@ -107,7 +109,7 @@ export function TaskBoardActionDialog({
             <p>明确重开为待办，父子任务和需求状态不会自动改变。旧关闭快照不变。</p>
             <p>
               {req.isError
-                ? '关联需求加载失败，请重新打开或回查任务。'
+                ? null
                 : requirementUnavailable
                   ? '正在核对关联需求…'
                   : `重开后迭代：${target}；以服务端提交时校验为准。`}
@@ -117,11 +119,13 @@ export function TaskBoardActionDialog({
             )}
           </div>
         )}
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+        {request.action === 'reopen' && req.isError && (
+          <FeedbackDialog
+            message="关联需求加载失败，请重新打开或回查任务。"
+            eventKey={req.errorUpdatedAt}
+          />
         )}
+        {error && <FeedbackDialog type={feedbackType} message={error} />}
         <form
           onSubmit={(event) => {
             event.preventDefault();

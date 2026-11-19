@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router';
@@ -133,8 +133,8 @@ it('copies the complete origin/token configuration and keeps tutorial text free 
   expect(config).toHaveAttribute('readonly');
   expect(config).toHaveValue(connectionJson);
   await user.click(screen.getByRole('button', { name: '复制配置' }));
-  await screen.findByText('已复制。');
-  expect(writeText).toHaveBeenCalledWith(connectionJson);
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(connectionJson));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   expect(screen.getByRole('document', { name: '正文预览' })).not.toHaveTextContent(secret);
   expect(screen.queryByRole('button', { name: '复制 Token' })).not.toBeInTheDocument();
 });
@@ -203,7 +203,9 @@ it('keeps token and delete dialog on deletion failure', async () => {
   await createToken();
   fireEvent.click(screen.getByRole('button', { name: '删除' }));
   fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('暂时不可用');
+  const failure = await screen.findByRole('alertdialog');
+  expect(failure).toHaveTextContent('暂时不可用');
+  fireEvent.click(within(failure).getByRole('button', { name: '知道了' }));
   expect(screen.getByLabelText('SpecFlow 配置 JSON（开发电脑）')).toHaveValue(connectionJson);
   expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument();
 });

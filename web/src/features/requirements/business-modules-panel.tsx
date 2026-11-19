@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
@@ -42,6 +43,7 @@ export function BusinessModulesPanel({
   canWrite: boolean;
 }) {
   const checkboxId = useId();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const query = useQuery(businessModulesQuery(tenantId, projectId, requirementId));
   const client = useQueryClient();
@@ -75,6 +77,7 @@ export function BusinessModulesPanel({
       candidate.current = null;
     }
   }
+  const [reviewReadError, setReviewReadError] = useState<unknown>(null);
   async function loadLatest() {
     if (!editing || editing === 'new' || restricted || unavailable || !canWrite || readOnly)
       throw new Error('不可继续核对');
@@ -86,6 +89,7 @@ export function BusinessModulesPanel({
       candidate.current = latest;
       return { version: latest.version, content: latest.name };
     } catch (cause) {
+      setReviewReadError(cause);
       terminal(cause);
       if (cause instanceof ApiError && cause.status === 404) setError(cause.message);
       throw cause;
@@ -172,7 +176,7 @@ export function BusinessModulesPanel({
     }
   }
   if (restricted || (query.error instanceof ApiError && query.error.status === 403))
-    return <p role="alert">无权访问业务模块。</p>;
+    return <FeedbackDialog message="无权访问业务模块。" eventKey={query.error ?? error} />;
   return (
     <Card variant="section">
       <UnsavedNavigation dirty={Boolean(editing)} description="业务模块还有未保存的内容。" />
@@ -210,12 +214,16 @@ export function BusinessModulesPanel({
           {query.isPending ? (
             <p className="text-sm text-muted-foreground">加载中…</p>
           ) : query.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              模块加载失败。
+            <>
+              <FeedbackDialog
+                title="模块加载失败"
+                message={query.error !== reviewReadError ? '请重试加载业务模块。' : null}
+                eventKey={query.error}
+              />
               <Button size="sm" variant="link" onClick={() => void query.refetch()}>
                 重试
               </Button>
-            </p>
+            </>
           ) : (
             <>
               {!query.data.items.length && !editing && (
@@ -246,11 +254,11 @@ export function BusinessModulesPanel({
               </div>
             </>
           )}
-          {error && !editing && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
+          <FeedbackDialog
+            message={error}
+            type={uncertain ? 'warning' : 'error'}
+            onClose={() => setError(null)}
+          />
         </div>
       </CardContent>
       <Dialog
@@ -307,11 +315,6 @@ export function BusinessModulesPanel({
                   onChange={(event) => setName(event.target.value)}
                 />
               </div>
-              {error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
-              )}
               {conflict && !unavailable && canWrite && !readOnly && (
                 <ConflictReview
                   draft={name}
@@ -342,26 +345,7 @@ export function BusinessModulesPanel({
                     className="sm:mr-auto"
                     aria-label={`删除模块 ${editing.name}`}
                     disabled={disabled || unavailable || uncertain || conflict}
-                    onClick={() => {
-                      if (
-                        !disabled &&
-                        !unavailable &&
-                        !conflict &&
-                        window.confirm(`删除“${editing.name}”？关联测试用例将改为未分类。`)
-                      )
-                        void run(async () => {
-                          const result = await deleteBusinessModule(
-                            tenantId,
-                            projectId,
-                            requirementId,
-                            editing.id,
-                            editing.version,
-                          );
-                          await commitModules(result, editing.id);
-                          setEditing(null);
-                          setName('');
-                        });
-                    }}
+                    onClick={() => setDeleteOpen(true)}
                   >
                     <Trash2 data-icon="inline-start" />
                     删除模块
@@ -392,6 +376,35 @@ export function BusinessModulesPanel({
           )}
         </DialogContent>
       </Dialog>
+      <FeedbackDialog
+        type="confirm"
+        title="删除业务模块"
+        message={
+          deleteOpen && editing && editing !== 'new'
+            ? `删除“${editing.name}”？关联测试用例将改为未分类。`
+            : null
+        }
+        destructive
+        pending={busy}
+        onClose={() => setDeleteOpen(false)}
+        confirmLabel="删除模块"
+        onConfirm={() => {
+          if (disabled || unavailable || conflict || !editing || editing === 'new') return;
+          setDeleteOpen(false);
+          void run(async () => {
+            const result = await deleteBusinessModule(
+              tenantId,
+              projectId,
+              requirementId,
+              editing.id,
+              editing.version,
+            );
+            await commitModules(result, editing.id);
+            setEditing(null);
+            setName('');
+          });
+        }}
+      />
     </Card>
   );
 }

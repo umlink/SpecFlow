@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { authEntryPath } from '../auth-entry-path';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -88,13 +89,11 @@ export function InvitationAcceptPage() {
             <span className="sr-only">正在校验邀请</span>
           </div>
         ) : query.isError ? (
-          <Alert variant="destructive">
-            <AlertCircle />
-            <AlertTitle>无法校验邀请</AlertTitle>
-            <AlertDescription>
-              {query.error instanceof ApiError ? query.error.message : '请检查网络后重试。'}
-            </AlertDescription>
-          </Alert>
+          <FeedbackDialog
+            title="无法校验邀请"
+            eventKey={query.error}
+            message={query.error instanceof ApiError ? query.error.message : '请检查网络后重试。'}
+          />
         ) : (
           <div className="flex flex-col gap-4 rounded-xl p-4 ring-1 ring-border">
             <div className="flex items-center gap-2">
@@ -106,13 +105,12 @@ export function InvitationAcceptPage() {
               {expiresLabel(query.data.expiresAt)} 到期
             </p>
             {query.data.availability !== 'available' ? (
-              <Alert>
-                <AlertCircle />
-                <AlertTitle>该邀请不可用</AlertTitle>
-                <AlertDescription>
-                  {availabilityMessages[query.data.availability] ?? '该邀请当前不可用。'}
-                </AlertDescription>
-              </Alert>
+              <FeedbackDialog
+                type="warning"
+                title="该邀请不可用"
+                eventKey={query.data}
+                message={availabilityMessages[query.data.availability] ?? '该邀请当前不可用。'}
+              />
             ) : session.status === 'authenticated' ? (
               <div className="flex flex-col gap-3">
                 <p className="text-sm">
@@ -120,9 +118,11 @@ export function InvitationAcceptPage() {
                   {session.user?.email}）的身份加入。
                 </p>
                 {message && (
-                  <Alert variant="destructive">
-                    <AlertDescription>{message}</AlertDescription>
-                  </Alert>
+                  <FeedbackDialog
+                    eventKey={message}
+                    message={message}
+                    onClose={() => setMessage(null)}
+                  />
                 )}
                 <Button
                   type="button"

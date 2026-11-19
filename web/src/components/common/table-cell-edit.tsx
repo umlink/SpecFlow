@@ -1,3 +1,4 @@
+import { FeedbackDialog } from './error-dialog';
 import { ChevronDown } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -141,11 +142,7 @@ export function TableCellEdit({
               />
             )}
           </Field>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
+          <FeedbackDialog message={error} />
         </FieldGroup>
         <DialogFooter className={variant === 'compact' ? 'border-t pt-4' : undefined}>
           <Button

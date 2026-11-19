@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { useLocation } from 'react-router';
 import { useRef } from 'react';
@@ -6,7 +7,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Link, useNavigate } from 'react-router';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/business/status-badge';
@@ -88,14 +88,16 @@ export function SubtaskPanel({
         {query.isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : query.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              子任务加载失败。
-              <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
-                重试
-              </Button>
-            </AlertDescription>
-          </Alert>
+          <>
+            <FeedbackDialog
+              title="子任务加载失败。"
+              message="子任务加载失败。"
+              eventKey={query.errorUpdatedAt}
+            />
+            <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+              重试
+            </Button>
+          </>
         ) : (
           <>
             <div className="grid gap-3 text-sm sm:grid-cols-2">

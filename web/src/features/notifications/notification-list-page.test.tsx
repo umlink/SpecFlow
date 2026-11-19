@@ -159,12 +159,30 @@ it('shows a failed mark-all operation instead of claiming it succeeded', async (
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
   await screen.findByText('标记已读未完成');
-  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
 });
+it('preserves loaded notifications after an append failure and dismisses without retrying', async () => {
+  vi.mocked(api.listNotifications)
+    .mockResolvedValueOnce(
+      notificationList({ pageInfo: { nextCursor: 'next-page', hasMore: true } }),
+    )
+    .mockRejectedValue(new Error('offline'));
+  harness(`/organizations/${tenantId}/notifications`);
+  await screen.findByText('接入阻塞原因必填校验');
+  fireEvent.click(screen.getByRole('button', { name: '加载更多通知' }));
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('更多通知加载失败');
+  const calls = vi.mocked(api.listNotifications).mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  expect(screen.getByRole('link', { name: /接入阻塞原因必填校验/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '加载更多通知' })).toBeEnabled();
+  expect(api.listNotifications).toHaveBeenCalledTimes(calls);
+});
+
 it('keeps unread quantity unknown and offers retry when the count query fails', async () => {
   vi.mocked(api.getUnreadCount).mockRejectedValue(new Error('offline'));
   harness(`/organizations/${tenantId}/notifications`);
   await screen.findByText('未读数量加载失败');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.getByRole('button', { name: '全部已读' })).toBeDisabled();
   expect(screen.getByRole('button', { name: '重新加载未读数量' })).toBeEnabled();
 });
@@ -174,6 +192,7 @@ it('retains the notification page and explains a failed single-item read instead
   harness(`/organizations/${tenantId}/notifications`);
   fireEvent.click(await screen.findByRole('link', { name: /接入阻塞原因必填校验/ }));
   await screen.findByText('标记已读未完成');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.queryByTestId('location')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: /接入阻塞原因必填校验/ })).toBeInTheDocument();
   expect(screen.queryByText('正在打开…')).not.toBeInTheDocument();

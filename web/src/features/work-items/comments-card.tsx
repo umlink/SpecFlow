@@ -1,18 +1,10 @@
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useQuery } from '@tanstack/react-query';
 import { projectQuery } from '@/features/projects';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -151,27 +143,24 @@ export function DocumentCommentsCard({
             </Button>
           </div>
         </div>
-        {error && (
-          <Alert variant="destructive">
-            <AlertTitle>操作未完成</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <FeedbackDialog message={error} onClose={() => setError(null)} />
         {query.isError && (
-          <Alert variant="destructive">
-            <AlertTitle>评论加载失败</AlertTitle>
-            <AlertDescription>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
-                }
-              >
-                重新加载评论
-              </Button>
-            </AlertDescription>
-          </Alert>
+          <>
+            <FeedbackDialog
+              title="评论加载失败"
+              message="请重新加载评论。"
+              eventKey={query.error}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+              }
+            >
+              重新加载评论
+            </Button>
+          </>
         )}
         {query.isPending ? (
           <p role="status" aria-label="正在加载评论" className="py-2 text-sm text-muted-foreground">
@@ -231,42 +220,23 @@ export function DocumentCommentsCard({
             加载更早的评论
           </Button>
         )}
-        <Dialog
-          open={deleteTarget !== null}
-          onOpenChange={(open) => {
-            if (!open && !remove.isPending) setDeleteTarget(null);
-          }}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>删除这条评论？</DialogTitle>
-              <DialogDescription>删除后不能恢复，相关通知将不再展示评论内容。</DialogDescription>
-            </DialogHeader>
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-            <DialogFooter>
-              <Button
-                variant="secondary"
-                disabled={remove.isPending}
-                onClick={() => setDeleteTarget(null)}
-              >
-                返回
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={readOnly || remove.isPending}
-                onClick={() => {
+        <FeedbackDialog
+          type="confirm"
+          title="删除这条评论？"
+          message={deleteTarget ? '删除后不能恢复，相关通知将不再展示评论内容。' : null}
+          destructive
+          pending={remove.isPending}
+          confirmLabel="确认删除评论"
+          cancelLabel="返回"
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={
+            readOnly
+              ? undefined
+              : () => {
                   if (deleteTarget) void onDelete(deleteTarget);
-                }}
-              >
-                确认删除评论
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+                }
+          }
+        />
       </CardContent>
     </Card>
   );

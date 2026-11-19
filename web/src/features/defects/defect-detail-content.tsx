@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import {
   statusLabels,
   severityLabels,
@@ -114,6 +115,7 @@ export function DefectDetailContent({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const [acting, setActing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [titleEditing, setTitleEditing] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
@@ -160,6 +162,7 @@ export function DefectDetailContent({
     actionLock.current = true;
     setActing(true);
     setError(null);
+    setLocalError(null);
     try {
       await action();
       await invalidateDefectScope(queryClient, tenantId, projectId, defectId);
@@ -187,12 +190,16 @@ export function DefectDetailContent({
     );
   if (detail.isError || !detail.data)
     return (
-      <Alert variant="destructive">
-        <AlertTitle>缺陷详情加载失败</AlertTitle>
-        <AlertDescription>
-          {detail.error instanceof ApiError ? detail.error.message : '请稍后重试。'}
-        </AlertDescription>
-      </Alert>
+      <>
+        <FeedbackDialog
+          title="缺陷详情加载失败"
+          message={detail.error instanceof ApiError ? detail.error.message : '请稍后重试。'}
+          eventKey={detail.errorUpdatedAt}
+        />
+        <Button variant="secondary" onClick={() => void detail.refetch()}>
+          重新加载
+        </Button>
+      </>
     );
   const defect = detail.data;
   const canTransition = canEditDefect(defect, access);
@@ -200,7 +207,7 @@ export function DefectDetailContent({
   const nextStatuses = transitions[defect.status];
   async function submitTitle(): Promise<void> {
     if (!titleDraft.trim()) {
-      setError('标题不能为空。');
+      setLocalError('标题不能为空。');
       return;
     }
     const saved = await run(
@@ -214,11 +221,13 @@ export function DefectDetailContent({
     if (saved) {
       setTitleEditing(false);
       setError(null);
+      setLocalError(null);
     }
   }
   function cancelTitleEdit(): void {
     setTitleEditing(false);
     setError(null);
+    setLocalError(null);
   }
   function changeAssignee(value: string | null): void {
     if (value === (defect.assignee?.id ?? null)) return;
@@ -261,6 +270,7 @@ export function DefectDetailContent({
       setResolution(options.length === 1 ? (options[0] as DefectResolution) : '');
       setReasonMd('');
       setError(null);
+      setLocalError(null);
       setTransitionTarget(value);
       setTransitionOpen(true);
       return;
@@ -301,6 +311,7 @@ export function DefectDetailContent({
       setResolution('');
       setReasonMd('');
       setError(null);
+      setLocalError(null);
     }
   }
   function openBodyEdit(): void {
@@ -313,11 +324,13 @@ export function DefectDetailContent({
     });
     setBodyOriginal({ version: defect.version });
     setError(null);
+    setLocalError(null);
     setEditing(true);
   }
   function cancelBodyEdit(): void {
     setEditing(false);
     setError(null);
+    setLocalError(null);
   }
   async function submitBodyEdit(): Promise<void> {
     const saved = await run(
@@ -337,6 +350,7 @@ export function DefectDetailContent({
     if (saved) {
       setEditing(false);
       setError(null);
+      setLocalError(null);
     }
   }
   return (
@@ -366,6 +380,7 @@ export function DefectDetailContent({
               setBodyOriginal({ version });
               setConflict(false);
               setError(null);
+              setLocalError(null);
             }}
           />
         ) : (
@@ -376,6 +391,7 @@ export function DefectDetailContent({
                 if (!next.isError) {
                   setConflict(false);
                   setError(null);
+                  setLocalError(null);
                 }
               });
             }}
@@ -383,12 +399,13 @@ export function DefectDetailContent({
             加载最新缺陷
           </Button>
         ))}
-      {error && (
+      {localError && (
         <Alert variant="destructive">
           <AlertTitle>操作未完成</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{localError}</AlertDescription>
         </Alert>
       )}
+      {error && <FeedbackDialog title="操作未完成" message={error} />}
       <TaskDetailTitleSlot>
         {titleEditing ? (
           <span
@@ -463,6 +480,7 @@ export function DefectDetailContent({
               setTitleOriginal({ title: defect.title, version: defect.version });
               setTitleDraft(defect.title);
               setError(null);
+              setLocalError(null);
               setTitleEditing(true);
             }}
           >
@@ -714,6 +732,7 @@ export function DefectDetailContent({
             setTransitionOpen(false);
             setTransitionTarget(null);
             setError(null);
+            setLocalError(null);
           }
         }}
       >
@@ -766,11 +785,6 @@ export function DefectDetailContent({
               }
             />
           </section>
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
           <DialogFooter>
             <Button
               disabled={acting}
@@ -780,6 +794,7 @@ export function DefectDetailContent({
                 setTransitionOpen(false);
                 setTransitionTarget(null);
                 setError(null);
+                setLocalError(null);
               }}
             >
               取消
@@ -866,9 +881,19 @@ function DefectTabs({
         <div className="flex flex-col gap-3">
           {history.isPending && <p className="text-sm text-muted-foreground">正在加载处理记录…</p>}
           {history.isError && (
-            <Button size="sm" variant="secondary" onClick={() => void history.refetch()}>
-              处理记录加载失败，重试
-            </Button>
+            <>
+              <FeedbackDialog
+                message={
+                  history.isFetchNextPageError
+                    ? '更多处理记录加载失败，已加载内容已保留。'
+                    : '处理记录加载失败，请重试。'
+                }
+                eventKey={history.errorUpdatedAt}
+              />
+              <Button size="sm" variant="secondary" onClick={() => void history.refetch()}>
+                重新加载处理记录
+              </Button>
+            </>
           )}
           {records.map((item) => (
             <div

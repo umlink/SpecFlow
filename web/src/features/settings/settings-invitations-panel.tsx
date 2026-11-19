@@ -1,9 +1,10 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { DataTable } from '@/components/common/data-table';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Check, Copy, MailPlus, RefreshCw } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Check, Copy, MailPlus, RefreshCw } from 'lucide-react';
+
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -69,7 +70,11 @@ function InviteLinkCard({ invitation }: { invitation: InvitationCreated }) {
             {copied === 'done' ? '已复制' : '复制链接'}
           </Button>
           {copied === 'failed' && (
-            <span className="text-xs text-destructive">浏览器拒绝剪贴板访问，请手动选中复制。</span>
+            <FeedbackDialog
+              title="复制失败"
+              message="浏览器拒绝剪贴板访问，请手动选中复制。"
+              onClose={() => setCopied('idle')}
+            />
           )}
         </div>
       </CardContent>
@@ -132,11 +137,7 @@ function InvitationActions({
           </Button>
         )}
       </div>
-      {message && (
-        <p role="status" className="text-xs text-destructive">
-          {message}
-        </p>
-      )}
+      {message && <FeedbackDialog message={message} onClose={() => setMessage(null)} />}
     </div>
   );
 }
@@ -204,10 +205,11 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
               </Field>
             </FieldGroup>
             {message && (
-              <Alert variant="destructive">
-                <AlertCircle />
-                <AlertDescription>{message}</AlertDescription>
-              </Alert>
+              <FeedbackDialog
+                eventKey={message}
+                message={message}
+                onClose={() => setMessage(null)}
+              />
             )}
             <div>
               <Button type="submit" disabled={create.isPending}>
@@ -227,11 +229,17 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
           <span className="sr-only">正在加载邀请</span>
         </div>
       ) : query.isError ? (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>邀请列表加载失败</AlertTitle>
-          <AlertDescription>
-            <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
+        <>
+          <FeedbackDialog
+            title="邀请列表加载失败"
+            eventKey={query.error}
+            message={
+              <>
+                <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
+              </>
+            }
+          />
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="secondary"
@@ -241,8 +249,8 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
               <RefreshCw data-icon="inline-start" />
               重新加载
             </Button>
-          </AlertDescription>
-        </Alert>
+          </div>
+        </>
       ) : query.data.items.length ? (
         <>
           <DataTable

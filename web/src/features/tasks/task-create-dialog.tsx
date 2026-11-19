@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -11,7 +12,6 @@ import { ChevronDown, Maximize, Minimize, Plus, XIcon } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -380,25 +380,24 @@ export function CreateTaskDialog({
                   </Field>
                 )}
                 {requirementId && requirementQuery.isError && !requirement && (
-                  <Alert variant="destructive">
-                    <AlertTitle>关联需求加载失败</AlertTitle>
-                    <AlertDescription>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => void requirementQuery.refetch()}
-                      >
-                        重试
-                      </Button>
-                    </AlertDescription>
-                  </Alert>
+                  <>
+                    <FeedbackDialog
+                      title="关联需求加载失败"
+                      message="请重新加载关联需求。"
+                      eventKey={requirementQuery.errorUpdatedAt}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void requirementQuery.refetch()}
+                    >
+                      重试
+                    </Button>
+                  </>
                 )}
                 {errors.root?.message && (
-                  <Alert variant="destructive">
-                    <AlertTitle>创建任务未完成</AlertTitle>
-                    <AlertDescription>{errors.root.message}</AlertDescription>
-                  </Alert>
+                  <FeedbackDialog title="创建任务未完成" message={errors.root.message} />
                 )}
               </div>
             )}

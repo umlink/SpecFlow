@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { requirementUnfinishedStatusValues } from '@/lib/work-item-definitions';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import type { RichDocuments } from '@/lib/rich-text';
@@ -43,7 +44,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -115,18 +115,21 @@ function statusActions(status: RequirementStatus): {
   const transitions = requirementUnfinishedStatusValues.filter((value) => value !== status);
   return { transitions, canComplete: true, canCancel: true, reopenTargets: [] };
 }
-function DetailError({ message, onRetry }: { message: string; onRetry: () => void }) {
+function DetailError({
+  message,
+  onRetry,
+  eventKey,
+}: {
+  message: string;
+  onRetry: () => void;
+  eventKey: unknown;
+}) {
   return (
     <div className="flex flex-col gap-4">
-      <Alert variant="destructive">
-        <AlertTitle>需求详情加载失败</AlertTitle>
-        <AlertDescription>
-          <p>{message}</p>
-          <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
-            重新加载
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <FeedbackDialog title="需求详情加载失败" message={message} eventKey={eventKey} />
+      <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+        重新加载
+      </Button>
       <Link
         to=".."
         relative="path"
@@ -164,6 +167,7 @@ function RequirementDetailPageBody() {
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [editing, setEditing] = useState<EditTarget | false>(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -312,6 +316,7 @@ function RequirementDetailPageBody() {
   if (query.isError)
     return (
       <DetailError
+        eventKey={query.error}
         message={query.error instanceof ApiError ? query.error.message : '请稍后重试。'}
         onRetry={() => void query.refetch()}
       />
@@ -345,11 +350,13 @@ function RequirementDetailPageBody() {
     setPreview(false);
     setConflict(false);
     setError(null);
+    setValidationError(null);
     setEditing(target);
   }
   function cancelEdit(): void {
     if (saving) return;
     setEditing(false);
+    setValidationError(null);
     setPreview(false);
     setConflict(false);
     setError(null);
@@ -370,9 +377,10 @@ function RequirementDetailPageBody() {
       .partial()
       .safeParse(values);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '请检查需求内容。');
+      setValidationError(parsed.error.issues[0]?.message ?? '请检查需求内容。');
       return;
     }
+    setValidationError(null);
     setSaving(true);
     try {
       const updated = await run(
@@ -410,6 +418,9 @@ function RequirementDetailPageBody() {
       setSaving(false);
     }
   }
+  const completionMessage = summary.data
+    ? `当前未完成 ${summary.data.counts.todo + summary.data.counts.in_progress + summary.data.counts.blocked} 项、已完成 ${summary.data.counts.done} 项、已取消 ${summary.data.counts.cancelled} 项。确认完成只改变需求状态，任务不会被自动完成或取消。`
+    : '任务统计暂不可用，请先查看关联任务核对。确认完成只改变需求状态，任务不会被自动完成或取消。';
   const editControls = (
     <div className="flex gap-2">
       <Button
@@ -759,11 +770,11 @@ function RequirementDetailPageBody() {
             <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
           </Alert>
         )}
-        {error && (
-          <Alert variant="destructive">
-            <AlertTitle>操作未完成</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+        <FeedbackDialog message={error} onClose={() => setError(null)} />
+        {validationError && (
+          <p role="alert" className="text-sm text-destructive">
+            {validationError}
+          </p>
         )}
       </header>
       <UnsavedNavigation
@@ -818,14 +829,16 @@ function RequirementDetailPageBody() {
               </CardHeader>
               <CardContent>
                 {history.isError ? (
-                  <Alert variant="destructive">
-                    <AlertTitle>需求时间线加载失败</AlertTitle>
-                    <AlertDescription>
-                      <Button size="sm" variant="secondary" onClick={() => void history.refetch()}>
-                        重新加载需求时间线
-                      </Button>
-                    </AlertDescription>
-                  </Alert>
+                  <>
+                    <FeedbackDialog
+                      title="需求时间线加载失败"
+                      message="请重新加载需求时间线。"
+                      eventKey={history.error}
+                    />
+                    <Button size="sm" variant="secondary" onClick={() => void history.refetch()}>
+                      重新加载需求时间线
+                    </Button>
+                  </>
                 ) : history.isPending ? (
                   <p
                     role="status"
@@ -1017,71 +1030,52 @@ function RequirementDetailPageBody() {
         </div>
       </RequirementWorkspace>
       {/* 完成确认：存在未完成任务时服务端返回 CONFIRMATION_REQUIRED。 */}
-      <Dialog open={completionOpen} onOpenChange={setCompletionOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {summary.data &&
-              summary.data.counts.todo +
-                summary.data.counts.in_progress +
-                summary.data.counts.blocked +
-                summary.data.counts.done ===
-                0
-                ? '暂无有效关联任务'
-                : '请核对关联任务与验收标准'}
-            </DialogTitle>
-            <DialogDescription>
-              {summary.data
-                ? `当前未完成 ${summary.data.counts.todo + summary.data.counts.in_progress + summary.data.counts.blocked} 项、已完成 ${summary.data.counts.done} 项、已取消 ${summary.data.counts.cancelled} 项。`
-                : '任务统计暂不可用，请先查看关联任务核对。'}
-              确认完成只改变需求状态，任务不会被自动完成或取消。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setCompletionOpen(false)}>
-              返回处理任务
-            </Button>
-            <Button type="button" onClick={() => void confirmComplete()}>
-              确认完成需求
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>取消需求</DialogTitle>
-            <DialogDescription>
-              取消后需求进入已取消状态，可重开为草案；关联任务不会被自动取消，仍可继续执行。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setCancelOpen(false)}>
-              返回
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => {
-                setCancelOpen(false);
-                void run(
-                  () =>
-                    cancelRequirement(
-                      tenantId,
-                      projectId,
-                      requirementId,
-                      requirement.version,
-                      crypto.randomUUID(),
-                    ),
-                  '取消需求未完成，请重试。',
-                );
-              }}
-            >
-              确认取消需求
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FeedbackDialog
+        type="confirm"
+        title={
+          summary.data &&
+          summary.data.counts.todo +
+            summary.data.counts.in_progress +
+            summary.data.counts.blocked +
+            summary.data.counts.done ===
+            0
+            ? '暂无有效关联任务'
+            : '请核对关联任务与验收标准'
+        }
+        message={completionOpen ? completionMessage : null}
+        onClose={() => setCompletionOpen(false)}
+        onConfirm={() => void confirmComplete()}
+        confirmLabel="确认完成需求"
+        cancelLabel="返回处理任务"
+        pending={acting}
+      />
+      <FeedbackDialog
+        type="confirm"
+        title="取消需求"
+        message={
+          cancelOpen
+            ? '取消后需求进入已取消状态，可重开为草案；关联任务不会被自动取消，仍可继续执行。'
+            : null
+        }
+        destructive
+        cancelLabel="返回"
+        confirmLabel="确认取消需求"
+        onClose={() => setCancelOpen(false)}
+        onConfirm={() => {
+          setCancelOpen(false);
+          void run(
+            () =>
+              cancelRequirement(
+                tenantId,
+                projectId,
+                requirementId,
+                requirement.version,
+                crypto.randomUUID(),
+              ),
+            '取消需求未完成，请重试。',
+          );
+        }}
+      />
       <Dialog open={reopenOpen} onOpenChange={setReopenOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -1120,46 +1114,36 @@ function RequirementDetailPageBody() {
           </div>
         </DialogContent>
       </Dialog>
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>删除需求</DialogTitle>
-            <DialogDescription>
-              删除后需求不可恢复；关联任务保留但解除关联。已进入关闭快照的需求不能删除，请改用取消。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setDeleteOpen(false)}>
-              返回
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => {
-                setDeleteOpen(false);
-                void run(
-                  () =>
-                    deleteRequirement(
-                      tenantId,
-                      projectId,
-                      requirementId,
-                      requirement.version,
-                      crypto.randomUUID(),
-                    ).then(() => requirement),
-                  '删除需求未完成，请重试。',
-                ).then((deleted) => {
-                  if (deleted)
-                    void navigate(
-                      returnPath ?? paths.project(tenantId, projectId) + '/requirements',
-                    );
-                });
-              }}
-            >
-              确认删除
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FeedbackDialog
+        type="confirm"
+        title="删除需求"
+        message={
+          deleteOpen
+            ? '删除后需求不可恢复；关联任务保留但解除关联。已进入关闭快照的需求不能删除，请改用取消。'
+            : null
+        }
+        destructive
+        cancelLabel="返回"
+        confirmLabel="确认删除"
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => {
+          setDeleteOpen(false);
+          void run(
+            () =>
+              deleteRequirement(
+                tenantId,
+                projectId,
+                requirementId,
+                requirement.version,
+                crypto.randomUUID(),
+              ).then(() => requirement),
+            '删除需求未完成，请重试。',
+          ).then((deleted) => {
+            if (deleted)
+              void navigate(returnPath ?? paths.project(tenantId, projectId) + '/requirements');
+          });
+        }}
+      />
     </div>
   );
 }

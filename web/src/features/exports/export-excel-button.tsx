@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -57,9 +58,11 @@ export function ExportExcelButton(
         {label}
       </Button>
       {message?.scope === scope && (
-        <span role="status" className="text-xs text-destructive">
-          {message.text}
-        </span>
+        <FeedbackDialog
+          title="导出未完成"
+          message={message.text}
+          onClose={() => setMessage(null)}
+        />
       )}
     </div>
   );

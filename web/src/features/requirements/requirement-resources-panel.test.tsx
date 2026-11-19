@@ -1,7 +1,7 @@
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequirementResourcesPanel } from './requirement-resources-panel';
@@ -118,7 +118,7 @@ describe('requirement document workspace', () => {
       target: { value: 'draft.md' },
     });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await within(screen.getByRole('dialog')).findByRole('alert');
+    await dismissFeedback();
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
     vi.mocked(api.getResourceTree).mockResolvedValue(latest);
     fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
@@ -131,6 +131,7 @@ describe('requirement document workspace', () => {
       });
     });
     fireEvent.click(screen.getByRole('button', { name: '已核对，保留我的编辑' }));
+    await closeReadFeedback();
     expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() =>
@@ -153,7 +154,7 @@ describe('requirement document workspace', () => {
       target: { value: 'draft.md' },
     });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await within(screen.getByRole('dialog')).findByRole('alert');
+    await dismissFeedback();
     fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
     await screen.findByRole('textbox', { name: '服务器最新内容' });
     view.rerender(
@@ -164,6 +165,7 @@ describe('requirement document workspace', () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByRole('button', { name: '已核对，保留我的编辑' })).not.toBeInTheDocument();
+    await closeReadFeedback();
     expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
     expect(api.patchResource).toHaveBeenCalledTimes(1);
@@ -180,7 +182,7 @@ describe('requirement document workspace', () => {
       target: { value: 'draft.md' },
     });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await within(screen.getByRole('dialog')).findByRole('alert');
+    await dismissFeedback();
     fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
     await screen.findByRole('textbox', { name: '服务器最新内容' });
     vi.mocked(api.getResourceTree).mockRejectedValue(
@@ -192,6 +194,7 @@ describe('requirement document workspace', () => {
         screen.queryByRole('button', { name: '已核对，保留我的编辑' }),
       ).not.toBeInTheDocument(),
     );
+    await closeReadFeedback();
     expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
     expect(api.patchResource).toHaveBeenCalledTimes(1);
@@ -206,7 +209,7 @@ describe('requirement document workspace', () => {
       target: { value: 'draft.md' },
     });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await within(screen.getByRole('dialog')).findByRole('alert');
+    await dismissFeedback();
     vi.mocked(api.getResourceTree).mockRejectedValue(
       new ApiError(500, serverErrorCodes.INTERNAL_ERROR, 'unavailable'),
     );
@@ -214,6 +217,7 @@ describe('requirement document workspace', () => {
     expect(
       await screen.findByText('最新内容加载失败，当前输入已保留，请重试。'),
     ).toBeInTheDocument();
+    await closeReadFeedback();
     expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
     expect(api.patchResource).toHaveBeenCalledTimes(1);
@@ -227,7 +231,7 @@ describe('requirement document workspace', () => {
     harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
     fireEvent.click(await screen.findByRole('button', { name: '删除当前文件' }));
     fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
-    await within(screen.getByRole('dialog')).findByRole('alert');
+    await dismissFeedback();
     expect(screen.getByRole('button', { name: '确认删除' })).toBeDisabled();
     vi.mocked(api.getResourceTree).mockResolvedValue({
       treeVersion: 3,
@@ -255,7 +259,7 @@ describe('requirement document workspace', () => {
         target: { value: 'draft.md' },
       });
       fireEvent.click(screen.getByRole('button', { name: '保存' }));
-      await within(screen.getByRole('dialog')).findByRole('alert');
+      await dismissFeedback();
       if (failure === 'missing' || failure === 'lost-management' || failure === 'missing-uploader')
         vi.mocked(api.getResourceTree).mockResolvedValue({
           treeVersion: 3,
@@ -284,6 +288,7 @@ describe('requirement document workspace', () => {
         await waitFor(() =>
           expect(screen.queryByRole('button', { name: '查看最新内容' })).not.toBeInTheDocument(),
         );
+        await closeReadFeedback();
         expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
         expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
       }
@@ -298,9 +303,10 @@ describe('requirement document workspace', () => {
     harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
     fireEvent.click(await screen.findByRole('button', { name: '重命名文件' }));
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+    expect(await screen.findByRole('alertdialog', { name: '操作未完成' })).toHaveTextContent(
       '名称重复',
     );
+    await dismissFeedback();
     expect(screen.queryByRole('button', { name: '查看最新内容' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '保存' })).toBeEnabled();
   });
@@ -311,7 +317,7 @@ describe('requirement document workspace', () => {
     harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
     fireEvent.click(await screen.findByRole('button', { name: '重命名文件' }));
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await within(screen.getByRole('dialog')).findByRole('alert');
+    await dismissFeedback();
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: '查看最新内容' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
@@ -456,3 +462,17 @@ it('requires an explicit ZIP entry before requesting a preview session', async (
   );
   submit.mockRestore();
 });
+
+async function dismissFeedback() {
+  const dialog = await screen.findByRole('alertdialog', { name: '操作未完成' });
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  return dialog;
+}
+async function closeReadFeedback() {
+  const buttons = screen.queryAllByRole('button', { name: '知道了' });
+  for (const button of buttons) fireEvent.click(button);
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: '知道了' })).not.toBeInTheDocument(),
+  );
+}

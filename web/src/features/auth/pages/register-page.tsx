@@ -1,11 +1,11 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { authEntryPath, authNext } from '../auth-entry-path';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, Navigate, useNavigate, useLocation } from 'react-router';
-import { AlertCircle } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -110,11 +110,12 @@ export function RegisterPage() {
             </Field>
           </FieldGroup>
           {message && (
-            <Alert variant="destructive">
-              <AlertCircle />
-              <AlertTitle>注册未完成</AlertTitle>
-              <AlertDescription>{message}</AlertDescription>
-            </Alert>
+            <FeedbackDialog
+              title="注册未完成"
+              eventKey={message}
+              message={message}
+              onClose={() => setMessage(null)}
+            />
           )}
           <Button type="submit" size="lg" disabled={register.isPending}>
             {register.isPending && <Spinner />}

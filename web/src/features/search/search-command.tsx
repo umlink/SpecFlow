@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { taskLinkInPlace } from '@/lib/task-navigation';
 import { useLocation } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -115,7 +117,12 @@ export function SearchCommand({
               ))}
             </div>
           ) : query.isError ? (
-            <p className="px-2 py-6 text-center text-sm text-destructive">搜索失败，请稍后重试。</p>
+            <>
+              <FeedbackDialog title="搜索失败" eventKey={query.error} message="请稍后重试。" />
+              <Button variant="secondary" onClick={() => void query.refetch()}>
+                重新搜索
+              </Button>
+            </>
           ) : hits.length === 0 ? (
             <p className="px-2 py-6 text-center text-sm text-muted-foreground">
               没有匹配「{debounced}」的需求、任务或评论。

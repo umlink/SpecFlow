@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -29,6 +29,7 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import { paths } from '@/lib/paths';
+import { ApiError } from '@/lib/api/client';
 import { requirementTasksPath, withDetailReturn } from '@/lib/detail-navigation';
 import { requirementTaskSummaryQuery } from './queries';
 
@@ -54,11 +55,14 @@ export function RequirementTasksCard({
     enabled,
   });
   const [selected, setSelected] = useState<RequirementPlanItem | null>(null);
-  const counts = summary.data?.counts;
+  const accessLost = [summary.error, plans.error].some(
+    (error) => error instanceof ApiError && [401, 403, 404].includes(error.status ?? 0),
+  );
+  const counts = accessLost ? undefined : summary.data?.counts;
   const effective = counts ? counts.todo + counts.in_progress + counts.blocked + counts.done : 0;
   const source = `${paths.requirement(tenantId, projectId, requirementId)}?tab=tasks#related-tasks`;
-  const rows = plans.data?.pages.flatMap((page) => page.items) ?? [];
-  const first = plans.data?.pages[0];
+  const rows = accessLost ? [] : (plans.data?.pages.flatMap((page) => page.items) ?? []);
+  const first = accessLost ? undefined : plans.data?.pages[0];
   const columns: ColumnDef<RequirementPlanItem>[] = [
     {
       id: 'task',
@@ -139,23 +143,26 @@ export function RequirementTasksCard({
               {rows.filter((r) => r.plan.status === 'stale').length} 项
             </p>
           )}
-          {summary.isError || plans.isError ? (
-            <Alert variant="destructive">
-              <AlertTitle>关联任务加载失败</AlertTitle>
-              <AlertDescription>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    void summary.refetch();
-                    void plans.refetch();
-                  }}
-                >
-                  重新加载任务
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : summary.isPending || plans.isPending ? (
+          {(summary.isError || plans.isError) && (
+            <>
+              <FeedbackDialog
+                title="关联任务加载失败"
+                message="请重新加载关联任务。"
+                eventKey={summary.error ?? plans.error}
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  void summary.refetch();
+                  void (plans.isFetchNextPageError ? plans.fetchNextPage() : plans.refetch());
+                }}
+              >
+                重新加载任务
+              </Button>
+            </>
+          )}
+          {summary.isPending || plans.isPending ? (
             <Skeleton className="h-24 w-full" />
           ) : rows.length ? (
             <>
@@ -182,7 +189,7 @@ export function RequirementTasksCard({
                 </Button>
               )}
             </>
-          ) : (
+          ) : !summary.isError && !plans.isError ? (
             <Empty>
               <EmptyHeader>
                 <EmptyTitle>还没有关联任务</EmptyTitle>
@@ -193,7 +200,7 @@ export function RequirementTasksCard({
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
-          )}
+          ) : null}
         </CardContent>
         <CardFooter className="flex flex-wrap gap-2 border-t-0">
           <Button

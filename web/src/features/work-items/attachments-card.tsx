@@ -2,7 +2,7 @@ import { ATTACHMENT_ACCEPT } from '@/lib/attachment-file-types';
 import { useRef, useState, type ComponentProps } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Download, Eye, Paperclip, Trash2 } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -12,7 +12,6 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
-  DialogFooter,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
@@ -95,7 +94,7 @@ export function DocumentAttachmentsCard({
     version: number;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [syncWarning, setSyncWarning] = useState(false);
+  const [syncWarning, setSyncWarning] = useState<number | null>(null);
   const refreshRevision = useRef(0);
   // A second upload must include confirmed mounts even while the list is refreshing.
   const [mountChanges, setMountChanges] = useState<{ added: string[]; removed: string[] }>({
@@ -131,11 +130,11 @@ export function DocumentAttachmentsCard({
       () => {
         if (refreshRevision.current === revision) {
           setMountChanges({ added: [], removed: [] });
-          setSyncWarning(false);
+          setSyncWarning(null);
         }
       },
       () => {
-        if (refreshRevision.current === revision) setSyncWarning(true);
+        if (refreshRevision.current === revision) setSyncWarning(revision);
       },
     );
   }
@@ -307,37 +306,38 @@ export function DocumentAttachmentsCard({
         className={variant === 'section' ? 'flex flex-col gap-3 px-0' : 'flex flex-col gap-3'}
       >
         {syncWarning && (
-          <Alert>
-            <AlertTitle>附件已保存，界面未同步</AlertTitle>
-            <AlertDescription>
-              <Button type="button" variant="secondary" size="sm" onClick={refreshViews}>
-                重新同步
-              </Button>
-            </AlertDescription>
-          </Alert>
+          <>
+            <FeedbackDialog
+              type="warning"
+              title="附件已保存，界面未同步"
+              message="请重新同步附件列表；不会重复上传。"
+              eventKey={syncWarning}
+            />
+            <Button type="button" variant="secondary" size="sm" onClick={refreshViews}>
+              重新同步
+            </Button>
+          </>
         )}
-        {error && !removeTarget && (
-          <Alert variant="destructive">
-            <AlertTitle>操作未完成</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <FeedbackDialog message={error} onClose={() => setError(null)} />
         {query.isError && (
-          <Alert variant="destructive">
-            <AlertTitle>附件加载失败</AlertTitle>
-            <AlertDescription>
-              <p>尚未确认完整附件列表，暂时无法上传，请重新加载。</p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={query.isFetching}
-                onClick={() => void query.refetch()}
-              >
-                重新加载附件
-              </Button>
-            </AlertDescription>
-          </Alert>
+          <>
+            {!syncWarning && (
+              <FeedbackDialog
+                title="附件加载失败"
+                message="尚未确认完整附件列表，暂时无法上传，请重新加载。"
+                eventKey={query.error}
+              />
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              重新加载附件
+            </Button>
+          </>
         )}
         {query.isPending && (
           <p role="status" aria-label="正在加载附件" className="py-2 text-sm text-muted-foreground">
@@ -426,43 +426,21 @@ export function DocumentAttachmentsCard({
         )}
         {query.isSuccess && !items.length && <EmptyState icon={Paperclip} title="还没有附件" />}
       </CardContent>
-      <Dialog
-        open={removeTarget !== null}
-        onOpenChange={(open) => {
-          if (!open && !remove.isPending) setRemoveTarget(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>移除附件挂载</DialogTitle>
-            <DialogDescription>
-              从本{entityLabel}移除 {removeTarget?.originalName}
-              ？其他正文引用仍会保留；没有引用的文件将自动清理。
-            </DialogDescription>
-          </DialogHeader>
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter>
-            <Button
-              variant="secondary"
-              disabled={remove.isPending}
-              onClick={() => setRemoveTarget(null)}
-            >
-              返回
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={disabled || remove.isPending}
-              onClick={() => void onRemove()}
-            >
-              确认移除
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FeedbackDialog
+        type="confirm"
+        title="移除附件挂载"
+        message={
+          removeTarget
+            ? `从本${entityLabel}移除 ${removeTarget.originalName}？其他正文引用仍会保留；没有引用的文件将自动清理。`
+            : null
+        }
+        destructive
+        pending={remove.isPending}
+        confirmLabel="确认移除"
+        cancelLabel="返回"
+        onClose={() => setRemoveTarget(null)}
+        onConfirm={disabled ? undefined : () => void onRemove()}
+      />
       <Dialog
         open={preview !== null}
         onOpenChange={(open) => {

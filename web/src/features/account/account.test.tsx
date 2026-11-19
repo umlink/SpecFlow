@@ -66,7 +66,8 @@ describe('change password dialog', () => {
         'csrf-token',
       ),
     );
-    expect(await screen.findByText('密码已更新')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('当前密码')).toHaveValue(''));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('explains a rejected current password instead of failing silently', async () => {

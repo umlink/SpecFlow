@@ -1,8 +1,8 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { ChevronDown } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Dialog,
   DialogContent,
@@ -102,20 +102,11 @@ export function TaskInlineEditFeedback({
   const request = edit.request;
   return (
     <>
-      {edit.notice && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {edit.notice}
-        </p>
-      )}
+      {edit.notice && <FeedbackDialog type="info" title="回查完成" message={edit.notice} />}
       {edit.unknown && !edit.showDialog && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            <p>{edit.error}</p>
-            <Button variant="secondary" size="sm" onClick={edit.reopenDialog}>
-              回查原任务
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <Button variant="secondary" size="sm" onClick={edit.reopenDialog}>
+          回查原任务
+        </Button>
       )}
       {request &&
         edit.showDialog &&
@@ -152,9 +143,7 @@ export function TaskInlineEditFeedback({
                 </DialogDescription>
               </DialogHeader>
               {edit.error && (
-                <Alert variant="destructive">
-                  <AlertDescription>{edit.error}</AlertDescription>
-                </Alert>
+                <FeedbackDialog type={edit.unknown ? 'warning' : 'error'} message={edit.error} />
               )}
               <DialogFooter>
                 <Button

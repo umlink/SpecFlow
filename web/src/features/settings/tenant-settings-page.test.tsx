@@ -95,7 +95,11 @@ describe('tenant settings page', () => {
     fireEvent.change(screen.getByLabelText('组织名称'), { target: { value: '改名的组织' } });
     fireEvent.click(screen.getByRole('button', { name: /保存设置/ }));
     expect(await screen.findByText(/设置已被其他人修改/)).toBeInTheDocument();
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByDisplayValue('改名的组织')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /复核|最新/ })).toBeEnabled();
+    expect(api.updateTenantSettings).toHaveBeenCalledTimes(1);
   });
   it('explains that members cannot read organisation settings', async () => {
     const { ApiError } = await import('@/lib/api/client');

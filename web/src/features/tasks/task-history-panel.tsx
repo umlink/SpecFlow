@@ -1,9 +1,9 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ArrowRight, History, UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { StatusBadge } from '@/components/business/status-badge';
 import { EmptyState } from '@/components/common/empty-state';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { taskHistoryQuery } from './queries';
@@ -39,19 +39,21 @@ export function TaskHistoryPanel({
     );
   if (history.isError && !history.isFetchNextPageError)
     return (
-      <Alert variant="destructive">
-        <AlertTitle>变更记录加载失败</AlertTitle>
-        <AlertDescription>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={history.isFetching}
-            onClick={() => void history.refetch()}
-          >
-            重新加载
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <>
+        <FeedbackDialog
+          title="变更记录加载失败"
+          message="变更记录加载失败"
+          eventKey={history.errorUpdatedAt}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={history.isFetching}
+          onClick={() => void history.refetch()}
+        >
+          重新加载
+        </Button>
+      </>
     );
   const events = history.data?.pages.flatMap((page) => page.items) ?? [];
   if (!events.length) return <EmptyState icon={History} title="暂无变更记录" />;
@@ -87,9 +89,10 @@ export function TaskHistoryPanel({
         ))}
       </ol>
       {history.isFetchNextPageError && (
-        <p role="alert" className="text-xs text-destructive">
-          更多变更记录加载失败，已加载的记录已保留。
-        </p>
+        <FeedbackDialog
+          message="更多变更记录加载失败，已加载的记录已保留。"
+          eventKey={history.errorUpdatedAt}
+        />
       )}
       {history.hasNextPage && (
         <Button

@@ -130,10 +130,14 @@ it('preserves blocked input on conflicts and only uses a new version after expli
   fireEvent.change(screen.getByLabelText('阻塞原因'), { target: { value: '保留我的原因' } });
   fireEvent.click(screen.getByRole('button', { name: '确认阻塞' }));
   await screen.findByText(/任务已被他人更新/);
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.getByLabelText('阻塞原因')).toHaveValue('保留我的原因');
   expect(api.transitionTask).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: '加载最新任务' }));
   await screen.findByText(/已加载最新任务/);
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   fireEvent.click(screen.getByRole('button', { name: '确认阻塞' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(vi.mocked(api.transitionTask).mock.calls.map((c) => c[4])).toEqual([0, 2]);
@@ -176,6 +180,8 @@ it('never repeats an uncertain write and unlocks only after explicit state looku
   await menu();
   fireEvent.click(screen.getByRole('menuitem', { name: '移到进行中' }));
   await screen.findByText(/提交结果暂时未知/);
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.getByRole('button', { name: '确认更新' })).toBeDisabled();
   expect(api.transitionTask).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: '回查任务状态' }));
@@ -217,9 +223,10 @@ it('keeps earlier pages on a next-page failure and retries only that column curs
   harness();
   await screen.findByRole('button', { name: '打开任务 第一页任务' });
   fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
-  await screen.findByRole('button', { name: '加载失败，重试更多' });
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.getByRole('button', { name: '打开任务 第一页任务' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '加载失败，重试更多' }));
+  fireEvent.click(screen.getByRole('button', { name: '重试加载更多' }));
   await screen.findByRole('button', { name: '打开任务 第二页任务' });
 });
 it('routes cancelled filtering to the list without downloading an extra board column', async () => {

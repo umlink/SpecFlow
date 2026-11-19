@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
+import { listLabels } from '@/features/labels/api';
 import { projectKeys } from './queries';
 import type { Project } from './schemas';
 import { ProjectSettingsPage } from './project-settings-page';
@@ -18,7 +19,13 @@ import {
 } from './project-fixtures.test-support';
 
 vi.mock('./api');
+vi.mock('@/features/labels/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/labels/api')>()),
+  listLabels: vi.fn(),
+}));
 beforeEach(() => {
+  // Keep the real labels panel without an unrelated authenticated HTTP request.
+  vi.mocked(listLabels).mockReset().mockResolvedValue({ items: [], total: 0, canManage: true });
   vi.mocked(api.getProjectManagement).mockReset().mockResolvedValue(project());
   vi.mocked(api.listProjectMembers)
     .mockReset()
@@ -103,6 +110,8 @@ describe('project settings page', () => {
     fireEvent.click(await screen.findByRole('button', { name: '设为管理员' }));
     fireEvent.click(screen.getByRole('button', { name: '确认设为管理员' }));
     await screen.findByText('项目或成员角色已被更新，请刷新后重新选择。');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(api.updateProjectMemberRole).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: '确认设为管理员' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '刷新成员列表' }));
     await waitFor(() => expect(api.getProjectManagement).toHaveBeenCalledTimes(2));
@@ -145,6 +154,8 @@ describe('project settings page', () => {
     await screen.findByText('基本信息');
     fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
     await screen.findByText('项目信息已被他人更新，请刷新后重试。');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(api.updateProject).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: '加载最新内容' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '加载最新内容' }));
     await waitFor(() => {
@@ -161,7 +172,14 @@ describe('project settings page', () => {
       new ApiError(409, serverErrorCodes.STATE_CONFLICT, 'Reassign or confirm.'),
     );
     fireEvent.click(screen.getByRole('button', { name: '移除成员' }));
-    await screen.findByText('该成员还有未完成的需求或任务');
+    const confirmation = await screen.findByRole('alertdialog', {
+      name: '该成员还有未完成的需求或任务',
+    });
+    expect(confirmation).toHaveAttribute('data-feedback-type', 'confirm');
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    expect(api.removeProjectMember).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(confirmation).getByRole('button', { name: '取消' }));
+    expect(api.removeProjectMember).toHaveBeenCalledTimes(1);
     expect(api.removeProjectMember).toHaveBeenCalledWith(
       tenantA,
       projectA,
@@ -170,6 +188,11 @@ describe('project settings page', () => {
       expect.any(String),
     );
     fireEvent.click(screen.getByRole('button', { name: '确认未分配并移除' }));
+    const reopened = await screen.findByRole('alertdialog', {
+      name: '该成员还有未完成的需求或任务',
+    });
+    expect(api.removeProjectMember).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(reopened).getByRole('button', { name: '确认未分配并移除' }));
     await waitFor(() => {
       expect(api.removeProjectMember).toHaveBeenLastCalledWith(
         tenantA,
@@ -186,7 +209,8 @@ describe('project settings page', () => {
       new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
     );
     harness();
-    await screen.findByText('没有管理权限');
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('没有管理权限');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByRole('link', { name: '返回项目概览' })).toBeInTheDocument();
   });
 });

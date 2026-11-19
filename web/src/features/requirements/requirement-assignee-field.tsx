@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useDeferredValue, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectCandidatesQuery } from '@/features/projects';
@@ -43,7 +44,7 @@ export function RequirementAssigneeField({
     if (pending || disabled) return;
     setIntent(value);
     setPending(true);
-    setMessage('正在保存负责人…');
+    setMessage(null);
     setFailed(false);
     try {
       await updateRequirementFields(
@@ -55,7 +56,7 @@ export function RequirementAssigneeField({
       );
       await invalidateRequirementScope(client, tenantId, projectId, requirement.id);
       setIntent(undefined);
-      setMessage('负责人已保存。');
+      setMessage(null);
     } catch (error) {
       setFailed(true);
       setMessage(error instanceof ApiError ? error.message : '保存失败，本次选择已保留。');
@@ -108,11 +109,14 @@ export function RequirementAssigneeField({
           )}
         </SelectContent>
       </Select>
-      {message && (
+      {pending && (
         <p role="status" className="text-xs text-muted-foreground">
-          {message}
-          {failed ? ' 本次选择尚未生效，请加载最新值后核对重试。' : ''}
+          正在保存负责人…
         </p>
+      )}
+      <FeedbackDialog message={!pending ? message : null} onClose={() => setMessage(null)} />
+      {members.isError && (
+        <FeedbackDialog title="成员加载失败" message="请重试加载成员。" eventKey={members.error} />
       )}
       {failed && (
         <div className="flex flex-wrap gap-2">

@@ -157,6 +157,8 @@ it.each([
     fireEvent.click(await screen.findByRole('menuitem', { name: '待需求设计' }));
     fireEvent.change(screen.getByLabelText('处理说明'), { target: { value: '待确认的调整依据' } });
     fireEvent.click(screen.getByRole('button', { name: '确认流转' }));
+    await screen.findByRole('alertdialog');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     await screen.findByRole('button', { name: '刷新列表后重新选择' });
     expect(screen.getByLabelText('处理说明')).toHaveValue('待确认的调整依据');
     expect(api.transitionDefect).toHaveBeenCalledTimes(1);
@@ -166,6 +168,32 @@ it.each([
     expect(api.transitionDefect).toHaveBeenCalledTimes(1);
   },
 );
+
+it('reports each failed refresh after dismissal without repeating the write or discarding input', async () => {
+  vi.mocked(api.transitionDefect).mockRejectedValueOnce(
+    new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'conflict'),
+  );
+  refresh.mockRejectedValue(new Error('offline'));
+  field('status', { status: 'in_progress' });
+  open();
+  fireEvent.click(await screen.findByRole('menuitem', { name: '待需求设计' }));
+  fireEvent.change(screen.getByLabelText('处理说明'), { target: { value: '待核对的说明' } });
+  fireEvent.click(screen.getByRole('button', { name: '确认流转' }));
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    fireEvent.click(screen.getByRole('button', { name: '刷新列表后重新选择' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      '刷新缺陷未完成，当前输入已保留，请重试。',
+    );
+    expect(refresh).toHaveBeenCalledTimes(attempt);
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(screen.getByLabelText('处理说明')).toHaveValue('待核对的说明');
+    expect(api.transitionDefect).toHaveBeenCalledTimes(1);
+    expect(api.updateDefect).not.toHaveBeenCalled();
+  }
+});
 
 it('disables inline changes for archived or unauthorized rows', () => {
   field('status', {}, true);

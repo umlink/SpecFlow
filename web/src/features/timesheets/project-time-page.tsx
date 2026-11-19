@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import { CalendarRange, RotateCcw } from 'lucide-react';
@@ -62,6 +63,7 @@ function SummaryStrip({
   data,
   pending,
   failed,
+  feedbackKey,
   retry,
   range,
   policy,
@@ -69,6 +71,7 @@ function SummaryStrip({
   data?: TimeSummary;
   pending: boolean;
   failed: boolean;
+  feedbackKey: unknown;
   retry: () => void;
   range: { startDate: string; endDate: string };
   policy: TimePolicy;
@@ -124,7 +127,11 @@ function SummaryStrip({
       </div>
       {failed && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-destructive/5 px-4 py-2 text-xs">
-          <span className="text-destructive">投入汇总加载失败，当前仍可查看和编辑明细。</span>
+          <FeedbackDialog
+            title="投入汇总加载失败"
+            message="当前仍可查看和编辑明细。"
+            eventKey={feedbackKey}
+          />
           <Button type="button" size="sm" variant="secondary" onClick={retry}>
             重试汇总
           </Button>
@@ -289,6 +296,7 @@ function ProjectTimeContent({
         data={summary.data}
         pending={summary.isPending}
         failed={summary.isError}
+        feedbackKey={summary.error}
         retry={() => void summary.refetch()}
         range={range}
         policy={policy}
@@ -327,7 +335,9 @@ function ProjectTimeContent({
             {summary.isPending ? (
               <TimeLoading />
             ) : summary.isError ? (
-              <TimeError error={summary.error} retry={() => void summary.refetch()} />
+              <Button variant="secondary" onClick={() => void summary.refetch()}>
+                重新加载汇总
+              </Button>
             ) : (
               <ProjectTimeAnalysis
                 data={summary.data}
@@ -338,6 +348,7 @@ function ProjectTimeContent({
                   memberSummary.isPending ? 'loading' : memberSummary.isError ? 'error' : 'ready'
                 }
                 onRetryMembers={() => void memberSummary.refetch()}
+                membersFeedbackKey={memberSummary.error}
                 canManage={policy.canManage}
                 showMembers={distributionEnabled}
               />

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { FeedbackType } from '@/components/common/error-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DndContext,
@@ -77,6 +78,7 @@ export function TaskBoard({
   const [request, setRequest] = useState<BoardRequest | null>(null);
   const [move, setMove] = useState<PendingMove | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [feedbackType, setFeedbackType] = useState<FeedbackType>('error');
   const [unknown, setUnknown] = useState(false);
   const live = useRef(true);
   const lock = useRef(false);
@@ -140,6 +142,7 @@ export function TaskBoard({
       const unresolved =
         !(cause instanceof ApiError) || cause.status === null || cause.status >= 500;
       setUnknown(unresolved);
+      setFeedbackType(unresolved ? 'warning' : 'error');
       setError(boardFailure(cause));
       await invalidateTaskScope(client, tenantId, projectId, current.task.id);
     } finally {
@@ -162,11 +165,14 @@ export function TaskBoard({
         setError(null);
       } else {
         setRequest({ ...request, task: latest, key: crypto.randomUUID() });
+        setFeedbackType('info');
         setError('已加载最新任务；请核对当前状态和保留的输入，再明确提交。');
       }
     } catch (cause: unknown) {
-      if (live.current && !isAbortError(cause))
+      if (live.current && !isAbortError(cause)) {
+        setFeedbackType('error');
         setError('回查未完成，请重新确认项目访问权限或稍后重试。');
+      }
     }
   }
   if (filters.status === 'cancelled')
@@ -265,6 +271,7 @@ export function TaskBoard({
             pending={Boolean(move)}
             error={error}
             unknown={unknown}
+            feedbackType={feedbackType}
             allowDeferUnknown={false}
             onSubmit={(reason) => {
               if (canActOnTask(request.task.status, request.action)) void save(request, reason);

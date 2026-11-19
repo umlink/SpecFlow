@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { useState } from 'react';
@@ -14,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -224,9 +225,7 @@ export function ItemLabels({
             <p className="text-sm text-muted-foreground">项目尚无标签。</p>
           )}
           {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
+            <FeedbackDialog eventKey={error} message={error} onClose={() => setError(null)} />
           )}
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
@@ -318,9 +317,10 @@ function LabelRow({
         />
       )}
       {edit.error && (
-        <Alert variant="destructive">
-          <AlertDescription>{message(edit.error)} 输入已保留，请先核对最新内容。</AlertDescription>
-        </Alert>
+        <FeedbackDialog
+          eventKey={edit.error}
+          message={<>{message(edit.error)} 输入已保留，请先核对最新内容。</>}
+        />
       )}
       <Dialog open={removing} onOpenChange={setRemoving}>
         <DialogContent>
@@ -329,9 +329,7 @@ function LabelRow({
             <DialogDescription>该标签将从需求和任务中解绑，事项本身会保留。</DialogDescription>
           </DialogHeader>
           {remove.error && (
-            <Alert variant="destructive">
-              <AlertDescription>{message(remove.error)}</AlertDescription>
-            </Alert>
+            <FeedbackDialog eventKey={remove.error} message={message(remove.error)} />
           )}
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => setRemoving(false)}>
@@ -400,9 +398,15 @@ export function ProjectLabelsPanel({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {query.isError ? (
-          <Alert>
-            <AlertDescription>标签需要项目内容访问权限；请重新确认成员资格。</AlertDescription>
-          </Alert>
+          <>
+            <FeedbackDialog
+              eventKey={query.error}
+              message="标签需要项目内容访问权限；请重新确认成员资格。"
+            />
+            <Button variant="secondary" onClick={() => void query.refetch()}>
+              重新加载标签
+            </Button>
+          </>
         ) : query.data?.canManage ? (
           <>
             <FieldGroup>
@@ -439,11 +443,7 @@ export function ProjectLabelsPanel({
                 </div>
               </Field>
             </FieldGroup>
-            {add.error && (
-              <Alert variant="destructive">
-                <AlertDescription>{message(add.error)}</AlertDescription>
-              </Alert>
-            )}
+            {add.error && <FeedbackDialog eventKey={add.error} message={message(add.error)} />}
             {query.data.items.map((label) => (
               <LabelRow
                 key={label.id}

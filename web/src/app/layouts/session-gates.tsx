@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Brand } from '@/components/common/brand';
 import { Button } from '@/components/ui/button';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Empty,
@@ -54,16 +54,20 @@ export function RecoveryScreen() {
   return (
     <main className="mx-auto flex min-h-svh max-w-lg flex-col justify-center gap-8 px-6">
       <Brand />
+      <FeedbackDialog
+        title="暂时无法恢复会话"
+        message={
+          session.error?.message ?? '请检查网络连接后重试。上次的登录状态不会因网络故障而被清除。'
+        }
+        eventKey={session.error}
+      />
       <Empty>
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <AlertCircle />
           </EmptyMedia>
-          <EmptyTitle>暂时无法恢复会话</EmptyTitle>
-          <EmptyDescription>
-            {session.error?.message ??
-              '请检查网络连接后重试。上次的登录状态不会因网络故障而被清除。'}
-          </EmptyDescription>
+          <EmptyTitle>恢复工作空间</EmptyTitle>
+          <EmptyDescription>你可以重试恢复连接，或使用账号登录。</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
           <Button
@@ -127,15 +131,25 @@ function TenantScope({ tenantId }: { tenantId: string }) {
   if (!available || mutation.isError)
     return (
       <main className="mx-auto flex min-h-svh max-w-lg items-center px-6">
+        <FeedbackDialog
+          title="暂时无法访问此组织"
+          message={
+            mutation.isError &&
+            (mutation.error instanceof ApiError
+              ? mutation.error.message
+              : '组织可能已停用，或你的成员资格已发生变化。你的账号仍保持登录。')
+          }
+          eventKey={mutation.error}
+        />
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <AlertCircle />
             </EmptyMedia>
-            <EmptyTitle>暂时无法访问此组织</EmptyTitle>
+            <EmptyTitle>{mutation.isError ? '组织访问' : '暂时无法访问此组织'}</EmptyTitle>
             <EmptyDescription>
-              {mutation.error instanceof ApiError
-                ? mutation.error.message
+              {mutation.isError
+                ? '你可以重试进入，或选择其他组织。'
                 : '组织可能已停用，或你的成员资格已发生变化。你的账号仍保持登录。'}
             </EmptyDescription>
           </EmptyHeader>
@@ -164,21 +178,22 @@ export function ConnectionNotice() {
   const session = useSession();
   if (session.status !== 'unavailable') return null;
   return (
-    <Alert>
-      <AlertCircle />
-      <AlertTitle>连接暂时中断，当前页面已保留</AlertTitle>
-      <AlertDescription>
-        {session.error?.message}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            void recoverSession().catch(() => undefined);
-          }}
-        >
-          重新连接
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <>
+      <FeedbackDialog
+        type="warning"
+        title="连接暂时中断，当前页面已保留"
+        message={session.error?.message ?? '请检查连接后重试，当前登录状态已保留。'}
+        eventKey={session.error}
+      />
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          void recoverSession().catch(() => undefined);
+        }}
+      >
+        重新连接
+      </Button>
+    </>
   );
 }

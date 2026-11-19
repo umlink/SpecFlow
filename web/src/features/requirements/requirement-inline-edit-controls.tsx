@@ -1,16 +1,9 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { requirementUnfinishedStatusValues as reopenTargets } from '@/lib/work-item-definitions';
 import { ChevronDown } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -171,99 +164,59 @@ export function RequirementInlineEditFeedback({ edit }: { edit: RequirementInlin
   const unfinished = summary
     ? summary.counts.todo + summary.counts.in_progress + summary.counts.blocked
     : null;
+  const completionMessage = summary
+    ? `当前未完成 ${unfinished} 项、已完成 ${summary.counts.done} 项、已取消 ${summary.counts.cancelled} 项。确认完成只改变需求状态，任务不会被自动完成或取消。`
+    : '任务统计暂不可用，请先查看关联任务核对。确认完成只改变需求状态，任务不会被自动完成或取消。';
   return (
     <>
-      <Dialog
-        open={Boolean(edit.error)}
-        onOpenChange={(open) => {
-          if (!open) edit.dismissError();
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>操作未完成</DialogTitle>
-            <DialogDescription>{edit.error}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            {edit.needsRefresh ? (
-              <Button type="button" disabled={edit.pending} onClick={() => void edit.refresh()}>
-                刷新列表
-              </Button>
-            ) : (
-              <Button type="button" variant="secondary" onClick={edit.dismissError}>
-                知道了
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={Boolean(complete)}
-        onOpenChange={(open) => {
-          if (!open) edit.closeConfirm();
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {summary &&
-              summary.counts.todo +
-                summary.counts.in_progress +
-                summary.counts.blocked +
-                summary.counts.done ===
-                0
-                ? '暂无有效关联任务'
-                : '请核对关联任务与验收标准'}
-            </DialogTitle>
-            <DialogDescription>
-              {summary
-                ? `当前未完成 ${unfinished} 项、已完成 ${summary.counts.done} 项、已取消 ${summary.counts.cancelled} 项。`
-                : '任务统计暂不可用，请先查看关联任务核对。'}
-              确认完成只改变需求状态，任务不会被自动完成或取消。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={edit.closeConfirm}>
-              返回处理任务
-            </Button>
-            <Button
-              type="button"
-              disabled={edit.pending}
-              onClick={() => void edit.confirmComplete()}
-            >
-              确认完成需求
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={Boolean(cancel)}
-        onOpenChange={(open) => {
-          if (!open) edit.closeConfirm();
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>取消需求</DialogTitle>
-            <DialogDescription>
-              取消后需求进入已取消状态，可重开为草案；关联任务不会被自动取消，仍可继续执行。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={edit.closeConfirm}>
-              返回
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={edit.pending}
-              onClick={() => void edit.confirmCancel()}
-            >
-              确认取消需求
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FeedbackDialog
+        message={edit.error}
+        type={edit.error?.includes('未知') ? 'warning' : 'error'}
+      />
+      {edit.needsRefresh && (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={edit.pending}
+          onClick={() => void edit.refresh()}
+        >
+          刷新列表
+        </Button>
+      )}
+      <FeedbackDialog
+        type="confirm"
+        title={
+          summary &&
+          summary.counts.todo +
+            summary.counts.in_progress +
+            summary.counts.blocked +
+            summary.counts.done ===
+            0
+            ? '暂无有效关联任务'
+            : '请核对关联任务与验收标准'
+        }
+        message={complete ? completionMessage : null}
+        pending={edit.pending}
+        onClose={edit.closeConfirm}
+        onConfirm={() => void edit.confirmComplete()}
+        confirmLabel="确认完成需求"
+        cancelLabel="返回处理任务"
+      />
+      <FeedbackDialog
+        type="confirm"
+        title="取消需求"
+        message={
+          cancel
+            ? '取消后需求进入已取消状态，可重开为草案；关联任务不会被自动取消，仍可继续执行。'
+            : null
+        }
+        destructive
+        pending={edit.pending}
+        onClose={edit.closeConfirm}
+        onConfirm={() => void edit.confirmCancel()}
+        confirmLabel="确认取消需求"
+        cancelLabel="返回"
+      />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -77,11 +78,7 @@ export function TestCaseExportMenu({
           <DropdownMenuItem onClick={() => download('xmind')}>XMind</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {error && (
-        <span role="status" className="text-xs text-destructive">
-          {error}
-        </span>
-      )}
+      {error && <FeedbackDialog message={error} />}
     </div>
   );
 }

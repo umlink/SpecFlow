@@ -1,10 +1,11 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { DataTable } from '@/components/common/data-table';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Crown, RefreshCw, UserMinus, UserX, UserCheck } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Crown, RefreshCw, UserMinus, UserX, UserCheck } from 'lucide-react';
+
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -268,17 +269,23 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
     );
   if (query.isError)
     return (
-      <Alert variant="destructive">
-        <AlertCircle />
-        <AlertTitle>成员列表加载失败</AlertTitle>
-        <AlertDescription>
-          <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
+      <>
+        <FeedbackDialog
+          title="成员列表加载失败"
+          eventKey={query.error}
+          message={
+            <>
+              <p>{query.error instanceof ApiError ? query.error.message : '请稍后重试。'}</p>
+            </>
+          }
+        />
+        <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" size="sm" onClick={() => void query.refetch()}>
             <RefreshCw data-icon="inline-start" />
             重新加载
           </Button>
-        </AlertDescription>
-      </Alert>
+        </div>
+      </>
     );
   const members = query.data.items;
   const pages = Math.max(1, Math.ceil(query.data.total / PAGE_SIZE));
@@ -339,11 +346,12 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
         </Select>
       </div>
       {message && (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertTitle>操作未完成</AlertTitle>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
+        <FeedbackDialog
+          title="操作未完成"
+          eventKey={message}
+          message={message}
+          onClose={() => setMessage(null)}
+        />
       )}
       {members.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">暂无成员</p>
@@ -576,19 +584,14 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
             </DialogDescription>
           </DialogHeader>
           {handoverNeeded && (
-            <Alert>
-              <AlertCircle />
-              <AlertTitle>该成员在项目中仍有未完成任务或需求</AlertTitle>
-              <AlertDescription>
-                继续将把这些事项改为未分配（不改状态、不删记录）。也可以先到对应项目处理交接后再操作。
-              </AlertDescription>
-            </Alert>
+            <FeedbackDialog
+              type="warning"
+              title="该成员在项目中仍有未完成任务或需求"
+              eventKey={handoverNeeded}
+              message="继续将把这些事项改为未分配（不改状态、不删记录）。也可以先到对应项目处理交接后再操作。"
+            />
           )}
-          {message && (
-            <Alert variant="destructive">
-              <AlertDescription>{message}</AlertDescription>
-            </Alert>
-          )}
+
           <DialogFooter>
             <Button
               type="button"

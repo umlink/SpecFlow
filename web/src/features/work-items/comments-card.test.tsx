@@ -89,8 +89,30 @@ it('shows a retryable load error instead of an empty comment list', async () => 
   );
   mount();
   await screen.findByText('评论加载失败');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.queryByText('还没有评论。')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '重新加载评论' })).toBeEnabled();
+});
+
+it('dismisses one delete failure without retrying or losing its confirmation', async () => {
+  viewer.canManage = true;
+  vi.mocked(api.deleteComment).mockRejectedValue(
+    new ApiError(409, serverErrorCodes.VERSION_CONFLICT, '评论已更新'),
+  );
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: '删除 其他成员 的评论' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认删除评论' }));
+  expect(await screen.findByRole('alertdialog', { name: '操作未完成' })).toHaveTextContent(
+    '评论已更新',
+  );
+  expect(screen.getAllByText('评论已更新')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  expect(screen.getByRole('alertdialog', { name: '删除这条评论？' })).toBeInTheDocument();
+  expect(api.deleteComment).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: '返回' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  expect(screen.getByText('待检查评论')).toBeInTheDocument();
+  expect(api.deleteComment).toHaveBeenCalledTimes(1);
 });
 
 it('does not use an old admin role after the server revokes management permission', async () => {

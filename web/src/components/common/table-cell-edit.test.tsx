@@ -32,7 +32,10 @@ it('retains failed input and requires an explicit read before editing again', as
   await user.clear(screen.getByRole('textbox'));
   await user.type(screen.getByRole('textbox'), 'P0');
   await user.click(screen.getByRole('button', { name: '保存' }));
-  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(await screen.findByRole('alertdialog', { name: '操作未完成' })).toBeInTheDocument();
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(onRefresh).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.getByRole('textbox')).toHaveValue('P0');
   expect(screen.getByRole('textbox')).toBeDisabled();
   expect(onSave).toHaveBeenCalledTimes(1);

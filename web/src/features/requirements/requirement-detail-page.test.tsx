@@ -169,6 +169,28 @@ it('commits the returned version and unlocks while background refresh is still p
   );
   refresh.mockRestore();
 });
+it('shows a rejected status change in an error dialog instead of an inline alert', async () => {
+  vi.mocked(api.getRequirement).mockResolvedValue(
+    requirementDetailFixture({ status: 'confirmed', iterationId: null }),
+  );
+  vi.mocked(api.transitionRequirement).mockRejectedValue(
+    new ApiError(409, serverErrorCodes.REQUIREMENT_NOT_PLANNED, 'Requirement not planned'),
+  );
+  harness();
+  await screen.findByText('统一登录体验');
+  fireEvent.click(screen.getByRole('button', { name: '状态（推进或回退）' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '实现中' }));
+  await screen.findByText(/进入实现中前，请先把需求排入迭代。/);
+  expect(screen.getByRole('alertdialog', { name: '操作未完成' })).toHaveTextContent(
+    '进入实现中前，请先把需求排入迭代。',
+  );
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(api.transitionRequirement).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: '状态（推进或回退）' })).toHaveTextContent('已确认');
+  expect(api.transitionRequirement).toHaveBeenCalledTimes(1);
+});
 function harness(search = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const router = createMemoryRouter(
@@ -255,6 +277,7 @@ it('blocks abandoning a pending comment, retains a failed draft, and unlocks aft
     await pending.catch(() => undefined);
   });
   expect(await screen.findByText('评论未发布，请重试。')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(input).toHaveValue('等待发布结果');
   vi.mocked(workItems.createComment).mockResolvedValue(commentFixture());
   fireEvent.click(screen.getByRole('button', { name: '发布评论' }));
@@ -298,6 +321,8 @@ describe('requirement detail page', () => {
   it('restores the timeline tab from the URL and preserves its failure retry', async () => {
     vi.mocked(api.listRequirementHistory).mockRejectedValue(new Error('unavailable'));
     harness('?tab=timeline');
+    await screen.findByRole('alertdialog', { name: '需求时间线加载失败' });
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     const retry = await screen.findByRole('button', { name: '重新加载需求时间线' });
     expect(screen.getByRole('button', { name: '状态时间线' })).toHaveAttribute(
       'aria-current',
@@ -350,6 +375,7 @@ describe('requirement detail page', () => {
     await user.click(screen.getByRole('combobox', { name: '负责人' }));
     await user.click(await screen.findByRole('option', { name: '未分配' }));
     await screen.findByText(/需求已被他人更新/);
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByRole('combobox', { name: '负责人' })).toHaveTextContent('林沐');
     expect(screen.getByRole('button', { name: '加载最新需求' })).toBeEnabled();
   });
@@ -619,6 +645,8 @@ it('loads the latest requirement for comparison without replacing its conflictin
   fireEvent.click(screen.getByRole('button', { name: '编辑需求名称' }));
   fireEvent.change(screen.getByLabelText('需求标题'), { target: { value: '我的修改' } });
   fireEvent.keyDown(screen.getByLabelText('需求标题'), { key: 'Enter' });
+  await screen.findByRole('alertdialog', { name: '操作未完成' });
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   const review = await screen.findByRole('button', { name: '查看最新内容' });
   vi.mocked(api.getRequirement).mockResolvedValue(
     requirementDetailFixture({ title: '服务器新标题', version: 2 }),

@@ -12,6 +12,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { paths } from '@/lib/paths';
 import { updateLabel } from '@/features/projects/format';
 import { settingsQuery } from '@/features/settings/queries';
@@ -135,6 +136,25 @@ export function RequirementChangeNotice({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <FeedbackDialog
+        title="未能停止提示"
+        eventKey={read.error}
+        message={read.error instanceof Error ? read.error.message : null}
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={read.isPending}
+            onClick={() => {
+              const revision = confirmRevision ?? notice.toRevision;
+              if (revision !== null) read.mutate(revision);
+            }}
+          >
+            重试
+          </Button>
+        }
+      />
     </Alert>
   );
 }

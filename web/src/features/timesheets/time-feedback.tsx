@@ -1,4 +1,5 @@
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { FeedbackDialog } from '@/components/common/error-dialog';
+
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/client';
@@ -12,14 +13,21 @@ export function TimeLoading() {
 }
 export function TimeError({ error, retry }: { error: unknown; retry: () => void }) {
   return (
-    <Alert variant="destructive">
-      <AlertTitle>工时内容暂不可用</AlertTitle>
-      <AlertDescription>
-        <p>{error instanceof ApiError ? error.message : '请检查网络或当前访问资格后重试。'}</p>
+    <>
+      <FeedbackDialog
+        title="工时内容暂不可用"
+        eventKey={error}
+        message={
+          <>
+            <p>{error instanceof ApiError ? error.message : '请检查网络或当前访问资格后重试。'}</p>
+          </>
+        }
+      />
+      <div className="flex flex-wrap gap-2">
         <Button variant="secondary" size="sm" onClick={retry}>
           重新加载
         </Button>
-      </AlertDescription>
-    </Alert>
+      </div>
+    </>
   );
 }

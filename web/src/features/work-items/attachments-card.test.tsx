@@ -74,6 +74,7 @@ it('blocks upload after an attachment read failure and offers a read-only retry'
   listRead.mockRejectedValue(new Error('list unavailable'));
   harness();
   expect(await screen.findByText('附件加载失败')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.queryByText('还没有附件')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '上传附件' })).toBeDisabled();
   await act(async () => {
@@ -194,6 +195,7 @@ it('ends attachment saving before detail refresh and retries only the failed rea
       await pending.catch(() => undefined);
     });
     await screen.findByText('附件已保存，界面未同步');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     fireEvent.click(screen.getByRole('button', { name: '重新同步' }));
     await waitFor(() =>
       expect(screen.queryByText('附件已保存，界面未同步')).not.toBeInTheDocument(),

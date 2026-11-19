@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api/client';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -35,8 +36,8 @@ vi.mock('@/features/projects', async (importOriginal) => {
 });
 beforeEach(() => {
   vi.mocked(api.getIteration).mockReset().mockResolvedValue(iterationDetailFixture());
-  vi.mocked(api.getIterationBurndown).mockResolvedValue(burndownFixture());
-  vi.mocked(api.listIterationHistory).mockResolvedValue({
+  vi.mocked(api.getIterationBurndown).mockReset().mockResolvedValue(burndownFixture());
+  vi.mocked(api.listIterationHistory).mockReset().mockResolvedValue({
     items: [],
     total: 0,
   });
@@ -68,6 +69,44 @@ function harness() {
   );
 }
 describe('iteration detail page', () => {
+  it('dismisses a burndown failure without changing the saved iteration and retries only the read', async () => {
+    vi.mocked(api.getIterationBurndown)
+      .mockRejectedValueOnce(new ApiError(400, 1005, '读取失败'))
+      .mockResolvedValue(burndownFixture());
+    harness();
+    const feedback = await screen.findByRole('alertdialog');
+    expect(feedback).toHaveTextContent('燃尽数据加载失败');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(screen.getByText('迭代一')).toBeInTheDocument();
+    expect(api.transitionIteration).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '重新加载燃尽数据' }));
+    await screen.findByRole('img', { name: '任务数燃尽图：实际剩余与理想线' });
+    expect(api.getIterationBurndown).toHaveBeenCalledTimes(2);
+  });
+  it('keeps loaded history after a next-page failure and leaves its retry reachable', async () => {
+    const record = {
+      id: iterationA,
+      from: 'not_started' as const,
+      to: 'in_development' as const,
+      actor: { id: iterationA, displayName: '阶段记录执行人' },
+      reasonMd: null,
+      risks: null,
+      createdAt: '2026-11-01T00:00:00Z',
+    };
+    vi.mocked(api.listIterationHistory).mockImplementation((_t, _p, _i, _signal, offset) =>
+      offset === 0
+        ? Promise.resolve({ items: [record], total: 2 })
+        : Promise.reject(new ApiError(400, 1005, '追加失败')),
+    );
+    harness();
+    await screen.findByText(/阶段记录执行人/);
+    fireEvent.click(screen.getByRole('button', { name: '加载更多记录' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('更多阶段记录加载失败');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(screen.getByText(/阶段记录执行人/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '加载更多记录' })).toBeEnabled();
+    expect(api.transitionIteration).not.toHaveBeenCalled();
+  });
   it('renders summary cards and burndown for an active iteration', async () => {
     harness();
     await screen.findByText('迭代一');

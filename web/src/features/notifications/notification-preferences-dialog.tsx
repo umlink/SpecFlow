@@ -1,7 +1,7 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -98,10 +98,7 @@ function PreferencesForm({
         ))}
       </div>
       {message && (
-        <Alert variant="destructive">
-          <AlertCircle />
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
+        <FeedbackDialog eventKey={message} message={message} onClose={() => setMessage(null)} />
       )}
       <DialogFooter>
         <Button type="button" variant="secondary" onClick={onClose} disabled={save.isPending}>
@@ -139,10 +136,14 @@ export function NotificationPreferencesDialog({
             正在加载偏好…
           </p>
         ) : query.isError ? (
-          <Alert variant="destructive">
-            <AlertCircle />
-            <AlertDescription>
-              {query.error instanceof ApiError ? query.error.message : '偏好加载失败。'}
+          <>
+            <FeedbackDialog
+              eventKey={query.error}
+              message={
+                <>{query.error instanceof ApiError ? query.error.message : '偏好加载失败。'}</>
+              }
+            />
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="secondary"
@@ -151,8 +152,8 @@ export function NotificationPreferencesDialog({
               >
                 重新加载
               </Button>
-            </AlertDescription>
-          </Alert>
+            </div>
+          </>
         ) : (
           <PreferencesForm
             tenantId={tenantId}

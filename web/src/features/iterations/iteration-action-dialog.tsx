@@ -1,6 +1,6 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -175,9 +175,15 @@ export function IterationActionDialog({
             {preview.isFetching ? (
               <p className="text-sm text-muted-foreground">正在核对发布风险…</p>
             ) : preview.isError ? (
-              <Button size="sm" variant="secondary" onClick={() => void preview.refetch()}>
-                风险读取失败，重试
-              </Button>
+              <>
+                <FeedbackDialog
+                  message="风险读取失败，请重试。"
+                  eventKey={preview.errorUpdatedAt}
+                />
+                <Button size="sm" variant="secondary" onClick={() => void preview.refetch()}>
+                  重试
+                </Button>
+              </>
             ) : (
               preview.data && <ReleaseRisks risks={preview.data.risks} />
             )}
@@ -197,11 +203,7 @@ export function IterationActionDialog({
             />
           </Field>
         )}
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        {error && <FeedbackDialog type={unknown ? 'warning' : 'error'} message={error} />}
         <DialogFooter>
           <Button
             type="button"

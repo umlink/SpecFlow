@@ -1,7 +1,8 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DataTable } from '@/components/common/data-table';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import {
@@ -57,6 +58,7 @@ export function TimeEntriesTable({
   const [previous, setPrevious] = useState<(string | undefined)[]>([]);
   const [deleting, setDeleting] = useState<TimeEntry | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resultUnknown, setResultUnknown] = useState(false);
   const [busy, setBusy] = useState(false);
   const deleteRequest = useRef<{ key: string; entryId: string } | null>(null);
   const lock = useRef(false);
@@ -73,10 +75,10 @@ export function TimeEntriesTable({
     ...taskEntriesAllQuery(tenantId, projectId, filter),
     enabled: mode === 'all',
   });
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = all;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isError } = all;
   useEffect(() => {
-    if (mode === 'all' && hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [mode, hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (mode === 'all' && hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage();
+  }, [mode, hasNextPage, isFetchingNextPage, fetchNextPage, isError]);
   const entries =
     mode === 'all'
       ? (all.data?.pages.flatMap((page) => page.items) ?? [])
@@ -90,6 +92,7 @@ export function TimeEntriesTable({
     lock.current = true;
     setBusy(true);
     setError(null);
+    setResultUnknown(false);
     const key =
       deleteRequest.current?.entryId === deleting.id
         ? deleteRequest.current.key
@@ -101,6 +104,9 @@ export function TimeEntriesTable({
       deleteRequest.current = null;
       await invalidateTime(queryClient, tenantId, projectId);
     } catch (cause) {
+      setResultUnknown(
+        !(cause instanceof ApiError) || cause.code === clientErrorCodes.NETWORK_ERROR,
+      );
       if (cause instanceof ApiError && cause.code !== clientErrorCodes.NETWORK_ERROR)
         deleteRequest.current = null;
       setError(
@@ -112,7 +118,8 @@ export function TimeEntriesTable({
     }
   }
   if (pending) return <TimeLoading />;
-  if (failed) return <TimeError error={failure} retry={retry} />;
+  const accessLost = failure instanceof ApiError && [401, 403, 404].includes(failure.status ?? 0);
+  if (failed && (!entries.length || accessLost)) return <TimeError error={failure} retry={retry} />;
   if (!entries.length)
     return (
       <Empty className="min-h-52 flex-none rounded-xl border bg-card">
@@ -136,6 +143,16 @@ export function TimeEntriesTable({
     );
   return (
     <>
+      {failed && (
+        <TimeError
+          error={failure}
+          retry={
+            mode === 'all'
+              ? () => void (all.isFetchNextPageError ? all.fetchNextPage() : all.refetch())
+              : retry
+          }
+        />
+      )}
       <DataTable
         label="工时记录"
         showHeading={false}
@@ -289,10 +306,13 @@ export function TimeEntriesTable({
             </DialogDescription>
           </DialogHeader>
           {error && (
-            <Alert variant="destructive">
-              <AlertTitle>删除未完成</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
+            <FeedbackDialog
+              type={resultUnknown ? 'warning' : 'error'}
+              title={resultUnknown ? '删除结果尚未确认' : '删除未完成'}
+              eventKey={error}
+              message={error}
+              onClose={() => setError(null)}
+            />
           )}
           <DialogFooter>
             <Button variant="secondary" disabled={busy} onClick={() => setDeleting(null)}>

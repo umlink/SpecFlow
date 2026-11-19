@@ -20,7 +20,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -99,6 +99,7 @@ function ScopedCreateRequirementDialog({
   const { tenantId, projectId } = scope;
   const { canWrite } = useProjectAccess(tenantId, projectId);
   const [open, setOpen] = useState(false);
+  const [dismissedResult, setDismissedResult] = useState<unknown>(null);
   const [now, setNow] = useState(Date.now);
   const queryClient = useQueryClient();
   const pending = useSyncExternalStore(subscribePendingRequirements, () =>
@@ -352,18 +353,6 @@ function ScopedCreateRequirementDialog({
                 <FieldError errors={[errors.acceptanceCriteriaMd]} />
               </Field>
             </FieldGroup>
-            {pending && !mutation.isPending && (
-              <Alert>
-                <AlertTitle>结果尚未确定，可能已创建</AlertTitle>
-                <AlertDescription>{recoveryDescription}</AlertDescription>
-              </Alert>
-            )}
-            {(errors.root?.message || pending?.message) && (
-              <Alert variant="destructive">
-                <AlertTitle>创建需求未完成</AlertTitle>
-                <AlertDescription>{errors.root?.message ?? pending?.message}</AlertDescription>
-              </Alert>
-            )}
             <DialogFooter>
               <Button
                 type="button"
@@ -384,6 +373,23 @@ function ScopedCreateRequirementDialog({
               </Button>
             </DialogFooter>
           </form>
+          <FeedbackDialog
+            title={pending ? '结果尚未确定，可能已创建' : '创建需求未完成'}
+            type={pending ? 'warning' : 'error'}
+            eventKey={pending ?? mutation.error}
+            onClose={() => setDismissedResult(pending ?? mutation.error)}
+            message={
+              open &&
+              !Object.is(dismissedResult, pending ?? mutation.error) &&
+              !mutation.isPending &&
+              (pending || errors.root?.message) ? (
+                <>
+                  {pending && <p>{recoveryDescription}</p>}
+                  <p>{errors.root?.message ?? pending?.message}</p>
+                </>
+              ) : null
+            }
+          />
         </DialogContent>
       </Dialog>
     </>

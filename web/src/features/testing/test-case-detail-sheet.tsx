@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { isPriority } from '@/lib/work-item-definitions';
 import { priorityValues } from '@/lib/work-item-definitions';
 import { ConflictReview } from '@/components/business/conflict-review';
@@ -16,7 +17,6 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import {
   Select,
   SelectTrigger,
@@ -110,6 +110,7 @@ function ScopedDetail({
   }, [draft?.field]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const [conflicted, setConflicted] = useState(false);
   const reviewed = useRef<TestCase | null>(null);
@@ -137,6 +138,7 @@ function ScopedDetail({
     lock.current = true;
     setBusy(true);
     setError(null);
+    setLocalError(null);
     request.current ??= next;
     const pending = request.current;
     try {
@@ -163,6 +165,7 @@ function ScopedDetail({
       setUncertain(false);
       setConflicted(false);
       setError(null);
+      setLocalError(null);
       client.setQueryData(testCaseQuery(tenantId, projectId, caseId).queryKey, row);
       await client.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
       return row;
@@ -189,7 +192,7 @@ function ScopedDetail({
       return;
     }
     if (draft.field === 'title' && !draft.value.trim()) {
-      setError('请输入用例名称。');
+      setLocalError('请输入用例名称。');
       return;
     }
     const body: EditBody = {
@@ -251,6 +254,7 @@ function ScopedDetail({
         onClick={() => {
           setDraft(null);
           setError(null);
+          setLocalError(null);
         }}
       >
         取消
@@ -308,14 +312,16 @@ function ScopedDetail({
         {query.isPending ? (
           <Skeleton className="h-64" />
         ) : query.isError ? (
-          <Alert variant="destructive">
-            <AlertTitle>用例加载失败</AlertTitle>
-            <AlertDescription>
-              <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-                重试
-              </Button>
-            </AlertDescription>
-          </Alert>
+          <>
+            <FeedbackDialog
+              title="用例加载失败"
+              message="用例加载失败"
+              eventKey={query.errorUpdatedAt}
+            />
+            <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+              重试
+            </Button>
+          </>
         ) : (
           <div className="flex min-w-0 flex-col gap-6">
             <div className="flex flex-wrap items-center gap-2">
@@ -475,56 +481,58 @@ function ScopedDetail({
                 新建缺陷
               </Button>
             </div>
+            {localError && (
+              <p role="alert" className="text-sm text-destructive">
+                {localError}
+              </p>
+            )}
             {error && (
-              <Alert variant="destructive">
-                <AlertTitle>操作未完成</AlertTitle>
-                <AlertDescription>
-                  {error}
-                  {conflicted && !draft && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => {
-                        setBusy(true);
-                        void query
-                          .refetch()
-                          .then((result) => {
-                            if (result.isSuccess) {
-                              setConflicted(false);
-                              setError(null);
-                            }
-                          })
-                          .finally(() => setBusy(false));
-                      }}
-                    >
-                      加载最新数据
-                    </Button>
-                  )}
-                  {uncertain && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => {
-                        if (request.current) {
-                          const failedStatus =
-                            request.current.kind === 'execution' &&
-                            request.current.body.status === 'failed';
-                          void send(request.current).then((row) => {
-                            if (!row) return;
-                            setDraft(null);
-                            if (failedStatus && row.executionStatus === 'failed')
-                              onCreateDefect(row);
-                          });
-                        }
-                      }}
-                    >
-                      重试原提交
-                    </Button>
-                  )}
-                </AlertDescription>
-              </Alert>
+              <div className="flex flex-wrap gap-2">
+                <FeedbackDialog type={uncertain ? 'warning' : 'error'} message={error} />
+                {conflicted && !draft && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      setBusy(true);
+                      void query
+                        .refetch()
+                        .then((result) => {
+                          if (result.isSuccess) {
+                            setConflicted(false);
+                            setError(null);
+                            setLocalError(null);
+                          }
+                        })
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    加载最新数据
+                  </Button>
+                )}
+                {uncertain && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      if (request.current) {
+                        const failedStatus =
+                          request.current.kind === 'execution' &&
+                          request.current.body.status === 'failed';
+                        void send(request.current).then((row) => {
+                          if (!row) return;
+                          setDraft(null);
+                          if (failedStatus && row.executionStatus === 'failed') onCreateDefect(row);
+                        });
+                      }
+                    }}
+                  >
+                    重试原提交
+                  </Button>
+                )}
+              </div>
             )}
             {draft && conflicted && (
               <ConflictReview
@@ -557,6 +565,7 @@ function ScopedDetail({
                   });
                   setConflicted(false);
                   setError(null);
+                  setLocalError(null);
                 }}
               />
             )}
@@ -690,12 +699,18 @@ function ScopedDetail({
               <h3 className="mb-3 text-sm font-semibold">关联缺陷</h3>
               {defects.isPending ? (
                 <Skeleton className="h-20" />
-              ) : defects.isError ? (
-                <Button variant="outline" size="sm" onClick={() => void defects.refetch()}>
-                  缺陷加载失败，重试
-                </Button>
+              ) : defects.isError && !defects.isFetchNextPageError ? (
+                <>
+                  <FeedbackDialog
+                    message="缺陷加载失败，请重试。"
+                    eventKey={defects.errorUpdatedAt}
+                  />
+                  <Button variant="outline" size="sm" onClick={() => void defects.refetch()}>
+                    重试
+                  </Button>
+                </>
               ) : (
-                defects.data.pages
+                (defects.data?.pages ?? [])
                   .flatMap((page) => page.items)
                   .map((defect) => (
                     <RelatedDefect
@@ -708,6 +723,12 @@ function ScopedDetail({
               )}
               {defects.isSuccess && defects.data.pages[0]?.total === 0 && (
                 <p className="text-xs text-muted-foreground">尚无关联缺陷</p>
+              )}
+              {defects.isFetchNextPageError && (
+                <FeedbackDialog
+                  message="更多缺陷加载失败，已加载内容已保留。"
+                  eventKey={defects.errorUpdatedAt}
+                />
               )}
               {defects.hasNextPage && (
                 <Button
@@ -744,9 +765,12 @@ function RelatedDefect({
       {query.isPending ? (
         <Skeleton className="h-16" />
       ) : query.isError ? (
-        <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-          缺陷读取失败，重试
-        </Button>
+        <>
+          <FeedbackDialog message="缺陷读取失败，请重试。" eventKey={query.errorUpdatedAt} />
+          <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
+            重试
+          </Button>
+        </>
       ) : (
         <>
           <Link

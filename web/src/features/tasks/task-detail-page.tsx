@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { taskExecutionStatusValues as executionStates } from '@/lib/work-item-definitions';
 import { TaskTechnicalPlanPanel } from './task-technical-plan-panel';
 import type { RichDocuments } from '@/lib/rich-text';
@@ -121,15 +122,10 @@ function statusActions(status: TaskStatus): {
 function DetailError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div className="flex flex-col gap-4">
-      <Alert variant="destructive">
-        <AlertTitle>任务详情加载失败</AlertTitle>
-        <AlertDescription>
-          <p>{message}</p>
-          <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
-            重新加载
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <FeedbackDialog title="任务详情加载失败" message={message} />
+      <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+        重新加载
+      </Button>
       <Link
         to=".."
         relative="path"
@@ -187,6 +183,7 @@ function TaskDetailPageBody({
     enabled: Boolean(query.data?.requirementId),
   });
   const [error, setError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [syncWarning, setSyncWarning] = useState<'detail' | 'derived' | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const [titleEditing, setTitleEditing] = useState(false);
@@ -262,6 +259,7 @@ function TaskDetailPageBody({
     actionLock.current = true;
     setActing(true);
     setError(null);
+    setLocalError(null);
     setSyncWarning(null);
     try {
       const updated = await action();
@@ -338,7 +336,7 @@ function TaskDetailPageBody({
   const actions = statusActions(task.status);
   async function submitBlocked(): Promise<void> {
     if (!blockedReason.trim()) {
-      setError('进入阻塞必须填写阻塞原因。');
+      setLocalError('进入阻塞必须填写阻塞原因。');
       return;
     }
     const reason = blockedReason.trim();
@@ -357,7 +355,7 @@ function TaskDetailPageBody({
   }
   async function submitEdit(): Promise<void> {
     if (!form.title.trim()) {
-      setError('标题不能为空。');
+      setLocalError('标题不能为空。');
       return;
     }
     const updated = await run(
@@ -406,10 +404,11 @@ function TaskDetailPageBody({
     if (value === (task.estimateHours ?? '')) return;
     const parsed = taskEstimateSchema.safeParse(value);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '请检查输入。');
+      setLocalError(parsed.error.issues[0]?.message ?? '请检查输入。');
       return;
     }
     setError(null);
+    setLocalError(null);
     const updated = await run(
       () =>
         updateTaskFields(
@@ -437,11 +436,13 @@ function TaskDetailPageBody({
       documents: task.documents,
     });
     setError(null);
+    setLocalError(null);
     setTitleEditing(true);
   }
   function cancelTitleEdit(): void {
     setTitleEditing(false);
     setError(null);
+    setLocalError(null);
   }
   return (
     <div className="flex min-w-0 w-full flex-col gap-4">
@@ -461,6 +462,7 @@ function TaskDetailPageBody({
               setOriginal((old) => ({ ...old, version }));
               setConflict(false);
               setError(null);
+              setLocalError(null);
             }}
           />
         ) : (
@@ -471,6 +473,7 @@ function TaskDetailPageBody({
                 if (!next.isError) {
                   setConflict(false);
                   setError(null);
+                  setLocalError(null);
                 }
               });
             }}
@@ -700,7 +703,7 @@ function TaskDetailPageBody({
           </DropdownMenu>
         </div>
       </TaskDetailControlsSlot>
-      {(archived || error || syncWarning) && (
+      {(archived || error || localError || syncWarning) && (
         <header className="flex flex-col gap-3">
           {archived && (
             <Alert>
@@ -708,33 +711,28 @@ function TaskDetailPageBody({
               <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
             </Alert>
           )}
-          {error && (
+          {localError && (
             <Alert variant="destructive">
               <AlertTitle>操作未完成</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{localError}</AlertDescription>
             </Alert>
           )}
+          {error && <FeedbackDialog title="操作未完成" message={error} />}
           {syncWarning && (
-            <Alert>
-              <AlertTitle>
-                {syncWarning === 'detail' ? '任务详情未同步' : '概览数据未同步'}
-              </AlertTitle>
-              <AlertDescription className="flex flex-wrap items-center gap-2">
-                <span>
-                  {syncWarning === 'detail'
+            <>
+              <FeedbackDialog
+                type="warning"
+                title={syncWarning === 'detail' ? '任务详情未同步' : '概览数据未同步'}
+                message={
+                  syncWarning === 'detail'
                     ? '负责人已保存，但最新详情读取失败；请重新同步，无需再次提交。'
-                    : '任务本身已保存；工作台、概览与风险视图刷新失败，可能暂时显示旧值。'}
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void retrySync()}
-                >
-                  重新同步
-                </Button>
-              </AlertDescription>
-            </Alert>
+                    : '任务本身已保存；工作台、概览与风险视图刷新失败，可能暂时显示旧值。'
+                }
+              />
+              <Button type="button" variant="secondary" size="sm" onClick={() => void retrySync()}>
+                重新同步
+              </Button>
+            </>
           )}
         </header>
       )}
@@ -784,6 +782,7 @@ function TaskDetailPageBody({
                         setEditing(false);
                         setPreview(false);
                         setError(null);
+                        setLocalError(null);
                       }}
                     >
                       取消
@@ -888,9 +887,10 @@ function TaskDetailPageBody({
             aria-label="阻塞原因"
             placeholder="什么阻塞了这项任务？"
           />
-          {error && (
+
+          {localError && (
             <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{localError}</AlertDescription>
             </Alert>
           )}
           <DialogFooter>

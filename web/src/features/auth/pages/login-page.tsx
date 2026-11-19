@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { authEntryPath, authNext } from '../auth-entry-path';
 import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
@@ -24,7 +25,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '@/components/ui/input-group';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 import {
   Dialog,
   DialogContent,
@@ -64,9 +65,7 @@ export function LoginPage() {
     defaultValues: { identifier: '', password: '' },
   });
   const { errors, isSubmitting } = form.formState;
-  const params = new URLSearchParams(location.search);
   const next = authNext(location.search, location.hash);
-  const resetDone = params.get('reset') === 'done';
   if (session.status === 'authenticated')
     return <Navigate to={returnPath(location.state, next)} replace />;
   async function submit(values: LoginValues) {
@@ -177,18 +176,14 @@ export function LoginPage() {
             </Link>
             ；注册后需由组织管理员邀请才能加入工作空间。
           </p>
-          {resetDone && (
-            <Alert className="mt-6">
-              <AlertTitle>密码已重置</AlertTitle>
-              <AlertDescription>请用新密码登录；其它设备上的登录已退出。</AlertDescription>
-            </Alert>
-          )}
           {session.status === 'unavailable' && (
-            <Alert className="mt-6">
-              <LockKeyhole />
-              <AlertTitle>暂时无法恢复会话</AlertTitle>
-              <AlertDescription>
-                {session.error?.message ?? '请检查连接后重试，或使用账号重新登录。'}
+            <>
+              <FeedbackDialog
+                title="暂时无法恢复会话"
+                eventKey={session.error ?? session.status}
+                message={<>{session.error?.message ?? '请检查连接后重试，或使用账号重新登录。'}</>}
+              />
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -199,8 +194,8 @@ export function LoginPage() {
                 >
                   {recovering && <Spinner />}重试恢复
                 </Button>
-              </AlertDescription>
-            </Alert>
+              </div>
+            </>
           )}
           <form
             className="mt-9"
@@ -263,10 +258,11 @@ export function LoginPage() {
                 <FieldError id="password-error">{errors.password?.message}</FieldError>
               </Field>
               {errors.root && (
-                <Alert variant="destructive">
-                  <AlertTitle>登录未完成</AlertTitle>
-                  <AlertDescription>{errors.root.message}</AlertDescription>
-                </Alert>
+                <FeedbackDialog
+                  title="登录未完成"
+                  eventKey={errors.root}
+                  message={errors.root.message}
+                />
               )}
               <Field>
                 <Button

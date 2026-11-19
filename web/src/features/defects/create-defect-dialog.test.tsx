@@ -147,6 +147,8 @@ it.each([
   const onCreated = harness();
   await submit();
   await screen.findByText(/请重试原提交确认结果/);
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.getByLabelText('标题')).toBeDisabled();
   expect(screen.getByLabelText('缺陷实际结果')).toBeDisabled();
   // Closing and reopening the dialog retains the unresolved request.
@@ -168,6 +170,8 @@ it('unlocks an explicitly rejected request and uses a new key for corrected inpu
   const onCreated = harness();
   await submit();
   await screen.findByText('标题不被接受');
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.getByLabelText('标题')).toBeEnabled();
   fireEvent.change(screen.getByLabelText('标题'), { target: { value: '修正后的缺陷标题' } });
   fireEvent.click(screen.getByRole('button', { name: '提交缺陷' }));
@@ -217,6 +221,8 @@ it('keeps a failed submission scoped to its original source and initializes a di
     target: { value: '仅 A 的结果' },
   });
   fireEvent.click(screen.getByRole('button', { name: '提交缺陷' }));
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   await screen.findByRole('button', { name: '重试原提交' });
   await act(() => router.navigate('/?closed'));
   await act(() => router.navigate('/?case=B'));

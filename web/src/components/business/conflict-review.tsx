@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -49,11 +49,7 @@ export function ConflictReview({
       >
         {loading ? '正在加载…' : '查看最新内容'}
       </Button>
-      {failed && (
-        <Alert variant="destructive">
-          <AlertDescription>最新内容加载失败，当前输入已保留，请重试。</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackDialog message={failed ? '最新内容加载失败，当前输入已保留，请重试。' : null} />
       <Dialog
         open={latest !== null}
         onOpenChange={(open) => {

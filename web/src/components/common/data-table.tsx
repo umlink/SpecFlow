@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { Inbox } from 'lucide-react';
+import { FeedbackDialog } from './error-dialog';
 import { EmptyState } from './empty-state';
 import { readTablePreferences } from './data-table-preferences';
 import { DataTablePagination, type DataTablePaginationOptions } from './data-table-pagination';
@@ -617,8 +618,12 @@ export function DataTable<TData>({
                     {data.length} 条
                   </p>
                   {loadMoreError ? (
-                    <div role="alert" className="flex items-center gap-2">
-                      <span>加载更多失败，已加载内容已保留</span>
+                    <div className="flex items-center gap-2">
+                      <FeedbackDialog
+                        title="加载更多失败"
+                        message={isLoadingMore ? null : '加载更多失败，已加载内容已保留'}
+                        eventKey={isLoadingMore ? null : loadMoreError}
+                      />
                       <Button size="sm" variant="ghost" onClick={loadMore}>
                         重试加载
                       </Button>

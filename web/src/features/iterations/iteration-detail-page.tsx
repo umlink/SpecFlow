@@ -1,3 +1,4 @@
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useProjectAccess } from '@/features/projects';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
@@ -102,15 +103,10 @@ function DetailSkeleton() {
 function DetailError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div className="flex flex-col gap-4">
-      <Alert variant="destructive">
-        <AlertTitle>迭代详情加载失败</AlertTitle>
-        <AlertDescription>
-          <p>{message}</p>
-          <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
-            重新加载
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <FeedbackDialog title="迭代详情加载失败" message={message} />
+      <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+        重新加载
+      </Button>
       <Link
         to=".."
         relative="path"
@@ -213,6 +209,7 @@ function IterationDetailPageBody() {
   const history = useInfiniteQuery(iterationHistoryQuery(tenantId, projectId, iterationId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [editing, setEditing] = useState<'title' | 'goalMd' | 'dates' | null>(null);
   const [preview, setPreview] = useState(false);
   const [actionTarget, setActionTarget] = useState<IterationStatus | null>(null);
@@ -245,6 +242,7 @@ function IterationDetailPageBody() {
     actionLock.current = true;
     setActing(true);
     setError(null);
+    setLocalError(null);
     try {
       await action();
       setConflict(false);
@@ -287,6 +285,7 @@ function IterationDetailPageBody() {
     setPreview(false);
     setConflict(false);
     setError(null);
+    setLocalError(null);
     setEditing(target);
   }
   function cancelEdit(): void {
@@ -295,6 +294,7 @@ function IterationDetailPageBody() {
     setPreview(false);
     setConflict(false);
     setError(null);
+    setLocalError(null);
   }
   async function submitEdit(): Promise<void> {
     if (!editing || readOnly || acting) return;
@@ -303,31 +303,31 @@ function IterationDetailPageBody() {
         ? iterationFormSchema.shape.plannedStartDate.safeParse(form.plannedStartDate)
         : null;
     if (dates && !dates.success) {
-      setError('请选择计划开始日期。');
+      setLocalError('请选择计划开始日期。');
       return;
     }
     if (editing === 'dates') {
       const end = iterationFormSchema.shape.plannedEndDate.safeParse(form.plannedEndDate);
       if (!end.success) {
-        setError('请选择计划结束日期。');
+        setLocalError('请选择计划结束日期。');
         return;
       }
       if (form.plannedEndDate < form.plannedStartDate) {
-        setError('计划结束不能早于计划开始。');
+        setLocalError('计划结束不能早于计划开始。');
         return;
       }
     }
     if (editing === 'title') {
       const name = iterationFormSchema.shape.name.safeParse(form.name);
       if (!name.success) {
-        setError(name.error.issues[0]?.message ?? '请输入迭代名称。');
+        setLocalError(name.error.issues[0]?.message ?? '请输入迭代名称。');
         return;
       }
     }
     if (editing === 'goalMd') {
       const goal = iterationFormSchema.shape.goalMd.safeParse(form.goalMd);
       if (!goal.success) {
-        setError(goal.error.issues[0]?.message ?? '目标超出长度限制。');
+        setLocalError(goal.error.issues[0]?.message ?? '目标超出长度限制。');
         return;
       }
     }
@@ -404,6 +404,7 @@ function IterationDetailPageBody() {
               setEditVersion(version);
               setConflict(false);
               setError(null);
+              setLocalError(null);
             }}
           />
         ) : (
@@ -414,6 +415,7 @@ function IterationDetailPageBody() {
                 if (!result.isError) {
                   setConflict(false);
                   setError(null);
+                  setLocalError(null);
                 }
               });
             }}
@@ -591,12 +593,13 @@ function IterationDetailPageBody() {
             )}
           </div>
         )}
-        {error && (
+        {localError && (
           <Alert variant="destructive">
             <AlertTitle>操作未完成</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{localError}</AlertDescription>
           </Alert>
         )}
+        {error && <FeedbackDialog title="操作未完成" message={error} />}
       </header>
       <SummaryCards iteration={iteration} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
@@ -659,7 +662,15 @@ function IterationDetailPageBody() {
                   正在加载燃尽数据…
                 </p>
               ) : burndown.isError ? (
-                <p className="text-sm text-muted-foreground">燃尽数据加载失败，请稍后重试。</p>
+                <>
+                  <FeedbackDialog
+                    message="燃尽数据加载失败，请稍后重试。"
+                    eventKey={burndown.errorUpdatedAt}
+                  />
+                  <Button variant="secondary" size="sm" onClick={() => void burndown.refetch()}>
+                    重新加载燃尽数据
+                  </Button>
+                </>
               ) : burndown.data.points.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   尚无燃尽记录；开始迭代并产生任务变化后逐日生成。
@@ -777,9 +788,19 @@ function IterationDetailPageBody() {
               </IterationSectionDescription>
             </IterationSectionHeader>
             <IterationSectionContent>
-              {history.isError && !history.data && (
+              {history.isError && (
+                <FeedbackDialog
+                  message={
+                    history.isFetchNextPageError
+                      ? '更多阶段记录加载失败，已加载内容已保留。'
+                      : '阶段记录加载失败，请重试。'
+                  }
+                  eventKey={history.errorUpdatedAt}
+                />
+              )}
+              {history.isError && !history.isFetchNextPageError && (
                 <Button variant="secondary" size="sm" onClick={() => void history.refetch()}>
-                  记录加载失败，重试
+                  重新加载阶段记录
                 </Button>
               )}
               {history.isPending && (

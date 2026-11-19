@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { requirementPlansQuery } from '@/features/tasks';
@@ -11,6 +13,20 @@ vi.mock('@/features/tasks', async (load) => {
   return { ...actual, requirementPlansQuery: vi.fn(actual.requirementPlansQuery) };
 });
 vi.mock('./api');
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => count * 44,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        size: 44,
+        start: index * 44,
+      })),
+    measureElement: () => undefined,
+    scrollToIndex: () => undefined,
+  }),
+}));
 const id = '00000000-0000-4000-8000-000000000040';
 const loadPlans = vi.fn();
 beforeEach(async () => {
@@ -60,6 +76,45 @@ describe('requirement task plan aggregation', () => {
   it('does not load hidden content', () => {
     mount(false);
     expect(loadPlans).not.toHaveBeenCalled();
+  });
+  it.each([403, 404, 500])('masks cached tasks only after access loss (%s)', async (status) => {
+    loadPlans
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: '00000000-0000-4000-8000-000000000041',
+            code: 'TASK-1',
+            title: '受限任务标题',
+            status: 'todo',
+            assignee: null,
+            plan: { status: 'missing', revision: 0, updatedAt: null, updatedBy: null },
+          },
+        ],
+        total: 2,
+        missing: 2,
+        pageInfo: { hasMore: true, nextCursor: 'next' },
+      })
+      .mockRejectedValue(new ApiError(status, serverErrorCodes.FORBIDDEN, '读取未完成'));
+    mount();
+    await screen.findByText('受限任务标题');
+    fireEvent.click(screen.getByRole('button', { name: '加载更多任务方案' }));
+    const feedback = await screen.findByRole(
+      'alertdialog',
+      { name: '关联任务加载失败' },
+      { timeout: 4000 },
+    );
+    fireEvent.click(within(feedback).getByRole('button', { name: '知道了' }));
+    if (status === 500) {
+      expect(screen.getByText('受限任务标题')).toBeInTheDocument();
+      expect(screen.getByText('有效 500 项')).toBeInTheDocument();
+    } else {
+      expect(screen.queryByText('受限任务标题')).not.toBeInTheDocument();
+      expect(screen.queryByText('有效 500 项')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: '查看 TASK-1 技术方案' }),
+      ).not.toBeInTheDocument();
+    }
+    expect(screen.getByRole('button', { name: '重新加载任务' })).toBeInTheDocument();
   });
   it('does not disguise denied plans as an empty requirement', async () => {
     loadPlans.mockRejectedValue(new Error('denied'));

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AttachmentMediaProvider, InlineImage } from './attachment-image';
+import { AttachmentMediaProvider, AttachmentThumb, InlineImage } from './attachment-image';
 import { MarkdownPreview } from './markdown-preview';
 
 const REF = 'aiflow-attachment:01a18000-0000-7000-8000-0000000000a1';
@@ -47,12 +47,53 @@ describe('inline attachment images', () => {
     );
     expect(screen.getByText('（正文图片暂不可用）')).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(loader).not.toHaveBeenCalled();
   });
 
-  it('explains an unreachable attachment instead of showing a broken image', async () => {
+  it('reports an unreachable attachment once without retrying on dismissal', async () => {
     loader.mockRejectedValue(new Error('gone'));
     harness(<InlineImage src={REF} alt="被删除" />);
-    expect(await screen.findByText(/内嵌图片无法加载/)).toBeInTheDocument();
+    const dialog = await screen.findByRole('alertdialog', { name: '图片加载未完成' });
+    expect(dialog).toHaveAttribute('data-feedback-type', 'error');
+    expect(dialog).toHaveTextContent('内嵌图片无法加载或已无权访问。');
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(loader).toHaveBeenCalledOnce();
+  });
+
+  it('shows one failure dialog for repeated references to the same attachment', async () => {
+    loader.mockRejectedValue(new Error('gone'));
+    harness(
+      <>
+        <InlineImage src={REF} alt="首处截图" />
+        <InlineImage src={REF} alt="再次引用的截图" />
+      </>,
+    );
+    expect(await screen.findAllByRole('alertdialog', { hidden: true })).toHaveLength(1);
+    expect(screen.getByRole('alertdialog', { name: '图片加载未完成' })).toBeInTheDocument();
+    expect(loader).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog', { hidden: true })).not.toBeInTheDocument(),
+    );
+    expect(loader).toHaveBeenCalledOnce();
+  });
+
+  it('keeps thumbnail query failures silent', async () => {
+    loader.mockRejectedValue(new Error('gone'));
+    harness(
+      <AttachmentThumb
+        attachmentId="01a18000-0000-7000-8000-0000000000a1"
+        name="被删除"
+        onOpen={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    expect(loader).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('preserves the protected attachment reference through Markdown and renders through the loader', async () => {

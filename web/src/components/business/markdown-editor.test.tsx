@@ -78,6 +78,54 @@ it('inserts uploaded images as body images and preserves them through Markdown l
   await waitFor(() => expect(change).toHaveBeenCalled());
   expect(change.mock.lastCall?.[0]).toContain(`![截图.png](aiflow-attachment:${id})`);
 });
+it('shows upload failures as errors and reopens only for a new upload result', async () => {
+  const upload = vi.fn().mockRejectedValue(new Error('连接中断'));
+  const change = vi.fn();
+  const view = renderEditor(
+    <MarkdownEditor value="保留正文" onChange={change} ariaLabel="正文" uploadFile={upload} />,
+  );
+  await screen.findByRole('button', { name: '上传附件' });
+  const file = new File(['pdf'], '资料.pdf');
+  choose(view.container, [file]);
+  const dialog = await screen.findByRole('alertdialog', { name: '上传未完成' });
+  expect(dialog).toHaveAttribute('data-feedback-type', 'error');
+  expect(dialog).toHaveTextContent('上传失败：连接中断');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  expect(screen.getByLabelText('正文')).toHaveTextContent('保留正文');
+  expect(change).not.toHaveBeenCalled();
+  expect(upload).toHaveBeenCalledOnce();
+  view.rerender(
+    <MarkdownEditor value="保留正文" onChange={change} ariaLabel="正文" uploadFile={upload} />,
+  );
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  choose(view.container, [file]);
+  expect(await screen.findByRole('alertdialog', { name: '上传未完成' })).toBeInTheDocument();
+  expect(upload).toHaveBeenCalledTimes(2);
+});
+
+it('warns when upload succeeded but image insertion failed without losing the document', async () => {
+  const upload = vi
+    .fn()
+    .mockResolvedValue({ id, originalName: '资料.pdf', mimeType: 'application/pdf' });
+  const change = vi.fn();
+  renderEditor(
+    <MarkdownEditor value="保留正文" onChange={change} ariaLabel="正文" uploadFile={upload} />,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: '全屏编辑' }));
+  const editorDialog = await screen.findByRole('dialog', { name: '正文全屏编辑' });
+  choose(editorDialog, [new File(['pdf'], '资料.png', { type: 'image/png' })], true);
+  const dialog = await screen.findByRole('alertdialog', { name: '正文插入未完成' });
+  expect(dialog).toHaveAttribute('data-feedback-type', 'warning');
+  expect(dialog).toHaveTextContent('文件已上传，但正文插入未完成');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  expect(screen.getByLabelText('正文')).toHaveTextContent('保留正文');
+  expect(screen.getByRole('button', { name: '上传图片' })).toBeEnabled();
+  expect(change).not.toHaveBeenCalled();
+  expect(upload).toHaveBeenCalledOnce();
+});
+
 it('does not insert a late upload into a replacement document', async () => {
   let resolveUpload:
     ((value: { id: string; originalName: string; mimeType: string }) => void) | undefined;

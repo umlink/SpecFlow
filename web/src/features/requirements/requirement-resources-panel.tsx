@@ -1,3 +1,5 @@
+import { serverErrorCodes } from '@/lib/api/error-codes';
+import { ConflictReview } from '@/components/business/conflict-review';
 import {
   Select,
   SelectContent,
@@ -255,6 +257,8 @@ function PrototypeReader({
   );
 }
 
+type ResourceSnapshot = { node: ResourceNode; treeVersion: number };
+
 export function RequirementResourcesPanel({
   scope,
   category,
@@ -271,10 +275,81 @@ export function RequirementResourcesPanel({
   const [params, setParams] = useSearchParams();
   const [error, setError] = useState(''),
     [notice, setNotice] = useState('');
-  const [edit, setEdit] = useState<ResourceNode | null>(null),
+  const [edit, setEdit] = useState<ResourceSnapshot | null>(null),
     [name, setName] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState<ResourceNode | null>(null),
+  const [confirmDelete, setConfirmDelete] = useState<ResourceSnapshot | null>(null),
     [replace, setReplace] = useState<ResourceNode | null>(null);
+  const [dialogError, setDialogError] = useState('');
+  const [conflict, setConflict] = useState(false);
+  const [missingTarget, setUnavailable] = useState(false);
+  const queryUnavailable = query.error instanceof ApiError && query.error.status === 404;
+  const unavailable = missingTarget || queryUnavailable;
+  const [restricted, setRestricted] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
+  const candidate = useRef<ResourceSnapshot | null>(null);
+  function resetRecovery() {
+    setDialogError('');
+    setConflict(false);
+    setUnavailable(false);
+    candidate.current = null;
+  }
+  function terminal(cause: unknown) {
+    if (!(cause instanceof ApiError)) return;
+    if (cause.status === 403) {
+      setRestricted(true);
+      setEdit(null);
+      setConfirmDelete(null);
+      candidate.current = null;
+    }
+    if (cause.code === serverErrorCodes.PROJECT_ARCHIVED) setReadOnly(true);
+    if (cause.status === 404 || cause.code === serverErrorCodes.PROJECT_ARCHIVED) {
+      setUnavailable(true);
+      setConflict(false);
+      candidate.current = null;
+    }
+  }
+  async function loadLatest() {
+    const current = edit ?? confirmDelete;
+    if (!current || archived || readOnly || restricted || unavailable)
+      throw new Error('不可继续核对');
+    try {
+      const result = await query.refetch({ throwOnError: true });
+      const latest = result.data?.items.find((item) => item.id === current.node.id);
+      if (!latest || !result.data)
+        throw new ApiError(404, serverErrorCodes.NOT_FOUND, '资料已删除，不能继续写入。');
+      const author = latest.nodeType === 'file' ? latest.uploaderId : latest.createdBy;
+      if (
+        session.status !== 'authenticated' ||
+        !session.user?.id ||
+        (!result.data.canManage && author !== session.user.id)
+      )
+        throw new ApiError(403, serverErrorCodes.FORBIDDEN, '已失去资料维护权限。');
+      candidate.current = { node: latest, treeVersion: result.data.treeVersion };
+      return { version: latest.version, content: latest.name };
+    } catch (cause) {
+      terminal(cause);
+      if (cause instanceof ApiError && cause.status === 404) setDialogError(cause.message);
+      throw cause;
+    }
+  }
+  function reviewed(version: number) {
+    const next = candidate.current;
+    if (
+      !next ||
+      next.node.version !== version ||
+      next.node.id !== (edit ?? confirmDelete)?.node.id ||
+      archived ||
+      readOnly ||
+      restricted ||
+      unavailable
+    )
+      return;
+    if (edit) setEdit(next);
+    else if (confirmDelete) setConfirmDelete(next);
+    setConflict(false);
+    setDialogError('');
+    candidate.current = null;
+  }
   // Keep a flat list, but keep legacy siblings adjacent: the server only reorders
   // within the original parent. Stable sorting preserves server order per parent.
   const files = (query.data?.items ?? [])
@@ -300,20 +375,25 @@ export function RequirementResourcesPanel({
       ]);
     },
     onError: (cause) => {
-      if (!isAbortError(cause))
-        setError(
-          cause instanceof ApiError
-            ? cause.status === 409
-              ? '资料已更新或名称重复，请刷新后重试。'
-              : cause.message
-            : cause instanceof Error
-              ? cause.message
-              : '操作失败，请重试。',
-        );
+      if (isAbortError(cause)) return;
+      terminal(cause);
+      const message = cause instanceof Error ? cause.message : '操作失败，请重试。';
+      if (edit || confirmDelete) {
+        setDialogError(message);
+        if (
+          cause instanceof ApiError &&
+          cause.status === 409 &&
+          cause.code === serverErrorCodes.RESOURCE_VERSION_CONFLICT
+        ) {
+          candidate.current = null;
+          setConflict(true);
+        }
+      } else setError(message);
     },
   });
   function run(action: () => Promise<unknown>) {
     setError('');
+    setDialogError('');
     setNotice('');
     mutation.mutate(action);
   }
@@ -355,13 +435,15 @@ export function RequirementResourcesPanel({
     setReplace(null);
     setNotice(`已完成 ${succeeded} 份${failures.length ? `；未完成：${failures.join('、')}` : ''}`);
   }
+  if (restricted || (query.error instanceof ApiError && query.error.status === 403))
+    return <p role="alert">无权访问资料。</p>;
   if (query.isPending)
     return (
       <p role="status" className="p-6 text-sm text-muted-foreground">
         正在加载资料…
       </p>
     );
-  if (query.isError)
+  if (!query.data)
     return (
       <Alert variant="destructive">
         <AlertDescription>
@@ -372,8 +454,21 @@ export function RequirementResourcesPanel({
         </AlertDescription>
       </Alert>
     );
-  const canManage = (node: ResourceNode) =>
-    !archived && (query.data.canManage || (node.uploaderId ?? node.createdBy) === session.user?.id);
+  const canManage = (node: ResourceNode) => {
+    const current = query.data.items.find((item) => item.id === node.id);
+    if (
+      !current ||
+      queryUnavailable ||
+      archived ||
+      readOnly ||
+      restricted ||
+      session.status !== 'authenticated' ||
+      !session.user?.id
+    )
+      return false;
+    const author = current.nodeType === 'file' ? current.uploaderId : current.createdBy;
+    return query.data.canManage || author === session.user.id;
+  };
   return (
     <section
       aria-label={category === 'prd' ? 'PRD 文档' : '需求交互稿'}
@@ -400,7 +495,7 @@ export function RequirementResourcesPanel({
           <Button
             variant="secondary"
             size="sm"
-            disabled={archived || mutation.isPending}
+            disabled={archived || readOnly || queryUnavailable || mutation.isPending}
             onClick={() => {
               setReplace(null);
               input.current?.click();
@@ -471,9 +566,11 @@ export function RequirementResourcesPanel({
                     variant="ghost"
                     size="icon-sm"
                     aria-label="重命名文件"
-                    disabled={archived || mutation.isPending}
+                    disabled={!canManage(selected) || mutation.isPending}
                     onClick={() => {
-                      setEdit(selected);
+                      if (!canManage(selected)) return;
+                      resetRecovery();
+                      setEdit({ node: selected, treeVersion: query.data.treeVersion });
                       setName(selected.name);
                     }}
                   >
@@ -496,7 +593,11 @@ export function RequirementResourcesPanel({
                     size="icon-sm"
                     aria-label="删除当前文件"
                     disabled={!canManage(selected) || mutation.isPending}
-                    onClick={() => setConfirmDelete(selected)}
+                    onClick={() => {
+                      if (!canManage(selected)) return;
+                      resetRecovery();
+                      setConfirmDelete({ node: selected, treeVersion: query.data.treeVersion });
+                    }}
                   >
                     <Trash2 />
                   </Button>
@@ -515,9 +616,9 @@ export function RequirementResourcesPanel({
                         size="icon-sm"
                         aria-label={label}
                         title={target && !sibling ? '仅支持在原目录内调整顺序' : label}
-                        disabled={archived || mutation.isPending || !sibling}
+                        disabled={!canManage(selected) || mutation.isPending || !sibling}
                         onClick={() => {
-                          if (sibling)
+                          if (sibling && canManage(selected))
                             run(() =>
                               patchResource(scope, selected.id, {
                                 version: selected.version,
@@ -560,7 +661,7 @@ export function RequirementResourcesPanel({
       <Dialog
         open={edit !== null}
         onOpenChange={(open) => {
-          if (!open) setEdit(null);
+          if (!open && !mutation.isPending) setEdit(null);
         }}
       >
         <DialogContent>
@@ -572,11 +673,18 @@ export function RequirementResourcesPanel({
             onSubmit={(event) => {
               event.preventDefault();
               const current = edit;
-              if (!current) return;
+              if (
+                !current ||
+                !canManage(current.node) ||
+                conflict ||
+                unavailable ||
+                mutation.isPending
+              )
+                return;
               run(async () => {
-                const result = await patchResource(scope, current.id, {
-                  version: current.version,
-                  treeVersion: query.data.treeVersion,
+                const result = await patchResource(scope, current.node.id, {
+                  version: current.node.version,
+                  treeVersion: current.treeVersion,
                   name,
                 });
                 setEdit(null);
@@ -595,11 +703,34 @@ export function RequirementResourcesPanel({
                 onChange={(event) => setName(event.target.value)}
               />
             </label>
+            {dialogError && (
+              <p role="alert" className="text-sm text-destructive">
+                {dialogError}
+              </p>
+            )}
+            {conflict && !unavailable && !archived && !readOnly && (
+              <ConflictReview draft={name} load={loadLatest} onReviewed={reviewed} />
+            )}
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={() => setEdit(null)}>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={mutation.isPending}
+                onClick={() => setEdit(null)}
+              >
                 取消
               </Button>
-              <Button type="submit" disabled={mutation.isPending || !name.trim()}>
+              <Button
+                type="submit"
+                disabled={
+                  mutation.isPending ||
+                  !edit ||
+                  !canManage(edit.node) ||
+                  conflict ||
+                  unavailable ||
+                  !name.trim()
+                }
+              >
                 保存
               </Button>
             </DialogFooter>
@@ -609,31 +740,59 @@ export function RequirementResourcesPanel({
       <Dialog
         open={confirmDelete !== null}
         onOpenChange={(open) => {
-          if (!open) setConfirmDelete(null);
+          if (!open && !mutation.isPending) setConfirmDelete(null);
         }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>删除文件</DialogTitle>
             <DialogDescription>
-              {confirmDelete?.name} 删除后不可恢复；旧 AI 回答会标记其来源不可用。
+              {confirmDelete?.node.name} 删除后不可恢复；旧 AI 回答会标记其来源不可用。
             </DialogDescription>
           </DialogHeader>
+          {dialogError && (
+            <p role="alert" className="text-sm text-destructive">
+              {dialogError}
+            </p>
+          )}
+          {conflict && !unavailable && !archived && !readOnly && (
+            <ConflictReview
+              draft={confirmDelete?.node.name ?? ''}
+              load={loadLatest}
+              onReviewed={reviewed}
+            />
+          )}
           <DialogFooter>
-            <Button variant="secondary" onClick={() => setConfirmDelete(null)}>
+            <Button
+              variant="secondary"
+              disabled={mutation.isPending}
+              onClick={() => setConfirmDelete(null)}
+            >
               取消
             </Button>
             <Button
               variant="destructive"
-              disabled={mutation.isPending}
+              disabled={
+                mutation.isPending ||
+                conflict ||
+                unavailable ||
+                !confirmDelete ||
+                !canManage(confirmDelete.node)
+              }
               onClick={() => {
-                if (confirmDelete)
+                if (
+                  confirmDelete &&
+                  canManage(confirmDelete.node) &&
+                  !conflict &&
+                  !unavailable &&
+                  !mutation.isPending
+                )
                   run(async () => {
                     await deleteResource(
                       scope,
-                      confirmDelete.id,
-                      confirmDelete.version,
-                      query.data.treeVersion,
+                      confirmDelete.node.id,
+                      confirmDelete.node.version,
+                      confirmDelete.treeVersion,
                     );
                     setConfirmDelete(null);
                   });

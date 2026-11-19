@@ -292,6 +292,7 @@ export class RequirementResourcesService {
       const old = nodes.find((node) => node.id === id);
       if (!old) throw new BusinessError(404, 'NOT_FOUND');
       this.version(old.version, body.version);
+      await this.filePermission(tx, actor, old, parent.context);
       const node = {
         ...old,
         name: body.name ?? old.name,

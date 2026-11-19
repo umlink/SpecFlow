@@ -249,6 +249,114 @@ afterAll(async () => {
 });
 
 describe('requirement resources, real HTTP/MySQL; storage boundary replaced', () => {
+  it('rejects unrelated member rename, reorder and move without changing the tree or audit', async () => {
+    const rid = await req();
+    const created = await file(rid);
+    await file(rid, 'prd', '# Sibling', 'Sibling');
+    const folder = await app.inject({
+      method: 'POST',
+      url: `${prefix}/requirements/${rid}/resources`,
+      headers: headers(),
+      payload: { category: 'prd', nodeType: 'folder', name: 'Folder', treeVersion: 2 },
+    });
+    expect(folder.statusCode, folder.body).toBe(200);
+    const folderId = resourceMutation.parse(folder.json<unknown>()).node.id;
+    const before = await tree(rid);
+    const auditBefore = await db.auditLogs.count({ where: { tenantId, objectId: rid } });
+    for (const change of [{ name: 'Not allowed' }, { sortOrder: 1 }, { parentId: folderId }]) {
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `${prefix}/requirements/${rid}/resources/${created.node.id}`,
+        headers: headers(member),
+        payload: { version: 1, treeVersion: 3, ...change },
+      });
+      expect(response.statusCode, response.body).toBe(403);
+      expect(await tree(rid)).toEqual(before);
+      expect(await db.auditLogs.count({ where: { tenantId, objectId: rid } })).toBe(auditBefore);
+    }
+  });
+  it('retains folder author, uploader, admin and leaderId permissions with version and scope rejection', async () => {
+    const rid = await req();
+    const created = await file(rid);
+    const folder = await app.inject({
+      method: 'POST',
+      url: `${prefix}/requirements/${rid}/resources`,
+      headers: headers(member),
+      payload: { category: 'prd', nodeType: 'folder', name: 'Mine', treeVersion: 1 },
+    });
+    expect(folder.statusCode, folder.body).toBe(200);
+    const folderId = resourceMutation.parse(folder.json<unknown>()).node.id;
+    async function patch(id: string, user: string, name: string) {
+      const snapshot = await tree(rid);
+      const current = snapshot.items.find((node) => node.id === id);
+      if (!current) throw new Error('Missing fixture node');
+      return app.inject({
+        method: 'PATCH',
+        url: `${prefix}/requirements/${rid}/resources/${id}`,
+        headers: headers(user),
+        payload: { version: current.version, treeVersion: snapshot.treeVersion, name },
+      });
+    }
+    expect((await patch(folderId, member, 'Author renamed')).statusCode).toBe(200);
+    await db.projectMembers.update({
+      where: { projectId_userId: { projectId, userId: member } },
+      data: { role: 'admin' },
+    });
+    try {
+      expect((await patch(created.node.id, member, 'Admin renamed')).statusCode).toBe(200);
+      const replacement = await upload(rid, 'prd', '# Member upload', member);
+      const snapshot = await tree(rid);
+      const response = await app.inject({
+        method: 'POST',
+        url: `${prefix}/requirements/${rid}/resources/${created.node.id}/replace`,
+        headers: headers(member),
+        payload: { version: 2, treeVersion: snapshot.treeVersion, attachmentId: replacement.id },
+      });
+      expect(response.statusCode, response.body).toBe(200);
+    } finally {
+      await db.projectMembers.update({
+        where: { projectId_userId: { projectId, userId: member } },
+        data: { role: 'member' },
+      });
+    }
+    expect((await patch(created.node.id, member, 'Uploader renamed')).statusCode).toBe(200);
+    const ownerFile = await file(rid, 'prd', '# Owner', 'Owner file');
+    await db.projects.update({ where: { id: projectId }, data: { leaderId: member } });
+    try {
+      expect((await patch(ownerFile.node.id, member, 'Leader ID renamed')).statusCode).toBe(200);
+    } finally {
+      await db.projects.update({ where: { id: projectId }, data: { leaderId: owner } });
+    }
+    const before = await tree(rid);
+    const stale = await app.inject({
+      method: 'PATCH',
+      url: `${prefix}/requirements/${rid}/resources/${created.node.id}`,
+      headers: headers(member),
+      payload: { version: 1, treeVersion: before.treeVersion, name: 'Stale' },
+    });
+    expect(stale.statusCode).toBe(409);
+    const other = await req();
+    const wrongScope = await app.inject({
+      method: 'PATCH',
+      url: `${prefix}/requirements/${other}/resources/${created.node.id}`,
+      headers: headers(),
+      payload: { version: 4, treeVersion: 0, name: 'Wrong scope' },
+    });
+    expect(wrongScope.statusCode).toBe(404);
+    await db.projectMembers.update({
+      where: { projectId_userId: { projectId, userId: member } },
+      data: { status: 'removed' },
+    });
+    try {
+      expect([403, 404]).toContain((await patch(created.node.id, member, 'Revoked')).statusCode);
+    } finally {
+      await db.projectMembers.update({
+        where: { projectId_userId: { projectId, userId: member } },
+        data: { status: 'active' },
+      });
+    }
+    expect(await tree(rid)).toEqual(before);
+  });
   it('rechecks access after cloud I/O when initial resource and attachment reads share a transaction', async () => {
     const rid = await req(),
       created = await file(rid);
@@ -519,6 +627,14 @@ describe('requirement resources, real HTTP/MySQL; storage boundary replaced', ()
           })
         ).statusCode,
       ).toBe(200);
+      const archivedPatch = await app.inject({
+        method: 'PATCH',
+        url: `${prefix}/requirements/${rid}/resources/${prd.node.id}`,
+        headers: headers(),
+        payload: { version: 1, treeVersion: 2, name: 'Archived rename' },
+      });
+      expect(archivedPatch.statusCode, archivedPatch.body).toBe(409);
+      expect((await tree(rid)).items.find((node) => node.id === prd.node.id)?.name).toBe('PRD');
       expect(
         (
           await app.inject({

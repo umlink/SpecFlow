@@ -30,11 +30,12 @@ function attachment(overrides: Record<string, unknown> = {}) {
 }
 
 let items: ReturnType<typeof attachment>[] = [];
+const listRead = vi.fn(() => Promise.resolve({ items }));
 vi.mock('./queries', () => ({
   documentKeys: { attachments: () => ['attachments'] },
   documentAttachmentsQuery: () => ({
-    queryKey: ['attachments', items.length],
-    queryFn: () => Promise.resolve({ items }),
+    queryKey: ['attachments'],
+    queryFn: () => listRead(),
   }),
 }));
 
@@ -61,10 +62,88 @@ function harness(disabled = false) {
 
 beforeEach(() => {
   items = [attachment()];
+  listRead.mockReset().mockImplementation(() => Promise.resolve({ items }));
+  vi.mocked(api.uploadAttachment).mockReset();
   changed.mockReset().mockResolvedValue(undefined);
   attach.mockReset().mockResolvedValue(undefined);
   writeText.mockReset().mockResolvedValue(undefined);
   Object.assign(navigator, { clipboard: { writeText } });
+});
+
+it('blocks upload after an attachment read failure and offers a read-only retry', async () => {
+  listRead.mockRejectedValue(new Error('list unavailable'));
+  harness();
+  expect(await screen.findByText('附件加载失败')).toBeInTheDocument();
+  expect(screen.queryByText('还没有附件')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '上传附件' })).toBeDisabled();
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText('选择要上传的文件'), {
+      target: { files: [new File(['1'], 'new.png')] },
+    });
+    await Promise.resolve();
+  });
+  expect(api.uploadAttachment).not.toHaveBeenCalled();
+  expect(attach).not.toHaveBeenCalled();
+  listRead.mockImplementation(() => Promise.resolve({ items }));
+  fireEvent.click(screen.getByRole('button', { name: '重新加载附件' }));
+  expect(await screen.findByText('看板截图.png')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '上传附件' })).toBeEnabled();
+});
+
+it('blocks the file input while the first attachment list is pending', async () => {
+  listRead.mockReturnValue(new Promise(() => {}));
+  harness();
+  expect(await screen.findByRole('status', { name: '正在加载附件' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '上传附件' })).toBeDisabled();
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText('选择要上传的文件'), {
+      target: { files: [new File(['1'], 'new.png')] },
+    });
+    await Promise.resolve();
+  });
+  expect(api.uploadAttachment).not.toHaveBeenCalled();
+  expect(attach).not.toHaveBeenCalled();
+});
+
+it('rereads the complete mount set before uploading rather than using the rendered snapshot', async () => {
+  const extra = attachment({
+    id: '01a18000-0000-7000-8000-0000000000a4',
+    referenceId: '01a18000-0000-7000-8000-0000000000b4',
+  });
+  const added = attachmentSchema.parse(attachment({ id: '01a18000-0000-7000-8000-0000000000a2' }));
+  vi.mocked(api.uploadAttachment).mockResolvedValue(added);
+  harness();
+  await screen.findByText('看板截图.png');
+  listRead.mockResolvedValue({ items: [attachment(), extra] });
+  fireEvent.change(screen.getByLabelText('选择要上传的文件'), {
+    target: { files: [new File(['1'], 'new.png')] },
+  });
+  await waitFor(() => expect(attach).toHaveBeenCalledWith([attachment().id, extra.id, added.id]));
+});
+
+it('stops before upload if the fresh complete list cannot be read', async () => {
+  harness();
+  await screen.findByText('看板截图.png');
+  listRead.mockRejectedValue(new Error('fresh list unavailable'));
+  fireEvent.change(screen.getByLabelText('选择要上传的文件'), {
+    target: { files: [new File(['1'], 'new.png')] },
+  });
+  expect(await screen.findByText('附件加载失败')).toBeInTheDocument();
+  expect(api.uploadAttachment).not.toHaveBeenCalled();
+  expect(attach).not.toHaveBeenCalled();
+  expect(screen.getByText('看板截图.png')).toBeInTheDocument();
+});
+
+it('allows the first upload after a successful empty list read', async () => {
+  items = [];
+  const added = attachmentSchema.parse(attachment());
+  vi.mocked(api.uploadAttachment).mockResolvedValue(added);
+  harness();
+  await screen.findByText('还没有附件');
+  fireEvent.change(screen.getByLabelText('选择要上传的文件'), {
+    target: { files: [new File(['1'], 'first.png')] },
+  });
+  await waitFor(() => expect(attach).toHaveBeenCalledWith([added.id]));
 });
 
 it('preserves confirmed mounts when another upload starts before detail refresh finishes', async () => {

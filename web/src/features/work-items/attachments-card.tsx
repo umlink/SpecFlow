@@ -141,14 +141,18 @@ export function DocumentAttachmentsCard({
   }
   async function onPick(files: FileList | null): Promise<void> {
     const file = files?.[0];
-    if (!file || disabled || actionLock.current) return;
+    if (!file || disabled || actionLock.current || !query.isSuccess) return;
     actionLock.current = true;
     setBusy(true);
     setError(null);
     try {
+      // Keep this render's onAttach/version while obtaining a complete current set.
+      // A concurrent document update must conflict, not rebase an older set onto its version.
+      const latest = await query.refetch();
+      if (latest.isError || !latest.data) return;
       const attachment = await upload.mutateAsync(file);
       // Mounting activates the temp upload server-side; resubmit the full mount set.
-      const listed = (query.data?.items ?? [])
+      const listed = latest.data.items
         .filter((item) => item.referenceType === 'mount')
         .map((item) => item.id);
       const existing = [...new Set([...listed, ...mountChanges.added])].filter(
@@ -278,7 +282,7 @@ export function DocumentAttachmentsCard({
             type="button"
             variant="secondary"
             size="sm"
-            disabled={disabled || busy}
+            disabled={disabled || busy || !query.isSuccess}
             onClick={() => fileInput.current?.click()}
           >
             {upload.isPending ? (
@@ -294,6 +298,7 @@ export function DocumentAttachmentsCard({
             className="sr-only"
             aria-label="选择要上传的文件"
             accept={ATTACHMENT_ACCEPT}
+            disabled={disabled || busy || !query.isSuccess}
             onChange={(event) => void onPick(event.target.files)}
           />
         </div>
@@ -317,11 +322,29 @@ export function DocumentAttachmentsCard({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        {query.isPending ? (
+        {query.isError && (
+          <Alert variant="destructive">
+            <AlertTitle>附件加载失败</AlertTitle>
+            <AlertDescription>
+              <p>尚未确认完整附件列表，暂时无法上传，请重新加载。</p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={query.isFetching}
+                onClick={() => void query.refetch()}
+              >
+                重新加载附件
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {query.isPending && (
           <p role="status" aria-label="正在加载附件" className="py-2 text-sm text-muted-foreground">
             正在加载附件…
           </p>
-        ) : items.length ? (
+        )}
+        {items.length > 0 && (
           <ul className="flex list-none flex-col divide-y divide-border p-0">
             {items.map((item) => (
               <li
@@ -400,9 +423,8 @@ export function DocumentAttachmentsCard({
               </li>
             ))}
           </ul>
-        ) : (
-          <EmptyState icon={Paperclip} title="还没有附件" />
         )}
+        {query.isSuccess && !items.length && <EmptyState icon={Paperclip} title="还没有附件" />}
       </CardContent>
       <Dialog
         open={removeTarget !== null}

@@ -1,3 +1,5 @@
+import { serverErrorCodes } from '@/lib/api/error-codes';
+import { ConflictReview } from '@/components/business/conflict-review';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -47,11 +49,48 @@ export function BusinessModulesPanel({
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [missingTarget, setUnavailable] = useState(false);
+  const queryUnavailable = query.error instanceof ApiError && query.error.status === 404;
+  const unavailable = missingTarget || queryUnavailable;
+  const [restricted, setRestricted] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
+  const candidate = useRef<BusinessModule | null>(null);
   const pending = useRef<{ key: string; body: Parameters<typeof addBusinessModules>[3] } | null>(
     null,
   );
   const lock = useRef(false);
-  const disabled = !canWrite || busy;
+  const disabled = !canWrite || busy || restricted || readOnly || queryUnavailable;
+  function terminal(cause: unknown) {
+    if (!(cause instanceof ApiError)) return;
+    if (cause.status === 403) {
+      setRestricted(true);
+      setEditing(null);
+      candidate.current = null;
+    }
+    if (cause.code === serverErrorCodes.PROJECT_ARCHIVED) setReadOnly(true);
+    if (cause.status === 404 || cause.code === serverErrorCodes.PROJECT_ARCHIVED) {
+      setUnavailable(true);
+      setConflict(false);
+      candidate.current = null;
+    }
+  }
+  async function loadLatest() {
+    if (!editing || editing === 'new' || restricted || unavailable || !canWrite || readOnly)
+      throw new Error('不可继续核对');
+    try {
+      const result = await query.refetch({ throwOnError: true });
+      const latest = result.data?.items.find((item) => item.id === editing.id);
+      if (!latest)
+        throw new ApiError(404, serverErrorCodes.NOT_FOUND, '模块已删除，不能继续写入。');
+      candidate.current = latest;
+      return { version: latest.version, content: latest.name };
+    } catch (cause) {
+      terminal(cause);
+      if (cause instanceof ApiError && cause.status === 404) setError(cause.message);
+      throw cause;
+    }
+  }
   async function run(action: () => Promise<unknown>) {
     if (lock.current) return;
     lock.current = true;
@@ -60,7 +99,17 @@ export function BusinessModulesPanel({
     try {
       await action();
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 409) await query.refetch();
+      terminal(cause);
+      if (
+        cause instanceof ApiError &&
+        cause.status === 409 &&
+        cause.code === serverErrorCodes.VERSION_CONFLICT &&
+        editing &&
+        editing !== 'new'
+      ) {
+        candidate.current = null;
+        setConflict(true);
+      }
       setError(cause instanceof Error ? cause.message : '操作失败，请重试。');
     } finally {
       setBusy(false);
@@ -122,6 +171,8 @@ export function BusinessModulesPanel({
       throw cause;
     }
   }
+  if (restricted || (query.error instanceof ApiError && query.error.status === 403))
+    return <p role="alert">无权访问业务模块。</p>;
   return (
     <Card variant="section">
       <UnsavedNavigation dirty={Boolean(editing)} description="业务模块还有未保存的内容。" />
@@ -142,6 +193,9 @@ export function BusinessModulesPanel({
             disabled={disabled || !query.data || Boolean(editing)}
             onClick={() => {
               setError(null);
+              setConflict(false);
+              setUnavailable(false);
+              candidate.current = null;
               setEditing('new');
               setName('');
             }}
@@ -179,6 +233,9 @@ export function BusinessModulesPanel({
                     aria-label={`编辑模块 ${module.name}`}
                     onClick={() => {
                       setError(null);
+                      setConflict(false);
+                      setUnavailable(false);
+                      candidate.current = null;
                       setEditing(module);
                       setName(module.name);
                     }}
@@ -217,7 +274,7 @@ export function BusinessModulesPanel({
               className="space-y-4"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!name.trim()) return;
+                if (!name.trim() || disabled || unavailable || conflict) return;
                 void run(async () => {
                   if (editing === 'new') await save([name.trim()]);
                   else {
@@ -255,6 +312,28 @@ export function BusinessModulesPanel({
                   {error}
                 </p>
               )}
+              {conflict && !unavailable && canWrite && !readOnly && (
+                <ConflictReview
+                  draft={name}
+                  load={loadLatest}
+                  onReviewed={(version) => {
+                    if (
+                      !canWrite ||
+                      readOnly ||
+                      !candidate.current ||
+                      candidate.current.version !== version ||
+                      !editing ||
+                      editing === 'new' ||
+                      candidate.current.id !== editing.id
+                    )
+                      return;
+                    setEditing(candidate.current);
+                    setConflict(false);
+                    setError(null);
+                    candidate.current = null;
+                  }}
+                />
+              )}
               <DialogFooter>
                 {editing !== 'new' && (
                   <Button
@@ -262,9 +341,14 @@ export function BusinessModulesPanel({
                     variant="destructive"
                     className="sm:mr-auto"
                     aria-label={`删除模块 ${editing.name}`}
-                    disabled={disabled || uncertain}
+                    disabled={disabled || unavailable || uncertain || conflict}
                     onClick={() => {
-                      if (window.confirm(`删除“${editing.name}”？关联测试用例将改为未分类。`))
+                      if (
+                        !disabled &&
+                        !unavailable &&
+                        !conflict &&
+                        window.confirm(`删除“${editing.name}”？关联测试用例将改为未分类。`)
+                      )
                         void run(async () => {
                           const result = await deleteBusinessModule(
                             tenantId,
@@ -283,7 +367,11 @@ export function BusinessModulesPanel({
                     删除模块
                   </Button>
                 )}
-                <Button type="submit" size="sm" disabled={disabled || !name.trim()}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={disabled || unavailable || conflict || !name.trim()}
+                >
                   {busy && <Spinner />}保存
                 </Button>
                 <Button

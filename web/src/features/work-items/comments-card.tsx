@@ -39,6 +39,7 @@ export function DocumentCommentsCard({
   documentType,
   documentId,
   onDirtyChange,
+  onSavingChange,
   readOnly = false,
   hideHints = false,
 }: {
@@ -47,6 +48,7 @@ export function DocumentCommentsCard({
   documentType: DocumentType;
   documentId: string;
   onDirtyChange?: (dirty: boolean) => void;
+  onSavingChange?: (saving: boolean) => void;
   readOnly?: boolean;
   /** Tabs already label the panel; drop the secondary guidance text. */
   hideHints?: boolean;
@@ -71,6 +73,9 @@ export function DocumentCommentsCard({
       return createComment(tenantId, projectId, documentType, documentId, bodyMd, key);
     },
   });
+  useEffect(() => {
+    onSavingChange?.(create.isPending);
+  }, [create.isPending, onSavingChange]);
   const remove = useMutation({
     mutationFn: (comment: { id: string; version: number }) =>
       deleteComment(tenantId, projectId, comment.id, comment.version, crypto.randomUUID()),

@@ -188,6 +188,8 @@ function RequirementDetailPageBody() {
   });
   const [original, setOriginal] = useState(form);
   const [saving, setSaving] = useState(false);
+  const [commentDirty, setCommentDirty] = useState(false);
+  const [commentSaving, setCommentSaving] = useState(false);
   const [acting, setActing] = useState(false);
   const [conflict, setConflict] = useState(false);
   const dirty =
@@ -771,6 +773,12 @@ function RequirementDetailPageBody() {
           saving ? '请等待保存结果后再离开。' : '离开会丢失尚未保存的标题、描述和验收标准。'
         }
       />
+      <UnsavedNavigation
+        dirty={commentDirty || commentSaving}
+        saving={commentSaving}
+        allowSearchChanges
+        description={commentSaving ? '请等待评论发布结果后再离开。' : '离开会丢失尚未发布的评论。'}
+      />
       <RequirementWorkspace
         key={requirementId}
         scope={{ tenantId, projectId, requirementId }}
@@ -1003,6 +1011,8 @@ function RequirementDetailPageBody() {
             documentType="requirement"
             documentId={requirementId}
             readOnly={archived}
+            onDirtyChange={setCommentDirty}
+            onSavingChange={setCommentSaving}
           />
         </div>
       </RequirementWorkspace>

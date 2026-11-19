@@ -1,10 +1,13 @@
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequirementResourcesPanel } from './requirement-resources-panel';
 import * as api from './resource-api';
+import { ApiError } from '@/lib/api/client';
+import { resourceKeys } from './resource-queries';
 import type { ResourceNode } from './resource-schemas';
 
 const scope = {
@@ -48,13 +51,19 @@ function node(id = fileA, name = '业务规则.md'): ResourceNode {
 }
 function harness(ui: React.ReactNode) {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, retryDelay: 0, gcTime: 0 },
+      mutations: { retry: false },
+    },
   });
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>,
-  );
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>{ui}</MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  };
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -90,6 +99,241 @@ beforeEach(() => {
   );
 });
 describe('requirement document workspace', () => {
+  it('reviews one node and tree snapshot without mixing later query versions or replacing the draft', async () => {
+    const latest = {
+      treeVersion: 3,
+      prdVersion: 2,
+      previewAvailable: false,
+      canManage: false,
+      items: [{ ...node(), name: 'latest.md', version: 2 }],
+    };
+    vi.mocked(api.patchResource).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.RESOURCE_VERSION_CONFLICT, 'version conflict'),
+    );
+    const { client } = harness(
+      <RequirementResourcesPanel scope={scope} category="prd" archived={false} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: '重命名文件' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '名称' }), {
+      target: { value: 'draft.md' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await within(screen.getByRole('dialog')).findByRole('alert');
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    vi.mocked(api.getResourceTree).mockResolvedValue(latest);
+    fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
+    expect(await screen.findByRole('textbox', { name: '服务器最新内容' })).toHaveValue('latest.md');
+    act(() => {
+      client.setQueryData([...resourceKeys(scope), 'tree', 'prd'], {
+        ...latest,
+        treeVersion: 4,
+        items: [{ ...node(), version: 3 }],
+      });
+    });
+    fireEvent.click(screen.getByRole('button', { name: '已核对，保留我的编辑' }));
+    expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() =>
+      expect(api.patchResource).toHaveBeenLastCalledWith(scope, fileA, {
+        version: 2,
+        treeVersion: 3,
+        name: 'draft.md',
+      }),
+    );
+  });
+  it('closes an already loaded review when the project becomes archived without enabling the draft', async () => {
+    vi.mocked(api.patchResource).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.RESOURCE_VERSION_CONFLICT, 'conflict'),
+    );
+    const view = harness(
+      <RequirementResourcesPanel scope={scope} category="prd" archived={false} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: '重命名文件' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '名称' }), {
+      target: { value: 'draft.md' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await within(screen.getByRole('dialog')).findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
+    await screen.findByRole('textbox', { name: '服务器最新内容' });
+    view.rerender(
+      <QueryClientProvider client={view.client}>
+        <MemoryRouter>
+          <RequirementResourcesPanel scope={scope} category="prd" archived />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByRole('button', { name: '已核对，保留我的编辑' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    expect(api.patchResource).toHaveBeenCalledTimes(1);
+  });
+  it('blocks an open review after a background 404 while retaining the local name', async () => {
+    vi.mocked(api.patchResource).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.RESOURCE_VERSION_CONFLICT, 'conflict'),
+    );
+    const { client } = harness(
+      <RequirementResourcesPanel scope={scope} category="prd" archived={false} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: '重命名文件' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '名称' }), {
+      target: { value: 'draft.md' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await within(screen.getByRole('dialog')).findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
+    await screen.findByRole('textbox', { name: '服务器最新内容' });
+    vi.mocked(api.getResourceTree).mockRejectedValue(
+      new ApiError(404, serverErrorCodes.NOT_FOUND, 'missing'),
+    );
+    await act(() => client.refetchQueries({ queryKey: [...resourceKeys(scope), 'tree', 'prd'] }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: '已核对，保留我的编辑' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    expect(api.patchResource).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the open resource draft and blocks writes when conflict recovery read fails', async () => {
+    vi.mocked(api.patchResource).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.RESOURCE_VERSION_CONFLICT, 'version conflict'),
+    );
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    fireEvent.click(await screen.findByRole('button', { name: '重命名文件' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '名称' }), {
+      target: { value: 'draft.md' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await within(screen.getByRole('dialog')).findByRole('alert');
+    vi.mocked(api.getResourceTree).mockRejectedValue(
+      new ApiError(500, serverErrorCodes.INTERNAL_ERROR, 'unavailable'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
+    expect(
+      await screen.findByText('最新内容加载失败，当前输入已保留，请重试。'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    expect(api.patchResource).toHaveBeenCalledTimes(1);
+  });
+  it('requires a second delete confirmation after reviewing the original ID at its new versions', async () => {
+    vi.mocked(api.deleteResource)
+      .mockRejectedValueOnce(
+        new ApiError(409, serverErrorCodes.RESOURCE_VERSION_CONFLICT, 'conflict'),
+      )
+      .mockResolvedValue(undefined);
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    fireEvent.click(await screen.findByRole('button', { name: '删除当前文件' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+    await within(screen.getByRole('dialog')).findByRole('alert');
+    expect(screen.getByRole('button', { name: '确认删除' })).toBeDisabled();
+    vi.mocked(api.getResourceTree).mockResolvedValue({
+      treeVersion: 3,
+      prdVersion: 2,
+      previewAvailable: false,
+      canManage: false,
+      items: [{ ...node(), version: 2, name: 'Changed.md' }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
+    await screen.findByRole('textbox', { name: '服务器最新内容' });
+    fireEvent.click(screen.getByRole('button', { name: '已核对，保留我的编辑' }));
+    expect(api.deleteResource).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+    await waitFor(() => expect(api.deleteResource).toHaveBeenLastCalledWith(scope, fileA, 2, 3));
+  });
+  it.each(['missing', '404', '403', 'lost-management', 'missing-uploader'] as const)(
+    'blocks resource recovery after %s without rebinding or revealing restricted content',
+    async (failure) => {
+      vi.mocked(api.patchResource).mockRejectedValue(
+        new ApiError(409, serverErrorCodes.RESOURCE_VERSION_CONFLICT, 'conflict'),
+      );
+      harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+      fireEvent.click(await screen.findByRole('button', { name: '重命名文件' }));
+      fireEvent.change(screen.getByRole('textbox', { name: '名称' }), {
+        target: { value: 'draft.md' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '保存' }));
+      await within(screen.getByRole('dialog')).findByRole('alert');
+      if (failure === 'missing' || failure === 'lost-management' || failure === 'missing-uploader')
+        vi.mocked(api.getResourceTree).mockResolvedValue({
+          treeVersion: 3,
+          prdVersion: 2,
+          previewAvailable: false,
+          canManage: false,
+          items:
+            failure === 'missing'
+              ? [node(fileB, 'Other.md')]
+              : [{ ...node(), uploaderId: failure === 'missing-uploader' ? null : 'other' }],
+        });
+      else
+        vi.mocked(api.getResourceTree).mockRejectedValue(
+          new ApiError(
+            failure === '403' ? 403 : 404,
+            failure === '403' ? serverErrorCodes.FORBIDDEN : serverErrorCodes.NOT_FOUND,
+            'read rejected',
+          ),
+        );
+      fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
+      if (failure === '403' || failure === 'lost-management' || failure === 'missing-uploader') {
+        await screen.findByText('无权访问资料。');
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.queryByText('业务规则.md')).not.toBeInTheDocument();
+      } else {
+        await waitFor(() =>
+          expect(screen.queryByRole('button', { name: '查看最新内容' })).not.toBeInTheDocument(),
+        );
+        expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('draft.md');
+        expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+      }
+      expect(api.patchResource).toHaveBeenCalledTimes(1);
+      expect(api.createResource).not.toHaveBeenCalled();
+    },
+  );
+  it('keeps a same-name conflict inside the edit dialog without treating it as a version review', async () => {
+    vi.mocked(api.patchResource).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.RESOURCE_NAME_CONFLICT, '名称重复'),
+    );
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    fireEvent.click(await screen.findByRole('button', { name: '重命名文件' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+      '名称重复',
+    );
+    expect(screen.queryByRole('button', { name: '查看最新内容' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled();
+  });
+  it('does not enable archived recovery after a server rejection or reopen', async () => {
+    vi.mocked(api.patchResource).mockRejectedValue(
+      new ApiError(409, serverErrorCodes.PROJECT_ARCHIVED, '项目已归档'),
+    );
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    fireEvent.click(await screen.findByRole('button', { name: '重命名文件' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await within(screen.getByRole('dialog')).findByRole('alert');
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: '查看最新内容' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.getByRole('button', { name: '重命名文件' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '上传 PRD' })).toBeDisabled();
+  });
+  it.each(['other', null])(
+    'disables rename and reorder with uploader %s just like replace and delete',
+    async (uploaderId) => {
+      vi.mocked(api.getResourceTree).mockResolvedValue({
+        treeVersion: 2,
+        prdVersion: 2,
+        previewAvailable: false,
+        canManage: false,
+        items: [{ ...node(), uploaderId }, node(fileB, 'Other.md')],
+      });
+      harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+      await screen.findByRole('heading', { name: '规则' });
+      for (const name of ['重命名文件', '下移', '替换当前文件', '删除当前文件'])
+        expect(screen.getByRole('button', { name })).toBeDisabled();
+    },
+  );
   it('selects multiple files and renders safe Markdown with deterministic heading anchors', async () => {
     const { container } = harness(
       <RequirementResourcesPanel scope={scope} category="prd" archived={false} />,

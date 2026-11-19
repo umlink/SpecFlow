@@ -181,6 +181,7 @@ function harness(search = '') {
           </UnsavedNavigationProvider>
         ),
       },
+      { path: '/away', element: <p>已离开需求</p> },
     ],
     {
       initialEntries: [
@@ -195,6 +196,78 @@ function harness(search = '') {
   );
   return { ...view, client, router };
 }
+it('protects a comment-only draft on departure but permits hidden tabs and task parameters', async () => {
+  const { router } = harness();
+  const input = await screen.findByRole('textbox', { name: '评论内容' });
+  fireEvent.change(input, { target: { value: '未发布评论' } });
+  fireEvent.click(screen.getByRole('button', { name: '状态时间线' }));
+  await waitFor(() => expect(router.state.location.search).toBe('?tab=timeline'));
+  expect(input.isConnected).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '概览' }));
+  const pathname = router.state.location.pathname;
+  await act(async () => {
+    await router.navigate(`${pathname}?taskId=task&taskProjectId=${projectA}`);
+  });
+  expect(input).toHaveValue('未发布评论');
+  const unload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+  await act(async () => {
+    void router.navigate('/away');
+    await Promise.resolve();
+  });
+  expect(await screen.findByText('放弃未保存的修改？')).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe(pathname);
+  fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
+  expect(input).toHaveValue('未发布评论');
+  await act(async () => {
+    void router.navigate('/away');
+    await Promise.resolve();
+  });
+  fireEvent.click(await screen.findByRole('button', { name: '放弃并离开' }));
+  expect(await screen.findByText('已离开需求')).toBeInTheDocument();
+});
+
+it('blocks abandoning a pending comment, retains a failed draft, and unlocks after success', async () => {
+  let rejectPublish: (error: Error) => void = () => {
+    throw new Error('Publish request has not started');
+  };
+  const pending = new Promise<Awaited<ReturnType<typeof workItems.createComment>>>(
+    (_resolve, reject) => {
+      rejectPublish = reject;
+    },
+  );
+  vi.mocked(workItems.createComment).mockReturnValueOnce(pending);
+  const { router } = harness();
+  const input = await screen.findByRole('textbox', { name: '评论内容' });
+  fireEvent.change(input, { target: { value: '等待发布结果' } });
+  fireEvent.click(screen.getByRole('button', { name: '发布评论' }));
+  await waitFor(() => expect(workItems.createComment).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    void router.navigate('/away');
+    await Promise.resolve();
+  });
+  expect(await screen.findByText('正在保存，请稍候')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '放弃并离开' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
+  await act(async () => {
+    rejectPublish(new Error('offline'));
+    await pending.catch(() => undefined);
+  });
+  expect(await screen.findByText('评论未发布，请重试。')).toBeInTheDocument();
+  expect(input).toHaveValue('等待发布结果');
+  vi.mocked(workItems.createComment).mockResolvedValue(commentFixture());
+  fireEvent.click(screen.getByRole('button', { name: '发布评论' }));
+  await waitFor(() => expect(input).toHaveValue(''));
+  const unload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(false);
+  await act(async () => {
+    await router.navigate('/away');
+  });
+  expect(await screen.findByText('已离开需求')).toBeInTheDocument();
+});
+
 describe('requirement detail page', () => {
   it('groups the test cases and task copy beside the tabs and moves history into the final tab', async () => {
     const { router } = harness();

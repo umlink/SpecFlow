@@ -1,9 +1,22 @@
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { useProjectAccess } from '@/features/projects';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
+import { useSession } from '@/lib/auth/session';
+import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
+import {
+  clearPendingRequirement,
+  isCurrentCreateScope,
+  readPendingRequirement,
+  requirementCreateLifetimeMs,
+  savePendingRequirement,
+  subscribePendingRequirements,
+  type CreateRequirementScope,
+  type PendingRequirementCreate,
+} from './requirement-create-pending';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { PriorityBadge } from '@/components/business/priority-badge';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus } from 'lucide-react';
@@ -29,15 +42,24 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
-import { clientErrorCodes } from '@/lib/api/error-codes';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { uploadAttachment } from '@/features/work-items/api';
-import { projectCandidatesQuery } from '@/features/projects';
+import { ProjectMemberSearchSelect } from '@/features/projects/project-member-search-select';
 import { createRequirement } from './api';
-import { projectIterationsQuery } from '@/features/iterations';
+import { IterationSearchSelect } from '@/features/iterations/iteration-search-select';
 import { requirementScope } from './queries';
 import { priorityLabels, requirementStatusLabels } from '@/features/projects';
 import { requirementFormSchema } from './schemas';
 import type { RequirementDetail, RequirementFormValues } from './schemas';
+
+const emptyRequirementValues: RequirementFormValues = {
+  title: '',
+  descriptionMd: '',
+  acceptanceCriteriaMd: '',
+  priority: 'P2',
+  assigneeId: '',
+  iterationId: '',
+};
 
 export function CreateRequirementDialog({
   tenantId,
@@ -48,20 +70,51 @@ export function CreateRequirementDialog({
   projectId: string;
   onCreated: (requirement: RequirementDetail) => void;
 }) {
+  const session = useSession();
+  // A same-identity refresh briefly re-reads /me as initializing. Keep the
+  // in-flight operation mounted; submit still requires an authenticated scope.
+  if (
+    !session.user ||
+    session.tenantId !== tenantId ||
+    (session.status !== 'authenticated' && session.status !== 'initializing')
+  )
+    return null;
+  const scope = { userId: session.user.id, tenantId, projectId };
+  return (
+    <ScopedCreateRequirementDialog
+      key={JSON.stringify(scope)}
+      scope={scope}
+      onCreated={onCreated}
+    />
+  );
+}
+
+function ScopedCreateRequirementDialog({
+  scope,
+  onCreated,
+}: {
+  scope: CreateRequirementScope;
+  onCreated: (requirement: RequirementDetail) => void;
+}) {
+  const { tenantId, projectId } = scope;
   const { canWrite } = useProjectAccess(tenantId, projectId);
   const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(Date.now);
   const queryClient = useQueryClient();
-  const idempotency = useRef<string | null>(null);
+  const pending = useSyncExternalStore(subscribePendingRequirements, () =>
+    readPendingRequirement(scope),
+  );
+  const actionLock = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const form = useForm<RequirementFormValues>({
     resolver: zodResolver(requirementFormSchema),
-    defaultValues: {
-      title: '',
-      descriptionMd: '',
-      acceptanceCriteriaMd: '',
-      priority: 'P2',
-      assigneeId: '',
-      iterationId: '',
-    },
+    defaultValues: pending?.values ?? emptyRequirementValues,
   });
   const { errors, isSubmitting } = form.formState;
   const priority = useWatch({ control: form.control, name: 'priority' });
@@ -70,230 +123,270 @@ export function CreateRequirementDialog({
   const documents = useWatch({ control: form.control, name: 'documents' });
   const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
   const acceptanceCriteriaMd = useWatch({ control: form.control, name: 'acceptanceCriteriaMd' });
-  const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', open));
-  const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const mutation = useMutation({
-    mutationFn: (values: RequirementFormValues) => {
-      const key = (idempotency.current ??= crypto.randomUUID());
-      return createRequirement(tenantId, projectId, values, key);
-    },
+    mutationFn: (record: PendingRequirementCreate) =>
+      createRequirement(tenantId, projectId, record.values, record.key),
+    retry: false,
   });
+  const frozen = Boolean(pending) || mutation.isPending || !canWrite;
+  const expired = Boolean(pending && now - pending.startedAt >= requirementCreateLifetimeMs);
+  useEffect(() => {
+    if (!pending) return;
+    const remaining = pending.startedAt + requirementCreateLifetimeMs - Date.now();
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(remaining, 0));
+    return () => window.clearTimeout(timer);
+  }, [pending]);
+  const recoveryStopped = expired || pending?.blocked;
+  let recoveryDescription = '输入已冻结；仅回放原请求找回结果。收起不会撤销创建。';
+  if (expired)
+    recoveryDescription = '原请求已超过7天，已停止回放，请人工核验；按标题搜不到不代表未创建。';
+  else if (pending?.blocked)
+    recoveryDescription = '原请求无法安全回放，请人工核验，不会自动更换幂等标识。';
   function changeOpen(next: boolean): void {
-    if (!next && mutation.isPending) return;
+    if (!next && actionLock.current) return;
     setOpen(next);
-    if (!next) {
-      form.reset();
-      idempotency.current = null;
-    }
+    setNow(Date.now());
+    if (next && pending) form.reset(structuredClone(pending.values));
+    if (!next && !pending) form.reset();
   }
   async function submit(values: RequirementFormValues): Promise<void> {
-    if (mutation.isPending || !canWrite) return;
+    if (actionLock.current || !canWrite || !isCurrentCreateScope(scope)) return;
+    const previous = readPendingRequirement(scope);
+    if (
+      previous &&
+      (previous.blocked || Date.now() - previous.startedAt >= requirementCreateLifetimeMs)
+    )
+      return;
+    const record = previous ?? {
+      scope,
+      key: crypto.randomUUID(),
+      values: structuredClone(values),
+      startedAt: Date.now(),
+      blocked: false,
+    };
+    actionLock.current = true;
+    savePendingRequirement(record);
     form.clearErrors('root');
     try {
-      const requirement = await mutation.mutateAsync(values);
-      idempotency.current = null;
-      setOpen(false);
-      await queryClient.invalidateQueries({ queryKey: requirementScope(tenantId, projectId) });
-      onCreated(requirement);
-    } catch (error) {
-      if (error instanceof ApiError && error.code !== clientErrorCodes.NETWORK_ERROR)
-        idempotency.current = null;
-      form.setError('root', {
-        message: error instanceof ApiError ? error.message : '创建需求未完成，请检查网络后重试。',
+      const requirement = await mutation.mutateAsync(record);
+      if (!isCurrentCreateScope(scope)) return;
+      // Commit the guard removal before onCreated may navigate to the new detail.
+      flushSync(() => {
+        clearPendingRequirement(record);
+        if (mounted.current) {
+          setOpen(false);
+          form.reset(emptyRequirementValues);
+        }
       });
+      if (!mounted.current) return;
+      onCreated(requirement);
+      void queryClient
+        .invalidateQueries({ queryKey: requirementScope(tenantId, projectId) })
+        .catch(() => undefined);
+    } catch (error) {
+      if (!isCurrentCreateScope(scope)) return;
+      // Only the first, explicit validation rejection proves this operation did not run.
+      // A restored record is uncertain even if its original component never saw a response.
+      const definiteRejection =
+        !previous &&
+        error instanceof ApiError &&
+        (error.status === 400 || error.status === 422) &&
+        (error.code === serverErrorCodes.FIELD_VALIDATION ||
+          error.code === serverErrorCodes.INVALID_VALUE);
+      const message =
+        error instanceof ApiError ? error.message : '创建需求未完成，请检查网络后重试。';
+      if (definiteRejection) clearPendingRequirement(record);
+      else {
+        const blocked =
+          error instanceof ApiError &&
+          (error.code === serverErrorCodes.IDEMPOTENCY_CONFLICT ||
+            error.status === 403 ||
+            error.status === 404);
+        savePendingRequirement({ ...record, blocked, message });
+      }
+      if (mounted.current) form.setError('root', { message });
+    } finally {
+      actionLock.current = false;
     }
   }
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger
-        disabled={!canWrite}
-        render={
-          <Button type="button" size="sm">
-            <Plus data-icon="inline-start" />
-            新建需求
-          </Button>
-        }
+    <>
+      <UnsavedNavigation
+        dirty={Boolean(pending) || mutation.isPending}
+        saving={mutation.isPending}
+        description="新建结果可能尚未确定，可能已创建。关闭或离开不会撤销创建；刷新页面将丢失本次恢复记录，请先找回结果。"
       />
-      <DialogContent className="max-h-[90dvh] sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>新建需求</DialogTitle>
-          <DialogDescription>
-            需求初始为草案，可先留在未规划；进入实现中前需排入迭代。
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className="flex flex-col gap-5"
-          noValidate
-          onSubmit={(event) => {
-            void form.handleSubmit(submit)(event);
-          }}
-        >
-          <FieldGroup>
-            <Field data-invalid={Boolean(errors.title)}>
-              <FieldLabel htmlFor="requirement-title">标题</FieldLabel>
-              <Textarea
-                id="requirement-title"
-                disabled={mutation.isPending || !canWrite}
-                rows={2}
-                placeholder="一句话描述要交付什么"
-                aria-invalid={Boolean(errors.title)}
-                {...form.register('title')}
-              />
-              <FieldError errors={[errors.title]} />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field>
-                <FieldLabel htmlFor="requirement-priority">优先级</FieldLabel>
-                <Select
-                  value={priority}
-                  disabled={mutation.isPending || !canWrite}
-                  onValueChange={(value) => {
-                    if (value) form.setValue('priority', value);
-                  }}
-                >
-                  <SelectTrigger id="requirement-priority" className="w-full">
-                    <SelectValue>
-                      <PriorityBadge priority={priority} />
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.keys(priorityLabels).map((value) => (
-                      <SelectItem key={value} value={value}>
-                        <PriorityBadge priority={value} />
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+      <Dialog open={open} onOpenChange={changeOpen}>
+        <DialogTrigger
+          disabled={!canWrite}
+          render={
+            <Button type="button" size="sm">
+              <Plus data-icon="inline-start" />
+              新建需求
+            </Button>
+          }
+        />
+        <DialogContent className="max-h-[90dvh] sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>新建需求</DialogTitle>
+            <DialogDescription>
+              需求初始为草案，可先留在未规划；进入实现中前需排入迭代。
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="flex flex-col gap-5"
+            noValidate
+            onSubmit={(event) => {
+              if (pending) {
+                event.preventDefault();
+                void submit(pending.values);
+              } else void form.handleSubmit(submit)(event);
+            }}
+          >
+            <FieldGroup>
+              <Field data-invalid={Boolean(errors.title)}>
+                <FieldLabel htmlFor="requirement-title">标题</FieldLabel>
+                <Textarea
+                  id="requirement-title"
+                  disabled={frozen}
+                  rows={2}
+                  placeholder="一句话描述要交付什么"
+                  aria-invalid={Boolean(errors.title)}
+                  {...form.register('title')}
+                />
+                <FieldError errors={[errors.title]} />
               </Field>
-              <Field>
-                <FieldLabel htmlFor="requirement-assignee">负责人</FieldLabel>
-                <Select
-                  value={assigneeId || 'none'}
-                  disabled={mutation.isPending || !canWrite}
-                  onValueChange={(value) =>
-                    form.setValue('assigneeId', value === 'none' ? '' : (value ?? ''))
-                  }
-                >
-                  <SelectTrigger id="requirement-assignee" className="w-full">
-                    <SelectValue>
-                      {assigneeId
-                        ? (members.data?.items.find((item) => item.userId === assigneeId)
-                            ?.displayName ?? '已选成员')
-                        : '未分配'}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">未分配</SelectItem>
-                    {members.data?.items.map((item) => (
-                      <SelectItem key={item.userId} value={item.userId}>
-                        {item.displayName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="requirement-iteration">所属迭代</FieldLabel>
-                <Select
-                  value={iterationId || 'none'}
-                  disabled={mutation.isPending || !canWrite}
-                  onValueChange={(value) =>
-                    form.setValue('iterationId', value === 'none' ? '' : (value ?? ''))
-                  }
-                >
-                  <SelectTrigger id="requirement-iteration" className="w-full">
-                    <SelectValue>
-                      {iterationId
-                        ? (iterations.data?.items.find((item) => item.id === iterationId)?.name ??
-                          '已选迭代')
-                        : '未规划'}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">未规划</SelectItem>
-                    {(iterations.data?.items ?? [])
-                      .filter((item) => item.status !== 'published')
-                      .map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name}
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field>
+                  <FieldLabel htmlFor="requirement-priority">优先级</FieldLabel>
+                  <Select
+                    value={priority}
+                    disabled={frozen}
+                    onValueChange={(value) => {
+                      if (value) form.setValue('priority', value);
+                    }}
+                  >
+                    <SelectTrigger id="requirement-priority" className="w-full">
+                      <SelectValue>
+                        <PriorityBadge priority={priority} />
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.keys(priorityLabels).map((value) => (
+                        <SelectItem key={value} value={value}>
+                          <PriorityBadge priority={value} />
                         </SelectItem>
                       ))}
-                  </SelectContent>
-                </Select>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel>负责人</FieldLabel>
+                  <ProjectMemberSearchSelect
+                    tenantId={tenantId}
+                    projectId={projectId}
+                    mode="assign"
+                    value={assigneeId ?? ''}
+                    disabled={frozen}
+                    onChange={(value) => form.setValue('assigneeId', value ?? '')}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>所属迭代</FieldLabel>
+                  <IterationSearchSelect
+                    tenantId={tenantId}
+                    projectId={projectId}
+                    mode="assign"
+                    value={iterationId ?? ''}
+                    disabled={frozen}
+                    onChange={(value) => form.setValue('iterationId', value ?? '')}
+                  />
+                </Field>
+              </div>
+              <Field data-invalid={Boolean(errors.descriptionMd)}>
+                <FieldLabel>描述（Markdown）</FieldLabel>
+                <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                  <MarkdownEditor
+                    document={documents?.descriptionMd}
+                    value={descriptionMd ?? ''}
+                    disabled={frozen}
+                    onChange={(next, document) => {
+                      form.setValue('descriptionMd', next, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      });
+                      form.setValue(
+                        'documents',
+                        { ...form.getValues('documents'), descriptionMd: document },
+                        { shouldDirty: true },
+                      );
+                    }}
+                    ariaLabel="需求描述"
+                    placeholder="支持 Markdown，可插入表格、图片、公式与图表"
+                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                  />
+                </WorkItemAttachmentMedia>
+                <FieldError errors={[errors.descriptionMd]} />
               </Field>
-            </div>
-            <Field data-invalid={Boolean(errors.descriptionMd)}>
-              <FieldLabel>描述（Markdown）</FieldLabel>
-              <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                <MarkdownEditor
-                  document={documents?.descriptionMd}
-                  value={descriptionMd ?? ''}
-                  disabled={mutation.isPending || !canWrite}
-                  onChange={(next, document) => {
-                    form.setValue('descriptionMd', next, {
-                      shouldValidate: true,
-                      shouldDirty: true,
-                    });
-                    form.setValue(
-                      'documents',
-                      { ...form.getValues('documents'), descriptionMd: document },
-                      { shouldDirty: true },
-                    );
-                  }}
-                  ariaLabel="需求描述"
-                  placeholder="支持 Markdown，可插入表格、图片、公式与图表"
-                  uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                />
-              </WorkItemAttachmentMedia>
-              <FieldError errors={[errors.descriptionMd]} />
-            </Field>
-            <Field data-invalid={Boolean(errors.acceptanceCriteriaMd)}>
-              <FieldLabel>验收标准（Markdown，可选）</FieldLabel>
-              <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                <MarkdownEditor
-                  document={documents?.acceptanceCriteriaMd}
-                  value={acceptanceCriteriaMd ?? ''}
-                  disabled={mutation.isPending || !canWrite}
-                  onChange={(next, document) => {
-                    form.setValue('acceptanceCriteriaMd', next, { shouldValidate: true });
-                    form.setValue(
-                      'documents',
-                      { ...form.getValues('documents'), acceptanceCriteriaMd: document },
-                      { shouldDirty: true },
-                    );
-                  }}
-                  ariaLabel="需求验收标准"
-                  placeholder="描述期望结果、边界条件与可验证的完成条件"
-                  uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                  height={220}
-                />
-              </WorkItemAttachmentMedia>
-              <FieldError errors={[errors.acceptanceCriteriaMd]} />
-            </Field>
-          </FieldGroup>
-          {errors.root?.message && (
-            <Alert variant="destructive">
-              <AlertTitle>创建需求未完成</AlertTitle>
-              <AlertDescription>{errors.root.message}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={mutation.isPending}
-              onClick={() => changeOpen(false)}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={mutation.isPending || isSubmitting || !canWrite}>
-              {mutation.isPending && <Spinner data-icon="inline-start" />}
-              创建需求
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+              <Field data-invalid={Boolean(errors.acceptanceCriteriaMd)}>
+                <FieldLabel>验收标准（Markdown，可选）</FieldLabel>
+                <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                  <MarkdownEditor
+                    document={documents?.acceptanceCriteriaMd}
+                    value={acceptanceCriteriaMd ?? ''}
+                    disabled={frozen}
+                    onChange={(next, document) => {
+                      form.setValue('acceptanceCriteriaMd', next, { shouldValidate: true });
+                      form.setValue(
+                        'documents',
+                        { ...form.getValues('documents'), acceptanceCriteriaMd: document },
+                        { shouldDirty: true },
+                      );
+                    }}
+                    ariaLabel="需求验收标准"
+                    placeholder="描述期望结果、边界条件与可验证的完成条件"
+                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                    height={220}
+                  />
+                </WorkItemAttachmentMedia>
+                <FieldError errors={[errors.acceptanceCriteriaMd]} />
+              </Field>
+            </FieldGroup>
+            {pending && !mutation.isPending && (
+              <Alert>
+                <AlertTitle>结果尚未确定，可能已创建</AlertTitle>
+                <AlertDescription>{recoveryDescription}</AlertDescription>
+              </Alert>
+            )}
+            {(errors.root?.message || pending?.message) && (
+              <Alert variant="destructive">
+                <AlertTitle>创建需求未完成</AlertTitle>
+                <AlertDescription>{errors.root?.message ?? pending?.message}</AlertDescription>
+              </Alert>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={mutation.isPending}
+                onClick={() => changeOpen(false)}
+              >
+                {pending ? '收起' : '取消'}
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  mutation.isPending || isSubmitting || !canWrite || Boolean(recoveryStopped)
+                }
+              >
+                {mutation.isPending && <Spinner data-icon="inline-start" />}
+                {pending ? '重试原请求/找回结果' : '创建需求'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 export function requirementStatusLabel(status: string): string {

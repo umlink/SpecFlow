@@ -10,6 +10,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { RotateCcw, Search } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { StatusBadge } from '@/components/business/status-badge';
+import { CopyCodeButton } from '@/components/business/copy-code-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -70,7 +71,24 @@ export function IterationListPage() {
   const hasMore = query.hasNextPage;
   const tableColumns = useMemo<ColumnDef<IterationOption>[]>(
     () => [
-      { id: 'code', header: '编码', accessorKey: 'code', size: 130, enableHiding: false },
+      {
+        id: 'code',
+        header: '编码',
+        accessorKey: 'code',
+        size: 130,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <span className="flex min-w-0 flex-1 items-center gap-1">
+            <span
+              title={row.original.code}
+              className="min-w-0 flex-1 truncate font-mono text-[11px] font-semibold text-muted-foreground"
+            >
+              {row.original.code}
+            </span>
+            <CopyCodeButton code={row.original.code} />
+          </span>
+        ),
+      },
       {
         id: 'name',
         header: '名称',

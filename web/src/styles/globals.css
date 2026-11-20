@@ -60,7 +60,7 @@
   --background: oklch(1 0 0);
   --foreground: hsl(240 10% 3.9%);
   --muted: hsl(240 4.8% 95.9%);
-  --muted-foreground: hsl(240 3.8% 46.1%);
+  --muted-foreground: hsl(240 3.8% 40%);
   /* Border depth presets (shadcn neutral scale): default = gray-300, one step
      deeper than the previous gray-200; 'subtle'/'strong' override via [data-border]. */
   --border: oklch(0.872 0 0);

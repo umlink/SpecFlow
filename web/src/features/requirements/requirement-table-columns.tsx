@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { LabelBadges } from '@/features/labels';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
+import { CopyCodeButton } from '@/components/business/copy-code-button';
 import type { ReactNode } from 'react';
 import { requirementStatusLabels } from '@/features/projects';
 import type { RequirementSummary } from './schemas';
@@ -33,11 +34,14 @@ export function requirementTableColumns(
       minSize: 112,
       enableHiding: false,
       cell: ({ row }) => (
-        <span
-          title={row.original.code}
-          className="truncate font-mono text-[11px] text-muted-foreground"
-        >
-          {row.original.code}
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <span
+            title={row.original.code}
+            className="min-w-0 flex-1 truncate font-mono text-[11px] font-semibold text-muted-foreground"
+          >
+            {row.original.code}
+          </span>
+          <CopyCodeButton code={row.original.code} />
         </span>
       ),
     },
@@ -45,7 +49,7 @@ export function requirementTableColumns(
       id: 'title',
       accessorKey: 'title',
       header: '需求',
-      size: 360,
+      size: 300,
       minSize: 260,
       enableHiding: false,
       cell: ({ row }) => (

@@ -299,6 +299,7 @@ export function RequirementListPage() {
             showHeading={false}
             fitContent
             bordered
+            stickyLastColumn
             columns={columns}
             data={rows}
             getRowId={(requirement) => requirement.id}

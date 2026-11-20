@@ -1,6 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowUpRight, GitBranch } from 'lucide-react';
 import { LabelBadges } from '@/features/labels';
+import { CopyCodeButton } from '@/components/business/copy-code-button';
 import { TaskInlineField } from './task-inline-edit-controls';
 import type { TaskInlineEdit } from './use-task-inline-edit';
 import type { TaskSummary } from './schemas';
@@ -19,11 +20,14 @@ export function taskTableColumns(
       minSize: 112,
       enableHiding: false,
       cell: ({ row }) => (
-        <span
-          title={row.original.code}
-          className="truncate font-mono text-[11px] text-muted-foreground"
-        >
-          {row.original.code}
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <span
+            title={row.original.code}
+            className="min-w-0 flex-1 truncate font-mono text-[11px] font-semibold text-muted-foreground"
+          >
+            {row.original.code}
+          </span>
+          <CopyCodeButton code={row.original.code} />
         </span>
       ),
     },

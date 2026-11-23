@@ -5,7 +5,8 @@ import { ConflictReview } from '@/components/business/conflict-review';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { Bug, Pencil, Save, RotateCcw } from 'lucide-react';
+import { Bug, Save, RotateCcw } from 'lucide-react';
+import { EditIcon } from '@/components/common/edit-icon';
 import {
   Sheet,
   SheetContent,
@@ -236,7 +237,7 @@ function ScopedDetail({
             />
           }
         >
-          <Pencil className="size-3.5" />
+          <EditIcon className="size-3.5" />
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
@@ -300,7 +301,7 @@ function ScopedDetail({
               onClick={() => begin('title')}
             >
               <span className="truncate">{query.data?.title ?? '测试用例详情'}</span>
-              <Pencil className="size-3.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+              <EditIcon className="size-3.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
             </Button>
           )}
         </SheetTitle>

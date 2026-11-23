@@ -1,6 +1,7 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { DatePicker } from '@/components/common/date-picker';
 import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
@@ -83,7 +84,14 @@ export function CreateProjectDialog({
     }
   }
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+    <Dialog
+      open={open}
+      disablePointerDismissal
+      onOpenChange={(next, details) => {
+        if (!next && details.reason === 'escape-key') return;
+        changeOpen(next);
+      }}
+    >
       <DialogTrigger
         render={
           <Button type="button">
@@ -146,21 +154,25 @@ export function CreateProjectDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.startDate)}>
                 <FieldLabel htmlFor="project-start">开始日期</FieldLabel>
-                <Input
+                <DatePicker
                   id="project-start"
-                  type="date"
-                  aria-invalid={Boolean(errors.startDate)}
-                  {...form.register('startDate')}
+                  ariaLabel="开始日期"
+                  value={useWatch({ control: form.control, name: 'startDate' }) || null}
+                  onChange={(value) =>
+                    form.setValue('startDate', value ?? '', { shouldValidate: true })
+                  }
                 />
                 <FieldError errors={[errors.startDate]} />
               </Field>
               <Field data-invalid={Boolean(errors.endDate)}>
                 <FieldLabel htmlFor="project-end">结束日期</FieldLabel>
-                <Input
+                <DatePicker
                   id="project-end"
-                  type="date"
-                  aria-invalid={Boolean(errors.endDate)}
-                  {...form.register('endDate')}
+                  ariaLabel="结束日期"
+                  value={useWatch({ control: form.control, name: 'endDate' }) || null}
+                  onChange={(value) =>
+                    form.setValue('endDate', value ?? '', { shouldValidate: true })
+                  }
                 />
                 <FieldError errors={[errors.endDate]} />
               </Field>

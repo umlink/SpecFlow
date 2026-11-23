@@ -6,7 +6,6 @@ export const documentTypeSchema = z.enum([
   'requirement',
   'task',
   'defect',
-  'iteration',
   'comment',
   'requirement_resource',
 ]);

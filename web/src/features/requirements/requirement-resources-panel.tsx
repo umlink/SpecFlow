@@ -17,12 +17,12 @@ import {
   RefreshCw,
   Maximize2,
   Download,
-  Pencil,
   Trash2,
   Replace,
   ArrowUp,
   ArrowDown,
 } from 'lucide-react';
+import { EditIcon } from '@/components/common/edit-icon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FeedbackDialog } from '@/components/common/error-dialog';
@@ -584,7 +584,7 @@ export function RequirementResourcesPanel({
                       setName(selected.name);
                     }}
                   >
-                    <Pencil />
+                    <EditIcon />
                   </Button>
                   <Button
                     variant="ghost"

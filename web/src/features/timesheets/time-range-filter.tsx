@@ -1,8 +1,8 @@
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/common/date-picker';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { dateRangeSchema } from './schemas';
 import type { DateRange } from './schemas';
@@ -32,16 +32,22 @@ export function TimeRangeFilter({
       <FieldGroup className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(140px,1fr)_minmax(140px,1fr)_auto]">
         <Field>
           <FieldLabel htmlFor="time-start">开始日期</FieldLabel>
-          <Input id="time-start" type="date" max={today} {...form.register('startDate')} />
+          <DatePicker
+            id="time-start"
+            ariaLabel="开始日期"
+            value={useWatch({ control: form.control, name: 'startDate' })}
+            max={today}
+            onChange={(value) => form.setValue('startDate', value ?? '', { shouldValidate: true })}
+          />
         </Field>
         <Field data-invalid={Boolean(form.formState.errors.endDate)}>
           <FieldLabel htmlFor="time-end">结束日期</FieldLabel>
-          <Input
+          <DatePicker
             id="time-end"
-            type="date"
+            ariaLabel="结束日期"
+            value={useWatch({ control: form.control, name: 'endDate' })}
             max={today}
-            aria-invalid={Boolean(form.formState.errors.endDate)}
-            {...form.register('endDate')}
+            onChange={(value) => form.setValue('endDate', value ?? '', { shouldValidate: true })}
           />
           <FieldError>{form.formState.errors.endDate?.message}</FieldError>
         </Field>

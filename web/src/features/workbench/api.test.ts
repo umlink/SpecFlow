@@ -40,12 +40,13 @@ describe('workbench HTTP boundary', () => {
     fetchMock.mockResolvedValueOnce(
       json({ items: [fixtureTask()], total: 99, pageInfo: { hasMore: true, nextCursor: 'next' } }),
     );
-    await getMyTasks(tenantA, 'bound-cursor', 20, new AbortController().signal);
+    await getMyTasks(tenantA, 'bound-cursor', 20, null, new AbortController().signal);
     const pageRequest = fetchMock.mock.calls[1]?.[0];
     if (!(pageRequest instanceof Request)) throw new Error('Expected Request');
     const url = new URL(pageRequest.url);
     expect(url.searchParams.get('cursor')).toBe('bound-cursor');
     expect(url.searchParams.get('limit')).toBe('20');
+    expect(url.searchParams.get('group')).toBeNull();
     fetchMock.mockResolvedValueOnce(json({ ...fixtureWorkbench(), timezone: 'not/a/timezone' }));
     await expect(getWorkbench(tenantA, new AbortController().signal)).rejects.toMatchObject({
       code: 'INVALID_RESPONSE',

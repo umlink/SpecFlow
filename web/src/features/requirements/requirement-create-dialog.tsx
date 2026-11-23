@@ -217,7 +217,14 @@ function ScopedCreateRequirementDialog({
         saving={mutation.isPending}
         description="新建结果可能尚未确定，可能已创建。关闭或离开不会撤销创建；刷新页面将丢失本次恢复记录，请先找回结果。"
       />
-      <Dialog open={open} onOpenChange={changeOpen}>
+      <Dialog
+        open={open}
+        disablePointerDismissal
+        onOpenChange={(next, details) => {
+          if (!next && details.reason === 'escape-key') return;
+          changeOpen(next);
+        }}
+      >
         <DialogTrigger
           disabled={!canWrite}
           render={

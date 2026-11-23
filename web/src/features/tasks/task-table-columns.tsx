@@ -2,15 +2,16 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowUpRight, GitBranch } from 'lucide-react';
 import { LabelBadges } from '@/features/labels';
 import { CopyCodeButton } from '@/components/business/copy-code-button';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { TaskInlineField } from './task-inline-edit-controls';
 import type { TaskInlineEdit } from './use-task-inline-edit';
-import type { TaskSummary } from './schemas';
+import type { TaskListItem } from './schemas';
 
 export function taskTableColumns(
   iterationNames: ReadonlyMap<string, string>,
   edit: TaskInlineEdit,
-  onOpen: (task: TaskSummary) => void,
-): ColumnDef<TaskSummary>[] {
+  onOpen: (task: TaskListItem) => void,
+): ColumnDef<TaskListItem>[] {
   return [
     {
       id: 'code',
@@ -94,6 +95,23 @@ export function taskTableColumns(
           {row.original.assignee?.displayName ?? '未分配'}
         </span>
       ),
+    },
+    {
+      id: 'requirement',
+      header: '关联需求',
+      size: 176,
+      minSize: 112,
+      cell: ({ row: { original: task } }) =>
+        task.requirement ? (
+          <TruncatedText
+            text={`${task.requirement.code} · ${task.requirement.title}`}
+            className="text-xs text-muted-foreground"
+          />
+        ) : (
+          <span className="truncate text-xs text-muted-foreground">
+            {task.requirementId ? '需求名称暂不可用' : '未关联需求'}
+          </span>
+        ),
     },
     {
       id: 'iteration',

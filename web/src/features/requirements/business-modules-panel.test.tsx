@@ -265,14 +265,14 @@ it('merges added modules without dropping existing ones and unlocks before backg
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: '新增模块' }));
+  fireEvent.click(screen.getByRole('button', { name: '手动添加' }));
   fireEvent.change(screen.getByRole('textbox', { name: '业务模块名称' }), {
     target: { value: '订单模块' },
   });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(client.getQueryData(key)).toEqual({ items: [existing, added], version: 1 });
-  expect(screen.getByRole('button', { name: '新增模块' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: '手动添加' })).toBeEnabled();
   refresh.mockRestore();
   view.unmount();
   client.clear();

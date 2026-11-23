@@ -12,10 +12,17 @@ import { FilterTrigger } from './filter-trigger';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
-export type SearchSelectOption = { value: string; label: string; disabled?: boolean };
+export type SearchSelectOption = {
+  value: string;
+  label: string;
+  subtitle?: string;
+  disabled?: boolean;
+};
 export type SearchSelectRequest = {
   search: string;
   offset: number;
@@ -49,6 +56,7 @@ export type RemoteSearchSelectProps = SelectionProps & {
   disabled?: boolean;
   clearable?: boolean;
   className?: string;
+  popupClassName?: string;
 };
 
 /** Controlled single/multiple remote selection; selected labels remain owned by the caller. */
@@ -66,6 +74,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
     disabled = false,
     clearable = true,
     className,
+    popupClassName,
   } = props;
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -157,7 +166,12 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
     >
       <Combobox.Trigger
         aria-label={label}
-        render={<FilterTrigger className={cn('min-w-36 max-w-80', className)} />}
+        render={
+          <FilterTrigger
+            className={cn('min-w-36 max-w-80', className)}
+            tooltip={selected.map(optionLabel).join('、')}
+          />
+        }
       >
         <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-left">
           {!selected.length ? (
@@ -174,11 +188,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
                 </Badge>
               ))}
               {selected.length > tagLimit && (
-                <Badge
-                  variant="secondary"
-                  className="rounded-sm bg-background px-1.5"
-                  title={selected.slice(tagLimit).map(optionLabel).join('、')}
-                >
+                <Badge variant="secondary" className="rounded-sm bg-background px-1.5">
                   +{selected.length - tagLimit}
                 </Badge>
               )}
@@ -190,7 +200,12 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
       </Combobox.Trigger>
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} align="start" className="z-50">
-          <Combobox.Popup className="w-(--anchor-width) min-w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-border">
+          <Combobox.Popup
+            className={cn(
+              'w-(--anchor-width) min-w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-border',
+              popupClassName,
+            )}
+          >
             <div className="flex items-center gap-2 border-b px-3 py-2">
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
               <Combobox.Input
@@ -212,24 +227,43 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
               </div>
             )}
             {!waiting && (
-              <Combobox.List
-                aria-label={`${label}候选项`}
-                className="max-h-64 overflow-y-auto overscroll-contain p-1"
-              >
-                {items.map((option) => (
-                  <Combobox.Item
-                    key={option.value}
-                    value={option}
-                    disabled={option.disabled}
-                    className="relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-highlighted:bg-accent data-disabled:pointer-events-none data-disabled:opacity-50"
-                  >
-                    <span className="truncate">{option.label}</span>
-                    <Combobox.ItemIndicator className="absolute right-2">
-                      <Check className="size-3.5" />
-                    </Combobox.ItemIndicator>
-                  </Combobox.Item>
-                ))}
-              </Combobox.List>
+              <ScrollArea className="max-h-64" scrollbarVisibility="scroll">
+                <Combobox.List aria-label={`${label}候选项`} className="p-1">
+                  {items.map((option) => (
+                    <Combobox.Item
+                      key={option.value}
+                      value={option}
+                      disabled={option.disabled}
+                      className="relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-highlighted:bg-accent data-disabled:pointer-events-none data-disabled:opacity-50"
+                    >
+                      <Tooltip>
+                        <TooltipTrigger
+                          delay={350}
+                          render={<span className="flex min-w-0 flex-1 flex-col" />}
+                        >
+                          <span className={cn('truncate', option.subtitle && 'leading-4')}>
+                            {option.label}
+                          </span>
+                          {option.subtitle && (
+                            <span className="truncate text-[11px] leading-3.5 text-muted-foreground">
+                              {option.subtitle}
+                            </span>
+                          )}
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="right"
+                          className="block max-w-[min(28rem,calc(100vw-2rem))] whitespace-pre-wrap [overflow-wrap:anywhere]"
+                        >
+                          {option.subtitle ? `${option.label}\n${option.subtitle}` : option.label}
+                        </TooltipContent>
+                      </Tooltip>
+                      <Combobox.ItemIndicator className="absolute right-2">
+                        <Check aria-hidden="true" className="size-3.5 text-theme-emphasis" />
+                      </Combobox.ItemIndicator>
+                    </Combobox.Item>
+                  ))}
+                </Combobox.List>
+              </ScrollArea>
             )}
             {!loading && !query.isError && !items.length && (
               <p className="px-3 py-4 text-center text-xs text-muted-foreground">没有匹配结果</p>

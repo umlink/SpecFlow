@@ -43,6 +43,17 @@ it('keeps requirement filters on task list return paths', () => {
   }
 });
 
+it('accepts only a same-project iteration detail as a return destination', () => {
+  const iteration = paths.iteration(tenant, project, tenant);
+  expect(detailReturnPath(iteration, tenant, project)).toBe(iteration);
+  expect(detailReturnPath(`${iteration}?returnTo=/anything#other`, tenant, project)).toBe(
+    iteration,
+  );
+  expect(detailReturnPath(paths.iteration(tenant, 'other', tenant), tenant, project)).toBeNull();
+  expect(detailReturnPath(paths.iteration('other', project, tenant), tenant, project)).toBeNull();
+  expect(detailReturnPath(paths.iteration(tenant, project, 'invalid'), tenant, project)).toBeNull();
+});
+
 it('retains same-scope list and search filters without accepting arbitrary return parameters', () => {
   for (const suffix of [
     '/requirements?status=confirmed&labelId=tag',

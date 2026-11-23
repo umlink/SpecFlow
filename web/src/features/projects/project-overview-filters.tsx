@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CalendarDays, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/common/date-picker';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -172,24 +172,24 @@ function CustomRange({
     >
       <label htmlFor={`${id}-start`}>
         开始日期
-        <Input
+        <DatePicker
           id={`${id}-start`}
-          aria-label="开始日期"
-          type="date"
+          ariaLabel="开始日期"
           max={today}
-          aria-invalid={Boolean(form.formState.errors.startDate)}
-          {...form.register('startDate')}
+          value={useWatch({ control: form.control, name: 'startDate' }) || null}
+          onChange={(value) =>
+            form.setValue('startDate', value ?? '', { shouldValidate: true })
+          }
         />
       </label>
       <label htmlFor={`${id}-end`}>
         结束日期
-        <Input
+        <DatePicker
           id={`${id}-end`}
-          aria-label="结束日期"
-          type="date"
+          ariaLabel="结束日期"
           max={today}
-          aria-invalid={Boolean(form.formState.errors.endDate)}
-          {...form.register('endDate')}
+          value={useWatch({ control: form.control, name: 'endDate' }) || null}
+          onChange={(value) => form.setValue('endDate', value ?? '', { shouldValidate: true })}
         />
       </label>
       <Button size="sm" type="submit">

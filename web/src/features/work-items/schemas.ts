@@ -6,7 +6,7 @@ const count = z.number().int().nonnegative();
 const userSummary = z.object({ id: z.uuid(), displayName: z.string() });
 export const documentTypeSchema = z.enum(['requirement', 'task', 'defect']);
 /** Attachments also mount on iterations; comments do not (server contract). */
-export const attachmentDocumentTypeSchema = z.enum(['requirement', 'task', 'iteration']);
+export const attachmentDocumentTypeSchema = z.enum(['requirement', 'task']);
 export const pageInfoSchema = z.object({
   nextCursor: z.string().nullable(),
   hasMore: z.boolean(),

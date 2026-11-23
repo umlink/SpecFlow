@@ -5,6 +5,7 @@ import type { RichDocuments } from '@/lib/rich-text';
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
+import { DatePicker } from '@/components/common/date-picker';
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useSearchParams } from 'react-router';
 import { detailReturnPath } from '@/lib/detail-navigation';
@@ -25,11 +26,11 @@ import {
   MessageSquare,
   MoreHorizontal,
   Paperclip,
-  Pencil,
   Save,
   TriangleAlert,
   XIcon,
 } from 'lucide-react';
+import { EditIcon } from '@/components/common/edit-icon';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -608,24 +609,17 @@ function TaskDetailPageBody({
           </DropdownMenu>
           <span className="flex items-center gap-1.5">
             <span className="text-xs text-muted-foreground">截止日期</span>
-            <Input
-              type="date"
-              aria-label="截止日期"
-              className="h-7 w-[114px] rounded-[min(var(--radius-md),12px)] border-0 bg-secondary px-2.5 py-0 text-[13px] shadow-none md:text-[13px] dark:bg-secondary"
-              value={task.dueDate ?? ''}
+            <DatePicker
+              ariaLabel="截止日期"
+              className="h-7 w-auto px-2.5 text-[13px]"
+              placeholder="未设置"
               disabled={acting || archived}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (value === (task.dueDate ?? '')) return;
+              value={task.dueDate ?? null}
+              onChange={(value) => {
+                if ((value ?? '') === (task.dueDate ?? '')) return;
                 void run(
                   () =>
-                    updateTaskFields(
-                      tenantId,
-                      projectId,
-                      taskId,
-                      { dueDate: value || null },
-                      task.version,
-                    ),
+                    updateTaskFields(tenantId, projectId, taskId, { dueDate: value }, task.version),
                   '保存截止日期未完成，请重试。',
                 );
               }}
@@ -811,12 +805,12 @@ function TaskDetailPageBody({
                       setEditing(true);
                     }}
                   >
-                    <Pencil />
+                    <EditIcon />
                   </Button>
                 )}
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="min-h-[246px]">
               {editing ? (
                 preview ? (
                   <MarkdownPreview

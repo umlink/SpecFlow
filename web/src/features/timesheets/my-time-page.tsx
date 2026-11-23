@@ -52,7 +52,7 @@ function ProjectRecorder({ tenantId }: { tenantId: string }) {
             <TimeError error={projects.error} retry={() => void projects.refetch()} />
           ) : (
             <>
-              <ScrollArea className="max-h-80 rounded-lg border" contentClassName="divide-y">
+              <ScrollArea className="max-h-80 rounded-lg border" contentClassName="divide-y p-1">
                 {projects.data.items.length ? (
                   projects.data.items.map((project) => (
                     <button

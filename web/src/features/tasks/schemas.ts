@@ -36,8 +36,13 @@ export const taskSummarySchema = z.object({
 }) satisfies z.ZodType<
   operations['listTasks']['responses'][200]['content']['application/json']['data']['items'][number]
 >;
+const taskListItemSchema = taskSummarySchema.extend({
+  requirement: z.object({ code: z.string(), title: z.string() }).nullable().optional(),
+}) satisfies z.ZodType<
+  operations['listTasks']['responses'][200]['content']['application/json']['data']['items'][number]
+>;
 export const taskListSchema = z.object({
-  items: z.array(taskSummarySchema),
+  items: z.array(taskListItemSchema),
   total: count,
   pageInfo,
 }) satisfies z.ZodType<
@@ -109,6 +114,7 @@ export const taskPropertiesSchema = z.object({
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 export type TaskPriority = z.infer<typeof taskPrioritySchema>;
 export type TaskSummary = z.infer<typeof taskSummarySchema>;
+export type TaskListItem = z.infer<typeof taskListItemSchema>;
 export type TaskList = z.infer<typeof taskListSchema>;
 export type TaskDetail = z.infer<typeof taskDetailSchema>;
 export type TaskHistory = z.infer<typeof taskHistorySchema>;

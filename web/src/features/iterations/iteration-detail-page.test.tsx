@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/client';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import * as api from './api';
+import { listRequirements } from '@/features/requirements/api';
+import { requirementSummary } from '@/features/requirements/requirement-fixtures.test-support';
 import * as workItems from '@/features/work-items/api';
 import { IterationDetailPage } from './iteration-detail-page';
+import { paths } from '@/lib/paths';
 import {
-  burndownFixture,
   releasePreviewFixture,
   iterationA,
   iterationDetailFixture,
@@ -17,7 +19,21 @@ import {
 import { project as projectShape } from '@/features/projects/project-fixtures.test-support';
 
 vi.mock('./api');
+vi.mock('@/features/requirements/api');
 vi.mock('@/features/work-items/api');
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => 40 + count * 44,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        key: index,
+        size: 44,
+        start: 40 + index * 44,
+        end: 40 + (index + 1) * 44,
+      })),
+  }),
+}));
 vi.mock('@/features/projects', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/projects')>();
   return {
@@ -35,8 +51,14 @@ vi.mock('@/features/projects', async (importOriginal) => {
   };
 });
 beforeEach(() => {
+  vi.mocked(listRequirements)
+    .mockReset()
+    .mockResolvedValue({
+      items: [],
+      total: 0,
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
   vi.mocked(api.getIteration).mockReset().mockResolvedValue(iterationDetailFixture());
-  vi.mocked(api.getIterationBurndown).mockReset().mockResolvedValue(burndownFixture());
   vi.mocked(api.listIterationHistory).mockReset().mockResolvedValue({
     items: [],
     total: 0,
@@ -48,41 +70,82 @@ beforeEach(() => {
 });
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/organizations/:tenantId/projects/:projectId/iterations/:iterationId',
+        element: <IterationDetailPage />,
+      },
+      {
+        path: '/organizations/:tenantId/projects/:projectId/requirements/:requirementId',
+        element: <h1>需求详情</h1>,
+      },
+    ],
+    { initialEntries: [paths.iteration(tenantA, projectA, iterationA)] },
+  );
+  render(
     <QueryClientProvider client={client}>
-      <RouterProvider
-        router={createMemoryRouter(
-          [
-            {
-              path: '/organizations/:tenantId/projects/:projectId/iterations/:iterationId',
-              element: <IterationDetailPage />,
-            },
-          ],
-          {
-            initialEntries: [
-              `/organizations/${tenantA}/projects/${projectA}/iterations/${iterationA}`,
-            ],
-          },
-        )}
-      />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 describe('iteration detail page', () => {
-  it('dismisses a burndown failure without changing the saved iteration and retries only the read', async () => {
-    vi.mocked(api.getIterationBurndown)
-      .mockRejectedValueOnce(new ApiError(400, 1005, '读取失败'))
-      .mockResolvedValue(burndownFixture());
-    harness();
-    const feedback = await screen.findByRole('alertdialog');
-    expect(feedback).toHaveTextContent('燃尽数据加载失败');
-    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
-    expect(screen.getByText('迭代一')).toBeInTheDocument();
-    expect(api.transitionIteration).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: '重新加载燃尽数据' }));
-    await screen.findByRole('img', { name: '任务数燃尽图：实际剩余与理想线' });
-    expect(api.getIterationBurndown).toHaveBeenCalledTimes(2);
+  it('shows a scoped requirements preview with detail and filtered list links', async () => {
+    const first = requirementSummary({ iterationId: iterationA });
+    const remaining = Array.from({ length: 5 }, (_, index) =>
+      requirementSummary({
+        id: `00000000-0000-4000-8000-00000000005${index}`,
+        code: `FLOW-R-${index + 2}`,
+        title: `迭代需求 ${index + 2}`,
+        iterationId: iterationA,
+      }),
+    );
+    vi.mocked(listRequirements).mockResolvedValue({
+      items: [first, ...remaining],
+      total: 6,
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+    const router = harness();
+
+    const table = await screen.findByRole('table', { name: '关联需求' });
+    expect(within(table).getAllByRole('row')).toHaveLength(6);
+    expect(within(table).queryByText('迭代需求 6')).not.toBeInTheDocument();
+    expect(within(table).getByText(first.code)).toBeInTheDocument();
+    expect(within(table).getAllByText('已确认')).toHaveLength(5);
+    expect(within(table).getAllByLabelText('P1 高')).toHaveLength(5);
+    expect(within(table).getAllByText('林沐')).toHaveLength(5);
+    expect(screen.getByRole('link', { name: '查看全部' })).toHaveAttribute(
+      'href',
+      `${paths.requirements(tenantA, projectA)}?iteration=${iterationA}`,
+    );
+    expect(listRequirements).toHaveBeenCalledWith(
+      tenantA,
+      projectA,
+      { iterationId: iterationA },
+      null,
+      30,
+      expect.any(AbortSignal),
+    );
+    fireEvent.click(within(table).getByRole('button', { name: `打开需求 ${first.title}` }));
+    expect(await screen.findByRole('heading', { name: '需求详情' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(paths.requirement(tenantA, projectA, first.id));
+    expect(new URLSearchParams(router.state.location.search).get('returnTo')).toBe(
+      paths.iteration(tenantA, projectA, iterationA),
+    );
   });
+
+  it('reports a requirements load error and keeps retry available', async () => {
+    vi.mocked(listRequirements).mockRejectedValueOnce(new Error('offline'));
+    harness();
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('关联需求加载失败');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(screen.queryByText('暂无关联需求。')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '重新加载关联需求' }));
+    expect(await screen.findByText('暂无关联需求。')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '查看全部' })).not.toBeInTheDocument();
+  });
+
   it('keeps loaded history after a next-page failure and leaves its retry reachable', async () => {
     const record = {
       id: iterationA,
@@ -107,18 +170,19 @@ describe('iteration detail page', () => {
     expect(screen.getByRole('button', { name: '加载更多记录' })).toBeEnabled();
     expect(api.transitionIteration).not.toHaveBeenCalled();
   });
-  it('renders summary cards and burndown for an active iteration', async () => {
+  it('renders summary cards without loading burndown for an active iteration', async () => {
     harness();
     await screen.findByText('迭代一');
     expect(screen.getByText('需求完成')).toBeInTheDocument();
     expect(screen.getByText('1/2')).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
     expect(screen.getByText('按日期累计，非独占，不可跨执行段/迭代相加。')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: '任务数燃尽图：实际剩余与理想线' })).toBeInTheDocument();
+    expect(screen.queryByText('燃尽图', { exact: true })).not.toBeInTheDocument();
+    expect(api.getIterationBurndown).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: '进入测试中' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '进入开发中' })).not.toBeInTheDocument();
   });
-  it('starts a planned iteration and disables deletion while tasks remain', async () => {
+  it('keeps planned actions mounted while editing and resumes them after cancel', async () => {
     vi.mocked(api.getIteration).mockResolvedValue(
       iterationDetailFixture({
         status: 'not_started',
@@ -132,10 +196,21 @@ describe('iteration detail page', () => {
     );
     harness();
     await screen.findByText('迭代一');
+    const start = screen.getByRole('button', { name: '进入开发中' });
     const remove = screen.getByRole('button', { name: '删除迭代' });
     expect(remove).toBeDisabled();
-    expect(remove).toHaveAttribute('title', '迭代内仍有需求或任务；请先移出，再删除该迭代。');
-    fireEvent.click(screen.getByRole('button', { name: '进入开发中' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑迭代目标' }));
+    expect(screen.getByRole('button', { name: '进入开发中' })).toBe(start);
+    expect(screen.getByRole('button', { name: '删除迭代' })).toBe(remove);
+    expect(start).toBeDisabled();
+    expect(remove).toBeDisabled();
+    fireEvent.click(start);
+    expect(api.transitionIteration).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '取消编辑' }));
+    expect(start).toBeEnabled();
+    expect(remove).toBeDisabled();
+    fireEvent.click(start);
     await waitFor(() => {
       expect(api.transitionIteration).toHaveBeenCalledWith(
         tenantA,
@@ -197,22 +272,36 @@ describe('iteration detail page', () => {
       );
     });
   });
-  it('saves planned dates without touching the title or goal', async () => {
-    vi.mocked(api.updateIterationFields).mockResolvedValue(iterationDetailFixture({ version: 1 }));
-    harness();
-    await screen.findByText('迭代一');
-    fireEvent.click(screen.getByRole('button', { name: '编辑计划日期' }));
-    fireEvent.change(screen.getByLabelText('计划开始'), { target: { value: '2026-10-02' } });
-    fireEvent.click(screen.getByRole('button', { name: '保存' }));
-    await waitFor(() => {
-      expect(api.updateIterationFields).toHaveBeenCalledWith(
-        tenantA,
-        projectA,
-        iterationA,
-        { plannedStartDate: '2026-10-02', plannedEndDate: '2026-10-31' },
-        0,
+  it('edits the dates in the planned range and keeps actual execution visible', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 1, 12));
+    try {
+      vi.mocked(api.updateIterationFields).mockResolvedValue(
+        iterationDetailFixture({ version: 1 }),
       );
-    });
+      harness();
+      await screen.findByText('迭代一');
+      const actualExecution = screen.getByText('实际执行', { exact: true });
+      fireEvent.click(screen.getByRole('button', { name: '编辑计划日期' }));
+      expect(screen.getByText('实际执行', { exact: true })).toBe(actualExecution);
+      const start = screen.getByRole('button', { name: '计划开始' });
+      expect(start).toHaveTextContent('2026-10-01');
+      expect(screen.getByRole('button', { name: '计划结束' })).toHaveTextContent('2026-10-31');
+      fireEvent.click(start);
+      fireEvent.click(await screen.findByRole('button', { name: /2026年10月2日/ }));
+      fireEvent.click(screen.getByRole('button', { name: '保存' }));
+      await waitFor(() => {
+        expect(api.updateIterationFields).toHaveBeenCalledWith(
+          tenantA,
+          projectA,
+          iterationA,
+          { plannedStartDate: '2026-10-02', plannedEndDate: '2026-10-31' },
+          0,
+        );
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('displays a published iteration without forward or rollback actions', async () => {
     vi.mocked(api.getIteration).mockResolvedValue(iterationDetailFixture({ status: 'published' }));

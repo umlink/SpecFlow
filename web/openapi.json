@@ -9247,7 +9247,6 @@
                 "requirement",
                 "task",
                 "defect",
-                "iteration",
                 "comment",
                 "requirement_resource"
               ]
@@ -10825,27 +10824,6 @@
                   },
                   "plannedEndDate": {
                     "type": "string"
-                  },
-                  "attachments": {
-                    "default": {
-                      "mountIds": []
-                    },
-                    "type": "object",
-                    "properties": {
-                      "mountIds": {
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      }
-                    },
-                    "required": [
-                      "mountIds"
-                    ],
-                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -12040,24 +12018,6 @@
                   },
                   "plannedEndDate": {
                     "type": "string"
-                  },
-                  "attachments": {
-                    "type": "object",
-                    "properties": {
-                      "mountIds": {
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      }
-                    },
-                    "required": [
-                      "mountIds"
-                    ],
-                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -21723,6 +21683,27 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "requirement": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "maxLength": 32,
+                                    "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "title"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -38174,6 +38155,20 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "overdue",
+                "today",
+                "next7Days",
+                "noDueDate"
+              ]
+            }
           }
         ],
         "responses": {
@@ -49530,6 +49525,27 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "requirement": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "code": {
+                                        "type": "string",
+                                        "maxLength": 32,
+                                        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
+                                      },
+                                      "title": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "title"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -53105,6 +53121,27 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "requirement": {
+                                        "type": [
+                                          "object",
+                                          "null"
+                                        ],
+                                        "properties": {
+                                          "code": {
+                                            "type": "string",
+                                            "maxLength": 32,
+                                            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\\d{0,9}$"
+                                          },
+                                          "title": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "code",
+                                          "title"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "required": [

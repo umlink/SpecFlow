@@ -37,7 +37,7 @@ import {
   requireDocumentEdit,
 } from './attachment-document.js';
 import type { AttachmentDocument } from './attachment-document.js';
-import { referenceInputSchema } from './dto/attachments.dto.js';
+import { documentTypeSchema, referenceInputSchema } from './dto/attachments.dto.js';
 import { inlineAttachmentReferences } from './markdown-references.js';
 import {
   IMAGE_MIMES,
@@ -912,14 +912,14 @@ export class AttachmentsService implements OnModuleInit {
         where: { id: referenceId, tenantId, projectId },
       });
       if (!ref) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      if (ref.documentType === 'requirement_resource')
+      const documentType = documentTypeSchema.safeParse(ref.documentType);
+      if (!documentType.success) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
+      if (documentType.data === 'requirement_resource')
         throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       const document: AttachmentDocument = {
         tenantId,
         projectId,
-        documentType: z
-          .enum(['requirement', 'task', 'iteration', 'comment', 'defect'])
-          .parse(ref.documentType),
+        documentType: documentType.data,
         documentId: ref.documentId,
       };
       const source = await attachmentDocument(tx, document, true);

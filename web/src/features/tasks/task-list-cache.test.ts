@@ -113,6 +113,35 @@ describe('confirmed task list cache synchronization', () => {
     client.clear();
   });
 
+  it('clears the previous requirement summary when the linked requirement changes', () => {
+    const client = new QueryClient();
+    const key = taskListQuery(tenantA, projectA, {}).queryKey;
+    const original = taskSummary({
+      requirementId: '00000000-0000-4000-8000-000000000020',
+    });
+    const data: InfiniteData<TaskList, string | null> = {
+      pages: [
+        {
+          items: [{ ...original, requirement: { code: 'FLOW-R-1', title: '旧需求' } }],
+          total: 1,
+          pageInfo: { nextCursor: null, hasMore: false },
+        },
+      ],
+      pageParams: [null],
+    };
+    client.setQueryData(key, data);
+    syncTaskListWrite(client, tenantA, projectA, {
+      id: original.id,
+      requirementId: '00000000-0000-4000-8000-000000000021',
+      version: 1,
+      updatedAt: original.updatedAt,
+    });
+    const updated = client.getQueryData<typeof data>(key)?.pages[0]?.items[0];
+    expect(updated?.requirementId).toBe('00000000-0000-4000-8000-000000000021');
+    expect(updated?.requirement).toBeUndefined();
+    client.clear();
+  });
+
   it('removes a reopened task when its returned iteration no longer matches', () => {
     const client = new QueryClient();
     const key = taskListQuery(tenantA, projectA, {

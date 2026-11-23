@@ -29,7 +29,7 @@ const onWorkbench = (pathname: string) => /\/workbench\/?$/.test(pathname);
 export const workspaceNavigation: WorkspaceNavItem[] = [
   {
     id: 'workbench',
-    label: '个人工作台',
+    label: '工作台',
     icon: workbenchRoute.icon,
     to: paths.workbench,
     active: (pathname) => onWorkbench(pathname),

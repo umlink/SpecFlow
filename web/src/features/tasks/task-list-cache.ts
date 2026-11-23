@@ -59,7 +59,14 @@ export function syncTaskListWrite(
       .find((task) => task.id === updated.id);
     if (!previous || previous.version > updated.version || previous.version < updated.version - 1)
       continue;
-    const next = { ...previous, ...updated, labels: updated.labels ?? previous.labels };
+    const requirementChanged =
+      updated.requirementId !== undefined && updated.requirementId !== previous.requirementId;
+    const next = {
+      ...previous,
+      ...updated,
+      labels: updated.labels ?? previous.labels,
+      ...(requirementChanged && { requirement: undefined }),
+    };
     const keep = matches(next, parsed.data);
     client.setQueryData<InfiniteData<TaskList, string | null>>(key, {
       ...data,

@@ -296,12 +296,14 @@ function DefectForm({
   return (
     <>
       <Dialog
+        disablePointerDismissal
         open={open}
         onOpenChange={(next, details) => {
           if (!next && full && details.reason === 'escape-key') {
             setFull(false);
             return;
           }
+          if (!next && details.reason === 'escape-key') return;
           setOpen(next);
         }}
       >

@@ -14,14 +14,12 @@ const date = z.string().refine((value) => {
 const goal = z
   .string()
   .refine((value) => Buffer.byteLength(value, 'utf8') <= 100 * 1024, 'Markdown is too large.');
-const attachments = z.strictObject({ mountIds: z.array(z.uuid()).max(100) });
 export const iterationCreateSchema = z
   .strictObject({
     name: z.string().trim().min(1).max(120),
     goalMd: goal.nullable().optional(),
     plannedStartDate: date,
     plannedEndDate: date,
-    attachments: attachments.default({ mountIds: [] }),
   })
   .refine((value) => value.plannedEndDate >= value.plannedStartDate, 'Invalid date range');
 export const iterationPatchSchema = z.strictObject({
@@ -30,7 +28,6 @@ export const iterationPatchSchema = z.strictObject({
   goalMd: goal.nullable().optional(),
   plannedStartDate: date.optional(),
   plannedEndDate: date.optional(),
-  attachments: attachments.optional(),
 });
 export const iterationListQuery = z.strictObject({
   q: z.string().trim().max(100).optional(),

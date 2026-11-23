@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FilterTrigger } from '@/components/common/filter-trigger';
+import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -99,22 +100,30 @@ export function LabelFilter({
   value,
   onChange,
   variant = 'select',
+  className,
 }: {
   tenantId: string;
   projectId: string;
   value: string;
   onChange: (id: string | null) => void;
   variant?: 'select' | 'dropdown';
+  className?: string;
 }) {
   const query = useQuery(labelsQuery(tenantId, projectId));
+  const selectedLabel = query.data?.items.find((label) => label.id === value)?.name;
   if (variant === 'dropdown')
     return (
       <DropdownMenu>
-        <DropdownMenuTrigger render={<FilterTrigger className="w-36" aria-label="按标签筛选" />}>
-          <span className="truncate">
-            {query.data?.items.find((label) => label.id === value)?.name ??
-              (value ? '已选标签' : '全部标签')}
-          </span>
+        <DropdownMenuTrigger
+          render={
+            <FilterTrigger
+              className={cn('w-36', className)}
+              aria-label="按标签筛选"
+              tooltip={selectedLabel ?? ''}
+            />
+          }
+        >
+          <span className="truncate">{selectedLabel ?? (value ? '已选标签' : '全部标签')}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuRadioGroup
@@ -135,11 +144,8 @@ export function LabelFilter({
     );
   return (
     <Select value={value || 'all'} onValueChange={(id) => onChange(id === 'all' ? null : id)}>
-      <SelectTrigger aria-label="按标签筛选" className="w-36">
-        <SelectValue>
-          {query.data?.items.find((label) => label.id === value)?.name ??
-            (value ? '已选标签' : '全部标签')}
-        </SelectValue>
+      <SelectTrigger aria-label="按标签筛选" className={cn('w-36', className)}>
+        <SelectValue>{selectedLabel ?? (value ? '已选标签' : '全部标签')}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>

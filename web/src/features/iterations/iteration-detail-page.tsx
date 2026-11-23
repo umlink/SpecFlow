@@ -1,29 +1,29 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { DatePicker } from '@/components/common/date-picker';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useProjectAccess } from '@/features/projects';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
+import { pageScrollReturnState } from '@/hooks/use-page-scroll-position';
 import { ConflictReview } from '@/components/business/conflict-review';
+import { IterationStatusProgress } from './iteration-status-progress';
+import { IterationRequirements } from './iteration-requirements';
 import { detailReturnPath } from '@/lib/detail-navigation';
 import { useSearchParams } from 'react-router';
 import { iterationFormSchema, iterationStatusValues } from './schemas';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Eye, Pencil, Save } from 'lucide-react';
-import { StatusBadge } from '@/components/business/status-badge';
+import { ArrowLeft, ArrowRight, Eye, Rocket, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react';
+import { EditIcon } from '@/components/common/edit-icon';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import {
   IterationSection,
   IterationSectionContent,
-  IterationSectionDescription,
   IterationSectionHeader,
   IterationSectionTitle,
 } from './iteration-section';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Dialog,
@@ -48,53 +48,69 @@ import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { formatHours, formatPercent } from '@/features/projects/format';
 import { projectQuery } from '@/features/projects';
-import {
-  attachIterationFiles,
-  deleteIteration,
-  transitionIteration,
-  updateIterationFields,
-} from './api';
-import {
-  iterationBurndownQuery,
-  iterationHistoryQuery,
-  iterationDetailQuery,
-  invalidateIterationScope,
-} from './queries';
-import { BurndownChart } from './burndown-chart';
-import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card';
+import { deleteIteration, transitionIteration, updateIterationFields } from './api';
+import { iterationHistoryQuery, iterationDetailQuery, invalidateIterationScope } from './queries';
 import { iterationStatusLabels } from './format';
 import type { IterationDetail, IterationStatus } from './schemas';
 import { IterationActionDialog, ReleaseRisks } from './iteration-action-dialog';
 
 function DetailSkeleton() {
   return (
-    <div role="status" aria-label="正在加载迭代详情" className="flex flex-col gap-4">
-      <Skeleton className="h-4 w-32" />
-      <div className="flex gap-2">
-        <Skeleton className="h-6 w-24" />
-        <Skeleton className="h-6 w-20" />
-        <Skeleton className="h-6 w-48" />
+    <div role="status" aria-label="正在加载迭代详情" className="flex min-w-0 flex-col gap-4">
+      <div aria-hidden="true" className="@container">
+        <div className="grid min-w-0 gap-3 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center @xl:gap-x-6">
+          <div className="flex h-8 min-w-0 items-center gap-2">
+            <Skeleton className="size-8 shrink-0" />
+            <Skeleton className="h-5 w-56 min-w-0" />
+            <Skeleton className="h-3 w-16 shrink-0" />
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Skeleton className="h-7 w-24" />
+            <Skeleton className="h-7 w-24" />
+          </div>
+          <div className="grid h-[62px] grid-cols-5 items-center justify-items-center rounded-full bg-primary/5 px-4 py-2 @xl:col-span-full @xl:h-11 @xl:px-6">
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton
+                key={index}
+                className="h-7 w-12 max-w-full rounded-full first:justify-self-start last:justify-self-end @xl:w-20"
+              />
+            ))}
+          </div>
+        </div>
       </div>
-      <Skeleton className="h-8 w-2/3" />
-      <div className="flex gap-2">
-        <Skeleton className="h-7 w-32" />
-        <Skeleton className="h-7 w-24" />
-      </div>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div aria-hidden="true" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-28 rounded-lg" />
+          <div
+            key={index}
+            className="flex min-h-28 min-w-0 flex-col gap-2 rounded-lg bg-secondary/60 p-3"
+          >
+            <Skeleton className="h-4 w-28 max-w-full" />
+            <Skeleton className="h-6 w-12" />
+            <Skeleton className="h-3 w-4/5" />
+          </div>
         ))}
       </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex flex-col gap-4">
-          <Skeleton className="h-40" />
-          <Skeleton className="h-64" />
-          <Skeleton className="h-20" />
-        </div>
-        <div className="flex flex-col gap-4">
-          <Skeleton className="h-32" />
-          <Skeleton className="h-48" />
-        </div>
+      <div aria-hidden="true" className="flex min-w-0 flex-col">
+        <IterationSection className="gap-2">
+          <Skeleton className="my-1 h-5 w-28" />
+          <div className="flex min-h-7 flex-wrap items-center gap-x-8 gap-y-3">
+            <Skeleton className="h-4 w-56 max-w-full" />
+            <Skeleton className="h-4 w-48 max-w-full" />
+          </div>
+        </IterationSection>
+        <IterationSection>
+          <Skeleton className="my-1 h-5 w-20" />
+          <Skeleton className="h-4 w-4/5 max-w-2xl" />
+        </IterationSection>
+        <IterationSection className="gap-2">
+          <Skeleton className="h-5 w-20" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-4/5" />
+        </IterationSection>
+        <IterationSection>
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-4 w-48 max-w-full" />
+        </IterationSection>
       </div>
       <span className="sr-only">正在加载迭代详情</span>
     </div>
@@ -118,6 +134,15 @@ function DetailError({ message, onRetry }: { message: string; onRetry: () => voi
     </div>
   );
 }
+function OperationTooltip({ hint, children }: { hint: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="inline-flex" />}>{children}</TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function instantLabel(value: string | null): string {
   if (!value) return '—';
   return new Intl.DateTimeFormat('zh-CN', {
@@ -129,6 +154,14 @@ function instantLabel(value: string | null): string {
     timeZone: 'UTC',
   }).format(new Date(value));
 }
+
+function executionLabel(execution: IterationDetail['currentExecution']): string {
+  if (!execution) return '尚未开始';
+  const started = instantLabel(execution.startedAt);
+  if (!execution.endedAt) return `${started} 起`;
+  return `${started} ~ ${instantLabel(execution.endedAt)}`;
+}
+
 function SummaryCards({ iteration }: { iteration: IterationDetail }) {
   const summary = iteration.summary;
   const requirementRate =
@@ -192,7 +225,7 @@ function SummaryCards({ iteration }: { iteration: IterationDetail }) {
     </section>
   );
 }
-function IterationDetailPageBody() {
+export function IterationDetailPage() {
   const { tenantId = '', projectId = '', iterationId = '' } = useParams();
   const queryClient = useQueryClient();
   const { canManage } = useProjectAccess(tenantId, projectId);
@@ -205,7 +238,6 @@ function IterationDetailPageBody() {
   const [editVersion, setEditVersion] = useState(0);
   const [conflict, setConflict] = useState(false);
   const query = useQuery(iterationDetailQuery(tenantId, projectId, iterationId));
-  const burndown = useQuery(iterationBurndownQuery(tenantId, projectId, iterationId));
   const history = useInfiniteQuery(iterationHistoryQuery(tenantId, projectId, iterationId));
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
@@ -271,6 +303,15 @@ function IterationDetailPageBody() {
   const phaseIndex = iterationStatusValues.indexOf(iteration.status);
   const nextPhase = iterationStatusValues[phaseIndex + 1];
   const previousPhases = iterationStatusValues.slice(0, phaseIndex);
+  const operationsDisabled = acting || editing !== null;
+  const disabledHint = editing ? '请先保存或取消当前编辑。' : '操作处理中，请稍候。';
+  const hasIterationItems = iteration.requirementCount > 0 || iteration.taskCount > 0;
+  const advancingToRelease = nextPhase === 'published';
+  const AdvanceIcon = advancingToRelease ? Rocket : ArrowRight;
+  const advanceHint = advancingToRelease ? '查看发布风险并确认发布。' : '将迭代推进到下一阶段。';
+  const deleteHint = hasIterationItems
+    ? '迭代内仍有需求或任务；请先移出，再删除该迭代。'
+    : '删除尚未开始的迭代，需再次确认。';
   const plannedRange = `${iteration.plannedStartDate} ~ ${iteration.plannedEndDate}`;
   function beginEdit(target: 'title' | 'goalMd' | 'dates'): void {
     const initial = {
@@ -378,7 +419,7 @@ function IterationDetailPageBody() {
             />
           }
         >
-          <Pencil className="size-3.5" />
+          <EditIcon className="size-3.5" />
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
@@ -424,89 +465,162 @@ function IterationDetailPageBody() {
           </Button>
         ))}
 
-      <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Link
-          to={returnPath ?? paths.project(tenantId, projectId) + '/iterations'}
-          className="hover:text-foreground"
-        >
-          迭代
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="font-mono">{iteration.code}</span>
-      </nav>
-      <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary" className="font-mono">
-            {iteration.code}
-          </Badge>
-          <StatusBadge status={iteration.status} label={iterationStatusLabels[iteration.status]} />
-          <span className="text-sm text-muted-foreground">计划 {plannedRange}</span>
-          {iteration.actualStartedAt && (
-            <span className="text-sm text-muted-foreground">
-              实际开始 {instantLabel(iteration.actualStartedAt)}
-            </span>
-          )}
-          {iteration.actualEndedAt && (
-            <span className="text-sm text-muted-foreground">
-              实际结束 {instantLabel(iteration.actualEndedAt)}
-            </span>
-          )}
-        </div>
-        {editing === 'title' ? (
-          <Input
-            ref={titleInputRef}
-            disabled={acting || readOnly}
-            value={form.name}
-            onChange={(event) => setForm((previous) => ({ ...previous, name: event.target.value }))}
-            aria-label="迭代名称"
-            className="h-8 text-lg font-semibold md:text-lg"
-            maxLength={120}
-            onBlur={(event) => {
-              if (editing !== 'title' || acting || conflict || readOnly) return;
-              if (
-                event.relatedTarget instanceof Element &&
-                event.relatedTarget.closest('[data-unsaved-navigation-confirmation]')
-              )
-                return;
-              if (form.name.trim() === original.name) cancelEdit();
-              else void submitEdit();
-            }}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                void submitEdit();
-              } else if (event.key === 'Escape') {
-                event.preventDefault();
-                cancelEdit();
-              }
-            }}
-          />
-        ) : (
-          <h1
-            aria-label={iteration.name}
-            className="h-8 min-w-0 truncate text-lg font-semibold tracking-tight"
-            title={iteration.name}
-          >
-            {!readOnly ? (
-              <button
-                type="button"
-                aria-label="编辑迭代名称"
-                disabled={acting}
-                onClick={() => beginEdit('title')}
-                className="group inline-flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
+      <header className="@container flex flex-col gap-3">
+        <div className="grid min-w-0 gap-3 @xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center @xl:gap-x-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    to={returnPath ?? paths.project(tenantId, projectId) + '/iterations'}
+                    state={pageScrollReturnState}
+                    aria-label={returnPath ? '返回来源' : '返回迭代列表'}
+                    className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+                  />
+                }
               >
-                <span className="min-w-0 truncate">{iteration.name}</span>
-                <Pencil
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-                />
-              </button>
+                <Undo2 aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>返回</TooltipContent>
+            </Tooltip>
+            {editing === 'title' ? (
+              <Input
+                ref={titleInputRef}
+                disabled={acting || readOnly}
+                value={form.name}
+                onChange={(event) =>
+                  setForm((previous) => ({ ...previous, name: event.target.value }))
+                }
+                aria-label="迭代名称"
+                className="h-8 min-w-0 flex-1 text-[18px] font-semibold md:text-[18px]"
+                maxLength={120}
+                onBlur={(event) => {
+                  if (editing !== 'title' || acting || conflict || readOnly) return;
+                  if (
+                    event.relatedTarget instanceof Element &&
+                    event.relatedTarget.closest('[data-unsaved-navigation-confirmation]')
+                  )
+                    return;
+                  if (form.name.trim() === original.name) cancelEdit();
+                  else void submitEdit();
+                }}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void submitEdit();
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault();
+                    cancelEdit();
+                  }
+                }}
+              />
             ) : (
-              iteration.name
+              <h1
+                aria-label={iteration.name}
+                className="h-8 min-w-0 text-[18px] leading-8 font-semibold tracking-tight"
+                title={iteration.name}
+              >
+                {!readOnly ? (
+                  <button
+                    type="button"
+                    aria-label="编辑迭代名称"
+                    disabled={acting}
+                    onClick={() => beginEdit('title')}
+                    className="group flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
+                  >
+                    <span className="min-w-0 truncate">{iteration.name}</span>
+                    <EditIcon className="size-3.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100" />
+                  </button>
+                ) : (
+                  <span className="block truncate">{iteration.name}</span>
+                )}
+              </h1>
             )}
-          </h1>
-        )}
+            <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground">
+              {iteration.code}
+            </span>
+          </div>
+          {!readOnly && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {previousPhases.length > 0 && (
+                <Select<IterationStatus>
+                  value={null}
+                  disabled={operationsDisabled}
+                  onValueChange={(value) => {
+                    const phase = previousPhases.find((candidate) => candidate === value);
+                    if (phase) setActionTarget(phase);
+                  }}
+                >
+                  <OperationTooltip
+                    hint={operationsDisabled ? disabledHint : '选择要回退到的阶段，并填写原因。'}
+                  >
+                    <SelectTrigger aria-label="回退迭代阶段">
+                      <RotateCcw aria-hidden="true" data-icon="inline-start" className="mr-1.5" />
+                      <SelectValue placeholder="回退阶段" />
+                    </SelectTrigger>
+                  </OperationTooltip>
+                  <SelectContent>
+                    {previousPhases.map((phase) => (
+                      <SelectItem key={phase} value={phase}>
+                        {iterationStatusLabels[phase]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {iteration.status === 'not_started' && !iteration.actualStartedAt && (
+                <OperationTooltip hint={operationsDisabled ? disabledHint : deleteHint}>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={operationsDisabled || hasIterationItems}
+                    onClick={() => setDeleteOpen(true)}
+                  >
+                    <Trash2 aria-hidden="true" data-icon="inline-start" />
+                    删除迭代
+                  </Button>
+                </OperationTooltip>
+              )}
+              {nextPhase && (
+                <OperationTooltip hint={operationsDisabled ? disabledHint : advanceHint}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={operationsDisabled}
+                    onClick={() => {
+                      if (nextPhase === 'published') {
+                        setActionTarget(nextPhase);
+                        return;
+                      }
+                      void run(
+                        () =>
+                          transitionIteration(
+                            tenantId,
+                            projectId,
+                            iterationId,
+                            {
+                              version: iteration.version,
+                              to: nextPhase,
+                            },
+                            crypto.randomUUID(),
+                          ),
+                        '迭代阶段变更未完成，请重试。',
+                      );
+                    }}
+                  >
+                    <AdvanceIcon aria-hidden="true" data-icon="inline-start" />
+                    {advancingToRelease ? '标记已发布' : `进入${iterationStatusLabels[nextPhase]}`}
+                  </Button>
+                </OperationTooltip>
+              )}
+            </div>
+          )}
+          <div className="@container/iteration-progress w-full min-w-0 @xl:col-span-full">
+            <IterationStatusProgress status={iteration.status} />
+          </div>
+        </div>
         {archived && (
           <Alert>
             <AlertTitle>项目已归档</AlertTitle>
@@ -521,78 +635,6 @@ function IterationDetailPageBody() {
             </AlertDescription>
           </Alert>
         )}
-        {!editing && !readOnly && (
-          <div className="flex flex-wrap items-center gap-2">
-            {nextPhase && (
-              <Button
-                type="button"
-                size="sm"
-                disabled={acting}
-                onClick={() => {
-                  if (nextPhase === 'published') {
-                    setActionTarget(nextPhase);
-                    return;
-                  }
-                  void run(
-                    () =>
-                      transitionIteration(
-                        tenantId,
-                        projectId,
-                        iterationId,
-                        {
-                          version: iteration.version,
-                          to: nextPhase,
-                        },
-                        crypto.randomUUID(),
-                      ),
-                    '迭代阶段变更未完成，请重试。',
-                  );
-                }}
-              >
-                {nextPhase === 'published'
-                  ? '标记已发布'
-                  : `进入${iterationStatusLabels[nextPhase]}`}
-              </Button>
-            )}
-            {previousPhases.length > 0 && (
-              <Select<IterationStatus>
-                value={null}
-                disabled={acting}
-                onValueChange={(value) => {
-                  const phase = previousPhases.find((candidate) => candidate === value);
-                  if (phase) setActionTarget(phase);
-                }}
-              >
-                <SelectTrigger aria-label="回退迭代阶段">
-                  <SelectValue placeholder="回退阶段" />
-                </SelectTrigger>
-                <SelectContent>
-                  {previousPhases.map((phase) => (
-                    <SelectItem key={phase} value={phase}>
-                      {iterationStatusLabels[phase]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {iteration.status === 'not_started' && !iteration.actualStartedAt && (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={acting || iteration.requirementCount > 0 || iteration.taskCount > 0}
-                title={
-                  iteration.requirementCount > 0 || iteration.taskCount > 0
-                    ? '迭代内仍有需求或任务；请先移出，再删除该迭代。'
-                    : undefined
-                }
-                onClick={() => setDeleteOpen(true)}
-              >
-                删除迭代
-              </Button>
-            )}
-          </div>
-        )}
         {localError && (
           <Alert variant="destructive">
             <AlertTitle>操作未完成</AlertTitle>
@@ -602,250 +644,174 @@ function IterationDetailPageBody() {
         {error && <FeedbackDialog title="操作未完成" message={error} />}
       </header>
       <SummaryCards iteration={iteration} />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <IterationSection>
-            <IterationSectionHeader>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-1">
-                  <IterationSectionTitle>目标</IterationSectionTitle>
-                  {fieldEditButton('goalMd', '编辑迭代目标')}
-                </div>
-                {editing === 'goalMd' && (
-                  <Button
-                    disabled={acting}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-pressed={preview}
-                    onClick={() => setPreview((value) => !value)}
-                  >
-                    <Eye data-icon="inline-start" />
-                    {preview ? '继续编辑' : '预览'}
-                  </Button>
-                )}
-              </div>
-            </IterationSectionHeader>
-            <IterationSectionContent>
-              {editing === 'goalMd' ? (
-                <>
-                  {preview ? (
-                    <MarkdownPreview source={form.goalMd} />
-                  ) : (
-                    <MarkdownEditor
-                      disabled={acting || readOnly}
-                      value={form.goalMd}
-                      onChange={(goalMd) => setForm((previous) => ({ ...previous, goalMd }))}
-                      height={240}
-                      ariaLabel="迭代目标"
-                    />
-                  )}
-                  <div className="mt-3">{editControls}</div>
-                </>
-              ) : iteration.goalMd?.trim() ? (
-                <MarkdownPreview source={iteration.goalMd} />
-              ) : (
-                <p className="text-sm text-muted-foreground">暂无目标。</p>
-              )}
-            </IterationSectionContent>
-          </IterationSection>
-          <IterationSection>
-            <IterationSectionHeader>
-              <IterationSectionTitle>燃尽图</IterationSectionTitle>
-              <IterationSectionDescription>
-                单位为任务数；需求范围变化通过其任务移动影响曲线，需求完成率另列。
-              </IterationSectionDescription>
-            </IterationSectionHeader>
-            <IterationSectionContent className="flex flex-col gap-3">
-              {burndown.isPending ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  正在加载燃尽数据…
-                </p>
-              ) : burndown.isError ? (
-                <>
-                  <FeedbackDialog
-                    message="燃尽数据加载失败，请稍后重试。"
-                    eventKey={burndown.errorUpdatedAt}
-                  />
-                  <Button variant="secondary" size="sm" onClick={() => void burndown.refetch()}>
-                    重新加载燃尽数据
-                  </Button>
-                </>
-              ) : burndown.data.points.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  尚无燃尽记录；开始迭代并产生任务变化后逐日生成。
-                </p>
-              ) : (
-                <>
-                  <BurndownChart burndown={burndown.data} />
-                  <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                    {burndown.data.historyInsufficient && (
-                      <Badge variant="secondary">历史数据不足，曲线从可得记录开始</Badge>
-                    )}
-                    {burndown.data.plannedOverdue && <Badge variant="secondary">计划已逾期</Badge>}
-                    <span>重开迭代记为新执行段，旧曲线不回写；范围变化当日生效。</span>
-                  </div>
-                </>
-              )}
-            </IterationSectionContent>
-          </IterationSection>
-          <DocumentAttachmentsCard
-            tenantId={tenantId}
-            projectId={projectId}
-            documentType="iteration"
-            variant="section"
-            hideHints
-            iconActions
-            documentId={iterationId}
-            entityLabel="迭代"
-            version={iteration.version}
-            onChanged={() =>
-              invalidateIterationScope(queryClient, tenantId, projectId, iterationId)
-            }
-            disabled={readOnly || !canManage}
-            onAttach={(mountIds) =>
-              attachIterationFiles(tenantId, projectId, iterationId, mountIds, iteration.version)
-            }
-          />
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          <IterationSection>
-            <IterationSectionHeader>
-              <div className="flex items-center gap-1">
-                <IterationSectionTitle>计划与实际</IterationSectionTitle>
-                {fieldEditButton('dates', '编辑计划日期')}
-              </div>
-              <IterationSectionDescription>
-                计划日期与实际时刻分开展示。
-              </IterationSectionDescription>
-            </IterationSectionHeader>
-            <IterationSectionContent>
-              <FieldGroup>
+      <div className="flex min-w-0 flex-col">
+        <IterationSection className="gap-2">
+          <IterationSectionHeader>
+            <div className="flex min-h-7 items-center gap-1">
+              <IterationSectionTitle>计划与实际</IterationSectionTitle>
+              {fieldEditButton('dates', '编辑计划日期')}
+            </div>
+          </IterationSectionHeader>
+          <IterationSectionContent>
+            <FieldGroup className="flex-row flex-wrap items-start gap-x-8 gap-y-3">
+              <Field orientation="horizontal" className="min-h-7 w-auto min-w-0">
+                <FieldLabel className="shrink-0">计划区间</FieldLabel>
                 {editing === 'dates' ? (
-                  <>
-                    <Field>
-                      <FieldLabel htmlFor="iteration-detail-start">计划开始</FieldLabel>
-                      <Input
-                        disabled={acting || readOnly}
-                        id="iteration-detail-start"
-                        type="date"
-                        className="h-7 border-transparent bg-secondary text-[13px] shadow-none"
-                        value={form.plannedStartDate}
-                        onChange={(event) =>
-                          setForm((previous) => ({
-                            ...previous,
-                            plannedStartDate: event.target.value,
-                          }))
-                        }
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="iteration-detail-end">计划结束</FieldLabel>
-                      <Input
-                        disabled={acting || readOnly}
-                        id="iteration-detail-end"
-                        type="date"
-                        className="h-7 border-transparent bg-secondary text-[13px] shadow-none"
-                        value={form.plannedEndDate}
-                        onChange={(event) =>
-                          setForm((previous) => ({
-                            ...previous,
-                            plannedEndDate: event.target.value,
-                          }))
-                        }
-                      />
-                    </Field>
-                  </>
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <DatePicker
+                      disabled={acting || readOnly}
+                      ariaLabel="计划开始"
+                      className="h-7 w-auto max-w-full px-2"
+                      value={form.plannedStartDate || null}
+                      onChange={(value) =>
+                        setForm((previous) => ({
+                          ...previous,
+                          plannedStartDate: value ?? '',
+                        }))
+                      }
+                    />
+                    <span aria-hidden="true" className="text-sm text-muted-foreground">
+                      ~
+                    </span>
+                    <DatePicker
+                      disabled={acting || readOnly}
+                      ariaLabel="计划结束"
+                      className="h-7 w-auto max-w-full px-2"
+                      value={form.plannedEndDate || null}
+                      onChange={(value) =>
+                        setForm((previous) => ({
+                          ...previous,
+                          plannedEndDate: value ?? '',
+                        }))
+                      }
+                    />
+                  </div>
                 ) : (
-                  <>
-                    <Field>
-                      <FieldLabel>计划区间</FieldLabel>
-                      <p className="text-sm">{plannedRange}</p>
-                    </Field>
-                    <Field>
-                      <FieldLabel>实际执行</FieldLabel>
-                      <p className="text-sm">
-                        {iteration.currentExecution
-                          ? `${instantLabel(iteration.currentExecution.startedAt)} 起${
-                              iteration.currentExecution.endedAt
-                                ? `，${instantLabel(iteration.currentExecution.endedAt)} 结束`
-                                : '，进行中'
-                            }`
-                          : '尚未开始'}
-                      </p>
-                    </Field>
-                  </>
+                  <p className="text-sm">{plannedRange}</p>
                 )}
-              </FieldGroup>
-              {editing === 'dates' && <div className="mt-3">{editControls}</div>}
-            </IterationSectionContent>
-          </IterationSection>
-          <IterationSection>
-            <IterationSectionHeader>
-              <IterationSectionTitle>阶段与发布记录</IterationSectionTitle>
-              <IterationSectionDescription>
-                保留当次操作、回退说明和发布风险。
-              </IterationSectionDescription>
-            </IterationSectionHeader>
-            <IterationSectionContent>
-              {history.isError && (
-                <FeedbackDialog
-                  message={
-                    history.isFetchNextPageError
-                      ? '更多阶段记录加载失败，已加载内容已保留。'
-                      : '阶段记录加载失败，请重试。'
-                  }
-                  eventKey={history.errorUpdatedAt}
-                />
-              )}
-              {history.isError && !history.isFetchNextPageError && (
-                <Button variant="secondary" size="sm" onClick={() => void history.refetch()}>
-                  重新加载阶段记录
+              </Field>
+              <Field orientation="horizontal" className="min-h-7 w-auto min-w-0">
+                <FieldLabel className="shrink-0">实际执行</FieldLabel>
+                <p className="text-sm">{executionLabel(iteration.currentExecution)}</p>
+              </Field>
+            </FieldGroup>
+            {editing === 'dates' && <div className="mt-3">{editControls}</div>}
+          </IterationSectionContent>
+        </IterationSection>
+        <IterationSection>
+          <IterationSectionHeader>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-1">
+                <IterationSectionTitle>目标</IterationSectionTitle>
+                {fieldEditButton('goalMd', '编辑迭代目标')}
+              </div>
+              {editing === 'goalMd' && (
+                <Button
+                  disabled={acting}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={preview}
+                  onClick={() => setPreview((value) => !value)}
+                >
+                  <Eye data-icon="inline-start" />
+                  {preview ? '继续编辑' : '预览'}
                 </Button>
               )}
-              {history.isPending && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  正在加载记录…
-                </p>
-              )}
-              {history.data?.pages.every((page) => page.items.length === 0) && (
-                <p className="text-sm text-muted-foreground">暂无阶段操作记录。</p>
-              )}
-              <ol className="flex flex-col divide-y">
-                {history.data?.pages
-                  .flatMap((page) => page.items)
-                  .map((record) => (
-                    <li key={record.id} className="flex flex-col gap-1 py-3 text-sm">
+            </div>
+          </IterationSectionHeader>
+          <IterationSectionContent>
+            {editing === 'goalMd' ? (
+              <>
+                {preview ? (
+                  <MarkdownPreview source={form.goalMd} />
+                ) : (
+                  <MarkdownEditor
+                    disabled={acting || readOnly}
+                    value={form.goalMd}
+                    onChange={(goalMd) => setForm((previous) => ({ ...previous, goalMd }))}
+                    height={240}
+                    ariaLabel="迭代目标"
+                  />
+                )}
+                <div className="mt-3">{editControls}</div>
+              </>
+            ) : iteration.goalMd?.trim() ? (
+              <MarkdownPreview source={iteration.goalMd} />
+            ) : (
+              <p className="text-sm text-muted-foreground">暂无目标。</p>
+            )}
+          </IterationSectionContent>
+        </IterationSection>
+        <IterationRequirements
+          tenantId={tenantId}
+          projectId={projectId}
+          iterationId={iterationId}
+        />
+        <IterationSection>
+          <IterationSectionHeader>
+            <IterationSectionTitle>阶段与发布记录</IterationSectionTitle>
+          </IterationSectionHeader>
+          <IterationSectionContent>
+            {history.isError && (
+              <FeedbackDialog
+                message={
+                  history.isFetchNextPageError
+                    ? '更多阶段记录加载失败，已加载内容已保留。'
+                    : '阶段记录加载失败，请重试。'
+                }
+                eventKey={history.errorUpdatedAt}
+              />
+            )}
+            {history.isError && !history.isFetchNextPageError && (
+              <Button variant="secondary" size="sm" onClick={() => void history.refetch()}>
+                重新加载阶段记录
+              </Button>
+            )}
+            {history.isPending && (
+              <p role="status" className="text-sm text-muted-foreground">
+                正在加载记录…
+              </p>
+            )}
+            {history.data?.pages.every((page) => page.items.length === 0) && (
+              <p className="text-sm text-muted-foreground">暂无阶段操作记录。</p>
+            )}
+            <ol className="flex flex-col divide-y divide-dashed">
+              {history.data?.pages
+                .flatMap((page) => page.items)
+                .map((record) => (
+                  <li key={record.id} className="flex flex-col gap-1 py-2 text-sm">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <strong>
                         {iterationStatusLabels[record.from]} → {iterationStatusLabels[record.to]}
                       </strong>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="min-w-0 text-xs break-words text-muted-foreground">
                         {record.actor.displayName} · {instantLabel(record.createdAt)}
                       </span>
-                      {record.reasonMd && <MarkdownPreview source={record.reasonMd} />}
-                      {record.risks && (
-                        <details className="text-xs">
-                          <summary className="cursor-pointer">查看发布时的风险</summary>
-                          <ReleaseRisks risks={record.risks} />
-                        </details>
-                      )}
-                    </li>
-                  ))}
-              </ol>
-              {history.hasNextPage && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={history.isFetchingNextPage}
-                  onClick={() => void history.fetchNextPage()}
-                >
-                  加载更多记录
-                </Button>
-              )}
-            </IterationSectionContent>
-          </IterationSection>
-        </div>
+                    </div>
+                    {record.reasonMd && <MarkdownPreview source={record.reasonMd} />}
+                    {record.risks && (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer">查看发布时的风险</summary>
+                        <ReleaseRisks risks={record.risks} />
+                      </details>
+                    )}
+                  </li>
+                ))}
+            </ol>
+            {history.hasNextPage && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={history.isFetchingNextPage}
+                onClick={() => void history.fetchNextPage()}
+              >
+                加载更多记录
+              </Button>
+            )}
+          </IterationSectionContent>
+        </IterationSection>
       </div>
       {actionTarget && (
         <IterationActionDialog
@@ -909,15 +875,5 @@ function IterationDetailPageBody() {
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-export function IterationDetailPage() {
-  const { tenantId = '', projectId = '' } = useParams();
-  return (
-    <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-      <ScrollArea className="min-h-0 flex-1" contentClassName="pb-1">
-        <IterationDetailPageBody />
-      </ScrollArea>
-    </WorkItemAttachmentMedia>
   );
 }

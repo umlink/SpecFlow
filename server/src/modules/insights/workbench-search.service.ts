@@ -115,13 +115,44 @@ export class WorkbenchSearchService {
   private currentProjects(actor: Actor, tid: string, activeOnly: boolean): Prisma.Sql {
     return Prisma.sql`p.tenant_id=${tid} ${activeOnly ? Prisma.sql`AND p.status='active'` : Prisma.empty} AND EXISTS(SELECT 1 FROM project_members pm WHERE pm.tenant_id=${tid} AND pm.project_id=p.id AND pm.user_id=${actor.userId} AND pm.status='active')`;
   }
+  private async taskGroupFilter(
+    tx: Prisma.TransactionClient,
+    tid: string,
+    group: MyTasksQuery['group'],
+  ): Promise<Prisma.Sql> {
+    if (!group) return Prisma.empty;
+    const settings = await tx.tenantSettings.findUnique({
+      where: { tenantId: tid },
+      select: { timezone: true },
+    });
+    if (!settings) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
+    const todayDate = calendarDate(todayIn(settings.timezone));
+    const last = new Date(todayDate);
+    last.setUTCDate(last.getUTCDate() + 7);
+    switch (group) {
+      case 'overdue':
+        return Prisma.sql`AND t.due_date IS NOT NULL AND t.due_date<${todayDate}`;
+      case 'today':
+        return Prisma.sql`AND t.due_date=${todayDate}`;
+      case 'next7Days':
+        return Prisma.sql`AND t.due_date>${todayDate} AND t.due_date<=${day(last)}`;
+      case 'noDueDate':
+        return Prisma.sql`AND t.due_date IS NULL`;
+    }
+  }
   async myTasks(actor: Actor, tid: string, input: MyTasksQuery) {
     await this.access.tenant(actor, tid);
     if (input.projectId) await this.access.project(actor, tid, input.projectId);
     return this.db.$transaction(async (tx) => {
-      const binding = { actorId: actor.userId, tenantId: tid, projectId: input.projectId ?? null },
+      const groupFilter = await this.taskGroupFilter(tx, tid, input.group);
+      const binding = {
+          actorId: actor.userId,
+          tenantId: tid,
+          projectId: input.projectId ?? null,
+          group: input.group ?? null,
+        },
         cursor = decodeCursor(input.cursor, binding);
-      const where = Prisma.sql`t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND t.assignee_id=${actor.userId} AND t.status IN (${taskExecutionSql}) ${input.projectId ? Prisma.sql`AND t.project_id=${input.projectId}` : Prisma.empty}`;
+      const where = Prisma.sql`t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND t.assignee_id=${actor.userId} AND t.status IN (${taskExecutionSql}) ${input.projectId ? Prisma.sql`AND t.project_id=${input.projectId}` : Prisma.empty} ${groupFilter}`;
       const rows = z
         .array(taskRow)
         .parse(

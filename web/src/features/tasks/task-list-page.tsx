@@ -26,6 +26,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { DataTable } from '@/components/common/data-table';
 import { paths } from '@/lib/paths';
+import { cn } from '@/lib/utils';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { priorityLabels, taskStatusLabels } from '@/features/projects';
@@ -43,6 +44,11 @@ import { TaskInlineEditFeedback } from './task-inline-edit-controls';
 const TaskBoard = lazy(() => import('./task-board').then((mod) => ({ default: mod.TaskBoard })));
 const taskStatuses = taskStatusSchema.options;
 const priorities = taskPrioritySchema.options;
+const filterWidth = 'w-32 max-w-full';
+const searchFilterWidths = {
+  className: cn(filterWidth, 'min-w-0'),
+  popupClassName: 'min-w-[206px]',
+};
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
   return options.find((option) => option === value) ?? '';
 }
@@ -175,8 +181,28 @@ function TaskListPageBody() {
       className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <RequirementSearchSelect
+          className={searchFilterWidths.className}
+          mode="filter"
+          showOptionDetails
+          tenantId={tenantId}
+          projectId={projectId}
+          value={requirementFilter}
+          selectedLabel={requirement.data?.title}
+          onChange={(value) => update({ requirement: value })}
+        />
+        <IterationSearchSelect
+          {...searchFilterWidths}
+          tenantId={tenantId}
+          projectId={projectId}
+          value={iteration}
+          selectedLabel={iterationNames.get(iteration)}
+          onChange={(value) => update({ iteration: value })}
+        />
         <DropdownMenu>
-          <DropdownMenuTrigger render={<FilterTrigger className="w-32" aria-label="按状态筛选" />}>
+          <DropdownMenuTrigger
+            render={<FilterTrigger className={filterWidth} aria-label="按状态筛选" />}
+          >
             {status ? <StatusBadge status={status} /> : '全部状态'}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -197,7 +223,7 @@ function TaskListPageBody() {
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<FilterTrigger className="w-28" aria-label="按优先级筛选" />}
+            render={<FilterTrigger className={filterWidth} aria-label="按优先级筛选" />}
           >
             {priority ? <PriorityBadge priority={priority} /> : '全部优先级'}
           </DropdownMenuTrigger>
@@ -218,30 +244,15 @@ function TaskListPageBody() {
           </DropdownMenuContent>
         </DropdownMenu>
         <LabelFilter
+          className={filterWidth}
           tenantId={tenantId}
           projectId={projectId}
           value={labelId}
           variant="dropdown"
           onChange={(id) => update({ labelId: id })}
         />
-        <IterationSearchSelect
-          tenantId={tenantId}
-          projectId={projectId}
-          value={iteration}
-          selectedLabel={iterationNames.get(iteration)}
-          onChange={(value) => update({ iteration: value })}
-        />
-        <RequirementSearchSelect
-          mode="filter"
-          tenantId={tenantId}
-          projectId={projectId}
-          value={requirementFilter}
-          selectedLabel={
-            requirement.data ? `${requirement.data.code} · ${requirement.data.title}` : undefined
-          }
-          onChange={(value) => update({ requirement: value })}
-        />
         <ProjectMemberSearchSelect
+          {...searchFilterWidths}
           tenantId={tenantId}
           projectId={projectId}
           value={assignee}

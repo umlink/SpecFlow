@@ -10,7 +10,12 @@ const page = {
   cursor: z.string().max(2048).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 };
-export const myTasksQuerySchema = z.strictObject({ ...page, projectId: z.uuid().optional() });
+export const myTasksGroupSchema = z.enum(['overdue', 'today', 'next7Days', 'noDueDate']);
+export const myTasksQuerySchema = z.strictObject({
+  ...page,
+  projectId: z.uuid().optional(),
+  group: myTasksGroupSchema.optional(),
+});
 export const searchTypeSchema = z.enum(['requirement', 'task', 'comment']);
 export const searchQuerySchema = z.strictObject({
   ...page,

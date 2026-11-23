@@ -1,4 +1,5 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { DatePicker } from '@/components/common/date-picker';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { TimeTaskPicker } from './time-task-picker';
 import { useRef, useState } from 'react';
@@ -170,7 +171,14 @@ export function TimeEntryDialog({
   const { errors } = form.formState;
   const locked = mutation.isPending || unknown;
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+    <Dialog
+      open={open}
+      disablePointerDismissal
+      onOpenChange={(next, details) => {
+        if (!next && details.reason === 'escape-key') return;
+        changeOpen(next);
+      }}
+    >
       {open && (
         <EntryNavigationGuard
           dirty={form.formState.isDirty}
@@ -228,14 +236,15 @@ export function TimeEntryDialog({
             )}
             <Field data-invalid={Boolean(errors.workDate)}>
               <FieldLabel htmlFor="time-date">工作日期</FieldLabel>
-              <Input
+              <DatePicker
                 id="time-date"
-                type="date"
+                ariaLabel="工作日期"
                 max={policy.today}
-                disabled={mutation.isPending}
-                readOnly={unknown}
-                aria-invalid={Boolean(errors.workDate)}
-                {...form.register('workDate')}
+                disabled={mutation.isPending || unknown}
+                value={useWatch({ control: form.control, name: 'workDate' }) || null}
+                onChange={(value) =>
+                  form.setValue('workDate', value ?? '', { shouldValidate: true })
+                }
               />
               <FieldError>{errors.workDate?.message}</FieldError>
             </Field>

@@ -14,7 +14,6 @@ import { calendarDate } from '../../common/utils/calendar.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
-import { AttachmentsService } from '../attachments/attachments.service.js';
 import type { Actor } from '../identity/actor.js';
 import { iterationResponseSchema, iterationListItemSchema } from './dto/iterations.dto.js';
 import type { IterationCreate, IterationPatch, iterationListQuery } from './dto/iterations.dto.js';
@@ -26,7 +25,6 @@ export class IterationsService {
   constructor(
     private readonly db: PrismaService,
     private readonly access: AccessService,
-    private readonly attachments: AttachmentsService,
   ) {}
 
   private async row(tx: Tx, tenantId: string, projectId: string, id: string, lock = false) {
@@ -191,7 +189,7 @@ export class IterationsService {
     key: string,
   ) {
     return dbTransaction(this.db, async (tx) => {
-      const scope = await this.access.project(actor, tenantId, projectId, {
+      await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
         manage: true,
@@ -232,13 +230,6 @@ export class IterationsService {
               createdBy: actor.userId,
             },
           });
-          await this.attachments.syncReferences(
-            tx,
-            actor,
-            { tenantId, projectId, documentType: 'iteration', documentId: row.id },
-            { mountIds: body.attachments.mountIds, markdown: row.goalMd ?? '' },
-            scope,
-          );
           await writeAudit(tx, {
             tenantId,
             actorUserId: actor.userId,
@@ -253,7 +244,7 @@ export class IterationsService {
   }
   async patch(actor: Actor, tenantId: string, projectId: string, id: string, body: IterationPatch) {
     return dbTransaction(this.db, async (tx) => {
-      const scope = await this.access.project(actor, tenantId, projectId, {
+      await this.access.project(actor, tenantId, projectId, {
         tx,
         write: true,
         manage: true,
@@ -277,29 +268,6 @@ export class IterationsService {
           version: { increment: 1 },
         },
       });
-      if (body.attachments || body.goalMd !== undefined) {
-        const mountIds =
-          body.attachments?.mountIds ??
-          (
-            await tx.attachmentReferences.findMany({
-              where: {
-                tenantId,
-                projectId,
-                documentType: 'iteration',
-                documentId: id,
-                referenceType: 'mount',
-              },
-              select: { attachmentId: true },
-            })
-          ).map((ref) => ref.attachmentId);
-        await this.attachments.syncReferences(
-          tx,
-          actor,
-          { tenantId, projectId, documentType: 'iteration', documentId: id },
-          { mountIds, markdown: updated.goalMd ?? '' },
-          scope,
-        );
-      }
       await writeAudit(tx, {
         tenantId,
         actorUserId: actor.userId,
@@ -342,12 +310,6 @@ export class IterationsService {
             (await tx.requirements.count({ where: { tenantId, projectId, iterationId: id } })) +
             (await tx.tasks.count({ where: { tenantId, projectId, iterationId: id } }));
           if (count) throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-          await this.attachments.removeDocumentReferences(tx, actor, {
-            tenantId,
-            projectId,
-            documentType: 'iteration',
-            documentId: id,
-          });
           await tx.iterations.delete({ where: { id, version } });
           await writeAudit(tx, {
             tenantId,

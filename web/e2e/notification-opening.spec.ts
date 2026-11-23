@@ -91,7 +91,7 @@ for (const width of [1440, 1280, 1024]) {
       } else {
         await page.keyboard.press('Escape');
       }
-      await expect(page.getByRole('link', { name: '个人工作台', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: '工作台', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: '工时看板', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: '项目列表', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: /全局搜索/ })).toBeVisible();

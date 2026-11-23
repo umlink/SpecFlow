@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   RemoteSearchSelect,
@@ -34,6 +35,30 @@ function mount(loadOptions: RemoteSearchSelectProps['loadOptions'], multiple = f
 }
 
 describe('remote search pagination and selection', () => {
+  it('shows full option and selection labels in non-scrolling tooltip shells', async () => {
+    const user = userEvent.setup();
+    const fullName = '这是一个用于验证完整回显的长需求名称';
+    const subtitle = 'FLOW-R-1 · 林沐';
+    mount(() =>
+      Promise.resolve({
+        items: [{ value: 'first', label: fullName, subtitle }],
+        total: 1,
+      }),
+    );
+    const trigger = screen.getByLabelText('搜索对象', { exact: true });
+    await user.click(trigger);
+    const option = await screen.findByRole('option', { name: new RegExp(fullName) });
+    await user.hover(screen.getByText(fullName));
+    const openTooltip = () => document.querySelector('[data-slot="tooltip-content"][data-open]');
+    await waitFor(() => expect(openTooltip()).toHaveTextContent(`${fullName} ${subtitle}`));
+    expect(openTooltip()).not.toHaveClass('overflow-y-auto');
+
+    await user.click(option);
+    await user.hover(trigger);
+    await waitFor(() => expect(openTooltip()).toHaveTextContent(new RegExp(`^${fullName}$`)));
+    expect(openTooltip()).not.toHaveClass('overflow-y-auto');
+  });
+
   it('uses cursor pagination, resets search to the first page and refreshes only one page on reopen', async () => {
     const load = vi.fn<RemoteSearchSelectProps['loadOptions']>(({ search, cursor }) =>
       Promise.resolve({

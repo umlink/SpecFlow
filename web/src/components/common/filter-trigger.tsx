@@ -1,11 +1,17 @@
 import type { ComponentProps } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 /** Shared geometry for menu and search fields, independent of the selected content's icons. */
-export function FilterTrigger({ className, children, ...props }: ComponentProps<typeof Button>) {
-  return (
+export function FilterTrigger({
+  className,
+  children,
+  tooltip,
+  ...props
+}: ComponentProps<typeof Button> & { tooltip?: string }) {
+  const button = (
     <Button
       variant="secondary"
       size="sm"
@@ -19,5 +25,17 @@ export function FilterTrigger({ className, children, ...props }: ComponentProps<
       <span className="flex min-w-0 flex-1 items-center overflow-hidden text-left">{children}</span>
       <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
     </Button>
+  );
+  if (tooltip === undefined) return button;
+
+  return (
+    <Tooltip disabled={!tooltip || props.disabled || props['aria-expanded'] === true}>
+      <TooltipTrigger delay={350} render={button} />
+      <TooltipContent className="block max-w-[min(28rem,calc(100vw-2rem))]">
+        <span className="block max-h-64 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {tooltip}
+        </span>
+      </TooltipContent>
+    </Tooltip>
   );
 }

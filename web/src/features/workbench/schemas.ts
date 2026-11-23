@@ -197,6 +197,9 @@ export type WorkbenchRecentTasks = z.infer<typeof workbenchRecentTasksSchema>;
 export type WorkbenchRecentRequirements = z.infer<typeof workbenchRecentRequirementsSchema>;
 export type MyTask = z.infer<typeof myTaskSchema>;
 export type MyTasks = z.infer<typeof myTasksSchema>;
+export type MyTaskGroup = NonNullable<
+  NonNullable<operations['listMyTasks']['parameters']['query']>['group']
+>;
 export type DetailTarget = {
   type: 'task' | 'requirement';
   id: string;

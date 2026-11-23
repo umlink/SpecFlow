@@ -1,9 +1,10 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { DatePicker } from '@/components/common/date-picker';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useProjectAccess } from '@/features/projects';
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -77,7 +78,14 @@ export function CreateIterationDialog({
     }
   }
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+    <Dialog
+      open={open}
+      disablePointerDismissal
+      onOpenChange={(next, details) => {
+        if (!next && details.reason === 'escape-key') return;
+        changeOpen(next);
+      }}
+    >
       <DialogTrigger
         disabled={!canWrite || !canManage}
         render={
@@ -89,7 +97,7 @@ export function CreateIterationDialog({
       />
       <DialogContent
         scrollable={false}
-        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-lg"
+        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-[612px]"
       >
         <DialogHeader>
           <DialogTitle className="text-lg">新建迭代</DialogTitle>
@@ -104,7 +112,7 @@ export function CreateIterationDialog({
             void form.handleSubmit(submit)(event);
           }}
         >
-          <ScrollArea className="min-h-0" contentClassName="space-y-4">
+          <ScrollArea className="min-h-0" viewportClassName="p-1" contentClassName="space-y-4">
             <FieldGroup>
               <Field data-invalid={Boolean(errors.name)}>
                 <FieldLabel htmlFor="iteration-name">名称</FieldLabel>
@@ -120,21 +128,25 @@ export function CreateIterationDialog({
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field data-invalid={Boolean(errors.plannedStartDate)}>
                   <FieldLabel htmlFor="iteration-start">计划开始</FieldLabel>
-                  <Input
+                  <DatePicker
                     id="iteration-start"
-                    type="date"
-                    className="border-transparent bg-secondary shadow-none"
-                    {...form.register('plannedStartDate')}
+                    ariaLabel="计划开始"
+                    value={useWatch({ control: form.control, name: 'plannedStartDate' }) || null}
+                    onChange={(value) =>
+                      form.setValue('plannedStartDate', value ?? '', { shouldValidate: true })
+                    }
                   />
                   <FieldError errors={[errors.plannedStartDate]} />
                 </Field>
                 <Field data-invalid={Boolean(errors.plannedEndDate)}>
                   <FieldLabel htmlFor="iteration-end">计划结束</FieldLabel>
-                  <Input
+                  <DatePicker
                     id="iteration-end"
-                    type="date"
-                    className="border-transparent bg-secondary shadow-none"
-                    {...form.register('plannedEndDate')}
+                    ariaLabel="计划结束"
+                    value={useWatch({ control: form.control, name: 'plannedEndDate' }) || null}
+                    onChange={(value) =>
+                      form.setValue('plannedEndDate', value ?? '', { shouldValidate: true })
+                    }
                   />
                   <FieldError errors={[errors.plannedEndDate]} />
                 </Field>

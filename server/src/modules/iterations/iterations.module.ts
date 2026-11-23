@@ -3,11 +3,10 @@ import { IterationExecutionController } from './iteration-execution.controller.j
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module.js';
 import { AccessModule } from '../access/access.module.js';
-import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { IterationsController } from './iterations.controller.js';
 import { IterationsService } from './iterations.service.js';
 @Module({
-  imports: [DatabaseModule, AccessModule, AttachmentsModule],
+  imports: [DatabaseModule, AccessModule],
   controllers: [IterationsController, IterationExecutionController],
   providers: [IterationsService, IterationExecutionService],
   exports: [IterationsService],

@@ -703,6 +703,27 @@ describe('attachments real Fastify/MySQL with only storage replaced', () => {
       (await upload(pid, 'invalid.txt', 'text/plain', Buffer.from([0xc3, 0x28]))).statusCode,
     ).toBe(400);
   });
+  it('returns not found when unlinking a retired iteration attachment reference', async () => {
+    const projectId = await project();
+    const file = await attachment(projectId);
+    const id = newId();
+    await db.attachmentReferences.create({
+      data: {
+        id,
+        tenantId,
+        projectId,
+        attachmentId: file.id,
+        documentType: 'iteration',
+        documentId: newId(),
+        createdBy: uploader,
+      },
+    });
+
+    const result = await request('DELETE', projectId, `/attachment-references/${id}?version=0`);
+    expect(result.statusCode, result.body).toBe(404);
+    expect(await db.attachmentReferences.count({ where: { id } })).toBe(1);
+  });
+
   it('parses real markdown references, keeps independent bindings, blocks inline deletion and rejects foreign files', async () => {
     const pid = await project(),
       other = await project();

@@ -130,7 +130,15 @@ export function TestCaseImportDialog({
       .finally(() => setTemplatePending(null));
   }
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
+    <Dialog
+      open={open}
+      disablePointerDismissal
+      onOpenChange={(next, details) => {
+        if (!next && details.reason === 'escape-key') return;
+        if (next) onOpenChange(true);
+        else close();
+      }}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>导入测试用例</DialogTitle>

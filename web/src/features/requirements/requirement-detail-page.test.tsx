@@ -306,14 +306,14 @@ describe('requirement detail page', () => {
     expect(screen.queryByText('暂无状态变化记录。')).not.toBeVisible();
     const row = nav.parentElement;
     expect(row).toContainElement(screen.getByRole('button', { name: '测试用例' }));
-    expect(row).toContainElement(screen.getByRole('button', { name: '复制任务拆解' }));
+    expect(row).toContainElement(screen.getByRole('button', { name: 'AI自动拆解任务' }));
     expect(screen.queryByRole('button', { name: '当前需求测试用例' })).not.toBeInTheDocument();
     fireEvent.click(within(nav).getByRole('button', { name: '状态时间线' }));
     await screen.findByText('暂无状态变化记录。');
     expect(router.state.location.search).toBe('?tab=timeline');
     expect(screen.getByText('暂无状态变化记录。')).toBeVisible();
     expect(screen.getByText('需求概述')).not.toBeVisible();
-    expect(screen.getByRole('button', { name: '复制任务拆解' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'AI自动拆解任务' })).toBeEnabled();
     fireEvent.click(within(nav).getByRole('button', { name: '概览' }));
     expect(screen.getByText('需求概述')).toBeVisible();
     expect(screen.getByText('暂无状态变化记录。')).not.toBeVisible();

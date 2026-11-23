@@ -3,7 +3,6 @@ import { Readable } from 'node:stream';
 import ExcelJS from 'exceljs';
 import { newId } from '../src/common/utils/id.js';
 import { calendarDate } from '../src/common/utils/calendar.js';
-import { AttachmentsService } from '../src/modules/attachments/attachments.service.js';
 import { IdempotencyRetentionService } from '../src/modules/jobs/idempotency-retention.service.js';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
@@ -129,71 +128,6 @@ describe('verified review fixes with real auth, HTTP and MySQL', () => {
       where: { tenantId: f.tenantId, projectId: f.projectId, userId: f.member.userId },
       data: { status: 'active' },
     });
-  });
-
-  it('rejects unlink and reference synchronization on a completed iteration without changing references or versions', async () => {
-    const attachmentId = newId(),
-      referenceId = newId();
-    await f.db.attachments.create({
-      data: {
-        id: attachmentId,
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        uploaderId: f.leader.userId,
-        storageKey: 'test/' + attachmentId,
-        originalName: 'readonly.txt',
-        mimeType: 'text/plain',
-        sizeBytes: 1n,
-        status: 'active',
-        uploadCompletedAt: new Date(),
-      },
-    });
-    await f.db.attachmentReferences.create({
-      data: {
-        id: referenceId,
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        attachmentId,
-        documentType: 'iteration',
-        documentId: iterationId,
-        referenceType: 'mount',
-        createdBy: f.leader.userId,
-      },
-    });
-    const unlink = await f.request(
-      f.leader,
-      'DELETE',
-      `/attachment-references/${referenceId}?version=0`,
-    );
-    expect(unlink.statusCode, unlink.body).toBe(409);
-    await expect(
-      f.db.$transaction((tx) =>
-        f.app.get(AttachmentsService).syncReferences(
-          tx,
-          f.leader,
-          {
-            tenantId: f.tenantId,
-            projectId: f.projectId,
-            documentType: 'iteration',
-            documentId: iterationId,
-          },
-          { mountIds: [], markdown: '' },
-        ),
-      ),
-    ).rejects.toMatchObject({ response: { code: 'STATE_CONFLICT' } });
-    expect(await f.db.attachmentReferences.count({ where: { id: referenceId } })).toBe(1);
-    expect((await f.db.iterations.findUniqueOrThrow({ where: { id: iterationId } })).version).toBe(
-      0,
-    );
-    expect(
-      (await f.request(f.member, 'DELETE', `/attachment-references/${referenceId}?version=0`))
-        .statusCode,
-    ).toBe(403);
-    await f.db.iterations.update({ where: { id: iterationId }, data: { status: 'active' } });
-    expect(
-      (await f.request(f.leader, 'DELETE', `/attachment-references/${referenceId}?version=0`))
-        .statusCode,
-    ).toBe(204);
   });
 
   it('replays a requirement iteration move even after the destination has published', async () => {

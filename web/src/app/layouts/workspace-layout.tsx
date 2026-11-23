@@ -1,7 +1,8 @@
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { PageScrollArea } from '@/components/common/page-scroll-area';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { TaskDetailDialogHost } from '@/features/tasks';
 import { DefectDetailDialogHost } from '@/features/defects';
+import { PageScrollPositionsContext } from '@/hooks/use-page-scroll-position';
 import { UnsavedNavigationProvider } from '@/hooks/use-unsaved-navigation';
 import { useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
@@ -21,13 +22,7 @@ import { AppearanceSettings } from '@/components/common/appearance-settings';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -364,9 +359,6 @@ function WorkspaceUserMenu() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>需要帮助？</DialogTitle>
-            <DialogDescription>
-              工作台会汇总你在当前组织中负责的有效任务和需求。点击事项查看详情；切换组织会重新加载对应的工作内容。
-            </DialogDescription>
           </DialogHeader>
           <p className="text-sm leading-6 text-muted-foreground">
             组织权限请联系组织管理员；账号恢复请联系平台管理员。
@@ -377,6 +369,15 @@ function WorkspaceUserMenu() {
   );
 }
 export function WorkspaceLayout() {
+  const [pageScrollPositions] = useState(() => new Map<string, number>());
+  return (
+    <PageScrollPositionsContext value={pageScrollPositions}>
+      <WorkspaceLayoutContent />
+    </PageScrollPositionsContext>
+  );
+}
+
+function WorkspaceLayoutContent() {
   const wide = useSyncExternalStore(subscribeWide, isWide, () => true);
   const [manual, setManual] = useState<boolean | null>(null);
   const location = useLocation();
@@ -411,7 +412,7 @@ export function WorkspaceLayout() {
             {isProjectWorkspace ? (
               content
             ) : (
-              <ScrollArea
+              <PageScrollArea
                 className="min-h-0 flex-1"
                 contentClassName="h-full"
                 scrollbarVisibility="scroll"
@@ -424,7 +425,7 @@ export function WorkspaceLayout() {
                 >
                   {content}
                 </div>
-              </ScrollArea>
+              </PageScrollArea>
             )}
             <TaskDetailDialogHost />
             <DefectDetailDialogHost />

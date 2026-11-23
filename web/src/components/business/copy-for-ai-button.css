@@ -1,0 +1,51 @@
+@property --ai-copy-border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 35deg;
+}
+
+.copy-for-ai-button {
+  position: relative;
+}
+
+.copy-for-ai-button::before {
+  --ai-copy-border-blue: #60a5fa;
+  --ai-copy-border-violet: #8b5cf6;
+
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--ai-copy-border-angle, 35deg),
+    color-mix(in oklch, var(--ai-copy-border-blue) 40%, transparent),
+    var(--ai-copy-border-blue) 12%,
+    var(--ai-copy-border-violet) 24%,
+    color-mix(in oklch, var(--ai-copy-border-violet) 32%, transparent) 45%,
+    color-mix(in oklch, var(--ai-copy-border-blue) 40%, transparent)
+  );
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .copy-for-ai-button::before {
+    animation: ai-copy-border-sweep 2.8s linear infinite;
+  }
+}
+
+@media (forced-colors: active) {
+  .copy-for-ai-button::before {
+    display: none;
+  }
+}
+
+@keyframes ai-copy-border-sweep {
+  to {
+    --ai-copy-border-angle: 395deg;
+  }
+}

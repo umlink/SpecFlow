@@ -1,7 +1,8 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Save } from 'lucide-react';
+import { Plus, Save } from 'lucide-react';
+import { EditIcon } from '@/components/common/edit-icon';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { Button } from '@/components/ui/button';
@@ -151,7 +152,7 @@ export function TaskTechnicalPlanPanel({
           </div>
           {!readOnly && (
             <Button variant="ghost" size="icon-sm" aria-label="编辑方案" onClick={edit}>
-              <Pencil />
+              <EditIcon />
             </Button>
           )}
         </div>

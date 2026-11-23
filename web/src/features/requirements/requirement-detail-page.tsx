@@ -10,6 +10,7 @@ import { RequirementSectionTitle } from './requirement-section-title';
 import { useEffect, useRef } from 'react';
 import { useLocation, useSearchParams, useNavigate } from 'react-router';
 import { detailReturnPath, requirementTasksPath } from '@/lib/detail-navigation';
+import { pageScrollReturnState } from '@/hooks/use-page-scroll-position';
 import { RequirementTasksCard } from './requirement-tasks-card';
 import { requirementTaskSummaryQuery } from './queries';
 import {
@@ -28,11 +29,12 @@ import {
   CheckCircle2,
   Ellipsis,
   Eye,
-  Pencil,
   RotateCcw,
   Save,
   TestTube2,
+  Undo2,
 } from 'lucide-react';
+import { EditIcon } from '@/components/common/edit-icon';
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import { StatusBadge, StatusIcon } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
@@ -88,10 +90,63 @@ type EditTarget = 'title' | 'descriptionMd' | 'acceptanceCriteriaMd';
 
 function DetailSkeleton() {
   return (
-    <div role="status" aria-label="正在加载需求详情" className="flex flex-col gap-6">
-      <Skeleton className="h-10 w-2/3" />
-      <Skeleton className="h-40 rounded-xl" />
-      <Skeleton className="h-64 rounded-xl" />
+    <div role="status" aria-label="正在加载需求详情" className="flex min-w-0 flex-col gap-4">
+      <div aria-hidden="true" className="flex flex-col gap-3">
+        <div className="flex h-8 min-w-0 items-center gap-2">
+          <Skeleton className="size-8 shrink-0" />
+          <Skeleton className="h-5 w-64 min-w-0" />
+          <Skeleton className="h-3 w-16 shrink-0" />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {['w-28', 'w-24', 'w-24', 'w-40', 'w-24', 'w-24'].map((width, index) => (
+            <Skeleton key={index} className={`h-7 ${width}`} />
+          ))}
+        </div>
+      </div>
+      <div aria-hidden="true" className="flex min-w-0 flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b">
+          <div className="flex flex-wrap items-center gap-1">
+            {['w-10', 'w-18', 'w-14', 'w-18', 'w-10', 'w-24'].map((width, index) => (
+              <div key={index} className="px-2 py-2">
+                <Skeleton className={`h-5 ${width}`} />
+              </div>
+            ))}
+          </div>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Skeleton className="h-7 w-20" />
+            <Skeleton className="h-7 w-28" />
+          </div>
+        </div>
+        <div className="flex flex-col gap-6">
+          <Card variant="section">
+            <CardHeader>
+              <Skeleton className="h-5 w-24" />
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-full max-w-3xl" />
+              <Skeleton className="h-4 w-3/4 max-w-2xl" />
+              <Skeleton className="h-4 w-2/3 max-w-md" />
+            </CardContent>
+          </Card>
+          <Card variant="section">
+            <CardHeader>
+              <Skeleton className="h-5 w-24" />
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              <Skeleton className="h-6 w-20 rounded-full" />
+              <Skeleton className="h-6 w-24 rounded-full" />
+            </CardContent>
+          </Card>
+          <Card variant="section">
+            <CardHeader>
+              <Skeleton className="h-5 w-24" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-4 w-4/5 max-w-xl" />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
       <span className="sr-only">正在加载需求详情</span>
     </div>
   );
@@ -160,6 +215,7 @@ function RequirementDetailPageBody() {
     enabled: Boolean(query.data) && !query.isError,
   });
   const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
+  const returnLabel = returnPath ? '返回来源' : '返回需求列表';
   useEffect(() => {
     if (relatedTasks && location.hash === '#related-tasks')
       document.getElementById('related-tasks')?.scrollIntoView({ block: 'start' });
@@ -453,7 +509,7 @@ function RequirementDetailPageBody() {
             />
           }
         >
-          <Pencil className="size-3.5" />
+          <EditIcon className="size-3.5" />
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
@@ -496,75 +552,82 @@ function RequirementDetailPageBody() {
           </Button>
         ))}
 
-      <nav aria-label="面包屑" className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Link
-          to={returnPath ?? paths.project(tenantId, projectId) + '/requirements'}
-          className="hover:text-foreground"
-        >
-          {returnPath ? '返回来源' : '需求'}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="font-mono">{requirement.code}</span>
-      </nav>
       <header className="flex flex-col gap-3">
-        {editing === 'title' ? (
-          <Input
-            ref={titleInputRef}
-            value={form.title}
-            disabled={saving || !canWrite || archived}
-            onChange={(event) =>
-              setForm((previous) => ({ ...previous, title: event.target.value }))
-            }
-            aria-label="需求标题"
-            className="h-8 text-[18px] font-semibold md:text-[18px]"
-            maxLength={200}
-            onBlur={(event) => {
-              if (editing !== 'title' || saving || acting || conflict || !canWrite || archived)
-                return;
-              if (
-                event.relatedTarget instanceof Element &&
-                event.relatedTarget.closest('[data-unsaved-navigation-confirmation]')
-              )
-                return;
-              if (form.title.trim() === original.title) cancelEdit();
-              else void submitEdit();
-            }}
-            onKeyDown={(event) => {
-              if (editing !== 'title' || event.nativeEvent.isComposing) return;
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                void submitEdit();
-              } else if (event.key === 'Escape') {
-                event.preventDefault();
-                cancelEdit();
-              }
-            }}
-          />
-        ) : (
-          <h1
-            aria-label={requirement.title}
-            className="h-8 min-w-0 truncate text-[18px] leading-8 font-semibold tracking-tight"
-            title={requirement.title}
-          >
-            {canWrite && !archived ? (
-              <button
-                type="button"
-                aria-label="编辑需求名称"
-                disabled={editDisabled}
-                onClick={() => beginEdit('title')}
-                className="group inline-flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
-              >
-                <span className="min-w-0 truncate">{requirement.title}</span>
-                <Pencil
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        <div className="flex min-w-0 items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Link
+                  to={returnPath ?? paths.project(tenantId, projectId) + '/requirements'}
+                  state={pageScrollReturnState}
+                  aria-label={returnLabel}
+                  className={buttonVariants({ variant: 'ghost', size: 'icon' })}
                 />
-              </button>
-            ) : (
-              requirement.title
-            )}
-          </h1>
-        )}
+              }
+            >
+              <Undo2 aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent>返回</TooltipContent>
+          </Tooltip>
+          {editing === 'title' ? (
+            <Input
+              ref={titleInputRef}
+              value={form.title}
+              disabled={saving || !canWrite || archived}
+              onChange={(event) =>
+                setForm((previous) => ({ ...previous, title: event.target.value }))
+              }
+              aria-label="需求标题"
+              className="h-8 min-w-0 flex-1 text-[18px] font-semibold md:text-[18px]"
+              maxLength={200}
+              onBlur={(event) => {
+                if (editing !== 'title' || saving || acting || conflict || !canWrite || archived)
+                  return;
+                if (
+                  event.relatedTarget instanceof Element &&
+                  event.relatedTarget.closest('[data-unsaved-navigation-confirmation]')
+                )
+                  return;
+                if (form.title.trim() === original.title) cancelEdit();
+                else void submitEdit();
+              }}
+              onKeyDown={(event) => {
+                if (editing !== 'title' || event.nativeEvent.isComposing) return;
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void submitEdit();
+                } else if (event.key === 'Escape') {
+                  event.preventDefault();
+                  cancelEdit();
+                }
+              }}
+            />
+          ) : (
+            <h1
+              aria-label={requirement.title}
+              className="h-8 min-w-0 text-[18px] leading-8 font-semibold tracking-tight"
+              title={requirement.title}
+            >
+              {canWrite && !archived ? (
+                <button
+                  type="button"
+                  aria-label="编辑需求名称"
+                  disabled={editDisabled}
+                  onClick={() => beginEdit('title')}
+                  className="group flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
+                >
+                  <span className="min-w-0 truncate">{requirement.title}</span>
+                  <EditIcon className="size-3.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100" />
+                </button>
+              ) : (
+                <span className="block truncate">{requirement.title}</span>
+              )}
+            </h1>
+          )}
+          <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground">
+            {requirement.code}
+          </span>
+        </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <ProjectMemberSearchSelect
             tenantId={tenantId}
@@ -700,6 +763,7 @@ function RequirementDetailPageBody() {
           <CopyForAiButton
             reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
             successFeedback="button"
+            showInstructionTooltip
           />
           {(!editing || editing === 'title') && !archived && (
             <>
@@ -814,8 +878,9 @@ function RequirementDetailPageBody() {
               <CopyForAiButton
                 reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
                 successFeedback="button"
+                showInstructionTooltip
                 intent="plan_tasks"
-                label="复制任务拆解"
+                label="AI自动拆解任务"
               />
             )}
           </>

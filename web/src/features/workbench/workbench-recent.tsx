@@ -5,7 +5,7 @@ import { DataTable } from '@/components/common/data-table';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
 import { WorkbenchEmpty } from './workbench-feedback';
-import { updateLabel } from './workbench-items';
+import { updateLabel, WorkbenchSectionHeading } from './workbench-items';
 import type { DetailTarget, WorkbenchRecent as WorkbenchRecentData } from './schemas';
 
 type Recent = WorkbenchRecentData['recent'][number];
@@ -99,7 +99,7 @@ export function WorkbenchRecent({
   );
   return (
     <section aria-label="最近动态" className="min-w-0 space-y-4">
-      <h2 className="text-base font-semibold">最近动态</h2>
+      <WorkbenchSectionHeading title="最近动态" count={`${data.recent.length} 项更新`} />
       <DataTable
         label="最近动态列表"
         showHeading={false}

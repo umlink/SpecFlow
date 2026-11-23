@@ -57,9 +57,7 @@ export function AppearanceSettings({
       <DialogContent contentClassName="gap-3" className="max-h-[calc(100svh-2rem)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>外观设置</DialogTitle>
-          <DialogDescription>
-            使用 shadcn/ui 官方主题色，默认黑色 Neutral。即时生效，仅保存在当前浏览器。
-          </DialogDescription>
+          <DialogDescription>即时生效，仅保存在当前浏览器。</DialogDescription>
         </DialogHeader>
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 text-sm font-medium">主题色</legend>

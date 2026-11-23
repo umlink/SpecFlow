@@ -295,6 +295,35 @@ describe('workbench and search real Fastify/MySQL', () => {
     }
     expect(total).toBe(11);
   });
+  it('filters my-tasks by due-date group and binds cursors to the requested group', async () => {
+    for (const [group, total] of [
+      ['overdue', 7],
+      ['today', 1],
+      ['next7Days', 1],
+      ['noDueDate', 1],
+    ] as const) {
+      const response = await get('/my-tasks?limit=100&group=' + group);
+      expect(response.statusCode, response.body).toBe(200);
+      const data = myTasksResponseSchema.parse(response.json<unknown>());
+      expect(data.total, group).toBe(total);
+      for (const row of data.items) {
+        if (group === 'noDueDate') expect(row.dueDate, row.id).toBeNull();
+        else if (group === 'overdue') expect(row.dueDate && row.dueDate < today, row.id).toBe(true);
+        else if (group === 'today') expect(row.dueDate, row.id).toBe(today);
+        else
+          expect(
+            row.dueDate && row.dueDate > today && row.dueDate <= shift(7).toISOString().slice(0, 10),
+            row.id,
+          ).toBe(true);
+      }
+    }
+    const plain = myTasksResponseSchema.parse((await get('/my-tasks?limit=1')).json<unknown>());
+    if (!plain.pageInfo.nextCursor) throw new Error('Expected a second page');
+    expect(
+      (await get('/my-tasks?limit=1&group=overdue&cursor=' + plain.pageInfo.nextCursor)).statusCode,
+    ).toBe(400);
+    expect((await get('/my-tasks?group=week')).statusCode).toBe(400);
+  });
   it('uses real Chinese FULLTEXT with exact total and includes accessible archived content', async () => {
     const response = await get('/search?q=' + encodeURIComponent('敏捷') + '&limit=2');
     expect(response.statusCode, response.body).toBe(200);

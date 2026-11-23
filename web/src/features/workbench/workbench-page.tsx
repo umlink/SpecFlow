@@ -130,7 +130,6 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
           <h1 className="break-words text-[18px] leading-8 font-semibold [overflow-wrap:anywhere]">
             你好，{userName}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">查看手头的工作，安排接下来的事项。</p>
         </div>
         <Button
           type="button"

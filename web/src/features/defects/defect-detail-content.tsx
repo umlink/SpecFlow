@@ -11,7 +11,8 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { ExternalLink, History, MessageSquare, Pencil, Save, XIcon } from 'lucide-react';
+import { ExternalLink, History, MessageSquare, Save, XIcon } from 'lucide-react';
+import { EditIcon } from '@/components/common/edit-icon';
 import { ConflictReview } from '@/components/business/conflict-review';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { PriorityBadge } from '@/components/business/priority-badge';
@@ -623,7 +624,7 @@ export function DefectDetailContent({
                     disabled={acting || !canEdit}
                     onClick={openBodyEdit}
                   >
-                    <Pencil />
+                    <EditIcon />
                   </Button>
                 )}
               </div>

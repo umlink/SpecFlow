@@ -1,13 +1,12 @@
 import { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ArrowUpRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { defectDialogPath } from '@/lib/defect-navigation';
-import { paths } from '@/lib/paths';
 import { WorkbenchEmpty } from './workbench-feedback';
+import { WorkbenchSectionHeading } from './workbench-items';
 import type { WorkbenchDefects as WorkbenchDefectsData } from './schemas';
 
 type Defect = WorkbenchDefectsData['assigned']['items'][number];
@@ -42,9 +41,9 @@ export function WorkbenchDefects({
     }
   }
   const rows = Array.from(records.values());
-  const projectId = rows.at(0)?.project.id;
   const location = useLocation();
   const source = location.pathname + location.search + location.hash;
+  const attentionTotal = groups.reduce((sum, [key]) => sum + data[key].count, 0);
   const columns = useMemo<ColumnDef<DefectRow>[]>(
     () => [
       { id: 'code', header: '编码', accessorKey: 'code', size: 150, enableHiding: false },
@@ -106,17 +105,7 @@ export function WorkbenchDefects({
   );
   return (
     <section aria-label="我的缺陷" className="min-w-0 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">我的缺陷</h2>
-        {projectId && (
-          <Link
-            to={paths.defects(tenantId, projectId)}
-            className="text-sm text-primary hover:underline"
-          >
-            打开缺陷列表 <ArrowUpRight className="inline size-4" />
-          </Link>
-        )}
-      </div>
+      <WorkbenchSectionHeading title="我的缺陷" count={`${attentionTotal} 项关注`} />
       <DataTable
         label="我的缺陷列表"
         showHeading={false}

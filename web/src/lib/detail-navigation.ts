@@ -22,7 +22,14 @@ export function detailReturnPath(
     const isWorkbench = url.pathname === paths.workbench(tenantId);
     const isSearch = url.pathname === paths.search(tenantId);
     const isRequirements = url.pathname === `${project}/requirements`;
-    const isIterations = url.pathname === `${project}/iterations`;
+    const iterationList = `${project}/iterations`;
+    const isIterations = url.pathname === iterationList;
+    const iterationPrefix = `${iterationList}/`;
+    if (
+      url.pathname.startsWith(iterationPrefix) &&
+      /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(url.pathname.slice(iterationPrefix.length))
+    )
+      return url.pathname;
     const isTasks = url.pathname === `${project}/tasks`;
     const requirementPrefix = `${project}/requirements/`;
     const isRequirement =

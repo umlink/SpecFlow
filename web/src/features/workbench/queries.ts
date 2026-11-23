@@ -11,7 +11,7 @@ import {
   getWorkbenchRequirements,
   getWorkItemDetail,
 } from './api';
-import type { DetailTarget } from './schemas';
+import type { DetailTarget, MyTaskGroup } from './schemas';
 export const workbenchKeys = {
   summary: (tenantId: string) => ['tenant', tenantId, 'workbench'] as const,
   overview: (tenantId: string) => ['tenant', tenantId, 'workbench', 'overview'] as const,
@@ -21,8 +21,8 @@ export const workbenchKeys = {
   recentTasks: (tenantId: string) => ['tenant', tenantId, 'workbench', 'recent', 'tasks'] as const,
   recentRequirements: (tenantId: string) =>
     ['tenant', tenantId, 'workbench', 'recent', 'requirements'] as const,
-  tasks: (tenantId: string, cursor: string | null, limit: number) =>
-    ['tenant', tenantId, 'my-tasks', { cursor, limit }] as const,
+  tasks: (tenantId: string, cursor: string | null, limit: number, group: MyTaskGroup | null) =>
+    ['tenant', tenantId, 'my-tasks', { cursor, limit, group: group ?? null }] as const,
   detail: (tenantId: string, target: DetailTarget) =>
     ['tenant', tenantId, 'project', target.project.id, target.type, 'detail', target.id] as const,
 };
@@ -61,10 +61,15 @@ export const workbenchRecentQuery = (tenantId: string) =>
   splitWorkbenchQuery(workbenchKeys.recent(tenantId), (signal) =>
     getWorkbenchRecent(tenantId, signal),
   );
-export const myTasksQuery = (tenantId: string, cursor: string | null, limit: number) =>
+export const myTasksQuery = (
+  tenantId: string,
+  cursor: string | null,
+  limit: number,
+  group: MyTaskGroup | null,
+) =>
   queryOptions({
-    queryKey: workbenchKeys.tasks(tenantId, cursor, limit),
-    queryFn: ({ signal }) => getMyTasks(tenantId, cursor, limit, signal),
+    queryKey: workbenchKeys.tasks(tenantId, cursor, limit, group),
+    queryFn: ({ signal }) => getMyTasks(tenantId, cursor, limit, group, signal),
     // Retain the mounted page only, rather than accumulating cursor pages.
     gcTime: 0,
     staleTime: 15000,

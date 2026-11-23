@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Dialog,
   DialogContent,
@@ -11,25 +12,30 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import {
   buildAiWorkItemRequest,
+  getAiWorkItemHint,
   type AiWorkItemReference,
   type RequirementAiIntent,
 } from '@/lib/ai-work-item-reference';
+import './copy-for-ai-button.css';
 
 export function CopyForAiButton({
   reference,
   successFeedback = 'message',
   intent,
   label = '复制给 AI',
+  showInstructionTooltip = true,
 }: {
   reference: AiWorkItemReference;
   successFeedback?: 'message' | 'button';
   intent?: RequirementAiIntent;
   label?: string;
+  showInstructionTooltip?: boolean;
 }) {
   const [copied, setCopied] = useState<{ text: string } | null>(null);
   const [manualText, setManualText] = useState<string | null>(null);
   const text = buildAiWorkItemRequest(reference, intent);
   const isCopied = copied?.text === text;
+  const showCopiedInButton = successFeedback === 'button' && isCopied;
   useEffect(() => {
     if (successFeedback !== 'button' || copied?.text !== text) return;
     const timer = window.setTimeout(() => setCopied(null), 3000);
@@ -44,17 +50,41 @@ export function CopyForAiButton({
       setManualText(text);
     }
   }
+  const button = (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      className="copy-for-ai-button"
+      onClick={() => void copy()}
+    >
+      {showCopiedInButton ? (
+        <Check data-icon="inline-start" />
+      ) : (
+        <Sparkles data-icon="inline-start" className="text-violet-700 dark:text-violet-300" />
+      )}
+      {showCopiedInButton ? (
+        '已复制'
+      ) : (
+        <span className="bg-linear-to-r from-blue-700 to-violet-700 bg-clip-text text-transparent dark:from-blue-300 dark:to-violet-300 forced-colors:bg-none forced-colors:text-[ButtonText]">
+          {label}
+        </span>
+      )}
+    </Button>
+  );
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
-          {successFeedback === 'button' && isCopied ? (
-            <Check data-icon="inline-start" />
-          ) : (
-            <Copy data-icon="inline-start" />
-          )}
-          {successFeedback === 'button' && isCopied ? '已复制' : label}
-        </Button>
+        {showInstructionTooltip ? (
+          <Tooltip>
+            <TooltipTrigger render={button} />
+            <TooltipContent className="max-w-sm text-left leading-relaxed">
+              {getAiWorkItemHint(reference, intent)}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          button
+        )}
         {successFeedback === 'message' && (
           <span role="status" className="text-xs text-muted-foreground">
             {isCopied ? '已复制，可粘贴到编码助手' : ''}

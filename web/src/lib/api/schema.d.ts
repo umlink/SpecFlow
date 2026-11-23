@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 116af6bacacfd5f85b07c907bc7d706c8335b21e902d1e4acb963eadef3f9f38
+// Generated from web/openapi.json; SHA-256: 7be67b0fbbe9c9cf6d3121a1b171fa293bffdf89570416ec43861b262fa7cf2b
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -8266,7 +8266,7 @@ export interface operations {
     listAttachments: {
         parameters: {
             query: {
-                documentType: "requirement" | "task" | "defect" | "iteration" | "comment" | "requirement_resource";
+                documentType: "requirement" | "task" | "defect" | "comment" | "requirement_resource";
                 documentId: string;
             };
             header?: never;
@@ -9234,14 +9234,6 @@ export interface operations {
                     goalMd?: string | null;
                     plannedStartDate: string;
                     plannedEndDate: string;
-                    /**
-                     * @default {
-                     *       "mountIds": []
-                     *     }
-                     */
-                    attachments?: {
-                        mountIds: string[];
-                    };
                 };
             };
         };
@@ -9805,9 +9797,6 @@ export interface operations {
                     goalMd?: string | null;
                     plannedStartDate?: string;
                     plannedEndDate?: string;
-                    attachments?: {
-                        mountIds: string[];
-                    };
                 };
             };
         };
@@ -14319,6 +14308,10 @@ export interface operations {
                                 requirementId: string | null;
                                 estimateHours: string | null;
                                 dueDate: string | null;
+                                requirement?: {
+                                    code: string;
+                                    title: string;
+                                } | null;
                             }[];
                             total: number;
                             pageInfo: {
@@ -21896,6 +21889,7 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 projectId?: string;
+                group?: "overdue" | "today" | "next7Days" | "noDueDate";
             };
             header?: never;
             path: {
@@ -27650,6 +27644,10 @@ export interface operations {
                                     requirementId: string | null;
                                     estimateHours: string | null;
                                     dueDate: string | null;
+                                    requirement?: {
+                                        code: string;
+                                        title: string;
+                                    } | null;
                                 }[];
                                 total: number;
                                 pageInfo: {
@@ -29233,6 +29231,10 @@ export interface operations {
                                         requirementId: string | null;
                                         estimateHours: string | null;
                                         dueDate: string | null;
+                                        requirement?: {
+                                            code: string;
+                                            title: string;
+                                        } | null;
                                     }[];
                                     total: number;
                                     pageInfo: {

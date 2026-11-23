@@ -18,8 +18,10 @@ export function TruncatedText({ text, className }: { text: string; className?: s
       >
         {text}
       </TooltipTrigger>
-      <TooltipContent className="max-h-64 max-w-md overflow-y-auto whitespace-pre-wrap break-words">
-        {text}
+      <TooltipContent className="block max-w-[min(28rem,calc(100vw-2rem))]">
+        <span className="block max-h-64 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {text}
+        </span>
       </TooltipContent>
     </Tooltip>
   );

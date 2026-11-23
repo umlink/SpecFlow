@@ -3,7 +3,7 @@ import { cn } from 'cn';
 
 export function IterationSection({ className, ...props }: ComponentProps<'section'>) {
   return (
-    <section className={cn('flex min-w-0 flex-col gap-3 border-b pb-4', className)} {...props} />
+    <section className={cn('flex min-w-0 flex-col gap-4 border-b py-4', className)} {...props} />
   );
 }
 export function IterationSectionHeader({ className, ...props }: ComponentProps<'div'>) {
@@ -11,7 +11,10 @@ export function IterationSectionHeader({ className, ...props }: ComponentProps<'
 }
 export function IterationSectionTitle({ className, children, ...props }: ComponentProps<'h2'>) {
   return (
-    <h2 className={cn('text-sm font-bold', className)} {...props}>
+    <h2
+      className={cn('border-l-4 border-primary pl-3 text-sm leading-snug font-semibold', className)}
+      {...props}
+    >
       {children}
     </h2>
   );

@@ -4,6 +4,7 @@ import {
   type SearchSelectOption,
   type SearchSelectRequest,
 } from '@/components/common/remote-search-select';
+import { cn } from '@/lib/utils';
 import { listIterations } from './api';
 
 const pinnedOptions = [
@@ -20,6 +21,8 @@ export function IterationSearchSelect({
   mode = 'filter',
   includeUnplanned = true,
   disabled = false,
+  className,
+  popupClassName,
 }: {
   tenantId: string;
   projectId: string;
@@ -28,6 +31,8 @@ export function IterationSearchSelect({
   mode?: 'filter' | 'assign';
   includeUnplanned?: boolean;
   disabled?: boolean;
+  className?: string;
+  popupClassName?: string;
   onChange: (value: string | null) => void;
 }) {
   const options = (mode === 'assign' ? [{ value: '', label: '未排入迭代' }] : pinnedOptions).filter(
@@ -64,7 +69,8 @@ export function IterationSearchSelect({
       value={option}
       pinnedOptions={options}
       disabled={disabled}
-      className="w-40"
+      className={cn('w-40', className)}
+      popupClassName={popupClassName}
       onChange={(next) => {
         setSelected(next);
         onChange(next?.value || null);

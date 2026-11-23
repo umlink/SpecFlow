@@ -18,7 +18,7 @@ async function openIterations(page: Page) {
   await page.getByRole('link', { name: '迭代', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(tenantA + `/projects/${projectId}/iterations$`));
 }
-test('iteration list shows rows and the detail renders stats and burndown', async ({ page }) => {
+test('iteration list shows rows and the detail renders stats', async ({ page }) => {
   await mockApi(page);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -32,7 +32,6 @@ test('iteration list shows rows and the detail renders stats and burndown', asyn
   await expect(page.getByRole('heading', { name: '迭代一' })).toBeVisible();
   await expect(page.getByText('需求完成', { exact: true })).toBeVisible();
   await expect(page.getByText('按日期累计，非独占，不可跨执行段/迭代相加。')).toBeVisible();
-  await expect(page.getByRole('img', { name: '任务数燃尽图：实际剩余与理想线' })).toBeVisible();
   await expect(page.getByText('暂无关闭记录。')).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -1,4 +1,5 @@
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { PageScrollArea } from '@/components/common/page-scroll-area';
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
@@ -195,7 +196,7 @@ export function ProjectWorkspaceLayout() {
           />
         </div>
       </header>
-      <ScrollArea
+      <PageScrollArea
         className="min-h-0 flex-1"
         scrollbarVisibility="scroll"
         contentClassName="h-full"
@@ -215,7 +216,7 @@ export function ProjectWorkspaceLayout() {
             <Outlet />
           </div>
         </div>
-      </ScrollArea>
+      </PageScrollArea>
     </div>
   );
 }

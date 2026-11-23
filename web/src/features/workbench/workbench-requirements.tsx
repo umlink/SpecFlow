@@ -4,7 +4,7 @@ import { DataTable } from '@/components/common/data-table';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
 import { WorkbenchEmpty } from './workbench-feedback';
-import { updateLabel } from './workbench-items';
+import { updateLabel, WorkbenchSectionHeading } from './workbench-items';
 import type { DetailTarget, WorkbenchRequirements as WorkbenchRequirementsData } from './schemas';
 
 type Requirement = WorkbenchRequirementsData['items'][number];
@@ -77,10 +77,7 @@ export function WorkbenchRequirements({
   );
   return (
     <section aria-label="我的需求" className="min-w-0 space-y-4">
-      <div className="flex items-baseline gap-2">
-        <h2 className="text-sm font-semibold">我的需求</h2>
-        <span className="text-xs text-muted-foreground">{data.total} 项</span>
-      </div>
+      <WorkbenchSectionHeading title="我的需求" count={`${data.total} 项`} />
       <DataTable
         label="我的需求列表"
         showHeading={false}

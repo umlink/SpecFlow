@@ -7,7 +7,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
-import { RotateCcw, Search } from 'lucide-react';
+import { CalendarRange, RotateCcw, Search } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { StatusBadge } from '@/components/business/status-badge';
 import { CopyCodeButton } from '@/components/business/copy-code-button';
@@ -207,79 +207,78 @@ export function IterationListPage() {
           <Input
             value={codeDraft}
             onChange={(event) => setCodeDraft(event.target.value)}
-            placeholder="按编码精确查询，如 I-0001"
+            placeholder="按编码，如 DEMO-I-1"
             aria-label="按业务编码查询"
-            className="h-7 w-56 border-transparent bg-secondary text-[13px] shadow-none"
+            className="h-7 w-36 border-transparent bg-secondary text-xs"
           />
-          <Button type="submit" size="sm" className="h-7">
+          <Button type="submit" size="sm">
             <Search data-icon="inline-start" />
             查询
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-7"
-            onClick={() => {
-              setCodeDraft('');
-              update({ status: null, code: null });
-            }}
-          >
-            <RotateCcw data-icon="inline-start" />
-            重置
-          </Button>
         </form>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setCodeDraft('');
+            update({ status: null, code: null });
+          }}
+        >
+          <RotateCcw data-icon="inline-start" />
+          重置
+        </Button>
       </div>
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-medium">迭代列表</h2>
-          <span className="rounded-md bg-secondary px-1.5 py-0.5 text-xs font-bold text-foreground tabular-nums">
-            {query.data?.pages[0]?.total ?? '—'}
-          </span>
-        </div>
-        <CreateIterationDialog
-          tenantId={tenantId}
-          projectId={projectId}
-          onCreated={(iteration) =>
-            void navigate(
-              withDetailReturn(paths.iteration(tenantId, projectId, iteration.id), sourcePath),
-            )
-          }
-        />
-      </header>
-      {query.isPending ? (
-        <ListSkeleton />
-      ) : query.isError ? (
-        <ProjectError error={query.error} onRetry={() => void query.refetch()} />
-      ) : rows.length ? (
-        <DataTable
-          label="迭代表格"
-          showHeading={false}
-          fitContent
-          columns={tableColumns}
-          data={rows}
-          getRowId={(row) => row.id}
-          resetKey={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
-          storageKey="krflow:iterations:columns"
-          growColumnId="name"
-          bordered
-          stickyLastColumn
-          totalCount={query.data?.pages[0]?.total ?? rows.length}
-          hasMore={hasMore}
-          isLoadingMore={query.isFetchingNextPage}
-          loadMoreError={query.isFetchNextPageError}
-          onLoadMore={() => void query.fetchNextPage()}
-        />
-      ) : (
-        <ProjectEmpty
-          title="还没有迭代"
-          description={
-            code || status
-              ? '没有匹配当前筛选的迭代，可重置筛选后查看全部。'
-              : '创建第一个迭代，把需求排入后按节奏交付。'
-          }
-        />
-      )}
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <header className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-4">
+          <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+            <CalendarRange className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            迭代列表
+          </h2>
+          <CreateIterationDialog
+            tenantId={tenantId}
+            projectId={projectId}
+            onCreated={(iteration) =>
+              void navigate(
+                withDetailReturn(paths.iteration(tenantId, projectId, iteration.id), sourcePath),
+              )
+            }
+          />
+        </header>
+        {query.isPending ? (
+          <ListSkeleton />
+        ) : query.isError ? (
+          <ProjectError error={query.error} onRetry={() => void query.refetch()} />
+        ) : rows.length ? (
+          <DataTable
+            label="迭代表格"
+            showHeading={false}
+            fitContent
+            columns={tableColumns}
+            data={rows}
+            getRowId={(row) => row.id}
+            resetKey={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
+            storageKey="krflow:iterations:columns"
+            growColumnId="name"
+            bordered
+            stickyLastColumn
+            totalCount={query.data?.pages[0]?.total ?? rows.length}
+            hasMore={hasMore}
+            isLoadingMore={query.isFetchingNextPage}
+            loadMoreError={query.isFetchNextPageError}
+            onLoadMore={() => void query.fetchNextPage()}
+          />
+        ) : (
+          <ProjectEmpty
+            title="还没有迭代"
+            description={
+              code || status
+                ? '没有匹配当前筛选的迭代，可重置筛选后查看全部。'
+                : '创建第一个迭代，把需求排入后按节奏交付。'
+            }
+          />
+        )}
+      </div>
     </div>
   );
 }

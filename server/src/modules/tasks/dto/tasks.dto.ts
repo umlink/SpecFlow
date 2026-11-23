@@ -132,7 +132,14 @@ export const taskStateResult = taskWriteResult
   })
   .required();
 export const taskList = z.strictObject({
-  items: z.array(taskSummary),
+  items: z.array(
+    taskSummary.extend({
+      requirement: z
+        .strictObject({ code: businessCodeSchema, title: z.string() })
+        .nullable()
+        .optional(),
+    }),
+  ),
   total: z.number().int().nonnegative(),
   pageInfo: z.strictObject({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
 });

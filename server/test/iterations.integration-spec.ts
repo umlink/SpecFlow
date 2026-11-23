@@ -135,15 +135,9 @@ afterAll(async () => {
     async (tx) => {
       const where = { tenantId };
       await tx.jobs.deleteMany({ where: { dedupeKey: { contains: tenantId } } });
-      const attachments = await tx.attachments.findMany({ where, select: { id: true } });
-      await tx.jobs.deleteMany({
-        where: { dedupeKey: { in: attachments.map((row) => 'attachment.delete.' + row.id) } },
-      });
       await tx.notifications.deleteMany({ where });
       await tx.auditLogs.deleteMany({ where });
       await tx.idempotencyKeys.deleteMany({ where });
-      await tx.attachmentReferences.deleteMany({ where });
-      await tx.attachments.deleteMany({ where });
       await cleanupRequirementSources(tx, where);
       await tx.requirements.deleteMany({ where });
       await tx.iterationScopeEvents.deleteMany({ where });
@@ -243,37 +237,32 @@ describe('iteration planned maintenance', () => {
     expect(await db.iterationScopeEvents.count({ where: { id: eventId } })).toBe(1);
     expect((await req(leader, 'GET', '/' + row.id)).statusCode).toBe(404);
   });
-  it('binds attachments atomically and removes orphan references without cloud I/O in the transaction', async () => {
-    const aid = newId();
-    await db.attachments.create({
-      data: {
-        id: aid,
-        tenantId,
-        projectId,
-        uploaderId: leader.userId,
-        storageKey: 'test/' + aid,
-        originalName: 'test.txt',
-        mimeType: 'text/plain',
-        sizeBytes: 1n,
-        status: 'temp',
-        expiresAt: new Date(Date.now() + 3600000),
-        uploadCompletedAt: new Date(),
-      },
+  it('rejects iteration attachments while preserving ordinary goal edits', async () => {
+    const attachments = { mountIds: [newId()] };
+    const name = 'Unsupported attachment request';
+    const rejectedCreate = await req(leader, 'POST', '', { ...input, name, attachments });
+    expect(rejectedCreate.statusCode, rejectedCreate.body).toBe(400);
+    expect(await db.iterations.count({ where: { tenantId, name } })).toBe(0);
+
+    const row = await create();
+    const rejectedPatch = await req(leader, 'PATCH', '/' + row.id, { version: 0, attachments });
+    expect(rejectedPatch.statusCode, rejectedPatch.body).toBe(400);
+
+    const token = await app.get(AuthService).issueAccess(leader, tenantId);
+    const rejectedList = await app.inject({
+      method: 'GET',
+      url: `/api/tenants/${tenantId}/projects/${projectId}/attachments?documentType=iteration&documentId=${row.id}`,
+      headers: { authorization: 'Bearer ' + token.accessToken },
     });
-    const response = await req(leader, 'POST', '', { ...input, attachments: { mountIds: [aid] } });
-    expect(response.statusCode, response.body).toBe(200);
-    const row = iterationResponseSchema.parse(response.json<unknown>());
-    expect((await db.attachments.findUniqueOrThrow({ where: { id: aid } })).status).toBe('active');
-    expect(
-      (
-        await req(leader, 'PATCH', '/' + row.id, {
-          version: 0,
-          attachments: { mountIds: [] },
-          goalMd: '',
-        })
-      ).statusCode,
-    ).toBe(200);
-    expect((await db.attachments.findUniqueOrThrow({ where: { id: aid } })).status).toBe('deleted');
+    expect(rejectedList.statusCode, rejectedList.body).toBe(400);
+
+    const goalMd = '**Release goal**';
+    const edited = await req(leader, 'PATCH', '/' + row.id, { version: 0, goalMd });
+    expect(edited.statusCode, edited.body).toBe(200);
+    expect(await db.iterations.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({
+      goalMd,
+      version: 1,
+    });
   });
   it('rejects archived writes and revocation with a previously issued token', async () => {
     const row = await create();

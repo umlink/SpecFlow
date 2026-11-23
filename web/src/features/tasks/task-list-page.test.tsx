@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
 import * as requirementApi from '@/features/requirements/api';
+import { requirementSummary } from '@/features/requirements/requirement-fixtures.test-support';
 import { TaskListPage } from './task-list-page';
 import {
   iterationA,
@@ -118,10 +119,10 @@ beforeEach(() => {
   vi.mocked(requirementApi.listRequirements)
     .mockReset()
     .mockResolvedValue({
-      items: [{ id: requirementA, code: 'FLOW-R-1', title: '登录需求', status: 'in_progress' }],
+      items: [requirementSummary({ id: requirementA, title: '登录需求', status: 'in_progress' })],
       total: 1,
       pageInfo: { nextCursor: null, hasMore: false },
-    } as never);
+    });
   vi.mocked(api.getTask).mockReset();
   vi.mocked(api.updateTaskFields).mockReset();
   vi.mocked(api.transitionTask).mockReset();
@@ -166,11 +167,24 @@ function harness(entry: string) {
   );
 }
 describe('task list page', () => {
-  it('renders rows with iteration names and navigates to the detail on click', async () => {
+  it('renders related requirements alongside iterations and opens the task on click', async () => {
+    vi.mocked(api.listTasks).mockResolvedValue({
+      items: [
+        {
+          ...taskSummary({ requirementId: requirementA }),
+          requirement: { code: 'FLOW-R-1', title: '登录需求' },
+        },
+      ],
+      total: 1,
+      pageInfo: { nextCursor: null, hasMore: false },
+    });
     harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
     await screen.findByText('实现登录表单校验');
-    expect(screen.getByRole('table', { name: '任务列表' })).toBeInTheDocument();
-    expect(screen.getByText('迭代一')).toBeInTheDocument();
+    const table = within(screen.getByRole('table', { name: '任务列表' }));
+    expect(table.getByText('关联需求')).toBeInTheDocument();
+    expect(table.getByText('FLOW-R-1 · 登录需求')).toBeInTheDocument();
+    expect(table.getByText('所属迭代')).toBeInTheDocument();
+    expect(table.getByText('迭代一')).toBeInTheDocument();
     expect(screen.getByText(/共 1 条任务/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '打开任务 实现登录表单校验' }));
     expect(screen.getByTestId('location')).toHaveTextContent('taskId=');
@@ -359,6 +373,19 @@ describe('task list page', () => {
     );
     expect(screen.getByTestId('location')).not.toHaveTextContent('requirement=');
   });
+  it('shows requirement code and assignee in the picker and echoes only the title after selection', async () => {
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
+    const trigger = screen.getByLabelText('按需求筛选', { exact: true });
+    fireEvent.click(trigger);
+    const option = await screen.findByRole('option', { name: /登录需求/ });
+    expect(within(option).getByText('FLOW-R-1 · 林沐')).toBeInTheDocument();
+    expect(within(option).queryByText('实现中')).not.toBeInTheDocument();
+    fireEvent.click(option);
+    await waitFor(() =>
+      expect(screen.getByLabelText('按需求筛选', { exact: true })).toHaveTextContent(/^登录需求$/),
+    );
+    expect(screen.getByTestId('location')).toHaveTextContent(`requirement=${requirementA}`);
+  });
   it('keeps the requirement detail deep link and echoes it in the picker', async () => {
     harness(`/organizations/${tenantA}/projects/${projectA}/tasks?requirementId=${requirementA}`);
     await screen.findByText('实现登录表单校验');
@@ -371,9 +398,7 @@ describe('task list page', () => {
       expect.any(AbortSignal),
     );
     await waitFor(() =>
-      expect(screen.getByLabelText('按需求筛选', { exact: true })).toHaveTextContent(
-        'FLOW-R-1 · 登录需求',
-      ),
+      expect(screen.getByLabelText('按需求筛选', { exact: true })).toHaveTextContent(/^登录需求$/),
     );
     expect(screen.queryByRole('button', { name: '清除需求筛选' })).not.toBeInTheDocument();
   });

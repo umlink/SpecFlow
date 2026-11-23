@@ -235,8 +235,21 @@ export class TasksService {
       const items = rows.slice(0, query.limit),
         last = items.at(-1),
         hasMore = rows.length > query.limit;
+      const requirementIds = [...new Set(items.flatMap((row) => row.requirementId ?? []))];
+      const requirements = requirementIds.length
+        ? await tx.requirements.findMany({
+            where: { tenantId, projectId, id: { in: requirementIds } },
+            select: { id: true, code: true, title: true },
+          })
+        : [];
+      const requirementById = new Map(
+        requirements.map(({ id, code, title }) => [id, { code, title }]),
+      );
       return {
-        items: items.map(summary),
+        items: items.map((row) => ({
+          ...summary(row),
+          requirement: row.requirementId ? (requirementById.get(row.requirementId) ?? null) : null,
+        })),
         total,
         pageInfo: {
           hasMore,

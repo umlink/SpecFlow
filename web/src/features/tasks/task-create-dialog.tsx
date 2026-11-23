@@ -1,4 +1,5 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { DatePicker } from '@/components/common/date-picker';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -146,12 +147,14 @@ export function CreateTaskDialog({
     Boolean(requirementId) && (!linkedRequirement || (!requirement && requirementQuery.isError));
   return (
     <Dialog
+      disablePointerDismissal
       open={open}
       onOpenChange={(next, details) => {
         if (!next && full && details.reason === 'escape-key') {
           setFull(false);
           return;
         }
+        if (!next && details.reason === 'escape-key') return;
         changeOpen(next);
       }}
     >
@@ -280,12 +283,15 @@ export function CreateTaskDialog({
                   >
                     截止日期
                   </FieldLabel>
-                  <Input
+                  <DatePicker
                     id="task-due"
-                    type="date"
-                    aria-invalid={Boolean(errors.dueDate)}
-                    className="h-7 w-[114px] border-transparent bg-secondary px-2 text-[13px] shadow-none md:text-[13px]"
-                    {...form.register('dueDate')}
+                    ariaLabel="截止日期"
+                    className="h-7 w-auto px-2 text-[13px]"
+                    placeholder="未设置"
+                    value={useWatch({ control: form.control, name: 'dueDate' }) || null}
+                    onChange={(value) =>
+                      form.setValue('dueDate', value ?? '', { shouldValidate: true })
+                    }
                   />
                 </div>
                 <FieldError errors={[errors.dueDate]} />

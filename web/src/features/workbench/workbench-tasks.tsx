@@ -1,15 +1,16 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { DEFAULT_TABLE_PAGE_SIZES } from '@/components/common/data-table-pagination';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { myTasksQuery } from './queries';
-import type { DetailTarget, WorkbenchOverview as WorkbenchOverviewData } from './schemas';
-import { WorkbenchEmpty, WorkbenchError, WorkbenchLoading } from './workbench-feedback';
-import { TaskItems } from './workbench-items';
+import type {
+  DetailTarget,
+  MyTaskGroup,
+  WorkbenchOverview as WorkbenchOverviewData,
+} from './schemas';
+import { WorkbenchEmpty, WorkbenchError, WorkbenchTasksLoading } from './workbench-feedback';
+import { TaskItems, WorkbenchSectionHeading } from './workbench-items';
 
 const groups = [
   { key: 'overdue', label: '已逾期' },
@@ -18,6 +19,7 @@ const groups = [
   { key: 'noDueDate', label: '无截止' },
 ] as const;
 type GroupKey = (typeof groups)[number]['key'] | 'all';
+const TASK_PAGE_SIZES = [10, 15, 20, 30, 40, 50, 100] as const;
 function selectedGroup(value: string | null): GroupKey {
   return value === 'all' ||
     value === 'overdue' ||
@@ -27,20 +29,11 @@ function selectedGroup(value: string | null): GroupKey {
     ? value
     : 'today';
 }
-function MyTasksPage({
-  tenantId,
-  today,
-  onOpen,
-}: {
-  tenantId: string;
-  today: string;
-  onOpen: (target: DetailTarget) => void;
-}) {
+function useTaskPagination(tenantId: string, defaultLimit: number) {
   const [params, setParams] = useSearchParams();
   const parsedLimit = Number(params.get('wbLimit'));
-  const limit = DEFAULT_TABLE_PAGE_SIZES.some((size) => size === parsedLimit) ? parsedLimit : 20;
+  const limit = TASK_PAGE_SIZES.some((size) => size === parsedLimit) ? parsedLimit : defaultLimit;
   const cursor = params.get('wbScope') === tenantId ? params.get('wbCursor') : null;
-  const query = useQuery(myTasksQuery(tenantId, cursor, limit));
   function paginate(nextCursor: string | null, nextLimit = limit): void {
     setParams((previous) => {
       const next = new URLSearchParams(previous);
@@ -51,40 +44,107 @@ function MyTasksPage({
       return next;
     });
   }
+  return { limit, cursor, paginate };
+}
+function TaskList({
+  tenantId,
+  group,
+  today,
+  onOpen,
+  label,
+  defaultLimit,
+  pageSizeOptions,
+}: {
+  tenantId: string;
+  group: MyTaskGroup | null;
+  today: string;
+  onOpen: (target: DetailTarget) => void;
+  label: string;
+  defaultLimit: number;
+  pageSizeOptions?: readonly number[];
+}) {
+  const { limit, cursor, paginate } = useTaskPagination(tenantId, defaultLimit);
+  const query = useQuery(myTasksQuery(tenantId, cursor, limit, group));
+  if (query.isPending) return <WorkbenchTasksLoading />;
+  if (query.isError)
+    return <WorkbenchError error={query.error} onRetry={() => void query.refetch()} />;
   return (
-    <div>
-      {query.isPending ? (
-        <WorkbenchLoading />
-      ) : query.isError ? (
-        <div className="px-5">
-          <WorkbenchError error={query.error} onRetry={() => void query.refetch()} />
-        </div>
-      ) : (
-        <TaskItems
-          items={query.data.items}
-          today={today}
-          onOpen={onOpen}
-          label="全部未完成任务列表"
-          resetKey={`${tenantId}:all:${cursor ?? ''}:${limit}`}
-          totalCount={query.data.total}
-          pagination={{
-            pageSize: limit,
-            hasNextPage: query.data.pageInfo.hasMore && Boolean(query.data.pageInfo.nextCursor),
-            canReset: Boolean(cursor),
-            isLoading: query.isFetching,
-            onPageSizeChange: (size) => paginate(null, size),
-            onNextPage: () => paginate(query.data.pageInfo.nextCursor),
-            onReset: () => paginate(null),
-          }}
-          emptyState={
-            <WorkbenchEmpty
-              title="当前没有未完成任务"
-              description="仅展示当前组织中你有权访问项目的本人未完成任务。"
-            />
-          }
+    <TaskItems
+      items={query.data.items}
+      today={today}
+      onOpen={onOpen}
+      label={label}
+      resetKey={`${tenantId}:${group ?? 'all'}:${cursor ?? ''}:${limit}`}
+      totalCount={query.data.total}
+      pagination={{
+        pageSize: limit,
+        ...(pageSizeOptions ? { pageSizeOptions } : {}),
+        hasNextPage: query.data.pageInfo.hasMore && Boolean(query.data.pageInfo.nextCursor),
+        canReset: Boolean(cursor),
+        isLoading: query.isFetching,
+        onPageSizeChange: (size) => paginate(null, size),
+        onNextPage: () => paginate(query.data.pageInfo.nextCursor),
+        onReset: () => paginate(null),
+      }}
+      emptyState={
+        <WorkbenchEmpty
+          title="当前没有未完成任务"
+          description="仅展示当前组织中你有权访问项目的本人未完成任务。"
         />
-      )}
-    </div>
+      }
+    />
+  );
+}
+function MyTasksPage({
+  tenantId,
+  today,
+  onOpen,
+}: {
+  tenantId: string;
+  today: string;
+  onOpen: (target: DetailTarget) => void;
+}) {
+  return (
+    <TaskList
+      tenantId={tenantId}
+      group={null}
+      today={today}
+      onOpen={onOpen}
+      label="全部未完成任务列表"
+      defaultLimit={20}
+    />
+  );
+}
+function TaskGroup({
+  tenantId,
+  group,
+  label,
+  today,
+  onOpen,
+  count,
+}: {
+  tenantId: string;
+  group: MyTaskGroup;
+  label: string;
+  today: string;
+  onOpen: (target: DetailTarget) => void;
+  count: number;
+}) {
+  if (count === 0) {
+    return (
+      <WorkbenchEmpty title={`${label}暂无任务`} description="可以查看其他分组或全部未完成任务。" />
+    );
+  }
+  return (
+    <TaskList
+      tenantId={tenantId}
+      group={group}
+      today={today}
+      onOpen={onOpen}
+      label={`${label}任务列表`}
+      defaultLimit={15}
+      pageSizeOptions={[15, 30, 50, 100]}
+    />
   );
 }
 export function WorkbenchTasks({
@@ -128,10 +188,7 @@ export function WorkbenchTasks({
   }
   return (
     <section aria-label="我的任务" className="min-w-0 space-y-4">
-      <div className="flex items-baseline gap-2">
-        <h2 className="text-sm font-semibold">我的任务</h2>
-        <span className="text-xs text-muted-foreground">{data.allTasksTotal} 项未完成</span>
-      </div>
+      <WorkbenchSectionHeading title="我的任务" count={`${data.allTasksTotal} 项未完成`} />
       <Tabs value={active} onValueChange={choose} className="min-w-0 gap-4">
         <div className="overflow-x-auto pb-[4px]">
           <TabsList variant="line" className="w-max gap-3" aria-label="任务分组">
@@ -154,12 +211,12 @@ export function WorkbenchTasks({
         {groups.map((group) => (
           <TabsContent key={group.key} value={group.key} className="mt-0 min-w-0">
             <TaskGroup
-              data={data.groups[group.key]}
+              tenantId={tenantId}
+              group={group.key}
               label={group.label}
               today={data.today}
               onOpen={onOpen}
-              resetKey={`${tenantId}:${group.key}`}
-              onViewAll={() => choose('all')}
+              count={data.groups[group.key].count}
             />
           </TabsContent>
         ))}
@@ -168,52 +225,5 @@ export function WorkbenchTasks({
         </TabsContent>
       </Tabs>
     </section>
-  );
-}
-function TaskGroup({
-  data,
-  label,
-  today,
-  onOpen,
-  resetKey,
-  onViewAll,
-}: {
-  data: WorkbenchOverviewData['groups']['today'];
-  label: string;
-  today: string;
-  onOpen: (target: DetailTarget) => void;
-  resetKey: string;
-  onViewAll: () => void;
-}) {
-  const footer = (
-    <>
-      <span>
-        显示前 {data.items.length} 项，共 {data.count} 项
-      </span>
-      <Button type="button" variant="link" size="sm" onClick={onViewAll}>
-        全部未完成任务
-        <ArrowRight data-icon="inline-end" />
-      </Button>
-    </>
-  );
-  return data.items.length ? (
-    <TaskItems
-      items={data.items}
-      today={today}
-      onOpen={onOpen}
-      label={`${label}任务列表`}
-      resetKey={resetKey}
-      footer={footer}
-    />
-  ) : (
-    <div className="overflow-hidden rounded-xl border">
-      <WorkbenchEmpty
-        title={`${label}暂无任务`}
-        description="可以查看其他分组，或打开全部未完成任务。"
-      />
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
-        {footer}
-      </div>
-    </div>
   );
 }

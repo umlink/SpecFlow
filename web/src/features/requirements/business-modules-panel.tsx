@@ -17,7 +17,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
 import { ApiError } from '@/lib/api/client';
@@ -182,32 +181,6 @@ export function BusinessModulesPanel({
       <UnsavedNavigation dirty={Boolean(editing)} description="业务模块还有未保存的内容。" />
       <CardHeader className="flex-row items-center justify-between gap-2">
         <RequirementSectionTitle>业务模块</RequirementSectionTitle>
-        <div className="flex gap-2">
-          {canWrite && (
-            <CopyForAiButton
-              reference={{ tenantId, projectId, type: 'requirement', id: requirementId }}
-              successFeedback="button"
-              intent="generate_modules"
-              label="复制模块生成"
-            />
-          )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={disabled || !query.data || Boolean(editing)}
-            onClick={() => {
-              setError(null);
-              setConflict(false);
-              setUnavailable(false);
-              candidate.current = null;
-              setEditing('new');
-              setName('');
-            }}
-          >
-            <Plus data-icon="inline-start" />
-            新增模块
-          </Button>
-        </div>
       </CardHeader>
       <CardContent>
         <div className="space-y-2 rounded-lg bg-primary/5 px-4 py-3">
@@ -260,10 +233,39 @@ export function BusinessModulesPanel({
             onClose={() => setError(null)}
           />
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {canWrite && (
+            <CopyForAiButton
+              reference={{ tenantId, projectId, type: 'requirement', id: requirementId }}
+              successFeedback="button"
+              showInstructionTooltip
+              intent="generate_modules"
+              label="AI生成业务模块"
+            />
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled || !query.data || Boolean(editing)}
+            onClick={() => {
+              setError(null);
+              setConflict(false);
+              setUnavailable(false);
+              candidate.current = null;
+              setEditing('new');
+              setName('');
+            }}
+          >
+            <Plus data-icon="inline-start" />
+            手动添加
+          </Button>
+        </div>
       </CardContent>
       <Dialog
         open={Boolean(editing)}
-        onOpenChange={(open) => {
+        disablePointerDismissal
+        onOpenChange={(open, details) => {
+          if (!open && details.reason === 'escape-key') return;
           if (!open && !busy) {
             pending.current = null;
             setUncertain(false);
@@ -275,7 +277,6 @@ export function BusinessModulesPanel({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editing === 'new' ? '新增业务模块' : '编辑业务模块'}</DialogTitle>
-            <DialogDescription>填写业务模块名称后保存。</DialogDescription>
           </DialogHeader>
           {editing && (
             <form

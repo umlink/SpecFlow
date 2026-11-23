@@ -4,6 +4,7 @@ import {
   type SearchSelectOption,
   type SearchSelectRequest,
 } from '@/components/common/remote-search-select';
+import { cn } from '@/lib/utils';
 import { listProjectMemberCandidates } from './api';
 
 const filterOptions = [
@@ -21,6 +22,8 @@ export function ProjectMemberSearchSelect({
   mode = 'filter',
   disabled = false,
   ariaLabel,
+  className,
+  popupClassName,
 }: {
   tenantId: string;
   projectId: string;
@@ -31,6 +34,8 @@ export function ProjectMemberSearchSelect({
   disabled?: boolean;
   /** Contextual label for inline editors; filter usage keeps the default wording. */
   ariaLabel?: string;
+  className?: string;
+  popupClassName?: string;
 }) {
   // Label metadata follows selection; the URL-owned value remains the source of truth.
   const [selected, setSelected] = useState<SearchSelectOption | null>(null);
@@ -65,7 +70,8 @@ export function ProjectMemberSearchSelect({
       loadOptions={loadOptions}
       value={option}
       pinnedOptions={pinnedOptions}
-      className={mode === 'assign' ? 'min-w-0 max-w-40' : 'w-36'}
+      className={cn(mode === 'assign' ? 'min-w-0 max-w-40' : 'w-36', className)}
+      popupClassName={popupClassName}
       disabled={disabled}
       onChange={(next) => {
         setSelected(next);

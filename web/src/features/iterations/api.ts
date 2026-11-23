@@ -220,20 +220,3 @@ export function getIterationBurndown(
     burndownSchema,
   );
 }
-/** Mounting or unmounting attachments; resubmitting the full mount set activates temp uploads. */
-export async function attachIterationFiles(
-  tenantId: string,
-  projectId: string,
-  iterationId: string,
-  mountIds: string[],
-  version: number,
-): Promise<IterationDetail> {
-  const result = await apiClient.PATCH(
-    '/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}',
-    {
-      params: { path: { tenantId, projectId, id: iterationId } },
-      body: { version, attachments: { mountIds } },
-    },
-  );
-  return expectApi(result, iterationDetailSchema);
-}

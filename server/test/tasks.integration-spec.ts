@@ -289,6 +289,20 @@ describe('tasks basic APIs and relationship invariants', () => {
         .statusCode,
     ).toBe(400);
   });
+  it('includes the requirement title and code in task list summaries', async () => {
+    const requirementId = await requirement();
+    const linked = await create({ requirementId });
+    const unlinked = await create();
+    const expected = await f.db.requirements.findUniqueOrThrow({
+      where: { id: requirementId },
+      select: { code: true, title: true },
+    });
+    const response = await f.request(f.member, 'GET', '/tasks?limit=2');
+    expect(response.statusCode, response.body).toBe(200);
+    const page = dto.taskList.parse(response.json<unknown>());
+    expect(page.items.find((item) => item.id === linked.id)?.requirement).toEqual(expected);
+    expect(page.items.find((item) => item.id === unlinked.id)?.requirement).toBeNull();
+  });
   it('deduplicates creation, prevents same-version overwrites and refuses replay after deletion', async () => {
     const key = newId(),
       body = { title: 'Idempotent' };

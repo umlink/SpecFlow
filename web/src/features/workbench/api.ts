@@ -20,6 +20,7 @@ import type {
   WorkbenchRecent,
   WorkbenchRecentTasks,
   WorkbenchRecentRequirements,
+  MyTaskGroup,
   MyTasks,
   WorkItemDetail,
 } from './schemas';
@@ -115,12 +116,16 @@ export function getMyTasks(
   tenantId: string,
   cursor: string | null,
   limit: number,
+  group: MyTaskGroup | null,
   signal: AbortSignal,
 ): Promise<MyTasks> {
   return readApi(
     () =>
       apiClient.GET('/api/tenants/{tenantId}/my-tasks', {
-        params: { path: { tenantId }, query: { limit, ...(cursor ? { cursor } : {}) } },
+        params: {
+          path: { tenantId },
+          query: { limit, ...(cursor ? { cursor } : {}), ...(group ? { group } : {}) },
+        },
         signal,
       }),
     myTasksSchema,

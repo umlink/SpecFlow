@@ -16,14 +16,15 @@ const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'UTC',
 });
 
-export function requirementTableColumns(
-  iterationNames: ReadonlyMap<string, string>,
+type RequirementColumnEditors = {
+  status: (row: RequirementSummary) => ReactNode;
+  priority: (row: RequirementSummary) => ReactNode;
+  assignee: (row: RequirementSummary) => ReactNode;
+};
+
+export function requirementOverviewColumns(
   onOpen: (requirement: RequirementSummary) => void,
-  editors?: {
-    status: (row: RequirementSummary) => ReactNode;
-    priority: (row: RequirementSummary) => ReactNode;
-    assignee: (row: RequirementSummary) => ReactNode;
-  },
+  editors?: RequirementColumnEditors,
 ): ColumnDef<RequirementSummary>[] {
   return [
     {
@@ -119,6 +120,16 @@ export function requirementTableColumns(
           </span>
         ),
     },
+  ];
+}
+
+export function requirementTableColumns(
+  iterationNames: ReadonlyMap<string, string>,
+  onOpen: (requirement: RequirementSummary) => void,
+  editors?: RequirementColumnEditors,
+): ColumnDef<RequirementSummary>[] {
+  return [
+    ...requirementOverviewColumns(onOpen, editors),
     {
       id: 'iteration',
       header: '所属迭代',

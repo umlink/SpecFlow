@@ -33,7 +33,7 @@ export function RequirementSearchSelect({
   selectedLabel?: string;
   disabled?: boolean;
   onChange: (value: string | null) => void;
-  /** assign is for the create dialog; filter is for the task list. */
+  /** Assignment excludes cancelled requirements; list filters can still select them. */
   mode?: 'filter' | 'assign';
   includeUnlinked?: boolean;
   required?: boolean;
@@ -62,7 +62,7 @@ export function RequirementSearchSelect({
           ...(showOptionDetails && {
             subtitle: `${item.code} · ${item.assignee?.displayName ?? '未分配'}`,
           }),
-          // Cancelled requirements still own historic tasks, so list filtering keeps them.
+          // Keep cancelled requirements selectable in filters for historical records.
           disabled: mode === 'assign' && item.status === 'cancelled',
         })),
         total: page.total,

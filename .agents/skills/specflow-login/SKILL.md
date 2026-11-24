@@ -2,10 +2,10 @@
 name: specflow-login
 description: 使用网页复制的 origin/token JSON 或当前项目 .specflow/config.json 登录 SpecFlow。自动准备目录与 Git 忽略，兑换会话并核对本人，登录后可单次检查 Skill 更新，不扫描项目代码。
 metadata:
-  version: 1.2.0
+  version: 3.0.0
 ---
 
-版本：`1.2.0`。
+版本：`3.0.0`。
 
 # SpecFlow 登录
 

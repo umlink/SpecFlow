@@ -79,6 +79,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `status`              | string                                                                                              |
 | `resolution`          | string / null                                                                                       |
 | `severity`            | string                                                                                              |
+| `category`            | [缺陷类型](create-defect.md#缺陷类型) 或 `null`（未分类）                                           |
 | `priority`            | string                                                                                              |
 | `reporter`            | object；字段：id, displayName                                                                       |
 | `assignee`            | object / null；字段：id, displayName                                                                |
@@ -91,10 +92,6 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `updatedAt`           | string (date-time)                                                                                  |
 | `documents`           | object                                                                                              |
 | `descriptionMd`       | string / null                                                                                       |
-| `expectedMd`          | string / null                                                                                       |
-| `actualMd`            | string / null                                                                                       |
-| `reproStepsMd`        | string / null                                                                                       |
-| `environmentMd`       | string / null                                                                                       |
 | `resolutionReasonMd`  | string / null                                                                                       |
 | `latestFix`           | object / null；字段：commitSha, branch, pullRequestUrl, ciRunUrl, summaryMd, clientName, reportedAt |
 | `startedAt`           | string / null (date-time)                                                                           |
@@ -107,4 +104,4 @@ fix_available 进入 ready_for_retest 并记录客户端自报，not_fixed 保�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerDefectFix; sha256: 3a81e56fe74a179aa74821b6dc6783cfc568258218d82ff3a8cc2c64c807089e; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerDefectFix; sha256: 727c86e31a78d78fc0a60ec412ffab3957894b21a108d205d7a3a7db98c83ead; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

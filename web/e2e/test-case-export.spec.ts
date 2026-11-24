@@ -28,18 +28,20 @@ test('requires a first-position requirement filter and exports all selected case
   });
   const path = `/organizations/${tenantA}/projects/${projectId}/test-cases`;
   await page.goto(path);
-  const button = page.getByRole('button', { name: '导出 Excel', exact: true });
+  const button = page.getByRole('button', { name: '导出', exact: true });
   await expect(button).toBeDisabled();
-  await expect(page.getByText('导出前请选择需求')).toBeVisible();
+  await page.locator('[data-slot="tooltip-trigger"]').filter({ has: button }).hover();
+  await expect(page.getByText('请先选择需求再导出', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('group', { name: '用例筛选' }).getByRole('combobox').first(),
-  ).toHaveAccessibleName('需求范围');
+  ).toHaveAccessibleName('按需求筛选');
   await page.goto(
     `${path}?requirementId=${requirementId}&state=retired&executionStatus=failed&method=api&priority=P1&code=FX-C-1`,
   );
   await expect(button).toBeEnabled();
-  const download = page.waitForEvent('download');
   await button.click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Excel', exact: true }).click();
   expect((await download).suggestedFilename()).toBe('test-cases.xlsx');
   expect(exported).toHaveLength(1);
   expect(Object.fromEntries(exported[0]?.searchParams ?? [])).toEqual({

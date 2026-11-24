@@ -1,7 +1,4 @@
-import {
-  documentFieldsSchema,
-  documentResponseSchema,
-} from '../../../common/rich-text/rich-text.js';
+import { documentFieldsSchema, richDocumentSchema } from '../../../common/rich-text/rich-text.js';
 import { z } from 'zod';
 import { businessCodeSchema } from '../../work-items/business-code.js';
 import {
@@ -24,6 +21,14 @@ export const defectResolution = z.enum([
 ]);
 export const defectSeverity = z.enum(['critical', 'high', 'medium', 'low']);
 export const defectScene = z.enum(['online', 'offline']);
+export const defectCategory = z.enum([
+  'FUNCTIONAL',
+  'EXPERIENCE',
+  'PERFORMANCE',
+  'SECURITY_COMPLIANCE',
+  'UNCLEAR_REQUIREMENT',
+]);
+const defectCategoryFilter = defectCategory.or(z.literal('UNCLASSIFIED'));
 export const defectPersonScope = z.enum(['assigned_to_me', 'reported_by_me', 'all', 'selected']);
 export const defectPersonField = z.enum(['assignee', 'reporter']);
 const queryArray = <T extends z.ZodType>(item: T) =>
@@ -44,6 +49,7 @@ export const defectQuery = z
     resolution: queryArray(defectResolution),
     severity: queryArray(defectSeverity),
     scene: queryArray(defectScene),
+    category: defectCategoryFilter.optional(),
     priority: queryArray(prioritySchema),
     keyword: z.string().trim().max(100).optional(),
   })
@@ -65,22 +71,13 @@ export const defectQuery = z
   });
 
 export const defectCreate = z.strictObject({
-  documents: documentFieldsSchema([
-    'descriptionMd',
-    'expectedMd',
-    'actualMd',
-    'reproStepsMd',
-    'environmentMd',
-  ]),
+  documents: documentFieldsSchema(['descriptionMd']),
   title: z.string().trim().min(1).max(200),
   descriptionMd: markdownSchema.nullable().optional(),
-  expectedMd: markdownSchema.nullable().optional(),
-  actualMd: markdownSchema.nullable().optional(),
-  reproStepsMd: markdownSchema.nullable().optional(),
-  environmentMd: markdownSchema.nullable().optional(),
   attachments: attachmentsSchema.default({ mountIds: [] }),
   severity: defectSeverity.default('medium'),
   scene: defectScene.optional(),
+  category: defectCategory.optional(),
   priority: prioritySchema.default('P2'),
   requirementId: z
     .uuid()
@@ -92,23 +89,14 @@ export const defectCreate = z.strictObject({
 });
 
 export const defectPatch = z.strictObject({
-  documents: documentFieldsSchema([
-    'descriptionMd',
-    'expectedMd',
-    'actualMd',
-    'reproStepsMd',
-    'environmentMd',
-  ]),
+  documents: documentFieldsSchema(['descriptionMd']),
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
   descriptionMd: markdownSchema.nullable().optional(),
-  expectedMd: markdownSchema.nullable().optional(),
-  actualMd: markdownSchema.nullable().optional(),
-  reproStepsMd: markdownSchema.nullable().optional(),
-  environmentMd: markdownSchema.nullable().optional(),
   attachments: attachmentsSchema.optional(),
   severity: defectSeverity.optional(),
   scene: defectScene.optional(),
+  category: defectCategory.optional(),
   priority: prioritySchema.optional(),
   requirementId: z.uuid().nullable().optional(),
   assigneeId: z.uuid().nullable().optional(),
@@ -151,6 +139,7 @@ export const defectSummary = z.strictObject({
   resolution: defectResolution.nullable(),
   severity: defectSeverity,
   scene: defectScene.default('offline'),
+  category: defectCategory.nullable().default(null),
   priority: prioritySchema,
   reporter: userSummary,
   assignee: userSummary.nullable(),
@@ -174,12 +163,8 @@ export const defectSummary = z.strictObject({
 });
 
 export const defectResponse = defectSummary.extend({
-  documents: documentResponseSchema,
+  documents: z.object({ descriptionMd: richDocumentSchema.optional() }).optional(),
   descriptionMd: z.string().nullable(),
-  expectedMd: z.string().nullable(),
-  actualMd: z.string().nullable(),
-  reproStepsMd: z.string().nullable(),
-  environmentMd: z.string().nullable(),
   resolutionReasonMd: z.string().nullable(),
   latestFix: z
     .strictObject({

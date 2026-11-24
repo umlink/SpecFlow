@@ -13,6 +13,8 @@ export function TestCaseModuleSelect({
   onChange,
   disabled,
   filter = false,
+  className,
+  popupClassName,
 }: {
   tenantId: string;
   projectId: string;
@@ -21,6 +23,8 @@ export function TestCaseModuleSelect({
   onChange: (value: SearchSelectOption | null) => void;
   disabled?: boolean;
   filter?: boolean;
+  className?: string;
+  popupClassName?: string;
 }) {
   const load = useCallback(
     async ({ search, cursor, limit, signal }: SearchSelectRequest) => {
@@ -48,6 +52,8 @@ export function TestCaseModuleSelect({
       label="业务模块"
       placeholder={filter ? '全部业务模块' : '选择业务模块'}
       searchPlaceholder="搜索业务模块"
+      className={className}
+      popupClassName={popupClassName}
       queryKey={[
         'tenant',
         tenantId,

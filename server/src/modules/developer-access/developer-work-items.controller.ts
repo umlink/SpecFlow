@@ -34,6 +34,7 @@ const createCase = project.extend({
 });
 const updateCase = caseTarget.extend({ data: cases.testCasePatch, idempotencyKey: key });
 const executeCase = caseTarget.extend({ data: cases.testCaseExecution, idempotencyKey: key });
+const smokeCase = caseTarget.extend({ data: cases.testCaseSmoke, idempotencyKey: key });
 const actionCase = caseTarget.extend({ data: cases.testCaseAction, idempotencyKey: key });
 const createTask = project.extend({
   data: tasks.taskCreate.omit({ assigneeId: true }),
@@ -60,12 +61,9 @@ const updateDefect = project.extend({
     version: true,
     title: true,
     descriptionMd: true,
-    expectedMd: true,
-    actualMd: true,
-    reproStepsMd: true,
-    environmentMd: true,
     severity: true,
     scene: true,
+    category: true,
     priority: true,
   }),
 });
@@ -177,6 +175,26 @@ export class DeveloperWorkItemsController {
     @Body({ schema: executeCase }) input: z.infer<typeof executeCase>,
   ) {
     return this.cases.setExecutionStatus(
+      actor,
+      this.tenant(actor),
+      input.projectId,
+      input.caseId,
+      input.data,
+      input.idempotencyKey,
+    );
+  }
+  @Post('test-cases/smoke-status')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerTestCaseSmoke',
+    status: 200,
+    response: cases.testCaseResponse,
+  })
+  recordSmoke(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: smokeCase }) input: z.infer<typeof smokeCase>,
+  ) {
+    return this.cases.setSmokeStatus(
       actor,
       this.tenant(actor),
       input.projectId,

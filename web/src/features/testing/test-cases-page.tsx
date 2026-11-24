@@ -1,17 +1,13 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
-import { isPriority } from '@/lib/work-item-definitions';
-import { priorityValues } from '@/lib/work-item-definitions';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { isPriority, priorityValues } from '@/lib/work-item-definitions';
+import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Plus, RefreshCw, RotateCcw, TestTube2, Upload } from 'lucide-react';
+import { Plus, RefreshCw, RotateCcw, Search, TestTube2, Upload } from 'lucide-react';
 import { DataTable, DataTableValue } from '@/components/common/data-table';
-import {
-  RemoteSearchSelect,
-  type SearchSelectOption,
-  type SearchSelectRequest,
-} from '@/components/common/remote-search-select';
+import type { SearchSelectOption } from '@/components/common/remote-search-select';
+import { CopyCodeButton } from '@/components/business/copy-code-button';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,11 +20,16 @@ import {
   SelectValue,
 } from '@/components/common/option-dropdown';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { listRequirements } from '@/features/requirements/api';
-import { requirementDetailQuery } from '@/features/requirements/queries';
+import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requirements';
+import { useUrlDraft } from '@/hooks/use-url-draft';
 import { testCaseListInfiniteQuery, testCaseQuery } from './queries';
-import { testCaseExecutionStatusSchema, type TestCase, type TestCaseSummary } from './schemas';
-import { executionStatusLabels } from './test-case-status';
+import {
+  testCaseExecutionStatusSchema,
+  testCaseSmokeStatusSchema,
+  type TestCase,
+  type TestCaseSummary,
+} from './schemas';
+import { executionStatusLabels, smokeStatusLabels, TestCaseSmokeBadge } from './test-case-status';
 import { RequirementChangeNotice } from './requirement-change-notice';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { TestCaseEditorDialog } from './test-case-editor-dialog';
@@ -49,6 +50,11 @@ import { CreateDefectDialog } from '@/features/defects';
 import { useProjectAccess } from '@/features/projects';
 
 const methodLabels = { manual: '人工', api: '接口', browser: '浏览器', script: '脚本' };
+const filterWidth = 'w-32 max-w-full';
+const searchFilterWidths = {
+  className: `${filterWidth} min-w-0`,
+  popupClassName: 'min-w-[206px]',
+};
 export function TestCasesPage() {
   const { tenantId = '', projectId = '' } = useParams();
   return (
@@ -61,7 +67,6 @@ export function TestCasesPage() {
 }
 function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projectId: string }) {
   const [params, setParams] = useSearchParams();
-  const [selectedRequirement, setSelectedRequirement] = useState<SearchSelectOption | null>(null);
   const [selectedModule, setSelectedModule] = useState<SearchSelectOption | null>(null);
   const [selectedAssignee, setSelectedAssignee] = useState<SearchSelectOption | null>(null);
   const [editingCase, setEditingCase] = useState<TestCase>();
@@ -90,11 +95,11 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
         ? undefined
         : 'active';
   const status = testCaseExecutionStatusSchema.safeParse(params.get('executionStatus'));
+  const smokeStatus = testCaseSmokeStatusSchema.safeParse(params.get('smokeStatus'));
   const method = params.get('method');
   const priority = params.get('priority');
   const code = params.get('code') ?? '';
-  // 编号输入保持非受控：只在点击「查询」或回车时写入 URL，避免逐字触发请求。
-  const codeInput = useRef<HTMLInputElement>(null);
+  const [codeDraft, setCodeDraft] = useUrlDraft(code);
   function update(key: string, value: string | null) {
     setParams((old) => {
       const next = new URLSearchParams(old);
@@ -103,15 +108,13 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       return next;
     });
   }
-  function submitFilters() {
-    update('code', codeInput.current?.value.trim() || null);
-  }
   const filters: Omit<TestCaseListQuery, 'limit' | 'cursor'> = {
     ...(businessModuleId ? { businessModuleId } : {}),
     ...(assigneeId ? { assigneeId } : {}),
     ...(requirementId ? { requirementId } : {}),
     ...(state ? { state } : {}),
     ...(status.success ? { executionStatus: status.data } : {}),
+    ...(smokeStatus.success ? { smokeStatus: smokeStatus.data } : {}),
     ...(method === 'manual' || method === 'api' || method === 'browser' || method === 'script'
       ? { method }
       : {}),
@@ -129,33 +132,29 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
     ...requirementDetailQuery(tenantId, projectId, requirementId ?? ''),
     enabled: Boolean(requirementId),
   });
-  const loadRequirements = useCallback(
-    async ({ search, cursor, limit, signal }: SearchSelectRequest) => {
-      const page = await listRequirements(
-        tenantId,
-        projectId,
-        { q: search },
-        cursor ?? null,
-        limit,
-        signal,
-      );
-      return {
-        items: page.items.map((item) => ({
-          value: item.id,
-          label: `${item.code} · ${item.title}`,
-        })),
-        total: page.total,
-        nextCursor: page.pageInfo.nextCursor,
-      };
-    },
-    [tenantId, projectId],
-  );
   const columns: ColumnDef<TestCaseSummary>[] = [
-    { id: 'code', header: '编码', accessorKey: 'code', size: 140, enableHiding: false },
+    {
+      id: 'code',
+      header: '编码',
+      size: 140,
+      enableHiding: false,
+      cell: DataTableValue,
+      accessorFn: (row) => (
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <span
+            title={row.code}
+            className="min-w-0 flex-1 truncate font-mono text-[11px] font-semibold text-muted-foreground"
+          >
+            {row.code}
+          </span>
+          <CopyCodeButton code={row.code} />
+        </span>
+      ),
+    },
     {
       id: 'title',
       header: '用例名称',
-      size: 320,
+      size: 280,
       enableHiding: false,
       cell: DataTableValue,
       accessorFn: (row) => (
@@ -178,7 +177,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
     {
       id: 'businessModule',
       header: '业务模块',
-      size: 160,
+      size: 220,
       cell: DataTableValue,
       accessorFn: (row) => (
         <TestCaseModuleField
@@ -209,6 +208,13 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           onFailed={(updated) => setDefectTarget((current) => current ?? updated)}
         />
       ),
+    },
+    {
+      id: 'smokeStatus',
+      header: '冒烟状态',
+      size: 120,
+      cell: DataTableValue,
+      accessorFn: (row) => <TestCaseSmokeBadge status={row.smokeStatus} />,
     },
     {
       id: 'priority',
@@ -259,35 +265,23 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       <div
         role="group"
         aria-label="用例筛选"
-        className="flex shrink-0 flex-wrap items-center gap-2"
+        className="flex shrink-0 flex-wrap items-center gap-3"
       >
-        <RemoteSearchSelect
-          label="需求范围"
-          placeholder="全部需求"
-          searchPlaceholder="搜索需求名称或编号"
-          className="w-60 max-w-full"
-          loadOptions={loadRequirements}
-          queryKey={['tenant', tenantId, 'project', projectId, 'testing', 'requirements']}
-          pinnedOptions={[{ value: '', label: '全部需求' }]}
-          value={
-            requirementId
-              ? {
-                  value: requirementId,
-                  label:
-                    selectedRequirement?.value === requirementId
-                      ? selectedRequirement.label
-                      : requirement.data
-                        ? `${requirement.data.code} · ${requirement.data.title}`
-                        : '所选需求',
-                }
-              : null
-          }
+        <RequirementSearchSelect
+          tenantId={tenantId}
+          projectId={projectId}
+          mode="filter"
+          includeUnlinked={false}
+          showOptionDetails
+          className={searchFilterWidths.className}
+          value={requirementId ?? ''}
+          selectedLabel={requirement.data?.title}
           onChange={(next) => {
-            setSelectedRequirement(next);
+            if ((next ?? '') === (requirementId ?? '')) return;
             setSelectedModule(null);
             setParams((old) => {
               const updated = new URLSearchParams(old);
-              if (next?.value) updated.set('requirementId', next.value);
+              if (next) updated.set('requirementId', next);
               else updated.delete('requirementId');
               updated.delete('businessModuleId');
               return updated;
@@ -295,6 +289,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           }}
         />
         <TestCaseModuleSelect
+          {...searchFilterWidths}
           tenantId={tenantId}
           projectId={projectId}
           requirementId={requirementId}
@@ -316,7 +311,100 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             update('businessModuleId', option?.value ?? null);
           }}
         />
+        <Select
+          value={status.success ? status.data : 'all'}
+          onValueChange={(value) => update('executionStatus', value)}
+        >
+          <SelectTrigger className={filterWidth} aria-label="测试状态">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start">
+            <SelectItem value="all" closeOnClick>
+              全部测试状态
+            </SelectItem>
+            {Object.entries(executionStatusLabels).map(([value, label]) => (
+              <SelectItem key={value} value={value} closeOnClick>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={smokeStatus.success ? smokeStatus.data : 'all'}
+          onValueChange={(value) => update('smokeStatus', value)}
+        >
+          <SelectTrigger className={filterWidth} aria-label="冒烟状态">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start">
+            <SelectItem value="all" closeOnClick>
+              全部冒烟状态
+            </SelectItem>
+            {Object.entries(smokeStatusLabels).map(([value, label]) => (
+              <SelectItem key={value} value={value} closeOnClick>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={state ?? 'all'}
+          onValueChange={(value) => {
+            if (value)
+              setParams((old) => {
+                const next = new URLSearchParams(old);
+                next.set('state', value);
+                return next;
+              });
+          }}
+        >
+          <SelectTrigger className={filterWidth} aria-label="用例状态">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start">
+            <SelectItem value="active" closeOnClick>
+              有效用例
+            </SelectItem>
+            <SelectItem value="retired" closeOnClick>
+              已停用
+            </SelectItem>
+            <SelectItem value="all" closeOnClick>
+              全部用例
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={priority ?? 'all'} onValueChange={(value) => update('priority', value)}>
+          <SelectTrigger className={filterWidth} aria-label="优先级">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start">
+            <SelectItem value="all" closeOnClick>
+              全部优先级
+            </SelectItem>
+            {priorityValues.map((value) => (
+              <SelectItem key={value} value={value} closeOnClick>
+                <PriorityBadge priority={value} />
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={method ?? 'all'} onValueChange={(value) => update('method', value)}>
+          <SelectTrigger className={filterWidth} aria-label="测试方式">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start">
+            <SelectItem value="all" closeOnClick>
+              全部方式
+            </SelectItem>
+            {Object.entries(methodLabels).map(([value, label]) => (
+              <SelectItem key={value} value={value} closeOnClick>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <TestCaseAssigneeSelect
+          {...searchFilterWidths}
           tenantId={tenantId}
           projectId={projectId}
           filter
@@ -337,94 +425,38 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             update('assigneeId', option?.value ?? null);
           }}
         />
-        <Select
-          value={status.success ? status.data : 'all'}
-          onValueChange={(value) => update('executionStatus', value)}
-        >
-          <SelectTrigger aria-label="测试状态">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部测试状态</SelectItem>
-            {Object.entries(executionStatusLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={state ?? 'all'}
-          onValueChange={(value) => {
-            if (value)
-              setParams((old) => {
-                const next = new URLSearchParams(old);
-                next.set('state', value);
-                return next;
-              });
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            update('code', codeDraft.trim() || null);
           }}
         >
-          <SelectTrigger aria-label="用例状态">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="active">有效用例</SelectItem>
-            <SelectItem value="retired">已停用</SelectItem>
-            <SelectItem value="all">全部用例</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={priority ?? 'all'} onValueChange={(value) => update('priority', value)}>
-          <SelectTrigger aria-label="优先级">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部优先级</SelectItem>
-            {priorityValues.map((value) => (
-              <SelectItem key={value} value={value}>
-                <PriorityBadge priority={value} />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={method ?? 'all'} onValueChange={(value) => update('method', value)}>
-          <SelectTrigger aria-label="测试方式">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部方式</SelectItem>
-            {Object.entries(methodLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Input
-          key={code}
-          ref={codeInput}
-          aria-label="按用例编号筛选"
-          placeholder="按用例编号筛选"
-          defaultValue={code}
-          className="h-7 w-40 border-transparent bg-secondary text-xs"
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') submitFilters();
-          }}
-        />
-        <Button size="sm" onClick={submitFilters}>
-          查询
-        </Button>
+          <Input
+            value={codeDraft}
+            onChange={(event) => setCodeDraft(event.target.value)}
+            placeholder="按编码，如 C-0001"
+            aria-label="按用例编号筛选"
+            className="h-7 w-36 border-transparent bg-secondary text-xs"
+          />
+          <Button type="submit" size="sm">
+            <Search data-icon="inline-start" />
+            查询
+          </Button>
+        </form>
         <Button
+          type="button"
           size="sm"
           variant="secondary"
           onClick={() => {
-            setSelectedRequirement(null);
             setSelectedModule(null);
             setSelectedAssignee(null);
-            if (codeInput.current) codeInput.current.value = '';
+            setCodeDraft('');
             setParams((old) => {
               const next = new URLSearchParams(old);
               for (const key of [
                 'executionStatus',
+                'smokeStatus',
                 'state',
                 'priority',
                 'method',
@@ -451,24 +483,28 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           </span>
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          {!requirementId && (
-            <span className="text-xs text-muted-foreground">导入或导出前请选择需求</span>
-          )}
           <TestCaseExportMenu
             tenantId={tenantId}
             projectId={projectId}
             disabled={!requirementId || requirement.isError}
             filters={{ ...filters, requirementId: requirementId ?? '' }}
           />
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={!requirementId || requirement.isError}
-            onClick={() => setImportOpen(true)}
-          >
-            <Upload data-icon="inline-start" />
-            导入
-          </Button>
+          <Tooltip disabled={Boolean(requirementId)}>
+            <TooltipTrigger
+              render={<span className="inline-flex" tabIndex={requirementId ? undefined : 0} />}
+            >
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!requirementId || requirement.isError}
+                onClick={() => setImportOpen(true)}
+              >
+                <Upload data-icon="inline-start" />
+                导入
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>请先选择需求再导入</TooltipContent>
+          </Tooltip>
           <Button
             size="sm"
             variant="outline"
@@ -563,7 +599,8 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           getRowId={(row) => row.id}
           resetKey={`${tenantId}:${projectId}:${params.toString()}`}
           storageKey="aiflow:test-cases:v2"
-          growColumnId="title"
+          growColumnId="assignee"
+          stickyLastColumn
           fitContent
           totalCount={query.data?.pages[0]?.total}
           hasMore={query.hasNextPage}

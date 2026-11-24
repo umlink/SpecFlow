@@ -42,6 +42,125 @@ async function createCase() {
   expect(response.statusCode, response.body).toBe(200);
   return dto.testCaseResponse.parse(response.json<unknown>());
 }
+describe('case smoke results', () => {
+  it('stores smoke notes independently of execution and keeps the latest write on replay', async () => {
+    const row = await createCase();
+    const path = `/test-cases/${row.id}/smoke-status`;
+    expect(row).toMatchObject({ smokeStatus: 'pending', smokeNote: null });
+    const request = {
+      version: row.version,
+      status: 'mock_passed',
+      note: '  Mock 支付回调，已验证订单状态。  ',
+    };
+    for (const status of ['mock_passed', 'failed', 'blocked']) {
+      expect(
+        (await f.request(f.member, 'POST', path, { version: row.version, status, note: '  ' }))
+          .statusCode,
+      ).toBe(400);
+    }
+    expect((await f.request(f.outsider, 'POST', path, request)).statusCode).not.toBe(200);
+    const key = newId();
+    const saved = await f.request(f.member, 'POST', path, request, key);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const first = dto.testCaseResponse.parse(saved.json<unknown>());
+    expect(first).toMatchObject({
+      smokeStatus: 'mock_passed',
+      smokeNote: request.note.trim(),
+      executionStatus: 'pending',
+    });
+
+    const supplemental = { ...request, note: '补充证据：已核对订单及支付状态。' };
+    expect((await f.request(f.member, 'POST', path, supplemental)).statusCode).toBe(409);
+    const updated = await f.request(f.member, 'POST', path, {
+      ...supplemental,
+      version: first.version,
+    });
+    expect(updated.statusCode, updated.body).toBe(200);
+    const latest = dto.testCaseResponse.parse(updated.json<unknown>());
+    expect(latest.smokeNote).toBe(supplemental.note);
+    expect((await f.request(f.member, 'POST', path, request, key)).json<unknown>()).toEqual(
+      saved.json<unknown>(),
+    );
+    expect(await f.db.testCases.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({
+      version: latest.version,
+      smokeNote: supplemental.note,
+    });
+    expect(
+      await f.db.auditLogs.count({ where: { objectId: row.id, action: 'test_case.smoke' } }),
+    ).toBe(2);
+
+    const passed = await f.request(f.member, 'POST', path, {
+      version: latest.version,
+      status: 'passed',
+    });
+    expect(passed.statusCode, passed.body).toBe(200);
+    expect(passed.json<unknown>()).toMatchObject({ smokeStatus: 'passed', smokeNote: null });
+    const list = await f.request(
+      f.member,
+      'GET',
+      `/test-cases?requirementId=${row.requirementId}&smokeStatus=passed`,
+    );
+    expect(list.statusCode, list.body).toBe(200);
+    expect(dto.testCaseList.parse(list.json<unknown>()).items).toMatchObject([
+      { id: row.id, smokeStatus: 'passed' },
+    ]);
+  });
+
+  it('keeps smoke results on unchanged input, resets changed steps, and upgrades old receipts', async () => {
+    const row = await createCase();
+    const base = `/test-cases/${row.id}`;
+    const body = { version: row.version, status: 'passed' };
+    const key = newId();
+    const execution = await f.request(f.member, 'POST', `${base}/execution-status`, body, key);
+    expect(execution.statusCode, execution.body).toBe(200);
+    const formal = dto.testCaseResponse.parse(execution.json<unknown>());
+    const { smokeStatus, smokeNote, ...oldReceipt } = formal;
+    expect([smokeStatus, smokeNote]).toEqual(['pending', null]);
+    await f.db.idempotencyKeys.updateMany({
+      where: { tenantId: f.tenantId, scope: 'testing.cases.execution', key },
+      data: { responseJson: oldReceipt },
+    });
+    const saved = await f.request(f.member, 'POST', `${base}/smoke-status`, {
+      version: formal.version,
+      status: 'blocked',
+      note: '测试账号暂无法完成支付。',
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const current = dto.testCaseResponse.parse(saved.json<unknown>());
+    const replay = await f.request(f.member, 'POST', `${base}/execution-status`, body, key);
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(replay.json<unknown>()).toEqual(formal);
+
+    const unchanged = await f.request(f.member, 'PATCH', base, {
+      version: current.version,
+      title: '更新名称',
+      method: current.method,
+      preconditionMd: current.preconditionMd,
+      steps: current.steps,
+    });
+    expect(unchanged.statusCode, unchanged.body).toBe(200);
+    const edited = dto.testCaseResponse.parse(unchanged.json<unknown>());
+    expect(edited).toMatchObject({ smokeStatus: 'blocked', smokeNote: current.smokeNote });
+    const changed = await f.request(f.member, 'PATCH', base, {
+      version: edited.version,
+      steps: [{ ...edited.steps[0], action: '使用支付账号打开页面' }],
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    const reset = dto.testCaseResponse.parse(changed.json<unknown>());
+    expect(reset).toMatchObject({ smokeStatus: 'pending', smokeNote: null });
+    const retired = await f.request(f.member, 'POST', `${base}/retire`, { version: reset.version });
+    expect(retired.statusCode, retired.body).toBe(200);
+    expect(
+      (
+        await f.request(f.member, 'POST', `${base}/smoke-status`, {
+          version: reset.version + 1,
+          status: 'passed',
+        })
+      ).statusCode,
+    ).toBe(409);
+  });
+});
+
 describe('direct case execution', () => {
   it('stores three states, rejects stale versions and replays without reversing a later result', async () => {
     const row = await createCase();

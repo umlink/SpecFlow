@@ -431,7 +431,7 @@ export function MarkdownEditor({
       className={cn(
         'flex min-w-0 flex-col overflow-hidden bg-background',
         fullScreen
-          ? 'h-full min-h-0 flex-1'
+          ? 'h-full min-h-0 flex-1 border border-input'
           : fill
             ? 'min-h-0 flex-1 rounded-none'
             : 'rounded-md border border-input',
@@ -736,7 +736,7 @@ export function MarkdownEditor({
       <DialogContent
         scrollable={false}
         showCloseButton={false}
-        className="top-0 left-0 h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 gap-0 rounded-none p-0 sm:max-w-none"
+        className="top-0 left-0 h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 gap-0 rounded-none p-0 ring-0 sm:max-w-none"
       >
         <DialogHeader className="sr-only">
           <DialogTitle>{ariaLabel}全屏编辑</DialogTitle>

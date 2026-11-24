@@ -14,7 +14,7 @@ import {
   buildAiWorkItemRequest,
   getAiWorkItemHint,
   type AiWorkItemReference,
-  type RequirementAiIntent,
+  type AiWorkItemIntent,
 } from '@/lib/ai-work-item-reference';
 import './copy-for-ai-button.css';
 
@@ -27,7 +27,7 @@ export function CopyForAiButton({
 }: {
   reference: AiWorkItemReference;
   successFeedback?: 'message' | 'button';
-  intent?: RequirementAiIntent;
+  intent?: AiWorkItemIntent;
   label?: string;
   showInstructionTooltip?: boolean;
 }) {

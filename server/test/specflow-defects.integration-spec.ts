@@ -47,10 +47,8 @@ async function create(projectId = f.projectId, assigneeId = f.member.userId, sta
       assigneeId,
       createdBy: f.member.userId,
       status,
-      reproStepsMd: '点击保存',
-      expectedMd: '保存成功',
-      actualMd: '请求失败',
-      environmentMd: 'test',
+      descriptionMd:
+        '### 1. 复现步骤\n\n点击保存\n\n### 2. 实际结果\n\n请求失败\n\n### 3. 期望结果\n\n保存成功\n\n### 4. 环境信息\n\ntest',
     },
   });
 }
@@ -136,6 +134,7 @@ describe('SpecFlow assigned defects and manual closure', () => {
   it('lists only assigned active work across accessible projects with stable pages', async () => {
     const a = await create(),
       b = await create(project2);
+    await f.db.defects.update({ where: { id: a.id }, data: { category: 'PERFORMANCE' } });
     const assignedElsewhere = await create(f.projectId, f.leader.userId);
     const fixed = await create(f.projectId, f.member.userId, 'ready_for_retest');
     const first = await post('query', { limit: 1 });
@@ -149,6 +148,12 @@ describe('SpecFlow assigned defects and manual closure', () => {
     expect(new Set([...page.items, ...next.items].map((item) => item.id))).toEqual(
       new Set([a.id, b.id]),
     );
+    expect([...page.items, ...next.items]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: a.id, category: 'PERFORMANCE' }),
+        expect.objectContaining({ id: b.id, category: null }),
+      ]),
+    );
     expect(page.items.map((item) => item.id)).not.toContain(assignedElsewhere.id);
     expect(page.items.map((item) => item.id)).not.toContain(fixed.id);
     expect((await post('query', { projectId: f.projectId })).statusCode).toBe(400);
@@ -158,7 +163,9 @@ describe('SpecFlow assigned defects and manual closure', () => {
     expect(selected.items.map((item) => item.id)).toContain(fixed.id);
     const read = await post('context', { projectId: f.projectId, defectId: a.id });
     expect(read.statusCode, read.body).toBe(200);
-    expect(defectResponse.parse(read.json<unknown>()).reproStepsMd).toBe('点击保存');
+    const context = defectResponse.parse(read.json<unknown>());
+    expect(context.descriptionMd).toContain('点击保存');
+    expect(context.category).toBe('PERFORMANCE');
     expect(read.headers['cache-control']).toContain('no-store');
     expect((await post('context', { projectId: other.projectId, defectId: a.id })).statusCode).toBe(
       404,

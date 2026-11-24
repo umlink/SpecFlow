@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { TitleInput } from '@/components/common/title-input';
 import {
   Select,
   SelectContent,
@@ -220,14 +220,13 @@ export function TestCaseEditorDialog({
             <DialogTitle className="sr-only">
               {testCase ? '编辑测试用例' : '新建测试用例'}
             </DialogTitle>
-            <Input
+            <TitleInput
               id="test-case-title"
               aria-label="用例名称"
               placeholder="用例名称"
               maxLength={200}
               autoComplete="off"
               disabled={mutation.isPending}
-              className="h-8 border-transparent bg-transparent px-1 text-lg font-semibold shadow-none hover:bg-secondary/60 focus-visible:border-input"
               {...form.register('title')}
             />
             <FieldError errors={[form.formState.errors.title]} />

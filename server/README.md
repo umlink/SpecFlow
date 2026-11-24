@@ -44,6 +44,12 @@ pnpm seed:demo
 
 数据结构以 [Prisma schema](prisma/schema.prisma) 和 [迁移目录](prisma/migrations) 为准；目标库是否已应用须通过 `db:migrate:status` 核对。迁移保留历史，使用 `migrate deploy` 发布，不对共享环境 reset/db push。生产迁移单独使用 DDL 账号，运行服务使用 DML 账号。数据库连接池示例每副本 10；副本总连接另计迁移和运维余量，以目标环境实际配置为准。
 
+缺陷正文统一使用 `description_md` 和对应的富文本 JSON。`20261124000100_remove_defect_body_fields` 直接删除独立的复现步骤、实际结果、期望结果和环境信息列，并清理对应的富文本键。部署时与新后端、网页和 SpecFlow 3.0.0 同批升级，已删除字段中的旧内容不回填。
+
+`20261124000200_add_defect_category` 新增可空的 `defects.category`。历史记录和省略此字段的旧请求保留 `NULL`；`UNCLASSIFIED` 仅用于筛选空值。执行结构变更后再部署支持缺陷类型的后端。
+
+`20261124000300_add_test_case_smoke_status` 新增测试用例的冒烟状态和说明，已有用例默认待冒烟。先应用迁移，再部署使用新字段的后端、网页和 Skill。
+
 启动新版本前应用待执行迁移，包括需求资料、验收标准、标签/子任务、富文本及编码助手等相关增量；不根据源码存在推断目标库已就绪。HTML 交互稿使用 parse5 静态解析与沙箱 iframe 隔离预览（独立来源或同源），配置见 [部署说明](../deploy/README.md)。
 
 移除迭代附件的迁移须在旧服务停止后执行。迁移删除迭代的独立和正文附件引用，将失去最后引用的文件交给现有后台任务清理，保留其他业务仍在引用的文件与迭代目标正文。

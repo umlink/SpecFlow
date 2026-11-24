@@ -2,10 +2,10 @@
 name: specflow-plan
 description: 分析 SpecFlow 需求与 PRD 的任务覆盖，规划增量任务，并在确认具体清单后导入。用于需求拆解和补齐任务，不执行代码或自动完成任务。
 metadata:
-  version: 2.0.0
+  version: 3.0.0
 ---
 
-版本：`2.0.0`。
+版本：`3.0.0`。
 
 # SpecFlow 任务规划
 

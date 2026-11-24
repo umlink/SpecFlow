@@ -4,6 +4,12 @@ import { BusinessError } from '../../../common/errors/business-error.js';
 import { prioritySchema, markdownSchema, pageQuery } from '../../work-items/work-item.dto.js';
 import { newId } from '../../../common/utils/id.js';
 export const executionStatus = z.enum(['pending', 'passed', 'failed']);
+const smokeStatusWithoutNote = z.enum(['pending', 'passed']);
+const smokeStatusWithNote = z.enum(['mock_passed', 'failed', 'blocked']);
+export const smokeStatus = z.enum([
+  ...smokeStatusWithoutNote.options,
+  ...smokeStatusWithNote.options,
+]);
 
 // Stable per-step identifier: server-issued on create, client-preserved on edit.
 export const stepIdSchema = z
@@ -94,6 +100,18 @@ export const testCaseExecution = z.strictObject({
   summaryMd: z.string().trim().min(1).max(1000).optional(),
 });
 
+export const testCaseSmoke = z.discriminatedUnion('status', [
+  z.strictObject({
+    version: z.number().int().nonnegative(),
+    status: smokeStatusWithoutNote,
+  }),
+  z.strictObject({
+    version: z.number().int().nonnegative(),
+    status: smokeStatusWithNote,
+    note: z.string().trim().min(1).max(1000),
+  }),
+]);
+
 export const testCaseDeleted = z.strictObject({ deleted: z.literal(true) });
 
 export const testCaseAction = z.strictObject({
@@ -111,6 +129,7 @@ export const testCaseQuery = z
     priority: prioritySchema.optional(),
     code: z.string().max(32).optional(),
     executionStatus: executionStatus.optional(),
+    smokeStatus: smokeStatus.optional(),
   })
   .refine((value) => Object.keys(value).length > 0 || true, 'Query required');
 
@@ -126,6 +145,7 @@ export const testCaseSummary = z.strictObject({
   method: testMethod,
   state: testCaseState,
   executionStatus,
+  smokeStatus,
   version: z.number().int().nonnegative(),
   createdBy: z.strictObject({ id: z.uuid(), displayName: z.string() }),
   createdAt: z.iso.datetime(),
@@ -133,6 +153,7 @@ export const testCaseSummary = z.strictObject({
 });
 
 export const testCaseResponse = testCaseSummary.extend({
+  smokeNote: z.string().nullable(),
   sourceSnapshotId: z.uuid().nullable().optional(),
   preconditionMd: z.string().nullable(),
   steps: z.array(z.strictObject({ stepId: z.string(), action: z.string(), expected: z.string() })),

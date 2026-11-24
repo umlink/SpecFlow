@@ -24,7 +24,7 @@ afterAll(async () => {
 async function create(extra: Record<string, unknown> = {}) {
   const response = await f.request(f.member, 'POST', '/defects', {
     title: '登录按钮失败',
-    actualMd: '点击后没有反应',
+    descriptionMd: '### 2. 实际结果\n\n点击后没有反应',
     requirementId,
     assigneeId: f.member.userId,
     ...extra,
@@ -69,7 +69,7 @@ async function failedTestItem() {
 }
 
 describe('defects lifecycle', () => {
-  it('replays a pre-scene request and response without changing its key or creating another defect', async () => {
+  it('replays a legacy request and response without changing its key or creating another defect', async () => {
     const key = newId();
     const body = { title: '旧客户端重试', assigneeId: null, requirementId };
     const first = await f.request(f.member, 'POST', '/defects', body, key);
@@ -77,8 +77,11 @@ describe('defects lifecycle', () => {
     const original = dto.defectResponse.parse(first.json<unknown>());
     const legacySnapshot = z.record(z.string(), z.json()).parse(first.json<unknown>());
     delete legacySnapshot.scene;
-    const { scene, ...legacyBody } = dto.defectCreate.parse(body);
+    delete legacySnapshot.category;
+    legacySnapshot.expectedMd = '旧版期望结果';
+    const { scene, category, ...legacyBody } = dto.defectCreate.parse(body);
     expect(scene).toBeUndefined();
+    expect(category).toBeUndefined();
     expect(legacyBody.title).toBe(body.title);
     await f.db.idempotencyKeys.updateMany({
       where: { tenantId: f.tenantId, userId: f.member.userId, key },
@@ -89,11 +92,60 @@ describe('defects lifecycle', () => {
     const restored = dto.defectResponse.parse(replay.json<unknown>());
     expect(restored.id).toBe(original.id);
     expect(restored.scene).toBe('offline');
+    expect(replay.json<unknown>()).toMatchObject({ category: null });
+    expect(replay.json<unknown>()).not.toHaveProperty('expectedMd');
     expect(await f.db.defects.count({ where: { tenantId: f.tenantId, title: body.title } })).toBe(
       1,
     );
     await f.db.defectStatusHistories.deleteMany({ where: { defectId: original.id } });
     await f.db.defects.delete({ where: { id: original.id } });
+  });
+  it('filters categorized and unclassified defects and protects category edits with versions', async () => {
+    const title = '类型筛选缺陷';
+    const legacy = await create({ title });
+    const categorized = await create({ title, category: 'FUNCTIONAL' });
+    expect(legacy.category).toBeNull();
+    expect(categorized.category).toBe('FUNCTIONAL');
+    const listByCategory = async (category: string) => {
+      const query = new URLSearchParams({ personScope: 'all', keyword: title, category });
+      const response = await f.request(f.member, 'GET', `/defects?${query}`);
+      expect(response.statusCode, response.body).toBe(200);
+      return dto.defectList.parse(response.json<unknown>()).items.map((item) => item.id);
+    };
+    expect(await listByCategory('UNCLASSIFIED')).toEqual([legacy.id]);
+    expect(await listByCategory('FUNCTIONAL')).toEqual([categorized.id]);
+    const exported = await f.request(
+      f.member,
+      'GET',
+      `/exports/defects.xlsx?personScope=all&category=FUNCTIONAL`,
+    );
+    expect(exported.statusCode, exported.body).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.read(Readable.from([exported.rawPayload]));
+    expect(book.getWorksheet(1)?.rowCount).toBe(2);
+    expect(book.getWorksheet(1)?.getCell('A2').value).toBe(categorized.code);
+    for (const category of ['functional', ['FUNCTIONAL'], 'UNCLASSIFIED', null]) {
+      const rejected = await f.request(f.member, 'POST', '/defects', {
+        title,
+        requirementId,
+        category,
+      });
+      expect(rejected.statusCode, rejected.body).toBe(400);
+    }
+    const patch = { version: legacy.version, category: 'UNCLEAR_REQUIREMENT' };
+    const updated = await f.request(f.member, 'PATCH', `/defects/${legacy.id}`, patch);
+    expect(updated.statusCode, updated.body).toBe(200);
+    expect(updated.json<unknown>()).toMatchObject({ category: patch.category, status: 'reported' });
+    expect((await f.request(f.member, 'PATCH', `/defects/${legacy.id}`, patch)).statusCode).toBe(
+      409,
+    );
+    expect(await listByCategory('UNCLASSIFIED')).toEqual([]);
+    expect(await listByCategory('UNCLEAR_REQUIREMENT')).toEqual([legacy.id]);
+    const row = await f.db.defects.findUniqueOrThrow({ where: { id: legacy.id } });
+    expect(row.category).toBe(patch.category);
+    const ids = [legacy.id, categorized.id];
+    await f.db.defectStatusHistories.deleteMany({ where: { defectId: { in: ids } } });
+    await f.db.defects.deleteMany({ where: { id: { in: ids } } });
   });
   it('persists scenes, defaults to offline, filters within scope and validates edits', async () => {
     const legacy = await create({ assigneeId: null });
@@ -203,7 +255,7 @@ describe('defects lifecycle', () => {
     expect(defect.status).toBe('reported');
     expect(defect.source?.testCaseId).toBe(itemId);
     expect(defect.source?.caseCode).toContain('FIXTURE-C-');
-    expect(defect.actualMd).toBeNull();
+    expect(defect.descriptionMd).toBeNull();
   });
 
   it('enforces fixed transitions, reasons, version and idempotent replay', async () => {

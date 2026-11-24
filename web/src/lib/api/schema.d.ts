@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 7be67b0fbbe9c9cf6d3121a1b171fa293bffdf89570416ec43861b262fa7cf2b
+// Generated from web/openapi.json; SHA-256: 86436a72404abeaf08f5da2d0db01e8454c57039a0e16cfe33c7f362caf9004e
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -2441,6 +2441,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/developer/test-cases/smoke-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["developerTestCaseSmoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/developer/test-cases/delete": {
         parameters: {
             query?: never;
@@ -2755,6 +2771,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["setTestCaseExecutionStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/smoke-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setTestCaseSmokeStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22573,6 +22605,7 @@ export interface operations {
                 priority?: "P0" | "P1" | "P2" | "P3";
                 code?: string;
                 executionStatus?: "pending" | "passed" | "failed";
+                smokeStatus?: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
             };
             header?: never;
             path: {
@@ -22717,6 +22750,7 @@ export interface operations {
                 priority?: "P0" | "P1" | "P2" | "P3";
                 code?: string;
                 executionStatus?: "pending" | "passed" | "failed";
+                smokeStatus?: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
             };
             header?: never;
             path: {
@@ -23297,6 +23331,7 @@ export interface operations {
                 resolution?: ("fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required")[];
                 severity?: ("critical" | "high" | "medium" | "low")[];
                 scene?: ("online" | "offline")[];
+                category?: ("FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT") | "UNCLASSIFIED";
                 priority?: ("P0" | "P1" | "P2" | "P3")[];
                 keyword?: string;
             };
@@ -29982,6 +30017,8 @@ export interface operations {
                                 severity: string;
                                 /** @enum {string} */
                                 scene: "online" | "offline";
+                                /** @enum {string|null} */
+                                category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                                 priority: string;
                                 version: number;
                                 /** Format: date-time */
@@ -30161,6 +30198,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -30200,7 +30242,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -30210,10 +30252,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;
@@ -30402,6 +30440,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -30441,7 +30484,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -30451,10 +30494,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;
@@ -30655,6 +30694,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -30694,7 +30738,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -30704,10 +30748,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;
@@ -31788,6 +31828,8 @@ export interface operations {
                         code?: string;
                         /** @enum {string} */
                         executionStatus?: "pending" | "passed" | "failed";
+                        /** @enum {string} */
+                        smokeStatus?: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                     };
                 };
             };
@@ -31829,6 +31871,8 @@ export interface operations {
                                 state: "active" | "retired";
                                 /** @enum {string} */
                                 executionStatus: "pending" | "passed" | "failed";
+                                /** @enum {string} */
+                                smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -32018,6 +32062,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -32028,6 +32074,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -32248,6 +32295,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -32258,6 +32307,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -32471,6 +32521,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -32481,6 +32533,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -32681,6 +32734,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -32691,6 +32746,224 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
+                            /** Format: uuid */
+                            sourceSnapshotId?: string | null;
+                            preconditionMd: string | null;
+                            steps: {
+                                stepId: string;
+                                action: string;
+                                expected: string;
+                            }[];
+                            sourceRefs: {
+                                /** @enum {string} */
+                                kind: "requirement" | "prd" | "prototype";
+                                id: string;
+                                ref?: string;
+                            }[];
+                            applicabilityMd: string | null;
+                            updatedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            };
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    developerTestCaseSmoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    projectId: string;
+                    /** Format: uuid */
+                    caseId: string;
+                    data: {
+                        version: number;
+                        /** @enum {string} */
+                        status: "pending" | "passed";
+                    } | {
+                        version: number;
+                        /** @enum {string} */
+                        status: "mock_passed" | "failed" | "blocked";
+                        note: string;
+                    };
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            businessModule: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            /** Format: uuid */
+                            projectId: string;
+                            /** Format: uuid */
+                            requirementId: string;
+                            title: string;
+                            /** @enum {string} */
+                            priority: "P0" | "P1" | "P2" | "P3";
+                            /** @enum {string} */
+                            method: "api" | "browser" | "script" | "manual";
+                            /** @enum {string} */
+                            state: "active" | "retired";
+                            /** @enum {string} */
+                            executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
+                            version: number;
+                            createdBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -33041,6 +33314,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -33051,6 +33326,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -33248,6 +33524,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -33258,6 +33536,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -33853,10 +34132,6 @@ export interface operations {
                         };
                         title: string;
                         descriptionMd?: string | null;
-                        expectedMd?: string | null;
-                        actualMd?: string | null;
-                        reproStepsMd?: string | null;
-                        environmentMd?: string | null;
                         /**
                          * @default {
                          *       "mountIds": []
@@ -33872,6 +34147,8 @@ export interface operations {
                         severity?: "critical" | "high" | "medium" | "low";
                         /** @enum {string} */
                         scene?: "online" | "offline";
+                        /** @enum {string} */
+                        category?: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT";
                         /**
                          * @default P2
                          * @enum {string}
@@ -33916,6 +34193,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -33955,7 +34237,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -33965,10 +34247,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;
@@ -34124,14 +34402,12 @@ export interface operations {
                         version: number;
                         title?: string;
                         descriptionMd?: string | null;
-                        expectedMd?: string | null;
-                        actualMd?: string | null;
-                        reproStepsMd?: string | null;
-                        environmentMd?: string | null;
                         /** @enum {string} */
                         severity?: "critical" | "high" | "medium" | "low";
                         /** @enum {string} */
                         scene?: "online" | "offline";
+                        /** @enum {string} */
+                        category?: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT";
                         /** @enum {string} */
                         priority?: "P0" | "P1" | "P2" | "P3";
                     };
@@ -34165,6 +34441,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -34204,7 +34485,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -34214,10 +34495,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;
@@ -35973,6 +36250,7 @@ export interface operations {
                 priority?: "P0" | "P1" | "P2" | "P3";
                 code?: string;
                 executionStatus?: "pending" | "passed" | "failed";
+                smokeStatus?: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
             };
             header?: never;
             path: {
@@ -36020,6 +36298,8 @@ export interface operations {
                                 state: "active" | "retired";
                                 /** @enum {string} */
                                 executionStatus: "pending" | "passed" | "failed";
+                                /** @enum {string} */
+                                smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -36230,6 +36510,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -36240,6 +36522,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -36729,6 +37012,7 @@ export interface operations {
                 priority?: "P0" | "P1" | "P2" | "P3";
                 code?: string;
                 executionStatus?: "pending" | "passed" | "failed";
+                smokeStatus?: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
             };
             header?: never;
             path: {
@@ -36775,6 +37059,8 @@ export interface operations {
                                 state: "active" | "retired";
                                 /** @enum {string} */
                                 executionStatus: "pending" | "passed" | "failed";
+                                /** @enum {string} */
+                                smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                                 version: number;
                                 createdBy: {
                                     /** Format: uuid */
@@ -36959,6 +37245,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -36969,6 +37257,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -37333,6 +37622,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -37343,6 +37634,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -37542,6 +37834,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -37552,6 +37846,223 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
+                            /** Format: uuid */
+                            sourceSnapshotId?: string | null;
+                            preconditionMd: string | null;
+                            steps: {
+                                stepId: string;
+                                action: string;
+                                expected: string;
+                            }[];
+                            sourceRefs: {
+                                /** @enum {string} */
+                                kind: "requirement" | "prd" | "prototype";
+                                id: string;
+                                ref?: string;
+                            }[];
+                            applicabilityMd: string | null;
+                            updatedBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            };
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setTestCaseSmokeStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                tenantId: string;
+                projectId: string;
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** @enum {string} */
+                    status: "pending" | "passed";
+                } | {
+                    version: number;
+                    /** @enum {string} */
+                    status: "mock_passed" | "failed" | "blocked";
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            businessModule: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
+                            assignee: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            } | null;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            /** Format: uuid */
+                            projectId: string;
+                            /** Format: uuid */
+                            requirementId: string;
+                            title: string;
+                            /** @enum {string} */
+                            priority: "P0" | "P1" | "P2" | "P3";
+                            /** @enum {string} */
+                            method: "api" | "browser" | "script" | "manual";
+                            /** @enum {string} */
+                            state: "active" | "retired";
+                            /** @enum {string} */
+                            executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
+                            version: number;
+                            createdBy: {
+                                /** Format: uuid */
+                                id: string;
+                                displayName: string;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -37748,6 +38259,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -37758,6 +38271,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -37954,6 +38468,8 @@ export interface operations {
                             state: "active" | "retired";
                             /** @enum {string} */
                             executionStatus: "pending" | "passed" | "failed";
+                            /** @enum {string} */
+                            smokeStatus: "pending" | "passed" | "mock_passed" | "failed" | "blocked";
                             version: number;
                             createdBy: {
                                 /** Format: uuid */
@@ -37964,6 +38480,7 @@ export interface operations {
                             createdAt: string;
                             /** Format: date-time */
                             updatedAt: string;
+                            smokeNote: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -38415,6 +38932,7 @@ export interface operations {
                 resolution?: ("fixed" | "not_a_bug" | "duplicate" | "cannot_reproduce" | "wont_fix" | "design_change_required")[];
                 severity?: ("critical" | "high" | "medium" | "low")[];
                 scene?: ("online" | "offline")[];
+                category?: ("FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT") | "UNCLASSIFIED";
                 priority?: ("P0" | "P1" | "P2" | "P3")[];
                 keyword?: string;
             };
@@ -38454,6 +38972,11 @@ export interface operations {
                                  * @enum {string}
                                  */
                                 scene: "online" | "offline";
+                                /**
+                                 * @default null
+                                 * @enum {string|null}
+                                 */
+                                category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                                 /** @enum {string} */
                                 priority: "P0" | "P1" | "P2" | "P3";
                                 reporter: {
@@ -38645,10 +39168,6 @@ export interface operations {
                     };
                     title: string;
                     descriptionMd?: string | null;
-                    expectedMd?: string | null;
-                    actualMd?: string | null;
-                    reproStepsMd?: string | null;
-                    environmentMd?: string | null;
                     /**
                      * @default {
                      *       "mountIds": []
@@ -38664,6 +39183,8 @@ export interface operations {
                     severity?: "critical" | "high" | "medium" | "low";
                     /** @enum {string} */
                     scene?: "online" | "offline";
+                    /** @enum {string} */
+                    category?: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT";
                     /**
                      * @default P2
                      * @enum {string}
@@ -38708,6 +39229,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -38747,7 +39273,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -38757,10 +39283,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;
@@ -38937,6 +39459,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -38976,7 +39503,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -38986,10 +39513,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;
@@ -39154,10 +39677,6 @@ export interface operations {
                     version: number;
                     title?: string;
                     descriptionMd?: string | null;
-                    expectedMd?: string | null;
-                    actualMd?: string | null;
-                    reproStepsMd?: string | null;
-                    environmentMd?: string | null;
                     attachments?: {
                         mountIds: string[];
                     };
@@ -39165,6 +39684,8 @@ export interface operations {
                     severity?: "critical" | "high" | "medium" | "low";
                     /** @enum {string} */
                     scene?: "online" | "offline";
+                    /** @enum {string} */
+                    category?: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT";
                     /** @enum {string} */
                     priority?: "P0" | "P1" | "P2" | "P3";
                     /** Format: uuid */
@@ -39201,6 +39722,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -39240,7 +39766,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -39250,10 +39776,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;
@@ -39443,6 +39965,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -39482,7 +40009,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -39492,10 +40019,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;
@@ -39696,6 +40219,11 @@ export interface operations {
                              * @enum {string}
                              */
                             scene: "online" | "offline";
+                            /**
+                             * @default null
+                             * @enum {string|null}
+                             */
+                            category: "FUNCTIONAL" | "EXPERIENCE" | "PERFORMANCE" | "SECURITY_COMPLIANCE" | "UNCLEAR_REQUIREMENT" | null;
                             /** @enum {string} */
                             priority: "P0" | "P1" | "P2" | "P3";
                             reporter: {
@@ -39735,7 +40263,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             documents?: {
-                                [key: string]: {
+                                descriptionMd?: {
                                     /** @enum {number} */
                                     version: 1;
                                     /** @description Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB. */
@@ -39745,10 +40273,6 @@ export interface operations {
                                 };
                             };
                             descriptionMd: string | null;
-                            expectedMd: string | null;
-                            actualMd: string | null;
-                            reproStepsMd: string | null;
-                            environmentMd: string | null;
                             resolutionReasonMd: string | null;
                             latestFix: {
                                 commitSha: string | null;

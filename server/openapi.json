@@ -39711,6 +39711,21 @@
                 "failed"
               ]
             }
+          },
+          {
+            "name": "smokeStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "passed",
+                "mock_passed",
+                "failed",
+                "blocked"
+              ]
+            }
           }
         ],
         "responses": {
@@ -39999,6 +40014,21 @@
                 "pending",
                 "passed",
                 "failed"
+              ]
+            }
+          },
+          {
+            "name": "smokeStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "passed",
+                "mock_passed",
+                "failed",
+                "blocked"
               ]
             }
           }
@@ -41222,6 +41252,31 @@
                   "offline"
                 ]
               }
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "FUNCTIONAL",
+                    "EXPERIENCE",
+                    "PERFORMANCE",
+                    "SECURITY_COMPLIANCE",
+                    "UNCLEAR_REQUIREMENT"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "UNCLASSIFIED"
+                  ]
+                }
+              ]
             }
           },
           {
@@ -54750,6 +54805,20 @@
                                   "offline"
                                 ]
                               },
+                              "category": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "FUNCTIONAL",
+                                  "EXPERIENCE",
+                                  "PERFORMANCE",
+                                  "SECURITY_COMPLIANCE",
+                                  "UNCLEAR_REQUIREMENT",
+                                  null
+                                ]
+                              },
                               "priority": {
                                 "type": "string"
                               },
@@ -54796,6 +54865,7 @@
                               "status",
                               "severity",
                               "scene",
+                              "category",
                               "priority",
                               "version",
                               "updatedAt",
@@ -55128,6 +55198,21 @@
                             "offline"
                           ]
                         },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -55297,53 +55382,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -55451,6 +55515,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -55462,10 +55527,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",
@@ -55784,6 +55845,21 @@
                             "offline"
                           ]
                         },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -55953,53 +56029,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -56107,6 +56162,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -56118,10 +56174,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",
@@ -56503,6 +56555,21 @@
                             "offline"
                           ]
                         },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -56672,53 +56739,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -56826,6 +56872,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -56837,10 +56884,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",
@@ -58980,6 +59023,16 @@
                           "passed",
                           "failed"
                         ]
+                      },
+                      "smokeStatus": {
+                        "type": "string",
+                        "enum": [
+                          "pending",
+                          "passed",
+                          "mock_passed",
+                          "failed",
+                          "blocked"
+                        ]
                       }
                     },
                     "additionalProperties": false
@@ -59119,6 +59172,16 @@
                                   "failed"
                                 ]
                               },
+                              "smokeStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "passed",
+                                  "mock_passed",
+                                  "failed",
+                                  "blocked"
+                                ]
+                              },
                               "version": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -59165,6 +59228,7 @@
                               "method",
                               "state",
                               "executionStatus",
+                              "smokeStatus",
                               "version",
                               "createdBy",
                               "createdAt",
@@ -59514,6 +59578,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -59546,6 +59620,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -59652,10 +59732,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -60094,6 +60176,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -60126,6 +60218,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -60232,10 +60330,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -60648,6 +60748,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -60680,6 +60790,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -60786,10 +60902,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -61141,6 +61259,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -61173,6 +61301,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -61279,10 +61413,550 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
+                        "preconditionMd",
+                        "steps",
+                        "sourceRefs",
+                        "applicabilityMd",
+                        "updatedBy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error envelope",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before explicitly retrying after a rate/capacity rejection.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "developer-rest"
+        ]
+      }
+    },
+    "/api/developer/test-cases/smoke-status": {
+      "post": {
+        "operationId": "developerTestCaseSmoke",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "caseId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "data": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "version": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "passed"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "version": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "mock_passed",
+                              "failed",
+                              "blocked"
+                            ]
+                          },
+                          "note": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "status",
+                          "note"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "pattern": "^[\\x21-\\x7e]{1,64}$"
+                  }
+                },
+                "required": [
+                  "projectId",
+                  "caseId",
+                  "data",
+                  "idempotencyKey"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "data",
+                    "message",
+                    "success",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        0
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "businessModule": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "assignee": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "projectId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "requirementId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "priority": {
+                          "type": "string",
+                          "enum": [
+                            "P0",
+                            "P1",
+                            "P2",
+                            "P3"
+                          ]
+                        },
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "api",
+                            "browser",
+                            "script",
+                            "manual"
+                          ]
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "retired"
+                          ]
+                        },
+                        "executionStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "failed"
+                          ]
+                        },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "createdBy": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sourceSnapshotId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "preconditionMd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "stepId": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "expected": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "stepId",
+                              "action",
+                              "expected"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sourceRefs": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "requirement",
+                                  "prd",
+                                  "prototype"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "ref": {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "applicabilityMd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updatedBy": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "businessModule",
+                        "assignee",
+                        "id",
+                        "code",
+                        "projectId",
+                        "requirementId",
+                        "title",
+                        "priority",
+                        "method",
+                        "state",
+                        "executionStatus",
+                        "smokeStatus",
+                        "version",
+                        "createdBy",
+                        "createdAt",
+                        "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -61865,6 +62539,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -61897,6 +62581,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -62003,10 +62693,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -62344,6 +63036,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -62376,6 +63078,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -62482,10 +63190,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -63696,30 +64406,6 @@
                           "null"
                         ]
                       },
-                      "expectedMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "actualMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "reproStepsMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "environmentMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
                       "attachments": {
                         "default": {
                           "mountIds": []
@@ -63756,6 +64442,16 @@
                         "enum": [
                           "online",
                           "offline"
+                        ]
+                      },
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "FUNCTIONAL",
+                          "EXPERIENCE",
+                          "PERFORMANCE",
+                          "SECURITY_COMPLIANCE",
+                          "UNCLEAR_REQUIREMENT"
                         ]
                       },
                       "priority": {
@@ -63889,6 +64585,21 @@
                           "enum": [
                             "online",
                             "offline"
+                          ]
+                        },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
                           ]
                         },
                         "priority": {
@@ -64060,53 +64771,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -64214,6 +64904,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -64225,10 +64916,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",
@@ -64435,30 +65122,6 @@
                           "null"
                         ]
                       },
-                      "expectedMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "actualMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "reproStepsMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "environmentMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
                       "severity": {
                         "type": "string",
                         "enum": [
@@ -64473,6 +65136,16 @@
                         "enum": [
                           "online",
                           "offline"
+                        ]
+                      },
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "FUNCTIONAL",
+                          "EXPERIENCE",
+                          "PERFORMANCE",
+                          "SECURITY_COMPLIANCE",
+                          "UNCLEAR_REQUIREMENT"
                         ]
                       },
                       "priority": {
@@ -64584,6 +65257,21 @@
                           "enum": [
                             "online",
                             "offline"
+                          ]
+                        },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
                           ]
                         },
                         "priority": {
@@ -64755,53 +65443,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -64909,6 +65576,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -64920,10 +65588,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",
@@ -68033,6 +68697,21 @@
                 "failed"
               ]
             }
+          },
+          {
+            "name": "smokeStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "passed",
+                "mock_passed",
+                "failed",
+                "blocked"
+              ]
+            }
           }
         ],
         "responses": {
@@ -68160,6 +68839,16 @@
                                   "failed"
                                 ]
                               },
+                              "smokeStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "passed",
+                                  "mock_passed",
+                                  "failed",
+                                  "blocked"
+                                ]
+                              },
                               "version": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -68206,6 +68895,7 @@
                               "method",
                               "state",
                               "executionStatus",
+                              "smokeStatus",
                               "version",
                               "createdBy",
                               "createdAt",
@@ -68663,6 +69353,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -68695,6 +69395,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -68801,10 +69507,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -69804,6 +70512,21 @@
                 "failed"
               ]
             }
+          },
+          {
+            "name": "smokeStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "passed",
+                "mock_passed",
+                "failed",
+                "blocked"
+              ]
+            }
           }
         ],
         "responses": {
@@ -69931,6 +70654,16 @@
                                   "failed"
                                 ]
                               },
+                              "smokeStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "passed",
+                                  "mock_passed",
+                                  "failed",
+                                  "blocked"
+                                ]
+                              },
                               "version": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -69977,6 +70710,7 @@
                               "method",
                               "state",
                               "executionStatus",
+                              "smokeStatus",
                               "version",
                               "createdBy",
                               "createdAt",
@@ -70330,6 +71064,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -70362,6 +71106,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -70468,10 +71218,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -70898,6 +71650,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -70930,6 +71692,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -71036,10 +71804,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -71666,6 +72436,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -71698,6 +72478,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -71804,10 +72590,566 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
+                        "preconditionMd",
+                        "steps",
+                        "sourceRefs",
+                        "applicabilityMd",
+                        "updatedBy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error envelope",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds before explicitly retrying after a rate/capacity rejection.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "testing"
+        ]
+      }
+    },
+    "/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/smoke-status": {
+      "post": {
+        "operationId": "setTestCaseSmokeStatus",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "caseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[\\x21-\\x7e]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "pending",
+                          "passed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "version",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "mock_passed",
+                          "failed",
+                          "blocked"
+                        ]
+                      },
+                      "note": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "version",
+                      "status",
+                      "note"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "data",
+                    "message",
+                    "success",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        0
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "businessModule": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "assignee": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "projectId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "requirementId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "priority": {
+                          "type": "string",
+                          "enum": [
+                            "P0",
+                            "P1",
+                            "P2",
+                            "P3"
+                          ]
+                        },
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "api",
+                            "browser",
+                            "script",
+                            "manual"
+                          ]
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "retired"
+                          ]
+                        },
+                        "executionStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "failed"
+                          ]
+                        },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "createdBy": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sourceSnapshotId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "preconditionMd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "stepId": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "expected": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "stepId",
+                              "action",
+                              "expected"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sourceRefs": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "requirement",
+                                  "prd",
+                                  "prototype"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128
+                              },
+                              "ref": {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "applicabilityMd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updatedBy": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "displayName"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "businessModule",
+                        "assignee",
+                        "id",
+                        "code",
+                        "projectId",
+                        "requirementId",
+                        "title",
+                        "priority",
+                        "method",
+                        "state",
+                        "executionStatus",
+                        "smokeStatus",
+                        "version",
+                        "createdBy",
+                        "createdAt",
+                        "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -72161,6 +73503,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -72193,6 +73545,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -72299,10 +73657,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -72656,6 +74016,16 @@
                             "failed"
                           ]
                         },
+                        "smokeStatus": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "passed",
+                            "mock_passed",
+                            "failed",
+                            "blocked"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
@@ -72688,6 +74058,12 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "smokeNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "sourceSnapshotId": {
                           "type": [
@@ -72794,10 +74170,12 @@
                         "method",
                         "state",
                         "executionStatus",
+                        "smokeStatus",
                         "version",
                         "createdBy",
                         "createdAt",
                         "updatedAt",
+                        "smokeNote",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
@@ -73670,6 +75048,31 @@
             }
           },
           {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "FUNCTIONAL",
+                    "EXPERIENCE",
+                    "PERFORMANCE",
+                    "SECURITY_COMPLIANCE",
+                    "UNCLEAR_REQUIREMENT"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "UNCLASSIFIED"
+                  ]
+                }
+              ]
+            }
+          },
+          {
             "name": "priority",
             "required": false,
             "in": "query",
@@ -73785,6 +75188,21 @@
                                 "enum": [
                                   "online",
                                   "offline"
+                                ]
+                              },
+                              "category": {
+                                "default": null,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "FUNCTIONAL",
+                                  "EXPERIENCE",
+                                  "PERFORMANCE",
+                                  "SECURITY_COMPLIANCE",
+                                  "UNCLEAR_REQUIREMENT",
+                                  null
                                 ]
                               },
                               "priority": {
@@ -73964,6 +75382,7 @@
                               "resolution",
                               "severity",
                               "scene",
+                              "category",
                               "priority",
                               "reporter",
                               "assignee",
@@ -74247,30 +75666,6 @@
                       "null"
                     ]
                   },
-                  "expectedMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "actualMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "reproStepsMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "environmentMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "attachments": {
                     "default": {
                       "mountIds": []
@@ -74307,6 +75702,16 @@
                     "enum": [
                       "online",
                       "offline"
+                    ]
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "FUNCTIONAL",
+                      "EXPERIENCE",
+                      "PERFORMANCE",
+                      "SECURITY_COMPLIANCE",
+                      "UNCLEAR_REQUIREMENT"
                     ]
                   },
                   "priority": {
@@ -74436,6 +75841,21 @@
                           "enum": [
                             "online",
                             "offline"
+                          ]
+                        },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
                           ]
                         },
                         "priority": {
@@ -74607,53 +76027,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -74761,6 +76160,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -74772,10 +76172,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",
@@ -75062,6 +76458,21 @@
                             "offline"
                           ]
                         },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -75231,53 +76642,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -75385,6 +76775,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -75396,10 +76787,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",
@@ -75649,30 +77036,6 @@
                       "null"
                     ]
                   },
-                  "expectedMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "actualMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "reproStepsMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "environmentMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "attachments": {
                     "type": "object",
                     "properties": {
@@ -75705,6 +77068,16 @@
                     "enum": [
                       "online",
                       "offline"
+                    ]
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "FUNCTIONAL",
+                      "EXPERIENCE",
+                      "PERFORMANCE",
+                      "SECURITY_COMPLIANCE",
+                      "UNCLEAR_REQUIREMENT"
                     ]
                   },
                   "priority": {
@@ -75824,6 +77197,21 @@
                           "enum": [
                             "online",
                             "offline"
+                          ]
+                        },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
                           ]
                         },
                         "priority": {
@@ -75995,53 +77383,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -76149,6 +77516,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -76160,10 +77528,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",
@@ -76515,6 +77879,21 @@
                             "offline"
                           ]
                         },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -76684,53 +78063,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -76838,6 +78196,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -76849,10 +78208,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",
@@ -77257,6 +78612,21 @@
                             "offline"
                           ]
                         },
+                        "category": {
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FUNCTIONAL",
+                            "EXPERIENCE",
+                            "PERFORMANCE",
+                            "SECURITY_COMPLIANCE",
+                            "UNCLEAR_REQUIREMENT",
+                            null
+                          ]
+                        },
                         "priority": {
                           "type": "string",
                           "enum": [
@@ -77426,53 +78796,32 @@
                         },
                         "documents": {
                           "type": "object",
-                          "additionalProperties": {
-                            "type": "object",
-                            "properties": {
-                              "version": {
-                                "type": "number",
-                                "enum": [
-                                  1
-                                ]
+                          "properties": {
+                            "descriptionMd": {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "additionalProperties": true,
+                                  "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
+                                }
                               },
-                              "content": {
-                                "type": "object",
-                                "additionalProperties": true,
-                                "description": "Tiptap document tree; validated node, mark and attribute allowlist, depth 32, 10000 nodes, 512 KiB."
-                              }
-                            },
-                            "required": [
-                              "version",
-                              "content"
-                            ],
-                            "additionalProperties": false
-                          }
+                              "required": [
+                                "version",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "additionalProperties": false
                         },
                         "descriptionMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "expectedMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "actualMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "reproStepsMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "environmentMd": {
                           "type": [
                             "string",
                             "null"
@@ -77580,6 +78929,7 @@
                         "resolution",
                         "severity",
                         "scene",
+                        "category",
                         "priority",
                         "reporter",
                         "assignee",
@@ -77591,10 +78941,6 @@
                         "createdAt",
                         "updatedAt",
                         "descriptionMd",
-                        "expectedMd",
-                        "actualMd",
-                        "reproStepsMd",
-                        "environmentMd",
                         "resolutionReasonMd",
                         "latestFix",
                         "startedAt",

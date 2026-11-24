@@ -22,6 +22,8 @@ for (const width of [1440, 1024])
       method: 'manual',
       state: 'active',
       executionStatus: 'pending',
+      smokeStatus: 'pending',
+      smokeNote: null,
       version: 0,
       createdBy: user,
       updatedBy: user,

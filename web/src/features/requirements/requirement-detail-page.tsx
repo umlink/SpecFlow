@@ -49,7 +49,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { InlineTitleInput } from '@/components/common/title-input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
@@ -570,7 +570,7 @@ function RequirementDetailPageBody() {
             <TooltipContent>返回</TooltipContent>
           </Tooltip>
           {editing === 'title' ? (
-            <Input
+            <InlineTitleInput
               ref={titleInputRef}
               value={form.title}
               disabled={saving || !canWrite || archived}
@@ -578,7 +578,6 @@ function RequirementDetailPageBody() {
                 setForm((previous) => ({ ...previous, title: event.target.value }))
               }
               aria-label="需求标题"
-              className="h-8 min-w-0 flex-1 text-[18px] font-semibold md:text-[18px]"
               maxLength={200}
               onBlur={(event) => {
                 if (editing !== 'title' || saving || acting || conflict || !canWrite || archived)
@@ -591,16 +590,8 @@ function RequirementDetailPageBody() {
                 if (form.title.trim() === original.title) cancelEdit();
                 else void submitEdit();
               }}
-              onKeyDown={(event) => {
-                if (editing !== 'title' || event.nativeEvent.isComposing) return;
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void submitEdit();
-                } else if (event.key === 'Escape') {
-                  event.preventDefault();
-                  cancelEdit();
-                }
-              }}
+              onSave={() => void submitEdit()}
+              onCancel={() => cancelEdit()}
             />
           ) : (
             <h1

@@ -20,7 +20,6 @@ import type { ProjectContext } from '../access/access.service.js';
 import { isProjectManager } from '../access/project-permissions.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
-import { inlineAttachmentReferences } from '../attachments/markdown-references.js';
 import type { Actor } from '../identity/actor.js';
 import { nextBusinessCode } from '../work-items/business-code.js';
 import { qualifiedAssignee } from '../work-items/work-item-policy.js';
@@ -28,6 +27,9 @@ import * as dto from './dto/defects.dto.js';
 
 type Tx = Prisma.TransactionClient;
 type DefectQuery = z.infer<typeof dto.defectQuery>;
+
+// Cached results may precede the current response schema.
+const defectReplay = dto.defectResponse.strip();
 
 const summarySelect = {
   id: true,
@@ -38,6 +40,7 @@ const summarySelect = {
   resolution: true,
   severity: true,
   scene: true,
+  category: true,
   priority: true,
   requirementId: true,
   requirementCodeSnapshot: true,
@@ -58,10 +61,6 @@ const detailSelect = {
   documents: true,
   ...summarySelect,
   descriptionMd: true,
-  expectedMd: true,
-  actualMd: true,
-  reproStepsMd: true,
-  environmentMd: true,
   resolutionReasonMd: true,
   latestCommitSha: true,
   latestBranch: true,
@@ -81,22 +80,8 @@ type DetailRow = Prisma.DefectsGetPayload<{ select: typeof detailSelect }>;
 export function defectReferenceMarkdown(row: {
   documents?: unknown;
   descriptionMd: string | null;
-  expectedMd: string | null;
-  actualMd: string | null;
-  reproStepsMd: string | null;
-  environmentMd: string | null;
 }) {
-  const documents = readDocuments(row.documents);
-  const references = [
-    resourceMarkdown(documents.descriptionMd, row.descriptionMd),
-    resourceMarkdown(documents.expectedMd, row.expectedMd),
-    resourceMarkdown(documents.actualMd, row.actualMd),
-    resourceMarkdown(documents.reproStepsMd, row.reproStepsMd),
-    resourceMarkdown(documents.environmentMd, row.environmentMd),
-  ].map((text) => inlineAttachmentReferences(text));
-  const images = new Set(references.flatMap((ref) => ref.imageIds));
-  const ids = new Set(references.flatMap((ref) => ref.ids));
-  return [...ids].map((id) => `${images.has(id) ? '!' : ''}[](aiflow-attachment:${id})`).join('\n');
+  return resourceMarkdown(readDocuments(row.documents).descriptionMd, row.descriptionMd);
 }
 
 function summary(row: SummaryRow): z.infer<typeof dto.defectSummary> {
@@ -109,6 +94,7 @@ function summary(row: SummaryRow): z.infer<typeof dto.defectSummary> {
     resolution: row.resolution,
     severity: row.severity,
     scene: row.scene,
+    category: row.category,
     priority: row.priority,
     reporter: row.reporterIdRelation,
     assignee: row.assigneeIdRelation,
@@ -136,10 +122,6 @@ function detail(row: DetailRow): z.infer<typeof dto.defectResponse> {
     ...summary(row),
     documents: readDocuments(row.documents),
     descriptionMd: row.descriptionMd,
-    expectedMd: row.expectedMd,
-    actualMd: row.actualMd,
-    reproStepsMd: row.reproStepsMd,
-    environmentMd: row.environmentMd,
     resolutionReasonMd: row.resolutionReasonMd,
     latestFix:
       row.latestCiReportedAt ||
@@ -307,6 +289,9 @@ export class DefectsService {
         ...(query.resolution?.length ? { resolution: { in: query.resolution } } : {}),
         ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
         ...(query.scene?.length ? { scene: { in: query.scene } } : {}),
+        ...(query.category && {
+          category: query.category === 'UNCLASSIFIED' ? null : query.category,
+        }),
         ...(query.priority?.length ? { priority: { in: query.priority } } : {}),
         ...(query.keyword
           ? { OR: [{ code: { contains: query.keyword } }, { title: { contains: query.keyword } }] }
@@ -361,7 +346,7 @@ export class DefectsService {
       return idempotent(
         tx,
         keyInput(actor, tenantId, projectId, key, '/defects', body),
-        dto.defectResponse,
+        defectReplay,
         async () => {
           await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
           const source = await this.sourceCase(tx, tenantId, projectId, body.sourceTestCaseId);
@@ -401,20 +386,11 @@ export class DefectsService {
               sourceCaseTitleSnapshot: source?.title ?? null,
               title: body.title,
               descriptionMd: body.descriptionMd ?? null,
-              expectedMd: body.expectedMd ?? null,
-              actualMd: body.actualMd ?? null,
-              reproStepsMd: body.reproStepsMd ?? null,
-              environmentMd: body.environmentMd ?? null,
-              documents: mergeDocuments(body, [
-                'descriptionMd',
-                'expectedMd',
-                'actualMd',
-                'reproStepsMd',
-                'environmentMd',
-              ]),
+              documents: mergeDocuments(body, ['descriptionMd']),
               severity: body.severity,
               // Preserve pre-scene request hashes; default only when persisting the new row.
               scene: body.scene ?? 'offline',
+              category: body.category ?? null,
               priority: body.priority,
               status: 'reported',
               reporterId: actor.userId,
@@ -501,10 +477,6 @@ export class DefectsService {
           reporterId: true,
           assigneeId: true,
           descriptionMd: true,
-          expectedMd: true,
-          actualMd: true,
-          reproStepsMd: true,
-          environmentMd: true,
         },
       });
       if (!current) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
@@ -544,19 +516,12 @@ export class DefectsService {
       const updated = await tx.defects.update({
         where: { id, version: body.version },
         data: {
-          documents: mergeDocuments(
-            body,
-            ['descriptionMd', 'expectedMd', 'actualMd', 'reproStepsMd', 'environmentMd'],
-            current.documents,
-          ),
+          documents: mergeDocuments(body, ['descriptionMd'], current.documents),
           ...(body.title !== undefined ? { title: body.title } : {}),
           ...(body.descriptionMd !== undefined ? { descriptionMd: body.descriptionMd } : {}),
-          ...(body.expectedMd !== undefined ? { expectedMd: body.expectedMd } : {}),
-          ...(body.actualMd !== undefined ? { actualMd: body.actualMd } : {}),
-          ...(body.reproStepsMd !== undefined ? { reproStepsMd: body.reproStepsMd } : {}),
-          ...(body.environmentMd !== undefined ? { environmentMd: body.environmentMd } : {}),
           ...(body.severity !== undefined ? { severity: body.severity } : {}),
           ...(body.scene !== undefined ? { scene: body.scene } : {}),
+          ...(body.category !== undefined ? { category: body.category } : {}),
           ...(body.priority !== undefined ? { priority: body.priority } : {}),
           ...(body.assigneeId !== undefined ? { assigneeId: body.assigneeId } : {}),
           ...(body.requirementId !== undefined
@@ -572,20 +537,9 @@ export class DefectsService {
           id: true,
           documents: true,
           descriptionMd: true,
-          expectedMd: true,
-          actualMd: true,
-          reproStepsMd: true,
-          environmentMd: true,
         },
       });
-      if (
-        body.attachments ||
-        body.descriptionMd !== undefined ||
-        body.expectedMd !== undefined ||
-        body.actualMd !== undefined ||
-        body.reproStepsMd !== undefined ||
-        body.environmentMd !== undefined
-      ) {
+      if (body.attachments || body.descriptionMd !== undefined) {
         const mountIds =
           body.attachments?.mountIds ??
           (
@@ -726,7 +680,7 @@ export class DefectsService {
             if (!exists) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           },
         },
-        dto.defectResponse,
+        defectReplay,
         async () => {
           if (origin === 'developer-rest')
             await this.developerAssignee(tx, actor, tenantId, projectId, id, body.version);
@@ -916,7 +870,7 @@ export class DefectsService {
               throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           },
         },
-        dto.defectResponse,
+        defectReplay,
         async () => {
           if (origin === 'developer-rest')
             await this.developerAssignee(tx, actor, tenantId, projectId, id, body.version);

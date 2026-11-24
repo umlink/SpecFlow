@@ -14,9 +14,9 @@ vi.mock('@/features/projects', () => ({
   ProjectMemberSearchSelect: () => null,
 }));
 vi.mock('@/features/requirements', () => ({
-  requirementDetailQuery: () => ({
-    queryKey: ['requirements'],
-    queryFn: () => Promise.resolve(null),
+  requirementDetailQuery: (tenantId: string, projectId: string, requirementId: string) => ({
+    queryKey: ['requirements', tenantId, projectId, requirementId],
+    queryFn: () => Promise.resolve({ code: 'FIX-R-1', title: '来源需求名称' }),
   }),
 }));
 vi.mock('@/components/business/markdown-editor', () => ({
@@ -59,6 +59,7 @@ const created: Awaited<ReturnType<typeof createDefect>> = {
   resolution: null,
   severity: 'medium',
   scene: 'offline',
+  category: 'FUNCTIONAL',
   priority: 'P2',
   reporter: actor,
   assignee: null,
@@ -73,10 +74,6 @@ const created: Awaited<ReturnType<typeof createDefect>> = {
   createdAt: '2026-11-03T00:00:00Z',
   updatedAt: '2026-11-03T00:00:00Z',
   descriptionMd: null,
-  expectedMd: null,
-  actualMd: null,
-  reproStepsMd: null,
-  environmentMd: null,
   resolutionReasonMd: null,
   latestFix: null,
   startedAt: null,
@@ -109,22 +106,56 @@ function harness(props: Partial<ComponentProps<typeof CreateDefectDialog>> = {})
   );
   return onCreated;
 }
+async function chooseCategory() {
+  fireEvent.click(screen.getByRole('button', { name: '缺陷类型' }));
+  fireEvent.click(await screen.findByRole('menuitemradio', { name: '功能异常' }));
+}
 async function submit() {
   fireEvent.click(screen.getByRole('button', { name: '新建缺陷' }));
   fireEvent.change(await screen.findByLabelText('标题'), { target: { value: created.title } });
-  fireEvent.change(screen.getByLabelText('缺陷实际结果'), {
+  fireEvent.change(screen.getByLabelText('缺陷问题描述'), {
     target: { value: '提交后页面没有响应' },
   });
+  await chooseCategory();
   fireEvent.click(screen.getByRole('button', { name: '提交缺陷' }));
 }
 beforeEach(() => {
   vi.mocked(createDefect).mockReset();
 });
 
-it('opens from parent state without rendering an extra trigger button', async () => {
+it('opens the shared one-editor form with the requirement picker after priority', async () => {
   harness({ open: true, onOpenChange: () => {} });
   expect(await screen.findByRole('dialog', { name: '新建缺陷' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '新建缺陷' })).not.toBeInTheDocument();
+  const priority = screen.getByRole('button', { name: '优先级' });
+  const requirement = screen.getByRole('combobox', { name: '关联需求' });
+  expect(requirement.parentElement).toContainElement(priority);
+  expect(priority.compareDocumentPosition(requirement) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(screen.getByRole('textbox', { name: '缺陷问题描述' })).toHaveProperty(
+    'value',
+    expect.stringContaining('### 4. 环境信息'),
+  );
+  expect(screen.getAllByRole('textbox')).toHaveLength(2);
+});
+
+it.each([
+  ['defect list', undefined],
+  ['test case', id],
+] as const)('requires one category when creating from the %s', async (_, sourceTestCaseId) => {
+  vi.mocked(createDefect).mockResolvedValue(created);
+  harness({ open: true, onOpenChange: () => {}, sourceTestCaseId, initialTitle: created.title });
+  const trigger = await screen.findByRole('button', { name: '缺陷类型' });
+  expect(trigger).toHaveTextContent('选择类型');
+  fireEvent.click(screen.getByRole('button', { name: '提交缺陷' }));
+  expect(await screen.findByText('请选择缺陷类型。')).toBeInTheDocument();
+  expect(createDefect).not.toHaveBeenCalled();
+  await chooseCategory();
+  expect(trigger).toHaveTextContent('功能异常');
+  fireEvent.click(screen.getByRole('button', { name: '提交缺陷' }));
+  await waitFor(() => expect(createDefect).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(createDefect).mock.calls[0]?.[2]).toMatchObject({ category: 'FUNCTIONAL' });
 });
 
 it.each([
@@ -150,7 +181,7 @@ it.each([
   expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(screen.getByLabelText('标题')).toBeDisabled();
-  expect(screen.getByLabelText('缺陷实际结果')).toBeDisabled();
+  expect(screen.getByLabelText('缺陷问题描述')).toBeDisabled();
   // Closing and reopening the dialog retains the unresolved request.
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
   fireEvent.click(screen.getByRole('button', { name: '新建缺陷' }));
@@ -202,6 +233,8 @@ it('keeps a failed submission scoped to its original source and initializes a di
         initialRequirementId={source}
         sourceTestCaseId={source}
         initialTitle={second ? '来源 B' : '来源 A'}
+        initialReproStepsMd={second ? '1. 打开 B' : '1. 打开 A'}
+        initialExpectedMd="1. 正常展示页面"
         open={location.search !== '?closed'}
         onOpenChange={onOpenChange}
         keepRequestsOnSearchChange
@@ -217,9 +250,37 @@ it('keeps a failed submission scoped to its original source and initializes a di
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  fireEvent.change(await screen.findByLabelText('缺陷实际结果'), {
-    target: { value: '仅 A 的结果' },
+  const requirement = (await screen.findByText('来源需求名称')).closest('dl');
+  expect(requirement).toHaveTextContent(/^需求：来源需求名称$/);
+  expect(requirement?.parentElement).toContainElement(
+    screen.getByRole('button', { name: '优先级' }),
+  );
+  expect(screen.queryByLabelText('关联需求')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('缺陷实际结果')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('缺陷复现步骤')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('缺陷环境信息')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('缺陷期望结果')).not.toBeInTheDocument();
+  const originalDescription = [
+    '### 1. 复现步骤',
+    '> 通过什么步骤触的问题',
+    '1. 打开 A',
+    '### 2. 实际结果',
+    '> 缺陷的具体现象',
+    '### 3. 期望结果',
+    '> 正常的表现和功能要求是什么',
+    '1. 正常展示页面',
+    '### 4. 环境信息',
+    '> 当前出现缺陷的设备信息以及附带的特殊前提调整等',
+  ].join('\n\n');
+  const firstDescription = originalDescription.replace(
+    '> 缺陷的具体现象',
+    '> 缺陷的具体现象\n\n仅 A 的结果',
+  );
+  expect(screen.getByLabelText('缺陷问题描述')).toHaveValue(originalDescription);
+  fireEvent.change(screen.getByLabelText('缺陷问题描述'), {
+    target: { value: firstDescription },
   });
+  await chooseCategory();
   fireEvent.click(screen.getByRole('button', { name: '提交缺陷' }));
   await screen.findByRole('alertdialog');
   fireEvent.click(screen.getByRole('button', { name: '知道了' }));
@@ -227,19 +288,24 @@ it('keeps a failed submission scoped to its original source and initializes a di
   await act(() => router.navigate('/?closed'));
   await act(() => router.navigate('/?case=B'));
   expect(await screen.findByLabelText('标题')).toHaveValue('来源 B');
-  expect(screen.getByLabelText('缺陷实际结果')).toHaveValue('');
+  expect(screen.getByLabelText('缺陷问题描述')).toHaveValue(
+    originalDescription.replace('1. 打开 A', '1. 打开 B'),
+  );
   expect(screen.queryByRole('button', { name: '重试原提交' })).not.toBeInTheDocument();
   await act(() => router.navigate('/other'));
   fireEvent.click(await screen.findByRole('button', { name: '继续编辑' }));
   expect(router.state.location.search).toBe('?case=B');
   await act(() => router.navigate('/?case=A'));
-  expect(await screen.findByLabelText('缺陷实际结果')).toHaveValue('仅 A 的结果');
+  expect(await screen.findByLabelText('缺陷问题描述')).toHaveValue(firstDescription);
   fireEvent.click(await screen.findByRole('button', { name: '重试原提交' }));
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   expect(vi.mocked(createDefect).mock.calls[1]).toEqual(vi.mocked(createDefect).mock.calls[0]);
   expect(vi.mocked(createDefect).mock.calls[0]?.[2]).toMatchObject({
     sourceTestCaseId: firstSource,
     requirementId: firstSource,
-    actualMd: '仅 A 的结果',
+    descriptionMd: firstDescription,
   });
+  for (const key of ['expectedMd', 'actualMd', 'reproStepsMd', 'environmentMd']) {
+    expect(vi.mocked(createDefect).mock.calls[0]?.[2]).not.toHaveProperty(key);
+  }
 });

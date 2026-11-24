@@ -49,20 +49,28 @@ const requirementInstructions = {
   },
 } as const;
 export type RequirementAiIntent = keyof typeof requirementInstructions;
+export type AiWorkItemIntent = RequirementAiIntent | 'smoke_test';
 
-function getInstruction(item: AiWorkItemReference, intent?: RequirementAiIntent): AiInstruction {
-  return item.type === 'requirement' && intent
+const smokeInstruction: AiInstruction = {
+  instruction:
+    '请使用 specflow-test Skill 对此用例执行冒烟自测。按实际验证证据给出冒烟结论和必要说明，确认后只回写冒烟状态。',
+  hint: '使用 specflow-test 执行此用例的冒烟自测。',
+};
+
+function getInstruction(item: AiWorkItemReference, intent?: AiWorkItemIntent): AiInstruction {
+  if (item.type === 'test_case' && intent === 'smoke_test') return smokeInstruction;
+  return item.type === 'requirement' && intent && intent !== 'smoke_test'
     ? requirementInstructions[intent]
     : instructions[item.type];
 }
 
-export function getAiWorkItemHint(item: AiWorkItemReference, intent?: RequirementAiIntent): string {
+export function getAiWorkItemHint(item: AiWorkItemReference, intent?: AiWorkItemIntent): string {
   return getInstruction(item, intent).hint;
 }
 
 export function buildAiWorkItemRequest(
   item: AiWorkItemReference,
-  intent?: RequirementAiIntent,
+  intent?: AiWorkItemIntent,
 ): string {
   // Copy only the locator; names, parents and current versions come from SpecFlow REST.
   const reference = {

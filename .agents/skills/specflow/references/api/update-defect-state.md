@@ -30,11 +30,11 @@
 
 projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
 
-| 变量                  | 固定取值来源与缺失处理                                                              |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| defectVersion         | 最新 get-defect 的 data.version。                                                   |
-| to                    | 本次明确开始为 in_progress；已有明确产品决定需要等待设计时才为 waiting_design。     |
-| resolution / reasonMd | waiting_design 时必须 design_change_required，原因可选；其他分支未提供时删除。 |
+| 变量                  | 固定取值来源与缺失处理                                                          |
+| --------------------- | ------------------------------------------------------------------------------- |
+| defectVersion         | 最新 get-defect 的 data.version。                                               |
+| to                    | 本次明确开始为 in_progress；已有明确产品决定需要等待设计时才为 waiting_design。 |
+| resolution / reasonMd | waiting_design 时必须 design_change_required，原因可选；其他分支未提供时删除。  |
 
 ## 调用前
 
@@ -65,6 +65,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `status`              | string                                                                                              |
 | `resolution`          | string / null                                                                                       |
 | `severity`            | string                                                                                              |
+| `category`            | [缺陷类型](create-defect.md#缺陷类型) 或 `null`（未分类）                                           |
 | `priority`            | string                                                                                              |
 | `reporter`            | object；字段：id, displayName                                                                       |
 | `assignee`            | object / null；字段：id, displayName                                                                |
@@ -77,10 +78,6 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `updatedAt`           | string (date-time)                                                                                  |
 | `documents`           | object                                                                                              |
 | `descriptionMd`       | string / null                                                                                       |
-| `expectedMd`          | string / null                                                                                       |
-| `actualMd`            | string / null                                                                                       |
-| `reproStepsMd`        | string / null                                                                                       |
-| `environmentMd`       | string / null                                                                                       |
 | `resolutionReasonMd`  | string / null                                                                                       |
 | `latestFix`           | object / null；字段：commitSha, branch, pullRequestUrl, ciRunUrl, summaryMd, clientName, reportedAt |
 | `startedAt`           | string / null (date-time)                                                                           |
@@ -93,4 +90,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerDefectState; sha256: 4b9d1698eaa50951035ba3c920af231d31e1c76bdb45c407df06f49640087c5b; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerDefectState; sha256: 9e6c1618a6a4040fd9fbd30247ea9c548f614262912f107b8dc5317403067d69; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

@@ -2,10 +2,10 @@
 name: specflow
 description: SpecFlow 总入口，选择初始化、登录、分析或维护需求与 PRD、规划任务、生成或执行测试用例、执行本人任务或修复缺陷；也用于查看版本、检查更新、只读查看状态和退出当前项目登录。
 metadata:
-  version: 1.2.0
+  version: 3.0.0
 ---
 
-版本：`1.2.0`。
+版本：`3.0.0`。
 
 # SpecFlow
 
@@ -25,7 +25,7 @@ metadata:
 | [specflow-login](../specflow-login/SKILL.md)   | 输入完整 JSON 或复用 `.specflow/config.json`，兑换短期会话并核对本人；不查询业务对象。     |
 | [specflow-prd](../specflow-prd/SKILL.md)       | 按明确目标仅分析、创建或更新需求/资料及模块；仅分析不写入。                                |
 | [specflow-plan](../specflow-plan/SKILL.md)     | 读取需求/PRD/完整关联任务，规划增量任务，确认清单后分批导入。                              |
-| [specflow-test](../specflow-test/SKILL.md)     | 由需求生成增量用例，或直接更新、执行、停用/恢复及确认永久删除用例。                        |
+| [specflow-test](../specflow-test/SKILL.md)     | 生成增量用例、正式执行或冒烟自测并回写，也可直接维护用例。                                  |
 | [specflow-task](../specflow-task/SKILL.md)     | 本人任务的方案、开始、本地执行、验证和确认交付连续完成。                                   |
 | [specflow-defect](../specflow-defect/SKILL.md) | 本人缺陷查询、复现、修复、验证和确认回写，等待网页人工复测。                               |
 

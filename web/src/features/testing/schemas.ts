@@ -7,6 +7,14 @@ const count = z.number().int().nonnegative();
 
 const user = z.object({ id: z.uuid(), displayName: z.string() });
 export const testCaseExecutionStatusSchema = z.enum(['pending', 'passed', 'failed']);
+export const testCaseSmokeStatusSchema = z.enum([
+  'pending',
+  'passed',
+  'mock_passed',
+  'failed',
+  'blocked',
+]);
+export type TestCaseSmokeStatus = z.infer<typeof testCaseSmokeStatusSchema>;
 
 export const testCaseSummarySchema = z.object({
   businessModule: z.object({ id: z.uuid(), name: z.string() }).nullable(),
@@ -20,12 +28,14 @@ export const testCaseSummarySchema = z.object({
   method: z.enum(['api', 'browser', 'script', 'manual']),
   state: z.enum(['active', 'retired']),
   executionStatus: testCaseExecutionStatusSchema,
+  smokeStatus: testCaseSmokeStatusSchema,
   version: count,
   createdBy: user,
   createdAt: instant,
   updatedAt: instant,
 });
 export const testCaseSchema = testCaseSummarySchema.extend({
+  smokeNote: z.string().nullable(),
   preconditionMd: z.string().nullable(),
   steps: z.array(z.object({ stepId: z.string(), action: z.string(), expected: z.string() })),
   sourceRefs: z.array(

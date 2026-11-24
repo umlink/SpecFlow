@@ -5,7 +5,7 @@ import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media'
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
-import { useCallback, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { Maximize, Minimize, Plus, XIcon } from 'lucide-react';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { Button } from '@/components/ui/button';
@@ -18,8 +18,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { StatusBadge } from '@/components/business/status-badge';
@@ -44,8 +42,11 @@ import { listRequirements } from '@/features/requirements/api';
 import { requirementDetailQuery } from '@/features/requirements';
 import { cn } from '@/lib/utils';
 import { createDefect } from './api';
+import { TitleInput } from '@/components/common/title-input';
 import { invalidateDefectScope } from './queries';
 import {
+  defectCategoryLabels,
+  defectCategorySchema,
   defectPrioritySchema,
   defectSeveritySchema,
   defectSceneSchema,
@@ -57,12 +58,9 @@ const formSchema = z.object({
   documents: documentsSchema,
   title: z.string().trim().min(1, '请输入缺陷标题').max(200),
   descriptionMd: z.string().max(100 * 1024),
-  expectedMd: z.string().max(100 * 1024),
-  actualMd: z.string().max(100 * 1024),
-  reproStepsMd: z.string().max(100 * 1024),
-  environmentMd: z.string().max(100 * 1024),
   severity: defectSeveritySchema,
   scene: defectSceneSchema,
+  category: defectCategorySchema.nullable(),
   priority: defectPrioritySchema,
   requirementId: z.string(),
   assigneeId: z.string(),
@@ -163,18 +161,29 @@ function DefectForm({
   };
   const queryClient = useQueryClient();
   const submitted = request?.body;
+  const defaultDescriptionMd = [
+    '### 1. 复现步骤',
+    '> 通过什么步骤触的问题',
+    initialReproStepsMd,
+    '### 2. 实际结果',
+    '> 缺陷的具体现象',
+    '### 3. 期望结果',
+    '> 正常的表现和功能要求是什么',
+    initialExpectedMd,
+    '### 4. 环境信息',
+    '> 当前出现缺陷的设备信息以及附带的特殊前提调整等',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       documents: documentsSchema.parse(submitted?.documents),
       title: submitted?.title ?? initialTitle,
-      descriptionMd: submitted?.descriptionMd ?? '',
-      expectedMd: submitted ? (submitted.expectedMd ?? '') : initialExpectedMd,
-      actualMd: submitted?.actualMd ?? '',
-      reproStepsMd: submitted ? (submitted.reproStepsMd ?? '') : initialReproStepsMd,
-      environmentMd: submitted?.environmentMd ?? '',
+      descriptionMd: submitted ? (submitted.descriptionMd ?? '') : defaultDescriptionMd,
       severity: submitted?.severity ?? 'medium',
       scene: submitted?.scene ?? 'offline',
+      category: submitted?.category ?? null,
       priority: submitted?.priority ?? 'P2',
       requirementId: submitted ? (submitted.requirementId ?? '') : initialRequirementId,
       assigneeId: submitted?.assigneeId ?? '',
@@ -196,12 +205,9 @@ function DefectForm({
         documents: values.documents,
         attachments: { mountIds: [] },
         descriptionMd: values.descriptionMd.trim() ? values.descriptionMd : null,
-        expectedMd: values.expectedMd.trim() ? values.expectedMd : null,
-        actualMd: values.actualMd.trim() ? values.actualMd : null,
-        reproStepsMd: values.reproStepsMd.trim() ? values.reproStepsMd : null,
-        environmentMd: values.environmentMd.trim() ? values.environmentMd : null,
         severity: values.severity,
         scene: values.scene,
+        ...(values.category ? { category: values.category } : {}),
         priority: values.priority,
         requirementId: values.requirementId || null,
         assigneeId: values.assigneeId || null,
@@ -211,13 +217,12 @@ function DefectForm({
   }
   const severity = useWatch({ control: form.control, name: 'severity' });
   const scene = useWatch({ control: form.control, name: 'scene' });
+  const category = useWatch({ control: form.control, name: 'category' });
+  const categoryErrorId = useId();
+  const categoryError = form.formState.errors.category;
   const priority = useWatch({ control: form.control, name: 'priority' });
   const documents = useWatch({ control: form.control, name: 'documents' });
   const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
-  const expectedMd = useWatch({ control: form.control, name: 'expectedMd' });
-  const actualMd = useWatch({ control: form.control, name: 'actualMd' });
-  const reproStepsMd = useWatch({ control: form.control, name: 'reproStepsMd' });
-  const environmentMd = useWatch({ control: form.control, name: 'environmentMd' });
   const requirementId = useWatch({ control: form.control, name: 'requirementId' });
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const initialRequirement = useQuery({
@@ -237,7 +242,7 @@ function DefectForm({
       return {
         items: page.items.map((item) => ({
           value: item.id,
-          label: `${item.code} · ${item.title}`,
+          label: item.title,
         })),
         total: page.total,
         nextCursor: page.pageInfo.nextCursor,
@@ -247,6 +252,10 @@ function DefectForm({
   );
   async function submit(values: FormValues): Promise<void> {
     if (submitting.current || isPending) return;
+    if (!request && !values.category) {
+      form.setError('category', { message: '请选择缺陷类型。' });
+      return;
+    }
     if (!request && !sourceTestCaseId && !values.requirementId) {
       setLocalError('请选择关联需求。');
       return;
@@ -339,13 +348,12 @@ function DefectForm({
                     <FieldLabel htmlFor="defect-title" className="sr-only">
                       标题
                     </FieldLabel>
-                    <Input
+                    <TitleInput
                       id="defect-title"
                       placeholder="输入缺陷名称"
                       aria-invalid={Boolean(form.formState.errors.title)}
                       maxLength={200}
                       disabled={disabled}
-                      className="h-8 rounded-md border-transparent bg-transparent px-0 text-[18px] font-semibold shadow-none hover:bg-secondary focus-visible:bg-secondary md:text-[18px]"
                       {...form.register('title')}
                     />
                     <FieldError errors={[form.formState.errors.title]} />
@@ -421,6 +429,33 @@ function DefectForm({
                     ))}
                   </SelectContent>
                 </Select>
+                <Field data-invalid={Boolean(categoryError)} className="w-fit gap-1">
+                  <Select
+                    value={category}
+                    disabled={disabled}
+                    onValueChange={(value) => {
+                      if (!value) return;
+                      form.setValue('category', value, { shouldDirty: true });
+                      form.clearErrors('category');
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="缺陷类型"
+                      aria-invalid={Boolean(categoryError)}
+                      aria-describedby={categoryError ? categoryErrorId : undefined}
+                    >
+                      <SelectValue placeholder="选择类型" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {defectCategorySchema.options.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {defectCategoryLabels[value]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError id={categoryErrorId} errors={[categoryError]} />
+                </Field>
                 <Select
                   value={severity}
                   disabled={disabled}
@@ -461,13 +496,18 @@ function DefectForm({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <div className="flex min-w-0 max-w-full items-center gap-2">
-                  <span className="shrink-0 text-xs text-muted-foreground">关联需求</span>
+                {sourceTestCaseId ? (
+                  <dl className="flex min-w-0 items-baseline text-[13px]">
+                    <dt className="shrink-0 text-muted-foreground">需求：</dt>
+                    <dd className="min-w-0 [overflow-wrap:anywhere]">
+                      {initialRequirement.data?.title ?? '来源用例所属需求'}
+                    </dd>
+                  </dl>
+                ) : (
                   <RemoteSearchSelect
                     label="关联需求"
-                    placeholder={sourceTestCaseId ? '来源用例所属需求' : '选择需求'}
+                    placeholder="选择需求"
+                    selectedLabelPrefix="需求："
                     searchPlaceholder="搜索需求名称或编号"
                     queryKey={[
                       'tenant',
@@ -479,8 +519,8 @@ function DefectForm({
                       'requirements',
                     ]}
                     loadOptions={loadRequirements}
-                    disabled={disabled || Boolean(sourceTestCaseId)}
-                    className="w-60 max-w-full"
+                    disabled={disabled}
+                    className="max-w-[min(300px,100%)] flex-1"
                     value={
                       requirementId
                         ? {
@@ -488,9 +528,7 @@ function DefectForm({
                             label:
                               selectedRequirement?.value === requirementId
                                 ? selectedRequirement.label
-                                : initialRequirement.data
-                                  ? `${initialRequirement.data.code} · ${initialRequirement.data.title}`
-                                  : '所选需求',
+                                : (initialRequirement.data?.title ?? '所选需求'),
                           }
                         : null
                     }
@@ -499,128 +537,39 @@ function DefectForm({
                       form.setValue('requirementId', next?.value ?? '', { shouldDirty: true });
                     }}
                   />
-                </div>
+                )}
               </div>
             </DialogHeader>
-            <ScrollArea className="min-h-0 flex-1" viewportProps={{ 'aria-label': '新建缺陷正文' }}>
-              <div className="flex min-w-0 flex-col gap-6 p-4">
-                <Field data-invalid={Boolean(form.formState.errors.descriptionMd)}>
-                  <FieldLabel className="text-sm font-medium">问题描述</FieldLabel>
-                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                    <MarkdownEditor
-                      document={documents?.descriptionMd}
-                      value={descriptionMd}
-                      disabled={disabled}
-                      onChange={(next, document) => {
-                        form.setValue('descriptionMd', next, { shouldValidate: true });
-                        form.setValue(
-                          'documents',
-                          { ...form.getValues('documents'), descriptionMd: document },
-                          { shouldDirty: true },
-                        );
-                      }}
-                      ariaLabel="缺陷问题描述"
-                      placeholder="支持 Markdown，可粘贴或上传图片、表格和代码"
-                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={220}
-                    />
-                  </WorkItemAttachmentMedia>
-                  <FieldError errors={[form.formState.errors.descriptionMd]} />
-                </Field>
-                <Field data-invalid={Boolean(form.formState.errors.expectedMd)}>
-                  <FieldLabel className="text-sm font-medium">期望结果</FieldLabel>
-                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                    <MarkdownEditor
-                      document={documents?.expectedMd}
-                      value={expectedMd}
-                      disabled={disabled}
-                      onChange={(next, document) => {
-                        form.setValue('expectedMd', next, { shouldValidate: true });
-                        form.setValue(
-                          'documents',
-                          { ...form.getValues('documents'), expectedMd: document },
-                          { shouldDirty: true },
-                        );
-                      }}
-                      ariaLabel="缺陷期望结果"
-                      placeholder="描述正确的结果，可插入图片或代码片段"
-                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={180}
-                    />
-                  </WorkItemAttachmentMedia>
-                  <FieldError errors={[form.formState.errors.expectedMd]} />
-                </Field>
-                <Field data-invalid={Boolean(form.formState.errors.actualMd)}>
-                  <FieldLabel className="text-sm font-medium">实际结果</FieldLabel>
-                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                    <MarkdownEditor
-                      document={documents?.actualMd}
-                      value={actualMd}
-                      disabled={disabled}
-                      onChange={(next, document) => {
-                        form.setValue('actualMd', next, { shouldValidate: true });
-                        form.setValue(
-                          'documents',
-                          { ...form.getValues('documents'), actualMd: document },
-                          { shouldDirty: true },
-                        );
-                      }}
-                      ariaLabel="缺陷实际结果"
-                      placeholder="描述实际表现，可粘贴截图或日志"
-                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={180}
-                    />
-                  </WorkItemAttachmentMedia>
-                  <FieldError errors={[form.formState.errors.actualMd]} />
-                </Field>
-                <Field data-invalid={Boolean(form.formState.errors.reproStepsMd)}>
-                  <FieldLabel className="text-sm font-medium">复现步骤</FieldLabel>
-                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                    <MarkdownEditor
-                      document={documents?.reproStepsMd}
-                      value={reproStepsMd}
-                      disabled={disabled}
-                      onChange={(next, document) => {
-                        form.setValue('reproStepsMd', next, { shouldValidate: true });
-                        form.setValue(
-                          'documents',
-                          { ...form.getValues('documents'), reproStepsMd: document },
-                          { shouldDirty: true },
-                        );
-                      }}
-                      ariaLabel="缺陷复现步骤"
-                      placeholder="按执行顺序填写步骤，可使用有序列表并插入图片"
-                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={180}
-                    />
-                  </WorkItemAttachmentMedia>
-                  <FieldError errors={[form.formState.errors.reproStepsMd]} />
-                </Field>
-                <Field data-invalid={Boolean(form.formState.errors.environmentMd)}>
-                  <FieldLabel className="text-sm font-medium">环境信息</FieldLabel>
-                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                    <MarkdownEditor
-                      document={documents?.environmentMd}
-                      value={environmentMd}
-                      disabled={disabled}
-                      onChange={(next, document) => {
-                        form.setValue('environmentMd', next, { shouldValidate: true });
-                        form.setValue(
-                          'documents',
-                          { ...form.getValues('documents'), environmentMd: document },
-                          { shouldDirty: true },
-                        );
-                      }}
-                      ariaLabel="缺陷环境信息"
-                      placeholder="填写设备、浏览器、版本等信息，可附环境截图"
-                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                      height={180}
-                    />
-                  </WorkItemAttachmentMedia>
-                  <FieldError errors={[form.formState.errors.environmentMd]} />
-                </Field>
+            <Field
+              className="min-h-0 flex-1 gap-0 overflow-hidden p-1"
+              data-invalid={Boolean(form.formState.errors.descriptionMd)}
+            >
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-input">
+                <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                  <MarkdownEditor
+                    document={documents?.descriptionMd}
+                    value={descriptionMd}
+                    disabled={disabled}
+                    onChange={(next, document) => {
+                      form.setValue('descriptionMd', next, { shouldValidate: true });
+                      form.setValue(
+                        'documents',
+                        { descriptionMd: document },
+                        { shouldDirty: true },
+                      );
+                    }}
+                    ariaLabel="缺陷问题描述"
+                    placeholder="支持 Markdown，可粘贴或上传图片、表格和代码"
+                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                    fill
+                  />
+                </WorkItemAttachmentMedia>
               </div>
-            </ScrollArea>
+              <FieldError
+                className="shrink-0 px-4 py-2"
+                errors={[form.formState.errors.descriptionMd]}
+              />
+            </Field>
             <footer className="flex shrink-0 flex-col gap-3 border-t bg-popover p-4">
               {localError && (
                 <p role="alert" className="text-sm text-destructive">

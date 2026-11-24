@@ -328,6 +328,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
               size="sm"
               variant={view === 'records' ? 'secondary' : 'ghost'}
               aria-pressed={view === 'records'}
+              className="aria-pressed:bg-theme-emphasis/10 aria-pressed:text-theme-emphasis"
               onClick={() => setView('records')}
             >
               <List className="size-3.5" />
@@ -337,6 +338,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
               size="sm"
               variant={view === 'grid' ? 'secondary' : 'ghost'}
               aria-pressed={view === 'grid'}
+              className="aria-pressed:bg-theme-emphasis/10 aria-pressed:text-theme-emphasis"
               onClick={() => setView('grid')}
             >
               <Table2 className="size-3.5" />

@@ -4,6 +4,7 @@ import {
   defectQuery,
   defectTransition,
   defectScene,
+  defectCategory,
 } from '../defects/dto/defects.dto.js';
 import { defectStatus } from '../defects/defect-status.js';
 
@@ -66,6 +67,7 @@ export const myDefectsResponse = z.strictObject({
       status: defectStatus,
       severity: z.string(),
       scene: defectScene,
+      category: defectCategory.nullable(),
       priority: z.string(),
       version: z.number().int(),
       updatedAt: z.iso.datetime(),

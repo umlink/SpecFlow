@@ -17,6 +17,7 @@ const defect = {
   resolution: 'fixed',
   severity: 'medium',
   scene: 'offline',
+  category: null,
   priority: 'P1',
   reporter: user,
   assignee: user,
@@ -31,10 +32,6 @@ const defect = {
   createdAt: now,
   updatedAt: now,
   descriptionMd: '检查剪贴板反馈',
-  expectedMd: null,
-  actualMd: null,
-  reproStepsMd: null,
-  environmentMd: null,
   resolutionReasonMd: null,
   sourceObservedMd: null,
   latestFix: {

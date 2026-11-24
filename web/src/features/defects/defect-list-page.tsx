@@ -7,7 +7,15 @@ import { DataTable } from '@/components/common/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useProjectAccess } from '@/features/projects';
 import { useQueryClient } from '@tanstack/react-query';
-import { defectSceneSchema, defectSceneLabels, type DefectSummary } from './schemas';
+import {
+  defectCategoryFilterSchema,
+  defectCategoryLabels,
+  defectCategorySchema,
+  defectSceneSchema,
+  defectSceneLabels,
+  unclassifiedDefectLabel,
+  type DefectSummary,
+} from './schemas';
 import { ArrowUpRight, Bug, Search, Users } from 'lucide-react';
 import { DefectInlineField } from './defect-inline-field';
 import { statusLabels, severityLabels, resolutionLabels } from './defect-definitions';
@@ -61,6 +69,7 @@ export function DefectListPage() {
   const severity = (params.get('severity') as DefectSeverity | null) ?? '';
   const sceneResult = defectSceneSchema.safeParse(params.get('scene'));
   const scene = sceneResult.success ? sceneResult.data : '';
+  const category = defectCategoryFilterSchema.safeParse(params.get('category')).data;
   const priority = (params.get('priority') as DefectPriority | null) ?? '';
   const requirementIds = parseIds(params.get('requirementIds'));
   const keyword = params.get('keyword') ?? '';
@@ -86,11 +95,13 @@ export function DefectListPage() {
       ...(resolution ? { resolution: [resolution] } : {}),
       ...(severity ? { severity: [severity] } : {}),
       ...(scene ? { scene: [scene] } : {}),
+      ...(category ? { category } : {}),
       ...(priority ? { priority: [priority] } : {}),
       ...(requirementIds.length ? { requirementIds } : {}),
       ...(keyword.trim() ? { keyword: keyword.trim() } : {}),
     }),
     [
+      category,
       keyword,
       personField,
       personIds,
@@ -194,6 +205,16 @@ export function DefectListPage() {
             onRefresh={refresh}
           />
         ),
+      },
+      {
+        id: 'category',
+        header: '类型',
+        size: 112,
+        minSize: 96,
+        cell: ({ row }) =>
+          row.original.category
+            ? defectCategoryLabels[row.original.category]
+            : unclassifiedDefectLabel,
       },
       {
         id: 'priority',
@@ -350,6 +371,23 @@ export function DefectListPage() {
             {defectSceneSchema.options.map((value) => (
               <SelectItem key={value} value={value}>
                 {defectSceneLabels[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={category ?? 'all'}
+          onValueChange={(value) => update({ category: value === 'all' ? null : value })}
+        >
+          <SelectTrigger className="w-32" aria-label="缺陷类型">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部类型</SelectItem>
+            <SelectItem value="UNCLASSIFIED">{unclassifiedDefectLabel}</SelectItem>
+            {defectCategorySchema.options.map((value) => (
+              <SelectItem key={value} value={value}>
+                {defectCategoryLabels[value]}
               </SelectItem>
             ))}
           </SelectContent>

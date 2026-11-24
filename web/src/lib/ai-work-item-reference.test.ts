@@ -68,6 +68,12 @@ describe('structured AI work item request', () => {
       reference(buildAiWorkItemRequest(item)),
     );
   });
+  it('copies an explicit smoke request with the same test case locator', () => {
+    const selected = { ...item, type: 'test_case' as const };
+    const text = buildAiWorkItemRequest(selected, 'smoke_test');
+    expect(text).toContain('确认后只回写冒烟状态');
+    expect(reference(text)).toEqual(selected);
+  });
   it('copies only the four allowlisted fields even when the source contains additional metadata', () => {
     const source = {
       ...item,

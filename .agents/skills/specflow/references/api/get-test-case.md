@@ -25,6 +25,8 @@
 
 data 为用例详情：id/code/projectId/requirementId/title、businessModule{id,name}、assignee{id,displayName}、priority、method、state、executionStatus、version、preconditionMd、steps[{stepId,action,expected}]、applicabilityMd、sourceRefs、createdBy/updatedBy 及时间。对象必须属于当前组织与项目；404 不证明某次未知删除已成功。
 
+详情同时返回 `smokeStatus`（冒烟状态）及 `smokeNote`（当前说明或 null）。
+
 ## 恢复
 
 仅查询允许按通用协议有界重试。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。

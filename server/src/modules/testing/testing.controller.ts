@@ -138,6 +138,22 @@ export class TestCasesController {
     return this.cases.setExecutionStatus(actor, tenantId, projectId, caseId, body, key);
   }
 
+  @Post(':caseId/smoke-status')
+  @ApiEndpoint({
+    operationId: 'setTestCaseSmokeStatus',
+    status: 200,
+    response: dto.testCaseResponse,
+  })
+  @ApiIdempotencyHeader()
+  setSmokeStatus(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: caseIdParams }) { tenantId, projectId, caseId }: z.infer<typeof caseIdParams>,
+    @Body({ schema: dto.testCaseSmoke }) body: z.infer<typeof dto.testCaseSmoke>,
+    @Headers('idempotency-key') key: string,
+  ) {
+    return this.cases.setSmokeStatus(actor, tenantId, projectId, caseId, body, key);
+  }
+
   @Delete(':caseId')
   @ApiEndpoint({ operationId: 'deleteTestCase', status: 200, response: dto.testCaseDeleted })
   @ApiIdempotencyHeader()

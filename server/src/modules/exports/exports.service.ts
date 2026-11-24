@@ -151,6 +151,7 @@ export class ExportsService {
         ...(after ? { id: { gt: after } } : {}),
         ...(q.state ? { state: q.state } : {}),
         ...(q.executionStatus ? { executionStatus: q.executionStatus } : {}),
+        ...(q.smokeStatus ? { smokeStatus: q.smokeStatus } : {}),
         ...(q.method ? { method: q.method } : {}),
         ...(q.priority ? { priority: q.priority } : {}),
         ...(q.businessModuleId ? { businessModuleId: q.businessModuleId } : {}),
@@ -250,6 +251,9 @@ export class ExportsService {
         ...(query.resolution?.length ? { resolution: { in: query.resolution } } : {}),
         ...(query.severity?.length ? { severity: { in: query.severity } } : {}),
         ...(query.scene?.length ? { scene: { in: query.scene } } : {}),
+        ...(query.category && {
+          category: query.category === 'UNCLASSIFIED' ? null : query.category,
+        }),
         ...(query.priority?.length ? { priority: { in: query.priority } } : {}),
         ...(query.keyword
           ? {

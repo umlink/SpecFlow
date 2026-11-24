@@ -21,28 +21,6 @@ vi.mock('@/features/work-items/attachment-media', () => ({
 }));
 vi.mock('@/components/business/markdown-preview', () => ({ MarkdownPreview: () => null }));
 vi.mock('@/components/business/markdown-editor', () => ({ MarkdownEditor: () => null }));
-vi.mock('@/components/common/option-dropdown', () => ({
-  Select: ({
-    children,
-    value,
-    disabled,
-    onValueChange,
-  }: PropsWithChildren<{
-    value: string;
-    disabled?: boolean;
-    onValueChange: (value: string) => void;
-  }>) => (
-    <select value={value} disabled={disabled} onChange={(e) => onValueChange(e.target.value)}>
-      {children}
-    </select>
-  ),
-  SelectTrigger: () => null,
-  SelectValue: () => null,
-  SelectContent: ({ children }: PropsWithChildren) => children,
-  SelectItem: ({ children, value }: PropsWithChildren<{ value: string }>) => (
-    <option value={value}>{children}</option>
-  ),
-}));
 
 const person = (id: string) => ({ id, displayName: id });
 const defect: DefectDetail = {
@@ -54,6 +32,7 @@ const defect: DefectDetail = {
   resolution: null,
   severity: 'medium',
   scene: 'offline',
+  category: null,
   priority: 'P2',
   reporter: person('reporter'),
   assignee: person('assignee'),
@@ -68,10 +47,6 @@ const defect: DefectDetail = {
   createdAt: '2026-11-15T00:00:00Z',
   updatedAt: '2026-11-15T00:00:00Z',
   descriptionMd: null,
-  expectedMd: null,
-  actualMd: null,
-  reproStepsMd: null,
-  environmentMd: null,
   resolutionReasonMd: null,
   latestFix: null,
   startedAt: null,
@@ -125,6 +100,7 @@ it.each([
     expect(assignee).toHaveProperty('disabled', !allowed);
     const statusTrigger = screen.getByRole('button', { name: '缺陷状态' });
     expect(statusTrigger).toHaveProperty('disabled', !allowed);
+    expect(screen.getByRole('button', { name: '缺陷类型' })).toHaveProperty('disabled', !allowed);
     fireEvent.click(statusTrigger);
     if (allowed) {
       fireEvent.click(await screen.findByRole('menuitem', { name: '处理中' }));
@@ -134,3 +110,33 @@ it.each([
     }
   },
 );
+
+it('sets the category with the current version and refreshes the displayed label', async () => {
+  access.userId = defect.reporter.id;
+  const updated = { ...defect, category: 'PERFORMANCE', version: 2 } as const;
+  vi.mocked(api.updateDefect).mockImplementation(() => {
+    vi.mocked(api.getDefect).mockResolvedValue(updated);
+    return Promise.resolve(updated);
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  render(
+    <QueryClientProvider client={client}>
+      <DefectDetailContent
+        tenantId="tenant"
+        projectId="project"
+        defectId="defect"
+        onDirtyChange={() => {}}
+        onMetaChange={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  const trigger = await screen.findByRole('button', { name: '缺陷类型' });
+  expect(trigger).toHaveTextContent('未分类');
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('menuitemradio', { name: '性能不足' }));
+  expect(api.updateDefect).toHaveBeenCalledWith('tenant', 'project', 'defect', {
+    version: defect.version,
+    category: 'PERFORMANCE',
+  });
+  await waitFor(() => expect(trigger).toHaveTextContent('性能不足'));
+});

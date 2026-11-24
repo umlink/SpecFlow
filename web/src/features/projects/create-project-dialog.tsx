@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { TitleInput } from '@/components/common/title-input';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
@@ -131,7 +132,7 @@ export function CreateProjectDialog({
             </Field>
             <Field data-invalid={Boolean(errors.name)}>
               <FieldLabel htmlFor="project-name">项目名称</FieldLabel>
-              <Input
+              <TitleInput
                 id="project-name"
                 autoComplete="off"
                 placeholder="例如 协作平台"

@@ -15,6 +15,7 @@ function patchSummary(row: TestCaseSummary, updated: TestCase): TestCaseSummary 
     method: updated.method,
     state: updated.state,
     executionStatus: updated.executionStatus,
+    smokeStatus: updated.smokeStatus,
     version: updated.version,
     updatedAt: updated.updatedAt,
   };

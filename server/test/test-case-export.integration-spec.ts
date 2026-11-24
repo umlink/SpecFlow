@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';
+import { parseXmindCases } from '../src/modules/testing/testing-import-parser.js';
 import { newId } from '../src/common/utils/id.js';
 import { scopedFixture, type ScopedFixture } from './support/scoped-fixture.js';
 
@@ -49,6 +50,8 @@ beforeAll(async () => {
         method: index === 1 ? 'api' : 'manual',
         state: index === 1 ? 'retired' : 'active',
         executionStatus: index === 1 ? 'failed' : 'passed',
+        smokeStatus: index === 1 ? 'blocked' : 'pending',
+        smokeNote: index === 1 ? '缺少调用权限。' : null,
         objectiveMd: '验证中文内容',
         preconditionMd: '已登录',
         testDataMd: '测试数据',
@@ -109,6 +112,21 @@ it('requires a valid requirement and rejects list cursors and invalid filters', 
   ]) {
     expect((await f.request(f.member, 'GET', endpoint + query)).statusCode).toBe(400);
   }
+});
+it('applies the smoke filter in Excel and XMind without exporting the smoke notes', async () => {
+  const data = await sheet('&smokeStatus=blocked');
+  expect(data.rowCount).toBe(2);
+  expect(data.getRow(2).getCell(1).value).toBe('FX-C-1');
+  expect(data.getRow(1).values).not.toContain('冒烟说明');
+  const response = await f.request(
+    f.member,
+    'GET',
+    `/exports/test-cases.xmind?requirementId=${requirementId}&smokeStatus=blocked`,
+  );
+  expect(response.statusCode, response.body.slice(0, 100)).toBe(200);
+  expect((await parseXmindCases(response.rawPayload)).map((item) => item.title)).toEqual([
+    '用例 1',
+  ]);
 });
 it('rejects project outsiders and requirements in a different project', async () => {
   expect(

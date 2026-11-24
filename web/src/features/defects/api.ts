@@ -1,7 +1,13 @@
 import type { operations } from '@/lib/api/schema';
 import { apiClient, expectApi, idempotentWriteApi, readApi } from '@/lib/api/client';
 import { defectDetailSchema, defectHistorySchema, defectListSchema } from './schemas';
-import type { DefectDetail, DefectStatus, DefectResolution, DefectScene } from './schemas';
+import type {
+  DefectCategoryFilter,
+  DefectDetail,
+  DefectStatus,
+  DefectResolution,
+  DefectScene,
+} from './schemas';
 
 const idempotencyHeaders = (key: string) => ({
   'Idempotency-Key': key,
@@ -17,6 +23,7 @@ export type DefectFilters = {
   resolution?: DefectResolution[];
   severity?: ('critical' | 'high' | 'medium' | 'low')[];
   scene?: DefectScene[];
+  category?: DefectCategoryFilter;
   priority?: ('P0' | 'P1' | 'P2' | 'P3')[];
   keyword?: string;
 };
@@ -32,6 +39,7 @@ export function defectFilterQuery(filters: DefectFilters): Omit<ListQuery, 'curs
     ...(filters.resolution?.length ? { resolution: filters.resolution } : {}),
     ...(filters.severity?.length ? { severity: filters.severity } : {}),
     ...(filters.scene?.length ? { scene: filters.scene } : {}),
+    ...(filters.category ? { category: filters.category } : {}),
     ...(filters.priority?.length ? { priority: filters.priority } : {}),
     ...(filters.keyword?.trim() ? { keyword: filters.keyword.trim() } : {}),
   };

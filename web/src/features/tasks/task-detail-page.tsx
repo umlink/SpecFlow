@@ -52,6 +52,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { InlineTitleInput } from '@/components/common/title-input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSession } from '@/lib/auth/session';
 import { Textarea } from '@/components/ui/textarea';
@@ -506,27 +507,17 @@ function TaskDetailPageBody({
               else void submitEdit();
             }}
           >
-            <Input
+            <InlineTitleInput
               ref={titleInputRef}
               aria-label="任务标题"
-              className="h-8 text-[18px] font-semibold md:text-[18px]"
               disabled={acting || archived}
               maxLength={200}
               value={form.title}
               onChange={(event) =>
                 setForm((previous) => ({ ...previous, title: event.target.value }))
               }
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void submitEdit();
-                }
-                if (event.key === 'Escape') {
-                  event.stopPropagation();
-                  cancelTitleEdit();
-                }
-              }}
+              onSave={() => void submitEdit()}
+              onCancel={() => cancelTitleEdit()}
             />
             <Button
               type="button"
@@ -553,7 +544,7 @@ function TaskDetailPageBody({
             type="button"
             title="点击编辑标题"
             disabled={acting || archived}
-            className="block h-8 min-w-0 w-full truncate rounded-sm text-left text-[18px] leading-8 font-semibold hover:underline"
+            className="block h-8 w-fit min-w-0 max-w-[calc(100%-4rem)] truncate border-b border-transparent p-0 text-left text-[18px] leading-8 font-semibold hover:underline"
             onClick={openTitleEdit}
           >
             {task.title}

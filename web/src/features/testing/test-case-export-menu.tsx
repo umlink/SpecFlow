@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { downloadExport } from '@/features/exports/api';
@@ -59,20 +60,29 @@ export function TestCaseExportMenu({
   return (
     <div className="flex items-center gap-2">
       <DropdownMenu>
-        <DropdownMenuTrigger
-          disabled={disabled || pending}
-          render={
-            <Button type="button" size="sm" variant="secondary">
-              {pending ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Download data-icon="inline-start" />
-              )}
-              导出
-              <ChevronDown data-icon="inline-end" />
-            </Button>
-          }
-        />
+        <Tooltip disabled={Boolean(filters.requirementId)}>
+          <TooltipTrigger
+            render={
+              <span className="inline-flex" tabIndex={filters.requirementId ? undefined : 0} />
+            }
+          >
+            <DropdownMenuTrigger
+              disabled={disabled || pending}
+              render={
+                <Button type="button" size="sm" variant="secondary">
+                  {pending ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Download data-icon="inline-start" />
+                  )}
+                  导出
+                  <ChevronDown data-icon="inline-end" />
+                </Button>
+              }
+            />
+          </TooltipTrigger>
+          <TooltipContent>请先选择需求再导出</TooltipContent>
+        </Tooltip>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => download('xlsx')}>Excel</DropdownMenuItem>
           <DropdownMenuItem onClick={() => download('xmind')}>XMind</DropdownMenuItem>

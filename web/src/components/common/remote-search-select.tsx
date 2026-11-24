@@ -48,6 +48,7 @@ export type RemoteSearchSelectProps = SelectionProps & {
   loadOptions: (request: SearchSelectRequest) => Promise<SearchSelectPage>;
   label: string;
   placeholder?: string;
+  selectedLabelPrefix?: string;
   searchPlaceholder?: string;
   pinnedOptions?: SearchSelectOption[];
   pageSize?: number;
@@ -66,6 +67,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
     loadOptions,
     label,
     placeholder = '请选择',
+    selectedLabelPrefix = '',
     searchPlaceholder = '搜索…',
     pinnedOptions = [],
     pageSize = 10,
@@ -120,7 +122,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
       ];
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
   const optionLabel = (option: SearchSelectOption) =>
-    items.find((item) => item.value === option.value)?.label ?? option.label;
+    selectedLabelPrefix + (items.find((item) => item.value === option.value)?.label ?? option.label);
   const loading = waiting || query.isPending;
   let failureMessage: string | null = null;
   if (query.isError) {

@@ -37,7 +37,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
+import { InlineTitleInput } from '@/components/common/title-input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
@@ -62,6 +62,7 @@ import { transitionDefect, updateDefect } from './api';
 import { defectHistoryQuery, defectDetailQuery, invalidateDefectScope } from './queries';
 import { canEditDefect } from './permissions';
 import type {
+  DefectCategory,
   DefectDetail,
   DefectPriority,
   DefectResolution,
@@ -69,20 +70,14 @@ import type {
   DefectSeverity,
   DefectStatus,
 } from './schemas';
-import { defectPrioritySchema, defectSceneLabels, defectSceneSchema } from './schemas';
-
-const bodyFields = [
-  { key: 'descriptionMd', label: '描述', ariaLabel: '缺陷描述' },
-  { key: 'expectedMd', label: '期望结果', ariaLabel: '缺陷期望结果' },
-  { key: 'actualMd', label: '实际结果', ariaLabel: '缺陷实际结果' },
-  { key: 'reproStepsMd', label: '复现步骤', ariaLabel: '缺陷复现步骤' },
-  { key: 'environmentMd', label: '环境信息', ariaLabel: '缺陷环境信息' },
-] as const satisfies ReadonlyArray<{
-  key: keyof NonNullable<DefectDetail['documents']>;
-  label: string;
-  ariaLabel: string;
-}>;
-type BodyFieldKey = (typeof bodyFields)[number]['key'];
+import {
+  defectCategoryLabels,
+  defectCategorySchema,
+  defectPrioritySchema,
+  defectSceneLabels,
+  defectSceneSchema,
+  unclassifiedDefectLabel,
+} from './schemas';
 
 /**
  * The defect detail body is a single flat column, mirroring the task detail
@@ -125,9 +120,10 @@ export function DefectDetailContent({
     version: 0,
   });
   const [editing, setEditing] = useState(false);
-  const [bodyForm, setBodyForm] = useState<
-    Record<BodyFieldKey, string> & { documents: DefectDetail['documents'] }
-  >({ ...emptyBody(), documents: undefined });
+  const [bodyForm, setBodyForm] = useState<{
+    descriptionMd: string;
+    documents: DefectDetail['documents'];
+  }>({ descriptionMd: '', documents: undefined });
   const [bodyOriginal, setBodyOriginal] = useState<{ version: number }>({ version: 0 });
   const [transitionOpen, setTransitionOpen] = useState(false);
   const [transitionTarget, setTransitionTarget] = useState<DefectStatus | null>(null);
@@ -143,8 +139,7 @@ export function DefectDetailContent({
   }, [defectTitle, defectCode, onMetaChange]);
   const dirty =
     (titleEditing && titleDraft !== titleOriginal.title) ||
-    (editing &&
-      bodyFields.some((field) => bodyForm[field.key] !== (detail.data?.[field.key] ?? '')));
+    (editing && bodyForm.descriptionMd !== (detail.data?.descriptionMd ?? ''));
   useEffect(() => {
     onDirtyChange(dirty);
   }, [dirty, onDirtyChange]);
@@ -248,6 +243,14 @@ export function DefectDetailContent({
       '更新场景未完成，请重试。',
     );
   }
+  function changeCategory(value: DefectCategory | null): void {
+    if (!value || value === defect.category) return;
+    void run(
+      () =>
+        updateDefect(tenantId, projectId, defectId, { version: defect.version, category: value }),
+      '更新缺陷类型未完成，请重试。',
+    );
+  }
   function changeSeverity(value: DefectSeverity): void {
     if (value === defect.severity) return;
     void run(
@@ -316,13 +319,7 @@ export function DefectDetailContent({
     }
   }
   function openBodyEdit(): void {
-    setBodyForm({
-      ...emptyBody(),
-      ...(Object.fromEntries(
-        bodyFields.map((field) => [field.key, defect[field.key] ?? '']),
-      ) as Record<BodyFieldKey, string>),
-      documents: defect.documents,
-    });
+    setBodyForm({ descriptionMd: defect.descriptionMd ?? '', documents: defect.documents });
     setBodyOriginal({ version: defect.version });
     setError(null);
     setLocalError(null);
@@ -338,12 +335,7 @@ export function DefectDetailContent({
       () =>
         updateDefect(tenantId, projectId, defectId, {
           version: bodyOriginal.version,
-          ...Object.fromEntries(
-            bodyFields.map((field) => [
-              field.key,
-              bodyForm[field.key].trim() ? bodyForm[field.key] : null,
-            ]),
-          ),
+          descriptionMd: bodyForm.descriptionMd.trim() ? bodyForm.descriptionMd : null,
           ...(bodyForm.documents ? { documents: bodyForm.documents } : {}),
         }),
       '保存缺陷正文未完成，请重试。',
@@ -359,21 +351,13 @@ export function DefectDetailContent({
       {conflict &&
         (titleEditing || editing ? (
           <ConflictReview
-            draft={
-              editing
-                ? bodyFields.map((field) => `${field.label}：\n${bodyForm[field.key]}`).join('\n\n')
-                : `标题：${titleDraft}`
-            }
+            draft={editing ? bodyForm.descriptionMd : `标题：${titleDraft}`}
             load={async () => {
               const next = await detail.refetch();
               if (!next.data || next.isError) throw new Error('Latest defect unavailable');
               return {
                 version: next.data.version,
-                content: editing
-                  ? bodyFields
-                      .map((field) => `${field.label}：\n${next.data[field.key] ?? ''}`)
-                      .join('\n\n')
-                  : `标题：${next.data.title}`,
+                content: editing ? (next.data.descriptionMd ?? '') : `标题：${next.data.title}`,
               };
             }}
             onReviewed={(version) => {
@@ -430,25 +414,16 @@ export function DefectDetailContent({
               else void submitTitle();
             }}
           >
-            <Input
+            <InlineTitleInput
               ref={titleInputRef}
               aria-label="缺陷标题"
-              className="h-8 text-[18px] font-semibold md:text-[18px]"
+              placeholder="输入缺陷名称"
               disabled={acting || !canEdit}
               maxLength={200}
               value={titleDraft}
               onChange={(event) => setTitleDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void submitTitle();
-                }
-                if (event.key === 'Escape') {
-                  event.stopPropagation();
-                  cancelTitleEdit();
-                }
-              }}
+              onSave={() => void submitTitle()}
+              onCancel={() => cancelTitleEdit()}
             />
             <Button
               type="button"
@@ -475,7 +450,7 @@ export function DefectDetailContent({
             type="button"
             title={canEdit ? '点击编辑标题' : undefined}
             disabled={acting || !canEdit}
-            className="block h-8 min-w-0 w-full truncate rounded-sm text-left text-[18px] leading-8 font-semibold hover:underline"
+            className="block h-8 w-fit min-w-0 max-w-[calc(100%-4rem)] truncate border-b border-transparent p-0 text-left text-[18px] leading-8 font-semibold hover:underline"
             onClick={() => {
               if (!canEdit) return;
               setTitleOriginal({ title: defect.title, version: defect.version });
@@ -536,6 +511,22 @@ export function DefectDetailContent({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+          <Select
+            value={defect.category}
+            onValueChange={changeCategory}
+            disabled={acting || !canEdit}
+          >
+            <SelectTrigger aria-label="缺陷类型">
+              <SelectValue placeholder={unclassifiedDefectLabel} />
+            </SelectTrigger>
+            <SelectContent>
+              {defectCategorySchema.options.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {defectCategoryLabels[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -629,44 +620,26 @@ export function DefectDetailContent({
                 )}
               </div>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              {editing
-                ? bodyFields.map((field) => (
-                    <section key={field.key} className="flex flex-col gap-2">
-                      <h2 className="text-sm font-medium">{field.label}</h2>
-                      <MarkdownEditor
-                        value={bodyForm[field.key]}
-                        onChange={(next, document) =>
-                          setBodyForm((previous) => ({
-                            ...previous,
-                            [field.key]: next,
-                            documents: { ...previous.documents, [field.key]: document },
-                          }))
-                        }
-                        height={160}
-                        ariaLabel={field.ariaLabel}
-                        disabled={acting}
-                      />
-                    </section>
-                  ))
-                : bodyFields.map((field) => {
-                    const source = defect[field.key];
-                    return (
-                      <section key={field.key}>
-                        <h2 className="text-sm font-medium">{field.label}</h2>
-                        <div className="mt-2 text-muted-foreground">
-                          {source?.trim() ? (
-                            <MarkdownPreview
-                              document={defect.documents?.[field.key] ?? undefined}
-                              source={source}
-                            />
-                          ) : (
-                            <p>未填写</p>
-                          )}
-                        </div>
-                      </section>
-                    );
-                  })}
+            <CardContent>
+              {editing ? (
+                <MarkdownEditor
+                  value={bodyForm.descriptionMd}
+                  document={bodyForm.documents?.descriptionMd}
+                  onChange={(descriptionMd, document) =>
+                    setBodyForm({ descriptionMd, documents: { descriptionMd: document } })
+                  }
+                  height={300}
+                  ariaLabel="缺陷描述"
+                  disabled={acting}
+                />
+              ) : defect.descriptionMd?.trim() || defect.documents?.descriptionMd ? (
+                <MarkdownPreview
+                  document={defect.documents?.descriptionMd}
+                  source={defect.descriptionMd ?? ''}
+                />
+              ) : (
+                <p className="text-muted-foreground">未填写</p>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -817,16 +790,6 @@ export function DefectDetailContent({
       </Dialog>
     </div>
   );
-}
-
-function emptyBody(): Record<BodyFieldKey, string> {
-  return {
-    descriptionMd: '',
-    expectedMd: '',
-    actualMd: '',
-    reproStepsMd: '',
-    environmentMd: '',
-  };
 }
 
 function DefectTabs({

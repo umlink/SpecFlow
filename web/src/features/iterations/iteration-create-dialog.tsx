@@ -18,7 +18,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { TitleInput } from '@/components/common/title-input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
@@ -116,8 +116,7 @@ export function CreateIterationDialog({
             <FieldGroup>
               <Field data-invalid={Boolean(errors.name)}>
                 <FieldLabel htmlFor="iteration-name">名称</FieldLabel>
-                <Input
-                  className="border-transparent bg-secondary shadow-none"
+                <TitleInput
                   id="iteration-name"
                   placeholder="如 Sprint 12"
                   aria-invalid={Boolean(errors.name)}

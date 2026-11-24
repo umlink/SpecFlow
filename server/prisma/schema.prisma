@@ -538,11 +538,8 @@ model Defects {
   sourceCaseTitleSnapshot  String?                 @map("source_case_title_snapshot") @db.VarChar(200)
   title                    String                  @db.VarChar(200)
   descriptionMd            String?                 @map("description_md") @db.MediumText
-  expectedMd               String?                 @map("expected_md") @db.MediumText
-  actualMd                 String?                 @map("actual_md") @db.MediumText
-  reproStepsMd             String?                 @map("repro_steps_md") @db.MediumText
-  environmentMd            String?                 @map("environment_md") @db.MediumText
   scene                    String                  @default("offline") @db.VarChar(16)
+  category                 String?                 @db.VarChar(32)
   severity                 String                  @default("medium") @db.VarChar(16)
   priority                 String                  @default("P2") @db.VarChar(8)
   status                   String                  @default("reported") @db.VarChar(24)
@@ -1119,6 +1116,8 @@ model TestCases {
   state             String                      @default("active") @db.VarChar(16)
   sourceSnapshotId  String?                     @map("source_snapshot_id") @db.Char(36)
   executionStatus   String                      @default("pending") @map("execution_status") @db.VarChar(16)
+  smokeStatus       String                      @default("pending") @map("smoke_status") @db.VarChar(16)
+  smokeNote         String?                     @map("smoke_note") @db.Text
   version           Int                         @default(0) @db.UnsignedInt
   createdBy         String                      @map("created_by") @db.Char(36)
   updatedBy         String                      @map("updated_by") @db.Char(36)

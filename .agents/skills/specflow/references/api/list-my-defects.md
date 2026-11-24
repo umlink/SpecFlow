@@ -46,12 +46,12 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
 
-| data 字段  | 结构                                                                                                                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `items`    | array<object>；元素字段：id, code, projectId, title, status, scene, severity, priority, version, updatedAt, requirementCodeSnapshot, requirementTitleSnapshot, projectKey, projectName |
-| `total`    | integer                                                                                                                                                                                                       |
-| `statuses` | array<string>                                                                                                                                                                                                 |
-| `pageInfo` | object；字段：hasMore, nextCursor                                                                                                                                                                             |
+| data 字段  | 结构                                                                                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `items`    | array<object>；元素字段：id, code, projectId, title, status, scene, category, severity, priority, version, updatedAt, requirementCodeSnapshot, requirementTitleSnapshot, projectKey, projectName |
+| `total`    | integer                                                                                                                                                                                          |
+| `statuses` | array<string>                                                                                                                                                                                    |
+| `pageInfo` | object；字段：hasMore, nextCursor                                                                                                                                                                |
 
 默认 reported/in_progress/waiting_design/reopened，不含已修复/关闭；status 可显式提供状态数组。items 含 defect id、projectId、编码、状态、场景（online 线上 / offline 线下）、严重度、优先级和版本；多候选按已授权范围选择，再 get-defect。查询不授权自动修复全部。
 
@@ -59,4 +59,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerMyDefects; sha256: 9d92eba4db03b6d9a4a387b450eba9c8dc9d7158ea4b5300fbf5b650e3b83a85; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerMyDefects; sha256: 90ae4d0e02c6fd3ce3ca79493433fe4fbbc934e94698d9a93c4d1b0018e8504d; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

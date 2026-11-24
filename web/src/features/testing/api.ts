@@ -47,6 +47,8 @@ export type TestCasePatchBody =
   operations['updateTestCase']['requestBody']['content']['application/json'];
 export type TestCaseActionBody =
   operations['retireTestCase']['requestBody']['content']['application/json'];
+export type TestCaseSmokeBody =
+  operations['setTestCaseSmokeStatus']['requestBody']['content']['application/json'];
 const caseResponseSchema = testCaseSchema;
 
 export async function createTestCase(
@@ -149,6 +151,23 @@ export function setTestCaseExecutionStatus(
     () =>
       apiClient.POST(
         '/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/execution-status',
+        { params: { path: { tenantId, projectId, caseId }, header: headers(key) }, body },
+      ),
+    testCaseSchema,
+  );
+}
+
+export function setTestCaseSmokeStatus(
+  tenantId: string,
+  projectId: string,
+  caseId: string,
+  body: TestCaseSmokeBody,
+  key: string,
+) {
+  return idempotentWriteApi(
+    () =>
+      apiClient.POST(
+        '/api/tenants/{tenantId}/projects/{projectId}/test-cases/{caseId}/smoke-status',
         { params: { path: { tenantId, projectId, caseId }, header: headers(key) }, body },
       ),
     testCaseSchema,

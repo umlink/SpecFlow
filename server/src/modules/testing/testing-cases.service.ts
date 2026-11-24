@@ -35,6 +35,7 @@ const summarySelect = {
   method: true,
   state: true,
   executionStatus: true,
+  smokeStatus: true,
   version: true,
   createdByRelation: { select: { id: true, displayName: true } },
   createdAt: true,
@@ -43,6 +44,7 @@ const summarySelect = {
 
 const detailSelect = {
   ...summarySelect,
+  smokeNote: true,
   preconditionMd: true,
   stepsJson: true,
   sourceRefsJson: true,
@@ -69,6 +71,9 @@ const lockedCaseSchema = z.object({
   version: z.coerce.number().int().nonnegative(),
   state: dto.testCaseState,
   stepsJson: z.unknown(),
+  method: dto.testMethod,
+  preconditionMd: z.string().nullable(),
+  applicabilityMd: z.string().nullable(),
   createdBy: z.string(),
   code: z.string(),
   title: z.string(),
@@ -88,6 +93,7 @@ function summary(row: SummaryRow): TestCaseDto {
     method: row.method,
     state: row.state,
     executionStatus: row.executionStatus,
+    smokeStatus: row.smokeStatus,
     version: row.version,
     createdBy: row.createdByRelation,
     createdAt: row.createdAt.toISOString(),
@@ -98,6 +104,7 @@ function summary(row: SummaryRow): TestCaseDto {
 function detail(row: DetailRow): CaseDetailDto {
   return dto.testCaseResponse.parse({
     ...summary(row),
+    smokeNote: row.smokeNote,
     preconditionMd: row.preconditionMd,
     sourceSnapshotId: row.sourceSnapshotId,
     steps: dto.testCaseResponse.shape.steps.parse(row.stepsJson),
@@ -105,6 +112,25 @@ function detail(row: DetailRow): CaseDetailDto {
     applicabilityMd: row.applicabilityMd,
     updatedBy: row.updatedByRelation,
   });
+}
+
+// Existing idempotency receipts describe the original write, before these columns existed.
+function upgradeCaseReplay(result: unknown) {
+  const receipt = z.looseObject({}).parse(result);
+  return Promise.resolve({ ...resetSmoke, ...receipt });
+}
+
+const resetSmoke = { smokeStatus: 'pending', smokeNote: null } as const;
+
+function stepContentChanged(steps: CaseDetailDto['steps'], previousJson: unknown) {
+  const previous = dto.testCaseResponse.shape.steps.parse(previousJson);
+  return (
+    steps.length !== previous.length ||
+    steps.some(
+      ({ action, expected }, index) =>
+        action !== previous[index]?.action || expected !== previous[index]?.expected,
+    )
+  );
 }
 
 const CASE_NOT_FOUND = () => new BusinessError(404, commonErrorCodes.NOT_FOUND);
@@ -147,7 +173,9 @@ export class TestingCasesService {
   ) {
     const [row] = z.array(lockedCaseSchema).parse(
       await tx.$queryRaw`
-        SELECT id,requirement_id AS requirementId,version,state,steps_json AS stepsJson,created_by AS createdBy,code,title,source_snapshot_id AS sourceSnapshotId
+        SELECT id,requirement_id AS requirementId,version,state,steps_json AS stepsJson,
+          method,precondition_md AS preconditionMd,applicability_md AS applicabilityMd,
+          created_by AS createdBy,code,title,source_snapshot_id AS sourceSnapshotId
         FROM test_cases
         WHERE id=${caseId} AND tenant_id=${tenantId} AND project_id=${projectId}
           AND requirement_id=${requirementId}
@@ -174,6 +202,7 @@ export class TestingCasesService {
         assigneeId: query.assigneeId ?? null,
         state: query.state ?? null,
         executionStatus: query.executionStatus ?? null,
+        ...(query.smokeStatus ? { smokeStatus: query.smokeStatus } : {}),
         method: query.method ?? null,
         priority: query.priority ?? null,
         code: query.code ?? null,
@@ -188,6 +217,7 @@ export class TestingCasesService {
         ...(query.assigneeId ? { assigneeId: query.assigneeId } : {}),
         ...(query.state ? { state: query.state } : {}),
         ...(query.executionStatus ? { executionStatus: query.executionStatus } : {}),
+        ...(query.smokeStatus ? { smokeStatus: query.smokeStatus } : {}),
         ...(query.method ? { method: query.method } : {}),
         ...(query.priority ? { priority: query.priority } : {}),
         ...(query.code ? { code: query.code } : {}),
@@ -247,6 +277,32 @@ export class TestingCasesService {
     body: z.infer<typeof dto.testCaseExecution>,
     key: string,
   ) {
+    return this.setResult(actor, tenantId, projectId, caseId, { kind: 'execution', body }, key);
+  }
+
+  async setSmokeStatus(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    caseId: string,
+    body: z.infer<typeof dto.testCaseSmoke>,
+    key: string,
+  ) {
+    return this.setResult(actor, tenantId, projectId, caseId, { kind: 'smoke', body }, key);
+  }
+
+  private setResult(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    caseId: string,
+    result:
+      | { kind: 'execution'; body: z.infer<typeof dto.testCaseExecution> }
+      | { kind: 'smoke'; body: z.infer<typeof dto.testCaseSmoke> },
+    key: string,
+  ) {
+    const { body, kind } = result;
+    const smokeNote = kind === 'smoke' && 'note' in result.body ? result.body.note : null;
     return dbTransaction(
       this.db,
       (tx) =>
@@ -255,11 +311,12 @@ export class TestingCasesService {
           {
             tenantId,
             userId: actor.userId,
-            scope: 'testing.cases.execution',
+            scope: `testing.cases.${kind}`,
             key,
             method: 'POST',
-            path: `/tenants/${tenantId}/projects/${projectId}/test-cases/${caseId}/execution-status`,
+            path: `/tenants/${tenantId}/projects/${projectId}/test-cases/${caseId}/${kind}-status`,
             body,
+            upgradeReplay: upgradeCaseReplay,
             validateReplay: async () => {
               await this.access.project(actor, tenantId, projectId, { tx, write: true });
               if (
@@ -294,7 +351,9 @@ export class TestingCasesService {
             await tx.testCases.update({
               where: { id: caseId },
               data: {
-                executionStatus: body.status,
+                ...(result.kind === 'smoke'
+                  ? { smokeStatus: result.body.status, smokeNote }
+                  : { executionStatus: result.body.status }),
                 version: { increment: 1 },
                 updatedBy: actor.userId,
               },
@@ -302,12 +361,14 @@ export class TestingCasesService {
             await writeAudit(tx, {
               tenantId,
               actorUserId: actor.userId,
-              action: 'test_case.execution',
+              action: `test_case.${kind}`,
               objectType: 'test_case',
               objectId: caseId,
               metadata: {
                 status: body.status,
-                summaryMd: body.summaryMd ?? null,
+                ...(result.kind === 'smoke'
+                  ? { note: smokeNote }
+                  : { summaryMd: result.body.summaryMd ?? null }),
                 version: body.version + 1,
               },
             });
@@ -345,6 +406,7 @@ export class TestingCasesService {
             key: idempotencyKey ?? newId(),
             method: 'POST',
             path: `/tenants/${tenantId}/projects/${projectId}/requirements/${requirementId}/test-cases`,
+            upgradeReplay: upgradeCaseReplay,
             body: sources ? { ...body, sources } : body,
           },
           dto.testCaseResponse,
@@ -439,6 +501,7 @@ export class TestingCasesService {
             key: idempotencyKey,
             method: 'PATCH',
             path: `/tenants/${tenantId}/projects/${projectId}/test-cases/${caseId}`,
+            upgradeReplay: upgradeCaseReplay,
             body,
             validateReplay: async (result) => {
               const exists = await tx.testCases.findFirst({
@@ -479,6 +542,15 @@ export class TestingCasesService {
               );
             if (body.assigneeId !== undefined)
               await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
+            const steps =
+              body.steps === undefined ? undefined : dto.normalizeTestCaseSteps(body.steps);
+            const smokeBasisChanged =
+              (steps !== undefined && stepContentChanged(steps, current.stepsJson)) ||
+              (body.preconditionMd !== undefined &&
+                body.preconditionMd !== current.preconditionMd) ||
+              (body.applicabilityMd !== undefined &&
+                body.applicabilityMd !== current.applicabilityMd) ||
+              (body.method !== undefined && body.method !== current.method);
             const changed = await tx.testCases.updateMany({
               where: { id: caseId, tenantId, projectId, version: body.version },
               data: {
@@ -492,9 +564,7 @@ export class TestingCasesService {
                 ...(body.preconditionMd !== undefined
                   ? { preconditionMd: body.preconditionMd }
                   : {}),
-                ...(body.steps !== undefined
-                  ? { stepsJson: dto.normalizeTestCaseSteps(body.steps) }
-                  : {}),
+                ...(steps !== undefined ? { stepsJson: steps } : {}),
                 ...(body.applicabilityMd !== undefined
                   ? { applicabilityMd: body.applicabilityMd }
                   : {}),
@@ -506,6 +576,7 @@ export class TestingCasesService {
                 )
                   ? { executionStatus: 'pending' }
                   : {}),
+                ...(smokeBasisChanged ? resetSmoke : {}),
               },
             });
             if (changed.count !== 1)
@@ -628,6 +699,7 @@ export class TestingCasesService {
             key: idempotencyKey,
             method: 'POST',
             path: `/tenants/${tenantId}/projects/${projectId}/test-cases/${caseId}/${action}`,
+            upgradeReplay: upgradeCaseReplay,
             body,
             validateReplay: async (result) => {
               const exists = await tx.testCases.findFirst({
@@ -678,6 +750,7 @@ export class TestingCasesService {
               data: {
                 state: nextState,
                 executionStatus: 'pending',
+                ...resetSmoke,
                 version: { increment: 1 },
                 updatedBy: actor.userId,
               },

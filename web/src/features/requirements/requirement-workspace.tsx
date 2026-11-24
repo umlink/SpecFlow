@@ -68,7 +68,7 @@ export function RequirementWorkspace({
                 'relative inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2 py-2 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent',
                 tab === item.id
-                  ? 'font-bold text-foreground after:bg-primary'
+                  ? 'font-bold text-theme-emphasis after:bg-theme-emphasis'
                   : 'text-muted-foreground hover:text-foreground',
               )}
               aria-current={tab === item.id ? 'page' : undefined}

@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { TitleInput } from '@/components/common/title-input';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -185,12 +186,11 @@ export function CreateTaskDialog({
                   <FieldLabel htmlFor="task-title" className="sr-only">
                     标题
                   </FieldLabel>
-                  <Input
+                  <TitleInput
                     id="task-title"
                     placeholder="输入任务名称"
                     aria-invalid={Boolean(errors.title)}
                     maxLength={200}
-                    className="h-8 rounded-md border-transparent bg-transparent px-0 text-[18px] font-semibold shadow-none hover:bg-secondary focus-visible:bg-secondary md:text-[18px]"
                     {...form.register('title')}
                   />
                   <FieldError errors={[errors.title]} />

@@ -94,6 +94,7 @@ export class DeveloperDefectsService {
             status: true,
             severity: true,
             scene: true,
+            category: true,
             priority: true,
             version: true,
             updatedAt: true,

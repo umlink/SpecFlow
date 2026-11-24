@@ -13,6 +13,8 @@ export function TestCaseAssigneeSelect({
   onChange,
   disabled,
   filter = false,
+  className,
+  popupClassName,
 }: {
   tenantId: string;
   projectId: string;
@@ -20,6 +22,8 @@ export function TestCaseAssigneeSelect({
   onChange: (value: SearchSelectOption | null) => void;
   disabled?: boolean;
   filter?: boolean;
+  className?: string;
+  popupClassName?: string;
 }) {
   const load = useCallback(
     async ({ search, cursor, limit, signal }: SearchSelectRequest) => {
@@ -44,6 +48,8 @@ export function TestCaseAssigneeSelect({
       label="责任人"
       placeholder={filter ? '全部责任人' : '选择责任人'}
       searchPlaceholder="搜索项目成员"
+      className={className}
+      popupClassName={popupClassName}
       queryKey={['tenant', tenantId, 'project', projectId, 'case-assignees']}
       loadOptions={load}
       value={value}

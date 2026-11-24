@@ -109,6 +109,23 @@ afterAll(async () => {
 });
 
 describe('developer work item maintenance', () => {
+  it('writes smoke results from the developer REST endpoint and reads the current result', async () => {
+    const row = await createCase();
+    const note = '缺少测试账号权限。';
+    const input = target(row, {
+      data: { version: row.version, status: 'blocked', note },
+    });
+    const result = await post('test-cases/smoke-status', input);
+    expect(result.statusCode, result.body).toBe(200);
+    const read = await post('test-cases/context', { projectId: f.projectId, caseId: row.id });
+    expect(read.statusCode, read.body).toBe(200);
+    expect(cases.testCaseResponse.parse(read.json<unknown>())).toMatchObject({
+      smokeStatus: 'blocked',
+      smokeNote: note,
+      executionStatus: 'pending',
+    });
+  });
+
   it('creates, paginates and updates cases; writes actual execution evidence once', async () => {
     const row = await createCase();
     const list = await post('test-cases/query', {
@@ -194,19 +211,29 @@ describe('developer work item maintenance', () => {
     expect((await post('tasks/update', patch)).statusCode).toBe(409);
     const defect = await post('defects', {
       projectId: f.projectId,
-      data: { title: '独立缺陷' },
+      data: { title: '独立缺陷', requirementId, category: 'EXPERIENCE' },
       idempotencyKey: newId(),
     });
     expect(defect.statusCode, defect.body).toBe(200);
     const issue = defectResponse.parse(defect.json<unknown>());
     expect(issue.assignee?.id).toBe(f.member.userId);
+    expect(issue.category).toBe('EXPERIENCE');
     const change = {
       projectId: f.projectId,
       defectId: issue.id,
-      data: { version: issue.version, actualMd: '操作后未显示预期内容' },
+      data: {
+        version: issue.version,
+        descriptionMd: '### 2. 实际结果\n\n操作后未显示预期内容',
+        category: 'FUNCTIONAL',
+      },
     };
     expect((await post('defects/update', change, manager)).statusCode).toBe(403);
-    expect((await post('defects/update', change)).statusCode).toBe(200);
+    const updated = await post('defects/update', change);
+    expect(updated.statusCode, updated.body).toBe(200);
+    expect(defectResponse.parse(updated.json<unknown>())).toMatchObject({
+      descriptionMd: change.data.descriptionMd,
+      category: change.data.category,
+    });
   });
   it('renames a module without changing its identity or linked cases', async () => {
     const row = await createCase();

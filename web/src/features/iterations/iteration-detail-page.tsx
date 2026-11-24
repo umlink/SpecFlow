@@ -41,7 +41,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/common/option-dropdown';
-import { Input } from '@/components/ui/input';
+import { InlineTitleInput } from '@/components/common/title-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
@@ -484,7 +484,7 @@ export function IterationDetailPage() {
               <TooltipContent>返回</TooltipContent>
             </Tooltip>
             {editing === 'title' ? (
-              <Input
+              <InlineTitleInput
                 ref={titleInputRef}
                 disabled={acting || readOnly}
                 value={form.name}
@@ -492,7 +492,6 @@ export function IterationDetailPage() {
                   setForm((previous) => ({ ...previous, name: event.target.value }))
                 }
                 aria-label="迭代名称"
-                className="h-8 min-w-0 flex-1 text-[18px] font-semibold md:text-[18px]"
                 maxLength={120}
                 onBlur={(event) => {
                   if (editing !== 'title' || acting || conflict || readOnly) return;
@@ -504,16 +503,8 @@ export function IterationDetailPage() {
                   if (form.name.trim() === original.name) cancelEdit();
                   else void submitEdit();
                 }}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing) return;
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    void submitEdit();
-                  } else if (event.key === 'Escape') {
-                    event.preventDefault();
-                    cancelEdit();
-                  }
-                }}
+                onSave={() => void submitEdit()}
+                onCancel={() => cancelEdit()}
               />
             ) : (
               <h1

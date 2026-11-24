@@ -49,6 +49,7 @@ for (const width of [1440, 1280, 1024]) {
       resolution: null,
       severity: 'medium',
       scene: 'online',
+      category: 'FUNCTIONAL',
       priority: 'P2',
       reporter: actor,
       assignee: null,
@@ -63,10 +64,6 @@ for (const width of [1440, 1280, 1024]) {
       createdAt: '2026-11-03T00:00:00Z',
       updatedAt: '2026-11-03T00:00:00Z',
       descriptionMd: null,
-      expectedMd: null,
-      actualMd: null,
-      reproStepsMd: null,
-      environmentMd: null,
       resolutionReasonMd: null,
       sourceObservedMd: null,
       latestFix: null,
@@ -107,7 +104,11 @@ for (const width of [1440, 1280, 1024]) {
     await dialog.getByRole('button', { name: '缺陷场景', exact: true }).click();
     await page.getByRole('menuitemradio', { name: '线上', exact: true }).click();
     if (await page.getByRole('menu').count()) await page.keyboard.press('Escape');
+    await dialog.getByRole('button', { name: '缺陷类型', exact: true }).click();
+    await page.getByRole('menuitemradio', { name: '功能异常', exact: true }).click();
     await dialog.getByLabel('标题', { exact: true }).fill(defect.title);
+    await dialog.getByRole('combobox', { name: '关联需求', exact: true }).click();
+    await page.getByRole('option', { name: '统一登录体验', exact: true }).click();
     await expect
       .poll(async () => (await dialog.boundingBox())?.width)
       .toBeCloseTo(Math.min(960, width * 0.9), 0);
@@ -122,17 +123,9 @@ for (const width of [1440, 1280, 1024]) {
     await expect(dialog.getByLabel('标题', { exact: true })).toHaveValue(defect.title);
     const footer = dialog.getByRole('button', { name: '提交缺陷', exact: true });
     const footerBefore = await footer.boundingBox();
-    await dialog.locator('[aria-label="新建缺陷正文"]').evaluate((node: unknown) => {
-      if (
-        typeof node === 'object' &&
-        node !== null &&
-        'scrollHeight' in node &&
-        typeof node.scrollHeight === 'number' &&
-        'scrollTop' in node
-      )
-        node.scrollTop = node.scrollHeight;
-    });
-    await expect(dialog.getByRole('textbox', { name: '缺陷环境信息', exact: true })).toBeVisible();
+    const environmentHeading = dialog.getByRole('heading', { name: '4. 环境信息', level: 3 });
+    await environmentHeading.scrollIntoViewIfNeeded();
+    await expect(environmentHeading).toBeVisible();
     expect((await footer.boundingBox())?.y).toBeCloseTo(footerBefore?.y ?? 0, 0);
     await dialog.getByRole('button', { name: '提交缺陷', exact: true }).click();
     await expect(dialog.getByText(/请重试原提交确认结果/)).toBeVisible();

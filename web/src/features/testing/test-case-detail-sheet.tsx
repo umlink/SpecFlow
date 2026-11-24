@@ -2,7 +2,7 @@ import { FeedbackDialog } from '@/components/common/error-dialog';
 import { isPriority } from '@/lib/work-item-definitions';
 import { priorityValues } from '@/lib/work-item-definitions';
 import { ConflictReview } from '@/components/business/conflict-review';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { Bug, Save, RotateCcw } from 'lucide-react';
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { InlineTitleInput } from '@/components/common/title-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Select,
@@ -29,6 +29,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { PriorityBadge } from '@/components/business/priority-badge';
+import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { useProjectAccess } from '@/features/projects';
 import { listDefects, getDefect } from '@/features/defects/api';
@@ -39,21 +40,58 @@ import { Textarea } from '@/components/ui/textarea';
 import { TestCaseModuleSelect } from './test-case-module-select';
 import { TestCaseAssigneeSelect } from './test-case-assignee-select';
 import { testCaseQuery, testingScope } from './queries';
-import { getTestCase, retireTestCase, setTestCaseExecutionStatus, updateTestCase } from './api';
-import { executionStatusLabels, TestCaseStatus } from './test-case-status';
-import type { TestCase } from './schemas';
+import {
+  getTestCase,
+  retireTestCase,
+  setTestCaseExecutionStatus,
+  setTestCaseSmokeStatus,
+  updateTestCase,
+} from './api';
+import {
+  executionStatusLabels,
+  smokeStatusLabels,
+  TestCaseSmokeBadge,
+  TestCaseStatus,
+} from './test-case-status';
+import { testCaseSmokeStatusSchema, type TestCase, type TestCaseSmokeStatus } from './schemas';
+
+const smokeNotePrompts = {
+  mock_passed: '哪些依赖用了 Mock？实际验证了哪些结果？',
+  failed: '哪一步失败？实际结果和预期有什么差异？',
+  blocked: '卡在哪一步？需要什么条件才能继续？',
+};
+
+function requiresSmokeNote(status: TestCaseSmokeStatus): status is keyof typeof smokeNotePrompts {
+  return status === 'mock_passed' || status === 'failed' || status === 'blocked';
+}
+
+function smokeReviewText(status: TestCaseSmokeStatus, note: string | null) {
+  return [smokeStatusLabels[status], note].filter(Boolean).join('\n\n');
+}
+
+function smokeBasis({ method, preconditionMd, applicabilityMd, steps }: TestCase) {
+  return JSON.stringify([
+    method,
+    preconditionMd,
+    applicabilityMd,
+    steps.map(({ action, expected }) => [action, expected]),
+  ]);
+}
 
 type Field = 'title' | 'preconditionMd' | 'applicabilityMd' | 'steps';
-type Draft = {
-  field: Field;
-  value: string;
-  steps: TestCase['steps'];
-  version: number;
-};
+type Draft =
+  | {
+      field: Field;
+      value: string;
+      steps: TestCase['steps'];
+      version: number;
+    }
+  | { field: 'smoke'; status: TestCaseSmokeStatus; value: string; version: number; basis: string };
 type EditBody = Parameters<typeof updateTestCase>[3];
 type Request =
   | { kind: 'edit'; body: EditBody; key: string }
   | { kind: 'execution'; body: Parameters<typeof setTestCaseExecutionStatus>[3]; key: string }
+  | { kind: 'smoke'; body: Parameters<typeof setTestCaseSmokeStatus>[3]; key: string }
   | {
       kind: 'lifecycle';
       body: Parameters<typeof retireTestCase>[3];
@@ -105,6 +143,7 @@ function ScopedDetail({
   const access = useProjectAccess(tenantId, projectId);
   const client = useQueryClient();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const smokeNoteId = useId();
   const titleRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (draft?.field === 'title') titleRef.current?.focus();
@@ -134,6 +173,29 @@ function ScopedDetail({
     enabled: query.isSuccess,
   });
   const readonly = !access.canWrite;
+  const smokeBasisChanged =
+    draft?.field === 'smoke' && !!query.data && smokeBasis(query.data) !== draft.basis;
+  const canSaveSmoke =
+    !readonly && !conflicted && !smokeBasisChanged && query.data?.state === 'active';
+  function submit(pending: Request) {
+    switch (pending.kind) {
+      case 'edit':
+        return updateTestCase(tenantId, projectId, caseId, pending.body, pending.key);
+      case 'execution':
+        return setTestCaseExecutionStatus(tenantId, projectId, caseId, pending.body, pending.key);
+      case 'smoke':
+        return setTestCaseSmokeStatus(tenantId, projectId, caseId, pending.body, pending.key);
+      case 'lifecycle':
+        return retireTestCase(
+          tenantId,
+          projectId,
+          caseId,
+          pending.body,
+          pending.action,
+          pending.key,
+        );
+    }
+  }
   async function send(next: Request): Promise<TestCase | null> {
     if (lock.current || readonly) return null;
     lock.current = true;
@@ -143,25 +205,7 @@ function ScopedDetail({
     request.current ??= next;
     const pending = request.current;
     try {
-      const row =
-        pending.kind === 'edit'
-          ? await updateTestCase(tenantId, projectId, caseId, pending.body, pending.key)
-          : pending.kind === 'execution'
-            ? await setTestCaseExecutionStatus(
-                tenantId,
-                projectId,
-                caseId,
-                pending.body,
-                pending.key,
-              )
-            : await retireTestCase(
-                tenantId,
-                projectId,
-                caseId,
-                pending.body,
-                pending.action,
-                pending.key,
-              );
+      const row = await submit(pending);
       request.current = null;
       setUncertain(false);
       setConflicted(false);
@@ -188,6 +232,19 @@ function ScopedDetail({
   }
   async function save() {
     if (!draft || !query.data) return;
+    if (draft.field === 'smoke') {
+      if (!canSaveSmoke) return;
+      const { status, version } = draft;
+      const note = draft.value.trim();
+      if (requiresSmokeNote(status) && !note) {
+        setLocalError('请填写冒烟说明。');
+        return;
+      }
+      const body = requiresSmokeNote(status) ? { version, status, note } : { version, status };
+      const row = await send({ kind: 'smoke', body, key: crypto.randomUUID() });
+      if (row) setDraft(null);
+      return;
+    }
     if (draft.field === 'title' && draft.value.trim() === query.data.title) {
       setDraft(null);
       return;
@@ -244,7 +301,11 @@ function ScopedDetail({
     );
   const controls = (
     <div className="flex gap-2">
-      <Button size="sm" disabled={busy || uncertain} onClick={() => void save()}>
+      <Button
+        size="sm"
+        disabled={busy || uncertain || (draft?.field === 'smoke' && !canSaveSmoke)}
+        onClick={() => void save()}
+      >
         <Save data-icon="inline-start" />
         保存
       </Button>
@@ -253,6 +314,13 @@ function ScopedDetail({
         variant="outline"
         disabled={busy || uncertain}
         onClick={() => {
+          if (draft?.field === 'smoke') {
+            if (conflicted) {
+              setBusy(true);
+              void query.refetch().finally(() => setBusy(false));
+            }
+            setConflicted(false);
+          }
           setDraft(null);
           setError(null);
           setLocalError(null);
@@ -269,10 +337,9 @@ function ScopedDetail({
         <SheetTitle className="min-w-0">
           <span className="sr-only">测试用例详情：</span>
           {draft?.field === 'title' ? (
-            <Input
+            <InlineTitleInput
               ref={titleRef}
               aria-label="用例名称"
-              className="h-8 text-lg font-semibold"
               value={draft.value}
               disabled={busy || uncertain}
               maxLength={200}
@@ -280,18 +347,8 @@ function ScopedDetail({
               onBlur={() => {
                 if (!lock.current && !uncertain && !conflicted) void save();
               }}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void save();
-                }
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setDraft(null);
-                }
-              }}
+              onSave={() => void save()}
+              onCancel={() => setDraft(null)}
             />
           ) : (
             <Button
@@ -537,7 +594,13 @@ function ScopedDetail({
             )}
             {draft && conflicted && (
               <ConflictReview
-                draft={draft.field === 'steps' ? JSON.stringify(draft.steps, null, 2) : draft.value}
+                draft={
+                  draft.field === 'smoke'
+                    ? smokeReviewText(draft.status, draft.value)
+                    : draft.field === 'steps'
+                      ? JSON.stringify(draft.steps, null, 2)
+                      : draft.value
+                }
                 load={async () => {
                   const row = await getTestCase(
                     tenantId,
@@ -549,27 +612,123 @@ function ScopedDetail({
                   return {
                     version: row.version,
                     content:
-                      draft.field === 'steps'
-                        ? JSON.stringify(row.steps, null, 2)
-                        : (row[draft.field] ?? ''),
+                      draft.field === 'smoke'
+                        ? smokeReviewText(row.smokeStatus, row.smokeNote)
+                        : draft.field === 'steps'
+                          ? JSON.stringify(row.steps, null, 2)
+                          : (row[draft.field] ?? ''),
                   };
                 }}
                 onReviewed={(version) => {
-                  if (!reviewed.current) return;
-                  client.setQueryData(
-                    testCaseQuery(tenantId, projectId, caseId).queryKey,
-                    reviewed.current,
-                  );
-                  setDraft({
-                    ...draft,
-                    version,
-                  });
+                  const row = reviewed.current;
+                  if (!row) return;
+                  client.setQueryData(testCaseQuery(tenantId, projectId, caseId).queryKey, row);
+                  if (draft.field !== 'smoke' || smokeBasis(row) === draft.basis) {
+                    setDraft({ ...draft, version });
+                  }
                   setConflicted(false);
                   setError(null);
                   setLocalError(null);
                 }}
               />
             )}
+            <section className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold">冒烟状态</h3>
+                {draft?.field !== 'smoke' && <TestCaseSmokeBadge status={query.data.smokeStatus} />}
+                {!readonly && query.data.state === 'active' && draft?.field !== 'smoke' && (
+                  <>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label="编辑冒烟状态"
+                            disabled={Boolean(draft) || busy || uncertain}
+                            onClick={() =>
+                              setDraft({
+                                field: 'smoke',
+                                status: query.data.smokeStatus,
+                                value: query.data.smokeNote ?? '',
+                                version: query.data.version,
+                                basis: smokeBasis(query.data),
+                              })
+                            }
+                          />
+                        }
+                      >
+                        <EditIcon className="size-3.5" />
+                      </TooltipTrigger>
+                      <TooltipContent>编辑冒烟状态</TooltipContent>
+                    </Tooltip>
+                    <CopyForAiButton
+                      reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
+                      intent="smoke_test"
+                      label="复制冒烟自测"
+                      successFeedback="button"
+                    />
+                  </>
+                )}
+              </div>
+              {draft?.field === 'smoke' ? (
+                <div className="flex flex-col items-start gap-3">
+                  <Select
+                    value={draft.status}
+                    onValueChange={(value) => {
+                      const parsed = testCaseSmokeStatusSchema.safeParse(value);
+                      if (!parsed.success || parsed.data === draft.status) return;
+                      setDraft({ ...draft, status: parsed.data, value: '' });
+                      setLocalError(null);
+                    }}
+                    disabled={busy || uncertain}
+                  >
+                    <SelectTrigger aria-label="冒烟状态">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(smokeStatusLabels).map(([value, label]) => (
+                        <SelectItem key={value} value={value} closeOnClick>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {requiresSmokeNote(draft.status) && (
+                    <div className="w-full space-y-1">
+                      <label htmlFor={smokeNoteId} className="text-sm font-medium">
+                        冒烟说明
+                      </label>
+                      <Textarea
+                        id={smokeNoteId}
+                        value={draft.value}
+                        required
+                        maxLength={1000}
+                        rows={3}
+                        placeholder={smokeNotePrompts[draft.status]}
+                        disabled={busy || uncertain}
+                        onChange={(event) => {
+                          setDraft({ ...draft, value: event.target.value });
+                          setLocalError(null);
+                        }}
+                      />
+                    </div>
+                  )}
+                  {smokeBasisChanged && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      用例验证内容已更新。当前说明可供参考，请取消本次编辑并按最新用例重新验证。
+                    </p>
+                  )}
+                  {controls}
+                </div>
+              ) : (
+                query.data.smokeNote && (
+                  <p className="text-sm whitespace-pre-wrap wrap-break-word">
+                    {query.data.smokeNote}
+                  </p>
+                )
+              )}
+            </section>
             {(
               [
                 ['preconditionMd', '前置条件'],
@@ -781,7 +940,7 @@ function RelatedDefect({
             {query.data.code} · {query.data.title}
           </Link>
           <MarkdownPreview
-            source={query.data.descriptionMd ?? query.data.actualMd ?? '尚未填写问题说明'}
+            source={query.data.descriptionMd ?? '尚未填写问题说明'}
             document={query.data.documents?.descriptionMd}
           />
         </>

@@ -37,6 +37,7 @@
 | [确认后创建测试用例](create-test-case.md)           | `/api/developer/test-cases`                           | 幂等业务写入   |
 | [确认后更新测试用例](update-test-case.md)           | `/api/developer/test-cases/update`                    | 幂等业务写入   |
 | [简短回写执行结果](execute-test-case.md)            | `/api/developer/test-cases/execution-status`          | 幂等业务写入   |
+| [回写冒烟结论](record-test-case-smoke.md)            | `/api/developer/test-cases/smoke-status`              | 幂等业务写入   |
 | [确认后永久删除用例](delete-test-case.md)           | `/api/developer/test-cases/delete`                    | 幂等业务写入   |
 | [确认后停用测试用例](retire-test-case.md)           | `/api/developer/test-cases/retire`                    | 幂等业务写入   |
 | [确认后恢复测试用例](restore-test-case.md)          | `/api/developer/test-cases/restore`                   | 幂等业务写入   |

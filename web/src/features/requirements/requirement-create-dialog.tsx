@@ -40,7 +40,7 @@ import {
   SelectValue,
 } from '@/components/common/option-dropdown';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
+import { TitleInput } from '@/components/common/title-input';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { uploadAttachment } from '@/features/work-items/api';
@@ -254,10 +254,9 @@ function ScopedCreateRequirementDialog({
             <FieldGroup>
               <Field data-invalid={Boolean(errors.title)}>
                 <FieldLabel htmlFor="requirement-title">标题</FieldLabel>
-                <Textarea
+                <TitleInput
                   id="requirement-title"
                   disabled={frozen}
-                  rows={2}
                   placeholder="一句话描述要交付什么"
                   aria-invalid={Boolean(errors.title)}
                   {...form.register('title')}

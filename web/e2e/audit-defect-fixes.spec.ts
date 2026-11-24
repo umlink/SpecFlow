@@ -137,10 +137,10 @@ for (const width of [1440, 1280, 1024]) {
       animations: 'disabled',
     });
     await dialog.getByRole('button', { name: '重试原提交', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`defectId=${defectId}`));
-    const detail = page.getByRole('dialog', { name: '缺陷详情', exact: true });
-    await expect(detail).toBeVisible();
-    await expect(detail.getByRole('heading', { name: defect.title, exact: true })).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/defects$/);
+    await expect(page.getByRole('dialog', { name: '缺陷详情', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '放弃并离开' })).toHaveCount(0);
     expect(requests).toHaveLength(2);
     expect(requests[1]).toEqual(requests[0]);
     expect(persisted.size).toBe(1);

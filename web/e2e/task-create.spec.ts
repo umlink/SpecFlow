@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { z } from 'zod';
-import { mockApi, tenantA, fixtureIterationId } from './support/api-fixture.js';
+import { mockApi, tenantA } from './support/api-fixture.js';
 const project = '00000000-0000-4000-8000-000000000010';
 test('new task searches references and fills the editor without losing creation fields (Mock API)', async ({
   page,
@@ -37,17 +37,9 @@ test('new task searches references and fills the editor without losing creation 
   await dialog.getByLabel('计划工时', { exact: true }).fill('3.5');
   await dialog.getByRole('combobox', { name: '负责人', exact: true }).click();
   await page.getByRole('option', { name: '林沐', exact: true }).click();
-  await dialog.getByRole('combobox', { name: '所属迭代', exact: true }).click();
-  const iterationSearch = page.waitForRequest(
-    (r) =>
-      new URL(r.url()).pathname.endsWith('/iterations') &&
-      new URL(r.url()).searchParams.get('q') === 'FLOW-I',
-  );
-  await page.getByLabel('所属迭代搜索', { exact: true }).fill('FLOW-I');
-  const iterationRequest = await iterationSearch;
-  expect(new URL(iterationRequest.url()).searchParams.get('limit')).toBe('10');
-  await page.getByRole('option', { name: '迭代一', exact: true }).click();
-  await dialog.getByRole('combobox', { name: '关联需求', exact: true }).click();
+  await expect(dialog.getByRole('combobox', { name: '所属迭代', exact: true })).toHaveCount(0);
+  const requirement = dialog.getByRole('combobox', { name: '关联需求', exact: true });
+  await requirement.click();
   const requirementSearch = page.waitForRequest(
     (r) =>
       new URL(r.url()).pathname.endsWith('/requirements') &&
@@ -56,10 +48,7 @@ test('new task searches references and fills the editor without losing creation 
   await page.getByLabel('关联需求搜索', { exact: true }).fill('登录');
   expect(new URL((await requirementSearch).url()).searchParams.get('limit')).toBe('10');
   await page.getByRole('option').filter({ hasText: 'FLOW-R-1' }).click();
-  await expect(dialog.getByRole('combobox', { name: '所属迭代', exact: true })).toBeDisabled();
-  await dialog.getByRole('combobox', { name: '关联需求', exact: true }).click();
-  await page.getByRole('button', { name: '清空', exact: true }).click();
-  await expect(dialog.getByRole('combobox', { name: '所属迭代', exact: true })).toBeEnabled();
+  await expect(requirement).toHaveText('需求：统一登录体验');
   const created = page.waitForRequest(
     (r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/tasks'),
   );
@@ -69,12 +58,12 @@ test('new task searches references and fills the editor without losing creation 
   expect(body).toMatchObject({
     title: '搜索选择创建任务',
     descriptionMd: '保留描述、负责人和排期',
-    iterationId: fixtureIterationId,
     assigneeId: '00000000-0000-4000-8000-000000000003',
     dueDate: '2026-11-27',
     estimateHours: '3.5',
-    requirementId: null,
+    requirementId: '00000000-0000-4000-8000-000000000012',
   });
+  expect(body).not.toHaveProperty('iterationId');
   expect(request.headers()['idempotency-key']).toBeTruthy();
   await expect(dialog).toHaveCount(0);
 });

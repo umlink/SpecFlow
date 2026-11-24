@@ -18,6 +18,7 @@ export function RequirementSearchSelect({
   projectId,
   value,
   selectedLabel,
+  selectedLabelPrefix,
   disabled,
   onChange,
   mode = 'assign',
@@ -31,6 +32,7 @@ export function RequirementSearchSelect({
   projectId: string;
   value: string;
   selectedLabel?: string;
+  selectedLabelPrefix?: string;
   disabled?: boolean;
   onChange: (value: string | null) => void;
   /** Assignment excludes cancelled requirements; list filters can still select them. */
@@ -79,6 +81,7 @@ export function RequirementSearchSelect({
     <RemoteSearchSelect
       label={mode === 'assign' ? '关联需求' : '按需求筛选'}
       placeholder={mode === 'assign' ? (required ? '选择需求' : '不关联需求') : '全部需求'}
+      selectedLabelPrefix={selectedLabelPrefix}
       searchPlaceholder="搜索需求名称或编号"
       queryKey={[
         'tenant',

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scopedFixture, type ScopedFixture } from './support/scoped-fixture.js';
 import { newId } from '../src/common/utils/id.js';
+import { requestHash } from '../src/common/utils/idempotency.js';
 import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
 import { sessionResponse } from '../src/modules/developer-access/developer-rest.dto.js';
 import * as cases from '../src/modules/testing/dto/testing.dto.js';
@@ -12,7 +13,15 @@ let member: string, manager: string, outsider: string;
 const requirementId = newId(),
   moduleId = newId(),
   snapshotId = newId();
-const sources = { requirementVersion: 0, prdVersion: 0, modulesVersion: 0 };
+const sourceVersions = { requirementVersion: 0, prdVersion: 0, modulesVersion: 0 };
+const sources = { ...sourceVersions, snapshotId };
+const basisText = '需求验收 §1：当前项目成员可读取目标对象及版本。';
+const caseInput = {
+  businessModuleId: moduleId,
+  title: '权限与执行验证',
+  method: 'api',
+  steps: [{ action: '以当前身份查询指定对象', expected: '返回当前项目的指定对象及正确版本' }],
+};
 async function post(path: string, payload: object, token = member) {
   return f.app.inject({
     method: 'POST',
@@ -26,12 +35,7 @@ async function createCase(extra: object = {}) {
     projectId: f.projectId,
     requirementId,
     sources,
-    data: {
-      businessModuleId: moduleId,
-      title: '权限与执行验证',
-      method: 'api',
-      steps: [{ action: '以当前身份查询指定对象', expected: '返回当前项目的指定对象及正确版本' }],
-    },
+    data: { ...caseInput, basisText },
     idempotencyKey: newId(),
     ...extra,
   });
@@ -70,6 +74,7 @@ beforeAll(async () => {
       projectId: f.projectId,
       code: 'SCOPED-R-1',
       title: '独立进入测试',
+      acceptanceCriteriaMd: basisText,
       priority: 'P2',
       status: 'confirmed',
       createdBy: f.member.userId,
@@ -161,7 +166,37 @@ describe('developer work item maintenance', () => {
       summaryMd: 'API 查询返回目标对象，身份与版本符合预期。',
     });
     const read = await post('test-cases/context', { projectId: f.projectId, caseId: row.id });
-    expect(cases.testCaseResponse.parse(read.json<unknown>()).executionStatus).toBe('passed');
+    const current = cases.testCaseResponse.parse(read.json<unknown>());
+    expect(current).toMatchObject({
+      basisText,
+      executionStatus: 'passed',
+      sourceSnapshotId: snapshotId,
+    });
+    const note = '审批配置尚未准备完成。';
+    const smoke = await post(
+      'test-cases/smoke-status',
+      target(current, { data: { version: current.version, status: 'blocked', note } }),
+    );
+    expect(smoke.statusCode, smoke.body).toBe(200);
+    const checked = cases.testCaseResponse.parse(smoke.json<unknown>());
+    const cleared = await f.request(f.member, 'PATCH', `/test-cases/${row.id}`, {
+      version: checked.version,
+      basisText: null,
+    });
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    expect(cases.testCaseResponse.parse(cleared.json<unknown>())).toMatchObject({
+      basisText: null,
+      sourceSnapshotId: snapshotId,
+      executionStatus: 'passed',
+      smokeStatus: 'blocked',
+      smokeNote: note,
+      steps: row.steps,
+    });
+    expect(await f.db.testCases.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({
+      basisText: null,
+      sourceSnapshotId: snapshotId,
+      version: checked.version + 1,
+    });
   });
   it('rejects changed sources, cross-project modules and nonmember access', async () => {
     const body = {
@@ -171,6 +206,7 @@ describe('developer work item maintenance', () => {
       data: {
         businessModuleId: moduleId,
         title: '来源过期',
+        basisText,
         method: 'api',
         steps: [{ action: '查询对象', expected: '仅返回指定对象' }],
       },
@@ -190,6 +226,102 @@ describe('developer work item maintenance', () => {
     expect([403, 404]).toContain(
       (await post('test-cases/query', { projectId: f.projectId, query: {} }, outsider)).statusCode,
     );
+  });
+
+  it('requires a valid basis and snapshot for new requests but still replays old successful requests', async () => {
+    const key = newId();
+    const legacy = {
+      projectId: f.projectId,
+      requirementId,
+      data: caseInput,
+      sources: sourceVersions,
+      idempotencyKey: key,
+    };
+    const row = await createCase();
+    const { basisText: storedBasis, ...receipt } = row;
+    expect(storedBasis).toBe(basisText);
+    await f.db.idempotencyKeys.create({
+      data: {
+        id: newId(),
+        tenantId: f.tenantId,
+        userId: f.member.userId,
+        scope: 'testing.cases.create',
+        key,
+        requestHash: requestHash({
+          method: 'POST',
+          path: `/tenants/${f.tenantId}/projects/${f.projectId}/requirements/${requirementId}/test-cases`,
+          body: { ...cases.testCaseCreate.parse(caseInput), sources: sourceVersions },
+        }),
+        status: 'success',
+        responseJson: receipt,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const before = await f.db.testCases.count({ where: { requirementId } });
+    const replay = await post('test-cases', legacy);
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(replay.json<unknown>()).toEqual({ ...receipt, basisText: null });
+
+    const fresh = { ...legacy, idempotencyKey: newId() };
+    for (const input of [
+      { ...fresh, sources },
+      { ...fresh, data: { ...caseInput, basisText } },
+      { ...fresh, sources, data: { ...caseInput, basisText: '   ' } },
+      { ...fresh, sources, data: { ...caseInput, basisText: '字'.repeat(301) } },
+    ]) {
+      const rejected = await post('test-cases', input);
+      expect(rejected.statusCode, rejected.body).toBe(400);
+    }
+    expect(await f.db.testCases.count({ where: { requirementId } })).toBe(before);
+  });
+
+  it('rejects an outdated snapshot even when all three source versions match', async () => {
+    const latestId = newId();
+    await f.db.requirementSourceSnapshots.create({
+      data: {
+        id: latestId,
+        parentSourceSnapshotId: snapshotId,
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        requirementId,
+        seq: 2,
+        contentHash: 'b'.repeat(64),
+        snapshotJson: { title: '独立进入测试', sources: [{ kind: 'prototype' }] },
+        origin: 'manual',
+        actorId: f.member.userId,
+      },
+    });
+    await f.db.requirements.update({
+      where: { id: requirementId },
+      data: { currentSourceSnapshotId: latestId },
+    });
+    const input = {
+      projectId: f.projectId,
+      requirementId,
+      sources,
+      data: { ...caseInput, basisText: `  ${basisText}  ` },
+      idempotencyKey: newId(),
+    };
+    try {
+      const before = await f.db.testCases.count({ where: { requirementId } });
+      const rejected = await post('test-cases', input);
+      expect(rejected.statusCode, rejected.body).toBe(409);
+      expect(await f.db.testCases.count({ where: { requirementId } })).toBe(before);
+      const saved = await post('test-cases', {
+        ...input,
+        sources: { ...sources, snapshotId: latestId },
+      });
+      expect(saved.statusCode, saved.body).toBe(200);
+      expect(cases.testCaseResponse.parse(saved.json<unknown>())).toMatchObject({
+        basisText,
+        sourceSnapshotId: latestId,
+      });
+    } finally {
+      await f.db.requirements.update({
+        where: { id: requirementId },
+        data: { currentSourceSnapshotId: snapshotId },
+      });
+    }
   });
   it('creates and updates only personally assigned tasks and defects, without executing them', async () => {
     const task = await post('tasks', {

@@ -15,6 +15,7 @@ import {
   DropdownMenuRadioItem,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { Checkbox } from '@/components/ui/checkbox';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,7 +40,7 @@ import { labelKey, labelsQuery } from './queries';
 import { createLabel, deleteLabel, updateLabel } from './api';
 import { labelColors, labelColorNames, labelColorSchema } from './schemas';
 import type { ItemLabel, ProjectLabel, LabelColor } from './schemas';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, isReadAccessFailure } from '@/lib/api/client';
 const message = (error: unknown) =>
   error instanceof ApiError
     ? error.code === serverErrorCodes.VERSION_CONFLICT
@@ -109,11 +110,26 @@ export function LabelFilter({
   variant?: 'select' | 'dropdown';
   className?: string;
 }) {
-  const query = useQuery(labelsQuery(tenantId, projectId));
-  const selectedLabel = query.data?.items.find((label) => label.id === value)?.name;
+  const [open, setOpen] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
+  const query = useQuery({ ...labelsQuery(tenantId, projectId), enabled: open || Boolean(value) });
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (next) setHasOpened(true);
+  }
+  const feedback = (
+    <FeedbackDialog
+      title="标签加载失败"
+      message={hasOpened && query.isError && !query.isFetching ? '未能加载项目标签。' : null}
+      eventKey={query.error}
+    />
+  );
+  const options = isReadAccessFailure(query.error) ? [] : (query.data?.items ?? []);
+  const selectedLabel = options.find((label) => label.id === value)?.name;
   if (variant === 'dropdown')
     return (
-      <DropdownMenu>
+      <DropdownMenu open={open} onOpenChange={changeOpen}>
+        {feedback}
         <DropdownMenuTrigger
           render={
             <FilterTrigger
@@ -126,6 +142,11 @@ export function LabelFilter({
           <span className="truncate">{selectedLabel ?? (value ? '已选标签' : '全部标签')}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
+          {query.isPending && (
+            <p role="status" className="px-2 py-1 text-xs text-muted-foreground">
+              正在加载标签…
+            </p>
+          )}
           <DropdownMenuRadioGroup
             value={value || 'all'}
             onValueChange={(id: unknown) => {
@@ -133,7 +154,7 @@ export function LabelFilter({
             }}
           >
             <DropdownMenuRadioItem value="all">全部标签</DropdownMenuRadioItem>
-            {query.data?.items.map((label) => (
+            {options.map((label) => (
               <DropdownMenuRadioItem key={label.id} value={label.id}>
                 {label.name}
               </DropdownMenuRadioItem>
@@ -143,14 +164,25 @@ export function LabelFilter({
       </DropdownMenu>
     );
   return (
-    <Select value={value || 'all'} onValueChange={(id) => onChange(id === 'all' ? null : id)}>
+    <Select
+      open={open}
+      onOpenChange={changeOpen}
+      value={value || 'all'}
+      onValueChange={(id) => onChange(id === 'all' ? null : id)}
+    >
+      {feedback}
       <SelectTrigger aria-label="按标签筛选" className={cn('w-36', className)}>
         <SelectValue>{selectedLabel ?? (value ? '已选标签' : '全部标签')}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
+          {query.isPending && (
+            <p role="status" className="px-2 py-1 text-xs text-muted-foreground">
+              正在加载标签…
+            </p>
+          )}
           <SelectItem value="all">全部标签</SelectItem>
-          {query.data?.items.map((label) => (
+          {options.map((label) => (
             <SelectItem key={label.id} value={label.id}>
               {label.name}
             </SelectItem>
@@ -173,8 +205,10 @@ export function ItemLabels({
   disabled: boolean;
   onSave: (ids: string[]) => Promise<void>;
 }) {
-  const query = useQuery(labelsQuery(tenantId, projectId));
   const [open, setOpen] = useState(false);
+  const query = useQuery({ ...labelsQuery(tenantId, projectId), enabled: open });
+  const accessLost = isReadAccessFailure(query.error);
+  const options = accessLost ? [] : (query.data?.items ?? []);
   const [ids, setIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const save = useMutation({
@@ -184,13 +218,13 @@ export function ItemLabels({
   });
   return (
     <section className="flex flex-wrap items-center gap-2" aria-label="事项标签">
-      {labels.length > 0 && <LabelBadges labels={labels} />}
+      {!accessLost && labels.length > 0 && <LabelBadges labels={labels} />}
       <Button
         type="button"
         variant="ghost"
         size="sm"
         className={labels.length === 0 ? 'px-0' : undefined}
-        disabled={disabled || query.isPending || query.isError}
+        disabled={disabled}
         onClick={() => {
           setIds(labels.map((label) => label.id));
           setError(null);
@@ -209,8 +243,9 @@ export function ItemLabels({
           </DialogHeader>
           <FieldSet className="max-h-[50vh] overflow-y-auto">
             <FieldLegend>可用标签</FieldLegend>
+            {query.isPending && <Spinner aria-label="正在加载标签" />}
             <FieldGroup>
-              {query.data?.items.map((label) => (
+              {options.map((label) => (
                 <Field key={label.id} orientation="horizontal">
                   <Checkbox
                     id={`label-${label.id}`}
@@ -227,9 +262,14 @@ export function ItemLabels({
               ))}
             </FieldGroup>
           </FieldSet>
-          {!query.isPending && !query.data?.items.length && (
+          {query.isSuccess && !query.data.items.length && (
             <p className="text-sm text-muted-foreground">项目尚无标签。</p>
           )}
+          <FeedbackDialog
+            title="标签加载失败"
+            eventKey={query.error}
+            message={open && query.isError && !query.isFetching ? '未能加载项目标签。' : null}
+          />
           {error && (
             <FeedbackDialog eventKey={error} message={error} onClose={() => setError(null)} />
           )}
@@ -239,7 +279,9 @@ export function ItemLabels({
             </Button>
             <Button
               type="button"
-              disabled={save.isPending || query.isPending}
+              disabled={disabled || !query.isSuccess}
+              busy={save.isPending}
+              busyLabel="保存中…"
               onClick={() => save.mutate()}
             >
               保存标签
@@ -407,12 +449,15 @@ export function ProjectLabelsPanel({
           <>
             <FeedbackDialog
               eventKey={query.error}
-              message="标签需要项目内容访问权限；请重新确认成员资格。"
+              title="标签加载失败"
+              message={
+                query.error instanceof ApiError ? query.error.message : '暂时无法加载项目标签。'
+              }
             />
-            <Button variant="secondary" onClick={() => void query.refetch()}>
-              重新加载标签
-            </Button>
+            <p className="text-sm text-muted-foreground">暂不可用</p>
           </>
+        ) : query.isPending ? (
+          <Spinner aria-label="正在加载项目标签" />
         ) : query.data?.canManage ? (
           <>
             <FieldGroup>
@@ -441,7 +486,9 @@ export function ProjectLabelsPanel({
                   />
                   <Button
                     type="button"
-                    disabled={add.isPending || !name.trim() || query.data.items.length >= 100}
+                    disabled={!name.trim() || query.data.items.length >= 100}
+                    busy={add.isPending}
+                    busyLabel="添加中…"
                     onClick={() => add.mutate()}
                   >
                     添加标签

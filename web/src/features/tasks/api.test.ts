@@ -1,13 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unnecessary-type-assertion -- vi.fn 无法精确类型化 openapi-fetch 的泛型方法签名；mock 值均为本文件内联字面量。 */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as api from './api';
-import {
-  iterationA,
-  projectA,
-  taskA,
-  taskDetailFixture,
-  tenantA,
-} from './task-fixtures.test-support';
+import { projectA, taskA, taskDetailFixture, tenantA } from './task-fixtures.test-support';
 
 function envelope(data: unknown) {
   return { code: 0, data, message: 'OK', success: true, requestId: 'test' };
@@ -87,48 +81,57 @@ describe('tasks api', () => {
       }),
     );
   });
-  it('omits the iteration for linked requirements and normalizes create payloads', async () => {
-    const mod = await import('@/lib/api/client');
-    const POST = vi.fn(mod.apiClient.POST).mockResolvedValue({
-      response: okResponse(201),
-      data: envelope(taskDetailFixture()),
-    } as never);
-    vi.spyOn(mod.apiClient, 'POST').mockImplementation(POST);
-    await api.createTask(
-      tenantA,
-      projectA,
-      {
-        title: ' 实现登录表单校验 ',
-        descriptionMd: '   ',
-        priority: 'P1',
-        assigneeId: '',
-        requirementId: '00000000-0000-4000-8000-000000000040',
-        iterationId: iterationA,
-        estimateHours: '',
-        dueDate: '',
-      },
-      'key-1',
-    );
-    expect(POST).toHaveBeenCalledWith(
-      '/api/tenants/{tenantId}/projects/{projectId}/tasks',
-      expect.objectContaining({
-        params: expect.objectContaining({
-          header: { 'Idempotency-Key': 'key-1', 'idempotency-key': 'key-1' },
+  it.each([
+    { requirementId: '00000000-0000-4000-8000-000000000040', parentTaskId: undefined },
+    { requirementId: '', parentTaskId: undefined },
+    { requirementId: '', parentTaskId: taskA },
+  ])(
+    'omits the iteration when creating with $requirementId and parent $parentTaskId',
+    async ({ requirementId, parentTaskId }) => {
+      const mod = await import('@/lib/api/client');
+      const POST = vi.fn(mod.apiClient.POST).mockResolvedValue({
+        response: okResponse(201),
+        data: envelope(taskDetailFixture()),
+      } as never);
+      vi.spyOn(mod.apiClient, 'POST').mockImplementation(POST);
+      await api.createTask(
+        tenantA,
+        projectA,
+        {
+          title: ' 实现登录表单校验 ',
+          descriptionMd: '   ',
+          priority: 'P1',
+          assigneeId: '',
+          requirementId,
+          estimateHours: '',
+          dueDate: '',
+        },
+        'key-1',
+        parentTaskId,
+      );
+      expect(POST).toHaveBeenCalledWith(
+        '/api/tenants/{tenantId}/projects/{projectId}/tasks',
+        expect.objectContaining({
+          params: expect.objectContaining({
+            header: { 'Idempotency-Key': 'key-1', 'idempotency-key': 'key-1' },
+          }),
+          body: expect.objectContaining({
+            title: '实现登录表单校验',
+            descriptionMd: null,
+            assigneeId: null,
+            requirementId: requirementId || null,
+            ...(parentTaskId ? { parentTaskId } : {}),
+            estimateHours: null,
+            dueDate: null,
+          }),
         }),
-        body: expect.objectContaining({
-          title: '实现登录表单校验',
-          descriptionMd: null,
-          assigneeId: null,
-          requirementId: '00000000-0000-4000-8000-000000000040',
-          estimateHours: null,
-          dueDate: null,
-        }),
-      }),
-    );
-    const body = (POST.mock.calls[0] as unknown as [unknown, { body: Record<string, unknown> }])[1]
-      .body;
-    expect(body).not.toHaveProperty('iterationId');
-  });
+      );
+      const body = (
+        POST.mock.calls[0] as unknown as [unknown, { body: Record<string, unknown> }]
+      )[1].body;
+      expect(body).not.toHaveProperty('iterationId');
+    },
+  );
   it('sends the blocked reason with the transition', async () => {
     const mod = await import('@/lib/api/client');
     const POST = vi.fn(mod.apiClient.POST).mockResolvedValue({

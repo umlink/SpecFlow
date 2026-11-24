@@ -2,10 +2,10 @@
 name: specflow-test
 description: 从 SpecFlow 需求生成增量测试用例，确认后保存；也可读取、更新、正式执行或冒烟自测并回写用例，支持停用、恢复、确认后永久删除。可直接使用网页复制的需求或用例引用。
 metadata:
-  version: 3.0.0
+  version: 4.0.0
 ---
 
-版本：`3.0.0`。
+版本：`4.0.0`。
 
 # SpecFlow 测试用例
 
@@ -21,10 +21,10 @@ metadata:
 
 ## 从需求生成或补齐用例
 
-1. [读取需求和采用 PRD](../specflow/references/api/get-requirement.md)，includeRelatedTasks=false；按实际修订读取正文。已有需求可直接进入，不强制重建需求/PRD/任务。缺少 PRD 本身不阻塞：已确认需求和验收足以判定时直接分析；行为、角色、状态、异常或预期不明确则先停下来澄清。
+1. [读取当前来源快照](../specflow/references/api/get-source-snapshot.md)，记录 `snapshotId`，从清单使用需求正文和验收标准。存在需要采用的 PRD 或交互稿时，按该快照中的文件 ID、修订和 `snapshotId` [读取正文](../specflow/references/api/read-resource-text.md)，只读与场景有关的材料。没有 PRD 时，已确认需求和验收足以判定即可生成。快照不可用、采用资料缺失，或行为、角色、状态、异常及预期不明确时先停下来澄清。
 2. [读取业务模块](../specflow/references/api/list-business-modules.md)，[分页读取同需求全部用例](../specflow/references/api/query-test-cases.md)，含启用、停用，并按需 [读取详情](../specflow/references/api/get-test-case.md) 比较覆盖与步骤。停用项不算有效覆盖，但不能自动恢复或复制同名用例。缺少必要模块时转 specflow-prd 模块分支，展示并确认新增后再继续，不静默保存模块。
-3. 按业务模块生成候选：标题、priority、method、前置条件、步骤 action/expected、适用条件、本人指派及来源版本。覆盖需求实际涉及的正常、拒绝、权限、状态及边界场景，不机械生成所有角色组合。每步预期必须可观察、可判定，不使用“正常/符合要求”等空泛表述。列出新建/更新/保留及去重理由，不自行删除或停用旧用例。
-4. 展示具体清单和完整步骤，允许修订；存在歧义先解决，清单明确且用户确认后才保存。最终提交前重读采用来源、模块版本及涉及更新的用例，与确认基线一致；变化则保留草稿、说明差异并重新确认。新增项按 [创建用例](../specflow/references/api/create-test-case.md)，sources 来自模块查询的 sourceVersion/prdVersion/version；更新项按 [更新用例](../specflow/references/api/update-test-case.md)，使用原用例 ID、已确认的 version 和实际变更字段，保留原 stepId，不能用新建代替更新。逐项顺序提交，每项单独稳定键，记录已成功 ID，不因后项失败重复前项。接口只保证单项原子，不承诺整批事务；更新接口只保护用例版本，来源一致性须在上述提交前核对，不能声称是跨来源原子校验。保存后按 ID 回读并核对。只要求生成时到清单结束，不自动执行。
+3. 按业务模块生成候选：标题、priority、method、前置条件、步骤 action/expected、本人指派及来源版本。每条新增用例填写 `basisText`（最多 300 字），用一句话写清实际采用的资料位置和决定预期的具体规则。例如「登录 PRD §2.3：连续输错密码 5 次后锁定 15 分钟」。只有「参照 PRD」或没有读过的条款不能作为依据。执行依赖的账号、设备或环境限制写入前置条件。覆盖实际涉及的正常、拒绝、权限、状态及边界场景。每步预期须可观察、可判定。列出新建/更新/保留及去重理由，不自行删除或停用旧用例。
+4. 展示具体清单、逐条依据和完整步骤，用户确认后才保存。提交前复核当前 `snapshotId`、三项来源版本及涉及更新的用例版本；已有同一快照的正文可复用。变化时保留草稿、说明差异并重新确认。新增项按 [创建用例](../specflow/references/api/create-test-case.md)，带确认时的 `snapshotId`、`basisText` 和模块查询的 sourceVersion/prdVersion/version。更新项按 [更新用例](../specflow/references/api/update-test-case.md)，使用原 ID、已确认的 version 和实际变更字段，保留原 stepId。逐项顺序提交，每项用独立稳定键，记录已成功 ID，后项失败不重复前项。更新接口原子保护用例版本，来源一致性由提交前复核保障。保存后按 ID 回读并核对。只要求生成时到清单结束，不自动执行。
 
 ## 直接更新、停用或恢复
 

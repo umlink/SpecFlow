@@ -13,7 +13,6 @@ export type ImportedCase = {
   method: string;
   preconditionMd: string | null;
   steps: { action: string; expected: string }[];
-  applicabilityMd: string | null;
   error?: string;
 };
 
@@ -47,7 +46,6 @@ export const importExcelHeaders = [
   '前置条件',
   '操作步骤',
   '预期结果',
-  '适用范围',
   '创建时间',
   '更新时间',
 ] as const;
@@ -182,7 +180,6 @@ export async function parseExcelCases(bytes: Buffer): Promise<ImportedCase[]> {
         method: '',
         preconditionMd: null,
         steps: [],
-        applicabilityMd: null,
         error: error instanceof Error ? error.message : '单元格无法解析。',
       });
       continue;
@@ -198,7 +195,6 @@ export async function parseExcelCases(bytes: Buffer): Promise<ImportedCase[]> {
         method: cells[7] ?? '',
         preconditionMd: nullable(cells[10] ?? ''),
         steps: splitSteps(cells[11] ?? '', cells[12] ?? ''),
-        applicabilityMd: nullable(cells[13] ?? ''),
       });
     } catch (error) {
       rows.push({
@@ -210,7 +206,6 @@ export async function parseExcelCases(bytes: Buffer): Promise<ImportedCase[]> {
         method: cells[7] ?? '',
         preconditionMd: nullable(cells[10] ?? ''),
         steps: [],
-        applicabilityMd: nullable(cells[13] ?? ''),
         error: error instanceof Error ? error.message : '步骤格式错误',
       });
     }
@@ -296,7 +291,6 @@ export async function parseXmindCases(bytes: Buffer): Promise<ImportedCase[]> {
             preconditionTopic ? (children(preconditionTopic)[0]?.title ?? '') : '',
           ),
           steps,
-          applicabilityMd: null,
         });
         if (rows.length > maxRows)
           throw new BusinessError(413, 'FILE_TOO_LARGE', 'XMind 用例数超过导入限制。');

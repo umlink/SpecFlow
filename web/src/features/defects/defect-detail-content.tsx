@@ -568,6 +568,7 @@ export function DefectDetailContent({
             </DropdownMenuContent>
           </DropdownMenu>
           <CopyForAiButton
+            label="复制"
             successFeedback="button"
             reference={{
               tenantId,
@@ -579,70 +580,69 @@ export function DefectDetailContent({
         </div>
       </TaskDetailControlsSlot>
       <div className={flatSections}>
-        <div className="rounded-lg bg-muted/60 p-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-3">
-                <CardTitle>缺陷详情</CardTitle>
-                {editing ? (
-                  <div className="flex items-center gap-1">
-                    <Button
-                      disabled={acting}
-                      type="button"
-                      size="sm"
-                      onClick={() => void submitBodyEdit()}
-                    >
-                      <Save data-icon="inline-start" />
-                      保存
-                    </Button>
-                    <Button
-                      disabled={acting}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={cancelBodyEdit}
-                    >
-                      取消
-                    </Button>
-                  </div>
-                ) : (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle>缺陷详情</CardTitle>
+              {editing ? (
+                <div className="flex items-center gap-1">
                   <Button
+                    disabled={acting}
+                    type="button"
+                    size="sm"
+                    onClick={() => void submitBodyEdit()}
+                  >
+                    <Save data-icon="inline-start" />
+                    保存
+                  </Button>
+                  <Button
+                    disabled={acting}
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
-                    aria-label="编辑缺陷正文"
-                    title="编辑缺陷正文"
-                    disabled={acting || !canEdit}
-                    onClick={openBodyEdit}
+                    size="sm"
+                    onClick={cancelBodyEdit}
                   >
-                    <EditIcon />
+                    取消
                   </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {editing ? (
-                <MarkdownEditor
-                  value={bodyForm.descriptionMd}
-                  document={bodyForm.documents?.descriptionMd}
-                  onChange={(descriptionMd, document) =>
-                    setBodyForm({ descriptionMd, documents: { descriptionMd: document } })
-                  }
-                  height={300}
-                  ariaLabel="缺陷描述"
-                  disabled={acting}
-                />
-              ) : defect.descriptionMd?.trim() || defect.documents?.descriptionMd ? (
-                <MarkdownPreview
-                  document={defect.documents?.descriptionMd}
-                  source={defect.descriptionMd ?? ''}
-                />
+                </div>
               ) : (
-                <p className="text-muted-foreground">未填写</p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="编辑缺陷正文"
+                  title="编辑缺陷正文"
+                  disabled={acting || !canEdit}
+                  onClick={openBodyEdit}
+                >
+                  <EditIcon />
+                </Button>
               )}
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {editing ? (
+              <MarkdownEditor
+                value={bodyForm.descriptionMd}
+                placeholder="描述现象、复现步骤及期望结果"
+                document={bodyForm.documents?.descriptionMd}
+                onChange={(descriptionMd, document) =>
+                  setBodyForm({ descriptionMd, documents: { descriptionMd: document } })
+                }
+                height={300}
+                ariaLabel="缺陷描述"
+                disabled={acting}
+              />
+            ) : defect.descriptionMd?.trim() || defect.documents?.descriptionMd ? (
+              <MarkdownPreview
+                document={defect.documents?.descriptionMd}
+                source={defect.descriptionMd ?? ''}
+              />
+            ) : (
+              <p className="text-muted-foreground">未填写</p>
+            )}
+          </CardContent>
+        </Card>
         <DefectTabs tenantId={tenantId} projectId={projectId} defect={defect} />
       </div>
       <TaskDetailFooterSlot>
@@ -832,7 +832,7 @@ function DefectTabs({
           </TabsTrigger>
         </TabsList>
       </div>
-      <TabsContent value="comments" keepMounted className="min-h-[360px]">
+      <TabsContent value="comments" keepMounted>
         <DocumentCommentsCard
           tenantId={tenantId}
           projectId={projectId}

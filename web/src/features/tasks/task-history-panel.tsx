@@ -1,3 +1,4 @@
+import { TruncatedText } from '@/components/common/truncated-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ArrowRight, History, UserRound } from 'lucide-react';
@@ -67,9 +68,10 @@ export function TaskHistoryPanel({
                 <UserRound className="size-3.5" />
               </AvatarFallback>
             </Avatar>
-            <span className="max-w-32 truncate text-sm font-medium" title={event.actor.displayName}>
-              {event.actor.displayName}
-            </span>
+            <TruncatedText
+              text={event.actor.displayName}
+              className="max-w-32 text-sm font-medium"
+            />
             <div className="flex shrink-0 items-center gap-2 text-sm">
               {event.fromStatus ? (
                 <StatusBadge status={event.fromStatus} />

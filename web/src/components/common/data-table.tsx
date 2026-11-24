@@ -20,6 +20,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { Columns3, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -43,6 +45,8 @@ export interface DataTableProps<TData> {
   showColumnSettings?: boolean;
   columns: ColumnDef<TData>[];
   data: TData[];
+  /** Show row placeholders while the first page is loading. */
+  isLoading?: boolean;
   getRowId: (row: TData) => string;
   /** Change this key when the query scope/filters change to reset the viewport. */
   resetKey: string;
@@ -56,7 +60,8 @@ export interface DataTableProps<TData> {
   totalCount?: number;
   hasMore?: boolean;
   isLoadingMore?: boolean;
-  loadMoreError?: boolean;
+  isRefreshing?: boolean;
+  loadMoreError?: unknown;
   onLoadMore?: () => void;
   /** Replace the infinite-list summary with feature-owned pagination or preview actions. */
   footer?: ReactNode;
@@ -75,6 +80,7 @@ export interface DataTableProps<TData> {
 }
 
 const HEADER_HEIGHT = 40;
+const SKELETON_CELL_WIDTHS = ['w-3/5', 'w-4/5', 'w-1/2', 'w-2/3', 'w-3/4', 'w-5/6'];
 /** Pinned header cells sit above the column-resize separators (z-20). */
 const PINNED_HEADER_Z = 21;
 
@@ -92,6 +98,7 @@ export function DataTable<TData>({
   showColumnSettings = false,
   columns,
   data,
+  isLoading = false,
   getRowId,
   resetKey,
   storageKey,
@@ -102,7 +109,8 @@ export function DataTable<TData>({
   totalCount,
   hasMore = false,
   isLoadingMore = false,
-  loadMoreError = false,
+  isRefreshing = false,
+  loadMoreError,
   onLoadMore,
   footer,
   showFooter = true,
@@ -167,7 +175,7 @@ export function DataTable<TData>({
       );
     },
   });
-  const rows = table.getRowModel().rows;
+  const rows = isLoading ? [] : table.getRowModel().rows;
   const isResizing = table.getState().columnSizingInfo.isResizingColumn !== false;
   // Virtual 3 is the existing virtualizer; its instance stays in this component.
   const virtualizer = useVirtualizer({
@@ -232,7 +240,8 @@ export function DataTable<TData>({
   }, [resetKey]);
 
   const visibleColumns = table.getVisibleLeafColumns();
-  const hasFooter = visibleColumns.some((column) => column.columnDef.footer !== undefined);
+  const hasFooter =
+    !isLoading && visibleColumns.some((column) => column.columnDef.footer !== undefined);
   const baseWidth = table.getTotalSize();
   const growColumn = visibleColumns.find((column) => column.id === growColumnId);
   const extraWidth = Math.max(0, viewportWidth - baseWidth);
@@ -278,7 +287,7 @@ export function DataTable<TData>({
   };
 
   function loadMore(): void {
-    if (!pagination && hasMore && !isLoadingMore) onLoadMore?.();
+    if (!isLoading && !pagination && hasMore && !isLoadingMore) onLoadMore?.();
   }
 
   function startResize(
@@ -318,6 +327,11 @@ export function DataTable<TData>({
       }
       aria-label={label}
     >
+      {isLoading && (
+        <span role="status" className="sr-only">
+          正在加载{label}
+        </span>
+      )}
       {(showHeading || showColumnSettings || storageFailed) && (
         <div className="flex min-h-11 shrink-0 items-center justify-between gap-3 pb-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -381,6 +395,15 @@ export function DataTable<TData>({
               : { maxHeight: HEADER_HEIGHT + Math.max(1, Math.trunc(maxVisibleRows)) * rowHeight }
           }
         >
+          {isRefreshing && !isLoading && (
+            <span
+              role="status"
+              className="pointer-events-none absolute top-1.5 right-3 z-30 inline-flex items-center gap-1.5 rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-sm"
+            >
+              <Spinner className="size-3" aria-hidden="true" />
+              正在更新结果…
+            </span>
+          )}
           {/* Keep the native viewport for virtual rows, sticky cells and keyboard scrolling. */}
           <ScrollArea.Viewport
             tabIndex={0}
@@ -401,6 +424,7 @@ export function DataTable<TData>({
               render={<table />}
               role="table"
               aria-label={label}
+              aria-busy={isLoading || isRefreshing || isLoadingMore || undefined}
               aria-rowcount={totalCount === undefined ? -1 : totalCount + 1 + (hasFooter ? 1 : 0)}
               className="table-fixed border-separate border-spacing-0 text-[13px] leading-[1.35]"
               style={{ width: baseWidth + extraWidth, minWidth: 0 }}
@@ -422,7 +446,7 @@ export function DataTable<TData>({
                         scope="col"
                         className={cn(
                           'relative border-border bg-muted px-3 text-left text-sm font-bold whitespace-nowrap text-foreground',
-                          rows.length > 0 && 'border-b',
+                          (isLoading || rows.length > 0) && 'border-b',
                           hasRightBorder(index) && 'border-r',
                         )}
                         style={cellStyle(index, true)}
@@ -494,7 +518,32 @@ export function DataTable<TData>({
                 ))}
               </thead>
               <tbody>
-                {rows.length === 0 && emptyState && (
+                {isLoading &&
+                  SKELETON_CELL_WIDTHS.map((_, rowIndex) => (
+                    <tr key={rowIndex} aria-hidden="true" style={{ height: rowHeight }}>
+                      {visibleColumns.map((column, columnIndex) => (
+                        <td
+                          key={column.id}
+                          style={cellStyle(columnIndex)}
+                          className={cn(
+                            'border-border bg-card px-3 py-0',
+                            rowIndex < SKELETON_CELL_WIDTHS.length - 1 && 'border-b',
+                            hasRightBorder(columnIndex) && 'border-r',
+                          )}
+                        >
+                          <Skeleton
+                            className={cn(
+                              'h-3 max-w-56 motion-reduce:animate-none',
+                              SKELETON_CELL_WIDTHS[
+                                (rowIndex + columnIndex) % SKELETON_CELL_WIDTHS.length
+                              ],
+                            )}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                {!isLoading && rows.length === 0 && emptyState && (
                   <tr>
                     <td colSpan={visibleColumns.length} className="h-40 text-center">
                       {typeof emptyState === 'string' ? (
@@ -602,7 +651,12 @@ export function DataTable<TData>({
             data-slot="data-table-footer"
             className="relative z-10 flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t bg-card px-3 py-1.5 text-xs text-muted-foreground"
           >
-            {pagination ? (
+            {isLoading ? (
+              <div className="flex w-full items-center justify-between gap-3" aria-hidden="true">
+                <Skeleton className="h-3 w-28 motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-16 motion-reduce:animate-none" />
+              </div>
+            ) : pagination ? (
               <DataTablePagination
                 pagination={pagination}
                 loadedCount={data.length}
@@ -617,19 +671,21 @@ export function DataTable<TData>({
                     共 {totalCount ?? data.length} 条{label.replace(/列表$/, '')} · 已加载{' '}
                     {data.length} 条
                   </p>
-                  {loadMoreError ? (
-                    <div className="flex items-center gap-2">
-                      <FeedbackDialog
-                        title="加载更多失败"
-                        message={isLoadingMore ? null : '加载更多失败，已加载内容已保留'}
-                        eventKey={isLoadingMore ? null : loadMoreError}
-                      />
-                      <Button size="sm" variant="ghost" onClick={loadMore}>
-                        重试加载
-                      </Button>
-                    </div>
-                  ) : hasMore ? (
-                    <Button size="sm" variant="ghost" disabled={isLoadingMore} onClick={loadMore}>
+                  {Boolean(loadMoreError) && (
+                    <FeedbackDialog
+                      title="加载更多失败"
+                      message={isLoadingMore ? null : '已保留当前内容。'}
+                      eventKey={isLoadingMore ? null : loadMoreError}
+                    />
+                  )}
+                  {hasMore ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={isLoadingMore}
+                      aria-busy={isLoadingMore}
+                      onClick={loadMore}
+                    >
                       {isLoadingMore ? '正在加载更多…' : '加载更多'}
                     </Button>
                   ) : (

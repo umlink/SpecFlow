@@ -28,7 +28,6 @@ import {
   Paperclip,
   Save,
   TriangleAlert,
-  XIcon,
 } from 'lucide-react';
 import { EditIcon } from '@/components/common/edit-icon';
 import { StatusBadge } from '@/components/business/status-badge';
@@ -446,6 +445,11 @@ function TaskDetailPageBody({
     setError(null);
     setLocalError(null);
   }
+  function saveTitleEdit(): void {
+    if (acting || archived || actionLock.current || conflict) return;
+    if (form.title.trim() === original.title) setTitleEditing(false);
+    else void submitEdit();
+  }
   return (
     <div className="flex min-w-0 w-full flex-col gap-4">
       {conflict &&
@@ -487,13 +491,8 @@ function TaskDetailPageBody({
       <TaskDetailTitleSlot>
         {titleEditing ? (
           <span
-            className="flex h-8 min-w-0 items-center gap-1"
+            className="flex h-8 min-w-0 items-center"
             onBlur={(event) => {
-              if (
-                event.relatedTarget instanceof Node &&
-                event.currentTarget.contains(event.relatedTarget)
-              )
-                return;
               // Moving focus into the leave confirmation must preserve the user's discard choice.
               if (
                 event.relatedTarget instanceof Element &&
@@ -502,9 +501,7 @@ function TaskDetailPageBody({
                 )
               )
                 return;
-              if (acting || archived || actionLock.current || conflict) return;
-              if (form.title.trim() === original.title) setTitleEditing(false);
-              else void submitEdit();
+              saveTitleEdit();
             }}
           >
             <InlineTitleInput
@@ -516,28 +513,9 @@ function TaskDetailPageBody({
               onChange={(event) =>
                 setForm((previous) => ({ ...previous, title: event.target.value }))
               }
-              onSave={() => void submitEdit()}
-              onCancel={() => cancelTitleEdit()}
+              onSave={saveTitleEdit}
+              onCancel={cancelTitleEdit}
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="保存标题"
-              disabled={acting || archived}
-              onClick={() => void submitEdit()}
-            >
-              <Save />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="取消编辑标题"
-              onClick={cancelTitleEdit}
-            >
-              <XIcon />
-            </Button>
           </span>
         ) : (
           <button
@@ -630,6 +608,7 @@ function TaskDetailPageBody({
             />
           </span>
           <CopyForAiButton
+            label="复制"
             successFeedback="button"
             reference={{
               tenantId,
@@ -731,110 +710,109 @@ function TaskDetailPageBody({
             </span>
           </p>
         )}
-        <div className="rounded-lg bg-muted/60 p-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-3">
-                <CardTitle>任务详情</CardTitle>
-                {editing ? (
-                  <div className="flex items-center gap-1">
-                    <Button
-                      disabled={acting}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={preview}
-                      onClick={() => setPreview((value) => !value)}
-                    >
-                      <Eye data-icon="inline-start" />
-                      {preview ? '继续编辑' : '预览'}
-                    </Button>
-                    <Button
-                      disabled={acting || archived}
-                      type="button"
-                      size="sm"
-                      onClick={() => void submitEdit()}
-                    >
-                      <Save data-icon="inline-start" />
-                      保存
-                    </Button>
-                    <Button
-                      disabled={acting}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setEditing(false);
-                        setPreview(false);
-                        setError(null);
-                        setLocalError(null);
-                      }}
-                    >
-                      取消
-                    </Button>
-                  </div>
-                ) : (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle>任务详情</CardTitle>
+              {editing ? (
+                <div className="flex items-center gap-1">
                   <Button
+                    disabled={acting}
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
-                    aria-label="编辑描述"
-                    title="编辑描述"
+                    size="sm"
+                    aria-pressed={preview}
+                    onClick={() => setPreview((value) => !value)}
+                  >
+                    <Eye data-icon="inline-start" />
+                    {preview ? '继续编辑' : '预览'}
+                  </Button>
+                  <Button
                     disabled={acting || archived}
+                    type="button"
+                    size="sm"
+                    onClick={() => void submitEdit()}
+                  >
+                    <Save data-icon="inline-start" />
+                    保存
+                  </Button>
+                  <Button
+                    disabled={acting}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
-                      setOriginal({
-                        title: task.title,
-                        descriptionMd: task.descriptionMd ?? '',
-                        documents: task.documents,
-                        version: task.version,
-                      });
-                      setForm({
-                        title: task.title,
-                        descriptionMd: task.descriptionMd ?? '',
-                        documents: task.documents,
-                      });
-                      setEditing(true);
+                      setEditing(false);
+                      setPreview(false);
+                      setError(null);
+                      setLocalError(null);
                     }}
                   >
-                    <EditIcon />
+                    取消
                   </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="min-h-[246px]">
-              {editing ? (
-                preview ? (
-                  <MarkdownPreview
-                    document={form.documents?.descriptionMd}
-                    source={form.descriptionMd}
-                  />
-                ) : (
-                  <MarkdownEditor
-                    value={form.descriptionMd}
-                    document={form.documents?.descriptionMd}
-                    onChange={(next, document) =>
-                      setForm((previous) => ({
-                        ...previous,
-                        descriptionMd: next,
-                        documents: { ...previous.documents, descriptionMd: document },
-                      }))
-                    }
-                    ariaLabel="任务描述"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                    height={320}
-                  />
-                )
-              ) : task.descriptionMd?.trim() ? (
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="编辑描述"
+                  title="编辑描述"
+                  disabled={acting || archived}
+                  onClick={() => {
+                    setOriginal({
+                      title: task.title,
+                      descriptionMd: task.descriptionMd ?? '',
+                      documents: task.documents,
+                      version: task.version,
+                    });
+                    setForm({
+                      title: task.title,
+                      descriptionMd: task.descriptionMd ?? '',
+                      documents: task.documents,
+                    });
+                    setEditing(true);
+                  }}
+                >
+                  <EditIcon />
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="min-h-[246px]">
+            {editing ? (
+              preview ? (
                 <MarkdownPreview
-                  document={task.documents?.descriptionMd}
-                  source={task.descriptionMd}
+                  document={form.documents?.descriptionMd}
+                  source={form.descriptionMd}
                 />
               ) : (
-                <p className="text-sm text-muted-foreground">暂无描述。</p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                <MarkdownEditor
+                  value={form.descriptionMd}
+                  placeholder="描述任务内容与完成条件"
+                  document={form.documents?.descriptionMd}
+                  onChange={(next, document) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      descriptionMd: next,
+                      documents: { ...previous.documents, descriptionMd: document },
+                    }))
+                  }
+                  ariaLabel="任务描述"
+                  uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                  height={320}
+                />
+              )
+            ) : task.descriptionMd?.trim() ? (
+              <MarkdownPreview
+                document={task.documents?.descriptionMd}
+                source={task.descriptionMd}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">暂无描述。</p>
+            )}
+          </CardContent>
+        </Card>
         <TaskDetailTabs
           tenantId={tenantId}
           projectId={projectId}
@@ -1062,6 +1040,9 @@ function TaskDetailTabs({
   });
   const count = (value: number | undefined) =>
     value === undefined ? null : <span className="text-xs text-muted-foreground">({value})</span>;
+  const panelTitle =
+    '[&_[data-slot=card]]:gap-3 [&_[data-slot=card-header]]:items-center [&_[data-slot=card-title]]:text-sm [&_[data-slot=card-title]]:leading-5 [&_[data-slot=card-title]]:font-semibold';
+  const titledPanel = `min-h-[360px] ${panelTitle}`;
   return (
     <Tabs defaultValue="comments" className="gap-4">
       <div className="border-b border-border">
@@ -1104,7 +1085,7 @@ function TaskDetailTabs({
           onDirtyChange={onPlanDirty}
         />
       </TabsContent>
-      <TabsContent value="comments" keepMounted className="min-h-[360px]">
+      <TabsContent value="comments" keepMounted className={panelTitle}>
         <DocumentCommentsCard
           tenantId={tenantId}
           projectId={projectId}
@@ -1115,17 +1096,16 @@ function TaskDetailTabs({
           hideHints
         />
       </TabsContent>
-      <TabsContent value="subtasks" keepMounted className="min-h-[360px]">
+      <TabsContent value="subtasks" keepMounted className={titledPanel}>
         <SubtaskPanel
           key={`${tenantId}:${projectId}:${task.id}`}
           tenantId={tenantId}
           projectId={projectId}
           parent={task}
           archived={archived}
-          hideHints
         />
       </TabsContent>
-      <TabsContent value="time" keepMounted className="min-h-[360px]">
+      <TabsContent value="time" keepMounted className={titledPanel}>
         <TaskTimeCard
           tenantId={tenantId}
           projectId={projectId}
@@ -1133,7 +1113,7 @@ function TaskDetailTabs({
           startDate={task.createdAt.slice(0, 10)}
         />
       </TabsContent>
-      <TabsContent value="attachments" keepMounted className="min-h-[360px]">
+      <TabsContent value="attachments" keepMounted className={titledPanel}>
         <DocumentAttachmentsCard
           tenantId={tenantId}
           projectId={projectId}
@@ -1173,8 +1153,6 @@ function TaskDetailFooter({
     ...taskChildrenQuery(tenantId, projectId, task.id),
     enabled: !task.parentTaskId,
   });
-  const comments = useInfiniteQuery(documentCommentsQuery(tenantId, projectId, 'task', task.id));
-  const attachments = useQuery(documentAttachmentsQuery(tenantId, projectId, 'task', task.id));
   const isParent = !task.parentTaskId;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-xs">
@@ -1216,18 +1194,6 @@ function TaskDetailFooter({
           实际工时{' '}
           <strong className="font-bold text-foreground">
             {isParent ? `${subtasks.data?.parentActualHours ?? '0.00'}h` : '—'}
-          </strong>
-        </span>
-        <span>
-          评论{' '}
-          <strong className="font-bold text-foreground">
-            {comments.data?.pages[0]?.total ?? 0}
-          </strong>
-        </span>
-        <span>
-          附件{' '}
-          <strong className="font-bold text-foreground">
-            {attachments.data?.items.length ?? 0}
           </strong>
         </span>
       </div>

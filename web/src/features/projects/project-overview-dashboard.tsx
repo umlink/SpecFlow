@@ -1,3 +1,4 @@
+import { TruncatedText } from '@/components/common/truncated-text';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
@@ -215,21 +216,24 @@ export function OverviewIterationDelays({
             {data.iterations.items.map((item) => (
               <div className="po-delay-row" key={item.id ?? 'unplanned'}>
                 <div className="po-delay-heading">
-                  <Link
-                    className="po-drill-link"
-                    title={item.name}
-                    to={
-                      item.id
-                        ? paths.iteration(tenantId, data.projectId, item.id)
-                        : scopedOverviewLink(
-                            paths.tasks(tenantId, data.projectId),
-                            overviewScopeParams(data.scope),
-                            { iteration: 'unplanned' },
-                          )
+                  <TruncatedText
+                    text={item.name}
+                    render={
+                      <Link
+                        className="po-drill-link"
+
+                        to={
+                          item.id
+                            ? paths.iteration(tenantId, data.projectId, item.id)
+                            : scopedOverviewLink(
+                                paths.tasks(tenantId, data.projectId),
+                                overviewScopeParams(data.scope),
+                                { iteration: 'unplanned' },
+                              )
+                        }
+                      />
                     }
-                  >
-                    {item.name}
-                  </Link>
+                  />
                   <strong>{item.delayRate === null ? '—' : formatPercent(item.delayRate)}</strong>
                 </div>
                 <div className="po-delay-track" aria-hidden="true">
@@ -309,27 +313,29 @@ export function OverviewTaskAlerts({
             enableHiding: false,
             cell: ({ row }) => (
               <div className="po-task-cell">
-                <Link
-                  className="po-drill-link"
-                  title={row.original.code + ' · ' + row.original.title}
-                  to={taskLinkInPlace(
-                    paths.task(tenantId, data.projectId, row.original.id),
-                    location.pathname + location.search + location.hash,
-                  )}
+                <TruncatedText
+                  text={row.original.code + ' · ' + row.original.title}
+                  render={
+                    <Link
+                      className="po-drill-link"
+
+                      to={taskLinkInPlace(
+                        paths.task(tenantId, data.projectId, row.original.id),
+                        location.pathname + location.search + location.hash,
+                      )}
+                    />
+                  }
                 >
                   <span>{row.original.code}</span> {row.original.title}
-                </Link>
-                <p
-                  title={
+                </TruncatedText>
+                <TruncatedText
+                  text={
                     kind === 'blocked'
                       ? (row.original.blockedReason ?? '未填写阻塞原因')
                       : (row.original.iteration?.name ?? '未排入迭代')
                   }
-                >
-                  {kind === 'blocked'
-                    ? (row.original.blockedReason ?? '未填写阻塞原因')
-                    : (row.original.iteration?.name ?? '未排入迭代')}
-                </p>
+                  className="po-task-context"
+                />
               </div>
             ),
           },
@@ -339,12 +345,7 @@ export function OverviewTaskAlerts({
             size: 100,
             minSize: 80,
             cell: ({ row }) => (
-              <span
-                title={row.original.assignee?.displayName ?? '未分配'}
-                className="block truncate"
-              >
-                {row.original.assignee?.displayName ?? '未分配'}
-              </span>
+              <TruncatedText text={row.original.assignee?.displayName ?? '未分配'} />
             ),
           },
           {
@@ -382,6 +383,7 @@ export function OverviewTaskAlerts({
 export function OverviewSummary({
   data,
   fetching,
+  refreshing = fetching,
   onRefresh,
   filters,
   children,
@@ -389,6 +391,7 @@ export function OverviewSummary({
   data: ProjectOverviewSummary;
   tenantId?: string;
   fetching: boolean;
+  refreshing?: boolean;
   onRefresh: () => void;
   filters?: ReactNode;
   children: ReactNode;
@@ -430,7 +433,14 @@ export function OverviewSummary({
             数据截至 {updateLabel(data.dataAsOf, data.timezone)} · {data.timezone}
           </span>
         </p>
-        <Button variant="ghost" size="sm" disabled={fetching} onClick={onRefresh}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={fetching}
+          busy={refreshing}
+          busyLabel="刷新中…"
+          onClick={onRefresh}
+        >
           <RefreshCw />
           刷新概览
         </Button>

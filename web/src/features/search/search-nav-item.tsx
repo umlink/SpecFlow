@@ -9,6 +9,7 @@ export function SearchNavItem() {
   const { tenantId = '' } = useParams();
   const { setOpenMobile } = useSidebar();
   const [open, setOpen] = useState(false);
+  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
   useEffect(() => {
     function handler(event: KeyboardEvent): void {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -23,7 +24,7 @@ export function SearchNavItem() {
     <>
       <SidebarMenuItem>
         <SidebarMenuButton
-          tooltip="全局搜索（Ctrl/Cmd + K）"
+          tooltip={`全局搜索（${shortcut}）`}
           onClick={() => {
             setOpenMobile(false);
             setOpen(true);
@@ -32,7 +33,7 @@ export function SearchNavItem() {
           <Search />
           <span>全局搜索</span>
           <kbd className="ml-auto rounded border px-1 text-[10px] text-muted-foreground group-data-[collapsible=icon]:hidden">
-            ⌘K
+            {shortcut}
           </kbd>
         </SidebarMenuButton>
       </SidebarMenuItem>

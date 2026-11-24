@@ -16,6 +16,14 @@ export const testCaseSmokeStatusSchema = z.enum([
 ]);
 export type TestCaseSmokeStatus = z.infer<typeof testCaseSmokeStatusSchema>;
 
+export const testCaseBasisInputSchema = z.string().trim().max(300, '依据不能超过 300 个字符');
+
+export const testCaseStepInputSchema = z.object({
+  stepId: z.string().optional(),
+  action: z.string().trim().min(1, '请输入操作'),
+  expected: z.string().trim().min(4, '预期至少 4 个字符'),
+});
+
 export const testCaseSummarySchema = z.object({
   businessModule: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   assignee: user.nullable(),
@@ -36,6 +44,7 @@ export const testCaseSummarySchema = z.object({
 });
 export const testCaseSchema = testCaseSummarySchema.extend({
   smokeNote: z.string().nullable(),
+  basisText: z.string().nullable(),
   preconditionMd: z.string().nullable(),
   steps: z.array(z.object({ stepId: z.string(), action: z.string(), expected: z.string() })),
   sourceRefs: z.array(
@@ -45,7 +54,6 @@ export const testCaseSchema = testCaseSummarySchema.extend({
       ref: z.string().optional(),
     }),
   ),
-  applicabilityMd: z.string().nullable(),
   updatedBy: user,
 });
 export const testCaseListSchema = z.object({

@@ -354,10 +354,10 @@ describe('requirement list page', () => {
     harness(`/organizations/${tenantA}/projects/${projectA}/requirements`);
     await screen.findByText('统一登录体验');
     fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
-    await screen.findByText('加载更多失败，已加载内容已保留');
+    await screen.findByRole('alertdialog', { name: '加载更多失败' });
     fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByText('统一登录体验')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '重试加载' }));
+    fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
     await screen.findByText('下一条需求');
     expect(screen.getByText(/已加载 2 条/)).toBeInTheDocument();
   });

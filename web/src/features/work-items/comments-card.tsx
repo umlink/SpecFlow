@@ -103,7 +103,7 @@ export function DocumentCommentsCard({
   }
   const comments = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <Card variant="section" className={comments.length ? undefined : 'border-b-0'}>
+    <Card variant="section" className={comments.length ? 'gap-3' : 'gap-3 border-b-0'}>
       <CardHeader>
         <CardTitle>评论</CardTitle>
         {!hideHints && <CardDescription>支持 Markdown；按时间从新到旧排列。</CardDescription>}
@@ -115,7 +115,7 @@ export function DocumentCommentsCard({
             disabled={readOnly || create.isPending}
             value={draft}
             onChange={(next) => setDraft(next)}
-            height={100}
+            height={64}
             maxHeight={300}
             placeholder="写下评论，支持 Markdown（@ 提醒将在后续版本开放）"
             ariaLabel="评论内容"

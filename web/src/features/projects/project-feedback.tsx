@@ -1,7 +1,7 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import type { ReactNode } from 'react';
 import { FolderOpen, RefreshCw } from 'lucide-react';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, isReadAccessFailure } from '@/lib/api/client';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -58,13 +58,15 @@ export function ProjectEmpty({
 export function ProjectError({
   error,
   onRetry,
+  pending = false,
   title,
 }: {
   error: unknown;
   onRetry: () => void;
+  pending?: boolean;
   title?: string;
 }) {
-  const denied = error instanceof ApiError && [403, 404].includes(error.status ?? 0);
+  const denied = isReadAccessFailure(error);
   return (
     <>
       <FeedbackDialog
@@ -84,7 +86,14 @@ export function ProjectError({
         }
       />
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          busy={pending}
+          busyLabel="加载中…"
+          onClick={onRetry}
+        >
           <RefreshCw data-icon="inline-start" />
           重新加载
         </Button>

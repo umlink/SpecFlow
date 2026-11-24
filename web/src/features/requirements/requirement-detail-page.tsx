@@ -50,6 +50,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { InlineTitleInput } from '@/components/common/title-input';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
@@ -597,21 +598,27 @@ function RequirementDetailPageBody() {
             <h1
               aria-label={requirement.title}
               className="h-8 min-w-0 text-[18px] leading-8 font-semibold tracking-tight"
-              title={requirement.title}
             >
               {canWrite && !archived ? (
-                <button
-                  type="button"
-                  aria-label="编辑需求名称"
-                  disabled={editDisabled}
-                  onClick={() => beginEdit('title')}
-                  className="group flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
+                <TruncatedText
+                  text={requirement.title}
+                  render={
+                    <button
+                      type="button"
+                      aria-label="编辑需求名称"
+                      disabled={editDisabled}
+                      onClick={() => beginEdit('title')}
+                      className="group flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
+                    />
+                  }
                 >
-                  <span className="min-w-0 truncate">{requirement.title}</span>
+                  <span data-overflow-text className="min-w-0 truncate">
+                    {requirement.title}
+                  </span>
                   <EditIcon className="size-3.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100" />
-                </button>
+                </TruncatedText>
               ) : (
-                <span className="block truncate">{requirement.title}</span>
+                <TruncatedText text={requirement.title} />
               )}
             </h1>
           )}
@@ -1004,6 +1011,7 @@ function RequirementDetailPageBody() {
                 ) : (
                   <MarkdownEditor
                     value={form.descriptionMd}
+                    placeholder="描述需求背景及期望的交付内容"
                     document={form.documents?.descriptionMd}
                     disabled={saving || !canWrite || archived}
                     onChange={(next, document) =>
@@ -1048,6 +1056,7 @@ function RequirementDetailPageBody() {
               {editing === 'acceptanceCriteriaMd' ? (
                 <MarkdownEditor
                   value={form.acceptanceCriteriaMd}
+                  placeholder="列出可验证的完成条件"
                   document={form.documents?.acceptanceCriteriaMd}
                   disabled={saving || !canWrite || archived}
                   onChange={(next, document) =>

@@ -173,7 +173,6 @@ export class ExportsService {
         executionStatus: true,
         preconditionMd: true,
         stepsJson: true,
-        applicabilityMd: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -205,7 +204,6 @@ export class ExportsService {
         row.preconditionMd,
         steps.map((step, i) => `${i + 1}. ${step.action}`).join('\n'),
         steps.map((step, i) => `${i + 1}. ${step.expected}`).join('\n'),
-        row.applicabilityMd,
         row.createdAt.toISOString(),
         row.updatedAt.toISOString(),
       ];
@@ -481,7 +479,6 @@ export class ExportsService {
               '前置条件',
               '操作步骤',
               '预期结果',
-              '适用范围',
               '创建时间',
               '更新时间',
             ]

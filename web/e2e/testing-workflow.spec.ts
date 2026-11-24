@@ -6,7 +6,10 @@ const requirementId = '00000000-0000-4000-8000-000000000012';
 const caseId = '00000000-0000-4000-8000-000000000090';
 const user = { id: '00000000-0000-4000-8000-000000000003', displayName: '林沐' };
 const instant = '2026-11-01T00:00:00Z';
-for (const width of [1440, 1024])
+for (const [width, drawerWidth] of [
+  [1440, 1008],
+  [1024, 800],
+] as const)
   test(`direct test state and multiple defect forms at ${width}px (Mock)`, async ({
     page,
   }, info) => {
@@ -32,7 +35,7 @@ for (const width of [1440, 1024])
       businessModule: null,
       assignee: null,
       preconditionMd: '账号有效',
-      applicabilityMd: null,
+      basisText: null,
       sourceRefs: [],
       steps: [{ stepId: 's1', action: '点击登录', expected: '显示登录结果信息' }],
     };
@@ -76,8 +79,7 @@ for (const width of [1440, 1024])
     const drawer = page.getByRole('dialog', { name: /测试用例详情：\s*登录边界验证/ });
     await expect(drawer).toBeVisible();
     const box = await drawer.boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(600);
-    expect(box?.width).toBeLessThanOrEqual(1000);
+    expect(box?.width).toBeCloseTo(drawerWidth, 0);
     await drawer.getByRole('button', { name: '测试状态', exact: true }).click();
     await page.getByRole('menuitemradio', { name: '测试失败', exact: true }).click();
     const form = page.getByRole('dialog', { name: '新建缺陷', exact: true });

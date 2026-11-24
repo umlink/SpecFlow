@@ -113,6 +113,7 @@ export function PasswordResetPage() {
                 <FieldLabel htmlFor="reset-password">新密码</FieldLabel>
                 <Input
                   id="reset-password"
+                  placeholder="至少 8 个字符"
                   type="password"
                   autoComplete="new-password"
                   aria-invalid={Boolean(form.formState.errors.newPassword)}
@@ -128,6 +129,7 @@ export function PasswordResetPage() {
                 <FieldLabel htmlFor="reset-confirm">确认新密码</FieldLabel>
                 <Input
                   id="reset-confirm"
+                  placeholder="再次输入新密码"
                   type="password"
                   autoComplete="new-password"
                   aria-invalid={Boolean(form.formState.errors.confirmPassword)}

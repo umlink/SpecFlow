@@ -1,8 +1,11 @@
+import { TruncatedText } from '@/components/common/truncated-text';
 import { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Link, useLocation } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
 import { StatusBadge } from '@/components/business/status-badge';
+import { severityLabels, statusLabels } from '@/features/defects/defect-definitions';
+import { defectSeveritySchema } from '@/features/defects/schemas';
 import { Badge } from '@/components/ui/badge';
 import { defectDialogPath } from '@/lib/defect-navigation';
 import { WorkbenchEmpty } from './workbench-feedback';
@@ -11,14 +14,10 @@ import type { WorkbenchDefects as WorkbenchDefectsData } from './schemas';
 
 type Defect = WorkbenchDefectsData['assigned']['items'][number];
 type DefectRow = Defect & { attention: string[] };
-const defectStatusLabels: Record<Defect['status'], string> = {
-  reported: '待处理',
-  in_progress: '处理中',
-  waiting_design: '待需求设计',
-  ready_for_retest: '已修复',
-  closed: '已关闭',
-  reopened: '已重开',
-};
+function severityLabel(value: string) {
+  const severity = defectSeveritySchema.safeParse(value);
+  return severity.success ? severityLabels[severity.data] : '未分级';
+}
 const groups = [
   ['assigned', '我负责的'],
   ['reported', '我提交的'],
@@ -54,51 +53,44 @@ export function WorkbenchDefects({
         minSize: 180,
         enableHiding: false,
         cell: ({ row }) => (
-          <Link
-            to={defectDialogPath(tenantId, row.original.project.id, row.original.id, source)}
-            className="truncate font-medium hover:underline"
-            title={row.original.title}
-          >
-            {row.original.title}
-          </Link>
+          <TruncatedText
+            text={row.original.title}
+            render={
+              <Link
+                to={defectDialogPath(tenantId, row.original.project.id, row.original.id, source)}
+                className="truncate font-medium hover:underline"
+              />
+            }
+          />
         ),
       },
       {
         id: 'project',
         header: '项目',
         size: 180,
-        cell: ({ row }) => (
-          <span className="truncate" title={row.original.project.name}>
-            {row.original.project.name}
-          </span>
-        ),
+        cell: ({ row }) => <TruncatedText text={row.original.project.name} />,
       },
       {
         id: 'status',
         header: '状态',
         size: 120,
         cell: ({ row }) => (
-          <StatusBadge
-            status={row.original.status}
-            label={defectStatusLabels[row.original.status]}
-          />
+          <StatusBadge status={row.original.status} label={statusLabels[row.original.status]} />
         ),
       },
       {
         id: 'severity',
         header: '严重程度',
         size: 100,
-        cell: ({ row }) => <Badge variant="secondary">{row.original.severity}</Badge>,
+        cell: ({ row }) => (
+          <Badge variant="secondary">{severityLabel(row.original.severity)}</Badge>
+        ),
       },
       {
         id: 'attention',
         header: '关注类型',
         size: 220,
-        cell: ({ row }) => (
-          <span className="truncate" title={row.original.attention.join('、')}>
-            {row.original.attention.join('、')}
-          </span>
-        ),
+        cell: ({ row }) => <TruncatedText text={row.original.attention.join('、')} />,
       },
     ],
     [tenantId, source],

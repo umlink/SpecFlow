@@ -19,7 +19,6 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { TitleInput } from '@/components/common/title-input';
-import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
@@ -201,8 +200,12 @@ export function CreateProjectDialog({
             >
               取消
             </Button>
-            <Button type="submit" disabled={mutation.isPending || isSubmitting}>
-              {mutation.isPending && <Spinner data-icon="inline-start" />}
+            <Button
+              type="submit"
+              busy={mutation.isPending || isSubmitting}
+              busyLabel="提交中…"
+              disabled={mutation.isPending || isSubmitting}
+            >
               创建项目
             </Button>
           </DialogFooter>

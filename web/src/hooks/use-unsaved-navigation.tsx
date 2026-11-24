@@ -12,6 +12,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { withoutTaskDialog } from '@/lib/task-navigation';
+import { withoutDefectDialog } from '@/lib/defect-navigation';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,6 +30,7 @@ type Registration = {
   saving?: boolean;
   surface: Surface;
   allowSearchChanges?: boolean;
+  allowDefectDialog?: boolean;
 };
 const SurfaceContext = createContext<Surface>('page');
 const NavigationContext = createContext<((id: string, value: Registration | null) => void) | null>(
@@ -64,23 +66,25 @@ export function UnsavedNavigation({
   description = '正文、排期或评论还有未保存输入，离开会丢失本次编辑。',
   saving = false,
   allowSearchChanges = false,
+  allowDefectDialog = false,
 }: {
   dirty: boolean;
   description?: string;
   saving?: boolean;
   allowSearchChanges?: boolean;
+  allowDefectDialog?: boolean;
 }) {
   const register = useContext(NavigationContext);
   const surface = useContext(SurfaceContext);
   const id = useId();
   useEffect(() => {
     if (!register) return;
-    register(id, { dirty, description, saving, surface, allowSearchChanges });
+    register(id, { dirty, description, saving, surface, allowSearchChanges, allowDefectDialog });
     return () => register(id, null);
-  }, [register, id, dirty, description, saving, surface, allowSearchChanges]);
+  }, [register, id, dirty, description, saving, surface, allowSearchChanges, allowDefectDialog]);
   return register ? null : (
     <NavigationConfirmation
-      entries={[{ dirty, description, saving, surface, allowSearchChanges }]}
+      entries={[{ dirty, description, saving, surface, allowSearchChanges, allowDefectDialog }]}
     />
   );
 }
@@ -89,9 +93,12 @@ function leavesSurface(entry: Registration, current: Location, next: Location): 
   if (entry.allowSearchChanges && current.pathname === next.pathname) return false;
   const currentPath = current.pathname + current.search + current.hash;
   const nextPath = next.pathname + next.search + next.hash;
-  return entry.surface === 'task'
-    ? currentPath !== nextPath
-    : withoutTaskDialog(currentPath) !== withoutTaskDialog(nextPath);
+  if (entry.surface === 'task') return currentPath !== nextPath;
+  const currentPage = withoutTaskDialog(currentPath);
+  const nextPage = withoutTaskDialog(nextPath);
+  return entry.allowDefectDialog
+    ? withoutDefectDialog(currentPage) !== withoutDefectDialog(nextPage)
+    : currentPage !== nextPage;
 }
 
 function NavigationConfirmation({ entries }: { entries: Registration[] }) {

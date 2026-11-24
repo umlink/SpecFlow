@@ -1,5 +1,6 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DatePicker } from '@/components/common/date-picker';
+import { EditIcon } from '@/components/common/edit-icon';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { TimeTaskPicker } from './time-task-picker';
 import { useRef, useState } from 'react';
@@ -21,7 +22,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Spinner } from '@/components/ui/spinner';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import { createTimeEntry, updateTimeEntry } from './api';
@@ -78,10 +79,12 @@ export function TimeEntryDialog({
   recordUserId?: string;
   defaultOpen?: boolean;
   hideTrigger?: boolean;
-  triggerVariant?: 'outline' | 'link';
+  triggerVariant?: 'outline' | 'link' | 'icon';
   onClose?: () => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const iconTrigger = Boolean(entry && triggerVariant === 'icon');
+  const editVariant = triggerVariant === 'icon' ? 'ghost' : triggerVariant;
   const [unknown, setUnknown] = useState(false);
   const queryClient = useQueryClient();
   const requestKey = useRef<string | null>(null);
@@ -170,6 +173,24 @@ export function TimeEntryDialog({
   }
   const { errors } = form.formState;
   const locked = mutation.isPending || unknown;
+  const triggerLabel = entry ? '编辑' : '记录工时';
+  const trigger = (
+    <DialogTrigger
+      render={
+        <Button
+          type="button"
+          size={iconTrigger ? 'icon-sm' : 'sm'}
+          variant={entry ? editVariant : 'default'}
+          className={entry && triggerVariant === 'link' ? 'h-auto px-0 text-foreground' : undefined}
+          aria-label={iconTrigger ? '编辑工时' : undefined}
+          disabled={disabled || policy.projectArchived}
+        >
+          {!entry && <Plus data-icon="inline-start" />}
+          {iconTrigger ? <EditIcon /> : triggerLabel}
+        </Button>
+      }
+    />
+  );
   return (
     <Dialog
       open={open}
@@ -186,30 +207,23 @@ export function TimeEntryDialog({
           uncertain={unknown}
         />
       )}
-      {!hideTrigger && (
-        <DialogTrigger
-          render={
-            <Button
-              type="button"
-              size="sm"
-              variant={entry ? triggerVariant : 'default'}
-              className={
-                entry && triggerVariant === 'link' ? 'h-auto px-0 text-foreground' : undefined
-              }
-              disabled={disabled || policy.projectArchived}
-            >
-              {!entry && <Plus data-icon="inline-start" />}
-              {entry ? '编辑' : '记录工时'}
-            </Button>
-          }
-        />
-      )}
+      {!hideTrigger &&
+        (iconTrigger ? (
+          <Tooltip>
+            <TooltipTrigger render={<span className="inline-flex" />}>{trigger}</TooltipTrigger>
+            <TooltipContent>编辑工时</TooltipContent>
+          </Tooltip>
+        ) : (
+          trigger
+        ))}
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{entry ? '编辑工时记录' : '记录实际投入'}</DialogTitle>
-          <DialogDescription>
-            时区 {policy.timezone}；每次保存一条记录，不覆盖当日合计。
-          </DialogDescription>
+          {entry && (
+            <DialogDescription>
+              时区 {policy.timezone}；每次保存一条记录，不覆盖当日合计。
+            </DialogDescription>
+          )}
         </DialogHeader>
         <form
           className="flex flex-col gap-5"
@@ -229,7 +243,7 @@ export function TimeEntryDialog({
                 enabled={open}
               />
             )}
-            {fixedTask !== undefined && (
+            {entry && fixedTask !== undefined && (
               <p className="text-sm text-muted-foreground">
                 {fixedTask ? '记录到当前任务' : '记录为非任务工时'}
               </p>
@@ -269,7 +283,9 @@ export function TimeEntryDialog({
               <FieldLabel htmlFor="time-note">投入说明</FieldLabel>
               <Textarea
                 id="time-note"
+                placeholder="简要记录本次完成的工作"
                 rows={3}
+                className="max-h-[calc(7lh+1rem)] resize-none overflow-y-auto"
                 maxLength={500}
                 disabled={mutation.isPending}
                 readOnly={unknown}
@@ -301,8 +317,12 @@ export function TimeEntryDialog({
             >
               取消
             </Button>
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending && <Spinner data-icon="inline-start" />}
+            <Button
+              type="submit"
+              busy={mutation.isPending}
+              busyLabel="保存中…"
+              disabled={mutation.isPending}
+            >
               {unknown ? '用原请求重试' : '保存工时'}
             </Button>
           </DialogFooter>

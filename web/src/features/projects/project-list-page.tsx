@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, ArrowRight, FolderKanban, UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { StatusBadge } from '@/components/business/status-badge';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Card,
@@ -38,9 +39,10 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <CardTitle className="truncate text-[18px] group-data-[size=sm]/card:text-[18px]">
-              <Link to={to} className="hover:underline">
-                {project.name}
-              </Link>
+              <TruncatedText
+                text={project.name}
+                render={<Link to={to} className="block truncate hover:underline" />}
+              />
             </CardTitle>
             <CardDescription className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               <span className="font-mono">{project.key}</span>
@@ -55,7 +57,7 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
                     <UserRound className="size-3" aria-hidden="true" />
                   </AvatarFallback>
                 </Avatar>
-                <span className="truncate">{project.leader.displayName}</span>
+                <TruncatedText text={project.leader.displayName} />
               </span>
             </CardDescription>
           </div>

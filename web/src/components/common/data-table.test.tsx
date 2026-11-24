@@ -281,6 +281,16 @@ describe('DataTable user preferences', () => {
     }
   });
 
+  it('announces a result refresh while retaining the visible rows', () => {
+    const view = render(<DataTable {...props} isRefreshing />);
+    expect(screen.getByRole('status')).toHaveTextContent('正在更新结果…');
+    expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('需求一')).toBeVisible();
+    view.rerender(<DataTable {...props} />);
+    expect(screen.queryByText('正在更新结果…')).not.toBeInTheDocument();
+    expect(screen.getByRole('table')).not.toHaveAttribute('aria-busy');
+  });
+
   it('preserves rows on a next-page failure and only retries on explicit request', async () => {
     const loadMore = vi.fn();
     render(<DataTable {...props} hasMore loadMoreError onLoadMore={loadMore} />);
@@ -290,7 +300,7 @@ describe('DataTable user preferences', () => {
     await userEvent.click(screen.getByRole('button', { name: '知道了' }));
     fireEvent.scroll(screen.getByRole('region', { name: '示例列表滚动区域' }));
     expect(loadMore).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: '重试加载' }));
+    fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
     expect(loadMore).toHaveBeenCalledOnce();
   });
 });

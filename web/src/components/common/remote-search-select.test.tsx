@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -35,7 +37,7 @@ function mount(loadOptions: RemoteSearchSelectProps['loadOptions'], multiple = f
 }
 
 describe('remote search pagination and selection', () => {
-  it('shows full option and selection labels in non-scrolling tooltip shells', async () => {
+  it('shows the full option when a line is clipped and uses the same tooltip for the selection', async () => {
     const user = userEvent.setup();
     const fullName = '这是一个用于验证完整回显的长需求名称';
     const subtitle = 'FLOW-R-1 · 林沐';
@@ -48,15 +50,19 @@ describe('remote search pagination and selection', () => {
     const trigger = screen.getByLabelText('搜索对象', { exact: true });
     await user.click(trigger);
     const option = await screen.findByRole('option', { name: new RegExp(fullName) });
+    Object.defineProperties(screen.getByText(subtitle), {
+      clientWidth: { value: 120 },
+      scrollWidth: { value: 160 },
+    });
     await user.hover(screen.getByText(fullName));
     const openTooltip = () => document.querySelector('[data-slot="tooltip-content"][data-open]');
     await waitFor(() => expect(openTooltip()).toHaveTextContent(`${fullName} ${subtitle}`));
-    expect(openTooltip()).not.toHaveClass('overflow-y-auto');
+    expect(openTooltip()?.querySelector('[data-slot="scroll-area-viewport"]')).toBeInTheDocument();
 
     await user.click(option);
     await user.hover(trigger);
     await waitFor(() => expect(openTooltip()).toHaveTextContent(new RegExp(`^${fullName}$`)));
-    expect(openTooltip()).not.toHaveClass('overflow-y-auto');
+    expect(openTooltip()?.querySelector('[data-slot="scroll-area-viewport"]')).toBeInTheDocument();
   });
 
   it('uses cursor pagination, resets search to the first page and refreshes only one page on reopen', async () => {
@@ -94,6 +100,25 @@ describe('remote search pagination and selection', () => {
     });
     await screen.findByRole('option', { name: '关键词第一项' });
     expect(load).toHaveBeenLastCalledWith(expect.objectContaining({ search: '关键词', offset: 0 }));
+    expect(screen.queryByRole('button', { name: '加载更多' })).not.toBeInTheDocument();
+  });
+
+  it('conceals loaded candidates and their selected label after access is denied', async () => {
+    const load = vi.fn<RemoteSearchSelectProps['loadOptions']>(({ offset }) =>
+      offset
+        ? Promise.reject(new ApiError(403, serverErrorCodes.FORBIDDEN, '无权'))
+        : Promise.resolve({ items: [{ value: 'a', label: '受限候选' }], total: 11 }),
+    );
+    mount(load, true);
+    const trigger = screen.getByLabelText('搜索对象', { exact: true });
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole('option', { name: '受限候选' }));
+    expect(trigger).toHaveTextContent('受限候选');
+    fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('当前候选内容已不可访问。');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(trigger).not.toHaveTextContent('受限候选');
+    expect(screen.queryByText('受限候选')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '加载更多' })).not.toBeInTheDocument();
   });
 

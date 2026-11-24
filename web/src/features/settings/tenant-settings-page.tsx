@@ -154,6 +154,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
               <FieldLabel htmlFor="tenant-name">组织名称</FieldLabel>
               <Input
                 id="tenant-name"
+                placeholder="例如 产品研发中心"
                 aria-invalid={Boolean(errors.name)}
                 {...form.register('name')}
               />
@@ -163,6 +164,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
               <FieldLabel htmlFor="tenant-timezone">时区</FieldLabel>
               <Input
                 id="tenant-timezone"
+                placeholder="例如 Asia/Shanghai"
                 list="tenant-timezone-options"
                 aria-invalid={Boolean(errors.timezone)}
                 {...form.register('timezone')}
@@ -193,6 +195,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
               <FieldLabel htmlFor="time-step">录入步长（小时）</FieldLabel>
               <Input
                 id="time-step"
+                placeholder="例如 0.5"
                 aria-invalid={Boolean(errors.timesheetStepHours)}
                 {...form.register('timesheetStepHours')}
               />
@@ -202,6 +205,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
               <FieldLabel htmlFor="time-max">单日上限（小时）</FieldLabel>
               <Input
                 id="time-max"
+                placeholder="例如 12"
                 aria-invalid={Boolean(errors.timesheetDailyMaxHours)}
                 {...form.register('timesheetDailyMaxHours')}
               />
@@ -211,6 +215,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
               <FieldLabel htmlFor="time-standard">标准日工时（小时）</FieldLabel>
               <Input
                 id="time-standard"
+                placeholder="例如 8"
                 aria-invalid={Boolean(errors.standardDailyHours)}
                 {...form.register('standardDailyHours')}
               />
@@ -220,6 +225,7 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
               <FieldLabel htmlFor="time-window">个人可编辑天数</FieldLabel>
               <Input
                 id="time-window"
+                placeholder="例如 7"
                 type="number"
                 min={1}
                 aria-invalid={Boolean(errors.timesheetEditWindowDays)}

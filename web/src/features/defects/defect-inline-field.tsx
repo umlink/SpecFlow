@@ -98,13 +98,15 @@ export function DefectInlineField({
   field,
   disabled,
   onRefresh,
+  onSaved,
 }: {
   tenantId: string;
   projectId: string;
   defect: DefectSummary;
   field: Field;
   disabled: boolean;
-  onRefresh: () => Promise<void>;
+  onRefresh: (defectId: string) => Promise<void>;
+  onSaved: (detail: DefectDetail) => Promise<void>;
 }) {
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
@@ -121,10 +123,16 @@ export function DefectInlineField({
     setPending(true);
     setError(null);
     try {
-      await action();
-      await onRefresh();
+      const saved = await action();
+      try {
+        await onSaved(saved);
+      } catch {
+        setError('已保存，列表同步未完成。');
+        setErrorEvent((event) => event + 1);
+      }
       setTransition(null);
       setNeedsRefresh(false);
+      setUncertainResult(false);
     } catch (cause) {
       const stale = cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT;
       const uncertain =
@@ -139,7 +147,7 @@ export function DefectInlineField({
     }
   }
   function select(value: string): void {
-    if (disabled || pending || value === defect[field]) return;
+    if (disabled || pending || needsRefresh || value === defect[field]) return;
     const body = { version: defect.version };
     if (field === 'status') {
       const to = defectStatusSchema.parse(value);
@@ -196,12 +204,11 @@ export function DefectInlineField({
     lock.current = true;
     setPending(true);
     try {
-      await onRefresh();
+      await onRefresh(defect.id);
       setTransition(null);
       setError(null);
       setNeedsRefresh(false);
     } catch {
-      setUncertainResult(false);
       setError('刷新缺陷未完成，当前输入已保留，请重试。');
       setErrorEvent((event) => event + 1);
     } finally {
@@ -213,9 +220,9 @@ export function DefectInlineField({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          disabled={disabled || pending}
+          disabled={disabled || pending || needsRefresh}
           aria-label={`修改缺陷 ${defect.code} 的${fieldLabels[field]}`}
-          render={<FilterTrigger className="max-w-full" />}
+          render={<FilterTrigger className="max-w-full" pending={pending} />}
         >
           {fieldContent(field, defect[field])}
         </DropdownMenuTrigger>
@@ -236,15 +243,26 @@ export function DefectInlineField({
         message={error}
         eventKey={errorEvent}
         actions={
-          !transition && (
-            <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>
+          !transition &&
+          needsRefresh && (
+            <Button
+              variant="secondary"
+              busy={pending}
+              busyLabel="回查中…"
+              onClick={() => void refresh()}
+            >
               刷新列表
             </Button>
           )
         }
       />
-      {!transition && error && (
-        <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>
+      {!transition && needsRefresh && (
+        <Button
+          variant="secondary"
+          busy={pending}
+          busyLabel="回查中…"
+          onClick={() => void refresh()}
+        >
           刷新列表
         </Button>
       )}

@@ -140,6 +140,7 @@ export function TaskBoardActionDialog({
                 <FieldLabel htmlFor="board-blocked-reason">阻塞原因</FieldLabel>
                 <Textarea
                   id="board-blocked-reason"
+                  placeholder="说明阻塞原因和待解决事项"
                   {...form.register('reason')}
                   aria-invalid={Boolean(form.formState.errors.reason)}
                   disabled={pending || unknown}

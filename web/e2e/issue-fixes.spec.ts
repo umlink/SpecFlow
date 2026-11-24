@@ -38,7 +38,7 @@ test('execution conflict without an edit draft can reload and save a later title
     createdAt: '2026-11-14T00:00:00Z',
     updatedAt: '2026-11-14T00:00:00Z',
     preconditionMd: null,
-    applicabilityMd: null,
+    basisText: null,
     sourceRefs: [],
     steps: [{ stepId: 's1', action: 'a', expected: 'b' }],
   };
@@ -182,7 +182,7 @@ test('new test-case form resets after success and confirmed discard (Mock)', asy
         createdAt: '2026-11-14T00:00:00Z',
         updatedAt: '2026-11-14T00:00:00Z',
         preconditionMd: null,
-        applicabilityMd: null,
+        basisText: null,
         sourceRefs: [],
       });
     }
@@ -194,17 +194,41 @@ test('new test-case form resets after success and confirmed discard (Mock)', asy
   await page.getByRole('button', { name: '新建用例', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '新建测试用例', exact: true });
   await dialog.getByLabel('用例名称', { exact: true }).fill('首个用例');
+  await dialog.getByRole('button', { name: '全屏查看' }).click();
+  await expect(dialog.getByRole('button', { name: '退出全屏' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog.getByRole('button', { name: '全屏查看' })).toBeVisible();
+  await expect(dialog.getByLabel('用例名称', { exact: true })).toHaveValue('首个用例');
   await dialog.getByRole('combobox', { name: '业务模块', exact: true }).click();
   await page.getByRole('option', { name: '账号登录', exact: true }).click();
+  await dialog.getByRole('button', { name: '保存用例', exact: true }).click();
+  await expect(dialog.getByText('请输入操作', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('预期至少 4 个字符', { exact: true })).toBeVisible();
   await dialog.getByRole('textbox', { name: '步骤 1 操作', exact: true }).fill('执行操作');
   await dialog.getByRole('textbox', { name: '步骤 1 预期', exact: true }).fill('返回结果');
+  await dialog.getByRole('button', { name: '添加步骤' }).click();
+  await expect(dialog.getByRole('textbox', { name: '步骤 2 操作', exact: true })).toBeFocused();
+  await dialog.getByRole('button', { name: '删除步骤 2' }).click();
   await dialog.getByRole('button', { name: '保存用例', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await page.getByRole('button', { name: '新建用例', exact: true }).click();
   await expect(dialog.getByLabel('用例名称', { exact: true })).toHaveValue('');
   await dialog.getByLabel('用例名称', { exact: true }).fill('放弃的草稿');
-  page.once('dialog', (d) => d.accept());
+  const discard = page.getByRole('alertdialog', { name: '放弃未保存的修改？' });
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click();
+  await discard.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await expect(discard).not.toBeVisible();
+  await expect(dialog.getByLabel('用例名称', { exact: true })).toHaveValue('放弃的草稿');
   await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  await discard.getByRole('button', { name: '放弃并关闭', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
   await page.getByRole('button', { name: '新建用例', exact: true }).click();
   await expect(dialog.getByLabel('用例名称', { exact: true })).toHaveValue('');
+  const firstStep = dialog.getByRole('row').filter({
+    has: page.getByRole('textbox', { name: '步骤 1 操作', exact: true }),
+  });
+  await expect(firstStep).toHaveCSS('display', 'table-row');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(firstStep).toHaveCSS('display', 'grid');
+  await expect(dialog.getByRole('button', { name: '保存用例', exact: true })).toBeInViewport();
 });

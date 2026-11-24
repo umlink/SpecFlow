@@ -1,9 +1,13 @@
+import { listReadFeedback } from '@/lib/api/list-read-feedback';
+import { FeedbackDialog } from '@/components/common/error-dialog';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { canEditDefect } from './permissions';
 import { priorityLabels } from '@/lib/work-item-definitions';
 import { useCallback, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useProjectAccess } from '@/features/projects';
 import { useQueryClient } from '@tanstack/react-query';
@@ -16,15 +20,17 @@ import {
   unclassifiedDefectLabel,
   type DefectSummary,
 } from './schemas';
-import { ArrowUpRight, Bug, Search, Users } from 'lucide-react';
+import { ArrowUpRight, Bug, ChevronDown, RotateCcw } from 'lucide-react';
 import { DefectInlineField } from './defect-inline-field';
 import { statusLabels, severityLabels, resolutionLabels } from './defect-definitions';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -36,16 +42,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/common/option-dropdown';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { projectCandidatesQuery } from '@/features/projects';
 import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requirements';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
+import { useQuerySubmit, useUrlDraft } from '@/hooks/use-url-draft';
+import { QuerySubmitButton } from '@/components/common/query-submit-button';
 import { defectFilterQuery } from './api';
 import { CreateDefectDialog } from './create-defect-dialog';
-import { defectListQuery } from './queries';
+import { defectListQuery, recheckDefectRecord, syncDefectRecord } from './queries';
 import type { DefectFilters } from './api';
-import type { DefectResolution, DefectSeverity, DefectStatus, DefectPriority } from './schemas';
+import type {
+  DefectDetail,
+  DefectResolution,
+  DefectSeverity,
+  DefectStatus,
+  DefectPriority,
+} from './schemas';
+
+const filterWidth = 'w-32 max-w-full';
 
 function parseIds(value: string | null): string[] {
   return (
@@ -73,7 +88,10 @@ export function DefectListPage() {
   const priority = (params.get('priority') as DefectPriority | null) ?? '';
   const requirementIds = parseIds(params.get('requirementIds'));
   const keyword = params.get('keyword') ?? '';
+  const [keywordDraft, setKeywordDraft] = useUrlDraft(keyword);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const moreFiltersCount = [scene, resolution, severity, priority].filter(Boolean).length;
   const update = useCallback(
     (next: Record<string, string | null>): void => {
       setParams((previous) => {
@@ -118,12 +136,18 @@ export function DefectListPage() {
   const query = useInfiniteQuery(
     defectListQuery(tenantId, projectId, filters, 30, !incompletePeopleSelection),
   );
+  const searchSubmit = useQuerySubmit(
+    keyword,
+    keywordDraft,
+    query.isFetching && !query.isFetchingNextPage,
+  );
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', peopleOpen));
   const selectedRequirement = useQuery({
     ...requirementDetailQuery(tenantId, projectId, requirementIds[0] ?? ''),
     enabled: Boolean(requirementIds[0]),
   });
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const { pageError, refreshError, nextPageError } = listReadFeedback(query);
   const cache = useQueryClient();
   const { canWrite, canManage, userId, leaderId } = useProjectAccess(tenantId, projectId);
   const access = useMemo(
@@ -131,7 +155,11 @@ export function DefectListPage() {
     [canWrite, canManage, userId, leaderId],
   );
   const refresh = useCallback(
-    () => cache.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] }),
+    (defectId: string) => recheckDefectRecord(cache, tenantId, projectId, defectId),
+    [cache, tenantId, projectId],
+  );
+  const applySavedDefect = useCallback(
+    (saved: DefectDetail) => syncDefectRecord(cache, tenantId, projectId, saved),
     [cache, tenantId, projectId],
   );
   const tableColumns = useMemo<ColumnDef<DefectSummary>[]>(
@@ -144,12 +172,10 @@ export function DefectListPage() {
         minSize: 112,
         enableHiding: false,
         cell: ({ row }) => (
-          <span
-            title={row.original.code}
-            className="truncate font-mono text-[11px] text-muted-foreground"
-          >
-            {row.original.code}
-          </span>
+          <TruncatedText
+            text={row.original.code}
+            className="font-mono text-[11px] text-muted-foreground"
+          />
         ),
       },
       {
@@ -159,19 +185,26 @@ export function DefectListPage() {
         minSize: 260,
         enableHiding: false,
         cell: ({ row }) => (
-          <button
-            type="button"
-            title={row.original.title}
-            aria-label={`打开缺陷 ${row.original.title}`}
-            className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            onClick={() => update({ defectId: row.original.id })}
+          <TruncatedText
+            text={row.original.title}
+            render={
+              <button
+                type="button"
+
+                aria-label={`打开缺陷 ${row.original.title}`}
+                className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                onClick={() => update({ defectId: row.original.id })}
+              />
+            }
           >
-            <span className="min-w-0 flex-1 truncate font-medium">{row.original.title}</span>
+            <span data-overflow-text className="min-w-0 flex-1 truncate font-medium">
+              {row.original.title}
+            </span>
             <ArrowUpRight
               className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
               aria-hidden="true"
             />
-          </button>
+          </TruncatedText>
         ),
       },
       {
@@ -187,6 +220,18 @@ export function DefectListPage() {
             field="status"
             disabled={!canEditDefect(row.original, access)}
             onRefresh={refresh}
+            onSaved={applySavedDefect}
+          />
+        ),
+      },
+      {
+        id: 'assignee',
+        header: '处理人',
+        size: 140,
+        cell: ({ row }) => (
+          <TruncatedText
+            text={row.original.assignee?.displayName ?? '未分配'}
+            className="text-xs text-muted-foreground"
           />
         ),
       },
@@ -203,6 +248,7 @@ export function DefectListPage() {
             field="scene"
             disabled={row.original.status === 'closed' || !canEditDefect(row.original, access)}
             onRefresh={refresh}
+            onSaved={applySavedDefect}
           />
         ),
       },
@@ -229,6 +275,7 @@ export function DefectListPage() {
             field="priority"
             disabled={row.original.status === 'closed' || !canEditDefect(row.original, access)}
             onRefresh={refresh}
+            onSaved={applySavedDefect}
           />
         ),
       },
@@ -245,20 +292,8 @@ export function DefectListPage() {
             field="severity"
             disabled={row.original.status === 'closed' || !canEditDefect(row.original, access)}
             onRefresh={refresh}
+            onSaved={applySavedDefect}
           />
-        ),
-      },
-      {
-        id: 'assignee',
-        header: '负责人',
-        size: 140,
-        cell: ({ row }) => (
-          <span
-            title={row.original.assignee?.displayName ?? '未分配'}
-            className="truncate text-xs text-muted-foreground"
-          >
-            {row.original.assignee?.displayName ?? '未分配'}
-          </span>
         ),
       },
       {
@@ -274,7 +309,7 @@ export function DefectListPage() {
         ),
       },
     ],
-    [access, tenantId, projectId, refresh, update],
+    [access, applySavedDefect, tenantId, projectId, refresh, update],
   );
   function togglePerson(id: string): void {
     const next = personIds.includes(id)
@@ -289,189 +324,262 @@ export function DefectListPage() {
   const exportFilters = defectFilterQuery(filters);
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
-        <Select
-          value={personScope}
-          onValueChange={(value) =>
-            update({
-              personScope: value === 'assigned_to_me' ? null : value,
-              personIds: value === 'selected' ? params.get('personIds') : null,
-              personField: value === 'selected' ? (personField ?? 'assignee') : null,
-            })
-          }
-        >
-          <SelectTrigger className="w-36" aria-label="人员范围">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="assigned_to_me">指派给我</SelectItem>
-            <SelectItem value="reported_by_me">我提交的</SelectItem>
-            <SelectItem value="all">全部人员</SelectItem>
-            <SelectItem value="selected">指定人员</SelectItem>
-          </SelectContent>
-        </Select>
-        {personScope === 'selected' && (
-          <DropdownMenu open={peopleOpen} onOpenChange={setPeopleOpen}>
-            <DropdownMenuTrigger render={<Button type="button" variant="secondary" />}>
-              <Users data-icon="inline-start" />
-              {personIds.length ? `已选 ${personIds.length} 人` : '选择人员'}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-72">
-              <DropdownMenuLabel>按负责人或报告人</DropdownMenuLabel>
-              <Select
-                value={personField ?? 'assignee'}
-                onValueChange={(value) => update({ personField: value })}
-              >
-                <SelectTrigger className="mx-2 mb-2 w-[calc(100%-1rem)]" aria-label="人员字段">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="assignee">负责人</SelectItem>
-                  <SelectItem value="reporter">报告人</SelectItem>
-                </SelectContent>
-              </Select>
-              <DropdownMenuSeparator />
-              {members.data?.items.map((member) => (
-                <DropdownMenuCheckboxItem
-                  key={member.userId}
-                  checked={personIds.includes(member.userId)}
-                  onCheckedChange={() => togglePerson(member.userId)}
-                >
-                  {member.displayName}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        <Select
-          value={status || 'all'}
-          onValueChange={(value) => update({ status: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-36" aria-label="缺陷状态">
-            <SelectValue>{status ? statusLabels[status] : '全部状态'}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部状态</SelectItem>
-            {Object.entries(statusLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={scene || 'all'}
-          onValueChange={(value) => update({ scene: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-32" aria-label="缺陷场景">
-            <SelectValue>{scene ? defectSceneLabels[scene] : '全部场景'}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部场景</SelectItem>
-            {defectSceneSchema.options.map((value) => (
-              <SelectItem key={value} value={value}>
-                {defectSceneLabels[value]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={category ?? 'all'}
-          onValueChange={(value) => update({ category: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-32" aria-label="缺陷类型">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部类型</SelectItem>
-            <SelectItem value="UNCLASSIFIED">{unclassifiedDefectLabel}</SelectItem>
-            {defectCategorySchema.options.map((value) => (
-              <SelectItem key={value} value={value}>
-                {defectCategoryLabels[value]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={resolution || 'all'}
-          onValueChange={(value) => update({ resolution: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-36" aria-label="缺陷处理结论">
-            <SelectValue>{resolution ? resolutionLabels[resolution] : '全部结论'}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部结论</SelectItem>
-            {Object.entries(resolutionLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={severity || 'all'}
-          onValueChange={(value) => update({ severity: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-28" aria-label="缺陷严重程度">
-            <SelectValue>{severity ? severityLabels[severity] : '全部严重度'}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部严重度</SelectItem>
-            {Object.entries(severityLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={priority || 'all'}
-          onValueChange={(value) => update({ priority: value === 'all' ? null : value })}
-        >
-          <SelectTrigger className="w-32" aria-label="缺陷优先级">
-            <SelectValue>{priority || '全部优先级'}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部优先级</SelectItem>
-            {Object.entries(priorityLabels).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <RequirementSearchSelect
-          tenantId={tenantId}
-          projectId={projectId}
-          mode="filter"
-          includeUnlinked={false}
-          value={requirementIds[0] ?? ''}
-          selectedLabel={
-            selectedRequirement.data &&
-            `${selectedRequirement.data.code} · ${selectedRequirement.data.title}`
-          }
-          onChange={(value) => update({ requirementIds: value })}
-        />
-        <form
-          className="flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            update({ keyword: keyword.trim() || null });
-          }}
-        >
-          <Input
-            value={keyword}
-            onChange={(event) => update({ keyword: event.target.value || null })}
-            placeholder="编码或标题"
-            aria-label="搜索缺陷"
-            className="w-48"
+      <Collapsible
+        role="group"
+        aria-label="缺陷筛选"
+        className="flex shrink-0 flex-col gap-3"
+        open={moreFiltersOpen}
+        onOpenChange={setMoreFiltersOpen}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <RequirementSearchSelect
+            tenantId={tenantId}
+            projectId={projectId}
+            mode="filter"
+            includeUnlinked={false}
+            showOptionDetails
+            className={`${filterWidth} min-w-0`}
+            value={requirementIds[0] ?? ''}
+            selectedLabel={selectedRequirement.data?.title}
+            onChange={(value) => update({ requirementIds: value })}
           />
-          <Button type="submit" size="sm" aria-label="搜索">
-            <Search />
-            查询
+          <Select
+            value={personScope}
+            onValueChange={(value) =>
+              update({
+                personScope: value === 'assigned_to_me' ? null : value,
+                personIds: value === 'selected' ? params.get('personIds') : null,
+                personField: value === 'selected' ? (personField ?? 'assignee') : null,
+              })
+            }
+          >
+            <SelectTrigger className={filterWidth} aria-label="人员范围">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="assigned_to_me" closeOnClick>
+                指派给我
+              </SelectItem>
+              <SelectItem value="reported_by_me" closeOnClick>
+                我提交的
+              </SelectItem>
+              <SelectItem value="all" closeOnClick>
+                全部人员
+              </SelectItem>
+              <SelectItem value="selected" closeOnClick>
+                指定人员
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          {personScope === 'selected' && (
+            <DropdownMenu open={peopleOpen} onOpenChange={setPeopleOpen}>
+              <DropdownMenuTrigger render={<FilterTrigger className={filterWidth} />}>
+                <span className="truncate">
+                  {personIds.length ? `已选 ${personIds.length} 人` : '选择人员'}
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-72">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>按负责人或报告人</DropdownMenuLabel>
+                  <Select
+                    value={personField ?? 'assignee'}
+                    onValueChange={(value) => update({ personField: value })}
+                  >
+                    <SelectTrigger className="mx-2 mb-2 w-[calc(100%-1rem)]" aria-label="人员字段">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="assignee" closeOnClick>
+                        负责人
+                      </SelectItem>
+                      <SelectItem value="reporter" closeOnClick>
+                        报告人
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <DropdownMenuSeparator />
+                  {members.data?.items.map((member) => (
+                    <DropdownMenuCheckboxItem
+                      key={member.userId}
+                      checked={personIds.includes(member.userId)}
+                      onCheckedChange={() => togglePerson(member.userId)}
+                    >
+                      {member.displayName}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <Select
+            value={status || 'all'}
+            onValueChange={(value) => update({ status: value === 'all' ? null : value })}
+          >
+            <SelectTrigger className={filterWidth} aria-label="缺陷状态">
+              <SelectValue>{status ? statusLabels[status] : '全部状态'}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" closeOnClick>
+                全部状态
+              </SelectItem>
+              {Object.entries(statusLabels).map(([value, label]) => (
+                <SelectItem key={value} value={value} closeOnClick>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={category ?? 'all'}
+            onValueChange={(value) => update({ category: value === 'all' ? null : value })}
+          >
+            <SelectTrigger className={filterWidth} aria-label="缺陷类型">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" closeOnClick>
+                全部类型
+              </SelectItem>
+              <SelectItem value="UNCLASSIFIED" closeOnClick>
+                {unclassifiedDefectLabel}
+              </SelectItem>
+              {defectCategorySchema.options.map((value) => (
+                <SelectItem key={value} value={value} closeOnClick>
+                  {defectCategoryLabels[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <form
+            className="flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              searchSubmit.submit(() => update({ keyword: keywordDraft.trim() || null }));
+            }}
+          >
+            <Input
+              value={keywordDraft}
+              onChange={(event) => setKeywordDraft(event.target.value)}
+              placeholder="编码或标题"
+              aria-label="搜索缺陷"
+              className="h-7 w-36 border-transparent bg-secondary text-xs"
+            />
+            <QuerySubmitButton pending={searchSubmit.pending} />
+          </form>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setKeywordDraft('');
+              update({
+                personScope: null,
+                personField: null,
+                personIds: null,
+                status: null,
+                scene: null,
+                category: null,
+                resolution: null,
+                severity: null,
+                priority: null,
+                requirementIds: null,
+                keyword: null,
+              });
+            }}
+          >
+            <RotateCcw data-icon="inline-start" />
+            重置
           </Button>
-        </form>
-      </div>
+          <CollapsibleTrigger render={<Button size="sm" variant="secondary" />}>
+            {moreFiltersOpen ? '收起' : '展开'}
+            {!moreFiltersOpen && moreFiltersCount > 0 && (
+              <span className="rounded-full bg-background px-1.5 text-[10px] leading-4 tabular-nums">
+                {moreFiltersCount}
+              </span>
+            )}
+            <ChevronDown
+              data-icon="inline-end"
+              className={moreFiltersOpen ? 'rotate-180' : undefined}
+            />
+          </CollapsibleTrigger>
+        </div>
+        <CollapsibleContent>
+          <div className="flex flex-wrap items-center gap-3">
+            <Select
+              value={scene || 'all'}
+              onValueChange={(value) => update({ scene: value === 'all' ? null : value })}
+            >
+              <SelectTrigger className={filterWidth} aria-label="缺陷场景">
+                <SelectValue>{scene ? defectSceneLabels[scene] : '全部场景'}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" closeOnClick>
+                  全部场景
+                </SelectItem>
+                {defectSceneSchema.options.map((value) => (
+                  <SelectItem key={value} value={value} closeOnClick>
+                    {defectSceneLabels[value]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={resolution || 'all'}
+              onValueChange={(value) => update({ resolution: value === 'all' ? null : value })}
+            >
+              <SelectTrigger className={filterWidth} aria-label="缺陷处理结论">
+                <SelectValue>{resolution ? resolutionLabels[resolution] : '全部结论'}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" closeOnClick>
+                  全部结论
+                </SelectItem>
+                {Object.entries(resolutionLabels).map(([value, label]) => (
+                  <SelectItem key={value} value={value} closeOnClick>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={severity || 'all'}
+              onValueChange={(value) => update({ severity: value === 'all' ? null : value })}
+            >
+              <SelectTrigger className={filterWidth} aria-label="缺陷严重程度">
+                <SelectValue>{severity ? severityLabels[severity] : '全部严重度'}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" closeOnClick>
+                  全部严重度
+                </SelectItem>
+                {Object.entries(severityLabels).map(([value, label]) => (
+                  <SelectItem key={value} value={value} closeOnClick>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={priority || 'all'}
+              onValueChange={(value) => update({ priority: value === 'all' ? null : value })}
+            >
+              <SelectTrigger className={filterWidth} aria-label="缺陷优先级">
+                <SelectValue>{priority || '全部优先级'}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" closeOnClick>
+                  全部优先级
+                </SelectItem>
+                {Object.entries(priorityLabels).map(([value, label]) => (
+                  <SelectItem key={value} value={value} closeOnClick>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
       <header className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-4">
         <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
           <Bug className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -493,27 +601,31 @@ export function DefectListPage() {
             key={`${tenantId}:${projectId}`}
             tenantId={tenantId}
             projectId={projectId}
-            onCreated={(defect) => update({ defectId: defect.id })}
           />
         </div>
       </header>
+      <FeedbackDialog
+        title="缺陷刷新失败"
+        message={refreshError ? '已保留当前缺陷。' : null}
+        eventKey={refreshError}
+      />
       {incompletePeopleSelection ? (
         <ProjectEmpty title="尚未选择人员" description="请选择至少一名人员后查看缺陷。" />
-      ) : query.isPending ? (
-        <div role="status" className="flex flex-col gap-2">
-          {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} className="h-11 w-full" />
-          ))}
-        </div>
-      ) : query.isError ? (
-        <ProjectError error={query.error} onRetry={() => void query.refetch()} />
-      ) : rows.length ? (
+      ) : pageError ? (
+        <ProjectError
+          error={pageError}
+          pending={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      ) : query.isPending || rows.length > 0 ? (
         <DataTable
           label="缺陷表格"
           showHeading={false}
           fitContent
           columns={tableColumns}
           data={rows}
+          isLoading={query.isPending}
+          isRefreshing={query.isRefetching}
           getRowId={(row) => row.id}
           resetKey={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
           storageKey="krflow:defects:columns"
@@ -523,7 +635,7 @@ export function DefectListPage() {
           totalCount={query.data?.pages[0]?.total ?? rows.length}
           hasMore={query.hasNextPage}
           isLoadingMore={query.isFetchingNextPage}
-          loadMoreError={query.isFetchNextPageError}
+          loadMoreError={nextPageError}
           onLoadMore={() => void query.fetchNextPage()}
         />
       ) : (

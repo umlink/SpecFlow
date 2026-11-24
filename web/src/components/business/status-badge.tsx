@@ -12,6 +12,14 @@ import { cn } from '@/lib/utils';
 
 const appearances = {
   todo: { label: '待办', tone: 'todo', icon: CircleDashed },
+  reported: { label: '待处理', tone: 'todo', icon: CircleDashed },
+  waiting_design: { label: '待需求设计', tone: 'confirmed', icon: CircleDot },
+  ready_for_retest: { label: '待复测', tone: 'confirmed', icon: CircleDot },
+  closed: { label: '已关闭', tone: 'cancelled', icon: CircleOff },
+  reopened: { label: '已重开', tone: 'progress', icon: CircleDot },
+  pending: { label: '待执行', tone: 'todo', icon: CircleDashed },
+  passed: { label: '已通过', tone: 'done', icon: CircleCheck },
+  mock_passed: { label: 'Mock 通过', tone: 'confirmed', icon: CircleDot },
   draft: { label: '草案', tone: 'todo', icon: CircleDashed },
   not_started: { label: '待开始', tone: 'todo', icon: CircleDashed },
   in_development: { label: '开发中', tone: 'progress', icon: CircleDot },

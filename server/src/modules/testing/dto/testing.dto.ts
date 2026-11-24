@@ -64,11 +64,13 @@ export const caseSourceRefs = z
   .max(20);
 
 const stepsLimit = 30;
+const caseBasisText = z.string().trim().min(1).max(300).nullish();
 
 export const testCaseSources = z.strictObject({
   requirementVersion: z.number().int().nonnegative(),
   prdVersion: z.number().int().nonnegative(),
   modulesVersion: z.number().int().nonnegative(),
+  snapshotId: z.uuid().optional().describe('Required for new developer test case creation.'),
 });
 
 export const testCaseCreate = z.strictObject({
@@ -78,8 +80,8 @@ export const testCaseCreate = z.strictObject({
   priority: prioritySchema.default('P2'),
   method: testMethod,
   preconditionMd: markdownSchema.nullish(),
+  basisText: caseBasisText,
   steps: z.array(testCaseStep).min(1).max(stepsLimit),
-  applicabilityMd: markdownSchema.nullish(),
 });
 
 export const testCasePatch = z.strictObject({
@@ -90,8 +92,8 @@ export const testCasePatch = z.strictObject({
   priority: prioritySchema.optional(),
   method: testMethod.optional(),
   preconditionMd: markdownSchema.nullish(),
+  basisText: caseBasisText,
   steps: z.array(testCaseStep).min(1).max(stepsLimit).optional(),
-  applicabilityMd: markdownSchema.nullish(),
 });
 
 export const testCaseExecution = z.strictObject({
@@ -154,11 +156,11 @@ export const testCaseSummary = z.strictObject({
 
 export const testCaseResponse = testCaseSummary.extend({
   smokeNote: z.string().nullable(),
+  basisText: z.string().nullable(),
   sourceSnapshotId: z.uuid().nullable().optional(),
   preconditionMd: z.string().nullable(),
   steps: z.array(z.strictObject({ stepId: z.string(), action: z.string(), expected: z.string() })),
   sourceRefs: caseSourceRefs,
-  applicabilityMd: z.string().nullable(),
   updatedBy: z.strictObject({ id: z.uuid(), displayName: z.string() }),
 });
 

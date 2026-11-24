@@ -42,3 +42,5 @@
 ## 回查与恢复
 
 提交时使用本次验证依据的用例 version；发现版本或采用来源变化时保留结论草稿并重新核对。未知结果沿用原身份、参数和键恢复。成功后按用例 ID 回读当前值；历史幂等回执仅证明原请求返回。详见 [通用协议](../protocol.md)。
+
+<!-- contract-operation: developerTestCaseSmoke; sha256: 78f77a7a1abc5ab53bc953af1e4a6eb36ecb203c420064d20d5f35d20f720fc9; source: server/openapi.json; checked: 2026-11-24 -->

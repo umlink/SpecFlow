@@ -1,3 +1,4 @@
+import { TruncatedText } from '@/components/common/truncated-text';
 import { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ListTodo, ScrollText } from 'lucide-react';
@@ -28,20 +29,26 @@ export function WorkbenchRecent({
         minSize: 180,
         enableHiding: false,
         cell: ({ row }) => (
-          <Button
-            variant="link"
-            className="min-w-0 max-w-full justify-start px-0 text-foreground"
-            title={row.original.title}
-            onClick={() =>
-              onOpen({
-                type: row.original.type,
-                id: row.original.id,
-                project: row.original.project,
-              })
+          <TruncatedText
+            text={row.original.title}
+            render={
+              <Button
+                variant="link"
+                className="min-w-0 max-w-full justify-start px-0 text-foreground"
+                onClick={() =>
+                  onOpen({
+                    type: row.original.type,
+                    id: row.original.id,
+                    project: row.original.project,
+                  })
+                }
+              />
             }
           >
-            <span className="truncate">{row.original.title}</span>
-          </Button>
+            <span data-overflow-text className="min-w-0 truncate">
+              {row.original.title}
+            </span>
+          </TruncatedText>
         ),
       },
       {
@@ -63,11 +70,7 @@ export function WorkbenchRecent({
         id: 'project',
         header: '项目',
         size: 180,
-        cell: ({ row }) => (
-          <span className="truncate" title={row.original.project.name}>
-            {row.original.project.name}
-          </span>
-        ),
+        cell: ({ row }) => <TruncatedText text={row.original.project.name} />,
       },
       {
         id: 'status',

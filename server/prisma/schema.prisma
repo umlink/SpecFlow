@@ -1112,8 +1112,8 @@ model TestCases {
   testDataMd        String?                     @map("test_data_md") @db.Text
   stepsJson         Json                        @map("steps_json")
   sourceRefsJson    Json                        @map("source_refs_json")
-  applicabilityMd   String?                     @map("applicability_md") @db.Text
   state             String                      @default("active") @db.VarChar(16)
+  basisText         String?                     @map("basis_text") @db.VarChar(300)
   sourceSnapshotId  String?                     @map("source_snapshot_id") @db.Char(36)
   executionStatus   String                      @default("pending") @map("execution_status") @db.VarChar(16)
   smokeStatus       String                      @default("pending") @map("smoke_status") @db.VarChar(16)

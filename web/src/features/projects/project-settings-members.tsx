@@ -1,3 +1,4 @@
+import { TruncatedText } from '@/components/common/truncated-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { projectMemberIdsQuery } from './queries';
 import { useRef, useState } from 'react';
@@ -591,11 +592,7 @@ export function ProjectMembersCard({
                 id: 'member',
                 header: '成员',
                 size: 220,
-                cell: ({ row }) => (
-                  <span className="block truncate" title={row.original.displayName}>
-                    {row.original.displayName}
-                  </span>
-                ),
+                cell: ({ row }) => <TruncatedText text={row.original.displayName} />,
               },
               {
                 id: 'role',

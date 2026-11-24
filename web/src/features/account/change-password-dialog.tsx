@@ -94,6 +94,7 @@ export function ChangePasswordDialog({
               <FieldLabel htmlFor="current-password">当前密码</FieldLabel>
               <Input
                 id="current-password"
+                placeholder="用于验证当前身份"
                 type="password"
                 autoComplete="current-password"
                 aria-invalid={Boolean(form.formState.errors.currentPassword)}
@@ -105,6 +106,7 @@ export function ChangePasswordDialog({
               <FieldLabel htmlFor="new-password">新密码</FieldLabel>
               <Input
                 id="new-password"
+                placeholder="至少 8 个字符"
                 type="password"
                 autoComplete="new-password"
                 aria-invalid={Boolean(form.formState.errors.newPassword)}
@@ -120,6 +122,7 @@ export function ChangePasswordDialog({
               <FieldLabel htmlFor="confirm-password">确认新密码</FieldLabel>
               <Input
                 id="confirm-password"
+                placeholder="再次输入新密码"
                 type="password"
                 autoComplete="new-password"
                 aria-invalid={Boolean(form.formState.errors.confirmPassword)}

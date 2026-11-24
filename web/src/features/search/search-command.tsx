@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button';
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { taskLinkInPlace } from '@/lib/task-navigation';
 import { useLocation } from 'react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -100,7 +100,7 @@ export function SearchCommand({
                   void navigate(`${paths.search(tenantId)}?q=${encodeURIComponent(debounced)}`);
               }
             }}
-            placeholder="搜索需求、任务与评论（Ctrl/Cmd + K）"
+            placeholder="需求、任务或评论关键词"
             aria-label="搜索关键词"
             className="border-0 bg-transparent shadow-none focus-visible:ring-0"
           />
@@ -118,10 +118,11 @@ export function SearchCommand({
             </div>
           ) : query.isError ? (
             <>
-              <FeedbackDialog title="搜索失败" eventKey={query.error} message="请稍后重试。" />
-              <Button variant="secondary" onClick={() => void query.refetch()}>
-                重新搜索
-              </Button>
+              <FeedbackDialog
+                title="搜索失败"
+                eventKey={query.error}
+                message="未能加载搜索结果。"
+              />
             </>
           ) : hits.length === 0 ? (
             <p className="px-2 py-6 text-center text-sm text-muted-foreground">
@@ -131,16 +132,29 @@ export function SearchCommand({
             <ul className="m-0 list-none p-0">
               {hits.map((hit, index) => {
                 const Icon = icons[hit.type];
+                const context = [
+                  searchTypeLabels[hit.type],
+                  hit.project.name,
+                  statusLabel(hit.documentType, hit.status),
+                  hit.excerpt,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
                 return (
                   <li key={`${hit.type}-${hit.id}`}>
-                    <button
-                      type="button"
-                      onClick={() => go(hit)}
-                      onMouseEnter={() => setActive(index)}
-                      className={cn(
-                        'flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left text-sm',
-                        index === active ? 'bg-accent' : 'hover:bg-accent/60',
-                      )}
+                    <TruncatedText
+                      text={`${hit.title}\n${context}`}
+                      render={
+                        <button
+                          type="button"
+                          onClick={() => go(hit)}
+                          onMouseEnter={() => setActive(index)}
+                          className={cn(
+                            'flex w-full items-start gap-3 rounded-lg px-2 py-2 text-left text-sm',
+                            index === active ? 'bg-accent' : 'hover:bg-accent/60',
+                          )}
+                        />
+                      }
                     >
                       <Icon
                         className="mt-0.5 size-4 shrink-0 text-muted-foreground"
@@ -151,15 +165,15 @@ export function SearchCommand({
                           <span className="font-mono text-[11px] text-muted-foreground">
                             {hit.code}
                           </span>
-                          <span className="truncate font-medium">{hit.title}</span>
+                          <span data-overflow-text className="truncate font-medium">
+                            {hit.title}
+                          </span>
                         </span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {searchTypeLabels[hit.type]} · {hit.project.name} ·{' '}
-                          {statusLabel(hit.documentType, hit.status)}
-                          {hit.excerpt ? ` · ${hit.excerpt}` : ''}
+                        <span data-overflow-text className="truncate text-xs text-muted-foreground">
+                          {context}
                         </span>
                       </span>
-                    </button>
+                    </TruncatedText>
                   </li>
                 );
               })}

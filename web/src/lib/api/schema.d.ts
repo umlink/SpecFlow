@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 86436a72404abeaf08f5da2d0db01e8454c57039a0e16cfe33c7f362caf9004e
+// Generated from web/openapi.json; SHA-256: f3a38b1c7eec484be693aa1dd78a8a7bd3749955231faf86d8f8f1a80769e1f6
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -32075,6 +32075,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -32089,7 +32090,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -32243,17 +32243,23 @@ export interface operations {
                         /** @enum {string} */
                         method: "api" | "browser" | "script" | "manual";
                         preconditionMd?: string | null;
+                        /** @description Non-null and required for new developer test case creation. */
+                        basisText?: string | null;
                         steps: {
                             stepId?: string;
                             action: string;
                             expected: string;
                         }[];
-                        applicabilityMd?: string | null;
                     };
                     sources: {
                         requirementVersion: number;
                         prdVersion: number;
                         modulesVersion: number;
+                        /**
+                         * Format: uuid
+                         * @description Required for new developer test case creation.
+                         */
+                        snapshotId?: string;
                     };
                     idempotencyKey: string;
                 };
@@ -32308,6 +32314,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -32322,7 +32329,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -32474,12 +32480,12 @@ export interface operations {
                         /** @enum {string} */
                         method?: "api" | "browser" | "script" | "manual";
                         preconditionMd?: string | null;
+                        basisText?: string | null;
                         steps?: {
                             stepId?: string;
                             action: string;
                             expected: string;
                         }[];
-                        applicabilityMd?: string | null;
                     };
                     idempotencyKey: string;
                 };
@@ -32534,6 +32540,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -32548,7 +32555,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -32747,6 +32753,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -32761,7 +32768,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -32964,6 +32970,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -32978,7 +32985,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -33327,6 +33333,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -33341,7 +33348,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -33537,6 +33543,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -33551,7 +33558,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -36465,12 +36471,12 @@ export interface operations {
                     /** @enum {string} */
                     method: "api" | "browser" | "script" | "manual";
                     preconditionMd?: string | null;
+                    basisText?: string | null;
                     steps: {
                         stepId?: string;
                         action: string;
                         expected: string;
                     }[];
-                    applicabilityMd?: string | null;
                 };
             };
         };
@@ -36523,6 +36529,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -36537,7 +36544,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -37258,6 +37264,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -37272,7 +37279,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -37577,12 +37583,12 @@ export interface operations {
                     /** @enum {string} */
                     method?: "api" | "browser" | "script" | "manual";
                     preconditionMd?: string | null;
+                    basisText?: string | null;
                     steps?: {
                         stepId?: string;
                         action: string;
                         expected: string;
                     }[];
-                    applicabilityMd?: string | null;
                 };
             };
         };
@@ -37635,6 +37641,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -37649,7 +37656,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -37847,6 +37853,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -37861,7 +37868,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -38063,6 +38069,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -38077,7 +38084,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -38272,6 +38278,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -38286,7 +38293,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;
@@ -38481,6 +38487,7 @@ export interface operations {
                             /** Format: date-time */
                             updatedAt: string;
                             smokeNote: string | null;
+                            basisText: string | null;
                             /** Format: uuid */
                             sourceSnapshotId?: string | null;
                             preconditionMd: string | null;
@@ -38495,7 +38502,6 @@ export interface operations {
                                 id: string;
                                 ref?: string;
                             }[];
-                            applicabilityMd: string | null;
                             updatedBy: {
                                 /** Format: uuid */
                                 id: string;

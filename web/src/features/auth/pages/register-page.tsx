@@ -69,6 +69,7 @@ export function RegisterPage() {
               <FieldLabel htmlFor="register-email">邮箱</FieldLabel>
               <Input
                 id="register-email"
+                placeholder="name@example.com"
                 type="email"
                 autoComplete="email"
                 aria-invalid={Boolean(form.formState.errors.email)}
@@ -80,6 +81,7 @@ export function RegisterPage() {
               <FieldLabel htmlFor="register-username">用户名</FieldLabel>
               <Input
                 id="register-username"
+                placeholder="例如 lin.xiao"
                 autoComplete="username"
                 aria-invalid={Boolean(form.formState.errors.username)}
                 {...form.register('username')}
@@ -90,6 +92,7 @@ export function RegisterPage() {
               <FieldLabel htmlFor="register-display-name">显示名称</FieldLabel>
               <Input
                 id="register-display-name"
+                placeholder="例如 林晓"
                 autoComplete="name"
                 aria-invalid={Boolean(form.formState.errors.displayName)}
                 {...form.register('displayName')}
@@ -100,6 +103,7 @@ export function RegisterPage() {
               <FieldLabel htmlFor="register-password">密码</FieldLabel>
               <Input
                 id="register-password"
+                placeholder="至少 8 个字符"
                 type="password"
                 autoComplete="new-password"
                 aria-invalid={Boolean(form.formState.errors.password)}

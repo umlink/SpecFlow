@@ -171,7 +171,9 @@ export function TableCellEdit({
             </Button>
           ) : (
             <Button
-              disabled={busy || disabled || draft === value || !draft.trim()}
+              disabled={disabled || draft === value || !draft.trim()}
+              busy={busy}
+              busyLabel="保存中…"
               onClick={() => void save()}
             >
               保存

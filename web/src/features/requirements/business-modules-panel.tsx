@@ -309,6 +309,7 @@ export function BusinessModulesPanel({
                 <Input
                   id={`${checkboxId}-name`}
                   aria-label="业务模块名称"
+                  placeholder="例如 权限管理"
                   className="min-w-40 flex-1"
                   value={name}
                   maxLength={100}

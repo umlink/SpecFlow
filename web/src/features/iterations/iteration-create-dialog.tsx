@@ -20,7 +20,6 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { TitleInput } from '@/components/common/title-input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
 import { createIteration } from './api';
@@ -184,9 +183,10 @@ export function CreateIterationDialog({
             </Button>
             <Button
               type="submit"
+              busy={mutation.isPending || isSubmitting}
+              busyLabel="提交中…"
               disabled={mutation.isPending || isSubmitting || !canWrite || !canManage}
             >
-              {mutation.isPending && <Spinner data-icon="inline-start" />}
               创建迭代
             </Button>
           </DialogFooter>

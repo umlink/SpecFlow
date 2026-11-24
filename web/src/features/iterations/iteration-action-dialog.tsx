@@ -196,6 +196,7 @@ export function IterationActionDialog({
             </FieldLabel>
             <Textarea
               id="iteration-action-reason"
+              placeholder="简要说明调整原因"
               maxLength={10000}
               value={reason}
               disabled={saving || unknown}

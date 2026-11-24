@@ -1,3 +1,4 @@
+import { TruncatedText } from '@/components/common/truncated-text';
 import { useMemo, type ReactNode } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '@/components/common/data-table';
@@ -62,29 +63,31 @@ export function TaskItems({
         minSize: 180,
         enableHiding: false,
         cell: ({ row }) => (
-          <Button
-            type="button"
-            variant="link"
-            className="min-w-0 max-w-full justify-start px-0 text-left text-foreground"
-            title={row.original.title}
-            onClick={() =>
-              onOpen({ type: 'task', id: row.original.id, project: row.original.project })
+          <TruncatedText
+            text={row.original.title}
+            render={
+              <Button
+                type="button"
+                variant="link"
+                className="min-w-0 max-w-full justify-start px-0 text-left text-foreground"
+                onClick={() =>
+                  onOpen({ type: 'task', id: row.original.id, project: row.original.project })
+                }
+              />
             }
           >
             <StatusIcon status={row.original.status} className="shrink-0" />
-            <span className="truncate">{row.original.title}</span>
-          </Button>
+            <span data-overflow-text className="min-w-0 truncate">
+              {row.original.title}
+            </span>
+          </TruncatedText>
         ),
       },
       {
         id: 'project',
         header: '项目',
         size: 180,
-        cell: ({ row }) => (
-          <span className="truncate" title={row.original.project.name}>
-            {row.original.project.name}
-          </span>
-        ),
+        cell: ({ row }) => <TruncatedText text={row.original.project.name} />,
       },
       {
         id: 'status',

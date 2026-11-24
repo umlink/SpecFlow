@@ -1,6 +1,6 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DataTable, DataTableValue } from '@/components/common/data-table';
-import { Button } from '@/components/ui/button';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { Skeleton } from '@/components/ui/skeleton';
 import { displayHours, hourUnits } from './calendar';
 import type { TimeSummary } from './schemas';
@@ -130,7 +130,6 @@ function MemberDistribution({
   names,
   state,
   feedbackKey,
-  onRetry,
 }: {
   members: { userId: string; hours: string }[];
   memberCount: number;
@@ -138,7 +137,6 @@ function MemberDistribution({
   names: Map<string, string>;
   state: 'loading' | 'error' | 'ready';
   feedbackKey?: unknown;
-  onRetry: () => void;
 }) {
   const sorted = [...members].sort((left, right) => Number(right.hours) - Number(left.hours));
   const top = sorted.slice(0, 8);
@@ -171,12 +169,10 @@ function MemberDistribution({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
           <FeedbackDialog
             title="成员投入加载失败"
-            message="已保留其它汇总，请重新加载成员投入。"
+            message="已保留其他汇总。"
             eventKey={feedbackKey}
           />
-          <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
-            重试
-          </Button>
+          <p className="text-sm text-muted-foreground">成员投入暂不可用。</p>
         </div>
       ) : sorted.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">当前区间还没有成员记录。</p>
@@ -187,9 +183,10 @@ function MemberDistribution({
               key={row.userId}
               className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_5.5rem] items-center gap-3"
             >
-              <span className="truncate text-sm" title={names.get(row.userId)}>
-                {names.get(row.userId) ?? `成员 ${row.userId.slice(0, 8)}`}
-              </span>
+              <TruncatedText
+                text={names.get(row.userId) ?? `成员 ${row.userId.slice(0, 8)}`}
+                className="text-sm"
+              />
               <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                 <span
                   className="block h-full rounded-full bg-primary"
@@ -321,7 +318,6 @@ export function ProjectTimeAnalysis({
   memberNames,
   memberState,
   membersFeedbackKey,
-  onRetryMembers,
   canManage,
   showMembers,
 }: {
@@ -331,7 +327,6 @@ export function ProjectTimeAnalysis({
   memberNames: Map<string, string>;
   memberState: 'loading' | 'error' | 'ready';
   membersFeedbackKey?: unknown;
-  onRetryMembers: () => void;
   canManage: boolean;
   showMembers: boolean;
 }) {
@@ -349,7 +344,6 @@ export function ProjectTimeAnalysis({
           names={memberNames}
           state={memberState}
           feedbackKey={membersFeedbackKey}
-          onRetry={onRetryMembers}
         />
       ) : (
         <p className="text-xs text-muted-foreground">

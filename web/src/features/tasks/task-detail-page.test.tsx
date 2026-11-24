@@ -127,6 +127,16 @@ vi.mock('@/features/requirements', async (importOriginal) => {
 });
 beforeEach(() => {
   vi.mocked(api.getTask).mockReset().mockResolvedValue(taskDetailFixture());
+  vi.mocked(api.listChildTasks).mockResolvedValue({
+    items: [],
+    total: 0,
+    completed: 0,
+    cancelled: 0,
+    estimateHours: '0',
+    actualHours: '0',
+    cancelledActualHours: '0',
+    parentActualHours: '0',
+  });
   vi.mocked(api.listTaskHistory).mockResolvedValue({
     items: [],
     total: 0,
@@ -268,7 +278,7 @@ describe('task detail page', () => {
       await screen.findByText('实现登录表单校验');
       fireEvent.click(screen.getByRole('button', { name: '实现登录表单校验' }));
       fireEvent.change(screen.getByLabelText('任务标题'), { target: { value: '未保存草稿' } });
-      fireEvent.click(screen.getByRole('button', { name: '复制给 AI' }));
+      fireEvent.click(screen.getByRole('button', { name: '复制' }));
       await screen.findByRole('button', { name: '已复制' });
       const text = writeText.mock.calls[0]?.[0];
       expect(text).toContain(`"tenantId": "${tenantA}"`);
@@ -301,7 +311,7 @@ describe('task detail page', () => {
       await Promise.resolve();
     });
     expect(screen.getByLabelText('任务标题')).toHaveValue('本人尚未保存的标题');
-    fireEvent.click(screen.getByRole('button', { name: '保存标题' }));
+    fireEvent.keyDown(screen.getByLabelText('任务标题'), { key: 'Enter' });
     await waitFor(() =>
       expect(api.updateTask).toHaveBeenCalledWith(
         tenantA,

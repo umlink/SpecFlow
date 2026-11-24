@@ -1,16 +1,19 @@
 import type { ComponentProps } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Spinner } from '@/components/ui/spinner';
+import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { FullTextTooltipContent } from './truncated-text';
 
 /** Shared geometry for menu and search fields, independent of the selected content's icons. */
 export function FilterTrigger({
   className,
   children,
   tooltip,
+  pending = false,
   ...props
-}: ComponentProps<typeof Button> & { tooltip?: string }) {
+}: ComponentProps<typeof Button> & { tooltip?: string; pending?: boolean }) {
   const button = (
     <Button
       variant="secondary"
@@ -21,9 +24,15 @@ export function FilterTrigger({
         className,
       )}
       {...props}
+      disabled={pending || props.disabled}
+      aria-busy={pending || props['aria-busy']}
     >
       <span className="flex min-w-0 flex-1 items-center overflow-hidden text-left">{children}</span>
-      <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      {pending ? (
+        <Spinner className="size-3.5 shrink-0 text-muted-foreground" aria-label="更新中" />
+      ) : (
+        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      )}
     </Button>
   );
   if (tooltip === undefined) return button;
@@ -31,11 +40,7 @@ export function FilterTrigger({
   return (
     <Tooltip disabled={!tooltip || props.disabled || props['aria-expanded'] === true}>
       <TooltipTrigger delay={350} render={button} />
-      <TooltipContent className="block max-w-[min(28rem,calc(100vw-2rem))]">
-        <span className="block max-h-64 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {tooltip}
-        </span>
-      </TooltipContent>
+      <FullTextTooltipContent>{tooltip}</FullTextTooltipContent>
     </Tooltip>
   );
 }

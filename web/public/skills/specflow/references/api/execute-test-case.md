@@ -37,4 +37,4 @@
 
 本操作支持稳定键；记录原身份、完整参数与键。未知结果按通用协议最多一次原请求恢复，不更换版本或键；成功后读取当前对象，原幂等快照不代表当前状态。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerTestCaseExecution; sha256: ae2f9d92ca629c297d4ed82ccd2b5888e0aee4c7aeac8660463e2f4a4bdc4d5d; source: server/openapi.json; checked: 2026-11-15 -->
+<!-- contract-operation: developerTestCaseExecution; sha256: 622017de6d661b7a6079826d5b7a415e518efa748c3d6dc6bf6b2227ebc72074; source: server/openapi.json; checked: 2026-11-24 -->

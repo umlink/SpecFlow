@@ -1,14 +1,17 @@
+import { listReadFeedback } from '@/lib/api/list-read-feedback';
+import { FeedbackDialog } from '@/components/common/error-dialog';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { iterationStatusValues } from './schemas';
 import { FilterTrigger } from '@/components/common/filter-trigger';
-import { useUrlDraft } from '@/hooks/use-url-draft';
+import { useQuerySubmit, useUrlDraft } from '@/hooks/use-url-draft';
+import { QuerySubmitButton } from '@/components/common/query-submit-button';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { DataTable } from '@/components/common/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
-import { CalendarRange, RotateCcw, Search } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { CalendarRange, RotateCcw } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { CopyCodeButton } from '@/components/business/copy-code-button';
 import { Button } from '@/components/ui/button';
@@ -20,8 +23,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
-
 import { paths } from '@/lib/paths';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { dateLabel } from '@/features/projects/format';
@@ -36,20 +37,6 @@ function parseEnum<T extends string>(value: string | null, options: readonly T[]
 }
 function parseParam(value: string | null): string {
   return value ?? '';
-}
-function ListSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label="正在加载迭代"
-      className="flex min-h-64 flex-col overflow-hidden rounded-lg border"
-    >
-      {Array.from({ length: 6 }, (_, index) => (
-        <Skeleton key={index} className="h-11 w-full shrink-0 rounded-none" />
-      ))}
-      <span className="sr-only">正在加载迭代</span>
-    </div>
-  );
 }
 export function IterationListPage() {
   const { tenantId = '', projectId = '' } = useParams();
@@ -67,7 +54,13 @@ export function IterationListPage() {
     return parsed;
   }, [status, code]);
   const query = useInfiniteQuery(iterationListQuery(tenantId, projectId, filters));
+  const searchSubmit = useQuerySubmit(
+    code,
+    codeDraft,
+    query.isFetching && !query.isFetchingNextPage,
+  );
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const { pageError, refreshError, nextPageError } = listReadFeedback(query);
   const hasMore = query.hasNextPage;
   const tableColumns = useMemo<ColumnDef<IterationOption>[]>(
     () => [
@@ -79,12 +72,10 @@ export function IterationListPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <span className="flex min-w-0 flex-1 items-center gap-1">
-            <span
-              title={row.original.code}
-              className="min-w-0 flex-1 truncate font-mono text-[11px] font-semibold text-muted-foreground"
-            >
-              {row.original.code}
-            </span>
+            <TruncatedText
+              text={row.original.code}
+              className="flex-1 font-mono text-[11px] font-semibold text-muted-foreground"
+            />
             <CopyCodeButton code={row.original.code} />
           </span>
         ),
@@ -95,23 +86,28 @@ export function IterationListPage() {
         size: 280,
         enableHiding: false,
         cell: ({ row }) => (
-          <Button
-            variant="link"
-            className="h-7 min-w-0 max-w-full justify-start px-0 text-[13px] text-foreground"
-            aria-label={`打开迭代 ${row.original.name}`}
-            onClick={() =>
-              void navigate(
-                withDetailReturn(paths.iteration(tenantId, projectId, row.original.id), sourcePath),
-              )
+          <TruncatedText
+            text={row.original.name}
+            render={
+              <Button
+                variant="link"
+                className="h-7 min-w-0 max-w-full justify-start px-0 text-[13px] text-foreground"
+                aria-label={`打开迭代 ${row.original.name}`}
+                onClick={() =>
+                  void navigate(
+                    withDetailReturn(
+                      paths.iteration(tenantId, projectId, row.original.id),
+                      sourcePath,
+                    ),
+                  )
+                }
+              />
             }
           >
-            <Tooltip>
-              <TooltipTrigger render={<span className="block truncate" />}>
-                {row.original.name}
-              </TooltipTrigger>
-              <TooltipContent className="max-w-sm break-words">{row.original.name}</TooltipContent>
-            </Tooltip>
-          </Button>
+            <span data-overflow-text className="block min-w-0 truncate">
+              {row.original.name}
+            </span>
+          </TruncatedText>
         ),
       },
       {
@@ -201,7 +197,7 @@ export function IterationListPage() {
           className="flex min-w-0 flex-wrap gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            update({ code: codeDraft.trim() || null });
+            searchSubmit.submit(() => update({ code: codeDraft.trim() || null }));
           }}
         >
           <Input
@@ -211,10 +207,7 @@ export function IterationListPage() {
             aria-label="按业务编码查询"
             className="h-7 w-36 border-transparent bg-secondary text-xs"
           />
-          <Button type="submit" size="sm">
-            <Search data-icon="inline-start" />
-            查询
-          </Button>
+          <QuerySubmitButton pending={searchSubmit.pending} />
         </form>
         <Button
           type="button"
@@ -245,17 +238,26 @@ export function IterationListPage() {
             }
           />
         </header>
-        {query.isPending ? (
-          <ListSkeleton />
-        ) : query.isError ? (
-          <ProjectError error={query.error} onRetry={() => void query.refetch()} />
-        ) : rows.length ? (
+        <FeedbackDialog
+          title="迭代刷新失败"
+          message={refreshError ? '已保留当前迭代。' : null}
+          eventKey={refreshError}
+        />
+        {pageError ? (
+          <ProjectError
+            error={pageError}
+            pending={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : query.isPending || rows.length > 0 ? (
           <DataTable
             label="迭代表格"
             showHeading={false}
             fitContent
             columns={tableColumns}
             data={rows}
+            isLoading={query.isPending}
+            isRefreshing={query.isRefetching}
             getRowId={(row) => row.id}
             resetKey={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
             storageKey="krflow:iterations:columns"
@@ -265,7 +267,7 @@ export function IterationListPage() {
             totalCount={query.data?.pages[0]?.total ?? rows.length}
             hasMore={hasMore}
             isLoadingMore={query.isFetchingNextPage}
-            loadMoreError={query.isFetchNextPageError}
+            loadMoreError={nextPageError}
             onLoadMore={() => void query.fetchNextPage()}
           />
         ) : (

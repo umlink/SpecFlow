@@ -1,10 +1,12 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { withDetailReturn } from '@/lib/detail-navigation';
-import { useUrlDraft } from '@/hooks/use-url-draft';
+import { useQuerySubmit, useUrlDraft } from '@/hooks/use-url-draft';
+import { QuerySubmitButton } from '@/components/common/query-submit-button';
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
-import { FileText, ListTodo, MessageSquare, Search } from 'lucide-react';
+import { FileText, ListTodo, MessageSquare } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +42,7 @@ export function SearchPage() {
   const type = searchTypeSchema.safeParse(params.get('type') ?? undefined).data;
   const [draft, setDraft] = useUrlDraft(q);
   const query = useInfiniteQuery(searchResultsQuery(tenantId, q, type, PAGE_SIZE));
+  const searchSubmit = useQuerySubmit(q, draft, query.isFetching && !query.isFetchingNextPage);
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
       const values = new URLSearchParams(previous);
@@ -64,21 +67,18 @@ export function SearchPage() {
           className="flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            update({ q: draft.trim() || null });
+            searchSubmit.submit(() => update({ q: draft.trim() || null }));
           }}
         >
           <Input
             maxLength={100}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="输入关键词"
+            placeholder="需求、任务或评论关键词"
             aria-label="搜索关键词"
             className="w-72"
           />
-          <Button type="submit" size="sm">
-            <Search data-icon="inline-start" />
-            搜索
-          </Button>
+          <QuerySubmitButton pending={searchSubmit.pending} label="搜索" />
         </form>
         <Select
           value={type ?? 'all'}
@@ -186,11 +186,19 @@ function SearchResults({
         <ul className="m-0 list-none divide-y rounded-xl p-0 ring-1 ring-border">
           {rows.map((hit) => {
             const Icon = icons[hit.type];
+            const statusLabels =
+              hit.documentType === 'task' ? taskStatusLabels : requirementStatusLabels;
+            const context = `${searchTypeLabels[hit.type]} · ${hit.project.name} · ${statusLabels[hit.status] ?? hit.status}`;
             return (
               <li key={`${hit.type}-${hit.id}`}>
-                <Link
-                  to={withDetailReturn(hitPath(tenantId, hit), sourcePath)}
-                  className="flex items-start gap-3 px-3 py-3 text-sm transition-colors hover:bg-accent/60"
+                <TruncatedText
+                  text={[hit.title, context, hit.excerpt].filter(Boolean).join('\n')}
+                  render={
+                    <Link
+                      to={withDetailReturn(hitPath(tenantId, hit), sourcePath)}
+                      className="flex items-start gap-3 px-3 py-3 text-sm transition-colors hover:bg-accent/60"
+                    />
+                  }
                 >
                   <Icon
                     className="mt-0.5 size-4 shrink-0 text-muted-foreground"
@@ -201,21 +209,23 @@ function SearchResults({
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {hit.code}
                       </span>
-                      <span className="truncate font-medium">{hit.title}</span>
+                      <span data-overflow-text className="truncate font-medium">
+                        {hit.title}
+                      </span>
                     </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {searchTypeLabels[hit.type]} · {hit.project.name} ·{' '}
-                      {(hit.documentType === 'task' ? taskStatusLabels : requirementStatusLabels)[
-                        hit.status
-                      ] ?? hit.status}
+                    <span data-overflow-text className="truncate text-xs text-muted-foreground">
+                      {context}
                     </span>
                     {hit.excerpt && (
-                      <span className="line-clamp-2 text-xs text-muted-foreground">
+                      <span
+                        data-overflow-text
+                        className="line-clamp-2 text-xs text-muted-foreground"
+                      >
                         {hit.excerpt}
                       </span>
                     )}
                   </span>
-                </Link>
+                </TruncatedText>
               </li>
             );
           })}

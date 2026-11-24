@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import {
@@ -9,7 +9,8 @@ import {
   OverviewLoading,
 } from './project-overview-dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError } from '@/lib/api/client';
+import { FeedbackDialog } from '@/components/common/error-dialog';
+import { ApiError, isReadAccessFailure } from '@/lib/api/client';
 import { ProjectError } from './project-feedback';
 import {
   projectOverviewQuery,
@@ -43,8 +44,6 @@ function ModuleResult<T>({
     data: T | undefined;
     isPending: boolean;
     isError: boolean;
-    error: unknown;
-    refetch: () => unknown;
   };
   children: (data: T) => ReactNode;
 }) {
@@ -55,11 +54,11 @@ function ModuleResult<T>({
         <Skeleton className="mt-5 h-60 w-full" />
       </section>
     );
-  if (query.isError)
+  if (query.isError && query.data === undefined)
     return (
       <section className="po-panel" aria-label={name + '加载失败'}>
         <h2 className="mb-4 text-sm font-semibold">{name}</h2>
-        <ProjectError error={query.error} onRetry={() => void query.refetch()} />
+        <p className="text-sm text-muted-foreground">暂不可用</p>
       </section>
     );
   return query.data === undefined ? null : children(query.data);
@@ -90,12 +89,32 @@ function ProjectOverviewQuery({ tenantId, projectId }: { tenantId: string; proje
   const overdue = useQuery(
     projectOverviewTasksQuery(tenantId, projectId, 'overdue', scope, page('overdueOffset')),
   );
-  const queries = [summary, workload, delays, blocked, overdue];
-  const denied = queries
-    .map((query) => query.error)
-    .find((error) => error instanceof ApiError && (error.status === 403 || error.status === 404));
+  const overviewReads = [
+    { name: '项目概览', query: summary },
+    { name: '成员负载', query: workload },
+    { name: '任务延期率 · 按迭代', query: delays },
+    { name: '阻塞任务列表', query: blocked },
+    { name: '逾期任务列表', query: overdue },
+  ];
+  const [refreshing, setRefreshing] = useState(false);
+  const fetching = overviewReads.some(({ query }) => query.isFetching);
+  const denied = overviewReads.find(({ query }) => isReadAccessFailure(query.error))?.query.error;
+  const failed = overviewReads.filter(({ query }) => query.isError);
+  const firstFailure = failed[0];
+  let failureMessage: string | null = null;
+  if (!fetching && firstFailure) {
+    if (failed.length > 1)
+      failureMessage = failed.map(({ name }) => name).join('、') + '暂时无法加载。';
+    else if (firstFailure.query.error instanceof ApiError)
+      failureMessage = firstFailure.query.error.message;
+    else failureMessage = '暂时无法加载此部分。';
+  }
   const refresh = () => {
-    for (const query of queries) void query.refetch();
+    if (refreshing) return;
+    setRefreshing(true);
+    void Promise.all(overviewReads.map(({ query }) => query.refetch())).finally(() =>
+      setRefreshing(false),
+    );
   };
   const onPageChange = (key: PageKey, offset: number) =>
     setParams(
@@ -148,7 +167,7 @@ function ProjectOverviewQuery({ tenantId, projectId }: { tenantId: string; proje
       }
     />
   );
-  if (denied) return <ProjectError error={denied} onRetry={refresh} />;
+  if (denied) return <ProjectError error={denied} pending={refreshing} onRetry={refresh} />;
   if (summary.isPending)
     return (
       <div className="flex min-w-0 flex-col gap-5">
@@ -156,7 +175,7 @@ function ProjectOverviewQuery({ tenantId, projectId }: { tenantId: string; proje
         <OverviewLoading />
       </div>
     );
-  if (summary.isError)
+  if (summary.isError && !summary.data)
     return (
       <div className="flex min-w-0 flex-col gap-5">
         {controls}
@@ -164,13 +183,22 @@ function ProjectOverviewQuery({ tenantId, projectId }: { tenantId: string; proje
       </div>
     );
   const data = summary.data;
+  if (!data) return null;
   return (
     <OverviewSummary
       data={data}
-      fetching={queries.some((query) => query.isFetching)}
+      fetching={fetching}
+      refreshing={refreshing}
       onRefresh={refresh}
       filters={controls}
     >
+      {firstFailure && (
+        <FeedbackDialog
+          title={failed.length === 1 ? firstFailure.name + '加载失败' : '概览部分内容加载失败'}
+          message={failureMessage}
+          eventKey={failed.map(({ name, query }) => name + ':' + query.errorUpdatedAt).join('|')}
+        />
+      )}
       <div className="po-chart-grid">
         <ModuleResult name="成员负载" query={workload}>
           {(load) => (

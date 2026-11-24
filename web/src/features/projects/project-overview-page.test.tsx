@@ -10,6 +10,24 @@ import { ProjectOverviewPage } from './project-overview-page';
 import { overview, projectA, projectB, tenantA } from './project-fixtures.test-support';
 import type { ProjectOverview } from './schemas';
 vi.mock('./api');
+vi.mock('@/components/common/date-picker', () => ({
+  DatePicker: ({
+    ariaLabel,
+    value,
+    onChange,
+  }: {
+    ariaLabel: string;
+    value: string | null;
+    onChange: (value: string | null) => void;
+  }) => (
+    <input
+      type="date"
+      aria-label={ariaLabel}
+      value={value ?? ''}
+      onChange={(event) => onChange(event.target.value || null)}
+    />
+  ),
+}));
 beforeEach(() => {
   vi.mocked(api.getProjectOverview).mockReset().mockResolvedValue(overview());
   vi.mocked(api.getProjectOverviewWorkload).mockReset().mockResolvedValue(overview().load);
@@ -244,23 +262,34 @@ describe('independent overview modules', () => {
     await screen.findByText('成员1');
     expect(screen.getByLabelText('当前地址')).toHaveTextContent('?source=review');
   });
-  it('retries only a failed module while keeping other statistics visible', async () => {
+  it('keeps other statistics visible and reuses the page refresh after a module fails', async () => {
     vi.mocked(api.getProjectOverviewDelays).mockRejectedValueOnce(
       new ApiError(400, serverErrorCodes.FIELD_VALIDATION, 'bad date'),
     );
     harness();
-    await screen.findByRole('region', { name: '任务延期率 · 按迭代加载失败' });
-    expect(screen.getByRole('region', { name: '项目统计' })).toBeInTheDocument();
-    fireEvent.click(
-      within(screen.getByRole('region', { name: '任务延期率 · 按迭代加载失败' })).getByRole(
-        'button',
-        { name: /重新加载/ },
-      ),
-    );
+    const message = await screen.findByRole('alertdialog', {
+      name: '任务延期率 · 按迭代加载失败',
+    });
+    expect(within(message).getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(within(message).getByRole('button', { name: '知道了' }));
+    expect(await screen.findByRole('region', { name: '项目统计' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '刷新概览' }));
     await screen.findByText('25%');
-    expect(api.getProjectOverview).toHaveBeenCalledTimes(1);
-    expect(api.getProjectOverviewWorkload).toHaveBeenCalledTimes(1);
-    expect(api.getProjectOverviewTasks).toHaveBeenCalledTimes(2);
+    expect(api.getProjectOverview).toHaveBeenCalledTimes(2);
+  });
+  it('shows one feedback dialog for concurrent failures after a page refresh', async () => {
+    harness();
+    await screen.findByText('25%');
+    const failure = new ApiError(400, serverErrorCodes.FIELD_VALIDATION, 'bad range');
+    vi.mocked(api.getProjectOverviewDelays).mockRejectedValueOnce(failure);
+    vi.mocked(api.getProjectOverviewWorkload).mockRejectedValueOnce(failure);
+    fireEvent.click(screen.getByRole('button', { name: '刷新概览' }));
+    const feedback = await screen.findByRole('alertdialog', { name: '概览部分内容加载失败' });
+    expect(feedback).toHaveTextContent('成员负载');
+    expect(feedback).toHaveTextContent('任务延期率');
+    fireEvent.click(within(feedback).getByRole('button', { name: '知道了' }));
+    expect(await screen.findByRole('region', { name: '项目统计' })).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
   it('hides all restricted data if a single module loses access', async () => {
     vi.mocked(api.getProjectOverviewWorkload).mockImplementation((_tid, _pid, _scope, page) =>

@@ -87,13 +87,18 @@ function GuideEditor({
             </Field>
             <Field>
               <FieldLabel htmlFor="guide-name">显示名称</FieldLabel>
-              <Input id="guide-name" {...form.register('name')} />
+              <Input
+                id="guide-name"
+                placeholder="例如 使用 SpecFlow Skill"
+                {...form.register('name')}
+              />
               <FieldError>{form.formState.errors.name?.message}</FieldError>
             </Field>
             <Field>
               <FieldLabel htmlFor="guide-order">排序（越小越靠前）</FieldLabel>
               <Input
                 id="guide-order"
+                placeholder="例如 10"
                 type="number"
                 {...form.register('sortOrder', { valueAsNumber: true })}
               />

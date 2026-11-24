@@ -1,23 +1,30 @@
+import { TruncatedText } from '@/components/common/truncated-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { sectionHeadingClassName } from '@/components/common/section-heading';
+import { cn } from '@/lib/utils';
 import { isPriority } from '@/lib/work-item-definitions';
 import { priorityValues } from '@/lib/work-item-definitions';
 import { ConflictReview } from '@/components/business/conflict-review';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
-import { Bug, Save, RotateCcw } from 'lucide-react';
+import { Link, useLocation } from 'react-router';
+import { Bug, CirclePause, CirclePlay, Plus, Save, Trash2, X } from 'lucide-react';
+import { DataTable } from '@/components/common/data-table';
 import { EditIcon } from '@/components/common/edit-icon';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { InlineTitleInput } from '@/components/common/title-input';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   Select,
   SelectTrigger,
@@ -26,15 +33,17 @@ import {
   SelectValue,
 } from '@/components/common/option-dropdown';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { useProjectAccess } from '@/features/projects';
-import { listDefects, getDefect } from '@/features/defects/api';
+import { listDefects } from '@/features/defects/api';
+import { statusLabels as defectStatusLabels } from '@/features/defects/defect-definitions';
 import { defectScope } from '@/features/defects/queries';
-import { paths } from '@/lib/paths';
+import type { DefectSummary } from '@/features/defects/schemas';
+import { requirementDetailQuery } from '@/features/requirements';
+import { defectDialogPath, withoutDefectDialog } from '@/lib/defect-navigation';
 import { ApiError } from '@/lib/api/client';
 import { Textarea } from '@/components/ui/textarea';
 import { TestCaseModuleSelect } from './test-case-module-select';
@@ -53,13 +62,73 @@ import {
   TestCaseSmokeBadge,
   TestCaseStatus,
 } from './test-case-status';
-import { testCaseSmokeStatusSchema, type TestCase, type TestCaseSmokeStatus } from './schemas';
+import {
+  testCaseBasisInputSchema,
+  testCaseSmokeStatusSchema,
+  testCaseStepInputSchema,
+  type TestCase,
+  type TestCaseSmokeStatus,
+} from './schemas';
 
 const smokeNotePrompts = {
   mock_passed: '哪些依赖用了 Mock？实际验证了哪些结果？',
   failed: '哪一步失败？实际结果和预期有什么差异？',
   blocked: '卡在哪一步？需要什么条件才能继续？',
 };
+// One to five 20px lines, with 6px padding above and below.
+const compactTextarea = 'min-h-8 max-h-28 resize-none overflow-y-auto py-1.5 leading-5';
+const stepColumns = [
+  ['action', '操作步骤'],
+  ['expected', '预期结果'],
+] as const;
+
+function relatedDefectColumns(
+  tenantId: string,
+  projectId: string,
+  source: string,
+): ColumnDef<DefectSummary>[] {
+  return [
+    {
+      id: 'code',
+      header: '编码',
+      size: 112,
+      cell: ({ row: { original } }) => (
+        <span className="truncate font-mono text-[11px] text-muted-foreground">
+          {original.code}
+        </span>
+      ),
+    },
+    {
+      id: 'title',
+      header: '缺陷标题',
+      size: 220,
+      cell: ({ row: { original } }) => (
+        <TruncatedText
+          text={original.title}
+          render={
+            <Link
+              to={defectDialogPath(tenantId, projectId, original.id, source)}
+              preventScrollReset
+              className="truncate rounded-sm font-medium outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            />
+          }
+        />
+      ),
+    },
+    {
+      id: 'status',
+      header: '状态',
+      size: 96,
+      accessorFn: (row) => defectStatusLabels[row.status],
+    },
+    {
+      id: 'assignee',
+      header: '负责人',
+      size: 100,
+      accessorFn: (row) => row.assignee?.displayName ?? '未分配',
+    },
+  ];
+}
 
 function requiresSmokeNote(status: TestCaseSmokeStatus): status is keyof typeof smokeNotePrompts {
   return status === 'mock_passed' || status === 'failed' || status === 'blocked';
@@ -69,16 +138,22 @@ function smokeReviewText(status: TestCaseSmokeStatus, note: string | null) {
   return [smokeStatusLabels[status], note].filter(Boolean).join('\n\n');
 }
 
-function smokeBasis({ method, preconditionMd, applicabilityMd, steps }: TestCase) {
+function smokeBasis({ method, preconditionMd, steps }: TestCase) {
   return JSON.stringify([
     method,
     preconditionMd,
-    applicabilityMd,
     steps.map(({ action, expected }) => [action, expected]),
   ]);
 }
 
-type Field = 'title' | 'preconditionMd' | 'applicabilityMd' | 'steps';
+type Field = 'title' | 'basisText' | 'preconditionMd' | 'steps';
+type SmokeDraft = {
+  field: 'smoke';
+  status: TestCaseSmokeStatus;
+  value: string;
+  version: number;
+  basis: string;
+};
 type Draft =
   | {
       field: Field;
@@ -86,7 +161,7 @@ type Draft =
       steps: TestCase['steps'];
       version: number;
     }
-  | { field: 'smoke'; status: TestCaseSmokeStatus; value: string; version: number; basis: string };
+  | SmokeDraft;
 type EditBody = Parameters<typeof updateTestCase>[3];
 type Request =
   | { kind: 'edit'; body: EditBody; key: string }
@@ -114,8 +189,9 @@ export function TestCaseDetailSheet(props: {
     >
       <SheetContent
         aria-label="测试用例详情"
-        style={{ width: 'min(100vw, clamp(600px, 50vw, 1000px))', maxWidth: '100vw' }}
-        className="w-[min(100vw,clamp(600px,50vw,1000px))] max-w-none gap-0 overflow-hidden sm:max-w-none"
+        showCloseButton={false}
+        style={{ width: 'min(100vw, clamp(800px, 70vw, 1200px))', maxWidth: '100vw' }}
+        className="gap-0 overflow-hidden"
       >
         {props.caseId && (
           <ScopedDetail
@@ -140,6 +216,13 @@ function ScopedDetail({
   onCreateDefect: (testCase: TestCase) => void;
 }) {
   const query = useQuery(testCaseQuery(tenantId, projectId, caseId));
+  const requirementId = query.data?.requirementId;
+  const requirement = useQuery({
+    ...requirementDetailQuery(tenantId, projectId, requirementId ?? ''),
+    enabled: Boolean(requirementId),
+  });
+  const location = useLocation();
+  const source = withoutDefectDialog(location.pathname + location.search + location.hash);
   const access = useProjectAccess(tenantId, projectId);
   const client = useQueryClient();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -172,11 +255,19 @@ function ScopedDetail({
     getNextPageParam: (page) => page.pageInfo.nextCursor,
     enabled: query.isSuccess,
   });
+  const defectColumns = useMemo(
+    () => relatedDefectColumns(tenantId, projectId, source),
+    [tenantId, projectId, source],
+  );
+  const defectRows = defects.data?.pages.flatMap((page) => page.items) ?? [];
   const readonly = !access.canWrite;
+  const smokeDraft = draft?.field === 'smoke' ? draft : null;
+  const stepDraft = draft?.field === 'steps' ? draft : null;
   const smokeBasisChanged =
-    draft?.field === 'smoke' && !!query.data && smokeBasis(query.data) !== draft.basis;
+    !!smokeDraft && !!query.data && smokeBasis(query.data) !== smokeDraft.basis;
   const canSaveSmoke =
     !readonly && !conflicted && !smokeBasisChanged && query.data?.state === 'active';
+  const canChangeSmoke = canSaveSmoke && !busy && !uncertain && (!draft || !!smokeDraft);
   function submit(pending: Request) {
     switch (pending.kind) {
       case 'edit':
@@ -230,19 +321,36 @@ function ScopedDetail({
       setBusy(false);
     }
   }
+  async function saveSmoke(next: SmokeDraft) {
+    if (!canSaveSmoke) return;
+    const { status, version } = next;
+    const note = next.value.trim();
+    if (requiresSmokeNote(status) && !note) {
+      setLocalError('请填写冒烟说明。');
+      return;
+    }
+    const body = requiresSmokeNote(status) ? { version, status, note } : { version, status };
+    const row = await send({ kind: 'smoke', body, key: crypto.randomUUID() });
+    if (row) setDraft(null);
+  }
+  function beginSmoke(status: TestCaseSmokeStatus) {
+    const row = query.data;
+    if (!row || !canChangeSmoke) return;
+    const next: SmokeDraft = {
+      field: 'smoke',
+      status,
+      value: status === row.smokeStatus ? (row.smokeNote ?? '') : '',
+      version: smokeDraft?.version ?? row.version,
+      basis: smokeDraft?.basis ?? smokeBasis(row),
+    };
+    setDraft(next);
+    setLocalError(null);
+    if (!requiresSmokeNote(status)) void saveSmoke(next);
+  }
   async function save() {
     if (!draft || !query.data) return;
     if (draft.field === 'smoke') {
-      if (!canSaveSmoke) return;
-      const { status, version } = draft;
-      const note = draft.value.trim();
-      if (requiresSmokeNote(status) && !note) {
-        setLocalError('请填写冒烟说明。');
-        return;
-      }
-      const body = requiresSmokeNote(status) ? { version, status, note } : { version, status };
-      const row = await send({ kind: 'smoke', body, key: crypto.randomUUID() });
-      if (row) setDraft(null);
+      await saveSmoke(draft);
       return;
     }
     if (draft.field === 'title' && draft.value.trim() === query.data.title) {
@@ -252,6 +360,34 @@ function ScopedDetail({
     if (draft.field === 'title' && !draft.value.trim()) {
       setLocalError('请输入用例名称。');
       return;
+    }
+    if (draft.field === 'basisText') {
+      const result = testCaseBasisInputSchema.safeParse(draft.value);
+      if (!result.success) {
+        setLocalError(result.error.issues[0]?.message ?? '请检查依据内容。');
+        return;
+      }
+      const basisText = result.data || null;
+      if (basisText === query.data.basisText && draft.version === query.data.version) {
+        setDraft(null);
+        return;
+      }
+      const row = await send({
+        kind: 'edit',
+        body: { version: draft.version, basisText },
+        key: crypto.randomUUID(),
+      });
+      if (row) setDraft(null);
+      return;
+    }
+    if (draft.field === 'steps') {
+      for (const [index, step] of draft.steps.entries()) {
+        const result = testCaseStepInputSchema.safeParse(step);
+        if (result.success) continue;
+        const message = result.error.issues[0]?.message ?? '请检查操作步骤和预期结果';
+        setLocalError(`第 ${index + 1} 步：${message}`);
+        return;
+      }
     }
     const body: EditBody = {
       version: draft.version,
@@ -303,7 +439,12 @@ function ScopedDetail({
     <div className="flex gap-2">
       <Button
         size="sm"
-        disabled={busy || uncertain || (draft?.field === 'smoke' && !canSaveSmoke)}
+        disabled={
+          busy ||
+          uncertain ||
+          (draft?.field === 'smoke' && !canSaveSmoke) ||
+          (draft?.field === 'basisText' && conflicted)
+        }
         onClick={() => void save()}
       >
         <Save data-icon="inline-start" />
@@ -314,7 +455,7 @@ function ScopedDetail({
         variant="outline"
         disabled={busy || uncertain}
         onClick={() => {
-          if (draft?.field === 'smoke') {
+          if (draft?.field === 'smoke' || draft?.field === 'basisText') {
             if (conflicted) {
               setBusy(true);
               void query.refetch().finally(() => setBusy(false));
@@ -332,9 +473,13 @@ function ScopedDetail({
   );
   return (
     <>
-      <UnsavedNavigation dirty={Boolean(draft) || uncertain || busy} saving={busy} />
-      <SheetHeader className="shrink-0 gap-2 border-b p-4 pr-14">
-        <SheetTitle className="min-w-0">
+      <UnsavedNavigation
+        dirty={Boolean(draft) || uncertain || busy}
+        saving={busy}
+        allowDefectDialog
+      />
+      <SheetHeader className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-b">
+        <SheetTitle className="min-w-0 flex-[1_1_10rem]">
           <span className="sr-only">测试用例详情：</span>
           {draft?.field === 'title' ? (
             <InlineTitleInput
@@ -358,13 +503,36 @@ function ScopedDetail({
               onClick={() => begin('title')}
             >
               <span className="truncate">{query.data?.title ?? '测试用例详情'}</span>
-              <EditIcon className="size-3.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+              <EditIcon className="size-3.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100" />
             </Button>
           )}
         </SheetTitle>
-        <SheetDescription className="font-mono text-xs">
-          {query.data?.code ?? '正在加载'}
-        </SheetDescription>
+        <div className="flex shrink-0 items-center gap-2">
+          {query.isSuccess && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={readonly || busy || uncertain}
+                onClick={() => onCreateDefect(query.data)}
+              >
+                <Bug data-icon="inline-start" className="text-destructive" />
+                新建缺陷
+              </Button>
+              {!readonly && query.data.state === 'active' && (
+                <CopyForAiButton
+                  reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
+                  intent="smoke_test"
+                  label="复制"
+                  successFeedback="button"
+                />
+              )}
+            </>
+          )}
+          <SheetClose render={<Button variant="ghost" size="icon" aria-label="关闭" />}>
+            <X className="size-5" aria-hidden="true" />
+          </SheetClose>
+        </div>
       </SheetHeader>
       <ScrollArea className="min-h-0 flex-1" scrollbarVisibility="scroll" contentClassName="p-4">
         {query.isPending ? (
@@ -383,6 +551,85 @@ function ScopedDetail({
         ) : (
           <div className="flex min-w-0 flex-col gap-6">
             <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={query.data.executionStatus}
+                open={statusMenuOpen}
+                onOpenChange={setStatusMenuOpen}
+                disabled={
+                  readonly || busy || Boolean(draft) || uncertain || query.data.state !== 'active'
+                }
+                onValueChange={(value) => {
+                  if (value === 'pending' || value === 'passed' || value === 'failed') {
+                    setStatusMenuOpen(false);
+                    void changeStatus(value);
+                  }
+                }}
+              >
+                <SelectTrigger aria-label="测试状态">
+                  <SelectValue>
+                    <TestCaseStatus status={query.data.executionStatus} />
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(executionStatusLabels).map(([value, label]) => (
+                    <SelectItem value={value} key={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="flex items-center gap-1">
+                <Select
+                  value={smokeDraft?.status ?? query.data.smokeStatus}
+                  disabled={!canChangeSmoke}
+                  onValueChange={(value) => {
+                    const parsed = testCaseSmokeStatusSchema.safeParse(value);
+                    if (!parsed.success || parsed.data === smokeDraft?.status) return;
+                    if (parsed.data === query.data.smokeStatus) {
+                      if (smokeDraft) {
+                        setDraft(null);
+                        setLocalError(null);
+                      }
+                      return;
+                    }
+                    beginSmoke(parsed.data);
+                  }}
+                >
+                  <SelectTrigger aria-label="冒烟状态" tooltip="冒烟状态">
+                    <SelectValue>
+                      <TestCaseSmokeBadge status={smokeDraft?.status ?? query.data.smokeStatus} />
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    {Object.entries(smokeStatusLabels).map(([value, label]) => (
+                      <SelectItem key={value} value={value} closeOnClick>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {!readonly &&
+                  query.data.state === 'active' &&
+                  !smokeDraft &&
+                  requiresSmokeNote(query.data.smokeStatus) && (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label="编辑冒烟说明"
+                            disabled={!canChangeSmoke}
+                            onClick={() => beginSmoke(query.data.smokeStatus)}
+                          />
+                        }
+                      >
+                        <EditIcon className="size-3.5" />
+                      </TooltipTrigger>
+                      <TooltipContent>编辑冒烟说明</TooltipContent>
+                    </Tooltip>
+                  )}
+              </div>
               <TestCaseModuleSelect
                 tenantId={tenantId}
                 projectId={projectId}
@@ -426,33 +673,6 @@ function ScopedDetail({
                     });
                 }}
               />
-              <Select
-                value={query.data.executionStatus}
-                open={statusMenuOpen}
-                onOpenChange={setStatusMenuOpen}
-                disabled={
-                  readonly || busy || Boolean(draft) || uncertain || query.data.state !== 'active'
-                }
-                onValueChange={(value) => {
-                  if (value === 'pending' || value === 'passed' || value === 'failed') {
-                    setStatusMenuOpen(false);
-                    void changeStatus(value);
-                  }
-                }}
-              >
-                <SelectTrigger aria-label="测试状态">
-                  <SelectValue>
-                    <TestCaseStatus status={query.data.executionStatus} />
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(executionStatusLabels).map(([value, label]) => (
-                    <SelectItem value={value} key={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               <Select
                 value={query.data.priority}
                 disabled={readonly || busy || Boolean(draft) || uncertain}
@@ -526,20 +746,74 @@ function ScopedDetail({
                   })
                 }
               >
-                <RotateCcw data-icon="inline-start" />
-                {query.data.state === 'active' ? '停用' : '恢复'}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={readonly || busy || uncertain}
-                onClick={() => onCreateDefect(query.data)}
-              >
-                <Bug data-icon="inline-start" />
-                新建缺陷
+                {query.data.state === 'active' ? (
+                  <CirclePause data-icon="inline-start" className="text-destructive" />
+                ) : (
+                  <CirclePlay data-icon="inline-start" className="text-status-done" />
+                )}
+                {query.data.state === 'active' ? '停用' : '启用'}
               </Button>
             </div>
-            {localError && (
+            {smokeDraft && (requiresSmokeNote(smokeDraft.status) || !busy) ? (
+              <div className="flex flex-col items-start gap-3">
+                {requiresSmokeNote(smokeDraft.status) && (
+                  <div className="w-full space-y-1">
+                    <label htmlFor={smokeNoteId} className="text-sm font-medium">
+                      冒烟说明
+                    </label>
+                    <Textarea
+                      id={smokeNoteId}
+                      value={smokeDraft.value}
+                      required
+                      maxLength={1000}
+                      rows={3}
+                      placeholder={smokeNotePrompts[smokeDraft.status]}
+                      disabled={busy || uncertain}
+                      onChange={(event) => {
+                        setDraft({ ...smokeDraft, value: event.target.value });
+                        setLocalError(null);
+                      }}
+                    />
+                  </div>
+                )}
+                {localError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {localError}
+                  </p>
+                )}
+                {smokeBasisChanged && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    用例验证内容已更新。当前说明可供参考，请取消本次编辑并按最新用例重新验证。
+                  </p>
+                )}
+                {controls}
+              </div>
+            ) : (
+              query.data.smokeNote && (
+                <p className="text-sm whitespace-pre-wrap wrap-break-word">
+                  {query.data.smokeNote}
+                </p>
+              )
+            )}
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+              <span className="shrink-0 text-muted-foreground">需求：</span>
+              {requirement.isError ? (
+                <>
+                  <FeedbackDialog
+                    message="关联需求加载失败，请重试。"
+                    eventKey={requirement.errorUpdatedAt}
+                  />
+                  <Button size="sm" variant="secondary" onClick={() => void requirement.refetch()}>
+                    重试加载需求
+                  </Button>
+                </>
+              ) : requirement.data ? (
+                <span className="min-w-0 wrap-break-word">{requirement.data.title}</span>
+              ) : (
+                <Skeleton role="status" aria-label="正在加载关联需求" className="h-4 w-28" />
+              )}
+            </div>
+            {localError && !smokeDraft && !stepDraft && draft?.field !== 'basisText' && (
               <p role="alert" className="text-sm text-destructive">
                 {localError}
               </p>
@@ -632,234 +906,211 @@ function ScopedDetail({
                 }}
               />
             )}
-            <section className="min-w-0 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-semibold">冒烟状态</h3>
-                {draft?.field !== 'smoke' && <TestCaseSmokeBadge status={query.data.smokeStatus} />}
-                {!readonly && query.data.state === 'active' && draft?.field !== 'smoke' && (
-                  <>
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label="编辑冒烟状态"
-                            disabled={Boolean(draft) || busy || uncertain}
-                            onClick={() =>
-                              setDraft({
-                                field: 'smoke',
-                                status: query.data.smokeStatus,
-                                value: query.data.smokeNote ?? '',
-                                version: query.data.version,
-                                basis: smokeBasis(query.data),
-                              })
-                            }
-                          />
-                        }
-                      >
-                        <EditIcon className="size-3.5" />
-                      </TooltipTrigger>
-                      <TooltipContent>编辑冒烟状态</TooltipContent>
-                    </Tooltip>
-                    <CopyForAiButton
-                      reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
-                      intent="smoke_test"
-                      label="复制冒烟自测"
-                      successFeedback="button"
-                    />
-                  </>
-                )}
+            <section className="min-w-0">
+              <div className="mb-2 flex items-center gap-1">
+                <h3 className={sectionHeadingClassName}>依据</h3>
+                {editButton('basisText', '编辑依据')}
               </div>
-              {draft?.field === 'smoke' ? (
-                <div className="flex flex-col items-start gap-3">
-                  <Select
-                    value={draft.status}
-                    onValueChange={(value) => {
-                      const parsed = testCaseSmokeStatusSchema.safeParse(value);
-                      if (!parsed.success || parsed.data === draft.status) return;
-                      setDraft({ ...draft, status: parsed.data, value: '' });
-                      setLocalError(null);
-                    }}
+              {draft?.field === 'basisText' ? (
+                <div className="flex flex-col gap-3">
+                  <Textarea
+                    aria-label="依据"
+                    aria-invalid={Boolean(localError)}
+                    value={draft.value}
                     disabled={busy || uncertain}
-                  >
-                    <SelectTrigger aria-label="冒烟状态">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(smokeStatusLabels).map(([value, label]) => (
-                        <SelectItem key={value} value={value} closeOnClick>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {requiresSmokeNote(draft.status) && (
-                    <div className="w-full space-y-1">
-                      <label htmlFor={smokeNoteId} className="text-sm font-medium">
-                        冒烟说明
-                      </label>
-                      <Textarea
-                        id={smokeNoteId}
-                        value={draft.value}
-                        required
-                        maxLength={1000}
-                        rows={3}
-                        placeholder={smokeNotePrompts[draft.status]}
-                        disabled={busy || uncertain}
-                        onChange={(event) => {
-                          setDraft({ ...draft, value: event.target.value });
-                          setLocalError(null);
-                        }}
-                      />
-                    </div>
-                  )}
-                  {smokeBasisChanged && (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      用例验证内容已更新。当前说明可供参考，请取消本次编辑并按最新用例重新验证。
+                    className={compactTextarea}
+                    placeholder="填写资料位置和本用例采用的规则"
+                    rows={1}
+                    onChange={(event) => {
+                      setLocalError(null);
+                      setDraft({ ...draft, value: event.target.value });
+                    }}
+                  />
+                  {localError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {localError}
                     </p>
                   )}
                   {controls}
                 </div>
+              ) : query.data.basisText ? (
+                <p className="text-sm whitespace-pre-wrap wrap-break-word">
+                  {query.data.basisText}
+                </p>
               ) : (
-                query.data.smokeNote && (
-                  <p className="text-sm whitespace-pre-wrap wrap-break-word">
-                    {query.data.smokeNote}
-                  </p>
-                )
+                <p className="text-xs text-muted-foreground">尚未填写</p>
               )}
             </section>
-            {(
-              [
-                ['preconditionMd', '前置条件'],
-                ['applicabilityMd', '适用说明'],
-              ] as const
-            ).map(([field, label]) => (
-              <section key={field} className="min-w-0">
-                <div className="mb-2 flex items-center gap-1">
-                  <h3 className="text-sm font-semibold">{label}</h3>
-                  {editButton(field, `编辑${label}`)}
-                </div>
-                {draft?.field === field ? (
-                  <div className="flex flex-col gap-3">
-                    {field === 'preconditionMd' ? (
-                      <Textarea
-                        aria-label={label}
-                        value={draft.value}
-                        disabled={busy || uncertain}
-                        rows={3}
-                        onChange={(event) => setDraft({ ...draft, value: event.target.value })}
-                      />
-                    ) : (
-                      <MarkdownEditor
-                        ariaLabel={label}
-                        value={draft.value}
-                        disabled={busy || uncertain}
-                        height={200}
-                        onChange={(value) => setDraft({ ...draft, value })}
-                      />
-                    )}
-                    {controls}
-                  </div>
-                ) : query.data[field] ? (
-                  <MarkdownPreview source={query.data[field]} />
-                ) : (
-                  <p className="text-xs text-muted-foreground">尚未填写</p>
-                )}
-              </section>
-            ))}
-            <section>
+            <section className="min-w-0">
               <div className="mb-2 flex items-center gap-1">
-                <h3 className="text-sm font-semibold">步骤与预期</h3>
+                <h3 className={sectionHeadingClassName}>前置条件</h3>
+                {editButton('preconditionMd', '编辑前置条件')}
+              </div>
+              {draft?.field === 'preconditionMd' ? (
+                <div className="flex flex-col gap-3">
+                  <Textarea
+                    aria-label="前置条件"
+                    placeholder="填写执行所需的账号、设备或环境"
+                    value={draft.value}
+                    disabled={busy || uncertain}
+                    rows={3}
+                    onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+                  />
+                  {controls}
+                </div>
+              ) : query.data.preconditionMd ? (
+                <MarkdownPreview source={query.data.preconditionMd} />
+              ) : (
+                <p className="text-xs text-muted-foreground">尚未填写</p>
+              )}
+            </section>
+            <section className="@container min-w-0">
+              <div className="mb-2 flex items-center gap-1">
+                <h3 className={sectionHeadingClassName}>步骤与预期</h3>
                 {editButton('steps', '编辑步骤与预期')}
               </div>
-              {draft?.field === 'steps' ? (
-                <div className="flex flex-col gap-3">
-                  {draft.steps.map((step, index) => (
-                    <div
-                      key={step.stepId}
-                      className="flex flex-col gap-2 border-b py-3 last:border-b-0"
-                    >
-                      <h4 className="text-xs font-semibold">步骤 {index + 1}</h4>
-                      <MarkdownEditor
-                        ariaLabel={`步骤 ${index + 1} 操作`}
-                        value={step.action}
-                        disabled={busy || uncertain}
-                        height={140}
-                        onChange={(value) =>
-                          setDraft({
-                            ...draft,
-                            steps: draft.steps.map((item, i) =>
-                              i === index ? { ...item, action: value } : item,
-                            ),
-                          })
-                        }
-                      />
-                      <MarkdownEditor
-                        ariaLabel={`步骤 ${index + 1} 预期`}
-                        value={step.expected}
-                        disabled={busy || uncertain}
-                        height={140}
-                        onChange={(value) =>
-                          setDraft({
-                            ...draft,
-                            steps: draft.steps.map((item, i) =>
-                              i === index ? { ...item, expected: value } : item,
-                            ),
-                          })
-                        }
-                      />
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        className="self-end"
-                        disabled={busy || uncertain || draft.steps.length <= 1}
-                        onClick={() =>
-                          setDraft({ ...draft, steps: draft.steps.filter((_, i) => i !== index) })
-                        }
+              <div className="overflow-hidden rounded-lg border">
+                <Table
+                  role="table"
+                  aria-label="步骤与预期"
+                  className="table-fixed @max-md:block @md:[&_tr>*+*]:border-l"
+                >
+                  <TableHeader role="rowgroup" className="bg-muted @max-md:sr-only">
+                    <TableRow role="row" className="hover:bg-transparent">
+                      <TableHead scope="col" className="w-14 text-center">
+                        序号
+                      </TableHead>
+                      {stepColumns.map(([field, label]) => (
+                        <TableHead key={field} scope="col">
+                          {label}
+                        </TableHead>
+                      ))}
+                      {stepDraft && (
+                        <TableHead scope="col" className="w-12">
+                          <span className="sr-only">步骤操作</span>
+                        </TableHead>
+                      )}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody role="rowgroup" className="@max-md:block">
+                    {(stepDraft?.steps ?? query.data.steps).map((step, index) => (
+                      <TableRow
+                        key={step.stepId}
+                        role="row"
+                        className="hover:bg-transparent @max-md:grid @max-md:grid-cols-[minmax(0,1fr)_auto]"
                       >
-                        删除步骤
-                      </Button>
-                    </div>
-                  ))}
+                        <TableCell
+                          role="cell"
+                          className="text-center align-middle text-muted-foreground tabular-nums @max-md:col-span-full @max-md:row-start-1"
+                        >
+                          <span className="@md:hidden">步骤 </span>
+                          {index + 1}
+                        </TableCell>
+                        {stepColumns.map(([field, label]) => (
+                          <TableCell
+                            key={field}
+                            role="cell"
+                            className="min-w-0 align-top whitespace-normal [overflow-wrap:anywhere] @max-md:col-span-full @max-md:pt-0"
+                          >
+                            <span className="mb-1 block text-xs font-medium text-muted-foreground @md:hidden">
+                              {label}
+                            </span>
+                            {stepDraft ? (
+                              <Textarea
+                                aria-label={`步骤 ${index + 1} ${label}`}
+                                placeholder={
+                                  field === stepColumns[0][0]
+                                    ? '描述具体操作'
+                                    : '说明应观察到的结果'
+                                }
+                                value={step[field]}
+                                disabled={busy || uncertain}
+                                rows={1}
+                                className={compactTextarea}
+                                onChange={(event) => {
+                                  const { value } = event.target;
+                                  setLocalError(null);
+                                  setDraft({
+                                    ...stepDraft,
+                                    steps: stepDraft.steps.map((item, stepIndex) =>
+                                      stepIndex === index ? { ...item, [field]: value } : item,
+                                    ),
+                                  });
+                                }}
+                              />
+                            ) : (
+                              <MarkdownPreview source={step[field]} />
+                            )}
+                          </TableCell>
+                        ))}
+                        {stepDraft && (
+                          <TableCell
+                            role="cell"
+                            className="text-center align-middle @max-md:col-span-full @max-md:pt-0"
+                          >
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    size="icon-sm"
+                                    variant="ghost"
+                                    className="text-destructive hover:text-destructive"
+                                    aria-label={`删除步骤 ${index + 1}`}
+                                    disabled={busy || uncertain || stepDraft.steps.length <= 1}
+                                    onClick={() => {
+                                      setLocalError(null);
+                                      setDraft({
+                                        ...stepDraft,
+                                        steps: stepDraft.steps.filter(
+                                          (_, stepIndex) => stepIndex !== index,
+                                        ),
+                                      });
+                                    }}
+                                  />
+                                }
+                              >
+                                <Trash2 className="size-4" aria-hidden="true" />
+                              </TooltipTrigger>
+                              <TooltipContent>删除</TooltipContent>
+                            </Tooltip>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              {stepDraft && localError && (
+                <p role="alert" className="mt-2 text-sm text-destructive">
+                  {localError}
+                </p>
+              )}
+              {stepDraft && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={busy || uncertain || draft.steps.length >= 30}
+                    disabled={busy || uncertain || stepDraft.steps.length >= 30}
                     onClick={() =>
                       setDraft({
-                        ...draft,
+                        ...stepDraft,
                         steps: [
-                          ...draft.steps,
+                          ...stepDraft.steps,
                           { stepId: crypto.randomUUID(), action: '', expected: '' },
                         ],
                       })
                     }
                   >
+                    <Plus data-icon="inline-start" className="text-theme-emphasis" />
                     添加步骤
                   </Button>
                   {controls}
                 </div>
-              ) : (
-                <ol>
-                  {query.data.steps.map((step, index) => (
-                    <li key={step.stepId} className="border-b py-3 last:border-b-0">
-                      <h4 className="mb-2 text-xs font-semibold text-muted-foreground">
-                        步骤 {index + 1}
-                      </h4>
-                      <MarkdownPreview source={step.action} />
-                      <p className="mt-3 mb-1 text-xs font-semibold text-muted-foreground">预期</p>
-                      <MarkdownPreview source={step.expected} />
-                    </li>
-                  ))}
-                </ol>
               )}
             </section>
             <section className="min-w-0">
-              <h3 className="mb-3 text-sm font-semibold">关联缺陷</h3>
-              {defects.isPending ? (
-                <Skeleton className="h-20" />
-              ) : defects.isError && !defects.isFetchNextPageError ? (
+              <h3 className={cn('mb-3', sectionHeadingClassName)}>关联缺陷</h3>
+              {defects.isError && !defects.isFetchNextPageError ? (
                 <>
                   <FeedbackDialog
                     message="缺陷加载失败，请重试。"
@@ -870,81 +1121,28 @@ function ScopedDetail({
                   </Button>
                 </>
               ) : (
-                (defects.data?.pages ?? [])
-                  .flatMap((page) => page.items)
-                  .map((defect) => (
-                    <RelatedDefect
-                      key={defect.id}
-                      tenantId={tenantId}
-                      projectId={projectId}
-                      id={defect.id}
-                    />
-                  ))
-              )}
-              {defects.isSuccess && defects.data.pages[0]?.total === 0 && (
-                <p className="text-xs text-muted-foreground">尚无关联缺陷</p>
-              )}
-              {defects.isFetchNextPageError && (
-                <FeedbackDialog
-                  message="更多缺陷加载失败，已加载内容已保留。"
-                  eventKey={defects.errorUpdatedAt}
+                <DataTable
+                  label="关联缺陷"
+                  showHeading={false}
+                  columns={defectColumns}
+                  data={defectRows}
+                  isLoading={defects.isPending}
+                  getRowId={(defect) => defect.id}
+                  resetKey={caseId}
+                  growColumnId="title"
+                  maxVisibleRows={5}
+                  totalCount={defects.data?.pages[0]?.total}
+                  hasMore={defects.hasNextPage}
+                  isLoadingMore={defects.isFetchingNextPage}
+                  loadMoreError={defects.isFetchNextPageError}
+                  onLoadMore={() => void defects.fetchNextPage()}
+                  emptyState="尚无关联缺陷"
                 />
-              )}
-              {defects.hasNextPage && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={defects.isFetchingNextPage}
-                  onClick={() => void defects.fetchNextPage()}
-                >
-                  加载更多缺陷
-                </Button>
               )}
             </section>
           </div>
         )}
       </ScrollArea>
     </>
-  );
-}
-function RelatedDefect({
-  tenantId,
-  projectId,
-  id,
-}: {
-  tenantId: string;
-  projectId: string;
-  id: string;
-}) {
-  const query = useQuery({
-    queryKey: [...testingScope(tenantId, projectId), 'related-defect', id],
-    queryFn: ({ signal }) => getDefect(tenantId, projectId, id, signal),
-  });
-  return (
-    <article className="min-w-0 border-b py-3 last:border-b-0">
-      {query.isPending ? (
-        <Skeleton className="h-16" />
-      ) : query.isError ? (
-        <>
-          <FeedbackDialog message="缺陷读取失败，请重试。" eventKey={query.errorUpdatedAt} />
-          <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-            重试
-          </Button>
-        </>
-      ) : (
-        <>
-          <Link
-            className="text-sm font-medium underline underline-offset-4"
-            to={`${paths.project(tenantId, projectId)}/defects/${id}`}
-          >
-            {query.data.code} · {query.data.title}
-          </Link>
-          <MarkdownPreview
-            source={query.data.descriptionMd ?? '尚未填写问题说明'}
-            document={query.data.documents?.descriptionMd}
-          />
-        </>
-      )}
-    </article>
   );
 }

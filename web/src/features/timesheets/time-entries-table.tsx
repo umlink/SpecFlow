@@ -2,6 +2,7 @@ import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DataTable } from '@/components/common/data-table';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
@@ -14,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
 import { useSession } from '@/lib/auth/session';
@@ -62,6 +64,7 @@ export function TimeEntriesTable({
   const [busy, setBusy] = useState(false);
   const deleteRequest = useRef<{ key: string; entryId: string } | null>(null);
   const lock = useRef(false);
+  const taskDetail = mode === 'all';
   const filter = {
     ...range,
     userId,
@@ -117,10 +120,10 @@ export function TimeEntriesTable({
       setBusy(false);
     }
   }
-  if (pending) return <TimeLoading />;
+  if (pending && !taskDetail) return <TimeLoading />;
   const accessLost = failure instanceof ApiError && [401, 403, 404].includes(failure.status ?? 0);
   if (failed && (!entries.length || accessLost)) return <TimeError error={failure} retry={retry} />;
-  if (!entries.length)
+  if (!entries.length && !taskDetail)
     return (
       <Empty className="min-h-52 flex-none rounded-xl border bg-card">
         <EmptyHeader>
@@ -215,21 +218,7 @@ export function TimeEntriesTable({
               return (
                 <div className="w-full min-w-0">
                   {entry.note ? (
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <button
-                            type="button"
-                            className="block w-full truncate text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          />
-                        }
-                      >
-                        {entry.note}
-                      </TooltipTrigger>
-                      <TooltipContent className="max-h-64 max-w-md overflow-y-auto break-words whitespace-pre-wrap">
-                        {entry.note}
-                      </TooltipContent>
-                    </Tooltip>
+                    <TruncatedText text={entry.note} className="w-full text-sm" />
                   ) : (
                     <p className="text-sm text-muted-foreground">—</p>
                   )}
@@ -245,30 +234,56 @@ export function TimeEntriesTable({
           {
             id: 'actions',
             header: '操作',
-            size: 128,
+            size: taskDetail ? 88 : 128,
             cell: ({ row }) => {
               const entry = row.original;
               const editable = canEditEntry(entry, policy, session.user?.id);
+              const startDelete = () => {
+                setDeleting(entry);
+                setError(null);
+              };
+              const edit = (
+                <TimeEntryDialog
+                  tenantId={tenantId}
+                  projectId={projectId}
+                  policy={policy}
+                  entry={entry}
+                  fixedTask={taskId}
+                  disabled={!editable}
+                  triggerVariant={taskDetail ? 'icon' : 'link'}
+                />
+              );
+              if (taskDetail)
+                return (
+                  <div className="flex items-center gap-1">
+                    {edit}
+                    <Tooltip>
+                      <TooltipTrigger render={<span className="inline-flex" />}>
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          aria-label="删除工时"
+                          disabled={!editable}
+                          onClick={startDelete}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>删除工时</TooltipContent>
+                    </Tooltip>
+                  </div>
+                );
               return (
                 <div className="pointer-events-none flex shrink-0 items-center gap-3 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
-                  <TimeEntryDialog
-                    tenantId={tenantId}
-                    projectId={projectId}
-                    policy={policy}
-                    entry={entry}
-                    fixedTask={taskId}
-                    disabled={!editable}
-                    triggerVariant="link"
-                  />
+                  {edit}
                   <Button
                     size="sm"
                     variant="link"
                     className="h-auto px-0 text-destructive"
                     disabled={!editable}
-                    onClick={() => {
-                      setDeleting(entry);
-                      setError(null);
-                    }}
+                    onClick={startDelete}
                   >
                     删除
                   </Button>
@@ -278,13 +293,15 @@ export function TimeEntriesTable({
           },
         ]}
         data={entries}
+        isLoading={pending}
+        emptyState="暂无工时记录"
         getRowId={(entry) => String(entry.id) + ':' + entry.version}
         resetKey={JSON.stringify([tenantId, projectId, taskId, userId, range])}
         storageKey="aiflow:time-entries:columns"
         growColumnId="note"
         fitContent={fitContent}
         maxVisibleRows={fitContent ? undefined : 8}
-        rowHeight={56}
+        rowHeight={taskDetail ? 44 : 56}
         bordered
       />
       <Dialog

@@ -102,7 +102,6 @@ export const taskFormSchema = z.object({
   priority: taskPrioritySchema,
   assigneeId: optionalReference,
   requirementId: optionalReference,
-  iterationId: optionalReference,
   estimateHours: z.union([z.literal(''), optionalEstimate]),
   dueDate: optionalDate,
 });

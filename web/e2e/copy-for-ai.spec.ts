@@ -113,7 +113,8 @@ for (const width of [1440, 1280, 1024]) {
     ];
     for (const scenario of scenarios) {
       await page.goto(scenario.path);
-      const copy = page.getByRole('button', { name: '复制给 AI', exact: true });
+      const copyLabel = scenario.kind === 'requirement' ? '复制给 AI' : '复制';
+      const copy = page.getByRole('button', { name: copyLabel, exact: true });
       await expect(copy).toBeVisible();
       await expect(copy).toBeInViewport();
       if (scenario.kind === 'defect') {
@@ -131,12 +132,8 @@ for (const width of [1440, 1280, 1024]) {
         ).toBe(true);
       }
       await copy.click();
-      if (scenario.kind === 'task' || scenario.kind === 'requirement') {
-        await expect(page.getByRole('button', { name: '已复制', exact: true })).toBeVisible();
-        await expect(page.getByText('已复制，可粘贴到编码助手')).toHaveCount(0);
-      } else {
-        await expect(page.getByText('已复制，可粘贴到编码助手')).toBeVisible();
-      }
+      await expect(page.getByRole('button', { name: '已复制', exact: true })).toBeVisible();
+      await expect(page.getByText('已复制，可粘贴到编码助手')).toHaveCount(0);
       const text: unknown = await page.evaluate((): unknown =>
         Reflect.get(globalThis, '__copiedAiRequest'),
       );
@@ -170,26 +167,27 @@ for (const width of [1440, 1280, 1024]) {
         fullPage: false,
       });
       await page.reload();
-      await expect(page.getByRole('button', { name: '复制给 AI', exact: true })).toBeVisible();
+      await expect(copy).toBeVisible();
       expect(writes).toEqual([]);
     }
     if (width === 1024) {
       await page.goto(`${base}/defects/${defectId}`);
-      await expect(page.getByRole('button', { name: '复制给 AI', exact: true })).toBeEnabled();
+      const copy = page.getByRole('button', { name: '复制', exact: true });
+      await expect(copy).toBeEnabled();
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', {
           configurable: true,
           value: { writeText: () => Promise.reject(new Error('clipboard denied')) },
         });
       });
-      await page.getByRole('button', { name: '复制给 AI', exact: true }).click();
+      await copy.click();
       const fallback = page.getByRole('dialog', { name: '手动复制给 AI' });
       await expect(fallback).toBeVisible();
       await expect(fallback.getByRole('textbox', { name: 'AI 执行指令' })).toContainText(defectId);
       await page.screenshot({ path: info.outputPath('manual-copy-1024.png'), fullPage: false });
       await fallback.getByRole('button', { name: '关闭', exact: true }).click();
       await expect(fallback).not.toBeVisible();
-      await expect(page.getByRole('button', { name: '复制给 AI', exact: true })).toBeVisible();
+      await expect(copy).toBeVisible();
       expect(writes).toEqual([]);
     }
   });

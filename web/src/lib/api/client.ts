@@ -212,6 +212,10 @@ export async function writeNoContentApi(operation: () => Promise<ApiResult>): Pr
   assertResponseScope(result.response);
   if (!result.response.ok) throw apiError(result.response.status, result.error);
 }
+export function isReadAccessFailure(error: unknown): boolean {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status ?? 0);
+}
+
 /** Read failures worth one retry; auth, permission and contract errors are never retried. */
 export function retryReadFailure(failureCount: number, error: unknown): boolean {
   return (

@@ -86,8 +86,7 @@ export function getTask(
   );
 }
 /**
- * With a linked requirement the iteration follows the requirement, so the
- * iterationId field is omitted entirely and the server derives it.
+ * The server resolves the iteration from the requirement or parent task.
  */
 function createBody(values: TaskFormValues) {
   return {
@@ -97,7 +96,6 @@ function createBody(values: TaskFormValues) {
     priority: values.priority,
     assigneeId: values.assigneeId || null,
     requirementId: values.requirementId || null,
-    ...(values.requirementId ? {} : { iterationId: values.iterationId || null }),
     estimateHours: values.estimateHours || null,
     dueDate: values.dueDate || null,
   };

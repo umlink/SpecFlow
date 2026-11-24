@@ -37,15 +37,16 @@ test('task list shows rows and the detail renders status, timeline and propertie
   await expect(page.getByLabel('计划工时')).toBeVisible();
   expect(errors).toEqual([]);
 });
-test('creating a task navigates to its detail page', async ({ page }) => {
+test('creating a task closes the form and keeps the list open', async ({ page }) => {
   await mockApi(page);
   await login(page);
   await openTasks(page);
   await page.getByRole('button', { name: '新建任务' }).click();
   await page.getByLabel('标题').fill('完善登录表单校验');
   await page.getByRole('button', { name: '创建任务' }).click();
-  await expect(page).toHaveURL(new RegExp('/tasks/' + fixtureTaskId));
-  await expect(page.getByRole('button', { name: '完善登录表单校验', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '新建任务', exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(page.getByRole('table', { name: '任务列表', exact: true })).toBeVisible();
 });
 test('moving to blocked requires a reason and shows it on the page', async ({ page }) => {
   await mockApi(page);

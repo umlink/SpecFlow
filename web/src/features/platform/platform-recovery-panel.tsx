@@ -117,6 +117,7 @@ export function PlatformRecoveryPanel() {
                   <FieldLabel htmlFor="recovery-identifier">用户邮箱或用户名</FieldLabel>
                   <Input
                     id="recovery-identifier"
+                    placeholder="输入账号邮箱或用户名"
                     autoComplete="off"
                     aria-invalid={Boolean(form.formState.errors.userIdentifier)}
                     {...form.register('userIdentifier')}

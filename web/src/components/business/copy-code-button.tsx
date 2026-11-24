@@ -30,7 +30,7 @@ export function CopyCodeButton({ code }: { code: string }) {
       aria-label={label}
       title={result === 'failed' ? '复制失败，请手动复制' : '复制编码'}
       onClick={() => void copy()}
-      className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity outline-none hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100"
+      className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity outline-none hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
     >
       {result === 'copied' ? (
         <Check className="size-3.5" aria-hidden="true" />

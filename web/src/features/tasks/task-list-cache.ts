@@ -41,13 +41,18 @@ function matches(task: TaskSummary, filters: TaskFilters): boolean {
   );
 }
 
-/** Commit a confirmed server result to loaded pages; never invent cursor positions for new rows. */
+/** Commit a confirmed server result. Board moves can also add the card to the loaded target column. */
 export function syncTaskListWrite(
   client: QueryClient,
   tenantId: string,
   projectId: string,
   updated: TaskWriteResult,
+  movedTask?: TaskSummary,
 ): boolean {
+  const moved =
+    movedTask && movedTask.id === updated.id && movedTask.version + 1 === updated.version
+      ? { ...movedTask, ...updated }
+      : undefined;
   for (const [key, data] of client.getQueriesData<InfiniteData<TaskList, string | null>>({
     queryKey: taskScope(tenantId, projectId),
   })) {
@@ -57,8 +62,24 @@ export function syncTaskListWrite(
     const previous = data.pages
       .flatMap((page) => page.items)
       .find((task) => task.id === updated.id);
-    if (!previous || previous.version > updated.version || previous.version < updated.version - 1)
+    if (!previous) {
+      if (
+        key[5] === 'board' &&
+        moved &&
+        parsed.data.status === moved.status &&
+        matches(moved, parsed.data)
+      )
+        client.setQueryData<InfiniteData<TaskList, string | null>>(key, {
+          ...data,
+          pages: data.pages.map((page, index) => ({
+            ...page,
+            total: page.total + 1,
+            items: index === 0 ? [moved, ...page.items] : page.items,
+          })),
+        });
       continue;
+    }
+    if (previous.version > updated.version || previous.version < updated.version - 1) continue;
     const requirementChanged =
       updated.requirementId !== undefined && updated.requirementId !== previous.requirementId;
     const next = {

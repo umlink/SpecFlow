@@ -35,7 +35,6 @@ describe('test case import parsers', () => {
         '1. success',
         '',
         '',
-        '',
       ]);
     sheet.getCell('B2').value = { formula: '"computed title"', result: 'computed title' };
     sheet.getCell('B3').value = { formula: '"missing result"' };
@@ -79,7 +78,6 @@ describe('test case import parsers', () => {
           '已有账号',
           '1. 输入错误密码\n2. 点击登录',
           '1. 提示密码错误\n2. 保持登录页',
-          'Web',
           '',
           '',
         ],
@@ -116,7 +114,6 @@ describe('test case import parsers', () => {
           '',
           '1. 输入错误密码\n并点击登录\n2. 再次输入错误密码',
           '1. 提示密码错误\n保持在登录页\n2. 仍提示密码错误',
-          '',
           '',
           '',
         ],

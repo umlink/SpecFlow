@@ -61,7 +61,6 @@ it.each(['xlsx', 'xmind'] as const)(
               '1. result',
               '',
               '',
-              '',
             ],
           ])
         : await xmindFile('requirement', [
@@ -177,7 +176,6 @@ describe('test case import', () => {
         '显示密码错误提示',
         '',
         '',
-        '',
       ],
       [
         '',
@@ -195,7 +193,6 @@ describe('test case import', () => {
         '1. 显示密码错误提示',
         '',
         '',
-        '',
       ],
       [
         '',
@@ -211,7 +208,6 @@ describe('test case import', () => {
         '',
         '输入账号',
         '显示登录页面',
-        '',
         '',
         '',
       ],
@@ -316,7 +312,6 @@ describe('test case import', () => {
         '',
         `执行第 ${index + 1} 步`,
         `显示第 ${index + 1} 步结果`,
-        '',
         '',
         '',
       ]),

@@ -1,5 +1,8 @@
+import { listReadFeedback } from '@/lib/api/list-read-feedback';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { FilterTrigger } from '@/components/common/filter-trigger';
-import { useUrlDraft } from '@/hooks/use-url-draft';
+import { useQuerySubmit, useUrlDraft } from '@/hooks/use-url-draft';
+import { QuerySubmitButton } from '@/components/common/query-submit-button';
 import { z } from 'zod';
 import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requirements';
 import { withDetailReturn } from '@/lib/detail-navigation';
@@ -10,7 +13,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { Columns3, List, ListTodo, Search, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Columns3, List, ListTodo, RotateCcw, TriangleAlert } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -40,6 +43,7 @@ import { taskTableColumns } from './task-table-columns';
 import { taskPrioritySchema, taskStatusSchema } from './schemas';
 import { useTaskInlineEdit } from './use-task-inline-edit';
 import { TaskInlineEditFeedback } from './task-inline-edit-controls';
+import { TaskBoardSkeleton } from './task-board-skeleton';
 
 const TaskBoard = lazy(() => import('./task-board').then((mod) => ({ default: mod.TaskBoard })));
 const taskStatuses = taskStatusSchema.options;
@@ -54,16 +58,6 @@ function parseEnum<T extends string>(value: string | null, options: readonly T[]
 }
 function parseParam(value: string | null): string {
   return value ?? '';
-}
-function ListSkeleton() {
-  return (
-    <div role="status" aria-label="正在加载任务" className="flex flex-col gap-2">
-      {Array.from({ length: 8 }, (_, index) => (
-        <Skeleton key={index} className="h-12 w-full rounded-lg" />
-      ))}
-      <span className="sr-only">正在加载任务</span>
-    </div>
-  );
 }
 export function TaskListPage() {
   const { tenantId = '', projectId = '' } = useParams();
@@ -120,6 +114,11 @@ function TaskListPageBody() {
     [iterations.data],
   );
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const searchSubmit = useQuerySubmit(
+    code,
+    codeDraft,
+    query.isFetching && !query.isFetchingNextPage,
+  );
   const hasMore = query.hasNextPage;
   const columns = useMemo(
     () =>
@@ -146,8 +145,9 @@ function TaskListPageBody() {
       return values;
     });
   }
-  const loading = query.isPending || iterations.isPending;
-  const loadError = query.error;
+  const loading = !contextReady || query.isPending || iterations.isPending;
+  const { pageError, refreshError, nextPageError } = listReadFeedback(query);
+  const boardSkeleton = <TaskBoardSkeleton status={status || undefined} />;
   if (!validRequirement)
     return (
       <ProjectEmpty
@@ -173,7 +173,6 @@ function TaskListPageBody() {
         </Button>
       </div>
     );
-  if (!contextReady) return <ListSkeleton />;
   return (
     <Tabs
       value={view}
@@ -263,7 +262,7 @@ function TaskListPageBody() {
           className="flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            update({ code: codeDraft.trim() || null });
+            searchSubmit.submit(() => update({ code: codeDraft.trim() || null }));
           }}
         >
           <Input
@@ -273,10 +272,7 @@ function TaskListPageBody() {
             aria-label="按业务编码查询"
             className="h-7 w-36 border-transparent bg-secondary text-xs"
           />
-          <Button type="submit" size="sm">
-            <Search data-icon="inline-start" />
-            查询
-          </Button>
+          <QuerySubmitButton pending={searchSubmit.pending} />
         </form>
         <Button
           type="button"
@@ -333,53 +329,60 @@ function TaskListPageBody() {
               filters={taskFilterQuery(filters)}
               label="Excel"
             />
-            {requirement.data?.status !== 'cancelled' && (
+            {!contextReady && <Skeleton aria-hidden="true" className="h-7 w-24" />}
+            {contextReady && requirement.data?.status !== 'cancelled' && (
               <CreateTaskDialog
                 key={`${requirementFilter || 'all'}:${params.get('newTask') ?? ''}`}
                 autoOpen={params.get('newTask') === '1'}
-                onClosed={() => update({ newTask: null })}
+                onClosed={() => {
+                  if (!params.has('newTask')) return;
+                  setParams(
+                    (previous) => {
+                      const next = new URLSearchParams(previous);
+                      next.delete('newTask');
+                      return next;
+                    },
+                    { replace: true },
+                  );
+                }}
                 tenantId={tenantId}
                 projectId={projectId}
                 requirement={requirement.data}
-                onCreated={(task) =>
-                  void navigate(
-                    withDetailReturn(
-                      paths.task(tenantId, projectId, task.id),
-                      location.pathname + location.search,
-                    ),
-                  )
-                }
               />
             )}
           </div>
         </header>
         <TabsContent value="board" className="flex min-h-0 flex-1 flex-col">
-          <Suspense fallback={<ListSkeleton />}>
-            <TaskBoard
-              key={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
-              tenantId={tenantId}
-              projectId={projectId}
-              filters={filters}
-              iterationNames={iterationNames}
-              iterationStates={
-                new Map((iterations.data?.items ?? []).map((item) => [item.id, item.status]))
-              }
-              selectedTaskId={params.get('taskId')}
-              onSelectTask={(id) =>
-                setParams((previous) => {
-                  const next = new URLSearchParams(previous);
-                  if (id) {
-                    next.set('taskId', id);
-                    next.set('taskProjectId', projectId);
-                  } else {
-                    next.delete('taskId');
-                    next.delete('taskProjectId');
-                  }
-                  return next;
-                })
-              }
-              onShowList={() => update({ view: null })}
-            />
+          <Suspense fallback={boardSkeleton}>
+            {contextReady ? (
+              <TaskBoard
+                key={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
+                tenantId={tenantId}
+                projectId={projectId}
+                filters={filters}
+                iterationNames={iterationNames}
+                iterationStates={
+                  new Map((iterations.data?.items ?? []).map((item) => [item.id, item.status]))
+                }
+                selectedTaskId={params.get('taskId')}
+                onSelectTask={(id) =>
+                  setParams((previous) => {
+                    const next = new URLSearchParams(previous);
+                    if (id) {
+                      next.set('taskId', id);
+                      next.set('taskProjectId', projectId);
+                    } else {
+                      next.delete('taskId');
+                      next.delete('taskProjectId');
+                    }
+                    return next;
+                  })
+                }
+                onShowList={() => update({ view: null })}
+              />
+            ) : (
+              boardSkeleton
+            )}
           </Suspense>
         </TabsContent>
         <TabsContent value="list" className="flex min-h-0 flex-1 flex-col">
@@ -393,17 +396,26 @@ function TaskListPageBody() {
             }
             canWrite={canWrite}
           />
-          {loading ? (
-            <ListSkeleton />
-          ) : loadError ? (
-            <ProjectError error={loadError} onRetry={() => void query.refetch()} />
-          ) : rows.length ? (
+          <FeedbackDialog
+            title="任务刷新失败"
+            message={refreshError ? '已保留当前任务。' : null}
+            eventKey={refreshError}
+          />
+          {pageError ? (
+            <ProjectError
+              error={pageError}
+              pending={query.isFetching}
+              onRetry={() => void query.refetch()}
+            />
+          ) : loading || rows.length > 0 ? (
             <DataTable
               label="任务列表"
               showHeading={false}
               fitContent
               columns={columns}
               data={rows}
+              isLoading={loading}
+              isRefreshing={query.isRefetching}
               getRowId={(task) => task.id}
               resetKey={JSON.stringify(filters)}
               storageKey="aiflow.table.tasks.v1"
@@ -413,6 +425,7 @@ function TaskListPageBody() {
               totalCount={query.data?.pages[0]?.total}
               hasMore={hasMore}
               isLoadingMore={query.isFetchingNextPage}
+              loadMoreError={nextPageError}
               onLoadMore={() => {
                 void query.fetchNextPage();
               }}

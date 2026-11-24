@@ -28,7 +28,11 @@ const key = z.string().regex(/^[\x21-\x7e]{1,64}$/);
 const queryCases = project.extend({ query: cases.testCaseQuery });
 const createCase = project.extend({
   requirementId: z.uuid(),
-  data: cases.testCaseCreate,
+  data: cases.testCaseCreate.extend({
+    basisText: cases.testCaseCreate.shape.basisText.describe(
+      'Non-null and required for new developer test case creation.',
+    ),
+  }),
   sources: cases.testCaseSources,
   idempotencyKey: key,
 });

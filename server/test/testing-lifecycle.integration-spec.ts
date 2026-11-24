@@ -118,7 +118,7 @@ describe('case smoke results', () => {
     expect([smokeStatus, smokeNote]).toEqual(['pending', null]);
     await f.db.idempotencyKeys.updateMany({
       where: { tenantId: f.tenantId, scope: 'testing.cases.execution', key },
-      data: { responseJson: oldReceipt },
+      data: { responseJson: { ...oldReceipt, applicabilityMd: '旧用例说明' } },
     });
     const saved = await f.request(f.member, 'POST', `${base}/smoke-status`, {
       version: formal.version,
@@ -127,6 +127,11 @@ describe('case smoke results', () => {
     });
     expect(saved.statusCode, saved.body).toBe(200);
     const current = dto.testCaseResponse.parse(saved.json<unknown>());
+    const obsolete = await f.request(f.member, 'PATCH', base, {
+      version: current.version,
+      applicabilityMd: '旧格式提交',
+    });
+    expect(obsolete.statusCode, obsolete.body).toBe(400);
     const replay = await f.request(f.member, 'POST', `${base}/execution-status`, body, key);
     expect(replay.statusCode, replay.body).toBe(200);
     expect(replay.json<unknown>()).toEqual(formal);

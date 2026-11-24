@@ -42,6 +42,7 @@ import {
   SelectItem,
 } from '@/components/common/option-dropdown';
 import { InlineTitleInput } from '@/components/common/title-input';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
@@ -510,21 +511,27 @@ export function IterationDetailPage() {
               <h1
                 aria-label={iteration.name}
                 className="h-8 min-w-0 text-[18px] leading-8 font-semibold tracking-tight"
-                title={iteration.name}
               >
                 {!readOnly ? (
-                  <button
-                    type="button"
-                    aria-label="编辑迭代名称"
-                    disabled={acting}
-                    onClick={() => beginEdit('title')}
-                    className="group flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
+                  <TruncatedText
+                    text={iteration.name}
+                    render={
+                      <button
+                        type="button"
+                        aria-label="编辑迭代名称"
+                        disabled={acting}
+                        onClick={() => beginEdit('title')}
+                        className="group flex h-8 max-w-full items-center gap-2 rounded-sm text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none"
+                      />
+                    }
                   >
-                    <span className="min-w-0 truncate">{iteration.name}</span>
+                    <span data-overflow-text className="min-w-0 truncate">
+                      {iteration.name}
+                    </span>
                     <EditIcon className="size-3.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100" />
-                  </button>
+                  </TruncatedText>
                 ) : (
-                  <span className="block truncate">{iteration.name}</span>
+                  <TruncatedText text={iteration.name} />
                 )}
               </h1>
             )}
@@ -720,6 +727,7 @@ export function IterationDetailPage() {
                   <MarkdownEditor
                     disabled={acting || readOnly}
                     value={form.goalMd}
+                    placeholder="简要说明本迭代要达成的目标"
                     onChange={(goalMd) => setForm((previous) => ({ ...previous, goalMd }))}
                     height={240}
                     ariaLabel="迭代目标"

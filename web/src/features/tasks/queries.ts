@@ -114,11 +114,23 @@ export function invalidateTaskScope(
   tenantId: string,
   projectId: string,
   taskId: string,
-  options: { onDerivedError?: () => void; detailIsCurrent?: boolean } = {},
+  options: {
+    onDerivedError?: () => void;
+    detailIsCurrent?: boolean;
+    preserveBoardWindow?: boolean;
+  } = {},
 ): Promise<void> {
   void refreshTaskDerivedViews(queryClient, tenantId, projectId).catch(() =>
     options.onDerivedError?.(),
   );
+  const lists = taskScope(tenantId, projectId);
+  const preserveWindow = (query: { queryKey: readonly unknown[] }) =>
+    Boolean(
+      options.preserveBoardWindow &&
+      query.queryKey[5] === 'board' &&
+      queryClient.getQueryData<{ pageParams: (string | null)[] }>(query.queryKey)?.pageParams[0] !=
+        null,
+    );
   return Promise.all([
     queryClient.invalidateQueries({
       queryKey: ['tenant', tenantId, 'project', projectId, 'requirement-task-plans'],
@@ -142,6 +154,18 @@ export function invalidateTaskScope(
       refetchType: options.detailIsCurrent ? 'none' : 'active',
     }),
     queryClient.invalidateQueries({ queryKey: taskKeys.history(tenantId, projectId, taskId) }),
-    queryClient.invalidateQueries({ queryKey: taskScope(tenantId, projectId) }),
+    queryClient.invalidateQueries({
+      queryKey: lists,
+      predicate: (query) => !preserveWindow(query),
+    }),
+    ...(options.preserveBoardWindow
+      ? [
+          queryClient.invalidateQueries({
+            queryKey: lists,
+            predicate: preserveWindow,
+            refetchType: 'none',
+          }),
+        ]
+      : []),
   ]).then(() => undefined);
 }

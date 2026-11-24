@@ -35,18 +35,18 @@ export const workspaceNavigation: WorkspaceNavItem[] = [
     active: (pathname) => onWorkbench(pathname),
   },
   {
-    id: 'my-time',
-    label: '工时看板',
-    icon: Clock3,
-    to: paths.myTime,
-    active: (pathname) => /\/my-time\/?$/.test(pathname),
-  },
-  {
     id: 'projects',
     label: '项目列表',
     icon: projectsRoute.icon,
     to: paths.projects,
     active: (pathname) => /\/projects(?:\/|$)/.test(pathname),
+  },
+  {
+    id: 'my-time',
+    label: '工时看板',
+    icon: Clock3,
+    to: paths.myTime,
+    active: (pathname) => /\/my-time\/?$/.test(pathname),
   },
 ];
 export const projectTabs = [

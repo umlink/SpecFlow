@@ -57,7 +57,8 @@
 }
 .po-project-title h1 {
   font-size: 18px;
-  font-weight: 650;
+  line-height: 32px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .po-key {
@@ -384,7 +385,7 @@
   min-width: 0;
 }
 .po-task-cell a,
-.po-task-cell p {
+.po-task-cell .po-task-context {
   display: block;
   overflow: hidden;
   white-space: nowrap;
@@ -398,7 +399,7 @@
   font-size: 11px;
   margin-right: 5px;
 }
-.po-task-cell p {
+.po-task-cell .po-task-context {
   font-size: 11px;
   color: var(--muted-foreground);
 }

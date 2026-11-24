@@ -1,3 +1,4 @@
+import { TruncatedText } from '@/components/common/truncated-text';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -69,15 +70,20 @@ export function RequirementTasksCard({
       header: '任务',
       size: 280,
       cell: ({ row: { original: t } }) => (
-        <Link
-          to={withDetailReturn(paths.task(tenantId, projectId, t.id), source)}
-          className="flex min-w-0 gap-2"
+        <TruncatedText
+          text={t.title}
+          render={
+            <Link
+              to={withDetailReturn(paths.task(tenantId, projectId, t.id), source)}
+              className="flex min-w-0 gap-2"
+            />
+          }
         >
           <span className="shrink-0 text-xs text-muted-foreground">{t.code}</span>
-          <span className="truncate" title={t.title}>
+          <span data-overflow-text className="min-w-0 truncate">
             {t.title}
           </span>
-        </Link>
+        </TruncatedText>
       ),
     },
     {

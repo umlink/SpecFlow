@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import * as api from './api';
@@ -72,18 +74,63 @@ describe('iteration list page', () => {
   });
   it('passes the status filter and code query from the URL to the list call', async () => {
     harness(
-      `/organizations/${tenantA}/projects/${projectA}/iterations?status=active&code=FLOW-I-1`,
+      `/organizations/${tenantA}/projects/${projectA}/iterations?status=in_development&code=FLOW-I-1`,
     );
     await screen.findByText('迭代一');
     expect(api.listIterations).toHaveBeenCalledWith(
       tenantA,
       projectA,
-      { status: 'active', code: 'FLOW-I-1' },
+      { status: 'in_development', code: 'FLOW-I-1' },
       0,
       20,
       expect.any(AbortSignal),
     );
   });
+  it('shows the submitted code query as busy until the response arrives', async () => {
+    const result = { items: [iterationOption()], total: 1, offset: 0, limit: 20 };
+    let finish: (page: typeof result) => void = () => undefined;
+    vi.mocked(api.listIterations).mockImplementation((_tenant, _project, filters) =>
+      filters.code
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : Promise.resolve(result),
+    );
+    harness(`/organizations/${tenantA}/projects/${projectA}/iterations`);
+    await screen.findByText('迭代一');
+    const input = screen.getByRole('textbox', { name: '按业务编码查询' });
+    fireEvent.change(input, { target: { value: 'FLOW-I-1' } });
+    fireEvent.click(screen.getByRole('button', { name: '查询' }));
+    const busy = await screen.findByRole('button', { name: '查询中…' });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    finish(result);
+    await waitFor(() => expect(screen.getByRole('button', { name: '查询' })).toBeEnabled());
+  });
+  it.each([400, 403])(
+    'handles a next-page response of %s without stale unauthorized rows',
+    async (status) => {
+      const result = { items: [iterationOption()], total: 2, offset: 0, limit: 20 };
+      vi.mocked(api.listIterations).mockImplementation((_tenant, _project, _filter, offset) =>
+        offset === 0
+          ? Promise.resolve(result)
+          : Promise.reject(new ApiError(status, serverErrorCodes.FIELD_VALIDATION, '请求失败')),
+      );
+      harness(`/organizations/${tenantA}/projects/${projectA}/iterations`);
+      await screen.findByText('迭代一');
+      fireEvent.click(screen.getByRole('button', { name: '加载更多' }));
+      const message = await screen.findByRole('alertdialog');
+      fireEvent.click(within(message).getByRole('button', { name: '知道了' }));
+      if (status === 403) {
+        expect(screen.queryByText('迭代一')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '重新加载' })).toBeInTheDocument();
+      } else {
+        expect(screen.getByText('迭代一')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '加载更多' })).toBeEnabled();
+        expect(screen.queryByRole('button', { name: '重新加载' })).not.toBeInTheDocument();
+      }
+    },
+  );
   it('navigates to the detail page when a row is clicked', async () => {
     harness(`/organizations/${tenantA}/projects/${projectA}/iterations`);
     await screen.findByText('迭代一');

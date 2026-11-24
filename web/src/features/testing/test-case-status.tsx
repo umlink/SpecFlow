@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/business/status-badge';
 import type { TestCaseSmokeStatus } from './schemas';
 
 export const smokeStatusLabels = {
@@ -10,17 +10,9 @@ export const smokeStatusLabels = {
 } satisfies Record<TestCaseSmokeStatus, string>;
 
 export function TestCaseSmokeBadge({ status }: { status: TestCaseSmokeStatus }) {
-  return (
-    <Badge variant={status === 'failed' ? 'destructive' : 'secondary'}>
-      {smokeStatusLabels[status]}
-    </Badge>
-  );
+  return <StatusBadge status={status} label={smokeStatusLabels[status]} />;
 }
 export const executionStatusLabels = { pending: '待执行', passed: '测试通过', failed: '测试失败' };
 export function TestCaseStatus({ status }: { status: keyof typeof executionStatusLabels }) {
-  return (
-    <Badge variant={status === 'failed' ? 'destructive' : 'secondary'}>
-      {executionStatusLabels[status]}
-    </Badge>
-  );
+  return <StatusBadge status={status} label={executionStatusLabels[status]} />;
 }

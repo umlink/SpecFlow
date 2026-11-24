@@ -10,7 +10,7 @@ function loadMermaid() {
       securityLevel: 'strict',
       theme: 'redux-color',
       look: 'neo',
-      fontFamily: 'Inter, "PingFang SC", "Microsoft YaHei", sans-serif',
+      fontFamily: '"Geist Variable", "PingFang SC", "Microsoft YaHei", sans-serif',
       themeVariables: { fontSize: '14px' },
     });
     return mod.default;

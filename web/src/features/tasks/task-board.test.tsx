@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { DndContextProps } from '@dnd-kit/core';
 import { MemoryRouter } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
@@ -16,6 +17,17 @@ import {
 import type { TaskSummary } from './schemas';
 import type { TaskFilters } from './api';
 vi.mock('./api');
+const dndHandlers = vi.hoisted(() => ({ current: null as DndContextProps | null }));
+vi.mock('@dnd-kit/core', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@dnd-kit/core')>();
+  return {
+    ...original,
+    DndContext: (props: DndContextProps) => {
+      dndHandlers.current = props;
+      return <original.DndContext {...props} />;
+    },
+  };
+});
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
     getTotalSize: () => count * 198,
@@ -82,6 +94,116 @@ async function menu(item = '初始任务') {
   );
   fireEvent.click(screen.getByRole('button', { name: `任务操作 ${item}` }));
 }
+function dropInProgress(task: TaskSummary) {
+  const active = {
+    id: task.id,
+    data: { current: { task } },
+    rect: { current: { initial: null, translated: null } },
+  };
+  const target = document.querySelector('[data-board-column="in_progress"]');
+  if (!target || !dndHandlers.current?.onDragStart || !dndHandlers.current.onDragEnd)
+    throw new Error('Board drag handlers are not available');
+  act(() =>
+    dndHandlers.current?.onDragStart?.({ active, activatorEvent: new Event('pointerdown') }),
+  );
+  act(() =>
+    dndHandlers.current?.onDragEnd?.({
+      active,
+      activatorEvent: new Event('pointerup'),
+      collisions: null,
+      delta: { x: 0, y: 0 },
+      over: {
+        id: 'in_progress',
+        rect: target.getBoundingClientRect(),
+        disabled: false,
+        data: { current: undefined },
+      },
+    }),
+  );
+}
+it('drops immediately and retains the confirmed card while the destination refresh is pending', async () => {
+  let finishWrite = () => {};
+  const write = new Promise<void>((resolve) => {
+    finishWrite = resolve;
+  });
+  let finishRead = () => {};
+  const followUpRead = new Promise<void>((resolve) => {
+    finishRead = resolve;
+  });
+  let committed = false;
+  vi.mocked(api.transitionTask).mockImplementationOnce(async () => {
+    await write;
+    rows = rows.map((row) => ({ ...row, status: 'in_progress', version: 1 }));
+    committed = true;
+    return taskDetailFixture(rows[0]);
+  });
+  vi.mocked(api.listTasks).mockImplementation(async (_t, _p, filters) => {
+    if (committed && filters.status === 'in_progress') await followUpRead;
+    const items = rows.filter((row) => row.status === filters.status);
+    return { items, total: items.length, pageInfo: { hasMore: false, nextCursor: null } };
+  });
+  harness();
+  await screen.findByRole('button', { name: '打开任务 初始任务' });
+  const source = within(screen.getByRole('region', { name: '待办列' }));
+  const target = within(screen.getByRole('region', { name: '进行中列' }));
+  const task = rows[0];
+  if (!task) throw new Error('Missing test task');
+  dropInProgress(task);
+  expect(source.queryByRole('button', { name: '打开任务 初始任务' })).not.toBeInTheDocument();
+  expect(target.getByRole('button', { name: '打开任务 初始任务' })).toBeInTheDocument();
+  expect(target.getByLabelText('进行中总数')).toHaveTextContent(/^1$/);
+  expect(source.getByLabelText('待办总数')).toHaveTextContent(/^0$/);
+  expect(target.getByRole('button', { name: '任务操作 初始任务' })).toBeDisabled();
+  await act(() => {
+    finishWrite();
+    return write;
+  });
+  await waitFor(() =>
+    expect(target.getByRole('button', { name: '任务操作 初始任务' })).toBeEnabled(),
+  );
+  expect(target.getAllByRole('button', { name: '打开任务 初始任务' })).toHaveLength(1);
+  expect(target.getByLabelText('进行中总数')).toHaveTextContent(/^1$/);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  await act(() => {
+    finishRead();
+    return followUpRead;
+  });
+  expect(target.getAllByRole('button', { name: '打开任务 初始任务' })).toHaveLength(1);
+});
+it('rolls back a rejected drop before the recovery read settles', async () => {
+  let failWrite: (error: Error) => void = () => {};
+  let rejected = false;
+  const write = new Promise<never>((_resolve, reject) => {
+    failWrite = reject;
+  });
+  vi.mocked(api.transitionTask).mockReturnValueOnce(write);
+  vi.mocked(api.listTasks).mockImplementation((_t, _p, filters) => {
+    if (rejected) return new Promise(() => {});
+    const items = rows.filter((row) => row.status === filters.status);
+    return Promise.resolve({
+      items,
+      total: items.length,
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+  });
+  harness();
+  await screen.findByRole('button', { name: '打开任务 初始任务' });
+  const source = screen.getByRole('region', { name: '待办列' });
+  const target = screen.getByRole('region', { name: '进行中列' });
+  const task = rows[0];
+  if (!task) throw new Error('Missing test task');
+  dropInProgress(task);
+  expect(target.querySelector('[data-task-card]')).toBeInTheDocument();
+  rejected = true;
+  await act(() => {
+    failWrite(new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'stale'));
+    return write.catch(() => undefined);
+  });
+  expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  expect(source.querySelector('[data-task-card]')).toBeInTheDocument();
+  expect(target.querySelector('[data-task-card]')).not.toBeInTheDocument();
+  expect(api.transitionTask).toHaveBeenCalledOnce();
+});
 it('requests each state independently with shared filters and opens the existing detail', async () => {
   const open = vi.fn();
   harness({ priority: 'P1', labelId: 'label', unassigned: true, unplanned: true }, open);

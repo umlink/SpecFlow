@@ -4,7 +4,8 @@ import {
   requirementStatusValues as requirementStatuses,
 } from '@/lib/work-item-definitions';
 import { FilterTrigger } from '@/components/common/filter-trigger';
-import { useUrlDraft } from '@/hooks/use-url-draft';
+import { useQuerySubmit, useUrlDraft } from '@/hooks/use-url-draft';
+import { QuerySubmitButton } from '@/components/common/query-submit-button';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { requirementFilterQuery } from './api';
 import { LabelFilter } from '@/features/labels';
@@ -12,7 +13,7 @@ import { useMemo } from 'react';
 import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router';
-import { FileText, RotateCcw, Search } from 'lucide-react';
+import { FileText, RotateCcw } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -24,9 +25,8 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@/components/ui/dropdown-menu';
-import { Skeleton } from '@/components/ui/skeleton';
 import { DataTable } from '@/components/common/data-table';
-import { ApiError } from '@/lib/api/client';
+import { listReadFeedback } from '@/lib/api/list-read-feedback';
 import { paths } from '@/lib/paths';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
@@ -50,20 +50,6 @@ function parseEnum<T extends string>(value: string | null, options: readonly T[]
 }
 function parseParam(value: string | null): string {
   return value ?? '';
-}
-function ListSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label="正在加载需求"
-      className="flex min-h-64 flex-col overflow-hidden rounded-lg border"
-    >
-      {Array.from({ length: 8 }, (_, index) => (
-        <Skeleton key={index} className="h-11 w-full shrink-0 rounded-none" />
-      ))}
-      <span className="sr-only">正在加载需求</span>
-    </div>
-  );
 }
 export function RequirementListPage() {
   const { tenantId = '', projectId = '' } = useParams();
@@ -91,6 +77,11 @@ export function RequirementListPage() {
     return parsed;
   }, [status, priority, iteration, assignee, code, labelId]);
   const query = useInfiniteQuery(requirementListQuery(tenantId, projectId, filters));
+  const searchSubmit = useQuerySubmit(
+    code,
+    codeDraft,
+    query.isFetching && !query.isFetchingNextPage,
+  );
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const iterationNames = useMemo(
     () => new Map((iterations.data?.items ?? []).map((item) => [item.id, item.name])),
@@ -138,13 +129,7 @@ export function RequirementListPage() {
     });
   }
   const loading = query.isPending || iterations.isPending;
-  const mayRetryNextPage =
-    query.isFetchNextPageError &&
-    (!(query.error instanceof ApiError) ||
-      query.error.status === null ||
-      query.error.status >= 500 ||
-      query.error.status === 429);
-  const loadError = mayRetryNextPage ? null : query.error;
+  const { pageError, refreshError, nextPageError } = listReadFeedback(query);
   return (
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -219,7 +204,7 @@ export function RequirementListPage() {
           className="flex min-w-0 flex-wrap gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            update({ code: codeDraft.trim() || null });
+            searchSubmit.submit(() => update({ code: codeDraft.trim() || null }));
           }}
         >
           <Input
@@ -229,10 +214,7 @@ export function RequirementListPage() {
             aria-label="按业务编码查询"
             className="h-7 w-36 border-transparent bg-secondary text-xs"
           />
-          <Button type="submit" size="sm">
-            <Search data-icon="inline-start" />
-            查询
-          </Button>
+          <QuerySubmitButton pending={searchSubmit.pending} />
         </form>
         <Button
           type="button"
@@ -288,11 +270,18 @@ export function RequirementListPage() {
           </div>
         </header>
         <RequirementInlineEditFeedback edit={edit} />
-        {loading ? (
-          <ListSkeleton />
-        ) : loadError ? (
-          <ProjectError error={loadError} onRetry={() => void query.refetch()} />
-        ) : rows.length ? (
+        <FeedbackDialog
+          title="需求刷新失败"
+          message={refreshError ? '已保留当前需求。' : null}
+          eventKey={refreshError}
+        />
+        {pageError ? (
+          <ProjectError
+            error={pageError}
+            pending={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : loading || rows.length > 0 ? (
           <DataTable
             key={`${tenantId}:${projectId}`}
             label="需求列表"
@@ -302,6 +291,8 @@ export function RequirementListPage() {
             stickyLastColumn
             columns={columns}
             data={rows}
+            isLoading={loading}
+            isRefreshing={query.isRefetching}
             getRowId={(requirement) => requirement.id}
             resetKey={sourcePath}
             storageKey="aiflow.table.requirements.v1"
@@ -309,7 +300,7 @@ export function RequirementListPage() {
             totalCount={query.data?.pages[0]?.total}
             hasMore={hasMore}
             isLoadingMore={query.isFetchingNextPage}
-            loadMoreError={query.isFetchNextPageError}
+            loadMoreError={nextPageError}
             onLoadMore={() => {
               void query.fetchNextPage();
             }}

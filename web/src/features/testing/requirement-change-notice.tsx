@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -87,9 +88,7 @@ export function RequirementChangeNotice({
     <Alert className="shrink-0">
       <AlertTitle>需求内容有更新</AlertTitle>
       <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="min-w-0 flex-1 truncate" title={summary.join('；')}>
-          {summary.join('；') || '需求资料已更新'}
-        </span>
+        <TruncatedText text={summary.join('；') || '需求资料已更新'} className="flex-1" />
         {time && <span className="whitespace-nowrap text-muted-foreground">更新于 {time}</span>}
         <a
           href={paths.requirement(tenantId, projectId, requirementId)}

@@ -1,11 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as api from './api';
 import { DocumentAttachmentsCard } from './attachments-card';
 import { attachmentSchema } from './schemas';
 
 vi.mock('./api');
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count }: { count: number }) => ({
+    getTotalSize: () => 40 + count * 44,
+    getVirtualItems: () =>
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        size: 44,
+        start: 40 + index * 44,
+        end: 40 + (index + 1) * 44,
+      })),
+  }),
+}));
 const writeText = vi.fn();
 const tenantId = '01900000-0000-7000-8000-000000000002';
 const projectId = '01900000-0000-7000-8000-000000000003';
@@ -94,7 +106,10 @@ it('blocks upload after an attachment read failure and offers a read-only retry'
 it('blocks the file input while the first attachment list is pending', async () => {
   listRead.mockReturnValue(new Promise(() => {}));
   harness();
-  expect(await screen.findByRole('status', { name: '正在加载附件' })).toBeInTheDocument();
+  expect(await screen.findByRole('table', { name: '附件列表' })).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
   expect(screen.getByRole('button', { name: '上传附件' })).toBeDisabled();
   await act(async () => {
     fireEvent.change(screen.getByLabelText('选择要上传的文件'), {
@@ -267,6 +282,8 @@ it('excludes body resources from the independent attachment panel', async () => 
     attachment({ originalName: '独立附件.png' }),
   ];
   harness();
-  expect(await screen.findByText('独立附件.png')).toBeInTheDocument();
+  const table = within(screen.getByRole('table', { name: '附件列表' }));
+  expect(await table.findByText('独立附件.png')).toBeInTheDocument();
   expect(screen.queryByText('正文图片.png')).not.toBeInTheDocument();
+  expect(table.queryByText('普通附件')).not.toBeInTheDocument();
 });

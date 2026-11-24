@@ -38,6 +38,7 @@ beforeEach(() => {
 function show(
   existing?: TimeEntry,
   navigation?: (router: ReturnType<typeof createMemoryRouter>) => void,
+  triggerVariant?: 'icon',
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -53,6 +54,7 @@ function show(
             policy={policy}
             fixedTask={null}
             entry={existing}
+            triggerVariant={triggerVariant}
           />
         </QueryClientProvider>
       ),
@@ -86,8 +88,11 @@ describe('time record form', () => {
     vi.mocked(api.updateTimeEntry).mockRejectedValue(
       new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'conflict'),
     );
-    const user = show(entry);
-    await user.click(screen.getByRole('button', { name: '编辑' }));
+    const user = show(entry, undefined, 'icon');
+    const edit = screen.getByRole('button', { name: '编辑工时' });
+    expect(edit).toBeVisible();
+    expect(edit.textContent).toBe('');
+    await user.click(edit);
     const hours = screen.getByLabelText('实际工时（小时）');
     await user.clear(hours);
     await user.type(hours, '2.50');
@@ -118,6 +123,7 @@ describe('time record form', () => {
     await user.click(screen.getByRole('button', { name: '保存工时' }));
     await screen.findByText('网络结果未知');
     expect(hours).toHaveAttribute('readonly');
+    await user.click(screen.getByRole('button', { name: '知道了' }));
     await user.click(screen.getByRole('button', { name: '用原请求重试' }));
     await waitFor(() => expect(api.createTimeEntry).toHaveBeenCalledTimes(2));
     expect(vi.mocked(api.createTimeEntry).mock.calls[0]).toEqual(

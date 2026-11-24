@@ -1,6 +1,7 @@
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/common/data-table';
+import { TruncatedText } from '@/components/common/truncated-text';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from '@/lib/utils';
 import { displayHours, hourUnits } from './calendar';
@@ -57,7 +58,7 @@ export function DailyTimeOverview({
                   value > 0n ? (
                     displayHours(totals[date] ?? '0.00')
                   ) : (
-                    <span className="text-muted-foreground/50">0</span>
+                    <span className="text-muted-foreground">0</span>
                   )
                 ) : unavailable ? (
                   '—'
@@ -239,16 +240,24 @@ export function TimeWeekTable({
       footer: '跨项目合计',
       size: 260,
       enableHiding: false,
-      cell: ({ row }) => (
-        <div>
-          <div className="truncate font-medium">{row.original.title}</div>
-          <div className="truncate text-xs text-muted-foreground">
-            {row.original.work?.projectName}
-            {row.original.work?.taskCode && ` · ${row.original.work.taskCode}`}
-            {row.original.work?.projectArchived && ' · 已归档'}
+      cell: ({ row }) => {
+        const work = row.original.work;
+        const projectContext = [
+          work?.projectName,
+          work?.taskCode,
+          work?.projectArchived ? '已归档' : undefined,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        return (
+          <div className="min-w-0">
+            <TruncatedText text={row.original.title} className="font-medium" />
+            {projectContext && (
+              <TruncatedText text={projectContext} className="text-xs text-muted-foreground" />
+            )}
           </div>
-        </div>
-      ),
+        );
+      },
     },
     ...dates.map((date, index): ColumnDef<WeekRow> => ({
       id: date,

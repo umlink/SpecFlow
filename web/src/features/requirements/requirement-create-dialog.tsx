@@ -39,7 +39,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/common/option-dropdown';
-import { Spinner } from '@/components/ui/spinner';
 import { TitleInput } from '@/components/common/title-input';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
@@ -370,11 +369,12 @@ function ScopedCreateRequirementDialog({
               </Button>
               <Button
                 type="submit"
+                busy={mutation.isPending || isSubmitting}
+                busyLabel="提交中…"
                 disabled={
                   mutation.isPending || isSubmitting || !canWrite || Boolean(recoveryStopped)
                 }
               >
-                {mutation.isPending && <Spinner data-icon="inline-start" />}
                 {pending ? '重试原请求/找回结果' : '创建需求'}
               </Button>
             </DialogFooter>

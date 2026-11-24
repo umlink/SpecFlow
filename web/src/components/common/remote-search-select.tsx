@@ -14,8 +14,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { cn } from '@/lib/utils';
+import { isReadAccessFailure } from '@/lib/api/client';
 
 export type SearchSelectOption = {
   value: string;
@@ -108,25 +109,31 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
     refetchOnWindowFocus: false,
     retry: false,
   });
-  const items = waiting
-    ? []
-    : [
-        ...new Map(
-          [
-            ...pinnedOptions.filter((option) =>
-              option.label.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
-            ),
-            ...(query.data?.pages.flatMap((page) => page.items) ?? []),
-          ].map((option) => [option.value, option]),
-        ).values(),
-      ];
-  const selected = props.multiple ? props.value : props.value ? [props.value] : [];
+  const accessLost = isReadAccessFailure(query.error);
+  const items =
+    waiting || accessLost
+      ? []
+      : [
+          ...new Map(
+            [
+              ...pinnedOptions.filter((option) =>
+                option.label.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+              ),
+              ...(query.data?.pages.flatMap((page) => page.items) ?? []),
+            ].map((option) => [option.value, option]),
+          ).values(),
+        ];
+  const selectedValues = props.multiple ? props.value : props.value ? [props.value] : [];
+  const selected = accessLost ? [] : selectedValues;
+  const hasMore = !accessLost && query.hasNextPage && !waiting;
   const optionLabel = (option: SearchSelectOption) =>
-    selectedLabelPrefix + (items.find((item) => item.value === option.value)?.label ?? option.label);
+    selectedLabelPrefix +
+    (items.find((item) => item.value === option.value)?.label ?? option.label);
   const loading = waiting || query.isPending;
   let failureMessage: string | null = null;
-  if (query.isError) {
-    failureMessage = query.isFetchNextPageError ? '更多结果加载失败' : '搜索失败，请重试';
+  if (accessLost) failureMessage = '当前候选内容已不可访问。';
+  else if (query.isError) {
+    failureMessage = query.isFetchNextPageError ? '已保留当前候选结果。' : '未能加载候选结果。';
   }
 
   return (
@@ -139,17 +146,20 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
       open={open}
       onOpenChange={(next) => {
         if (next) {
-          // Reopening refetches one page rather than every previously loaded page.
-          queryClient.setQueryData<
-            InfiniteData<SearchSelectPage, { offset: number; cursor?: string }>
-          >([...queryKey, 'remote-search-select', { search: '', limit }], (previous) =>
-            previous
-              ? {
-                  pages: previous.pages.slice(0, 1),
-                  pageParams: previous.pageParams.slice(0, 1),
-                }
-              : undefined,
-          );
+          const firstPageKey = [...queryKey, 'remote-search-select', { search: '', limit }];
+          // Avoid turning a failed authorization check into a successful cache entry.
+          if (!isReadAccessFailure(queryClient.getQueryState(firstPageKey)?.error)) {
+            queryClient.setQueryData<
+              InfiniteData<SearchSelectPage, { offset: number; cursor?: string }>
+            >(firstPageKey, (previous) =>
+              previous
+                ? {
+                    pages: previous.pages.slice(0, 1),
+                    pageParams: previous.pageParams.slice(0, 1),
+                  }
+                : undefined,
+            );
+          }
         }
         setOpen(next);
         if (!next) {
@@ -238,27 +248,28 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
                       disabled={option.disabled}
                       className="relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none select-none data-highlighted:bg-accent data-disabled:pointer-events-none data-disabled:opacity-50"
                     >
-                      <Tooltip>
-                        <TooltipTrigger
-                          delay={350}
-                          render={<span className="flex min-w-0 flex-1 flex-col" />}
+                      <TruncatedText
+                        text={
+                          option.subtitle ? `${option.label}\n${option.subtitle}` : option.label
+                        }
+                        side="right"
+                        render={<span className="flex min-w-0 flex-1 flex-col" />}
+                      >
+                        <span
+                          data-overflow-text
+                          className={cn('truncate', option.subtitle && 'leading-4')}
                         >
-                          <span className={cn('truncate', option.subtitle && 'leading-4')}>
-                            {option.label}
+                          {option.label}
+                        </span>
+                        {option.subtitle && (
+                          <span
+                            data-overflow-text
+                            className="truncate text-[11px] leading-3.5 text-muted-foreground/90"
+                          >
+                            {option.subtitle}
                           </span>
-                          {option.subtitle && (
-                            <span className="truncate text-[11px] leading-3.5 text-muted-foreground">
-                              {option.subtitle}
-                            </span>
-                          )}
-                        </TooltipTrigger>
-                        <TooltipContent
-                          side="right"
-                          className="block max-w-[min(28rem,calc(100vw-2rem))] whitespace-pre-wrap [overflow-wrap:anywhere]"
-                        >
-                          {option.subtitle ? `${option.label}\n${option.subtitle}` : option.label}
-                        </TooltipContent>
-                      </Tooltip>
+                        )}
+                      </TruncatedText>
                       <Combobox.ItemIndicator className="absolute right-2">
                         <Check aria-hidden="true" className="size-3.5 text-theme-emphasis" />
                       </Combobox.ItemIndicator>
@@ -270,28 +281,13 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
             {!loading && !query.isError && !items.length && (
               <p className="px-3 py-4 text-center text-xs text-muted-foreground">没有匹配结果</p>
             )}
-            {query.isError && (
-              <div className="flex justify-end px-3 py-2">
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  disabled={query.isFetching}
-                  onClick={() => {
-                    if (query.isFetchNextPageError) void query.fetchNextPage();
-                    else void query.refetch();
-                  }}
-                >
-                  重试
-                </Button>
-              </div>
-            )}
-            {(clearable || (query.hasNextPage && !waiting && !query.isFetchNextPageError)) && (
+            {(clearable || hasMore) && (
               <div className="flex items-center justify-between gap-2 border-t px-2 py-1">
                 {clearable && (
                   <Button
                     size="xs"
                     variant="ghost"
-                    disabled={!selected.length}
+                    disabled={!selectedValues.length}
                     onClick={() => {
                       if (props.multiple) props.onChange([]);
                       else {
@@ -305,7 +301,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
                     清空
                   </Button>
                 )}
-                {query.hasNextPage && !waiting && !query.isFetchNextPageError && (
+                {hasMore && (
                   <Button
                     size="xs"
                     variant="ghost"
@@ -321,21 +317,9 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
         </Combobox.Positioner>
       </Combobox.Portal>
       <FeedbackDialog
-        title={`${label}加载失败`}
-        message={failureMessage}
+        title={!accessLost && query.isFetchNextPageError ? '加载更多失败' : `${label}加载失败`}
+        message={waiting || query.isFetching ? null : failureMessage}
         eventKey={query.error}
-        actions={
-          <Button
-            type="button"
-            disabled={query.isFetching}
-            onClick={() => {
-              if (query.isFetchNextPageError) void query.fetchNextPage();
-              else void query.refetch();
-            }}
-          >
-            重试
-          </Button>
-        }
       />
     </Combobox.Root>
   );

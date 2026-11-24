@@ -1,5 +1,5 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useDroppable } from '@dnd-kit/core';
@@ -14,6 +14,7 @@ import { ApiError } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { taskListQuery } from './queries';
 import { TaskBoardCard } from './task-board-card';
+import { TaskBoardCardSkeletons } from './task-board-skeleton';
 import type { TaskSummary } from './schemas';
 import type { TaskFilters } from './api';
 import type { BoardAction, BoardStatus } from './board-policy';
@@ -53,15 +54,13 @@ export function BoardColumn({
     ).values(),
   ];
   const windowed = query.data?.pageParams[0] != null;
-  const relevant = move && move.to !== 'reopen';
-  const removes = Boolean(relevant && move.task.status === status);
-  const adds = Boolean(relevant && move.to === status);
-  const rows = relevant
-    ? [
-        ...(adds ? [{ ...move.task, status }] : []),
-        ...loaded.filter((task) => task.id !== move.task.id),
-      ]
-    : loaded;
+  const movedIn = move?.to === status ? move.task : undefined;
+  const movedOut = move?.to !== 'reopen' && move?.task.status === status ? move.task : undefined;
+  const adds = movedIn && !loaded.some((task) => task.id === movedIn.id);
+  const removes = movedOut && loaded.some((task) => task.id === movedOut.id);
+  let rows = loaded;
+  if (adds) rows = [{ ...movedIn, status }, ...loaded];
+  if (removes) rows = loaded.filter((task) => task.id !== movedOut.id);
   const total = Math.max(
     0,
     (query.data?.pages[0]?.total ?? 0) + (adds ? 1 : 0) - (removes ? 1 : 0),
@@ -76,6 +75,9 @@ export function BoardColumn({
     overscan: 5,
     getItemKey: (index) => rows[index]?.id ?? index,
   });
+  useLayoutEffect(() => {
+    if (movedIn && viewport.current) viewport.current.scrollTop = 0;
+  }, [movedIn]);
   function focusRow(index: number) {
     virtual.scrollToIndex(index, { align: 'auto' });
     requestAnimationFrame(() =>
@@ -105,9 +107,16 @@ export function BoardColumn({
           <StatusIcon status={status} className="size-3.5" />
           {taskStatusLabels[status]}
         </h2>
-        <Badge variant="secondary" aria-label={`${taskStatusLabels[status]}总数`}>
-          {query.isPending ? '…' : total}
-        </Badge>
+        {query.isPending && !movedIn ? (
+          <Skeleton
+            aria-hidden="true"
+            className="h-5 w-7 rounded-full motion-reduce:animate-none"
+          />
+        ) : (
+          <Badge variant="secondary" aria-label={`${taskStatusLabels[status]}总数`}>
+            {total}
+          </Badge>
+        )}
       </div>
       <ScrollArea
         className="flex-1"
@@ -122,15 +131,9 @@ export function BoardColumn({
           },
         }}
       >
-        {query.isPending ? (
-          <div
-            role="status"
-            aria-label={`正在加载${taskStatusLabels[status]}`}
-            className="flex flex-col gap-3"
-          >
-            {[0, 1, 2].map((n) => (
-              <Skeleton key={n} className="h-40 w-full" />
-            ))}
+        {query.isPending && !movedIn ? (
+          <div role="status" aria-label={`正在加载${taskStatusLabels[status]}`}>
+            <TaskBoardCardSkeletons />
           </div>
         ) : query.isError && !query.isFetchNextPageError ? (
           <>
@@ -241,7 +244,7 @@ export function BoardColumn({
               </div>
             )}
             <p className="pt-2 text-center text-xs text-muted-foreground" aria-live="polite">
-              已加载 {loaded.length} / {query.data?.pages[0]?.total ?? 0} 项
+              已加载 {rows.length} / {total} 项
             </p>
           </>
         )}

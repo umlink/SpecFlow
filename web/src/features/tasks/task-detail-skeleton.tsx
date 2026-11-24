@@ -15,7 +15,7 @@ export function TaskDetailFooterSkeleton() {
     <div aria-hidden="true" className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
       <Skeleton className="h-7 w-16" />
       <div className="flex gap-3">
-        {[0, 1, 2, 3, 4].map((index) => (
+        {[0, 1, 2].map((index) => (
           <Skeleton key={index} className="h-4 w-14" />
         ))}
       </div>
@@ -38,13 +38,13 @@ export function TaskDetailSkeleton() {
           <Skeleton className="h-4 w-3/5" />
         </div>
       </div>
-      <div aria-hidden="true" className="flex min-h-[360px] flex-col gap-4">
+      <div aria-hidden="true" className="flex flex-col gap-4">
         <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1">
           {[0, 1, 2, 3, 4, 5].map((index) => (
             <Skeleton key={index} className="h-6 w-20" />
           ))}
         </div>
-        <Skeleton className="h-20 w-full rounded-lg" />
+        <Skeleton className="h-16 w-full rounded-lg" />
         {[0, 1].map((index) => (
           <div key={index} className="flex gap-3 border-b py-3">
             <Skeleton className="size-7 shrink-0 rounded-full" />

@@ -33,7 +33,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/common/option-dropdown';
-import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { ProjectMemberSearchSelect } from '@/features/projects';
@@ -84,7 +83,6 @@ type CreateDefectDialogProps = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   trigger?: ReactElement;
-  onCreated?: (defect: Awaited<ReturnType<typeof createDefect>>) => void;
   keepRequestsOnSearchChange?: boolean;
 };
 
@@ -132,7 +130,6 @@ function DefectForm({
   open: controlledOpen,
   onOpenChange,
   trigger,
-  onCreated,
   request,
   saveRequest,
 }: CreateDefectDialogProps & {
@@ -183,7 +180,7 @@ function DefectForm({
       descriptionMd: submitted ? (submitted.descriptionMd ?? '') : defaultDescriptionMd,
       severity: submitted?.severity ?? 'medium',
       scene: submitted?.scene ?? 'offline',
-      category: submitted?.category ?? null,
+      category: submitted ? (submitted.category ?? null) : 'FUNCTIONAL',
       priority: submitted?.priority ?? 'P2',
       requirementId: submitted ? (submitted.requirementId ?? '') : initialRequirementId,
       assigneeId: submitted?.assigneeId ?? '',
@@ -288,7 +285,6 @@ function DefectForm({
     if (mounted.current) {
       setOpen(false);
       form.reset();
-      onCreated?.(defect);
     }
     void invalidateDefectScope(queryClient, tenantId, projectId, defect.id);
   }
@@ -297,7 +293,7 @@ function DefectForm({
   const dialogTrigger =
     trigger ??
     (controlledOpen === undefined ? (
-      <Button type="button">
+      <Button type="button" size="sm">
         <Plus data-icon="inline-start" />
         新建缺陷
       </Button>
@@ -592,8 +588,7 @@ function DefectForm({
                 >
                   取消
                 </Button>
-                <Button type="submit" disabled={isPending}>
-                  {isPending ? <Spinner /> : null}
+                <Button type="submit" busy={isPending} busyLabel="提交中…" disabled={isPending}>
                   {resultUnknown ? '重试原提交' : '提交缺陷'}
                 </Button>
               </div>

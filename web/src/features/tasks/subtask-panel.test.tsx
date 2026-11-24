@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import * as api from './api';
@@ -15,9 +15,14 @@ vi.mock('./api');
 vi.mock('./task-create-dialog', () => ({ CreateTaskDialog: () => <button>新建子任务</button> }));
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
-    getTotalSize: () => count * 44,
+    getTotalSize: () => 40 + count * 44,
     getVirtualItems: () =>
-      Array.from({ length: count }, (_, index) => ({ index, size: 44, start: index * 44 })),
+      Array.from({ length: count }, (_, index) => ({
+        index,
+        size: 44,
+        start: 40 + index * 44,
+        end: 40 + (index + 1) * 44,
+      })),
   }),
 }));
 beforeEach(() => {
@@ -44,12 +49,12 @@ function harness(parent = taskDetailFixture(), archived = false) {
     </QueryClientProvider>,
   );
 }
-it('shows independent child progress and separates parent and cancelled hours', async () => {
+it('lists child tasks in the shared table without rollups or guidance', async () => {
   harness();
-  await screen.findByText(/完成 1 \/ 1 项/);
-  expect(screen.getByText('子任务实际 3.75h（含取消任务 1.25h）')).toBeInTheDocument();
-  expect(screen.getByText('父任务直接记录 0.50h')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /子项/ })).toBeInTheDocument();
+  const table = within(screen.getByRole('table', { name: '子任务列表' }));
+  expect(await table.findByRole('link', { name: '子项' })).toBeInTheDocument();
+  expect(screen.queryByText(/子任务实际|父任务直接记录|最多 100/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/共 \d+ 条|已全部加载/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: '新建子任务' })).toBeInTheDocument();
 });
 it('links a child back to its parent without querying grandchildren', () => {
@@ -63,6 +68,6 @@ it('links a child back to its parent without querying grandchildren', () => {
 });
 it('does not offer child creation for archived or terminal parents', async () => {
   harness(taskDetailFixture({ status: 'done' }), true);
-  await screen.findByText(/完成 1 \/ 1 项/);
+  await screen.findByRole('link', { name: '子项' });
   expect(screen.queryByRole('button', { name: '新建子任务' })).not.toBeInTheDocument();
 });

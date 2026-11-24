@@ -137,6 +137,7 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
               <FieldLabel htmlFor="settings-name">项目名称</FieldLabel>
               <Input
                 id="settings-name"
+                placeholder="例如 研发协作平台"
                 autoComplete="off"
                 disabled={archived || mutation.isPending}
                 aria-invalid={Boolean(errors.name)}
@@ -148,6 +149,7 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
               <FieldLabel htmlFor="settings-description">项目描述</FieldLabel>
               <Textarea
                 id="settings-description"
+                placeholder="简要说明项目目标与范围"
                 rows={4}
                 disabled={archived || mutation.isPending}
                 aria-invalid={Boolean(errors.description)}
@@ -382,7 +384,7 @@ export function ProjectSettingsPage() {
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <div>
-        <h2 className="text-lg font-semibold">项目设置</h2>
+        <h2 className="text-lg leading-8 font-semibold">项目设置</h2>
         <p className="text-xs text-muted-foreground">
           项目管理员可协助日常维护；管理员任免、负责人交接和归档恢复仅负责人及组织管理员可操作。
         </p>

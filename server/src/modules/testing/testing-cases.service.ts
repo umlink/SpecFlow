@@ -45,11 +45,11 @@ const summarySelect = {
 const detailSelect = {
   ...summarySelect,
   smokeNote: true,
+  basisText: true,
   preconditionMd: true,
   stepsJson: true,
   sourceRefsJson: true,
   sourceSnapshotId: true,
-  applicabilityMd: true,
   updatedByRelation: { select: { id: true, displayName: true } },
 } satisfies Prisma.TestCasesSelect;
 
@@ -73,7 +73,6 @@ const lockedCaseSchema = z.object({
   stepsJson: z.unknown(),
   method: dto.testMethod,
   preconditionMd: z.string().nullable(),
-  applicabilityMd: z.string().nullable(),
   createdBy: z.string(),
   code: z.string(),
   title: z.string(),
@@ -105,19 +104,21 @@ function detail(row: DetailRow): CaseDetailDto {
   return dto.testCaseResponse.parse({
     ...summary(row),
     smokeNote: row.smokeNote,
+    basisText: row.basisText,
     preconditionMd: row.preconditionMd,
     sourceSnapshotId: row.sourceSnapshotId,
     steps: dto.testCaseResponse.shape.steps.parse(row.stepsJson),
     sourceRefs: dto.caseSourceRefs.parse(row.sourceRefsJson),
-    applicabilityMd: row.applicabilityMd,
     updatedBy: row.updatedByRelation,
   });
 }
 
-// Existing idempotency receipts describe the original write, before these columns existed.
+// Return historical receipts in the current response shape.
 function upgradeCaseReplay(result: unknown) {
   const receipt = z.looseObject({}).parse(result);
-  return Promise.resolve({ ...resetSmoke, ...receipt });
+  return Promise.resolve(
+    dto.testCaseResponse.strip().parse({ ...resetSmoke, basisText: null, ...receipt }),
+  );
 }
 
 const resetSmoke = { smokeStatus: 'pending', smokeNote: null } as const;
@@ -174,7 +175,7 @@ export class TestingCasesService {
     const [row] = z.array(lockedCaseSchema).parse(
       await tx.$queryRaw`
         SELECT id,requirement_id AS requirementId,version,state,steps_json AS stepsJson,
-          method,precondition_md AS preconditionMd,applicability_md AS applicabilityMd,
+          method,precondition_md AS preconditionMd,
           created_by AS createdBy,code,title,source_snapshot_id AS sourceSnapshotId
         FROM test_cases
         WHERE id=${caseId} AND tenant_id=${tenantId} AND project_id=${projectId}
@@ -417,11 +418,33 @@ export class TestingCasesService {
               projectId,
               requirementId,
             );
+            // New developer writes need the analysis baseline. A historical successful
+            // request can replay above without adding fields to its original payload.
+            if (sources) {
+              if (!body.basisText) {
+                throw new BusinessError(
+                  400,
+                  commonErrorCodes.FIELD_VALIDATION,
+                  'data.basisText is required for developer test case creation.',
+                );
+              }
+              if (!sources.snapshotId) {
+                throw new BusinessError(
+                  400,
+                  commonErrorCodes.FIELD_VALIDATION,
+                  'sources.snapshotId is required for developer test case creation.',
+                );
+              }
+              if (!source.sourceSnapshotId) {
+                throw new BusinessError(409, 'SOURCE_SNAPSHOT_UNAVAILABLE');
+              }
+            }
             if (
               sources &&
               (sources.requirementVersion !== source.version ||
                 sources.prdVersion !== source.prdVersion ||
-                sources.modulesVersion !== source.modulesVersion)
+                sources.modulesVersion !== source.modulesVersion ||
+                sources.snapshotId !== source.sourceSnapshotId)
             )
               throw new BusinessError(
                 409,
@@ -451,10 +474,10 @@ export class TestingCasesService {
                 priority: body.priority,
                 method: body.method,
                 preconditionMd: body.preconditionMd,
+                basisText: body.basisText,
                 stepsJson: dto.normalizeTestCaseSteps(body.steps),
                 sourceRefsJson: sources ? [{ kind: 'requirement', id: requirementId }] : [],
                 sourceSnapshotId: sources ? source.sourceSnapshotId : null,
-                applicabilityMd: body.applicabilityMd,
                 state: 'active',
                 version: 0,
                 createdBy: actor.userId,
@@ -548,8 +571,6 @@ export class TestingCasesService {
               (steps !== undefined && stepContentChanged(steps, current.stepsJson)) ||
               (body.preconditionMd !== undefined &&
                 body.preconditionMd !== current.preconditionMd) ||
-              (body.applicabilityMd !== undefined &&
-                body.applicabilityMd !== current.applicabilityMd) ||
               (body.method !== undefined && body.method !== current.method);
             const changed = await tx.testCases.updateMany({
               where: { id: caseId, tenantId, projectId, version: body.version },
@@ -564,16 +585,12 @@ export class TestingCasesService {
                 ...(body.preconditionMd !== undefined
                   ? { preconditionMd: body.preconditionMd }
                   : {}),
+                ...(body.basisText !== undefined ? { basisText: body.basisText } : {}),
                 ...(steps !== undefined ? { stepsJson: steps } : {}),
-                ...(body.applicabilityMd !== undefined
-                  ? { applicabilityMd: body.applicabilityMd }
-                  : {}),
                 version: { increment: 1 },
                 updatedBy: actor.userId,
                 ...(stepsChanged ||
-                ['preconditionMd', 'applicabilityMd', 'method'].some((field) =>
-                  Object.hasOwn(body, field),
-                )
+                ['preconditionMd', 'method'].some((field) => Object.hasOwn(body, field))
                   ? { executionStatus: 'pending' }
                   : {}),
                 ...(smokeBasisChanged ? resetSmoke : {}),

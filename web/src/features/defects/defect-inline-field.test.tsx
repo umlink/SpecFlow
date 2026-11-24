@@ -1,6 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ApiError } from '@/lib/api/client';
+import { QueryClient } from '@tanstack/react-query';
+import { defectKeys, recheckDefectRecord } from './queries';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { DefectInlineField } from './defect-inline-field';
 import type { DefectDetail } from './schemas';
@@ -58,9 +60,11 @@ const defect: DefectDetail = {
   fixedAt: null,
   closedAt: null,
 };
-const refresh = vi.fn<() => Promise<void>>();
+const refresh = vi.fn<(id: string) => Promise<void>>();
+const saved = vi.fn<(detail: DefectDetail) => Promise<void>>();
 beforeEach(() => {
   refresh.mockReset().mockResolvedValue(undefined);
+  saved.mockReset().mockResolvedValue(undefined);
   vi.mocked(api.updateDefect)
     .mockReset()
     .mockResolvedValue({ ...defect, version: 9 });
@@ -81,6 +85,7 @@ function field(
       field={kind}
       disabled={disabled}
       onRefresh={refresh}
+      onSaved={saved}
     />,
   );
 }
@@ -98,10 +103,33 @@ it('updates priority directly with the row version and full priority labels', as
       priority: 'P0',
     }),
   );
-  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+  expect(refresh).not.toHaveBeenCalled();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
+it('shows the pending update and restores the control while the list synchronizes', async () => {
+  let finish: (detail: DefectDetail) => void = () => undefined;
+  vi.mocked(api.updateDefect).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  field('priority');
+  open();
+  fireEvent.click(await screen.findByRole('menuitem', { name: /P0/ }));
+  const trigger = screen.getByRole('button', { name: /修改缺陷/ });
+  expect(trigger).toBeDisabled();
+  expect(trigger).toHaveAttribute('aria-busy', 'true');
+  expect(screen.getByRole('status', { name: '更新中' })).toBeInTheDocument();
+  fireEvent.click(trigger);
+  expect(api.updateDefect).toHaveBeenCalledOnce();
+  finish({ ...defect, priority: 'P0', version: 9 });
+  await waitFor(() => expect(trigger).toBeEnabled());
+  expect(saved).toHaveBeenCalledWith(expect.objectContaining({ version: 9 }));
+  expect(refresh).not.toHaveBeenCalled();
+});
 it('only offers allowed status transitions and directly starts processing', async () => {
   field('status');
   open();
@@ -170,7 +198,11 @@ it('reports each failed refresh after dismissal without repeating the write or d
   vi.mocked(api.transitionDefect).mockRejectedValueOnce(
     new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'conflict'),
   );
-  refresh.mockRejectedValue(new Error('offline'));
+  const cache = new QueryClient();
+  const detailKey = defectKeys.detail('tenant', 'project', 'defect');
+  cache.setQueryData(detailKey, defect, { updatedAt: 1 });
+  vi.mocked(api.getDefect).mockRejectedValue(new Error('offline'));
+  refresh.mockImplementation((id) => recheckDefectRecord(cache, 'tenant', 'project', id));
   field('status', { status: 'in_progress' });
   open();
   fireEvent.click(await screen.findByRole('menuitem', { name: '待需求设计' }));
@@ -185,6 +217,8 @@ it('reports each failed refresh after dismissal without repeating the write or d
       '刷新缺陷未完成，当前输入已保留，请重试。',
     );
     expect(refresh).toHaveBeenCalledTimes(attempt);
+    expect(api.getDefect).toHaveBeenCalledTimes(attempt);
+    expect(cache.getQueryData(detailKey)).toEqual(defect);
     fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByLabelText('处理说明')).toHaveValue('待核对的说明');
     expect(api.transitionDefect).toHaveBeenCalledTimes(1);

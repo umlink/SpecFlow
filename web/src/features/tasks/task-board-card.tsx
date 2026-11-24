@@ -1,5 +1,6 @@
+import { TruncatedText } from '@/components/common/truncated-text';
 import { useDraggable } from '@dnd-kit/core';
-import { GripVertical, MoreHorizontal, CalendarDays, GitBranch, UserRound } from 'lucide-react';
+import { Grip, MoreHorizontal, CalendarDays, GitBranch, UserRound } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardContent, CardFooter, CardTitle } from '@/components/ui/card';
@@ -45,7 +46,8 @@ export function TaskBoardCard({
     <div
       ref={setNodeRef}
       data-task-card={task.id}
-      className={cn('pb-3', (isDragging || saving) && 'opacity-50')}
+      className={cn('pb-3', isDragging && 'opacity-50')}
+      aria-busy={saving || undefined}
     >
       <Card size="sm">
         <CardHeader>
@@ -64,7 +66,7 @@ export function TaskBoardCard({
                   {...listeners}
                   aria-label={`拖动任务 ${task.title}`}
                 >
-                  <GripVertical />
+                  <Grip />
                 </Button>
               )}
               <DropdownMenu>
@@ -154,9 +156,7 @@ export function TaskBoardCard({
           )}
         </CardContent>
         <CardFooter className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5 text-xs text-muted-foreground">
-          <span className="max-w-36 truncate" title={iterationName}>
-            {iterationName}
-          </span>
+          <TruncatedText text={iterationName} className="max-w-36" />
           {task.dueDate && (
             <span className="flex items-center gap-1">
               <CalendarDays className="size-3" />

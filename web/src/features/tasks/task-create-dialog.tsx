@@ -32,12 +32,10 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@/components/ui/dropdown-menu';
-import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes } from '@/lib/api/error-codes';
 import { uploadAttachment } from '@/features/work-items/api';
 import { priorityLabels } from '@/features/projects';
-import { IterationSearchSelect } from '@/features/iterations';
 import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requirements';
 import type { RequirementDetail } from '@/features/requirements';
 import { createTask } from './api';
@@ -48,7 +46,6 @@ import type { TaskDetail, TaskFormValues } from './schemas';
 export function CreateTaskDialog({
   tenantId,
   projectId,
-  onCreated,
   parent,
   requirement,
   autoOpen = false,
@@ -56,7 +53,6 @@ export function CreateTaskDialog({
 }: {
   tenantId: string;
   projectId: string;
-  onCreated: (task: TaskDetail) => void;
   parent?: TaskDetail;
   requirement?: RequirementDetail;
   autoOpen?: boolean;
@@ -83,7 +79,6 @@ export function CreateTaskDialog({
       priority: 'P2',
       assigneeId: '',
       requirementId: requirement?.id ?? parent?.requirementId ?? '',
-      iterationId: requirement?.iterationId ?? parent?.iterationId ?? '',
       estimateHours: '',
       dueDate: '',
     },
@@ -94,7 +89,6 @@ export function CreateTaskDialog({
   const descriptionMd = useWatch({ control: form.control, name: 'descriptionMd' });
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const requirementId = useWatch({ control: form.control, name: 'requirementId' });
-  const iterationId = useWatch({ control: form.control, name: 'iterationId' });
   const requirementQuery = useQuery({
     ...requirementDetailQuery(tenantId, projectId, requirementId || ''),
     enabled: open && Boolean(requirementId) && !requirement,
@@ -128,12 +122,8 @@ export function CreateTaskDialog({
     form.clearErrors('root');
     try {
       const task = await mutation.mutateAsync(values);
-      idempotency.current = null;
-      await invalidateTaskScope(queryClient, tenantId, projectId, task.id);
-      if (!live.current) return;
-      setOpen(false);
-      setFull(false);
-      onCreated(task);
+      if (live.current) changeOpen(false);
+      void invalidateTaskScope(queryClient, tenantId, projectId, task.id).catch(() => undefined);
     } catch (error) {
       if (!live.current) return;
       if (error instanceof ApiError && error.code !== clientErrorCodes.NETWORK_ERROR)
@@ -188,7 +178,7 @@ export function CreateTaskDialog({
                   </FieldLabel>
                   <TitleInput
                     id="task-title"
-                    placeholder="输入任务名称"
+                    placeholder="例如 补齐列表错误提示"
                     aria-invalid={Boolean(errors.title)}
                     maxLength={200}
                     {...form.register('title')}
@@ -316,36 +306,20 @@ export function CreateTaskDialog({
                 </div>
                 <FieldError errors={[errors.estimateHours]} />
               </Field>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0 text-xs text-muted-foreground">关联需求</span>
-                <RequirementSearchSelect
-                  tenantId={tenantId}
-                  projectId={projectId}
-                  value={requirementId ?? ''}
-                  selectedLabel={linkedRequirement?.title}
-                  disabled={Boolean(requirement) || mutation.isPending}
-                  onChange={(value) => {
-                    setConfirmCompleted(false);
-                    form.setValue('requirementId', value ?? '');
-                  }}
-                />
-              </div>
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0 text-xs text-muted-foreground">所属迭代</span>
-                <IterationSearchSelect
-                  tenantId={tenantId}
-                  projectId={projectId}
-                  mode="assign"
-                  value={
-                    requirementId ? (linkedRequirement?.iterationId ?? '') : (iterationId ?? '')
-                  }
-                  selectedLabel={requirementId ? '跟随需求当前迭代' : undefined}
-                  disabled={Boolean(requirementId) || mutation.isPending}
-                  onChange={(value) => form.setValue('iterationId', value ?? '')}
-                />
-              </div>
+              <RequirementSearchSelect
+                tenantId={tenantId}
+                projectId={projectId}
+                className="min-w-[min(10rem,100%)] max-w-[min(300px,100%)] flex-1"
+                value={requirementId ?? ''}
+                selectedLabel={linkedRequirement?.title}
+                selectedLabelPrefix="需求："
+                showOptionDetails
+                disabled={Boolean(requirement) || mutation.isPending}
+                onChange={(value) => {
+                  setConfirmCompleted(false);
+                  form.setValue('requirementId', value ?? '');
+                }}
+              />
             </div>
           </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col">
@@ -419,6 +393,8 @@ export function CreateTaskDialog({
             </Button>
             <Button
               type="submit"
+              busy={mutation.isPending}
+              busyLabel="提交中…"
               disabled={
                 mutation.isPending ||
                 !canWrite ||
@@ -428,7 +404,7 @@ export function CreateTaskDialog({
                 (linkedRequirement?.status === 'done' && !confirmCompleted)
               }
             >
-              {mutation.isPending && <Spinner data-icon="inline-start" />}创建任务
+              创建任务
             </Button>
           </footer>
         </form>

@@ -32,7 +32,8 @@ it('keeps selected labels and the dialog open when an item version conflicts', a
   fireEvent.click(screen.getByRole('button', { name: '保存标签' }));
   await screen.findByText(/标签已被更新/);
   expect(save).toHaveBeenCalledWith(['label']);
-  expect(screen.getByRole('checkbox', { name: '前端' })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  expect(await screen.findByRole('checkbox', { name: '前端' })).toBeChecked();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
 });
 it('sends the catalog version and retains the edited name after conflicts', async () => {
@@ -62,6 +63,7 @@ it('does not silently adopt a refreshed label version until its conflicting inpu
     target: { value: '我的标签' },
   });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  fireEvent.click(await screen.findByRole('button', { name: '知道了' }));
   const review = await screen.findByRole('button', { name: '查看最新内容' });
   vi.mocked(api.listLabels).mockResolvedValue({
     items: [{ ...label, name: '服务端标签', version: 7 }],

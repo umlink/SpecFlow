@@ -3,6 +3,8 @@ import { useRef, useState, type ComponentProps } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Download, Eye, Paperclip, Trash2 } from 'lucide-react';
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { DataTable, DataTableValue } from '@/components/common/data-table';
+import type { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -24,7 +26,7 @@ import { AttachmentThumb } from '@/components/business/attachment-image';
 import { FileLink } from '@/components/business/file-link';
 import { paths } from '@/lib/paths';
 import { documentAttachmentsQuery, documentKeys } from './queries';
-import type { AttachmentDocumentType } from './schemas';
+import type { AttachmentDocumentType, DocumentAttachment } from './schemas';
 
 function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -256,6 +258,97 @@ export function DocumentAttachmentsCard({
   const items = (query.data?.items ?? []).filter(
     (item) => item.referenceType === 'mount' && !mountChanges.removed.includes(item.id),
   );
+  const tableLayout = documentType === 'task';
+  function fileCell(item: DocumentAttachment) {
+    return (
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        {!tableLayout && item.mimeType.startsWith('image/') && (
+          <AttachmentThumb
+            attachmentId={item.id}
+            name={item.originalName}
+            onOpen={() => void onPreview(item)}
+          />
+        )}
+        <FileLink
+          className="min-w-0 flex-1 bg-transparent px-0 hover:bg-transparent"
+          href={paths.attachment(tenantId, projectId, item.id, item.originalName)}
+          name={item.originalName}
+        />
+      </div>
+    );
+  }
+  function actionsCell(item: DocumentAttachment) {
+    return (
+      <span className="flex shrink-0 gap-1">
+        {!iconActions && item.mimeType.startsWith('image/') && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`复制 ${item.originalName} 的正文引用`}
+            onClick={() => void copyInlineReference(item)}
+          >
+            {copiedId === item.id ? <Check /> : <Copy />}
+            {copiedId === item.id ? '已复制' : '复制引用'}
+          </Button>
+        )}
+        {(item.mimeType.startsWith('image/') || item.mimeType === 'application/pdf') && (
+          <AttachmentAction
+            label="预览"
+            iconOnly={iconActions}
+            aria-label={`预览 ${item.originalName}`}
+            disabled={previewBusy}
+            onClick={() => void onPreview(item)}
+          >
+            <Eye />
+          </AttachmentAction>
+        )}
+        <AttachmentAction
+          label="下载"
+          iconOnly={iconActions}
+          aria-label={`下载 ${item.originalName}`}
+          disabled={download.isPending}
+          onClick={() => void onDownload({ id: item.id, name: item.originalName })}
+        >
+          <Download />
+        </AttachmentAction>
+        <AttachmentAction
+          label={iconActions ? '移除' : '移除挂载'}
+          iconOnly={iconActions}
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          aria-label={`移除 ${item.originalName} 的挂载`}
+          disabled={disabled || busy}
+          onClick={() => {
+            setError(null);
+            setRemoveTarget({ ...item, version });
+          }}
+        >
+          <Trash2 />
+        </AttachmentAction>
+      </span>
+    );
+  }
+  const columns: ColumnDef<DocumentAttachment>[] = [
+    { id: 'name', header: '文件名', size: 320, accessorFn: fileCell, cell: DataTableValue },
+    {
+      id: 'size',
+      header: '大小',
+      size: 96,
+      accessorFn: (item) => (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {formatSize(item.sizeBytes)}
+        </span>
+      ),
+      cell: DataTableValue,
+    },
+    {
+      id: 'actions',
+      header: '操作',
+      size: iconActions ? 128 : 288,
+      accessorFn: actionsCell,
+      cell: DataTableValue,
+    },
+  ];
   return (
     <Card
       className={
@@ -265,7 +358,9 @@ export function DocumentAttachmentsCard({
       }
     >
       <CardHeader className={variant === 'section' ? 'px-0' : undefined}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div
+          className={`flex flex-wrap justify-between gap-3 ${tableLayout ? 'items-center' : 'items-start'}`}
+        >
           <div className="min-w-0">
             <CardTitle className={variant === 'section' ? 'text-sm font-bold' : undefined}>
               附件
@@ -339,92 +434,54 @@ export function DocumentAttachmentsCard({
             </Button>
           </>
         )}
-        {query.isPending && (
-          <p role="status" aria-label="正在加载附件" className="py-2 text-sm text-muted-foreground">
-            正在加载附件…
-          </p>
-        )}
-        {items.length > 0 && (
-          <ul className="flex list-none flex-col divide-y divide-border p-0">
-            {items.map((item) => (
-              <li
-                key={item.referenceId}
-                className="flex flex-wrap items-center gap-3 py-2.5 text-sm"
+        {tableLayout ? (
+          (query.isPending || query.isSuccess || items.length > 0) && (
+            <DataTable
+              label="附件列表"
+              showHeading={false}
+              showFooter={false}
+              columns={columns}
+              data={items}
+              isLoading={query.isPending}
+              getRowId={(item) => item.referenceId}
+              resetKey={documentId}
+              growColumnId="name"
+              stickyLastColumn
+              maxVisibleRows={6}
+              emptyState="还没有附件"
+            />
+          )
+        ) : (
+          <>
+            {query.isPending && (
+              <p
+                role="status"
+                aria-label="正在加载附件"
+                className="py-2 text-sm text-muted-foreground"
               >
-                {item.mimeType.startsWith('image/') && item.referenceType === 'mount' && (
-                  <AttachmentThumb
-                    attachmentId={item.id}
-                    name={item.originalName}
-                    onOpen={() => void onPreview(item)}
-                  />
-                )}
-                <FileLink
-                  className="min-w-0 flex-1 bg-transparent px-0 hover:bg-transparent"
-                  href={paths.attachment(tenantId, projectId, item.id, item.originalName)}
-                  name={item.originalName}
-                />
-                <Badge variant={item.referenceType === 'inline' ? 'secondary' : 'outline'}>
-                  {item.referenceType === 'inline' ? '描述内嵌' : '普通附件'}
-                </Badge>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {formatSize(item.sizeBytes)}
-                </span>
-                <span className="flex shrink-0 gap-1">
-                  {!iconActions && item.mimeType.startsWith('image/') && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`复制 ${item.originalName} 的正文引用`}
-                      onClick={() => void copyInlineReference(item)}
-                    >
-                      {copiedId === item.id ? <Check /> : <Copy />}
-                      {copiedId === item.id ? '已复制' : '复制引用'}
-                    </Button>
-                  )}
-                  {(item.mimeType.startsWith('image/') || item.mimeType === 'application/pdf') && (
-                    <AttachmentAction
-                      label="预览"
-                      iconOnly={iconActions}
-                      aria-label={`预览 ${item.originalName}`}
-                      disabled={previewBusy}
-                      onClick={() => void onPreview(item)}
-                    >
-                      <Eye />
-                    </AttachmentAction>
-                  )}
-                  <AttachmentAction
-                    label="下载"
-                    iconOnly={iconActions}
-                    aria-label={`下载 ${item.originalName}`}
-                    disabled={download.isPending}
-                    onClick={() => void onDownload({ id: item.id, name: item.originalName })}
+                正在加载附件…
+              </p>
+            )}
+            {items.length > 0 && (
+              <ul className="flex list-none flex-col divide-y divide-border p-0">
+                {items.map((item) => (
+                  <li
+                    key={item.referenceId}
+                    className="flex flex-wrap items-center gap-3 py-2.5 text-sm"
                   >
-                    <Download />
-                  </AttachmentAction>
-                  {item.referenceType === 'mount' ? (
-                    <AttachmentAction
-                      label={iconActions ? '移除' : '移除挂载'}
-                      iconOnly={iconActions}
-                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      aria-label={`移除 ${item.originalName} 的挂载`}
-                      disabled={disabled || busy}
-                      onClick={() => {
-                        setError(null);
-                        setRemoveTarget({ ...item, version });
-                      }}
-                    >
-                      <Trash2 />
-                    </AttachmentAction>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">编辑正文可移除内嵌引用</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+                    {fileCell(item)}
+                    <Badge variant="outline">普通附件</Badge>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {formatSize(item.sizeBytes)}
+                    </span>
+                    {actionsCell(item)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {query.isSuccess && !items.length && <EmptyState icon={Paperclip} title="还没有附件" />}
+          </>
         )}
-        {query.isSuccess && !items.length && <EmptyState icon={Paperclip} title="还没有附件" />}
       </CardContent>
       <FeedbackDialog
         type="confirm"

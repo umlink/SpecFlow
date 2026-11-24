@@ -158,7 +158,6 @@ export class TestingImportService {
               method: z.infer<typeof dto.testCaseCreate>['method'];
               preconditionMd: string | null | undefined;
               stepsJson: ReturnType<typeof dto.normalizeTestCaseSteps>;
-              applicabilityMd: string | null | undefined;
             }[] = [];
             const existing = new Set(
               existingCases.map(
@@ -213,7 +212,6 @@ export class TestingImportService {
                   method: method(row.method || 'manual'),
                   preconditionMd: row.preconditionMd,
                   steps: row.steps,
-                  applicabilityMd: row.applicabilityMd,
                 });
               if (!input.success) {
                 invalid(input.error.issues[0]?.message ?? '用例字段不合法。');
@@ -247,7 +245,6 @@ export class TestingImportService {
                 method: input.data.method,
                 preconditionMd: input.data.preconditionMd,
                 stepsJson: normalizedSteps,
-                applicabilityMd: input.data.applicabilityMd,
               });
               importedCount++;
               existing.add(duplicateKey);
@@ -286,7 +283,6 @@ export class TestingImportService {
                   preconditionMd: item.preconditionMd ?? null,
                   stepsJson: item.stepsJson,
                   sourceRefsJson: [],
-                  applicabilityMd: item.applicabilityMd ?? null,
                   state: 'active',
                   executionStatus: 'pending',
                   createdBy: actor.userId,
@@ -356,7 +352,6 @@ export class TestingImportService {
             '预期结果',
             '',
             '',
-            '',
           ]);
         else
           yield await Promise.resolve([
@@ -373,7 +368,6 @@ export class TestingImportService {
             '',
             '操作',
             '预期结果',
-            '',
             '',
             '',
           ]);

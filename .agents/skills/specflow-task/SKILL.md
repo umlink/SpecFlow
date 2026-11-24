@@ -2,10 +2,10 @@
 name: specflow-task
 description: 新建或更新本人 SpecFlow 任务，或在目标仓库执行任务、保存方案、开发验证并确认交付回写。支持独立查询、仅验证或已有交付的完成回写，不强制重走执行流程。
 metadata:
-  version: 3.0.0
+  version: 4.0.0
 ---
 
-版本：`3.0.0`。
+版本：`4.0.0`。
 
 # SpecFlow 本人任务
 

@@ -707,6 +707,7 @@ export function RequirementResourcesPanel({
               名称
               <Input
                 id="resource-edit-name"
+                placeholder="例如 验收清单"
                 value={name}
                 maxLength={200}
                 required

@@ -93,7 +93,7 @@ for (const width of [1440, 1280, 1024]) {
         return json(task(child, '浏览器创建的子任务', fixtureTaskId));
       if (path.endsWith('/children'))
         return json({
-          items: [task(child, '独立子任务', fixtureTaskId)],
+          items: [task(child, created ? '浏览器创建的子任务' : '独立子任务', fixtureTaskId)],
           total: 1,
           completed: 0,
           cancelled: 0,
@@ -131,8 +131,8 @@ for (const width of [1440, 1280, 1024]) {
     expect(assigned).toBe(true);
     await page.getByRole('tab', { name: /子任务/ }).click();
     await expect(page.getByRole('link', { name: /独立子任务/ })).toBeVisible();
-    await expect(page.getByText('父任务直接记录 0.50h')).toBeVisible();
-    await page.getByText('父任务直接记录 0.50h').scrollIntoViewIfNeeded();
+    await expect(page.getByText('父任务直接记录 0.50h')).toHaveCount(0);
+    await page.getByRole('table', { name: '子任务列表', exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({
       path: test.info().outputPath(`labels-subtasks-${width}.png`),
       fullPage: true,
@@ -141,11 +141,13 @@ for (const width of [1440, 1280, 1024]) {
     const create = page.getByRole('dialog', { name: '新建子任务' });
     await create.getByLabel('标题', { exact: true }).fill('浏览器创建的子任务');
     await create.getByRole('button', { name: '创建任务', exact: true }).click();
-    await expect(
-      page.getByRole('button', { name: '浏览器创建的子任务', exact: true }),
-    ).toBeVisible();
+    await expect(create).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`taskId=${fixtureTaskId}`));
+    const createdChild = page.getByRole('link', { name: '浏览器创建的子任务', exact: true });
+    await expect(createdChild).toBeVisible();
     expect(created).toBe(true);
     expect(creation).toMatchObject({ parentTaskId: fixtureTaskId });
+    await createdChild.click();
     await page.getByRole('tab', { name: /子任务/ }).click();
     await expect(page.getByRole('link', { name: '返回父任务' })).toHaveAttribute(
       'href',

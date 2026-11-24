@@ -59627,6 +59627,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -59695,12 +59701,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -59738,10 +59738,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -59968,6 +59968,15 @@
                           "null"
                         ]
                       },
+                      "basisText": {
+                        "description": "Non-null and required for new developer test case creation.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
                       "steps": {
                         "minItems": 1,
                         "maxItems": 30,
@@ -59997,12 +60006,6 @@
                           ],
                           "additionalProperties": false
                         }
-                      },
-                      "applicabilityMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
                       }
                     },
                     "required": [
@@ -60030,6 +60033,12 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
+                      },
+                      "snapshotId": {
+                        "description": "Required for new developer test case creation.",
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       }
                     },
                     "required": [
@@ -60225,6 +60234,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -60293,12 +60308,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -60336,10 +60345,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -60570,6 +60579,14 @@
                           "null"
                         ]
                       },
+                      "basisText": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
                       "steps": {
                         "minItems": 1,
                         "maxItems": 30,
@@ -60599,12 +60616,6 @@
                           ],
                           "additionalProperties": false
                         }
-                      },
-                      "applicabilityMd": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
                       }
                     },
                     "required": [
@@ -60797,6 +60808,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -60865,12 +60882,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -60908,10 +60919,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -61308,6 +61319,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -61376,12 +61393,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -61419,10 +61430,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -61846,6 +61857,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -61914,12 +61931,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -61957,10 +61968,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -62588,6 +62599,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -62656,12 +62673,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -62699,10 +62710,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -63085,6 +63096,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -63153,12 +63170,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -63196,10 +63207,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -69185,6 +69196,14 @@
                       "null"
                     ]
                   },
+                  "basisText": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
                   "steps": {
                     "minItems": 1,
                     "maxItems": 30,
@@ -69214,12 +69233,6 @@
                       ],
                       "additionalProperties": false
                     }
-                  },
-                  "applicabilityMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
                   }
                 },
                 "required": [
@@ -69402,6 +69415,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -69470,12 +69489,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -69513,10 +69526,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -71113,6 +71126,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -71181,12 +71200,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -71224,10 +71237,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -71485,6 +71498,14 @@
                       "null"
                     ]
                   },
+                  "basisText": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
                   "steps": {
                     "minItems": 1,
                     "maxItems": 30,
@@ -71514,12 +71535,6 @@
                       ],
                       "additionalProperties": false
                     }
-                  },
-                  "applicabilityMd": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
                   }
                 },
                 "required": [
@@ -71699,6 +71714,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -71767,12 +71788,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -71810,10 +71825,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -72485,6 +72500,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -72553,12 +72574,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -72596,10 +72611,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -73039,6 +73054,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -73107,12 +73128,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -73150,10 +73165,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -73552,6 +73567,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -73620,12 +73641,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -73663,10 +73678,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false
@@ -74065,6 +74080,12 @@
                             "null"
                           ]
                         },
+                        "basisText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "sourceSnapshotId": {
                           "type": [
                             "string",
@@ -74133,12 +74154,6 @@
                             "additionalProperties": false
                           }
                         },
-                        "applicabilityMd": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "updatedBy": {
                           "type": "object",
                           "properties": {
@@ -74176,10 +74191,10 @@
                         "createdAt",
                         "updatedAt",
                         "smokeNote",
+                        "basisText",
                         "preconditionMd",
                         "steps",
                         "sourceRefs",
-                        "applicabilityMd",
                         "updatedBy"
                       ],
                       "additionalProperties": false

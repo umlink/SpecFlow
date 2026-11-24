@@ -167,6 +167,15 @@ function harness(entry: string) {
   );
 }
 describe('task list page', () => {
+  it('keeps the task filters and table columns visible while the list loads', () => {
+    vi.mocked(api.listTasks).mockReturnValue(new Promise(() => {}));
+    harness(`/organizations/${tenantA}/projects/${projectA}/tasks`);
+    expect(screen.getByLabelText('按需求筛选', { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '看板' })).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: '任务列表' });
+    expect(table).toHaveAttribute('aria-busy', 'true');
+    expect(within(table).getByRole('columnheader', { name: /^关联需求/ })).toBeInTheDocument();
+  });
   it('renders related requirements alongside iterations and opens the task on click', async () => {
     vi.mocked(api.listTasks).mockResolvedValue({
       items: [
@@ -305,11 +314,13 @@ describe('task list page', () => {
     await user.type(screen.getByLabelText('阻塞原因'), '等待接口');
     fireEvent.click(screen.getByRole('button', { name: '确认阻塞' }));
     await screen.findByText(/任务已被他人更新/);
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByLabelText('阻塞原因')).toHaveValue('等待接口');
     expect(screen.getByRole('button', { name: '确认阻塞' })).toBeDisabled();
     expect(api.getTask).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '加载最新任务' }));
     await screen.findByText(/已加载最新任务/);
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByLabelText('阻塞原因')).toHaveValue('等待接口');
     fireEvent.click(screen.getByRole('button', { name: '确认阻塞' }));
     await waitFor(() => expect(api.transitionTask).toHaveBeenCalledTimes(2));
@@ -326,6 +337,7 @@ describe('task list page', () => {
     fireEvent.click(screen.getByRole('button', { name: '修改任务 FLOW-T-1 的优先级' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /P0/ }));
     await screen.findByText(/提交结果暂时未知/);
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(api.updateTaskFields).toHaveBeenCalledOnce();
     expect(api.getTask).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: '确认更新优先级' })).toBeDisabled();
@@ -449,6 +461,7 @@ describe('task list page', () => {
         `/organizations/${tenantA}/projects/${projectA}/tasks?${parameter}=${requirementA}&status=todo`,
       );
       await screen.findByText('所选需求不可用');
+      fireEvent.click(screen.getByRole('button', { name: '知道了' }));
       expect(api.listTasks).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: '清除需求筛选' }));
       await screen.findByText('实现登录表单校验');

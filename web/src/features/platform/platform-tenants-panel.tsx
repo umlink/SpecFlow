@@ -161,6 +161,7 @@ function InviteDialog({
                 <FieldLabel htmlFor="owner-email">负责人邮箱</FieldLabel>
                 <Input
                   id="owner-email"
+                  placeholder="name@example.com"
                   type="email"
                   autoComplete="off"
                   aria-invalid={Boolean(form.formState.errors.ownerEmail)}
@@ -258,6 +259,7 @@ function CreateTenantDialog({ onClose }: { onClose: () => void }) {
                 <FieldLabel htmlFor="tenant-name">组织名称</FieldLabel>
                 <Input
                   id="tenant-name"
+                  placeholder="例如 产品研发中心"
                   aria-invalid={Boolean(form.formState.errors.name)}
                   {...form.register('name')}
                 />
@@ -280,6 +282,7 @@ function CreateTenantDialog({ onClose }: { onClose: () => void }) {
                 <FieldLabel htmlFor="tenant-owner">负责人邮箱</FieldLabel>
                 <Input
                   id="tenant-owner"
+                  placeholder="name@example.com"
                   type="email"
                   autoComplete="off"
                   aria-invalid={Boolean(form.formState.errors.ownerEmail)}

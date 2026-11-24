@@ -16,7 +16,7 @@ import { Empty, EmptyHeader, EmptyDescription, EmptyTitle } from '@/components/u
 import { projectQuery, taskStatusLabels } from '@/features/projects';
 import { ApiError, isAbortError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
-import { cancelTaskReads, invalidateTaskScope } from './queries';
+import { cancelTaskReads, invalidateTaskScope, taskListQuery } from './queries';
 import { syncTaskListWrite } from './task-list-cache';
 import { taskSummarySchema } from './schemas';
 import type { TaskSummary } from './schemas';
@@ -130,10 +130,27 @@ export function TaskBoard({
     try {
       const updated = await performRequest(tenantId, projectId, current, reason);
       await cancelTaskReads(client, tenantId, projectId, updated.id);
-      const detailIsCurrent = syncTaskListWrite(client, tenantId, projectId, updated);
-      void invalidateTaskScope(client, tenantId, projectId, updated.id, {
+      const target = boardStatuses.find(
+        (status) => status === current.action && status === updated.status,
+      );
+      const targetKey =
+        target && (!filters.status || filters.status === target)
+          ? taskListQuery(tenantId, projectId, { ...filters, status: target }, 30, 'board').queryKey
+          : undefined;
+      const detailIsCurrent = syncTaskListWrite(
+        client,
+        tenantId,
+        projectId,
+        updated,
+        target ? current.task : undefined,
+      );
+      const refresh = invalidateTaskScope(client, tenantId, projectId, updated.id, {
         detailIsCurrent,
-      }).catch(() => undefined);
+        preserveBoardWindow: Boolean(target),
+      });
+      // When the destination is still loading, leave the card in place until its first page arrives.
+      if (targetKey && !client.getQueryData(targetKey)) await refresh.catch(() => undefined);
+      else void refresh.catch(() => undefined);
       if (!live.current) return;
       setRequest(null);
       setUnknown(false);
@@ -141,10 +158,14 @@ export function TaskBoard({
       if (!live.current || isAbortError(cause)) return;
       const unresolved =
         !(cause instanceof ApiError) || cause.status === null || cause.status >= 500;
+      setMove(null);
       setUnknown(unresolved);
       setFeedbackType(unresolved ? 'warning' : 'error');
       setError(boardFailure(cause));
-      await invalidateTaskScope(client, tenantId, projectId, current.task.id);
+      if (!unresolved)
+        void invalidateTaskScope(client, tenantId, projectId, current.task.id).catch(
+          () => undefined,
+        );
     } finally {
       lock.current = false;
       if (live.current) setMove(null);

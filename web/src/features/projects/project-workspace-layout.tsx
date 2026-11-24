@@ -198,7 +198,7 @@ export function ProjectWorkspaceLayout() {
             </Tooltip>
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 items-center gap-1.5">
-                <h1 className="min-w-0 flex-1" title={project.name}>
+                <h1 className="min-w-0 flex-1">
                   <ProjectSwitcher key={tenantId} tenantId={tenantId} project={project} />
                 </h1>
                 <Badge variant="secondary" className="font-mono">

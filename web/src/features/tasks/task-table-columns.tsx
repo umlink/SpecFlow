@@ -22,12 +22,10 @@ export function taskTableColumns(
       enableHiding: false,
       cell: ({ row }) => (
         <span className="flex min-w-0 flex-1 items-center gap-1">
-          <span
-            title={row.original.code}
-            className="min-w-0 flex-1 truncate font-mono text-[11px] font-semibold text-muted-foreground"
-          >
-            {row.original.code}
-          </span>
+          <TruncatedText
+            text={row.original.code}
+            className="flex-1 font-mono text-[11px] font-semibold text-muted-foreground"
+          />
           <CopyCodeButton code={row.original.code} />
         </span>
       ),
@@ -40,15 +38,21 @@ export function taskTableColumns(
       minSize: 260,
       enableHiding: false,
       cell: ({ row }) => (
-        <button
-          type="button"
-          onClick={() => onOpen(row.original)}
-          aria-label={`打开任务 ${row.original.title}`}
-          title={row.original.title}
-          className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        <TruncatedText
+          text={row.original.title}
+          render={
+            <button
+              type="button"
+              onClick={() => onOpen(row.original)}
+              aria-label={`打开任务 ${row.original.title}`}
+              className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            />
+          }
         >
           <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="min-w-0 flex-1 truncate font-medium">{row.original.title}</span>
+            <span data-overflow-text className="min-w-0 flex-1 truncate font-medium">
+              {row.original.title}
+            </span>
             <span className="flex min-w-0 max-w-[45%] items-center gap-2 overflow-hidden text-[11px] text-muted-foreground [&>div]:flex-nowrap">
               {row.original.parentTaskId && (
                 <span className="inline-flex shrink-0 items-center gap-1">
@@ -63,7 +67,7 @@ export function taskTableColumns(
             className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
             aria-hidden="true"
           />
-        </button>
+        </TruncatedText>
       ),
     },
     {
@@ -88,12 +92,10 @@ export function taskTableColumns(
       size: 128,
       minSize: 96,
       cell: ({ row }) => (
-        <span
-          title={row.original.assignee?.displayName ?? '未分配'}
-          className="truncate text-xs text-muted-foreground"
-        >
-          {row.original.assignee?.displayName ?? '未分配'}
-        </span>
+        <TruncatedText
+          text={row.original.assignee?.displayName ?? '未分配'}
+          className="text-xs text-muted-foreground"
+        />
       ),
     },
     {
@@ -122,11 +124,7 @@ export function taskTableColumns(
         const name = row.original.iterationId
           ? (iterationNames.get(row.original.iterationId) ?? '迭代')
           : '未排入迭代';
-        return (
-          <span title={name} className="truncate text-xs text-muted-foreground">
-            {name}
-          </span>
-        );
+        return <TruncatedText text={name} className="text-xs text-muted-foreground" />;
       },
     },
     {

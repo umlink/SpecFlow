@@ -62,4 +62,6 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerTaskContext; sha256: 5c86e6057f5693c5ebbf7e55dc3a16cc53dee2e20fda0b3f02b74ba576cb0123; source: server/openapi.json; checked: 2026-11-18 -->
+任务负责人的 `assignee` 摘要包含成员 ID、显示名和头像地址。关联需求中的资料目录和任务摘要见[需求上下文](get-requirement.md)。
+
+<!-- contract-operation: developerTaskContext; sha256: 9ba52fcdb16c6ba42127fc65ac70f885a3d0e725cd5c57de15b3998980fcb769; source: server/openapi.json; checked: 2026-11-24 -->

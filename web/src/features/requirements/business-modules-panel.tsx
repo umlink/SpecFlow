@@ -174,7 +174,10 @@ export function BusinessModulesPanel({
       throw cause;
     }
   }
-  if (restricted || (query.error instanceof ApiError && query.error.status === 403))
+  if (
+    restricted ||
+    (query.error instanceof ApiError && [401, 403].includes(query.error.status ?? 0))
+  )
     return <FeedbackDialog message="无权访问业务模块。" eventKey={query.error ?? error} />;
   return (
     <Card variant="section">
@@ -184,19 +187,27 @@ export function BusinessModulesPanel({
       </CardHeader>
       <CardContent>
         <div className="space-y-2 rounded-lg bg-primary/5 px-4 py-3">
+          {query.isError && query.error !== reviewReadError && (
+            <FeedbackDialog
+              title="模块加载失败"
+              message={query.error.message}
+              eventKey={query.errorUpdatedAt}
+            />
+          )}
           {query.isPending ? (
             <p className="text-sm text-muted-foreground">加载中…</p>
-          ) : query.isError ? (
-            <>
-              <FeedbackDialog
-                title="模块加载失败"
-                message={query.error !== reviewReadError ? '请重试加载业务模块。' : null}
-                eventKey={query.error}
-              />
-              <Button size="sm" variant="link" onClick={() => void query.refetch()}>
-                重试
+          ) : !query.data || queryUnavailable ? (
+            !queryUnavailable && (
+              <Button
+                size="sm"
+                variant="link"
+                busy={query.isFetching}
+                busyLabel="加载中…"
+                onClick={() => void query.refetch()}
+              >
+                重新加载模块
               </Button>
-            </>
+            )
           ) : (
             <>
               {!query.data.items.length && !editing && (

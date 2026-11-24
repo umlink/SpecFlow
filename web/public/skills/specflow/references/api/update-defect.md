@@ -21,7 +21,12 @@
     "defectId": "{{defectId}}",
     "data": {
       "version": "{{version}}",
-      "title": "{{title}}"
+      "title": "{{title}}",
+      "descriptionMd": "{{descriptionMd}}",
+      "category": "{{category}}",
+      "severity": "{{severity}}",
+      "scene": "{{scene}}",
+      "priority": "{{priority}}"
     }
   }
 }
@@ -39,4 +44,4 @@
 
 此操作无幂等键，禁止自动重放；保留草稿与未知结果，核对后由用户确认后续具体操作。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerUpdateDefect; sha256: 8bb9fda23a720b1deacf798f784376dd6caf26a2ab663308b70171de4da6fa62; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerUpdateDefect; sha256: 8bb9fda23a720b1deacf798f784376dd6caf26a2ab663308b70171de4da6fa62; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

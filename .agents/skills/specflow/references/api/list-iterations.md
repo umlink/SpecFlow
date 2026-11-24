@@ -58,4 +58,4 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 选定后在创建确认中展示真实迭代名称/编码，提交其真实 ID；创建时服务端再次检查同项目及可用状态。若期间已发布，保留需求草稿，请用户重新选择或跳过，不静默替换。失败按通用协议有界处理，404/HTML 说明目标版本可能尚未部署，不用网页 JWT、MCP 或数据库绕过。
 
-<!-- contract-operation: developerAvailableIterations; sha256: eea9e32c8761d75249371a2fed69a48c3cb4d013e1582273f56888e1d9e14145; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerAvailableIterations; sha256: eea9e32c8761d75249371a2fed69a48c3cb4d013e1582273f56888e1d9e14145; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

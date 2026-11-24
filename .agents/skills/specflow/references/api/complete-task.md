@@ -43,7 +43,7 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 ## 调用前
 
-先读当前任务、关联需求和采用 PRD。仅当前负责人、执行态与有效项目可写；expectedVersion/requirementVersion/sources 规则同 update-task-state。展示具体交付、检查与未验证项取得确认；检查通过不自动授权完成，失败/未运行由用户判断是否满足边界。
+先读当前任务、关联需求和采用 PRD。仅登记既有交付时，将执行记录中的任务版本、需求版本及采用资料修订与本次读取逐项核对；版本变化时先比较差异，不能直接换用新版本提交旧结论。仅当前负责人、执行态与有效项目可写；expectedVersion/requirementVersion/sources 规则同 update-task-state。展示具体交付、检查与未验证项取得确认；检查通过不自动授权完成，失败/未运行由用户判断是否满足边界。
 
 ## 请求字段
 
@@ -73,15 +73,15 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 | data 字段        | 结构                                                                                                                                                                                                                                                |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `task`           | object；字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, parentTaskId, labels, status, requirementId, estimateHours, dueDate, documents, descriptionMd, blockedReason |
+| `task`           | object；字段：id, version, updatedAt, status, iterationId, blockedReason |
 | `commentId`      | string / null (uuid)                                                                                                                                                                                                                                |
 | `appliedVersion` | integer                                                                                                                                                                                                                                             |
 | `replayed`       | boolean                                                                                                                                                                                                                                             |
 
-原子提交 done 和“编码助手完成记录”评论；summary/检查/未验证项按字面文本转义，不承载 Mermaid。checks 枚举 passed/failed/not_run，与缺陷不同。返回 task/commentId/appliedVersion/replayed；记录后回读 get-task，原操作成功与当前状态分别报告。不完成需求或迭代，不隐含提交代码/部署/工时。
+原子提交 done 和“编码助手完成记录”评论；summary/检查/未验证项按字面文本转义，不承载 Mermaid。checks 枚举 passed/failed/not_run，与缺陷不同。返回 task/commentId/appliedVersion/replayed；task 仅含 id/version/updatedAt/status/iterationId/blockedReason；记录后回读 get-task，原操作成功与当前状态分别报告。不完成需求或迭代，不隐含提交代码/部署/工时。
 
 ## 失败与恢复
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerCompleteMyTask; sha256: 511c00a2716003e42fe0364b4150ffa07e753f17bf02cc5130281fbf708fdaf2; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerCompleteMyTask; sha256: 4ece2dabbad9780c8b983a9e3e863a8b1b65952ecd3df8624ed6dd4901cf8a0c; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

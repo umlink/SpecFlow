@@ -80,5 +80,10 @@ export function buildAiWorkItemRequest(
     id: item.id,
   };
   const { instruction } = getInstruction(item, intent);
-  return [instruction, '', JSON.stringify(reference, null, 2)].join('\n');
+  return [
+    instruction,
+    '如我另有本次范围（仅分析、仅验证、仅回写或继续某一步），优先执行该范围，到指定步骤即停止。',
+    '',
+    JSON.stringify(reference, null, 2),
+  ].join('\n');
 }

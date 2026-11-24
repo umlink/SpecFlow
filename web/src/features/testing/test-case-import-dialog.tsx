@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from '@/components/common/option-dropdown';
 import { Spinner } from '@/components/ui/spinner';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { testingScope } from './queries';
 import { downloadTestCaseImportTemplate, importTestCases } from './test-case-import-api';
 import type { TestCaseImportFormat, TestCaseImportResult } from './test-case-import-schemas';
@@ -62,6 +62,7 @@ export function TestCaseImportDialog({
   } | null>(null);
   const [format, setFormat] = useState<TestCaseImportFormat>('xlsx');
   const [file, setFile] = useState<File | null>(null);
+  const [uncertain, setUncertain] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -69,6 +70,7 @@ export function TestCaseImportDialog({
   const [templatePending, setTemplatePending] = useState<TestCaseImportFormat | null>(null);
   const scope = `${tenantId}:${projectId}:${requirementId ?? ''}`;
   function selectFile(next: File | undefined) {
+    if (inputLocked) return;
     setError(null);
     setLocalError(null);
     setResult(null);
@@ -100,18 +102,31 @@ export function TestCaseImportDialog({
       idempotency.current = intent;
       return importTestCases(tenantId, projectId, requirementId, format, file, intent.key);
     },
-    onSuccess: async (data) => {
+    onSuccess: (data) => {
       idempotency.current = null;
+      setUncertain(false);
+      setError(null);
       setResult(data);
-      await client.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
+      void client.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
     },
-    onError: (cause) => setError(failureMessage(cause)),
+    onError: (cause) => {
+      const unknown = isWriteOutcomeUnknown(cause);
+      setUncertain(unknown);
+      if (!unknown) idempotency.current = null;
+      setError(
+        unknown
+          ? '导入请求已发送。请使用原文件和请求标识核对本次导入统计。'
+          : failureMessage(cause),
+      );
+    },
   });
+  const inputLocked = mutation.isPending || uncertain;
   function close() {
     if (mutation.isPending) return;
     onOpenChange(false);
   }
   function changeFormat(value: string | null) {
+    if (inputLocked) return;
     if (value !== 'xlsx' && value !== 'xmind') return;
     setFormat(value);
     setFile(null);
@@ -155,7 +170,7 @@ export function TestCaseImportDialog({
           <div className="flex flex-col gap-4">
             <Field>
               <FieldLabel htmlFor="test-case-import-format">导入格式</FieldLabel>
-              <Select value={format} onValueChange={changeFormat} disabled={mutation.isPending}>
+              <Select value={format} onValueChange={changeFormat} disabled={inputLocked}>
                 <SelectTrigger
                   id="test-case-import-format"
                   className="w-full"
@@ -176,7 +191,7 @@ export function TestCaseImportDialog({
                   type="button"
                   size="sm"
                   variant="secondary"
-                  disabled={templatePending !== null || mutation.isPending}
+                  disabled={templatePending !== null || inputLocked}
                   onClick={() => downloadTemplate(value)}
                 >
                   {templatePending === value ? (
@@ -192,13 +207,13 @@ export function TestCaseImportDialog({
               role="button"
               tabIndex={0}
               aria-label="选择导入文件"
-              aria-disabled={mutation.isPending}
-              className={`flex min-h-36 flex-col items-center justify-center rounded-lg border border-dashed p-5 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${mutation.isPending ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${dragging ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}`}
+              aria-disabled={inputLocked}
+              className={`flex min-h-36 flex-col items-center justify-center rounded-lg border border-dashed p-5 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${inputLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${dragging ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}`}
               onClick={() => {
-                if (!mutation.isPending) fileInput.current?.click();
+                if (!inputLocked) fileInput.current?.click();
               }}
               onKeyDown={(event) => {
-                if (mutation.isPending) return;
+                if (inputLocked) return;
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
                   fileInput.current?.click();
@@ -206,15 +221,15 @@ export function TestCaseImportDialog({
               }}
               onDragEnter={(event) => {
                 event.preventDefault();
-                if (!mutation.isPending) setDragging(true);
+                if (!inputLocked) setDragging(true);
               }}
               onDragOver={(event) => event.preventDefault()}
               onDragLeave={() => {
-                if (!mutation.isPending) setDragging(false);
+                if (!inputLocked) setDragging(false);
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                if (mutation.isPending) return;
+                if (inputLocked) return;
                 setDragging(false);
                 selectFile(event.dataTransfer.files[0]);
               }}
@@ -229,7 +244,7 @@ export function TestCaseImportDialog({
               hidden
               type="file"
               accept={extension[format]}
-              disabled={mutation.isPending}
+              disabled={inputLocked}
               onChange={(event) => {
                 selectFile(event.target.files?.[0]);
                 event.target.value = '';
@@ -241,7 +256,14 @@ export function TestCaseImportDialog({
                 <AlertDescription>{localError}</AlertDescription>
               </Alert>
             )}
-            {error && <FeedbackDialog title="导入失败" message={error} />}
+            {error && (
+              <FeedbackDialog
+                type={uncertain ? 'warning' : 'error'}
+                title={uncertain ? '导入结果待核实' : '导入失败'}
+                message={error}
+                onClose={() => setError(null)}
+              />
+            )}
             {result && result.invalidCount === 0 && (
               <div aria-label="导入报告" className="text-sm text-muted-foreground">
                 新增 {result.importedCount} 条，重复跳过 {result.duplicateCount} 条。
@@ -279,15 +301,18 @@ export function TestCaseImportDialog({
           </Button>
           <Button
             type="button"
-            disabled={!requirementId || !file || mutation.isPending}
-            onClick={() => mutation.mutate()}
+            disabled={!requirementId || !file || templatePending !== null}
+            busy={mutation.isPending}
+            busyLabel={uncertain ? '核对中…' : '导入中…'}
+            onClick={() => {
+              setError(null);
+              setLocalError(null);
+              setResult(null);
+              mutation.mutate();
+            }}
           >
-            {mutation.isPending ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <Upload data-icon="inline-start" />
-            )}
-            开始导入
+            <Upload data-icon="inline-start" />
+            {uncertain ? '核对原导入结果' : '开始导入'}
           </Button>
         </DialogFooter>
       </DialogContent>

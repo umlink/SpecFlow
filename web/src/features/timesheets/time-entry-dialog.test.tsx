@@ -107,10 +107,12 @@ describe('time record form', () => {
       expect.any(String),
     );
   });
-  it('rejects invalid step and retries an unknown result with the original body and key', async () => {
-    vi.mocked(api.createTimeEntry)
-      .mockRejectedValueOnce(new ApiError(null, clientErrorCodes.NETWORK_ERROR, '网络结果未知'))
-      .mockResolvedValueOnce(entry);
+  it.each([
+    new ApiError(null, clientErrorCodes.NETWORK_ERROR, '网络结果未知'),
+    new ApiError(502, clientErrorCodes.HTTP_ERROR, '网关响应异常'),
+    new ApiError(200, clientErrorCodes.INVALID_RESPONSE, '响应无法解析'),
+  ])('retries an uncertain save with its original body and key (%s)', async (error) => {
+    vi.mocked(api.createTimeEntry).mockRejectedValueOnce(error).mockResolvedValueOnce(entry);
     const user = show();
     await user.click(screen.getByRole('button', { name: '记录工时' }));
     const hours = screen.getByLabelText('实际工时（小时）');
@@ -121,7 +123,7 @@ describe('time record form', () => {
     await user.clear(hours);
     await user.type(hours, '1.00');
     await user.click(screen.getByRole('button', { name: '保存工时' }));
-    await screen.findByText('网络结果未知');
+    await screen.findByText(error.message);
     expect(hours).toHaveAttribute('readonly');
     await user.click(screen.getByRole('button', { name: '知道了' }));
     await user.click(screen.getByRole('button', { name: '用原请求重试' }));

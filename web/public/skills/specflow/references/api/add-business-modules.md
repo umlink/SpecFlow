@@ -40,4 +40,4 @@ HTTP 200 且业务外壳成功后，`data` 为 `{version, items}`，items 只包
 
 409 时保留清单，说明需求/PRD/模块集合已变化并重新读取；修改选择或来源后需要确认新的具体内容，不能只更新版本换键强推。结果未知按共享协议最多一次原请求恢复，不直接进入后续阶段。没有完成保存时明确报告该阶段尚未完成。
 
-<!-- contract-operation: developerAddRequirementBusinessModules; sha256: 6a935b91d1338d02d6e3d5eee995d53b4bc3b5b2e3aab11c3ea29c3f46446a1f; source: server/openapi.json; checked: 2026-11-16 -->
+<!-- contract-operation: developerAddRequirementBusinessModules; sha256: 6a935b91d1338d02d6e3d5eee995d53b4bc3b5b2e3aab11c3ea29c3f46446a1f; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

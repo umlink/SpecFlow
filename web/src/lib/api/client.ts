@@ -212,6 +212,14 @@ export async function writeNoContentApi(operation: () => Promise<ApiResult>): Pr
   assertResponseScope(result.response);
   if (!result.response.ok) throw apiError(result.response.status, result.error);
 }
+/** A write without a definitive server rejection may already have committed. */
+export function isWriteOutcomeUnknown(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status === null) return true;
+  return (
+    error.status === 408 || error.status >= 500 || error.code === clientErrorCodes.INVALID_RESPONSE
+  );
+}
+
 export function isReadAccessFailure(error: unknown): boolean {
   return error instanceof ApiError && [401, 403, 404].includes(error.status ?? 0);
 }

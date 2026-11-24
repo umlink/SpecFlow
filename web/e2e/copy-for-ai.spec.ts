@@ -83,6 +83,53 @@ for (const width of [1440, 1280, 1024]) {
             requestId: 'copy-ai-fixture',
           }),
         });
+      if (
+        request.method() === 'GET' &&
+        path.endsWith(`/requirements/${requirementId}/business-modules`)
+      )
+        return json({ items: [], version: 0 });
+      if (path.endsWith(`/tasks/${fixtureTaskId}/technical-plan`))
+        return json({
+          taskId: fixtureTaskId,
+          taskVersion: 0,
+          contextHash: 'a'.repeat(64),
+          bodyMd: null,
+          status: 'missing',
+          revision: 0,
+          updatedAt: null,
+          updatedBy: null,
+        });
+      if (path.endsWith(`/tasks/${fixtureTaskId}/children`))
+        return json({
+          items: [],
+          total: 0,
+          completed: 0,
+          cancelled: 0,
+          estimateHours: '0.00',
+          actualHours: '0.00',
+          cancelledActualHours: '0.00',
+          parentActualHours: '0.00',
+        });
+      if (path.endsWith('/my-time/policy'))
+        return json({
+          today: '2026-11-02',
+          timezone: 'Asia/Shanghai',
+          stepHours: '0.50',
+          dailyMaxHours: '24.00',
+          editWindowDays: 7,
+          canManage: false,
+          projectArchived: false,
+        });
+      if (path.endsWith('/time-entries'))
+        return json({ items: [], total: 0, pageInfo: { nextCursor: null, hasMore: false } });
+      if (path.endsWith('/notifications/unread-count')) return json({ count: 0 });
+      if (path.endsWith(`/requirements/${requirementId}/task-summary`))
+        return json({
+          counts: { todo: 1, in_progress: 0, blocked: 0, done: 0, cancelled: 0 },
+          dataAsOf: now,
+        });
+      if (request.method() === 'GET' && path.endsWith(`/projects/${projectId}/defects`))
+        return json({ items: [defect], total: 1, pageInfo: { hasMore: false, nextCursor: null } });
       if (path.endsWith(`/defects/${defectId}`)) return json(defect);
       if (path.endsWith(`/defects/${defectId}/history`))
         return json({ items: [], total: 0, pageInfo: { hasMore: false, nextCursor: null } });
@@ -92,7 +139,7 @@ for (const width of [1440, 1280, 1024]) {
       {
         path: `${base}/requirements/${requirementId}`,
         code: 'FLOW-R-1',
-        action: '规划增量任务',
+        action: '读取此需求',
         id: requirementId,
         kind: 'requirement',
       },
@@ -118,14 +165,13 @@ for (const width of [1440, 1280, 1024]) {
       await expect(copy).toBeVisible();
       await expect(copy).toBeInViewport();
       if (scenario.kind === 'defect') {
-        await expect(page.getByText('已修复', { exact: true }).first()).toBeVisible();
+        await expect(page.getByRole('button', { name: '缺陷状态' })).toHaveText('待复测');
+        await page.getByRole('tab', { name: /处理记录/ }).click();
         await expect(
           page.getByText('AI测试通过（客户端自报），尚未人工复测。', { exact: true }),
         ).toBeVisible();
-        await page.locator('#defect-next-status').click();
-        await expect(
-          page.getByRole('menuitemradio', { name: '已关闭', exact: true }),
-        ).toBeVisible();
+        await page.getByRole('button', { name: '缺陷状态', exact: true }).click();
+        await expect(page.getByRole('menuitem', { name: '已关闭', exact: true })).toBeVisible();
         await page.keyboard.press('Escape');
         expect(
           await page.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth'),
@@ -140,8 +186,9 @@ for (const width of [1440, 1280, 1024]) {
       if (typeof text !== 'string') throw new Error('clipboard request missing');
       expect(text).not.toContain(scenario.code);
       expect(text).toContain(scenario.action);
+      expect(text).toContain('仅分析、仅验证、仅回写或继续某一步');
       expect(text).toContain(
-        `specflow-${scenario.kind === 'requirement' ? 'plan' : scenario.kind} Skill`,
+        scenario.kind === 'requirement' ? 'specflow Skill' : `specflow-${scenario.kind} Skill`,
       );
       expect(text).not.toContain('协作平台');
       expect(text).toContain(scenario.id);

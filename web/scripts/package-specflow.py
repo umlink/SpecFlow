@@ -2,6 +2,7 @@
 """Publish/check SpecFlow metadata and Markdown ZIP using Python 3 stdlib only."""
 import argparse
 import datetime
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -44,16 +45,90 @@ for path in files:
     archive_name = path.relative_to(public).as_posix()
     expected[archive_name] = content.encode('utf-8')
     if args.check:
-        if path.read_bytes() != expected[archive_name]:
+        if path.read_text(encoding='utf-8') != content:
             raise SystemExit(f'Outdated Skill version: {path}')
     elif path.read_bytes() != expected[archive_name]:
         path.write_bytes(expected[archive_name])
+
+def check_template_fields(body, schema, guide_name, *, location='body'):
+    # Whole-value placeholders are filled from the field guide at runtime.
+    if not isinstance(body, dict):
+        raise SystemExit(f'Expected an object in {guide_name}: {location}')
+    properties = {}
+    for variant in schema.get('oneOf', [schema]):
+        properties.update(variant.get('properties', {}))
+    expected_fields = set(properties)
+    if guide_name == 'download-resource.md' and location == 'body':
+        # entryPath selects HTML for text extraction. Download always returns the original file.
+        expected_fields.discard('entryPath')
+    differences = expected_fields ^ body.keys()
+    if differences:
+        raise SystemExit(f'Template fields differ in {guide_name} at {location}: {", ".join(sorted(differences))}')
+    for key, value in body.items():
+        if isinstance(value, dict):
+            check_template_fields(value, properties[key], guide_name, location=f'{location}.{key}')
+
+
+def check_api_contracts():
+    paths = json.loads((web.parent / 'server/openapi.json').read_text(encoding='utf-8'))['paths']
+    operations = {
+        operation['operationId']: (method.upper(), path, operation)
+        for path, methods in paths.items() if path.startswith('/api/developer/')
+        for method, operation in methods.items() if 'operationId' in operation
+    }
+    documented = set()
+    for guide in sorted((public / 'specflow/references/api').glob('*.md')):
+        if guide.name == 'index.md':
+            continue
+        content = guide.read_text(encoding='utf-8')
+        marker = re.search(
+            r'<!-- contract-operation: (\w+); sha256: ([0-9a-f]{64}); '
+            r'(hash-input: sorted operation JSON; )?source: server/openapi\.json(?:; checked: [\d-]+)? -->',
+            content,
+        )
+        if not marker or marker[1] not in operations or marker[1] in documented:
+            raise SystemExit(f'Missing, unknown or duplicate operation marker: {guide.name}')
+        operation_id, digest, legacy = marker.groups()
+        documented.add(operation_id)
+        method, path, operation = operations[operation_id]
+        template = re.search(r'^```json\n(.*?)\n```', content, re.M | re.S)
+        if not template:
+            raise SystemExit(f'Missing request template: {guide.name}')
+        request = json.loads(template[1])
+        if (request.get('method'), request.get('path')) != (method, path):
+            raise SystemExit(f'Request template differs from OpenAPI: {guide.name}')
+        json_input = operation.get('requestBody', {}).get('content', {}).get('application/json')
+        if json_input is not None:
+            check_template_fields(request.get('body'), json_input['schema'], guide.name)
+        contract = operation if legacy else {'method': method, 'path': path, 'operation': operation}
+        canonical = json.dumps(contract, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+        if hashlib.sha256(canonical.encode('utf-8')).hexdigest() != digest:
+            raise SystemExit(f'Review changed OpenAPI contract: {guide.name}')
+    missing = operations.keys() - documented
+    if missing:
+        raise SystemExit(f'Missing Skill API guides: {", ".join(sorted(missing))}')
+
+
+def check_workspace_skills():
+    installed = web.parent / '.agents/skills'
+    paths = {p.relative_to(installed).as_posix(): p
+             for folder in installed.glob('specflow*') if folder.is_dir()
+             for p in folder.rglob('*.md')}
+    differences = sorted(paths.keys() ^ expected.keys())
+    if differences:
+        raise SystemExit(f'Workspace Skill file list differs: {", ".join(differences)}')
+    for name, path in paths.items():
+        if path.read_text(encoding='utf-8') != expected[name].decode('utf-8'):
+            raise SystemExit(f'Workspace Skill differs from distribution: {name}')
+
 
 manifest = public / 'specflow-release.json'
 manifest_bytes = (json.dumps(release, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 archive = public / 'specflow.zip'
 if args.check:
-    if not manifest.exists() or manifest.read_bytes() != manifest_bytes:
+    check_api_contracts()
+    check_workspace_skills()
+    if not manifest.exists() or manifest.read_text(encoding='utf-8') != manifest_bytes.decode('utf-8'):
         raise SystemExit('Published release manifest is out of date.')
     with zipfile.ZipFile(archive) as package:
         if len(package.namelist()) != len(expected) or set(package.namelist()) != set(expected):

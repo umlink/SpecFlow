@@ -40,6 +40,7 @@ describe('structured AI work item request', () => {
       }[type];
       expect(text).toContain(`${skill} Skill`);
       expect(text).toContain(action);
+      expect(text).toContain('优先执行该范围');
       expect(text).not.toContain('http');
       expect(text).not.toContain('requirementId');
       expect(text).not.toContain('SpecFlow 引用');

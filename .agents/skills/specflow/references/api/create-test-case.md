@@ -30,7 +30,8 @@
       "method": "{{method}}",
       "preconditionMd": "{{preconditionMd}}",
       "basisText": "{{basisText}}",
-      "steps": "{{steps}}"
+      "steps": "{{steps}}",
+      "assigneeId": "{{assigneeId}}"
     },
     "idempotencyKey": "{{idempotencyKey}}"
   }

@@ -21,7 +21,14 @@
       "descriptionMd": "{{descriptionMd}}",
       "priority": "{{priority}}",
       "requirementId": "{{requirementId}}",
-      "estimateHours": "{{estimateHours}}"
+      "estimateHours": "{{estimateHours}}",
+      "dueDate": "{{dueDate}}",
+      "iterationId": "{{iterationId}}",
+      "parentTaskId": "{{parentTaskId}}",
+      "labelIds": "{{labelIds}}",
+      "attachments": "{{attachments}}",
+      "documents": "{{documents}}",
+      "confirmCompletedRequirement": "{{confirmCompletedRequirement}}"
     },
     "idempotencyKey": "{{idempotencyKey}}"
   }
@@ -38,4 +45,4 @@
 
 本操作支持稳定键；记录原身份、完整参数与键。未知结果按通用协议最多一次原请求恢复，不更换版本或键；成功后读取当前对象，原幂等快照不代表当前状态。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerCreateTask; sha256: df56af12280d60f0293f2f3a38fe08dd830e417e1189a76dd18083a8b3f35361; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerCreateTask; sha256: df56af12280d60f0293f2f3a38fe08dd830e417e1189a76dd18083a8b3f35361; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

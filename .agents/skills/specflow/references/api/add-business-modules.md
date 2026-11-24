@@ -36,8 +36,8 @@
 
 ## 结果与恢复
 
-HTTP 200 且业务外壳成功后，`data` 与 [查询](list-business-modules.md) 结构相同。记录真实模块 ID 和名称并回读，核对所选名称均已关联；已存在项保留原 ID，不声称它们被重新创建。重复请求使用原身份、完整参数及原键。
+HTTP 200 且业务外壳成功后，`data` 为 `{version, items}`，items 只包含本次新增模块，不含已存在模块或来源版本。完整列表及 sourceVersion/prdVersion 通过 [查询](list-business-modules.md) 获取。记录真实模块 ID 和名称并回读，核对所选名称均已关联；已存在项保留原 ID，不声称它们被重新创建。重复请求使用原身份、完整参数及原键。
 
 409 时保留清单，说明需求/PRD/模块集合已变化并重新读取；修改选择或来源后需要确认新的具体内容，不能只更新版本换键强推。结果未知按共享协议最多一次原请求恢复，不直接进入后续阶段。没有完成保存时明确报告该阶段尚未完成。
 
-<!-- contract-operation: developerAddRequirementBusinessModules; sha256: 4434136602aa311ceb6421b99c99aa7b8b75cd7d9f9183a7c6deae909d9d613a; source: server/openapi.json; checked: 2026-11-13 -->
+<!-- contract-operation: developerAddRequirementBusinessModules; sha256: 6a935b91d1338d02d6e3d5eee995d53b4bc3b5b2e3aab11c3ea29c3f46446a1f; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

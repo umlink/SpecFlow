@@ -47,4 +47,4 @@ expectedVersion 过期返回 409 VERSION_CONFLICT；同键不同参数返回幂�
 
 结果未知时保留原身份、对象、完整字段与 expectedVersion、稳定键，按协议最多一次原请求恢复。不能仅替换版本/键重发；重读发现变化时保留草稿、比较并确认新的具体操作。
 
-<!-- contract-operation: developerUpdateRequirement; sha256: 0eac742444604d4d2a699193cefd5dac0773fa285077a5dffb84301b6898eca6; source: server/openapi.json; checked: 2026-11-16 -->
+<!-- contract-operation: developerUpdateRequirement; sha256: 0eac742444604d4d2a699193cefd5dac0773fa285077a5dffb84301b6898eca6; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

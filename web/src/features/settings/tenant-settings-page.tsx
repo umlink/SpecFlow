@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Spinner } from '@/components/ui/spinner';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, isReadAccessFailure } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { updateTenantSettings } from './api';
 import { MembersPanel } from './settings-members-panel';
@@ -85,7 +85,15 @@ function settingsContent(
     })
     .join('\n');
 }
-function SettingsForm({ tenantId, settings }: { tenantId: string; settings: TenantSettings }) {
+function SettingsForm({
+  tenantId,
+  settings,
+  onReviewError,
+}: {
+  tenantId: string;
+  settings: TenantSettings;
+  onReviewError: (error: unknown) => void;
+}) {
   const queryClient = useQueryClient();
   const form = useForm<TenantSettingsForm>({
     resolver: zodResolver(tenantSettingsFormSchema),
@@ -133,7 +141,12 @@ function SettingsForm({ tenantId, settings }: { tenantId: string; settings: Tena
         <ConflictReview
           draft={settingsContent(draft)}
           load={async () => {
-            const next = await queryClient.fetchQuery({ ...settingsQuery(tenantId), staleTime: 0 });
+            const next = await queryClient
+              .fetchQuery({ ...settingsQuery(tenantId), staleTime: 0 })
+              .catch((cause: unknown) => {
+                onReviewError(cause);
+                throw cause;
+              });
             return { version: next.version, content: settingsContent(formFrom(next)) };
           }}
           onReviewed={(next) => {
@@ -353,6 +366,7 @@ export function TenantSettingsPage() {
   const tab: SettingsTab = (tabIds as readonly string[]).includes(rawTab)
     ? (rawTab as SettingsTab)
     : 'basic';
+  const [reviewReadError, setReviewReadError] = useState<unknown>(null);
   const query = useQuery(settingsQuery(tenantId));
   if (query.isPending)
     return (
@@ -363,8 +377,8 @@ export function TenantSettingsPage() {
         <span className="sr-only">正在加载组织设置</span>
       </div>
     );
-  if (query.isError) {
-    const denied = query.error instanceof ApiError && [403, 404].includes(query.error.status ?? 0);
+  const denied = isReadAccessFailure(query.error);
+  if (!query.data || denied) {
     return (
       <div className="flex flex-col gap-4">
         <>
@@ -387,6 +401,8 @@ export function TenantSettingsPage() {
                 type="button"
                 variant="secondary"
                 size="sm"
+                busy={query.isFetching}
+                busyLabel="加载中…"
                 onClick={() => void query.refetch()}
               >
                 重新加载
@@ -399,6 +415,13 @@ export function TenantSettingsPage() {
   }
   return (
     <div className="flex min-w-0 w-full flex-col gap-6">
+      {query.isRefetchError && query.error !== reviewReadError && (
+        <FeedbackDialog
+          title="组织设置刷新失败"
+          message="已保留当前内容及未保存的修改。"
+          eventKey={query.errorUpdatedAt}
+        />
+      )}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
           <h1 className="text-[18px] leading-8 font-semibold tracking-tight">系统设置</h1>
@@ -426,7 +449,12 @@ export function TenantSettingsPage() {
         </TabsList>
       </Tabs>
       {tab === 'basic' ? (
-        <SettingsForm key={tenantId} tenantId={tenantId} settings={query.data} />
+        <SettingsForm
+          key={tenantId}
+          tenantId={tenantId}
+          settings={query.data}
+          onReviewError={setReviewReadError}
+        />
       ) : tab === 'members' ? (
         <MembersPanel tenantId={tenantId} />
       ) : tab === 'invitations' ? (

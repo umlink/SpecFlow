@@ -214,7 +214,13 @@ export function IterationActionDialog({
           >
             取消
           </Button>
-          <Button type="button" disabled={!canSubmit} onClick={() => void confirm()}>
+          <Button
+            type="button"
+            busy={saving}
+            busyLabel={publishing ? '正在标记已发布…' : '回退中…'}
+            disabled={!canSubmit}
+            onClick={() => void confirm()}
+          >
             {unknown ? '重试原提交' : publishing ? '确认已发布' : '确认回退'}
           </Button>
         </DialogFooter>

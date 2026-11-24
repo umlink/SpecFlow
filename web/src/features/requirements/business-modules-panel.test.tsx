@@ -278,6 +278,26 @@ it('merges added modules without dropping existing ones and unlocks before backg
   client.clear();
 });
 
+it('retains the module list and open draft after a transient refresh error', async () => {
+  vi.mocked(readApi).mockResolvedValue({ version: 1, items: [originalModule] });
+  const client = conflictHarness();
+  fireEvent.click(await screen.findByRole('button', { name: '编辑模块 original' }));
+  fireEvent.change(screen.getByRole('textbox', { name: '业务模块名称' }), {
+    target: { value: 'local draft' },
+  });
+  vi.mocked(readApi).mockRejectedValue(new ApiError(500, 1006, '读取失败'));
+  await act(() =>
+    client.refetchQueries({ queryKey: businessModulesKey(tenantA, projectA, requirementA) }),
+  );
+  await screen.findByRole('alertdialog', { name: '模块加载失败' });
+  expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+  await closeReadFeedback();
+  expect(screen.getByRole('textbox', { name: '业务模块名称' })).toHaveValue('local draft');
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(await screen.findByRole('button', { name: '编辑模块 original' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '重新加载模块' })).not.toBeInTheDocument();
+});
+
 async function dismissFeedback() {
   const dialog = await screen.findByRole('alertdialog', { name: '操作未完成' });
   fireEvent.click(screen.getByRole('button', { name: '知道了' }));

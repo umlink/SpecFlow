@@ -23,8 +23,8 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { ApiError } from '@/lib/api/client';
-import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
+import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { createTimeEntry, updateTimeEntry } from './api';
 import { entryFormSchema } from './calendar';
 import type { EntryFormValues } from './calendar';
@@ -87,7 +87,7 @@ export function TimeEntryDialog({
   const editVariant = triggerVariant === 'icon' ? 'ghost' : triggerVariant;
   const [unknown, setUnknown] = useState(false);
   const queryClient = useQueryClient();
-  const requestKey = useRef<string | null>(null);
+  const sendRequest = useRef<(() => Promise<TimeEntry>) | null>(null);
   const busy = useRef(false);
   const form = useForm<EntryFormValues>({
     resolver: zodResolver(entryFormSchema(policy)),
@@ -101,7 +101,8 @@ export function TimeEntryDialog({
   const taskId = useWatch({ control: form.control, name: 'taskId' });
   const mutation = useMutation({
     mutationFn: async (values: EntryFormValues) => {
-      const key = (requestKey.current ??= crypto.randomUUID());
+      if (sendRequest.current) return sendRequest.current();
+      const key = crypto.randomUUID();
       const body = {
         taskId: values.taskId === 'none' ? null : values.taskId,
         workDate: values.workDate,
@@ -109,15 +110,17 @@ export function TimeEntryDialog({
         note: values.note.trim() || null,
         ...(recordUserId ? { userId: recordUserId } : {}),
       };
-      return entry
-        ? updateTimeEntry(
-            tenantId,
-            projectId,
-            entry.id,
-            { ...body, userId: entry.user.id, version: entry.version },
-            key,
-          )
-        : createTimeEntry(tenantId, projectId, body, key);
+      sendRequest.current = entry
+        ? () =>
+            updateTimeEntry(
+              tenantId,
+              projectId,
+              entry.id,
+              { ...body, userId: entry.user.id, version: entry.version },
+              key,
+            )
+        : () => createTimeEntry(tenantId, projectId, body, key);
+      return sendRequest.current();
     },
   });
   async function submit(values: EntryFormValues): Promise<void> {
@@ -126,17 +129,16 @@ export function TimeEntryDialog({
     form.clearErrors('root');
     try {
       await mutation.mutateAsync(values);
-      requestKey.current = null;
+      sendRequest.current = null;
       setUnknown(false);
       setOpen(false);
       form.reset();
       onClose?.();
-      await invalidateTime(queryClient, tenantId, projectId);
+      void invalidateTime(queryClient, tenantId, projectId);
     } catch (error) {
-      const uncertain =
-        !(error instanceof ApiError) || error.code === clientErrorCodes.NETWORK_ERROR;
+      const uncertain = isWriteOutcomeUnknown(error);
       setUnknown(uncertain);
-      if (!uncertain) requestKey.current = null;
+      if (!uncertain) sendRequest.current = null;
       const conflict =
         error instanceof ApiError && error.code === serverErrorCodes.VERSION_CONFLICT;
       form.setError('root', {
@@ -165,7 +167,7 @@ export function TimeEntryDialog({
     setOpen(next);
     if (!next) {
       form.reset();
-      requestKey.current = null;
+      sendRequest.current = null;
       setUnknown(false);
       mutation.reset();
       onClose?.();
@@ -229,6 +231,11 @@ export function TimeEntryDialog({
           className="flex flex-col gap-5"
           noValidate
           onSubmit={(event) => {
+            if (unknown && sendRequest.current) {
+              event.preventDefault();
+              void submit(form.getValues());
+              return;
+            }
             void form.handleSubmit(submit)(event);
           }}
         >

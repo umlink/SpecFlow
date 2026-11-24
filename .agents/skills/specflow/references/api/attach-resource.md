@@ -58,11 +58,11 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
 
-| data 字段     | 结构                                                                                                                                                           |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node`        | object；字段：id, category, nodeType, parentId, name, sortOrder, attachmentId, contentRevision, version, createdBy, uploaderId, updatedAt, mimeType, sizeBytes |
-| `treeVersion` | integer                                                                                                                                                        |
-| `prdVersion`  | integer                                                                                                                                                        |
+| data 字段     | 结构                                       |
+| ------------- | ------------------------------------------ |
+| `node`        | object；字段：id, contentRevision, version |
+| `treeVersion` | integer                                    |
+| `prdVersion`  | integer                                    |
 
 返回 node/treeVersion/prdVersion；记录节点与附件 ID，回读资料树核对。树版本冲突重读后重新核对授权与请求，不用新键绕过未知结果；上传过期时停止自动挂载，说明需重新上传。每份资料分别用稳定键。
 
@@ -70,4 +70,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerCreateRequirementResource; sha256: e2c04326d27c66dc30af4deebacb5fc4dc1622f80dca3fcab9270332239e233b; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerCreateRequirementResource; sha256: 1ddc9b98640c3d1c875a53f294de31a35c937c88f48c116d376f447ae78fd2b5; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

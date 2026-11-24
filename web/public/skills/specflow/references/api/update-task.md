@@ -19,7 +19,11 @@
     "taskId": "{{taskId}}",
     "data": {
       "version": "{{version}}",
-      "title": "{{title}}"
+      "title": "{{title}}",
+      "descriptionMd": "{{descriptionMd}}",
+      "priority": "{{priority}}",
+      "estimateHours": "{{estimateHours}}",
+      "dueDate": "{{dueDate}}"
     }
   }
 }
@@ -35,4 +39,4 @@
 
 此操作无幂等键，禁止自动重放；保留草稿与未知结果，核对后由用户确认后续具体操作。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerUpdateTask; sha256: 840d892ac4bb92eb9682cd94d5dbe24ea031bee38eee5c6da5b321aa20b12b05; source: server/openapi.json; checked: 2026-11-16 -->
+<!-- contract-operation: developerUpdateTask; sha256: 840d892ac4bb92eb9682cd94d5dbe24ea031bee38eee5c6da5b321aa20b12b05; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

@@ -21,7 +21,12 @@
       "version": "{{version}}",
       "title": "{{title}}",
       "basisText": "{{basisText}}",
-      "steps": "{{steps}}"
+      "steps": "{{steps}}",
+      "businessModuleId": "{{businessModuleId}}",
+      "assigneeId": "{{assigneeId}}",
+      "priority": "{{priority}}",
+      "method": "{{method}}",
+      "preconditionMd": "{{preconditionMd}}"
     },
     "idempotencyKey": "{{idempotencyKey}}"
   }

@@ -23,7 +23,10 @@
       "requirementId": "{{requirementId}}",
       "sourceTestCaseId": "{{sourceTestCaseId}}",
       "severity": "{{severity}}",
-      "priority": "{{priority}}"
+      "priority": "{{priority}}",
+      "scene": "{{scene}}",
+      "attachments": "{{attachments}}",
+      "documents": "{{documents}}"
     },
     "idempotencyKey": "{{idempotencyKey}}"
   }
@@ -32,7 +35,7 @@
 
 ## 来源、约束与结果
 
-先展示实际缺陷内容并确认，不能因为用例失败就自动创建。data复用defectCreate但不接受assigneeId，服务端固定本人负责、本人报告，状态reported。title1～200；可选descriptionMd(null或最多100KiB)、severity(critical/high/medium/low)、scene(online/offline)、priority(P0～P3)、requirementId/sourceTestCaseId（真实 UUID；独立创建必须提供需求，来源用例可解析需求）、attachments、documents。只发已确认范围，来源用例及关联对象须同项目，来源需求必须一致；缺陷来源保存用例编码/标题快照。来源用例与永久删除共享锁，已删除源不能创建悬空关联。data为完整缺陷详情，记录真实ID并回读；不自动开始修复或关闭缺陷。
+先展示实际缺陷内容并确认，不能因为用例失败就自动创建。data复用defectCreate但不接受assigneeId，服务端固定本人负责、本人报告，状态reported。title1～200；可选descriptionMd(null或最多100KiB)、severity(critical/high/medium/low)、scene(online/offline，省略时为 offline)、priority(P0～P3)、requirementId/sourceTestCaseId（真实 UUID；独立创建必须提供需求，来源用例可解析需求）、attachments、documents。只发已确认范围，来源用例及关联对象须同项目，来源需求必须一致；缺陷来源保存用例编码/标题快照。来源用例与永久删除共享锁，已删除源不能创建悬空关联。data为完整缺陷详情，记录真实ID并回读；不自动开始修复或关闭缺陷。
 
 正文统一使用 [缺陷问题描述](../markdown.md#缺陷问题描述) 的四节格式。独立新建填写 requirementId；来源用例已确认时可仅填写 sourceTestCaseId，并由服务端解析需求。
 
@@ -54,4 +57,4 @@ API 兼容旧请求省略该字段，成功响应此时返回 `category: null`�
 
 本操作支持稳定键；记录原身份、完整参数与键。未知结果按通用协议最多一次原请求恢复，不更换版本或键；成功后读取当前对象，原幂等快照不代表当前状态。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerCreateDefect; sha256: 47c8ac2bea8289ff7c8c7b9e692fa3d4223bf4f886178c0b51af13314ad8056a; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerCreateDefect; sha256: 47c8ac2bea8289ff7c8c7b9e692fa3d4223bf4f886178c0b51af13314ad8056a; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

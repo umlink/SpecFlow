@@ -22,14 +22,17 @@
 
 ## 按需修订 PRD 或交互稿
 
-只有用户要求更新相应资料时才执行。先选定原文件节点，记录 category、resourceId、node.version、contentRevision、当前 prds.treeVersion 和附件 ID；多个候选且目标不明确时询问。只有用户明确新增独立资料或对应资料不存在时才使用新增挂载，不能把“更新”实现为再挂一份同名文件。
+按用户指定的动作选择入口。
 
-对应资料不存在、或用户明确要求新增时，直接复用 [主入口](../SKILL.md) 的 PRD/HTML 内容生成及预览规范，基于已确认的已有需求生成当前文件；不重建需求，也不自动补跑模块或其他资料阶段。展示实际文件并确认后，[上传](../../specflow/references/api/upload-resource.md)、重读目录并按 [挂载资料](../../specflow/references/api/attach-resource.md) 保存到原需求，记录返回节点并回读；这里不调用原节点替换接口。
+- **新增或首次生成并保存**。复用[主入口](../SKILL.md)的生成和预览规则。用户确认实际文件后，[上传](../../specflow/references/api/upload-resource.md)并按[挂载资料](../../specflow/references/api/attach-resource.md)保存到原需求，回读节点和相应内容后结束本次新增。
+- **修订已有文件**。直接使用已指定节点，记录 category、resourceId、node.version、contentRevision、prds.treeVersion 和附件 ID。多个候选无法区分时同轮列出可选项。指定文件或修订找不到时，说明缺少哪份原稿，请用户补充引用。此时停止该文件的写入，直到定位原稿或用户明确改为新增。
 
-- **PRD**：按原节点 id/contentRevision 读取 prds.document.markdown，结合已确认的需求变化修订整份实际 Markdown，保留无关内容。没有拿到正文时不声称已读取并合并。
+### 修订与替换原文件
+
+- **PRD**：按原节点 id/contentRevision 读取 prds.document.markdown，按 [PRD 写作与拆分](prd-writing.md) 在完整原稿中修改目标条目及其依赖，保留其他段落的措辞和结构。向用户展示实际差异；明确要求整篇重整时才调整全篇结构。正文回读返回 413 时按 [同修订原稿下载](../../specflow/references/api/download-resource.md) 补读。
 - **HTML / ZIP**：按原节点 id/contentRevision [下载原稿](../../specflow/references/api/download-resource.md)，核对版本、格式和完整文件后；ZIP 使用宿主已有解压能力在本次私有草稿目录中安全读取，保留目录及未改文件，不安装工具或扫描无关文件。以用户已确认的需求内容及采用 PRD（若有）为行为依据，使用本轮已有 UI 参考或用户指定的实际原稿修订；依据不足或有歧义时先确认，不强制补建 PRD。目录或静态语义不等于原文件；局部修改基于下载的实际字节，不用重做整页代替。读取失败停在具体缺口，不改写来源或覆盖原节点。用户明确允许重新生成时，沿用主入口的 HTML/ZIP、包内依赖及入口预览要求。
 
-保存候选文件并展示可阅读/预览的实际内容。用户确认这一文件替换后冻结字节、记录摘要，再 [上传资料](../../specflow/references/api/upload-resource.md)；上传确认同时覆盖接下来的原节点替换，不重复询问同一动作。
+原稿已满足本次修订要求时，指出对应条目后结束。生成了候选文件时，若字节与所选原修订相同，也跳过上传和替换。有实际变化才展示差异及可阅读或预览的文件；用户确认替换后冻结字节、记录摘要，再[上传资料](../../specflow/references/api/upload-resource.md)。该确认同时覆盖原节点替换。
 
 上传成功后保存真实 attachmentId，重读需求目录核对原节点和树版本仍与确认基线一致；变化时保留文件及已上传附件，先处理冲突。按 [替换资料](../../specflow/references/api/replace-resource.md) 提交原 resourceId、expectedVersion=node.version、treeVersion 及稳定键，保留原节点 ID、名称、分类和父目录。PRD 替换后读取实际新修订正文；HTML/ZIP 回读目录核对附件/版本，未做平台执行预览时明确说明。
 

@@ -71,10 +71,10 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `total`    | integer                                                                                                                                                          |
 | `pageInfo` | object；字段：nextCursor, hasMore                                                                                                                                |
 
-读取 items、total、pageInfo，继续同过滤分页；需求编号/标题不保证唯一，不擅自选近似项。详情与 PRD 必须再读 get-requirement。
+已知项目和需求编码时用 `code` 精确查询，命中后直接取该项 id。按名称定位用 `q`，结合 total 和同过滤分页判断候选；有多个可能对象时请用户选择。只问编码、标题等列表已有信息时直接回答，需要详细正文或 PRD 时再读 get-requirement。
 
 ## 失败与恢复
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerRequirements; sha256: f81e2342c49d20f1c2c6ab3ef8f596939dd670e1d0b3f3e247e796195038ca47; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerRequirements; sha256: f81e2342c49d20f1c2c6ab3ef8f596939dd670e1d0b3f3e247e796195038ca47; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

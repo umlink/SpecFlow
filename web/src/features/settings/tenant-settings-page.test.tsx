@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import * as api from './api';
@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <RouterProvider
         router={createMemoryRouter(
@@ -48,6 +48,7 @@ function harness() {
       />
     </QueryClientProvider>,
   );
+  return client;
 }
 describe('tenant settings page', () => {
   it('loads the current settings into the form', async () => {
@@ -84,6 +85,22 @@ describe('tenant settings page', () => {
     const [, , values] = vi.mocked(api.updateTenantSettings).mock.calls[0]!;
     expect(values.name).toBe('改名的组织');
   });
+  it('preserves a draft after refresh failure and removes it after access loss', async () => {
+    const { ApiError } = await import('@/lib/api/client');
+    const client = harness();
+    const input = await screen.findByDisplayValue('研发协作演示组织');
+    fireEvent.change(input, { target: { value: '未保存组织名' } });
+    vi.mocked(api.getTenantSettings).mockRejectedValue(new ApiError(500, 1006, '读取失败'));
+    await act(() => client.refetchQueries());
+    await screen.findByText('组织设置刷新失败');
+    expect(input).toHaveValue('未保存组织名');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(screen.getByLabelText('组织名称')).toBe(input);
+    vi.mocked(api.getTenantSettings).mockRejectedValue(new ApiError(403, 1003, 'denied'));
+    await act(() => client.refetchQueries());
+    await screen.findByText('无权访问组织设置');
+    expect(screen.queryByDisplayValue('未保存组织名')).toBeNull();
+  });
   it('reports a version conflict without losing the input', async () => {
     const { ApiError } = await import('@/lib/api/client');
     const { serverErrorCodes } = await import('@/lib/api/error-codes');
@@ -98,7 +115,13 @@ describe('tenant settings page', () => {
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     expect(screen.getByDisplayValue('改名的组织')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /复核|最新/ })).toBeEnabled();
+    vi.mocked(api.getTenantSettings).mockRejectedValue(new ApiError(503, 1006, '读取失败'));
+    fireEvent.click(screen.getByRole('button', { name: '查看最新内容' }));
+    await screen.findByText('最新内容加载失败，当前输入已保留，请重试。', {}, { timeout: 3000 });
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    expect(screen.queryByText('组织设置刷新失败')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(screen.getByDisplayValue('改名的组织')).toBeInTheDocument();
     expect(api.updateTenantSettings).toHaveBeenCalledTimes(1);
   });
   it('explains that members cannot read organisation settings', async () => {

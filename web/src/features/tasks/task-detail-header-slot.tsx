@@ -1,33 +1,39 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
+import type { AiWorkItemReference } from '@/lib/ai-work-item-reference';
 
 /**
- * The task dialog hosts fixed header/footer regions outside the scrollable
- * detail body. The body owns the task data, so it renders the task title, the
- * compact property controls and the footer summary through these slots;
- * standalone pages without a host simply render inline.
+ * Detail dialogs host the title, property controls, and copy action outside their scrollable body.
+ * The defect dialog also provides a slot for related items beside its code.
+ * Content without a host renders inline.
  */
 const TaskDetailTitleSlotContext = createContext<HTMLElement | null>(null);
 const TaskDetailControlsSlotContext = createContext<HTMLElement | null>(null);
-const TaskDetailFooterSlotContext = createContext<HTMLElement | null>(null);
+const DetailHeaderCopyForAiContext = createContext<HTMLElement | null>(null);
+const TaskDetailHeaderRelatedItemsContext = createContext<HTMLElement | null>(null);
 
 export function TaskDetailHeaderSlotsProvider({
   title,
   controls,
-  footer,
+  copyForAi,
+  relatedItems = null,
   children,
 }: {
   title: HTMLElement | null;
   controls: HTMLElement | null;
-  footer: HTMLElement | null;
+  copyForAi: HTMLElement | null;
+  relatedItems?: HTMLElement | null;
   children: ReactNode;
 }) {
   return (
     <TaskDetailTitleSlotContext.Provider value={title}>
       <TaskDetailControlsSlotContext.Provider value={controls}>
-        <TaskDetailFooterSlotContext.Provider value={footer}>
-          {children}
-        </TaskDetailFooterSlotContext.Provider>
+        <TaskDetailHeaderRelatedItemsContext.Provider value={relatedItems}>
+          <DetailHeaderCopyForAiContext.Provider value={copyForAi}>
+            {children}
+          </DetailHeaderCopyForAiContext.Provider>
+        </TaskDetailHeaderRelatedItemsContext.Provider>
       </TaskDetailControlsSlotContext.Provider>
     </TaskDetailTitleSlotContext.Provider>
   );
@@ -48,7 +54,16 @@ export function TaskDetailControlsSlot({ children }: { children: ReactNode }) {
   return <SlotInto container={container}>{children}</SlotInto>;
 }
 
-export function TaskDetailFooterSlot({ children }: { children: ReactNode }) {
-  const container = useContext(TaskDetailFooterSlotContext);
+export function TaskDetailHeaderRelatedItemsSlot({ children }: { children: ReactNode }) {
+  const container = useContext(TaskDetailHeaderRelatedItemsContext);
   return <SlotInto container={container}>{children}</SlotInto>;
+}
+
+export function DetailHeaderCopyForAiButton({ reference }: { reference: AiWorkItemReference }) {
+  const container = useContext(DetailHeaderCopyForAiContext);
+  return (
+    <SlotInto container={container}>
+      <CopyForAiButton label="复制" successFeedback="button" reference={reference} />
+    </SlotInto>
+  );
 }

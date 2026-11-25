@@ -1,15 +1,17 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DatePicker } from '@/components/common/date-picker';
+import { sectionHeadingClassName } from '@/components/common/section-heading';
+import { TitleInput } from '@/components/common/title-input';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useParams } from 'react-router';
-import { Archive, ArchiveRestore, ArrowRightLeft, Settings2, UserRound, Users } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, UserRound } from 'lucide-react';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -19,10 +21,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
@@ -38,17 +38,57 @@ import {
 import { projectSettingsFormSchema } from './schemas';
 import type { Project, ProjectSettingsFormValues } from './schemas';
 import { ProjectError } from './project-feedback';
-import { ProjectMembersCard, TransferLeaderDialog } from './project-settings-members';
+import {
+  ProjectMembersCard,
+  ProjectMembersSkeleton,
+  TransferLeaderDialog,
+} from './project-settings-members';
+
+const dateFieldsClassName =
+  'grid w-full max-w-[21rem] grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-4';
 
 function SettingsLoading() {
   return (
-    <div role="status" aria-label="正在加载项目设置" className="flex flex-col gap-4">
-      <div className="flex gap-3 border-b pb-2">
-        <Skeleton className="h-6 w-20 rounded-md" />
-        <Skeleton className="h-6 w-20 rounded-md" />
-      </div>
-      <Skeleton className="h-64 rounded-xl" />
-      <span className="sr-only">正在加载项目设置</span>
+    <div className="flex min-w-0 flex-col gap-4" aria-busy="true">
+      <span role="status" className="sr-only">
+        正在加载项目设置
+      </span>
+      <Card variant="section" className="pt-0" aria-hidden="true">
+        <CardHeader>
+          <div className={sectionHeadingClassName}>
+            <Skeleton className="h-5 w-20" />
+          </div>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <Skeleton className="h-8 w-52 max-w-full" />
+            <Skeleton className="h-4 w-14" />
+          </div>
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+            <div className={dateFieldsClassName}>
+              {[0, 1].map((index) => (
+                <div key={index} className="flex flex-col gap-2">
+                  <Skeleton className="h-4 w-16" />
+                  <Skeleton className="h-8 w-full" />
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-20" />
+              <div className="flex h-8 items-center gap-2">
+                <Skeleton className="size-6 rounded-full" />
+                <Skeleton className="h-4 w-20" />
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+          <Skeleton className="h-8 w-20" />
+        </CardContent>
+      </Card>
+      <ProjectMembersSkeleton />
     </div>
   );
 }
@@ -123,7 +163,12 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
     await invalidateProjectScope(queryClient, tenantId, project.id);
   }
   return (
-    <Card variant="section">
+    <Card variant="section" className="pt-0" role="region" aria-labelledby="project-settings-basic">
+      <CardHeader>
+        <h2 id="project-settings-basic" className={sectionHeadingClassName}>
+          基本信息
+        </h2>
+      </CardHeader>
       <CardContent>
         <form
           className="flex flex-col gap-5"
@@ -134,17 +179,93 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
         >
           <FieldGroup>
             <Field data-invalid={Boolean(errors.name)}>
-              <FieldLabel htmlFor="settings-name">项目名称</FieldLabel>
-              <Input
-                id="settings-name"
-                placeholder="例如 研发协作平台"
-                autoComplete="off"
-                disabled={archived || mutation.isPending}
-                aria-invalid={Boolean(errors.name)}
-                {...form.register('name')}
-              />
+              <FieldLabel htmlFor="settings-name" className="sr-only">
+                项目名称
+              </FieldLabel>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <TitleInput
+                  id="settings-name"
+                  placeholder="例如 研发协作平台"
+                  autoComplete="off"
+                  disabled={archived || mutation.isPending}
+                  aria-invalid={Boolean(errors.name)}
+                  {...form.register('name')}
+                />
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                  {project.key}
+                </span>
+              </div>
               <FieldError errors={[errors.name]} />
             </Field>
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+              <div className={dateFieldsClassName}>
+                <Field data-invalid={Boolean(errors.startDate)}>
+                  <FieldLabel htmlFor="settings-start">开始日期</FieldLabel>
+                  <DatePicker
+                    id="settings-start"
+                    ariaLabel="开始日期"
+                    className="w-full"
+                    disabled={archived || mutation.isPending}
+                    value={useWatch({ control: form.control, name: 'startDate' }) || null}
+                    onChange={(value) =>
+                      form.setValue('startDate', value ?? '', {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                  <FieldError errors={[errors.startDate]} />
+                </Field>
+                <Field data-invalid={Boolean(errors.endDate)}>
+                  <FieldLabel htmlFor="settings-end">结束日期</FieldLabel>
+                  <DatePicker
+                    id="settings-end"
+                    ariaLabel="结束日期"
+                    className="w-full"
+                    disabled={archived || mutation.isPending}
+                    value={useWatch({ control: form.control, name: 'endDate' }) || null}
+                    onChange={(value) =>
+                      form.setValue('endDate', value ?? '', {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                  <FieldError errors={[errors.endDate]} />
+                </Field>
+              </div>
+              <div className="flex min-w-0 max-w-full flex-col gap-2">
+                <h3 className="text-sm font-medium">项目负责人</h3>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+                    <Avatar size="sm" className="shrink-0">
+                      <AvatarImage
+                        src={project.leader.avatarUrl ?? undefined}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                      />
+                      <AvatarFallback>
+                        <UserRound className="size-3" aria-hidden="true" />
+                      </AvatarFallback>
+                    </Avatar>
+                    <TruncatedText text={project.leader.displayName} />
+                  </span>
+                  {project.canGovern === true && (
+                    <Button
+                      ref={transferTrigger}
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={mutation.isPending}
+                      onClick={() => setTransferOpen(true)}
+                    >
+                      <ArrowRightLeft data-icon="inline-start" />
+                      项目转交
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
             <Field data-invalid={Boolean(errors.description)}>
               <FieldLabel htmlFor="settings-description">项目描述</FieldLabel>
               <Textarea
@@ -157,73 +278,6 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
               />
               <FieldError errors={[errors.description]} />
             </Field>
-            <div className="grid w-full max-w-[21rem] grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-4">
-              <Field data-invalid={Boolean(errors.startDate)}>
-                <FieldLabel htmlFor="settings-start">开始日期</FieldLabel>
-                <DatePicker
-                  id="settings-start"
-                  ariaLabel="开始日期"
-                  className="w-full"
-                  disabled={archived || mutation.isPending}
-                  value={useWatch({ control: form.control, name: 'startDate' }) || null}
-                  onChange={(value) =>
-                    form.setValue('startDate', value ?? '', {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    })
-                  }
-                />
-                <FieldError errors={[errors.startDate]} />
-              </Field>
-              <Field data-invalid={Boolean(errors.endDate)}>
-                <FieldLabel htmlFor="settings-end">结束日期</FieldLabel>
-                <DatePicker
-                  id="settings-end"
-                  ariaLabel="结束日期"
-                  className="w-full"
-                  disabled={archived || mutation.isPending}
-                  value={useWatch({ control: form.control, name: 'endDate' }) || null}
-                  onChange={(value) =>
-                    form.setValue('endDate', value ?? '', {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    })
-                  }
-                />
-                <FieldError errors={[errors.endDate]} />
-              </Field>
-            </div>
-            <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">项目负责人</h3>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex min-w-0 max-w-full items-center gap-2">
-                  <Avatar size="sm" className="shrink-0">
-                    <AvatarImage
-                      src={project.leader.avatarUrl ?? undefined}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                    />
-                    <AvatarFallback>
-                      <UserRound className="size-3" aria-hidden="true" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <TruncatedText text={project.leader.displayName} />
-                </span>
-                {project.canGovern === true && (
-                  <Button
-                    ref={transferTrigger}
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={mutation.isPending}
-                    onClick={() => setTransferOpen(true)}
-                  >
-                    <ArrowRightLeft data-icon="inline-start" />
-                    项目转交
-                  </Button>
-                )}
-              </div>
-            </div>
           </FieldGroup>
           {archived && (
             <Alert>
@@ -305,9 +359,11 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
     }
   }
   return (
-    <Card variant="section">
+    <Card variant="section" role="region" aria-labelledby="project-settings-lifecycle">
       <CardHeader>
-        <CardTitle>{archived ? '恢复项目' : '归档项目'}</CardTitle>
+        <h2 id="project-settings-lifecycle" className={sectionHeadingClassName}>
+          {archived ? '恢复项目' : '归档项目'}
+        </h2>
         <CardDescription>
           {archived
             ? '恢复后可继续编辑项目内容。'
@@ -396,46 +452,6 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
   );
 }
 
-function ProjectSettingsTabs({ tenantId, project }: { tenantId: string; project: Project }) {
-  const [tab, setTab] = useState('basic');
-  return (
-    <Tabs value={tab} onValueChange={setTab} className="min-w-0">
-      <div className="border-b border-border">
-        <TabsList
-          variant="line"
-          aria-label="项目设置"
-          className="h-auto! max-w-full flex-wrap justify-start p-0 [&_[data-slot=tabs-trigger]]:h-9 [&_[data-slot=tabs-trigger]]:rounded-none [&_[data-slot=tabs-trigger]]:after:-bottom-px!"
-        >
-          <TabsTrigger value="basic">
-            <Settings2 aria-hidden="true" />
-            基本信息
-          </TabsTrigger>
-          <TabsTrigger value="members">
-            <Users aria-hidden="true" />
-            项目成员
-          </TabsTrigger>
-        </TabsList>
-      </div>
-      <TabsContent value="basic" keepMounted>
-        <div className="flex flex-col gap-6">
-          <BasicInfoCard tenantId={tenantId} project={project} />
-          {project.canGovern === true && <LifecycleCard tenantId={tenantId} project={project} />}
-        </div>
-      </TabsContent>
-      <TabsContent value="members" keepMounted>
-        <ProjectMembersCard
-          tenantId={tenantId}
-          projectId={project.id}
-          leader={project.leader}
-          version={project.version}
-          canGovern={project.canGovern === true}
-          active={tab === 'members'}
-        />
-      </TabsContent>
-    </Tabs>
-  );
-}
-
 export function ProjectSettingsPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const query = useQuery(projectManagementQuery(tenantId, projectId));
@@ -471,7 +487,7 @@ export function ProjectSettingsPage() {
   const project = query.data;
   if (!project) return <SettingsLoading />;
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div key={`${tenantId}:${projectId}`} className="flex min-w-0 flex-col gap-4">
       {query.isError && (
         <>
           <FeedbackDialog
@@ -496,7 +512,15 @@ export function ProjectSettingsPage() {
           </div>
         </>
       )}
-      <ProjectSettingsTabs key={`${tenantId}:${projectId}`} tenantId={tenantId} project={project} />
+      <BasicInfoCard tenantId={tenantId} project={project} />
+      {project.canGovern === true && <LifecycleCard tenantId={tenantId} project={project} />}
+      <ProjectMembersCard
+        tenantId={tenantId}
+        projectId={project.id}
+        leader={project.leader}
+        version={project.version}
+        canGovern={project.canGovern === true}
+      />
     </div>
   );
 }

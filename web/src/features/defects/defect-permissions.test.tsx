@@ -140,3 +140,40 @@ it('sets the category with the current version and refreshes the displayed label
   });
   await waitFor(() => expect(trigger).toHaveTextContent('性能不足'));
 });
+
+it('focuses the defect title editor and saves changes on blur', async () => {
+  access.userId = defect.reporter.id;
+  const updated = { ...defect, title: '修改后的缺陷标题', version: 2 };
+  vi.mocked(api.updateDefect)
+    .mockReset()
+    .mockImplementation(() => {
+      vi.mocked(api.getDefect).mockResolvedValue(updated);
+      return Promise.resolve(updated);
+    });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  render(
+    <QueryClientProvider client={client}>
+      <DefectDetailContent
+        tenantId="tenant"
+        projectId="project"
+        defectId="defect"
+        onDirtyChange={() => {}}
+        onMetaChange={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: defect.title }));
+  const input = screen.getByRole('textbox', { name: '缺陷标题' });
+  expect(input).toHaveFocus();
+  expect(screen.queryByRole('button', { name: '保存标题' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '取消编辑标题' })).not.toBeInTheDocument();
+  fireEvent.change(input, { target: { value: updated.title } });
+  fireEvent.blur(input);
+
+  await screen.findByRole('button', { name: updated.title });
+  expect(api.updateDefect).toHaveBeenCalledExactlyOnceWith('tenant', 'project', 'defect', {
+    version: defect.version,
+    title: updated.title,
+  });
+});

@@ -11,10 +11,9 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { ExternalLink, History, MessageSquare, Save, XIcon } from 'lucide-react';
+import { ExternalLink, History, MessageSquare, Save } from 'lucide-react';
 import { EditIcon } from '@/components/common/edit-icon';
 import { ConflictReview } from '@/components/business/conflict-review';
-import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { StatusBadge } from '@/components/business/status-badge';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
@@ -51,8 +50,9 @@ import { documentCommentsQuery } from '@/features/work-items/queries';
 import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { RequirementSearchSelect } from '@/features/requirements/requirement-search-select';
 import {
+  DetailHeaderCopyForAiButton,
   TaskDetailControlsSlot,
-  TaskDetailFooterSlot,
+  TaskDetailHeaderRelatedItemsSlot,
   TaskDetailTitleSlot,
 } from '@/features/tasks/task-detail-header-slot';
 import { ApiError } from '@/lib/api/client';
@@ -90,7 +90,7 @@ const flatSections = [
   '[&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0 [&_[data-slot=card-footer]]:px-0',
 ].join(' ');
 
-/** 缺陷详情正文，在缺陷详情弹窗内渲染；标题、属性控件与底部汇总经插槽渲染进弹窗框架。 */
+/** 缺陷详情正文及通过插槽渲染到弹窗头部的内容。 */
 export function DefectDetailContent({
   tenantId,
   projectId,
@@ -393,14 +393,18 @@ export function DefectDetailContent({
       {error && <FeedbackDialog title="操作未完成" message={error} />}
       <TaskDetailTitleSlot>
         {titleEditing ? (
-          <span
-            className="flex h-8 min-w-0 items-center gap-1"
+          <InlineTitleInput
+            ref={titleInputRef}
+            fullWidth
+            aria-label="缺陷标题"
+            placeholder="输入缺陷名称"
+            disabled={acting || !canEdit}
+            maxLength={200}
+            value={titleDraft}
+            onChange={(event) => setTitleDraft(event.target.value)}
+            onSave={() => void submitTitle()}
+            onCancel={cancelTitleEdit}
             onBlur={(event) => {
-              if (
-                event.relatedTarget instanceof Node &&
-                event.currentTarget.contains(event.relatedTarget)
-              )
-                return;
               // Moving focus into the leave confirmation must preserve the user's discard choice.
               if (
                 event.relatedTarget instanceof Element &&
@@ -413,44 +417,13 @@ export function DefectDetailContent({
               if (titleDraft === titleOriginal.title) setTitleEditing(false);
               else void submitTitle();
             }}
-          >
-            <InlineTitleInput
-              ref={titleInputRef}
-              aria-label="缺陷标题"
-              placeholder="输入缺陷名称"
-              disabled={acting || !canEdit}
-              maxLength={200}
-              value={titleDraft}
-              onChange={(event) => setTitleDraft(event.target.value)}
-              onSave={() => void submitTitle()}
-              onCancel={() => cancelTitleEdit()}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="保存标题"
-              disabled={acting || !canEdit}
-              onClick={() => void submitTitle()}
-            >
-              <Save />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="取消编辑标题"
-              onClick={cancelTitleEdit}
-            >
-              <XIcon />
-            </Button>
-          </span>
+          />
         ) : (
           <button
             type="button"
             title={canEdit ? '点击编辑标题' : undefined}
             disabled={acting || !canEdit}
-            className="block h-8 w-fit min-w-0 max-w-[calc(100%-4rem)] truncate border-b border-transparent p-0 text-left text-[18px] leading-8 font-semibold hover:underline"
+            className="block h-8 w-full truncate border-b border-transparent p-0 text-left text-[18px] leading-8 font-semibold hover:underline"
             onClick={() => {
               if (!canEdit) return;
               setTitleOriginal({ title: defect.title, version: defect.version });
@@ -464,6 +437,27 @@ export function DefectDetailContent({
           </button>
         )}
       </TaskDetailTitleSlot>
+      <DetailHeaderCopyForAiButton
+        reference={{ tenantId, projectId, type: 'defect', id: defect.id }}
+      />
+      <TaskDetailHeaderRelatedItemsSlot>
+        <span className="whitespace-nowrap">
+          关联用例：
+          {defect.source?.testCaseId ? (
+            <Link
+              to={{
+                pathname: paths.testCases(tenantId, projectId),
+                search: new URLSearchParams({ caseId: defect.source.testCaseId }).toString(),
+              }}
+              className="font-medium text-primary hover:underline"
+            >
+              {defect.source.caseCode ?? '打开来源用例'}
+            </Link>
+          ) : (
+            '无'
+          )}
+        </span>
+      </TaskDetailHeaderRelatedItemsSlot>
       <TaskDetailControlsSlot>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <ProjectMemberSearchSelect
@@ -475,6 +469,38 @@ export function DefectDetailContent({
             disabled={acting || !canEdit}
             onChange={changeAssignee}
           />
+          {canEdit ? (
+            <RequirementSearchSelect
+              tenantId={tenantId}
+              projectId={projectId}
+              required
+              value={defect.requirement?.id ?? ''}
+              selectedLabel={
+                defect.requirement
+                  ? `${defect.requirement.code} · ${defect.requirement.title}`
+                  : undefined
+              }
+              disabled={acting || Boolean(defect.source?.testCaseId)}
+              onChange={(requirementId) => {
+                if (!requirementId || requirementId === defect.requirement?.id) return;
+                void run(
+                  () =>
+                    updateDefect(tenantId, projectId, defectId, {
+                      version: defect.version,
+                      requirementId,
+                    }),
+                  '更新关联需求未完成，请重试。',
+                );
+              }}
+            />
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              需求{' '}
+              <strong className="font-bold text-foreground">
+                {defect.requirement?.code ?? defect.requirementSnapshot?.code ?? '未关联'}
+              </strong>
+            </span>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -567,16 +593,6 @@ export function DefectDetailContent({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <CopyForAiButton
-            label="复制"
-            successFeedback="button"
-            reference={{
-              tenantId,
-              projectId,
-              type: 'defect',
-              id: defect.id,
-            }}
-          />
         </div>
       </TaskDetailControlsSlot>
       <div className={flatSections}>
@@ -645,60 +661,6 @@ export function DefectDetailContent({
         </Card>
         <DefectTabs tenantId={tenantId} projectId={projectId} defect={defect} />
       </div>
-      <TaskDetailFooterSlot>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-xs">
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-            {canEdit ? (
-              <RequirementSearchSelect
-                tenantId={tenantId}
-                projectId={projectId}
-                required
-                value={defect.requirement?.id ?? ''}
-                selectedLabel={
-                  defect.requirement
-                    ? `${defect.requirement.code} · ${defect.requirement.title}`
-                    : undefined
-                }
-                disabled={acting || Boolean(defect.source?.testCaseId)}
-                onChange={(requirementId) => {
-                  if (!requirementId || requirementId === defect.requirement?.id) return;
-                  void run(
-                    () =>
-                      updateDefect(tenantId, projectId, defectId, {
-                        version: defect.version,
-                        requirementId,
-                      }),
-                    '更新关联需求未完成，请重试。',
-                  );
-                }}
-              />
-            ) : (
-              <span>
-                需求{' '}
-                <strong className="font-bold text-foreground">
-                  {defect.requirement?.code ?? defect.requirementSnapshot?.code ?? '未关联'}
-                </strong>
-              </span>
-            )}
-            <span>
-              测试用例{' '}
-              {defect.source?.testCaseId ? (
-                <Link
-                  to={{
-                    pathname: paths.testCases(tenantId, projectId),
-                    search: new URLSearchParams({ caseId: defect.source.testCaseId }).toString(),
-                  }}
-                  className="font-medium text-primary hover:underline"
-                >
-                  {defect.source.caseCode ?? '打开来源用例'}
-                </Link>
-              ) : (
-                '无'
-              )}
-            </span>
-          </span>
-        </div>
-      </TaskDetailFooterSlot>
       <Dialog
         open={transitionOpen}
         onOpenChange={(open) => {

@@ -29,6 +29,7 @@ beforeEach(() => {
   vi.mocked(api.updateProject).mockReset();
   vi.mocked(api.removeProjectMember).mockReset().mockResolvedValue(undefined);
   vi.mocked(api.addProjectMember).mockReset();
+  vi.mocked(api.listProjectMemberAddCandidates).mockReset().mockResolvedValue([]);
   vi.mocked(api.transferProjectLeader).mockReset();
   vi.mocked(api.archiveProject).mockReset();
   vi.mocked(api.restoreProject).mockReset();
@@ -51,40 +52,71 @@ function harness(
   );
 }
 
-async function openMembersTab() {
-  fireEvent.click(await screen.findByRole('tab', { name: '项目成员' }));
-}
-
 async function chooseAdminRole() {
   fireEvent.click(await screen.findByRole('button', { name: '修改 陈汐 的角色' }));
   fireEvent.click(await screen.findByRole('menuitemradio', { name: '管理员' }));
 }
 
 describe('project settings page', () => {
-  it('defaults to basic info and preserves drafts across both settings tabs', async () => {
+  it('keeps the member table headers visible while loading the page and member rows', async () => {
+    let resolveProject: (value: Project) => void = () => undefined;
+    let resolveMembers: (value: ReturnType<typeof memberList>) => void = () => undefined;
+    vi.mocked(api.getProjectManagement).mockReturnValue(
+      new Promise((resolve) => {
+        resolveProject = resolve;
+      }),
+    );
+    vi.mocked(api.listProjectMembers).mockReturnValue(
+      new Promise((resolve) => {
+        resolveMembers = resolve;
+      }),
+    );
     harness();
-    const basicTab = await screen.findByRole('tab', { name: '基本信息', selected: true });
-    const membersTab = screen.getByRole('tab', { name: '项目成员', selected: false });
-    expect(screen.getAllByRole('tab')).toEqual([basicTab, membersTab]);
-    expect(screen.getByRole('tablist')).toHaveAttribute('data-variant', 'line');
-    expect(screen.queryByRole('heading', { name: '项目设置' })).not.toBeInTheDocument();
-    const basicPanel = screen.getByRole('tabpanel', { name: '基本信息' });
-    expect(within(basicPanel).getByRole('button', { name: '归档项目' })).toBeVisible();
-    expect(api.listProjectMembers).not.toHaveBeenCalled();
 
-    fireEvent.change(within(basicPanel).getByRole('textbox', { name: '项目名称' }), {
-      target: { value: '未保存的项目名' },
+    expect(screen.getByText('正在加载项目设置')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: '项目成员' });
+    expect(within(table).getByText('账号状态')).toBeVisible();
+    expect(table.querySelector('tbody tr[aria-hidden="true"]')).toBeInTheDocument();
+
+    resolveProject(project());
+    await screen.findByRole('textbox', { name: '项目名称' });
+    const memberTable = screen.getByRole('table', { name: '项目成员' });
+    expect(within(memberTable).getByText('账号状态')).toBeVisible();
+    expect(memberTable.querySelector('tbody tr[aria-hidden="true"]')).toBeInTheDocument();
+
+    resolveMembers(memberList([member()]));
+    expect(await within(memberTable).findByText('陈汐')).toBeVisible();
+    expect(memberTable.querySelector('tbody tr[aria-hidden="true"]')).not.toBeInTheDocument();
+  });
+
+  it('shows settings in one page with a capped member table below project governance', async () => {
+    harness();
+    const basic = await screen.findByRole('region', { name: '基本信息' });
+    const members = screen.getByRole('group', { name: '项目成员' });
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(['基本信息', '归档项目', '项目成员']);
+    const title = within(basic).getByRole('textbox', { name: '项目名称' });
+    expect(title).toHaveAttribute('data-slot', 'title-input');
+    const viewport = await within(members).findByRole('region', { name: '项目成员滚动区域' });
+    expect(viewport.parentElement).toHaveStyle({ maxHeight: '392px' });
+    await within(viewport).findByText('陈汐');
+    fireEvent.change(title, { target: { value: '未保存的项目名' } });
+    fireEvent.change(within(members).getByRole('textbox', { name: '搜索项目成员' }), {
+      target: { value: '林' },
     });
-    fireEvent.click(membersTab);
-    const search = screen.getByRole('textbox', { name: '搜索项目成员' });
-    fireEvent.change(search, { target: { value: '林' } });
-    expect(membersTab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByRole('textbox', { name: '项目名称' })).not.toBeInTheDocument();
-
-    fireEvent.click(basicTab);
-    expect(screen.getByRole('textbox', { name: '项目名称' })).toHaveValue('未保存的项目名');
-    fireEvent.click(membersTab);
-    expect(screen.getByRole('textbox', { name: '搜索项目成员' })).toHaveValue('林');
+    fireEvent.click(within(members).getByRole('button', { name: '搜索' }));
+    await waitFor(() =>
+      expect(api.listProjectMembers).toHaveBeenCalledWith(
+        tenantA,
+        projectA,
+        { q: '林', offset: 0, limit: 20 },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(title).toHaveValue('未保存的项目名');
+    expect(api.updateProject).not.toHaveBeenCalled();
   });
 
   it('lets project admins maintain members without exposing governance actions', async () => {
@@ -103,12 +135,10 @@ describe('project settings page', () => {
       ]),
     );
     harness();
-    const basicTab = await screen.findByRole('tab', { name: '基本信息', selected: true });
-    expect(basicTab).toBeVisible();
+    const basic = await screen.findByRole('region', { name: '基本信息' });
     expect(screen.queryByRole('button', { name: '归档项目' })).not.toBeInTheDocument();
-    expect(screen.getByText('林沐')).toBeVisible();
+    expect(within(basic).getByText('林沐')).toBeVisible();
     expect(screen.queryByRole('button', { name: '项目转交' })).not.toBeInTheDocument();
-    await openMembersTab();
     await screen.findByText('另一位管理员');
     expect(screen.getByText('管理员')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '添加成员' })).toBeInTheDocument();
@@ -131,7 +161,8 @@ describe('project settings page', () => {
     fireEvent.change(await screen.findByRole('textbox', { name: '项目名称' }), {
       target: { value: '未保存的项目名' },
     });
-    expect(screen.getByText('林沐')).toBeVisible();
+    const basic = within(screen.getByRole('region', { name: '基本信息' }));
+    expect(basic.getByText('林沐')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '项目转交' }));
     const dialog = await screen.findByRole('dialog', { name: '项目转交' });
     expect(within(dialog).getByRole('button', { name: '确认转交' })).toBeDisabled();
@@ -155,7 +186,7 @@ describe('project settings page', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: '项目转交' })).not.toBeInTheDocument(),
     );
-    expect(await screen.findByText('陈汐')).toBeVisible();
+    expect(await basic.findByText('陈汐')).toBeVisible();
     expect(api.transferProjectLeader).toHaveBeenCalledWith(
       tenantA,
       projectA,
@@ -206,7 +237,6 @@ describe('project settings page', () => {
   it('assigns an administrator with the selected project version and refreshes capabilities', async () => {
     vi.mocked(api.updateProjectMemberRole).mockResolvedValue(member({ role: 'admin' }));
     harness();
-    await openMembersTab();
     await chooseAdminRole();
     await screen.findByText(/包括全部成员工时/);
     fireEvent.click(screen.getByRole('button', { name: '确认设为管理员' }));
@@ -228,7 +258,6 @@ describe('project settings page', () => {
       new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'conflict'),
     );
     harness();
-    await openMembersTab();
     await chooseAdminRole();
     fireEvent.click(screen.getByRole('button', { name: '确认设为管理员' }));
     await screen.findByText('项目或成员角色已被更新，请刷新后重新选择。');
@@ -244,7 +273,6 @@ describe('project settings page', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
     harness(client);
     expect(await screen.findByRole('button', { name: '归档项目' })).toBeVisible();
-    await openMembersTab();
     await screen.findByRole('button', { name: '修改 陈汐 的角色' });
     act(() => {
       client.setQueryData(projectKeys.management(tenantA, projectA), project({ canGovern: false }));
@@ -252,7 +280,6 @@ describe('project settings page', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: '修改 陈汐 的角色' })).not.toBeInTheDocument(),
     );
-    fireEvent.click(screen.getByRole('tab', { name: '基本信息' }));
     expect(screen.queryByRole('button', { name: '归档项目' })).not.toBeInTheDocument();
   });
 
@@ -289,8 +316,8 @@ describe('project settings page', () => {
   });
   it('requires explicit unassignment confirmation before removing a member', async () => {
     harness();
-    await openMembersTab();
-    await within(screen.getByRole('tabpanel', { name: '项目成员' })).findByText('林沐');
+    const members = await screen.findByRole('group', { name: '项目成员' });
+    await within(members).findByText('林沐');
     expect(screen.getAllByRole('button', { name: /^移除 / })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: '移除 陈汐' }));
     await screen.findByText('移除项目成员');
@@ -368,7 +395,6 @@ it('excludes already joined members from later pages when adding a project membe
     ),
   );
   harness();
-  await openMembersTab();
   fireEvent.click(await screen.findByRole('button', { name: '添加成员' }));
   await screen.findByText('可添加成员');
   expect(screen.queryByText('后页已加入成员')).not.toBeInTheDocument();
@@ -378,6 +404,55 @@ it('excludes already joined members from later pages when adding a project membe
     { q: '', offset: 100, limit: 100 },
     expect.any(AbortSignal),
   );
+});
+
+it('adds selected members across pages and retries only the unconfirmed member', async () => {
+  const candidates = Array.from({ length: 9 }, (_, index) =>
+    member({
+      userId: `00000000-0000-4000-8000-${String(index + 100).padStart(12, '0')}`,
+      displayName: `候选成员${index + 1}`,
+    }),
+  );
+  const first = candidates[0];
+  const last = candidates.at(-1);
+  if (!first || !last) throw new Error('Missing member fixtures');
+  vi.mocked(api.listProjectMemberAddCandidates).mockResolvedValue(candidates);
+  vi.mocked(api.addProjectMember)
+    .mockResolvedValueOnce(first)
+    .mockRejectedValueOnce(new ApiError(null, clientErrorCodes.NETWORK_ERROR, 'offline'))
+    .mockResolvedValueOnce(last);
+  harness();
+
+  fireEvent.click(await screen.findByRole('button', { name: '添加成员' }));
+  const dialog = await screen.findByRole('dialog', { name: '添加项目成员' });
+  const controls = within(dialog);
+  expect(controls.getByRole('button', { name: '添加成员' })).toBeDisabled();
+  fireEvent.click(await controls.findByRole('checkbox', { name: '选择 候选成员1' }));
+  expect(controls.getByRole('checkbox', { name: '选择本页候选成员' })).toHaveAttribute(
+    'aria-checked',
+    'mixed',
+  );
+  fireEvent.click(controls.getByRole('button', { name: '下一页' }));
+  fireEvent.click(await controls.findByRole('checkbox', { name: '选择 候选成员9' }));
+  fireEvent.change(controls.getByRole('textbox', { name: '搜索候选成员' }), {
+    target: { value: '候选成员1' },
+  });
+  expect(controls.getByText('已选 2 人')).toBeVisible();
+  fireEvent.click(controls.getByRole('button', { name: '添加成员' }));
+
+  const notice = await screen.findByRole('alertdialog', { name: '部分成员未完成添加' });
+  expect(notice).toHaveAttribute('data-feedback-type', 'warning');
+  expect(notice).toHaveTextContent('已添加 1 人');
+  expect(notice).toHaveTextContent('候选成员9');
+  fireEvent.click(within(notice).getByRole('button', { name: '知道了' }));
+  expect(await controls.findByText('已选 1 人')).toBeVisible();
+  fireEvent.click(controls.getByRole('button', { name: '添加成员' }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+  const calls = vi.mocked(api.addProjectMember).mock.calls;
+  expect(calls.map((call) => call[2])).toEqual([first.userId, last.userId, last.userId]);
+  expect(calls[0]?.[3]).not.toBe(calls[1]?.[3]);
+  expect(calls[2]?.[3]).toBe(calls[1]?.[3]);
 });
 
 it('keeps the confirmed save while its refetch is pending, then saves the next edit with the new version', async () => {

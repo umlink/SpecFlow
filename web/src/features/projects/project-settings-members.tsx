@@ -1,6 +1,6 @@
 import { TruncatedText } from '@/components/common/truncated-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
-import { projectMemberIdsQuery } from './queries';
+import { sectionHeadingClassName } from '@/components/common/section-heading';
 import { useRef, useState, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, Trash2, UserPlus, UserRound } from 'lucide-react';
@@ -8,7 +8,7 @@ import { Search, Trash2, UserPlus, UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import {
   DropdownMenu,
@@ -31,22 +31,32 @@ import {
   type SearchSelectOption,
 } from '@/components/common/remote-search-select';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import {
-  addProjectMember,
   listProjectMembers,
   removeProjectMember,
   transferProjectLeader,
   updateProjectMemberRole,
 } from './api';
 import { joinedLabel, memberRoleLabels } from './format';
-import { projectMembersQuery, invalidateProjectScope, projectAddCandidatesQuery } from './queries';
-import type { Project, ProjectMember } from './schemas';
+import { projectMembersQuery, invalidateProjectScope } from './queries';
+import { AddProjectMembersDialog } from './add-project-members-dialog';
+import type { ManagedProjectMemberList, Project } from './schemas';
 
 const PAGE_SIZE = 20;
+const MAX_VISIBLE_MEMBER_ROWS = 8;
+const memberColumns = {
+  member: { id: 'member', header: '成员', size: 220 },
+  username: { id: 'username', header: '账号', size: 160 },
+  role: { id: 'role', header: '角色', size: 140 },
+  accountStatus: { id: 'account-status', header: '账号状态', size: 100 },
+  joined: { id: 'joined', header: '加入时间', size: 160 },
+  remove: { id: 'remove', header: '操作', size: 64, enableResizing: false },
+};
 const accountStatusLabels: Record<string, string> = { active: '正常', disabled: '已停用' };
 type PendingAction = { userId: string; displayName: string };
 type RoleAction = PendingAction & { role: 'admin' | 'member'; version: number };
@@ -66,153 +76,6 @@ function ActionError({ message }: { message: string | null }) {
 }
 function failureMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
-}
-function AddMemberDialog({
-  tenantId,
-  projectId,
-  existingUserIds,
-  open,
-  onOpenChange,
-}: {
-  tenantId: string;
-  projectId: string;
-  existingUserIds: string[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [keyword, setKeyword] = useState('');
-  const [selected, setSelected] = useState<ProjectMember | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const idempotency = useIdempotencyKey();
-  const queryClient = useQueryClient();
-  const query = useQuery(projectAddCandidatesQuery(tenantId, projectId, open));
-  const memberships = useQuery(projectMemberIdsQuery(tenantId, projectId, open));
-  const mutation = useMutation({
-    mutationFn: (userId: string) =>
-      addProjectMember(tenantId, projectId, userId, idempotency.current()),
-  });
-  const joined = new Set([...existingUserIds, ...(memberships.data ?? [])]);
-  const keywordValue = keyword.trim();
-  const candidates = (memberships.isSuccess ? (query.data ?? []) : []).filter(
-    (item) =>
-      !joined.has(item.userId) && (!keywordValue || item.displayName.includes(keywordValue)),
-  );
-  function changeOpen(next: boolean): void {
-    if (!next && mutation.isPending) return;
-    onOpenChange(next);
-    if (!next) {
-      setKeyword('');
-      setSelected(null);
-      setError(null);
-      idempotency.settled();
-    }
-  }
-  async function submit(): Promise<void> {
-    if (!selected || mutation.isPending) return;
-    setError(null);
-    try {
-      await mutation.mutateAsync(selected.userId);
-      idempotency.settled();
-      await invalidateProjectScope(queryClient, tenantId, projectId);
-      changeOpen(false);
-    } catch (cause) {
-      if (!(cause instanceof ApiError)) {
-        setError('添加成员未完成，请重试。');
-        return;
-      }
-      if (cause.code !== clientErrorCodes.NETWORK_ERROR) idempotency.settled();
-      if (cause.code === serverErrorCodes.ALREADY_MEMBER) {
-        setError('该成员已在项目中。');
-        return;
-      }
-      setError(cause.message || '添加成员未完成，请重试。');
-    }
-  }
-  return (
-    <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>添加项目成员</DialogTitle>
-          <DialogDescription>候选成员来自当前组织的在册成员。</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <Input
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索姓名"
-            aria-label="搜索候选成员"
-          />
-          {query.isPending || memberships.isPending ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">正在加载候选成员…</p>
-          ) : query.isError || memberships.isError ? (
-            <>
-              <FeedbackDialog
-                title="候选成员加载失败"
-                eventKey={query.error ?? memberships.error}
-                message={
-                  query.error instanceof ApiError && query.error.status === 403
-                    ? '当前账号无项目成员管理权限。'
-                    : '请重新加载候选成员。'
-                }
-              />
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  void query.refetch();
-                  void memberships.refetch();
-                }}
-              >
-                重新加载
-              </Button>
-            </>
-          ) : candidates.length ? (
-            <ul className="flex max-h-64 list-none flex-col divide-y divide-border overflow-y-auto p-0">
-              {candidates.map((item) => (
-                <li key={item.userId}>
-                  <button
-                    type="button"
-                    aria-pressed={selected?.userId === item.userId}
-                    className={`flex w-full items-center justify-between gap-3 px-2 py-2.5 text-left text-sm transition-colors ${
-                      selected?.userId === item.userId ? 'bg-accent' : 'hover:bg-accent/60'
-                    }`}
-                    onClick={() => setSelected(item)}
-                  >
-                    <span className="truncate">{item.displayName}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {memberRoleLabels[item.role] ?? item.role}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="py-4 text-center text-sm text-muted-foreground">
-              {keywordValue ? '没有匹配的候选成员。' : '当前组织成员均已加入项目。'}
-            </p>
-          )}
-          <ActionError message={error} />
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={mutation.isPending}
-              onClick={() => changeOpen(false)}
-            >
-              取消
-            </Button>
-            <Button
-              type="button"
-              disabled={!selected || mutation.isPending}
-              onClick={() => void submit()}
-            >
-              {mutation.isPending && <Spinner data-icon="inline-start" />}
-              添加成员
-            </Button>
-          </DialogFooter>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
 }
 function RemoveMemberDialog({
   tenantId,
@@ -572,20 +435,52 @@ export function TransferLeaderDialog({
     </Dialog>
   );
 }
+export function ProjectMembersSkeleton() {
+  return (
+    <Card variant="section" className="border-b-0">
+      <CardHeader>
+        <div className={sectionHeadingClassName}>
+          <Skeleton className="h-5 w-20" />
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex w-full max-w-sm gap-2">
+            <Skeleton className="h-7 flex-1" />
+            <Skeleton className="h-7 w-16" />
+          </div>
+          <Skeleton className="h-7 w-24" />
+        </div>
+        <DataTable<ManagedProjectMemberList['items'][number]>
+          label="项目成员"
+          showHeading={false}
+          showFooter={false}
+          isLoading
+          data={[]}
+          getRowId={(member) => member.userId}
+          resetKey="loading-project-members"
+          storageKey="aiflow.project-members"
+          maxVisibleRows={MAX_VISIBLE_MEMBER_ROWS}
+          growColumnId="member"
+          columns={Object.values(memberColumns)}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ProjectMembersCard({
   tenantId,
   projectId,
   leader,
   version,
   canGovern,
-  active,
 }: {
   tenantId: string;
   projectId: string;
   leader: Project['leader'];
   version: number;
   canGovern: boolean;
-  active: boolean;
 }) {
   const leaderId = leader.id;
   const [keyword, setKeyword] = useState('');
@@ -594,16 +489,23 @@ export function ProjectMembersCard({
   const [addOpen, setAddOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<PendingAction | null>(null);
   const [roleTarget, setRoleTarget] = useState<RoleAction | null>(null);
-  const query = useQuery({
-    ...projectMembersQuery(tenantId, projectId, applied, offset, PAGE_SIZE),
-    enabled: active,
-  });
+  const query = useQuery(projectMembersQuery(tenantId, projectId, applied, offset, PAGE_SIZE));
   function search(next: string): void {
     setApplied(next);
     setOffset(0);
   }
   return (
-    <Card variant="section" className="border-b-0">
+    <Card
+      variant="section"
+      className="border-b-0"
+      role="group"
+      aria-labelledby="project-settings-members"
+    >
+      <CardHeader>
+        <h2 id="project-settings-members" className={sectionHeadingClassName}>
+          项目成员
+        </h2>
+      </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <form
@@ -630,20 +532,12 @@ export function ProjectMembersCard({
             添加成员
           </Button>
         </div>
-        {query.isPending ? (
-          <p
-            role="status"
-            aria-label="正在加载项目成员"
-            className="py-4 text-center text-sm text-muted-foreground"
-          >
-            正在加载项目成员…
-          </p>
-        ) : query.isError ? (
+        {query.isError ? (
           <>
             <FeedbackDialog
               title="成员列表加载失败"
               eventKey={query.error}
-              message={active ? '请重新加载项目成员。' : null}
+              message="请重新加载项目成员。"
             />
             <Button variant="secondary" onClick={() => void query.refetch()}>
               重新加载
@@ -654,17 +548,16 @@ export function ProjectMembersCard({
             label="项目成员"
             showHeading={false}
             showFooter={false}
-            data={query.data.items}
+            isLoading={query.isPending}
+            data={query.data?.items ?? []}
             getRowId={(item) => item.userId}
             resetKey={`${tenantId}:${projectId}:${applied}:${offset}`}
             storageKey="aiflow.project-members"
-            maxVisibleRows={10}
+            maxVisibleRows={MAX_VISIBLE_MEMBER_ROWS}
             growColumnId="member"
             columns={[
               {
-                id: 'member',
-                header: '成员',
-                size: 220,
+                ...memberColumns.member,
                 cell: ({ row }) => (
                   <div className="flex min-w-0 items-center gap-2">
                     <Avatar size="sm">
@@ -682,15 +575,11 @@ export function ProjectMembersCard({
                 ),
               },
               {
-                id: 'username',
-                header: '账号',
-                size: 160,
+                ...memberColumns.username,
                 cell: ({ row }) => <TruncatedText text={row.original.username} />,
               },
               {
-                id: 'role',
-                header: '角色',
-                size: 140,
+                ...memberColumns.role,
                 cell: ({ row }) => {
                   const member = row.original;
                   const role = member.userId === leaderId ? 'leader' : member.role;
@@ -730,9 +619,7 @@ export function ProjectMembersCard({
                 },
               },
               {
-                id: 'account-status',
-                header: '账号状态',
-                size: 100,
+                ...memberColumns.accountStatus,
                 cell: ({ row }) => (
                   <Badge
                     variant={
@@ -744,9 +631,7 @@ export function ProjectMembersCard({
                 ),
               },
               {
-                id: 'joined',
-                header: '加入时间',
-                size: 160,
+                ...memberColumns.joined,
                 cell: ({ row }) => (
                   <span className="text-muted-foreground">
                     {joinedLabel(row.original.joinedAt)}
@@ -754,10 +639,7 @@ export function ProjectMembersCard({
                 ),
               },
               {
-                id: 'remove',
-                header: '操作',
-                size: 64,
-                enableResizing: false,
+                ...memberColumns.remove,
                 cell: ({ row }) => {
                   const member = row.original;
                   if (member.userId === leaderId || member.role === 'leader') return null;
@@ -820,7 +702,7 @@ export function ProjectMembersCard({
           </div>
         </CardFooter>
       )}
-      <AddMemberDialog
+      <AddProjectMembersDialog
         tenantId={tenantId}
         projectId={projectId}
         existingUserIds={

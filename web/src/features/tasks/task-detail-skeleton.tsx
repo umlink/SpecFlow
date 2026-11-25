@@ -10,19 +10,6 @@ export function TaskDetailPropertiesSkeleton() {
   );
 }
 
-export function TaskDetailFooterSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
-      <Skeleton className="h-7 w-16" />
-      <div className="flex gap-3">
-        {[0, 1, 2].map((index) => (
-          <Skeleton key={index} className="h-4 w-14" />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Mirrors the flat description, tab strip and comment rows in the task dialog. */
 export function TaskDetailSkeleton() {
   return (

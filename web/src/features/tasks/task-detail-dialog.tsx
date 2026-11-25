@@ -2,14 +2,10 @@ import { lazy, Suspense, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { Maximize, Minimize, XIcon } from 'lucide-react';
+import { ListTodo, Maximize, Minimize, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import {
-  TaskDetailSkeleton,
-  TaskDetailPropertiesSkeleton,
-  TaskDetailFooterSkeleton,
-} from './task-detail-skeleton';
+import { TaskDetailSkeleton, TaskDetailPropertiesSkeleton } from './task-detail-skeleton';
 import {
   Dialog,
   DialogClose,
@@ -52,7 +48,7 @@ function TaskDetailDialog({
   } | null>(null);
   const [titleContainer, setTitleContainer] = useState<HTMLSpanElement | null>(null);
   const [controlsContainer, setControlsContainer] = useState<HTMLDivElement | null>(null);
-  const [footerContainer, setFooterContainer] = useState<HTMLDivElement | null>(null);
+  const [copyForAiContainer, setCopyForAiContainer] = useState<HTMLDivElement | null>(null);
   const location = useLocation();
   const returnPath = detailReturnPath(
     new URLSearchParams(location.search).get('returnTo'),
@@ -93,25 +89,26 @@ function TaskDetailDialog({
           <TaskDetailHeaderSlotsProvider
             title={titleContainer}
             controls={controlsContainer}
-            footer={footerContainer}
+            copyForAi={copyForAiContainer}
           >
             <DialogHeader className="flex flex-col gap-3 border-b p-4">
               <div className="flex flex-row items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   {/* 可访问名保持「任务详情」稳定；可见文本由正文经插槽渲染（任务名称与点击编辑）。 */}
                   <DialogTitle
-                    className="h-8 text-[18px] leading-8 font-semibold"
+                    className="flex h-8 items-center gap-2 text-[18px] leading-8 font-semibold"
                     aria-label="任务详情"
                   >
+                    <ListTodo className="size-6 shrink-0 text-theme-emphasis" aria-hidden="true" />
                     <span
                       ref={setTitleContainer}
-                      className="block min-w-0 empty:hidden"
+                      className="min-w-0 flex-1 empty:hidden"
                       data-slot="task-detail-title"
                     />
                     {!taskMeta && (
                       <span
                         aria-hidden="true"
-                        className="inline-block h-6 w-64 max-w-full animate-pulse rounded-md bg-muted align-middle"
+                        className="h-6 w-64 min-w-0 animate-pulse rounded-md bg-muted"
                       />
                     )}
                   </DialogTitle>
@@ -149,6 +146,7 @@ function TaskDetailDialog({
                   </DialogDescription>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  <div ref={setCopyForAiContainer} className="empty:hidden" />
                   <Button
                     type="button"
                     variant="ghost"
@@ -196,13 +194,6 @@ function TaskDetailDialog({
                 </Suspense>
               )}
             </ScrollArea>
-            <div
-              ref={setFooterContainer}
-              data-slot="task-detail-footer"
-              className="empty:hidden shrink-0 border-t bg-popover"
-            >
-              {!taskMeta && <TaskDetailFooterSkeleton />}
-            </div>
           </TaskDetailHeaderSlotsProvider>
         </DialogContent>
       </Dialog>

@@ -9,7 +9,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
-import { Bug, CirclePause, CirclePlay, Plus, Save, Trash2, X } from 'lucide-react';
+import { Bug, CirclePause, CirclePlay, Plus, Save, TestTube2, Trash2, X } from 'lucide-react';
 import { DataTable } from '@/components/common/data-table';
 import { EditIcon } from '@/components/common/edit-icon';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -479,33 +479,36 @@ function ScopedDetail({
         allowDefectDialog
       />
       <SheetHeader className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-b">
-        <SheetTitle className="min-w-0 flex-[1_1_10rem]">
+        <SheetTitle className="flex h-8 min-w-0 flex-[1_1_10rem] items-center gap-2 leading-8">
           <span className="sr-only">测试用例详情：</span>
-          {draft?.field === 'title' ? (
-            <InlineTitleInput
-              ref={titleRef}
-              aria-label="用例名称"
-              value={draft.value}
-              disabled={busy || uncertain}
-              maxLength={200}
-              onChange={(event) => setDraft({ ...draft, value: event.target.value })}
-              onBlur={() => {
-                if (!lock.current && !uncertain && !conflicted) void save();
-              }}
-              onSave={() => void save()}
-              onCancel={() => setDraft(null)}
-            />
-          ) : (
-            <Button
-              variant="ghost"
-              className="group h-8 w-full justify-start px-0 text-lg font-semibold hover:bg-transparent"
-              disabled={!query.data || readonly || Boolean(draft) || busy || uncertain}
-              onClick={() => begin('title')}
-            >
-              <span className="truncate">{query.data?.title ?? '测试用例详情'}</span>
-              <EditIcon className="size-3.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100" />
-            </Button>
-          )}
+          <TestTube2 className="size-6 shrink-0 text-theme-emphasis" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            {draft?.field === 'title' ? (
+              <InlineTitleInput
+                ref={titleRef}
+                fullWidth
+                aria-label="用例名称"
+                value={draft.value}
+                disabled={busy || uncertain}
+                maxLength={200}
+                onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+                onBlur={() => {
+                  if (!lock.current && !uncertain && !conflicted) void save();
+                }}
+                onSave={() => void save()}
+                onCancel={() => setDraft(null)}
+              />
+            ) : (
+              <button
+                type="button"
+                className="block h-8 w-full truncate border-b border-transparent p-0 text-left text-[18px] leading-8 font-semibold enabled:hover:underline"
+                disabled={!query.data || readonly || Boolean(draft) || busy || uncertain}
+                onClick={() => begin('title')}
+              >
+                {query.data?.title ?? '测试用例详情'}
+              </button>
+            )}
+          </span>
         </SheetTitle>
         <div className="flex shrink-0 items-center gap-2">
           {query.isSuccess && (

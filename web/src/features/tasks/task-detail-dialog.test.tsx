@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, Link, Outlet, RouterProvider, useLocation } from 'react-router';
 import { UnsavedNavigation, UnsavedNavigationProvider } from '@/hooks/use-unsaved-navigation';
 import { taskDialogPath } from '@/lib/task-navigation';
 import { TaskDetailDialogHost } from './task-detail-dialog';
 import { TaskDetailRedirect } from './task-detail-redirect';
+import { ApiError } from '@/lib/api/client';
+import { serverErrorCodes } from '@/lib/api/error-codes';
 import { tenantA, projectA, taskA } from './task-fixtures.test-support';
 
 const otherProject = '00000000-0000-4000-8000-000000000099';
@@ -123,6 +125,7 @@ describe('shared task detail dialog', () => {
     expect(scrollArea?.querySelector('[data-slot=scroll-area-viewport]')).toBeInTheDocument();
     expect(scrollArea).toHaveTextContent(`完整任务 ${taskA}`);
     expect(header!.contains(screen.getByText(`完整任务 ${taskA}`))).toBe(false);
+    expect(dialog.querySelector('[data-slot="task-detail-footer"]')).not.toBeInTheDocument();
   });
   it('preserves a background draft while viewing a task and still guards leaving the background page', async () => {
     const source = `/organizations/${tenantA}/workbench?wbGroup=today`;
@@ -181,12 +184,14 @@ describe('shared task detail dialog', () => {
     await screen.findByText(`完整任务 ${taskA}`);
   });
   it('does not mount task content when project access is denied', async () => {
-    mocks.read.mockRejectedValue(new Error('access denied'));
+    mocks.read.mockRejectedValue(new ApiError(403, serverErrorCodes.FORBIDDEN, 'access denied'));
     harness(taskDialogPath(tenantA, otherProject, taskA, `/organizations/${tenantA}/workbench`), {
       projectId: otherProject,
       name: '已撤权的旧项目名',
     });
-    await screen.findByRole('button', { name: '重新加载' });
+    const notice = await screen.findByRole('alertdialog', { name: '暂时无法访问这些项目' });
+    fireEvent.click(within(notice).getByRole('button', { name: '知道了' }));
+    expect(await screen.findByRole('button', { name: '重新加载' })).toBeVisible();
     expect(mocks.detail).not.toHaveBeenCalled();
     expect(screen.queryByText(/已撤权的旧项目名/)).not.toBeInTheDocument();
   });

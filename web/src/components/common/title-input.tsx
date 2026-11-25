@@ -1,14 +1,20 @@
 import type { ComponentProps } from 'react';
+import { cn } from 'cn';
 import { Input } from '@/components/ui/input';
 
-type TitleInputProps = Omit<ComponentProps<typeof Input>, 'className'>;
+type TitleInputProps = Omit<ComponentProps<typeof Input>, 'className'> & {
+  fullWidth?: boolean;
+};
 
-export function TitleInput(props: TitleInputProps) {
+export function TitleInput({ fullWidth, ...props }: TitleInputProps) {
   return (
     <Input
       {...props}
       data-slot="title-input"
-      className="h-8 w-auto! min-w-[1ch] max-w-full field-sizing-content rounded-none border-0 border-b border-dashed border-transparent bg-transparent px-0 text-[18px] leading-8 font-semibold shadow-none focus:border-theme-emphasis md:text-[18px]"
+      className={cn(
+        'h-8 max-w-full rounded-none border-0 border-b border-dashed border-transparent bg-transparent px-0 text-[18px] leading-8 font-semibold shadow-none focus:border-theme-emphasis md:text-[18px]',
+        fullWidth ? 'w-full' : 'w-auto! min-w-[1ch] field-sizing-content',
+      )}
     />
   );
 }

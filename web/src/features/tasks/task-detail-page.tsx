@@ -4,7 +4,6 @@ import { TaskTechnicalPlanPanel } from './task-technical-plan-panel';
 import type { RichDocuments } from '@/lib/rich-text';
 import { useProjectAccess } from '@/features/projects';
 import { ConflictReview } from '@/components/business/conflict-review';
-import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
 import { DatePicker } from '@/components/common/date-picker';
 import { FilterTrigger } from '@/components/common/filter-trigger';
 import { useSearchParams } from 'react-router';
@@ -87,8 +86,8 @@ import { DocumentAttachmentsCard } from '@/features/work-items/attachments-card'
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { taskEstimateSchema } from './schemas';
 import {
+  DetailHeaderCopyForAiButton,
   TaskDetailControlsSlot,
-  TaskDetailFooterSlot,
   TaskDetailTitleSlot,
 } from './task-detail-header-slot';
 import { documentAttachmentsQuery, documentCommentsQuery } from '@/features/work-items/queries';
@@ -505,6 +504,7 @@ function TaskDetailPageBody({
           >
             <InlineTitleInput
               ref={titleInputRef}
+              fullWidth
               aria-label="任务标题"
               disabled={acting || archived}
               maxLength={200}
@@ -521,13 +521,14 @@ function TaskDetailPageBody({
             type="button"
             title="点击编辑标题"
             disabled={acting || archived}
-            className="block h-8 w-fit min-w-0 max-w-[calc(100%-4rem)] truncate border-b border-transparent p-0 text-left text-[18px] leading-8 font-semibold hover:underline"
+            className="block h-8 w-full truncate border-b border-transparent p-0 text-left text-[18px] leading-8 font-semibold hover:underline"
             onClick={openTitleEdit}
           >
             {task.title}
           </button>
         )}
       </TaskDetailTitleSlot>
+      <DetailHeaderCopyForAiButton reference={{ tenantId, projectId, type: 'task', id: task.id }} />
       <TaskDetailControlsSlot>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <ProjectMemberSearchSelect
@@ -606,16 +607,6 @@ function TaskDetailPageBody({
               onBlur={() => void saveEstimate()}
             />
           </span>
-          <CopyForAiButton
-            label="复制"
-            successFeedback="button"
-            reference={{
-              tenantId,
-              projectId,
-              type: 'task',
-              id: task.id,
-            }}
-          />
           {actions.canComplete && (
             <Button
               disabled={acting}
@@ -981,9 +972,6 @@ function TaskDetailPageBody({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <TaskDetailFooterSlot>
-        <TaskDetailFooter tenantId={tenantId} projectId={projectId} task={task} />
-      </TaskDetailFooterSlot>
     </div>
   );
 }
@@ -1125,43 +1113,6 @@ function TaskDetailTabs({
         <TaskHistoryPanel tenantId={tenantId} projectId={projectId} taskId={task.id} />
       </TabsContent>
     </Tabs>
-  );
-}
-function TaskDetailFooter({
-  tenantId,
-  projectId,
-  task,
-}: {
-  tenantId: string;
-  projectId: string;
-  task: TaskDetail;
-}) {
-  const subtasks = useQuery({
-    ...taskChildrenQuery(tenantId, projectId, task.id),
-    enabled: !task.parentTaskId,
-  });
-  const isParent = !task.parentTaskId;
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-4 py-2 text-xs text-muted-foreground">
-      <span>
-        子任务{' '}
-        <strong className="font-bold text-foreground">
-          {isParent ? (subtasks.data?.total ?? 0) : '—'}
-        </strong>
-      </span>
-      <span>
-        计划工时{' '}
-        <strong className="font-bold text-foreground">
-          {task.estimateHours ? `${task.estimateHours}h` : '—'}
-        </strong>
-      </span>
-      <span>
-        实际工时{' '}
-        <strong className="font-bold text-foreground">
-          {isParent ? `${subtasks.data?.parentActualHours ?? '0.00'}h` : '—'}
-        </strong>
-      </span>
-    </div>
   );
 }
 export function TaskDetailPage() {

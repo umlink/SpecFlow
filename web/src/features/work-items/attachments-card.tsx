@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/copy-text';
 import { ATTACHMENT_ACCEPT } from '@/lib/attachment-file-types';
 import { useRef, useState, type ComponentProps } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -203,7 +204,7 @@ export function DocumentAttachmentsCard({
    */
   async function copyInlineReference(item: { id: string; originalName: string }): Promise<void> {
     try {
-      await navigator.clipboard.writeText(`![${item.originalName}](aiflow-attachment:${item.id})`);
+      await copyText(`![${item.originalName}](aiflow-attachment:${item.id})`);
       setCopiedId(item.id);
     } catch {
       setCopiedId(null);

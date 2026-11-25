@@ -17,9 +17,12 @@ export async function setupApp(app: NestFastifyApplication): Promise<void> {
   app.useLogger(app.get(Logger));
   const config = app.get(ConfigService<Environment, true>);
   const secret = config.get('CSRF_SECRET', { infer: true });
-  const secure = config.get('NODE_ENV') === 'production';
+  const secure = new URL(config.get('APP_ORIGIN', { infer: true })).protocol === 'https:';
   await app.register(cookie, { ...(secret ? { secret } : {}) });
-  await app.register(helmet);
+  await app.register(helmet, {
+    strictTransportSecurity: false,
+    contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+  });
   await app.register(multipart, {
     limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 0, parts: 1 },
   });

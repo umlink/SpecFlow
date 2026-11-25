@@ -1,18 +1,15 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
 
-const origin = z
+const httpUrl = z
   .string()
   .url()
-  .refine((value) => {
-    const url = new URL(value);
-    return (
-      ['http:', 'https:'].includes(url.protocol) &&
-      url.origin === value &&
-      !url.username &&
-      !url.password
-    );
-  });
+  .refine((value) => /^https?:\/\//i.test(value));
+const origin = httpUrl.refine((value) => {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.origin === value && !url.username && !url.password;
+});
 const trustedProxySchema = z
   .array(
     z.string().refine((value) => {
@@ -58,10 +55,10 @@ export const environmentSchema = z
     QINIU_SECRET_KEY: z.string().min(1).optional(),
     QINIU_BUCKET: z.string().min(1).optional(),
     QINIU_REGION: z.string().min(1).optional(),
-    QINIU_PRIVATE_DOMAIN: z.string().url().startsWith('https://').optional(),
+    QINIU_PRIVATE_DOMAIN: httpUrl.optional(),
     JWT_ACCESS_SECRET: z.string().min(32).optional(),
     CSRF_SECRET: z.string().min(32).optional(),
-    APP_ORIGIN: z.string().url().default('http://127.0.0.1:5173'),
+    APP_ORIGIN: origin.default('http://127.0.0.1:5173'),
     REQUIREMENT_PREVIEW_ORIGIN: z.preprocess(
       (value) => (value === '' ? undefined : value),
       origin.optional(),
@@ -71,27 +68,11 @@ export const environmentSchema = z
       .default('info'),
   })
   .superRefine((value, context) => {
-    if (
-      value.REQUIREMENT_PREVIEW_ORIGIN &&
-      value.NODE_ENV === 'production' &&
-      !value.REQUIREMENT_PREVIEW_ORIGIN.startsWith('https://')
-    )
-      context.addIssue({
-        code: 'custom',
-        path: ['REQUIREMENT_PREVIEW_ORIGIN'],
-        message: 'HTTPS preview origin required.',
-      });
     if (value.NODE_ENV !== 'production') return;
     for (const key of ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'CSRF_SECRET'] as const) {
       if (!value[key])
         context.addIssue({ code: 'custom', path: [key], message: 'Required in production.' });
     }
-    if (new URL(value.APP_ORIGIN).protocol !== 'https:')
-      context.addIssue({
-        code: 'custom',
-        path: ['APP_ORIGIN'],
-        message: 'HTTPS is required in production.',
-      });
   });
 
 export type Environment = z.infer<typeof environmentSchema>;

@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/copy-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { detailSectionHeadingClassName } from '@/components/common/section-heading';
 import { detailTitleClassName } from '@/components/common/title-input';
@@ -95,7 +96,7 @@ function DeveloperAccessContent({
   const busy = create.isPending || revoke.isPending;
   async function copy(value: string) {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       setMessage(null);
     } catch {
       setMessage('复制失败，请手动复制。');

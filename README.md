@@ -149,7 +149,7 @@ pnpm --dir web dev
 
 ## 部署与运行
 
-仓库提供 Docker Compose、Nginx HTTPS 入口、数据库迁移与应用副本配置，以及数据库、私有对象和密钥的备份恢复说明。七牛按需启用，未配置时基础文本业务可独立运行；HTML 交互稿预览需要配置预览来源，可复用主站同源，也可使用独立 HTTPS 来源。
+仓库提供 Docker Compose、内部 HTTP 入口、数据库迁移与应用副本配置，以及数据库、私有对象和密钥的备份恢复说明。HTTPS、证书与协议跳转由外部网关管理，应用不强制 HTTPS。七牛按需启用，未配置时基础文本业务可独立运行；HTML 交互稿预览需要配置预览来源，可复用主站同源，也可使用独立 HTTP(S) 来源。
 
 部署配置与生产检查见[部署说明](deploy/README.md)。本文按当前源码与文档描述能力；真实存储联调、生产 MySQL 8.4、多副本、备份恢复及容量以目标环境验证结果为准。
 
@@ -208,7 +208,7 @@ pnpm --dir web api:check
 | 后端开发       | [Server README](server/README.md) · [后端规范](server/docs/development.md)              |
 | 系统 UI 风格   | [配色、组件与任务工作区交互](web/docs/ui-design.md)                                     |
 | 编码助手接入   | [SpecFlow REST、令牌与客户端配置](web/docs/developer-access.md)                         |
-| 部署与运维     | [Compose、HTTPS、探针与备份恢复](deploy/README.md)                                      |
+| 部署与运维     | [Compose、外部网关、探针与备份恢复](deploy/README.md)                                   |
 
 ## 许可
 

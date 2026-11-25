@@ -28,20 +28,44 @@ describe('environment configuration', () => {
     ).toHaveProperty('DATABASE_URL');
   });
 
-  it('accepts a same-origin preview origin and still requires HTTPS in production', () => {
+  it.each(['http', 'https'])('accepts %s public origins in production', (protocol) => {
+    const publicOrigin = `${protocol}://app.example.test`;
     expect(
       validateEnvironment({
         ...productionEnvironment,
-        REQUIREMENT_PREVIEW_ORIGIN: 'https://app.example.test',
-      }).REQUIREMENT_PREVIEW_ORIGIN,
-    ).toBe('https://app.example.test');
+        APP_ORIGIN: publicOrigin,
+        REQUIREMENT_PREVIEW_ORIGIN: publicOrigin,
+        QINIU_PRIVATE_DOMAIN: `${protocol}://files.example.test`,
+      }),
+    ).toMatchObject({
+      APP_ORIGIN: publicOrigin,
+      REQUIREMENT_PREVIEW_ORIGIN: publicOrigin,
+      QINIU_PRIVATE_DOMAIN: `${protocol}://files.example.test`,
+    });
+  });
+
+  it('requires HTTP(S) origins and preserves production credential requirements', () => {
     expect(() =>
       validateEnvironment({
         ...productionEnvironment,
-        REQUIREMENT_PREVIEW_ORIGIN: 'http://preview.example.test',
+        APP_ORIGIN: 'ftp://app.example.test',
       }),
-    ).toThrow('REQUIREMENT_PREVIEW_ORIGIN');
+    ).toThrow('APP_ORIGIN');
+    expect(() =>
+      validateEnvironment({ NODE_ENV: 'production', APP_ORIGIN: 'http://app.example.test' }),
+    ).toThrow('DATABASE_URL');
   });
+
+  it.each(['APP_ORIGIN', 'REQUIREMENT_PREVIEW_ORIGIN', 'QINIU_PRIVATE_DOMAIN'])(
+    'reports invalid %s without exposing its value',
+    (field) => {
+      const input = { ...productionEnvironment, [field]: 'private-invalid-url' };
+      expect(() => validateEnvironment(input)).toThrow(
+        `Invalid environment configuration: ${field}`,
+      );
+      expect(() => validateEnvironment(input)).not.toThrow('private-invalid-url');
+    },
+  );
 
   it('normalizes an explicit valid port and preserves safe defaults', () => {
     expect(validateEnvironment({ PORT: '3100' })).toMatchObject({

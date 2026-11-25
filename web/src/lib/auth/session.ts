@@ -18,6 +18,7 @@ import {
   userSchema,
 } from './schemas';
 import type { LoginInput, SessionTenant, SessionUser } from './schemas';
+import { CookieLockUnavailableError, withHttpCookieLock } from './http-cookie-lock';
 export type { LoginInput, SessionTenant, SessionUser } from './schemas';
 export type SessionEvent =
   | { type: 'access-denied'; tenantId: string | null; projectId?: string; error: ApiError }
@@ -89,15 +90,20 @@ function clear(reason: 'logout' | 'expired' | 'credentials-changed'): void {
   });
   emit({ type: 'signed-out', reason });
 }
+function unsupportedCoordination(): never {
+  const error = new ApiError(
+    null,
+    clientErrorCodes.BROWSER_UNSUPPORTED,
+    '当前浏览器暂不支持安全登录，请更新浏览器后重试。',
+  );
+  publish({ ...snapshot, status: 'unavailable', coordination: 'unsupported', error });
+  throw error;
+}
 function coordination(): void {
-  if (!navigator.locks?.request || typeof window.BroadcastChannel !== 'function') {
-    const error = new ApiError(
-      null,
-      clientErrorCodes.BROWSER_UNSUPPORTED,
-      '当前浏览器暂不支持安全登录，请更新浏览器后重试。',
-    );
-    publish({ ...snapshot, status: 'unavailable', coordination: 'unsupported', error });
-    throw error;
+  const hasCookieLock =
+    typeof navigator.locks?.request === 'function' || typeof window.indexedDB?.open === 'function';
+  if (!hasCookieLock || typeof window.BroadcastChannel !== 'function') {
+    unsupportedCoordination();
   }
   if (!channel) {
     channel = new BroadcastChannel('krflow-auth-session-v1');
@@ -111,7 +117,17 @@ function coordination(): void {
 }
 async function locked<T>(action: () => Promise<T>): Promise<T> {
   coordination();
-  return navigator.locks.request('krflow-auth-cookie-v1', { mode: 'exclusive' }, action);
+  if (navigator.locks?.request)
+    return navigator.locks.request('krflow-auth-cookie-v1', { mode: 'exclusive' }, action);
+  try {
+    return await withHttpCookieLock(action);
+  } catch (error) {
+    if (error instanceof CookieLockUnavailableError) {
+      epoch++;
+      unsupportedCoordination();
+    }
+    throw error;
+  }
 }
 export function tenantIdFromPath(pathname = window.location.pathname): string | null {
   const value = /^\/organizations\/([^/]+)(?:\/|$)/.exec(pathname)?.[1];

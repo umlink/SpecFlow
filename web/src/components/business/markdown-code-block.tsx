@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/copy-text';
 import { useState, type ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,7 +8,7 @@ export function MarkdownCodeBlock({ children, text }: { children: ReactNode; tex
   const [result, setResult] = useState<'idle' | 'copied' | 'failed'>('idle');
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       setResult('copied');
     } catch {
       setResult('failed');

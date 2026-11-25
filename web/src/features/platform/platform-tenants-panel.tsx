@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/copy-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { DataTable } from '@/components/common/data-table';
@@ -68,7 +69,7 @@ function CopyLink({ label, url }: { label: string; url: string }) {
   const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
   async function copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(url);
+      await copyText(url);
       setState('done');
     } catch {
       setState('failed');

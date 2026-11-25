@@ -440,7 +440,7 @@ sequenceDiagram
 | 凭据       | 七牛密钥只在服务端，宿主模型凭据不传平台；PAT 不写聊天、仓库或安装教程示例；日志不泄露真实凭据 |
 | 大数据量   | 列表分页、任务虚拟滚动、有限缓存和服务端统计；查询失败不能伪装为空结果                         |
 | 可选能力   | 七牛或交互稿预览配置不足时明确不可用，基础文本业务可独立运行                                   |
-| 私有化运行 | MySQL、服务、前端入口、HTTPS、迁移、备份、对象与密钥恢复分别配置和验证                         |
+| 私有化运行 | MySQL、服务、HTTP 入口、外部 HTTPS 网关、迁移、备份、对象与密钥恢复分别配置和验证              |
 
 性能阈值、容量、恢复时长与稳定性结论须来自目标环境实测，本文不新增未经验证的承诺数值。部署操作见 [部署与恢复说明](../deploy/README.md)。
 
@@ -452,7 +452,7 @@ sequenceDiagram
 | 接口             | Controller/Zod 导出 OpenAPI，前端据快照生成类型；契约存在不代表目标环境已部署                              |
 | 编码助手         | 当前分发无运行脚本的 SpecFlow REST 文档包；历史 MCP 路由已移除；SpecFlow REST 支持由宿主执行并回写单条用例 |
 | 数据库           | Prisma schema 与迁移已在仓库维护，目标库是否应用须单独检查；开发库不能替代生产 MySQL 8.4 兼容性验证        |
-| 浏览器与外部服务 | Mock、桩服务、真实后端、七牛和 HTTPS 预览按各自环境验证，不能相互替代                                      |
+| 浏览器与外部服务 | Mock、桩服务、真实后端、七牛和 HTTP(S) 预览按各自环境验证，不能相互替代                                    |
 | 生产运行         | 镜像、多副本、故障切换、备份/对象/密钥恢复和容量须独立验收                                                 |
 
 源码及文档不能替代目标环境验收；实际验证以本次交付说明为准。
@@ -462,7 +462,7 @@ sequenceDiagram
 | 内容           | 当前依据                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 项目总览与启动 | [根 README](../README.md)、[Web README](../web/README.md)、[Server README](../server/README.md)                                                                                                                                                                                                                                                                                                                                                                              |
-| 页面与导航     | [导航定义](../web/src/app/navigation.ts)、[路径定义](../web/src/lib/paths.ts)、[工作台](../web/src/features/workbench/workbench-page.tsx)                                                                                                                                                                                                                                                                                                                                |
+| 页面与导航     | [导航定义](../web/src/app/navigation.ts)、[路径定义](../web/src/lib/paths.ts)、[工作台](../web/src/features/workbench/workbench-page.tsx)                                                                                                                                                                                                                                                                                                                                    |
 | 授权与归档     | [权限速览与维护](permissions.md)、[访问控制](../server/src/modules/access/access.service.ts)、[项目管理资格](../server/src/modules/access/project-permissions.ts)、[项目服务](../server/src/modules/projects/projects.service.ts)                                                                                                                                                                                                                                            |
 | 需求/任务状态  | [工作项状态](../server/src/modules/work-items/work-item-status.ts)、[状态命令](../server/src/modules/work-items/work-item-commands.service.ts)、[看板策略](../web/src/features/tasks/board-policy.ts)                                                                                                                                                                                                                                                                        |
 | 需求资料       | [资料契约](../server/src/modules/requirements/dto/requirement-resources.dto.ts)、[前端资源定义](../web/src/features/requirements/resource-schemas.ts)                                                                                                                                                                                                                                                                                                                        |

@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/copy-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { DataTable } from '@/components/common/data-table';
@@ -41,7 +42,7 @@ function InviteLinkCard({ invitation }: { invitation: InvitationCreated }) {
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
   async function copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(invitation.invitationUrl);
+      await copyText(invitation.invitationUrl);
       setCopied('done');
     } catch {
       setCopied('failed');

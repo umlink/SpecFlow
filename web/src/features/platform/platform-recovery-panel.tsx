@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/copy-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -45,7 +46,7 @@ export function PlatformRecoveryPanel() {
   async function copy(): Promise<void> {
     if (!issued) return;
     try {
-      await navigator.clipboard.writeText(issued.resetUrl);
+      await copyText(issued.resetUrl);
       setCopied('done');
     } catch {
       setCopied('failed');

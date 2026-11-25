@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/copy-text';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
@@ -10,7 +11,7 @@ export function CopyCodeButton({ code }: { code: string }) {
   useEffect(() => () => window.clearTimeout(restoreTimer.current), []);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(code);
+      await copyText(code);
       setResult('copied');
     } catch {
       setResult('failed');

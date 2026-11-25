@@ -1,3 +1,4 @@
+import { copyText } from '@/lib/copy-text';
 import { useEffect, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -43,7 +44,7 @@ export function CopyForAiButton({
   }, [copied, successFeedback, text]);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       setCopied({ text });
     } catch {
       setCopied(null);

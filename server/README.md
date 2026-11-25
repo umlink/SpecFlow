@@ -21,7 +21,7 @@ pnpm db:migrate:deploy
 pnpm start:dev
 ```
 
-默认127.0.0.1:3000。生产构建使用`pnpm build && pnpm start`；生产要求DATABASE_URL、认证密钥和HTTPS APP_ORIGIN。可选七牛未配置时文本接口仍可运行；空可选Key不要作为生效环境变量。
+默认127.0.0.1:3000。生产构建使用`pnpm build && pnpm start`；生产要求 DATABASE_URL、认证密钥及与外部访问地址一致的 APP_ORIGIN，支持 HTTP 和 HTTPS。TLS、证书、HTTPS 跳转及 HSTS 由外部网关管理，应用不强制升级协议；认证和 CSRF Cookie 的 Secure 标志跟随 APP_ORIGIN 的协议。可选七牛未配置时文本接口仍可运行；空可选Key不要作为生效环境变量。
 
 - `/api/health/live`：仅进程；不访问数据库或外部服务。
 - `/api/health/ready`：真实MySQL SELECT 1；数据库不可达503，不探测七牛。
@@ -101,7 +101,7 @@ pnpm openapi:check
 
 OpenAPI 来自实际 Controller/Zod，不需要连接数据库即可导出或检查；导出、同步前端快照与生成类型统一按 [根 README 的接口契约流程](../README.md#接口契约) 执行。`openapi:check` 检查源码与服务端快照，前端 `api:check` 检查两份快照与类型。真实 MySQL 与并发、七牛桩、外部真实联调、浏览器和容量测试分别记录。
 
-[Compose、HTTPS、备份恢复和退出流程](../deploy/README.md) · [开发规范](docs/development.md)
+[Compose、网关接入、备份恢复和退出流程](../deploy/README.md) · [开发规范](docs/development.md)
 
 ## SpecFlow 编码助手
 

@@ -41,7 +41,7 @@ export class AuthController {
   private cookie(reply: FastifyReply, token: string) {
     reply.setCookie(REFRESH_COOKIE_NAME, token, {
       httpOnly: true,
-      secure: this.config.get('NODE_ENV') === 'production',
+      secure: new URL(this.config.get('APP_ORIGIN', { infer: true })).protocol === 'https:',
       sameSite: 'strict',
       path: AUTH_COOKIE_PATH,
       maxAge: REFRESH_TOKEN_TTL_SECONDS,

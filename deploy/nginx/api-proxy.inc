@@ -1,7 +1,8 @@
 proxy_pass http://krflow_api;
 proxy_http_version 1.1;
 proxy_set_header Host $http_host;
-proxy_set_header X-Forwarded-Proto https;
+# The external gateway owns the public protocol and overwrites this header.
+proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
 # Overwrite caller-controlled forwarding headers; Fastify trusts only this proxy.
 proxy_set_header X-Forwarded-For $remote_addr;
 proxy_set_header X-Real-IP $remote_addr;

@@ -1,13 +1,10 @@
 # Reference for non-Compose deployments. Compose generates this virtual host automatically
 # only when REQUIREMENT_PREVIEW_ORIGIN differs from APP_ORIGIN.
-# Replace BOTH example origins and provide a certificate covering this preview host.
+# Replace BOTH example origins. TLS and certificates belong to the external gateway.
 # Keep the NestJS upstream private. No SPA, login, cookies or ordinary API is exposed here.
 server {
-  listen 443 ssl;
+  listen 80;
   server_name preview.example.net;
-  ssl_certificate /etc/nginx/certs/preview-fullchain.pem;
-  ssl_certificate_key /etc/nginx/certs/preview-privkey.pem;
-  ssl_protocols TLSv1.2 TLSv1.3;
   client_max_body_size 8k;
   location = /api/requirement-preview/render {
     limit_except POST { deny all; }
@@ -36,7 +33,7 @@ server {
 # 2. add frame-src https://preview.example.net to its existing CSP;
 # 3. extend form-action 'self' https://preview.example.net in the same CSP;
 # 4. set REQUIREMENT_PREVIEW_ORIGIN=https://preview.example.net on both server replicas;
-# 5. keep APP_ORIGIN equal to the exact app HTTPS origin.
+# 5. keep APP_ORIGIN equal to the exact public app origin.
 # Setting REQUIREMENT_PREVIEW_ORIGIN to APP_ORIGIN instead skips this virtual host entirely.
 # In Compose, REQUIREMENT_PREVIEW_ORIGIN renders both the main CSP and preview host;
-# this example is not mounted. Supply preview-fullchain.pem and preview-privkey.pem.
+# this example is not mounted. The gateway forwards the preview host to this HTTP listener.

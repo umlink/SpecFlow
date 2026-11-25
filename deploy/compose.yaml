@@ -6,15 +6,20 @@ x-server: &server
     target: runtime
   image: krflow-server:local
   restart: unless-stopped
+  cpus: 0.5
+  mem_limit: 512m
+  mem_reservation: 256m
+  pids_limit: 128
   environment:
     NODE_ENV: production
+    NODE_OPTIONS: --max-old-space-size=192
     HOST: 0.0.0.0
     PORT: 3000
     LOG_LEVEL: ${LOG_LEVEL:-info}
     DATABASE_URL: mysql://krflow:${MYSQL_APP_PASSWORD_URLENCODED:?set percent-encoded app password}@mysql:3306/krflow?connection_limit=10&connect_timeout=3&pool_timeout=2
     JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set a random secret of at least 32 characters}
     CSRF_SECRET: ${CSRF_SECRET:?set a random secret of at least 32 characters}
-    APP_ORIGIN: ${APP_ORIGIN:?set the public HTTPS origin}
+    APP_ORIGIN: ${APP_ORIGIN:?set the public origin}
     REQUIREMENT_PREVIEW_ORIGIN: ${REQUIREMENT_PREVIEW_ORIGIN:-}
     TRUST_PROXY_CIDRS: ${TRUST_PROXY_CIDRS:?set only the dedicated nginx IP}
   expose: ["3000"]
@@ -30,6 +35,9 @@ services:
   mysql:
     image: mysql:8.4
     restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 768m
+    pids_limit: 128
     environment:
       MYSQL_ROOT_HOST: "%"
       MYSQL_DATABASE: krflow
@@ -61,7 +69,11 @@ services:
       dockerfile: Dockerfile
       target: migrate
     image: krflow-migrate:local
+    cpus: 0.25
+    mem_limit: 256m
+    pids_limit: 64
     environment:
+      NODE_OPTIONS: --max-old-space-size=128
       DATABASE_URL: mysql://root:${MYSQL_ROOT_PASSWORD_URLENCODED:?set percent-encoded migration password}@mysql:3306/krflow?connect_timeout=10
     restart: "no"
     networks: [backend]
@@ -76,15 +88,17 @@ services:
       dockerfile: deploy/Dockerfile.web
     image: krflow-nginx:local
     restart: unless-stopped
-    ports: ["${HTTPS_PORT:-443}:443"]
+    cpus: 0.25
+    mem_limit: 64m
+    pids_limit: 64
+    ports: ["${HTTP_BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:80"]
     environment:
-      APP_ORIGIN: ${APP_ORIGIN:?set the public HTTPS origin}
+      APP_ORIGIN: ${APP_ORIGIN:?set the public origin}
       REQUIREMENT_PREVIEW_ORIGIN: ${REQUIREMENT_PREVIEW_ORIGIN:-}
     volumes:
       - ./nginx/nginx.conf:/etc/krflow/nginx.conf.template:ro
       - ./nginx/requirement-preview.conf.template:/etc/krflow/requirement-preview.conf.template:ro
       - ./nginx/api-proxy.inc:/etc/nginx/snippets/api-proxy.inc:ro
-      - ./certs:/etc/nginx/certs:ro
     read_only: true
     tmpfs: [/var/cache/nginx, /var/run]
     stop_grace_period: 20s

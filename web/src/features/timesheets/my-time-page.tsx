@@ -203,10 +203,10 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
   }
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[18px] leading-8 font-semibold">我的工时</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">我的工时</h1>
+          <p className="text-sm text-muted-foreground">
             查看每天的投入，管理任务与非任务工时。
           </p>
         </div>

@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
-import { ArrowLeft, FolderKanban, FolderX, Link2Off } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, FolderKanban, FolderX, Link2Off } from 'lucide-react';
 import { projectTabPath, projectTabs } from '@/app/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -62,7 +62,7 @@ function ProjectSwitcher({ tenantId, project }: { tenantId: string; project: Pro
       onChange={(next) => {
         if (next && next.value !== project.id) void navigate(paths.project(tenantId, next.value));
       }}
-      className="h-8 w-full min-w-0 max-w-none bg-transparent px-1 text-[18px] font-semibold tracking-tight hover:bg-muted aria-expanded:bg-muted"
+      className="h-8 w-full min-w-0 max-w-none border-0 px-2 text-[18px] font-semibold tracking-tight"
     />
   );
 }
@@ -145,9 +145,7 @@ function ProjectAccessFallback({
         {!retry && <EmptyDescription>请从项目列表重新进入项目。</EmptyDescription>}
       </EmptyHeader>
       <EmptyContent className="flex-row flex-wrap justify-center">
-        {retry && (
-          <ProjectError error={retry.error} title="无法访问此项目" onRetry={retry.run} />
-        )}
+        {retry && <ProjectError error={retry.error} title="无法访问此项目" onRetry={retry.run} />}
         <Link
           to={paths.projects(tenantId)}
           className={buttonVariants({ variant: retry ? 'ghost' : 'default', size: 'sm' })}
@@ -192,15 +190,15 @@ export function ProjectWorkspaceLayout() {
                   />
                 }
               >
-                <ArrowLeft />
+                <ChevronLeft aria-hidden="true" />
               </TooltipTrigger>
               <TooltipContent>返回项目列表</TooltipContent>
             </Tooltip>
-            <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <h1 className="min-w-0 flex-1">
-                  <ProjectSwitcher key={tenantId} tenantId={tenantId} project={project} />
-                </h1>
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <h1 className="min-w-0 flex-1">
+                <ProjectSwitcher key={tenantId} tenantId={tenantId} project={project} />
+              </h1>
+              <div className="flex shrink-0 flex-col items-start gap-1">
                 <Badge variant="secondary" className="font-mono">
                   {project.key}
                 </Badge>

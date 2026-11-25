@@ -62,48 +62,48 @@ export function SearchPage() {
           可随时唤起搜索。
         </p>
       </header>
-      <div className="flex flex-wrap items-center gap-3">
-        <form
-          className="flex min-w-0 max-w-full items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            searchSubmit.submit(() => update({ q: draft.trim() || null }));
-          }}
-        >
-          <Input
-            maxLength={100}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="需求、任务或评论关键词"
-            aria-label="搜索关键词"
-            className="w-auto min-w-[min(12ch,50%)] field-sizing-content"
-          />
+      <form
+        className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          searchSubmit.submit(() => update({ q: draft.trim() || null }));
+        }}
+      >
+        <Input
+          maxLength={100}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="需求、任务或评论关键词"
+          aria-label="搜索关键词"
+          className="w-[min(100%,22rem)]"
+        />
+        <div className="flex items-center gap-3">
+          <Select
+            value={type ?? 'all'}
+            onValueChange={(value) =>
+              update({ type: !value || value === 'all' ? null : String(value) })
+            }
+          >
+            <SelectTrigger type="button" aria-label="按内容类型筛选">
+              <SelectValue>{type ? searchTypeLabels[type] : '全部类型'}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部类型</SelectItem>
+              {(Object.keys(searchTypeLabels) as SearchType[]).map((option) => (
+                <SelectItem key={option} value={option}>
+                  {searchTypeLabels[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <QuerySubmitButton pending={searchSubmit.pending} label="搜索" />
-        </form>
-        <Select
-          value={type ?? 'all'}
-          onValueChange={(value) =>
-            update({ type: !value || value === 'all' ? null : String(value) })
-          }
-        >
-          <SelectTrigger aria-label="按内容类型筛选">
-            <SelectValue>{type ? searchTypeLabels[type] : '全部类型'}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部类型</SelectItem>
-            {(Object.keys(searchTypeLabels) as SearchType[]).map((option) => (
-              <SelectItem key={option} value={option}>
-                {searchTypeLabels[option]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        </div>
         {query.data?.pages[0] && (
           <span className="text-xs text-muted-foreground">
             共 {query.data.pages[0].total} 条 · {searchModeLabels[query.data.pages[0].mode]}
           </span>
         )}
-      </div>
+      </form>
       <SearchResults q={q} query={query} tenantId={tenantId} sourcePath={sourcePath} />
       <p className="text-xs text-muted-foreground">
         当前身份：{session.user?.displayName ?? '未知'}。

@@ -25,7 +25,7 @@ export function ProjectsLoading({ cards = 6 }: { cards?: number }) {
         <div key={index} className="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-border">
           <Skeleton className="h-5 w-2/3" />
           <Skeleton className="h-3 w-1/2" />
-          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-5 w-full" />
           <Skeleton className="h-3 w-1/3" />
         </div>
       ))}

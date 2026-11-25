@@ -98,6 +98,24 @@ describe('search page', () => {
       expect.any(AbortSignal),
     );
   });
+  it('keeps the keyword draft when choosing a type before submitting', async () => {
+    harness(`/organizations/${tenantId}/search`);
+    const keyword = screen.getByRole('textbox', { name: '搜索关键词' });
+    fireEvent.change(keyword, { target: { value: '看板' } });
+    fireEvent.click(screen.getByRole('button', { name: '按内容类型筛选' }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: '任务' }));
+
+    expect(keyword).toHaveValue('看板');
+    expect(api.searchWorkspace).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole('button', { name: '搜索' }));
+    await screen.findByText('实现任务看板四列视图');
+    expect(api.searchWorkspace).toHaveBeenCalledWith(
+      tenantId,
+      { q: '看板', type: 'task', cursor: undefined, limit: 20 },
+      expect.any(AbortSignal),
+    );
+  });
   it('asks for a keyword before searching', async () => {
     harness(`/organizations/${tenantId}/search`);
     expect(await screen.findByText('输入关键词开始搜索。')).toBeInTheDocument();

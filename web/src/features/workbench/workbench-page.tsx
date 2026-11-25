@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { taskDialogPath } from '@/lib/task-navigation';
-import { Activity, Bug, CalendarDays, ListTodo, RefreshCw, ScrollText } from 'lucide-react';
+import { Activity, Bug, ListTodo, RefreshCw, ScrollText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -19,7 +19,6 @@ import type {
   WorkbenchRecentTasks,
 } from './schemas';
 import { WorkbenchError, WorkbenchLoading } from './workbench-feedback';
-import { calendarLabel } from './workbench-items';
 import { WorkItemSheet } from './work-item-sheet';
 import { WorkbenchOverview } from './workbench-sections';
 import { WorkbenchTasks } from './workbench-tasks';
@@ -143,16 +142,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
         </Button>
       </header>
       {data && (
-        <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-              <CalendarDays className="size-4 text-muted-foreground" />
-              <time dateTime={data.today}>{calendarLabel(data.today)}</time>
-            </span>
-            <span>{data.timezone}</span>
-          </div>
-          <WorkbenchOverview data={data} requirementsTotal={requirements.data?.total ?? null} />
-        </>
+        <WorkbenchOverview data={data} requirementsTotal={requirements.data?.total ?? null} />
       )}
       <Tabs value={activeSection} onValueChange={chooseSection} className="min-w-0 gap-5">
         <div className="min-w-0 overflow-x-auto pb-1.5">

@@ -9,7 +9,7 @@ export const workbenchRoute = {
 };
 export const projectsRoute = {
   path: '/organizations/:tenantId/projects',
-  title: '项目',
+  title: '项目列表',
   icon: FolderKanban,
 };
 export const developerAccessRoute = {
@@ -36,7 +36,7 @@ export const workspaceNavigation: WorkspaceNavItem[] = [
   },
   {
     id: 'projects',
-    label: '项目列表',
+    label: projectsRoute.title,
     icon: projectsRoute.icon,
     to: paths.projects,
     active: (pathname) => /\/projects(?:\/|$)/.test(pathname),

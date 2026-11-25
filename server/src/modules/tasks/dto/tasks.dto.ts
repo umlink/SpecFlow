@@ -2,7 +2,6 @@ import {
   documentFieldsSchema,
   documentResponseSchema,
 } from '../../../common/rich-text/rich-text.js';
-import { labelIds, labelSummary } from '../../labels/labels.dto.js';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import {
@@ -23,7 +22,6 @@ const estimate = z
 export const taskCreate = z.strictObject({
   documents: documentFieldsSchema(['descriptionMd']),
   parentTaskId: z.uuidv7().optional(),
-  labelIds: labelIds.optional(),
   title: z.string().trim().min(1).max(200),
   descriptionMd: markdownSchema.nullable().optional(),
   priority: prioritySchema.default('P2'),
@@ -37,7 +35,6 @@ export const taskCreate = z.strictObject({
 });
 export const taskPatch = z.strictObject({
   documents: documentFieldsSchema(['descriptionMd']),
-  labelIds: labelIds.optional(),
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
   descriptionMd: markdownSchema.nullable().optional(),
@@ -50,10 +47,9 @@ export const taskPatch = z.strictObject({
   attachments: attachmentsSchema.optional(),
   confirmCompletedRequirement: z.boolean().optional(),
 });
-export const taskQuery = z
+export const taskFilterQuery = z
   .strictObject({
     ...pageQuery,
-    labelId: z.uuidv7().optional(),
     parentTaskId: z.uuidv7().optional(),
     code: businessCodeSchema.optional(),
     status: taskStatus.optional(),
@@ -84,6 +80,7 @@ export const taskQuery = z
       (!value.dueFrom || !value.dueTo || value.dueFrom <= value.dueTo),
     'Conflicting filters',
   );
+export const taskQuery = taskFilterQuery.safeExtend({ q: z.string().trim().max(100).optional() });
 export const taskSummary = z.strictObject({
   ...commonResponse,
   assignee: commonResponse.assignee
@@ -91,7 +88,6 @@ export const taskSummary = z.strictObject({
     .extend({ avatarUrl: z.string().max(500).nullable().optional() })
     .nullable(),
   parentTaskId: z.uuid().nullable().optional(),
-  labels: z.array(labelSummary).optional(),
   status: taskStatus,
   requirementId: z.uuid().nullable(),
   estimateHours: z.string().nullable(),
@@ -112,7 +108,6 @@ export const taskWriteResult = taskResponse
     iterationId: true,
     estimateHours: true,
     dueDate: true,
-    labels: true,
     documents: true,
     descriptionMd: true,
     status: true,

@@ -2,7 +2,6 @@ import {
   documentFieldsSchema,
   documentResponseSchema,
 } from '../../../common/rich-text/rich-text.js';
-import { labelIds, labelSummary } from '../../labels/labels.dto.js';
 import { z } from 'zod';
 import {
   prioritySchema,
@@ -16,7 +15,6 @@ import { businessCodeSchema } from '../../work-items/business-code.js';
 export { requirementStatus } from '../../work-items/work-item-status.js';
 export const requirementCreate = z.strictObject({
   documents: documentFieldsSchema(['descriptionMd', 'acceptanceCriteriaMd']),
-  labelIds: labelIds.optional(),
   title: z.string().trim().min(1).max(200),
   descriptionMd: markdownSchema.nullable().optional(),
   acceptanceCriteriaMd: markdownSchema.nullable().optional(),
@@ -27,7 +25,6 @@ export const requirementCreate = z.strictObject({
 });
 export const requirementPatch = z.strictObject({
   documents: documentFieldsSchema(['descriptionMd', 'acceptanceCriteriaMd']),
-  labelIds: labelIds.optional(),
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
   descriptionMd: markdownSchema.nullable().optional(),
@@ -40,7 +37,6 @@ export const requirementQuery = z
   .strictObject({
     ...pageQuery,
     q: z.string().trim().max(100).optional(),
-    labelId: z.uuidv7().optional(),
     code: businessCodeSchema.optional(),
     status: requirementStatus.optional(),
     priority: prioritySchema.optional(),
@@ -61,7 +57,6 @@ export const requirementQuery = z
   );
 export const requirementSummary = z.strictObject({
   ...commonResponse,
-  labels: z.array(labelSummary).optional(),
   status: requirementStatus,
 });
 export const requirementResponse = requirementSummary.extend({
@@ -78,7 +73,6 @@ export const requirementUpdateResult = requirementSummary
         title: true,
         priority: true,
         assignee: true,
-        labels: true,
         descriptionMd: true,
         acceptanceCriteriaMd: true,
       })

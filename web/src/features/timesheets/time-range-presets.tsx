@@ -1,14 +1,12 @@
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { useId, useRef, useState } from 'react';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/common/option-dropdown';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { shiftDate, weekStart } from './calendar';
 import { TimeRangeFilter } from './time-range-filter';
 import type { DateRange } from './schemas';
@@ -37,73 +35,79 @@ export function timeRangePresets(today: string): Preset[] {
   ];
 }
 
-/** 预设区间直接生效；自定义区间在弹层内校验后应用。 */
 export function TimeRangePresets({
   range,
   today,
+  period,
   onApply,
-  className,
 }: {
   range: DateRange;
   today: string;
-  onApply: (range: DateRange) => void;
-  className?: string;
+  period: string | null;
+  onApply: (range: DateRange, period: string) => void;
 }) {
   const [customOpen, setCustomOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const rangeId = useId();
   const presets = timeRangePresets(today);
-  const activeId = presets.find(
+  const matching = presets.filter(
     (preset) =>
       preset.range.startDate === range.startDate && preset.range.endDate === range.endDate,
-  )?.id;
+  );
+  const selectedPreset =
+    period === 'custom'
+      ? undefined
+      : (matching.find((preset) => preset.id === period) ?? matching[0]);
+  const activeId = selectedPreset?.id ?? 'custom';
+  const label = `${selectedPreset?.label ?? '自定义'}：${range.startDate}至${range.endDate}`;
+
   return (
-    <div className={cn('flex min-w-0 flex-wrap items-center gap-2', className)}>
-      <div
-        role="group"
-        aria-label="统计区间"
-        className="flex flex-wrap items-center gap-0.5 rounded-lg border p-0.5"
+    <>
+      <Select
+        value={activeId}
+        onValueChange={(next) => {
+          const preset = presets.find(({ id }) => id === next);
+          if (preset) onApply(preset.range, preset.id);
+        }}
       >
-        {presets.map((preset) => (
-          <Button
-            key={preset.id}
-            type="button"
-            size="sm"
-            variant={activeId === preset.id ? 'secondary' : 'ghost'}
-            aria-pressed={activeId === preset.id}
-            onClick={() => onApply(preset.range)}
-          >
-            {preset.label}
-          </Button>
-        ))}
-        <Dialog open={customOpen} onOpenChange={setCustomOpen}>
-          <DialogTrigger
-            render={
-              <Button
-                type="button"
-                size="sm"
-                variant={activeId === undefined ? 'secondary' : 'ghost'}
-                aria-pressed={activeId === undefined}
-              />
-            }
-          >
+        <SelectTrigger
+          ref={trigger}
+          aria-label="统计区间"
+          aria-describedby={rangeId}
+          className="max-w-[min(18rem,100%)]"
+        >
+          <SelectValue>
+            <span id={rangeId}>{label}</span>
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {presets.map(({ id, label }) => (
+            <SelectItem key={id} value={id}>
+              {label}
+            </SelectItem>
+          ))}
+          <SelectItem value="custom" onClick={() => setCustomOpen(true)}>
             自定义
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>自定义统计区间</DialogTitle>
-              <DialogDescription>按工作日期统计，最多查看到今天。</DialogDescription>
-            </DialogHeader>
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      <Dialog open={customOpen} onOpenChange={setCustomOpen}>
+        <DialogContent className="sm:max-w-md" finalFocus={trigger}>
+          <DialogHeader>
+            <DialogTitle>自定义统计区间</DialogTitle>
+          </DialogHeader>
+          {customOpen && (
             <TimeRangeFilter
-              key={`${range.startDate}:${range.endDate}`}
               range={range}
               today={today}
               onApply={(value) => {
-                onApply(value);
+                onApply(value, 'custom');
                 setCustomOpen(false);
               }}
             />
-          </DialogContent>
-        </Dialog>
-      </div>
-    </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

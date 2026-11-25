@@ -1,107 +1,63 @@
-import { FeedbackDialog } from '@/components/common/error-dialog';
 import { useId, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { timeTaskOptionsQuery } from './queries';
-import { Button } from '@/components/ui/button';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/common/option-dropdown';
+  RemoteSearchSelect,
+  type SearchSelectOption,
+  type SearchSelectRequest,
+} from '@/components/common/remote-search-select';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { listTasks } from '@/features/tasks';
+
+const nonTaskOption: SearchSelectOption = { value: 'none', label: '非任务工时' };
 
 export function TimeTaskPicker({
   tenantId,
   projectId,
   value,
   onChange,
-  disabled = false,
-  enabled = true,
-  emptyValue = 'none',
-  emptyLabel = '非任务工时',
+  disabled,
 }: {
   tenantId: string;
   projectId: string;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
-  enabled?: boolean;
-  emptyValue?: string;
-  emptyLabel?: string;
 }) {
-  const [code, setCode] = useState(''),
-    id = useId();
-  const tasks = useInfiniteQuery(timeTaskOptionsQuery(tenantId, projectId, code, enabled));
-  const options = tasks.data?.pages.flatMap((page) => page.items) ?? [];
+  const id = useId();
+  const [selected, setSelected] = useState<SearchSelectOption | null>(null);
+
+  async function loadOptions({ search, cursor, limit, signal }: SearchSelectRequest) {
+    const page = await listTasks(tenantId, projectId, { q: search }, cursor ?? null, limit, signal);
+    return {
+      items: page.items.map((task) => ({
+        value: task.id,
+        label: `${task.code} · ${task.title}`,
+      })),
+      total: page.total,
+      nextCursor: page.pageInfo.nextCursor,
+    };
+  }
+
+  const taskOption = selected?.value === value ? selected : { value, label: '所选任务' };
+  const option = value === nonTaskOption.value ? nonTaskOption : taskOption;
+
   return (
     <Field>
       <FieldLabel htmlFor={id}>关联任务</FieldLabel>
-      <Input
+      <RemoteSearchSelect
         id={id}
-        placeholder="按任务编码查找，如 FLOW-T-1"
-        value={code}
+        label="关联任务"
+        searchPlaceholder="搜索任务编号或名称"
+        queryKey={['tenant', tenantId, 'project', projectId, 'time-task-options']}
+        loadOptions={loadOptions}
         disabled={disabled}
-        onChange={(event) => setCode(event.target.value.trim())}
+        className="w-full max-w-full"
+        value={option}
+        pinnedOptions={[nonTaskOption]}
+        onChange={(next) => {
+          setSelected(next);
+          onChange(next?.value ?? nonTaskOption.value);
+        }}
       />
-      <Select
-        value={value}
-        disabled={disabled}
-        onValueChange={(next) => onChange(next ?? emptyValue)}
-      >
-        <SelectTrigger aria-label="工时关联任务">
-          <SelectValue>
-            {value === emptyValue
-              ? emptyLabel
-              : (options.find((item) => item.id === value)?.title ?? '所选任务')}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectItem value={emptyValue}>{emptyLabel}</SelectItem>
-            {value !== emptyValue && !options.some((item) => item.id === value) && (
-              <SelectItem value={value}>所选任务</SelectItem>
-            )}
-            {options.map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                {item.code} · {item.title}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      {tasks.hasNextPage && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={disabled || tasks.isFetchingNextPage}
-          onClick={() => void tasks.fetchNextPage()}
-        >
-          加载更多任务
-        </Button>
-      )}
-      {tasks.isError && (
-        <>
-          <FeedbackDialog
-            title="任务选项加载失败"
-            message="请调整编码或重新加载。"
-            eventKey={tasks.error}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() =>
-              void (tasks.isFetchNextPageError ? tasks.fetchNextPage() : tasks.refetch())
-            }
-          >
-            重新加载任务
-          </Button>
-        </>
-      )}
     </Field>
   );
 }

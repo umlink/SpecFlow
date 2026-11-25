@@ -35,7 +35,7 @@ for (const width of [1440, 1280, 1024]) {
           statsAsOf: '2026-10-30T00:00:00Z',
           interval: {
             totalHours: '12.00',
-            taskHours: '9.00',
+            taskHours: '7.50',
             nonTaskHours: '3.00',
             cancelledTaskHours: '1.50',
             byTask: [],
@@ -66,14 +66,6 @@ for (const width of [1440, 1280, 1024]) {
               deviationApplicable: false,
             },
           },
-          reference: {
-            memberCount: 2,
-            workdayCount: 5,
-            standardDailyHours: '8.00',
-            capacityHours: '80.00',
-            ratio: '0.1500',
-            basis: 'uniform_work_schedule',
-          },
           offset: 0,
           limit: 20,
         }),
@@ -93,15 +85,18 @@ for (const width of [1440, 1280, 1024]) {
     await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
 
     await page.goto(
-      `/organizations/${tenantA}/projects/${projectId}/time?startDate=2026-10-24&endDate=2026-10-30`,
+      `/organizations/${tenantA}/projects/${projectId}/time?tab=detail&startDate=2026-10-24&endDate=2026-10-30`,
     );
-    await expect(page.getByRole('heading', { name: '项目工时', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '整个任务累计', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '投入参考', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '工时记录', exact: true })).toBeVisible();
-    await expect(page.getByText('当前口径', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: '导出工时 Excel', exact: true })).toBeVisible();
-    await expect(page.getByText('已取消任务投入', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '统计区间' })).toHaveText(
+      '近 7 天：2026-10-24至2026-10-30',
+    );
+    await expect(page.getByRole('button', { name: '记录工时', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: '导出工时 Excel' })).toHaveCount(0);
+    await expect(page.getByText('暂无工时记录')).toBeVisible();
+    await page.getByRole('tab', { name: '投入分析' }).click();
+    await expect(page.getByRole('heading', { name: '任务全周期估算对照' })).toBeVisible();
+    await expect(page.getByText('项目合计', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '成员投入' })).toHaveCount(0);
     expect(await page.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth')).toBe(
       true,
     );

@@ -43,17 +43,13 @@ export function DatePicker({
             variant="outline"
             aria-label={ariaLabel}
             className={cn(
-              'w-[240px] justify-start px-3 text-left font-normal',
+              'w-[240px] justify-start border-field-border bg-field-surface px-3 text-left font-normal focus:control-focus focus-visible:ring-0 aria-expanded:control-focus dark:border-field-border dark:bg-field-surface',
               !value && 'text-muted-foreground',
               className,
             )}
           >
             <CalendarIcon data-icon="inline-start" />
-            {value ? (
-              format(parseISO(value), 'yyyy-MM-dd')
-            ) : (
-              <span>{placeholder}</span>
-            )}
+            {value ? format(parseISO(value), 'yyyy-MM-dd') : <span>{placeholder}</span>}
           </Button>
         }
       />

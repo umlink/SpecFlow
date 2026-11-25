@@ -8,7 +8,6 @@ import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requ
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { useLocation } from 'react-router';
 import { taskFilterQuery } from './api';
-import { LabelFilter } from '@/features/labels';
 import { lazy, Suspense, useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -29,7 +28,6 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { DataTable } from '@/components/common/data-table';
 import { paths } from '@/lib/paths';
-import { cn } from '@/lib/utils';
 import { ExportExcelButton } from '@/features/exports/export-excel-button';
 import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { priorityLabels, taskStatusLabels } from '@/features/projects';
@@ -48,11 +46,7 @@ import { TaskBoardSkeleton } from './task-board-skeleton';
 const TaskBoard = lazy(() => import('./task-board').then((mod) => ({ default: mod.TaskBoard })));
 const taskStatuses = taskStatusSchema.options;
 const priorities = taskPrioritySchema.options;
-const filterWidth = 'w-32 max-w-full';
-const searchFilterWidths = {
-  className: cn(filterWidth, 'min-w-0'),
-  popupClassName: 'min-w-[206px]',
-};
+const searchFilterPopupClassName = 'min-w-[206px]';
 function parseEnum<T extends string>(value: string | null, options: readonly T[]): T | '' {
   return options.find((option) => option === value) ?? '';
 }
@@ -89,7 +83,6 @@ function TaskListPageBody() {
   const iteration = parseParam(params.get('iteration'));
   const assignee = parseParam(params.get('assignee'));
   const code = parseParam(params.get('code'));
-  const labelId = parseParam(params.get('labelId'));
   const filters: TaskFilters = useMemo(() => {
     const parsed: TaskFilters = {};
     if (unlinked) parsed.unlinked = true;
@@ -101,9 +94,8 @@ function TaskListPageBody() {
     if (assignee === 'unassigned') parsed.unassigned = true;
     else if (assignee) parsed.assigneeId = assignee;
     if (code) parsed.code = code;
-    if (labelId) parsed.labelId = labelId;
     return parsed;
-  }, [status, priority, iteration, assignee, code, labelId, requirementFilter, unlinked]);
+  }, [status, priority, iteration, assignee, code, requirementFilter, unlinked]);
   const query = useInfiniteQuery({
     ...taskListQuery(tenantId, projectId, filters),
     enabled: view === 'list' && contextReady,
@@ -181,7 +173,6 @@ function TaskListPageBody() {
     >
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <RequirementSearchSelect
-          className={searchFilterWidths.className}
           mode="filter"
           showOptionDetails
           tenantId={tenantId}
@@ -191,7 +182,7 @@ function TaskListPageBody() {
           onChange={(value) => update({ requirement: value })}
         />
         <IterationSearchSelect
-          {...searchFilterWidths}
+          popupClassName={searchFilterPopupClassName}
           tenantId={tenantId}
           projectId={projectId}
           value={iteration}
@@ -199,9 +190,7 @@ function TaskListPageBody() {
           onChange={(value) => update({ iteration: value })}
         />
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<FilterTrigger className={filterWidth} aria-label="按状态筛选" />}
-          >
+          <DropdownMenuTrigger render={<FilterTrigger aria-label="按状态筛选" />}>
             {status ? <StatusBadge status={status} /> : '全部状态'}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -221,9 +210,7 @@ function TaskListPageBody() {
           </DropdownMenuContent>
         </DropdownMenu>
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<FilterTrigger className={filterWidth} aria-label="按优先级筛选" />}
-          >
+          <DropdownMenuTrigger render={<FilterTrigger aria-label="按优先级筛选" />}>
             {priority ? <PriorityBadge priority={priority} /> : '全部优先级'}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -242,16 +229,8 @@ function TaskListPageBody() {
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <LabelFilter
-          className={filterWidth}
-          tenantId={tenantId}
-          projectId={projectId}
-          value={labelId}
-          variant="dropdown"
-          onChange={(id) => update({ labelId: id })}
-        />
         <ProjectMemberSearchSelect
-          {...searchFilterWidths}
+          popupClassName={searchFilterPopupClassName}
           tenantId={tenantId}
           projectId={projectId}
           value={assignee}
@@ -259,7 +238,7 @@ function TaskListPageBody() {
           onChange={(value) => update({ assignee: value })}
         />
         <form
-          className="flex gap-2"
+          className="flex min-w-0 max-w-full items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             searchSubmit.submit(() => update({ code: codeDraft.trim() || null }));
@@ -270,7 +249,7 @@ function TaskListPageBody() {
             onChange={(event) => setCodeDraft(event.target.value)}
             placeholder="按编码，如 T-0001"
             aria-label="按业务编码查询"
-            className="h-7 w-36 border-transparent bg-secondary text-xs"
+            className="w-auto min-w-[min(12ch,50%)] field-sizing-content text-xs"
           />
           <QuerySubmitButton pending={searchSubmit.pending} />
         </form>
@@ -281,7 +260,6 @@ function TaskListPageBody() {
           onClick={() => {
             setCodeDraft('');
             update({
-              labelId: null,
               status: null,
               priority: null,
               iteration: null,

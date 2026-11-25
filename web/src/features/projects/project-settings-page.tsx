@@ -1,13 +1,14 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DatePicker } from '@/components/common/date-picker';
-import { ProjectLabelsPanel } from '@/features/labels';
+import { TruncatedText } from '@/components/common/truncated-text';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useParams } from 'react-router';
-import { Archive, ArchiveRestore } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Archive, ArchiveRestore, ArrowRightLeft, Settings2, UserRound, Users } from 'lucide-react';
+import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -21,6 +22,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
@@ -36,14 +38,16 @@ import {
 import { projectSettingsFormSchema } from './schemas';
 import type { Project, ProjectSettingsFormValues } from './schemas';
 import { ProjectError } from './project-feedback';
-import { ProjectMembersCard } from './project-settings-members';
+import { ProjectMembersCard, TransferLeaderDialog } from './project-settings-members';
 
 function SettingsLoading() {
   return (
-    <div role="status" aria-label="正在加载项目设置" className="flex flex-col gap-6">
+    <div role="status" aria-label="正在加载项目设置" className="flex flex-col gap-4">
+      <div className="flex gap-3 border-b pb-2">
+        <Skeleton className="h-6 w-20 rounded-md" />
+        <Skeleton className="h-6 w-20 rounded-md" />
+      </div>
       <Skeleton className="h-64 rounded-xl" />
-      <Skeleton className="h-72 rounded-xl" />
-      <Skeleton className="h-40 rounded-xl" />
       <span className="sr-only">正在加载项目设置</span>
     </div>
   );
@@ -56,6 +60,8 @@ function conflictMessage(error: unknown, fallback: string): string {
 function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Project }) {
   const archived = project.status === 'archived';
   const version = useRef(project.version);
+  const transferTrigger = useRef<HTMLButtonElement>(null);
+  const [transferOpen, setTransferOpen] = useState(false);
   const [stale, setStale] = useState(false);
   const queryClient = useQueryClient();
   const form = useForm<ProjectSettingsFormValues>({
@@ -118,12 +124,6 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
   }
   return (
     <Card variant="section">
-      <CardHeader>
-        <CardTitle>基本信息</CardTitle>
-        <CardDescription>
-          项目标识 {project.key} 创建后不可修改，作为业务编码前缀使用。
-        </CardDescription>
-      </CardHeader>
       <CardContent>
         <form
           className="flex flex-col gap-5"
@@ -157,16 +157,20 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
               />
               <FieldError errors={[errors.description]} />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid w-full max-w-[21rem] grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-4">
               <Field data-invalid={Boolean(errors.startDate)}>
                 <FieldLabel htmlFor="settings-start">开始日期</FieldLabel>
                 <DatePicker
                   id="settings-start"
                   ariaLabel="开始日期"
+                  className="w-full"
                   disabled={archived || mutation.isPending}
                   value={useWatch({ control: form.control, name: 'startDate' }) || null}
                   onChange={(value) =>
-                    form.setValue('startDate', value ?? '', { shouldValidate: true })
+                    form.setValue('startDate', value ?? '', {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
                   }
                 />
                 <FieldError errors={[errors.startDate]} />
@@ -176,22 +180,54 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
                 <DatePicker
                   id="settings-end"
                   ariaLabel="结束日期"
+                  className="w-full"
                   disabled={archived || mutation.isPending}
                   value={useWatch({ control: form.control, name: 'endDate' }) || null}
                   onChange={(value) =>
-                    form.setValue('endDate', value ?? '', { shouldValidate: true })
+                    form.setValue('endDate', value ?? '', {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
                   }
                 />
                 <FieldError errors={[errors.endDate]} />
               </Field>
             </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-medium">项目负责人</h3>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+                  <Avatar size="sm" className="shrink-0">
+                    <AvatarImage
+                      src={project.leader.avatarUrl ?? undefined}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                    />
+                    <AvatarFallback>
+                      <UserRound className="size-3" aria-hidden="true" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <TruncatedText text={project.leader.displayName} />
+                </span>
+                {project.canGovern === true && (
+                  <Button
+                    ref={transferTrigger}
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={mutation.isPending}
+                    onClick={() => setTransferOpen(true)}
+                  >
+                    <ArrowRightLeft data-icon="inline-start" />
+                    项目转交
+                  </Button>
+                )}
+              </div>
+            </div>
           </FieldGroup>
           {archived && (
             <Alert>
               <AlertTitle>归档项目的基本信息只读</AlertTitle>
-              <AlertDescription>
-                归档期间业务编辑冻结；如需修改基本信息，请先在下方恢复项目。
-              </AlertDescription>
             </Alert>
           )}
           {errors.root?.message && (
@@ -221,6 +257,21 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
           </div>
         </form>
       </CardContent>
+      {project.canGovern === true && (
+        <TransferLeaderDialog
+          tenantId={tenantId}
+          projectId={project.id}
+          open={transferOpen}
+          version={project.version}
+          leader={project.leader}
+          triggerRef={transferTrigger}
+          onOpenChange={setTransferOpen}
+          onTransferred={(updated, previousVersion) => {
+            // The transfer changed only ownership. Other project changes still require conflict review.
+            if (version.current === previousVersion) version.current = updated.version;
+          }}
+        />
+      )}
     </Card>
   );
 }
@@ -259,11 +310,11 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
         <CardTitle>{archived ? '恢复项目' : '归档项目'}</CardTitle>
         <CardDescription>
           {archived
-            ? '恢复后项目重新进入进行中列表，业务编辑解除冻结。'
+            ? '恢复后可继续编辑项目内容。'
             : '归档后项目业务内容只读，仍可管理成员与负责人；可随时恢复。'}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent>
         <Button
           type="button"
           variant={archived ? 'default' : 'destructive'}
@@ -280,9 +331,6 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
           )}
           {archived ? '恢复项目' : '归档项目'}
         </Button>
-        <p className="text-xs text-muted-foreground">
-          归档不删除数据：需求、任务、迭代与工时全部保留，统计仍可在概览查看。
-        </p>
       </CardContent>
       <Dialog
         open={confirmOpen}
@@ -298,7 +346,7 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
             <DialogDescription>
               {archived
                 ? `确定恢复「${project.name}」？恢复后成员可继续编辑业务内容。`
-                : `确定归档「${project.name}」？归档后需求、任务与工时立即变为只读。`}
+                : `确定归档「${project.name}」？归档后业务内容变为只读，已有数据保留。`}
             </DialogDescription>
           </DialogHeader>
           {error && (
@@ -347,6 +395,47 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
     </Card>
   );
 }
+
+function ProjectSettingsTabs({ tenantId, project }: { tenantId: string; project: Project }) {
+  const [tab, setTab] = useState('basic');
+  return (
+    <Tabs value={tab} onValueChange={setTab} className="min-w-0">
+      <div className="border-b border-border">
+        <TabsList
+          variant="line"
+          aria-label="项目设置"
+          className="h-auto! max-w-full flex-wrap justify-start p-0 [&_[data-slot=tabs-trigger]]:h-9 [&_[data-slot=tabs-trigger]]:rounded-none [&_[data-slot=tabs-trigger]]:after:-bottom-px!"
+        >
+          <TabsTrigger value="basic">
+            <Settings2 aria-hidden="true" />
+            基本信息
+          </TabsTrigger>
+          <TabsTrigger value="members">
+            <Users aria-hidden="true" />
+            项目成员
+          </TabsTrigger>
+        </TabsList>
+      </div>
+      <TabsContent value="basic" keepMounted>
+        <div className="flex flex-col gap-6">
+          <BasicInfoCard tenantId={tenantId} project={project} />
+          {project.canGovern === true && <LifecycleCard tenantId={tenantId} project={project} />}
+        </div>
+      </TabsContent>
+      <TabsContent value="members" keepMounted>
+        <ProjectMembersCard
+          tenantId={tenantId}
+          projectId={project.id}
+          leader={project.leader}
+          version={project.version}
+          canGovern={project.canGovern === true}
+          active={tab === 'members'}
+        />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
 export function ProjectSettingsPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const query = useQuery(projectManagementQuery(tenantId, projectId));
@@ -383,12 +472,6 @@ export function ProjectSettingsPage() {
   if (!project) return <SettingsLoading />;
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <div>
-        <h2 className="text-lg leading-8 font-semibold">项目设置</h2>
-        <p className="text-xs text-muted-foreground">
-          项目管理员可协助日常维护；管理员任免、负责人交接和归档恢复仅负责人及组织管理员可操作。
-        </p>
-      </div>
       {query.isError && (
         <>
           <FeedbackDialog
@@ -413,23 +496,7 @@ export function ProjectSettingsPage() {
           </div>
         </>
       )}
-      <div className="flex flex-col gap-6">
-        <BasicInfoCard tenantId={tenantId} project={project} />
-        <ProjectMembersCard
-          tenantId={tenantId}
-          projectId={projectId}
-          leaderId={project.leader.id}
-          leaderName={project.leader.displayName}
-          version={project.version}
-          canGovern={project.canGovern === true}
-        />
-        <ProjectLabelsPanel
-          key={`${tenantId}:${projectId}`}
-          tenantId={tenantId}
-          projectId={projectId}
-        />
-        {project.canGovern === true && <LifecycleCard tenantId={tenantId} project={project} />}
-      </div>
+      <ProjectSettingsTabs key={`${tenantId}:${projectId}`} tenantId={tenantId} project={project} />
     </div>
   );
 }

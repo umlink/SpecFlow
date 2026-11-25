@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { mockApi, tenantA } from './support/api-fixture.js';
 
 const projectId = '00000000-0000-4000-8000-000000000010';
-const labelId = '01900000-0000-7000-8000-000000000099';
+const timeTaskId = '01900000-0000-7000-8000-000000000088';
 const assigneeId = '00000000-0000-4000-8000-000000000003';
 const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const envelope = (data: unknown) => ({
@@ -64,14 +64,6 @@ for (const width of [1440, 1280, 1024]) {
             cancelled: cumulative,
             unestimated: cumulative,
           },
-          reference: {
-            memberCount: 1,
-            workdayCount: 5,
-            standardDailyHours: '8.00',
-            capacityHours: '40.00',
-            ratio: '0.00',
-            basis: 'uniform_work_schedule',
-          },
           offset: 0,
           limit: 20,
         }),
@@ -90,16 +82,20 @@ for (const width of [1440, 1280, 1024]) {
     await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
     for (const [path, name, filename] of [
       [
-        `tasks?view=board&status=todo&priority=P1&assignee=unassigned&iteration=unplanned&code=FLOW-T-1&labelId=${labelId}`,
+        'tasks?view=board&status=todo&priority=P1&assignee=unassigned&iteration=unplanned&code=FLOW-T-1',
         'Excel',
         'tasks.xlsx',
       ],
       [
-        `requirements?status=confirmed&priority=P2&assignee=${assigneeId}&iteration=unplanned&code=FLOW-R-1&labelId=${labelId}`,
+        `requirements?status=confirmed&priority=P2&assignee=${assigneeId}&iteration=unplanned&code=FLOW-R-1`,
         'Excel',
         'requirements.xlsx',
       ],
-      ['time?startDate=2026-10-24&endDate=2026-10-30', '导出工时 Excel', 'time-entries.xlsx'],
+      [
+        `time?tab=detail&startDate=2026-10-24&endDate=2026-10-30&user=${assigneeId}&task=${timeTaskId}`,
+        '导出工时 Excel',
+        'time-entries.xlsx',
+      ],
     ] as const) {
       await page.goto(`/organizations/${tenantA}/projects/${projectId}/${path}`);
       const button = page.getByRole('button', { name, exact: true });
@@ -129,7 +125,6 @@ for (const width of [1440, 1280, 1024]) {
       unassigned: 'true',
       unplanned: 'true',
       code: 'FLOW-T-1',
-      labelId,
     });
     expect(Object.fromEntries(requests[1]?.searchParams ?? [])).toEqual({
       status: 'confirmed',
@@ -137,8 +132,9 @@ for (const width of [1440, 1280, 1024]) {
       assigneeId,
       unplanned: 'true',
       code: 'FLOW-R-1',
-      labelId,
     });
+    expect(requests[2]?.searchParams.get('userId')).toBe(assigneeId);
+    expect(requests[2]?.searchParams.get('taskId')).toBe(timeTaskId);
     expect(requests[2]?.searchParams.get('startDate')).toBe('2026-10-24');
     expect(requests[2]?.searchParams.get('endDate')).toBe('2026-10-30');
   });

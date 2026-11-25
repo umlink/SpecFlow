@@ -43,7 +43,6 @@ describe('filtered workbook downloads', () => {
     const filters = taskFilterQuery({
       status: 'todo',
       priority: 'P1',
-      labelId: projectId,
       unassigned: true,
       unplanned: true,
       code: ' FIXTURE-T-1 ',
@@ -52,7 +51,6 @@ describe('filtered workbook downloads', () => {
     expect(Object.fromEntries(urls[0]?.searchParams ?? [])).toEqual({
       status: 'todo',
       priority: 'P1',
-      labelId: projectId,
       unassigned: 'true',
       unplanned: 'true',
       code: 'FIXTURE-T-1',
@@ -68,14 +66,13 @@ describe('filtered workbook downloads', () => {
       priority: 'P2',
       assigneeId: tenantId,
       iterationId: projectId,
-      labelId: projectId,
       code: ' FIXTURE-R-1 ',
     });
     await downloadExport(tenantId, projectId, { kind: 'requirements', filters });
     expect(Object.fromEntries(urls[0]?.searchParams ?? [])).toEqual({ ...filters });
     await downloadExport(tenantId, projectId, {
       kind: 'time-entries',
-      range: { startDate: '2026-10-01', endDate: '2026-10-31' },
+      filters: { startDate: '2026-10-01', endDate: '2026-10-31' },
     });
     expect(Object.fromEntries(urls[1]?.searchParams ?? [])).toEqual({
       startDate: '2026-10-01',

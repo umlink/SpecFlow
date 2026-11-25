@@ -85,6 +85,14 @@ export const memberListSchema = z.strictObject({
   offset: z.number().int(),
   limit: z.number().int(),
 });
+export const managedMemberResponseSchema = memberResponseSchema.extend({
+  username: z.string(),
+  avatarUrl: z.string().max(500).nullable(),
+  accountStatus: z.string(),
+});
+export const managedMemberListSchema = memberListSchema.extend({
+  items: z.array(managedMemberResponseSchema),
+});
 export const emptyResultSchema = z.strictObject({});
 export type ProjectCreate = z.infer<typeof projectCreateSchema>;
 export type ProjectPatch = z.infer<typeof projectPatchSchema>;

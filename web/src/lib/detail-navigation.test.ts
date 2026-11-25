@@ -56,7 +56,7 @@ it('accepts only a same-project iteration detail as a return destination', () =>
 
 it('retains same-scope list and search filters without accepting arbitrary return parameters', () => {
   for (const suffix of [
-    '/requirements?status=confirmed&labelId=tag',
+    '/requirements?status=confirmed&priority=P1',
     '/iterations?status=active&code=FLOW-I-1',
   ]) {
     const value = paths.project(tenant, project) + suffix;

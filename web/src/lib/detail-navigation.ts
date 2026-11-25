@@ -42,7 +42,7 @@ export function detailReturnPath(
       : isSearch
         ? ['q', 'type']
         : isRequirements
-          ? ['status', 'priority', 'assignee', 'iteration', 'code', 'labelId']
+          ? ['status', 'priority', 'assignee', 'iteration', 'code']
           : isIterations
             ? ['status', 'code']
             : isTasks
@@ -53,7 +53,6 @@ export function detailReturnPath(
                   'iteration',
                   'assignee',
                   'code',
-                  'labelId',
                   'requirement',
                   'requirementId',
                 ]

@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import {
   RemoteSearchSelect,
   type SearchSelectOption,
@@ -12,7 +12,6 @@ import {
   SelectValue,
 } from '@/components/common/option-dropdown';
 import { listProjectMemberCandidates } from '@/features/projects';
-import { cn } from '@/lib/utils';
 
 const pinnedOptions: SearchSelectOption[] = [
   { value: 'all', label: '项目整体' },
@@ -37,6 +36,7 @@ export function TimeMemberFilter({
   onChange: (value: string) => void;
   className?: string;
 }) {
+  const [selected, setSelected] = useState<SearchSelectOption | null>(null);
   const loadOptions = useCallback(
     async ({ search, offset, limit, signal }: SearchSelectRequest) => {
       const page = await listProjectMemberCandidates(
@@ -55,7 +55,7 @@ export function TimeMemberFilter({
   if (!canManage) {
     return (
       <Select value={value} onValueChange={(next) => onChange(next ?? 'all')}>
-        <SelectTrigger aria-label="工时成员筛选" className={cn('w-32', className)}>
+        <SelectTrigger aria-label="工时成员筛选" className={className}>
           <SelectValue>{value === 'mine' ? '仅本人' : '项目整体'}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -65,12 +65,9 @@ export function TimeMemberFilter({
       </Select>
     );
   }
-  const option =
-    value === 'all'
-      ? pinnedOptions[0]
-      : value === 'mine'
-        ? pinnedOptions[1]
-        : { value, label: selectedLabel ?? '所选成员' };
+  const member =
+    selected?.value === value ? selected : { value, label: selectedLabel ?? '所选成员' };
+  const option = pinnedOptions.find((candidate) => candidate.value === value) ?? member;
   return (
     <RemoteSearchSelect
       label="工时成员筛选"
@@ -78,10 +75,13 @@ export function TimeMemberFilter({
       searchPlaceholder="搜索成员姓名"
       queryKey={['tenant', tenantId, 'project', projectId, 'time-member-filter']}
       loadOptions={loadOptions}
-      value={option ?? null}
+      value={option}
       pinnedOptions={pinnedOptions}
-      onChange={(next) => onChange(next?.value ?? 'all')}
-      className={cn('w-44', className)}
+      onChange={(next) => {
+        setSelected(next);
+        onChange(next?.value ?? 'all');
+      }}
+      className={className}
     />
   );
 }

@@ -3,7 +3,7 @@ import type {
   ProjectDashboard,
   ProjectOverview,
   ProjectMember,
-  ProjectMemberList,
+  ManagedProjectMemberList,
 } from './schemas.js';
 
 export function overview(overrides: Partial<ProjectOverview> = {}): ProjectOverview {
@@ -110,9 +110,15 @@ export const member = (overrides: Partial<ProjectMember> = {}): ProjectMember =>
   ...overrides,
 });
 export const memberList = (
-  items: ProjectMember[],
-  overrides: Partial<ProjectMemberList> = {},
-): ProjectMemberList => ({ items, total: items.length, offset: 0, limit: 20, ...overrides });
+  items: Array<ProjectMember & Partial<ManagedProjectMemberList['items'][number]>>,
+  overrides: Partial<ManagedProjectMemberList> = {},
+): ManagedProjectMemberList => ({
+  items: items.map((item) => ({ username: '', avatarUrl: null, accountStatus: 'active', ...item })),
+  total: items.length,
+  offset: 0,
+  limit: 20,
+  ...overrides,
+});
 export const project = (overrides: Partial<Project> = {}): Project => ({
   canManage: true,
   canGovern: true,

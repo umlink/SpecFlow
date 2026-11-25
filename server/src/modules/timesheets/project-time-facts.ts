@@ -1,6 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { calendarDate } from '../../common/utils/calendar.js';
+import { entryTaskDimensionsSql, timeTaskDimensionsSql } from './time-task-dimensions.js';
+import type { TimeTaskDimensions } from './time-task-dimensions.js';
 const amount = z
   .union([z.string(), z.number(), z.instanceof(Prisma.Decimal)])
   .transform((value) => new Prisma.Decimal(value));
@@ -17,7 +19,7 @@ const rowSchema = z.object({
   intervalHours: amount,
   intervalGroups: count,
 });
-export interface ProjectTimeRange {
+export interface ProjectTimeRange extends TimeTaskDimensions {
   startDate: string;
   endDate: string;
   userId?: string;
@@ -46,7 +48,7 @@ export function projectTimeFactsRowsSql(
         COUNT(*) AS taskCount,COALESCE(SUM(CASE WHEN t.estimate_hours>0 THEN t.estimate_hours ELSE 0 END),0) AS estimate,0 AS actual,
         -COALESCE(SUM(CASE WHEN t.estimate_hours>0 THEN t.estimate_hours ELSE 0 END),0) AS deviation,0 AS intervalHours,0 AS intervalGroups
       FROM tasks t ${range.taskId ? Prisma.sql`FORCE INDEX (PRIMARY)` : Prisma.sql`FORCE INDEX (idx_tasks_project_status)`}
-      WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} ${range.taskId ? Prisma.sql`AND t.id=${range.taskId}` : Prisma.empty} GROUP BY bucket`
+      WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} ${range.taskId ? Prisma.sql`AND t.id=${range.taskId}` : Prisma.empty} ${timeTaskDimensionsSql(range)} GROUP BY bucket`
       }
       UNION ALL
       SELECT CASE WHEN h.task_id IS NULL THEN 'nonTask' WHEN t.status='cancelled' THEN 'cancelled' WHEN t.estimate_hours IS NULL OR t.estimate_hours<=0 THEN 'unestimated' ELSE 'active' END,
@@ -83,6 +85,7 @@ export function projectHoursSql(
     FROM time_entries e FORCE INDEX (idx_te_project_task_hours)
     WHERE e.tenant_id=${tenantId} AND e.project_id=${projectId}
       ${range.taskId ? Prisma.sql`AND e.task_id=${range.taskId}` : Prisma.empty}
+      ${entryTaskDimensionsSql(tenantId, projectId, Prisma.sql`e.task_id`, range)}
       ${range.statsAsOf ? Prisma.sql`AND e.created_at<=${range.statsAsOf}` : Prisma.empty}
     GROUP BY e.task_id
   `;
@@ -100,6 +103,7 @@ export function projectTimeFactsSql(
     FROM time_entries e FORCE INDEX (idx_te_project_user_date)
     WHERE e.tenant_id=${tenantId} AND e.project_id=${projectId} AND e.user_id=${range.userId}
       ${range.taskId ? Prisma.sql`AND e.task_id=${range.taskId}` : Prisma.empty}
+      ${entryTaskDimensionsSql(tenantId, projectId, Prisma.sql`e.task_id`, range)}
       ${range.statsAsOf ? Prisma.sql`AND e.created_at<=${range.statsAsOf}` : Prisma.empty}
     GROUP BY e.task_id
   ), project_hours AS (

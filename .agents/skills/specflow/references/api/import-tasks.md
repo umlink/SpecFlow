@@ -71,7 +71,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 | data 字段      | 结构                                                                                                                                                                                                                                                           |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createdTasks` | array<object>；元素字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, parentTaskId, labels, status, requirementId, estimateHours, dueDate, documents, descriptionMd, blockedReason |
+| `createdTasks` | array<object>；元素字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, parentTaskId, status, requirementId, estimateHours, dueDate, documents, descriptionMd, blockedReason |
 | `replayed`     | boolean                                                                                                                                                                                                                                                        |
 
 每批1～8项，expectedTasks≤1000，sources≤50，整份输入≤100 KiB；任务默认 todo、迭代继承需求、指派仅 me/unassigned，估算正数或null。data.createdTasks 是创建快照，replayed 标明重放；记录每个ID并 get-task 回读。多批前重读来源/全量集合并重新保存该批参数，不保证跨批原子性。
@@ -80,4 +80,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerCreateRequirementTasks; sha256: 0470d7c1646d172e3b2374717e3a46863354a303bbdeff9a51609456998a29b8; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerCreateRequirementTasks; sha256: 74407e0fa76af07dd76a03d659f8c8b1e4c6bdcbe43df94e934a9c0d04eaf351; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

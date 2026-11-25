@@ -1,20 +1,22 @@
 import { TruncatedText } from '@/components/common/truncated-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { projectMemberIdsQuery } from './queries';
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, UserPlus } from 'lucide-react';
+import { Search, Trash2, UserPlus, UserRound } from 'lucide-react';
 
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -24,21 +26,28 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { DataTable } from '@/components/common/data-table';
+import {
+  RemoteSearchSelect,
+  type SearchSelectOption,
+} from '@/components/common/remote-search-select';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import { ApiError } from '@/lib/api/client';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import {
   addProjectMember,
+  listProjectMembers,
   removeProjectMember,
   transferProjectLeader,
   updateProjectMemberRole,
 } from './api';
 import { joinedLabel, memberRoleLabels } from './format';
 import { projectMembersQuery, invalidateProjectScope, projectAddCandidatesQuery } from './queries';
-import type { ProjectMember } from './schemas';
+import type { Project, ProjectMember } from './schemas';
 
 const PAGE_SIZE = 20;
+const accountStatusLabels: Record<string, string> = { active: '正常', disabled: '已停用' };
 type PendingAction = { userId: string; displayName: string };
 type RoleAction = PendingAction & { role: 'admin' | 'member'; version: number };
 /** Same lifecycle as project creation: keep the key while the result is undetermined. */
@@ -417,77 +426,146 @@ function MemberRoleDialog({
   );
 }
 
-function TransferLeaderDialog({
+export function TransferLeaderDialog({
   tenantId,
   projectId,
-  target,
+  open,
   version,
-  currentLeaderName,
+  leader,
+  triggerRef,
+  onTransferred,
   onOpenChange,
 }: {
   tenantId: string;
   projectId: string;
-  target: PendingAction | null;
+  open: boolean;
   version: number;
-  currentLeaderName: string;
+  leader: Project['leader'];
+  triggerRef?: RefObject<HTMLButtonElement | null>;
+  onTransferred?: (project: Project, previousVersion: number) => void;
   onOpenChange: (open: boolean) => void;
 }) {
+  const [selected, setSelected] = useState<SearchSelectOption | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const [retryVersion, setRetryVersion] = useState<number | null>(null);
   const idempotency = useIdempotencyKey();
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (input: { userId: string }) =>
-      transferProjectLeader(tenantId, projectId, input.userId, version, idempotency.current()),
+    mutationFn: ({ userId, version }: { userId: string; version: number }) =>
+      transferProjectLeader(tenantId, projectId, userId, version, idempotency.current()),
   });
-  function changeOpen(next: boolean): void {
-    if (!next && mutation.isPending) return;
-    onOpenChange(next);
-    if (!next) {
-      setError(null);
-      idempotency.settled();
-    }
+  const targetId = selected?.value;
+  const canSubmit = Boolean(
+    targetId && (targetId !== leader.id || retryVersion !== null) && !mutation.isPending && !stale,
+  );
+
+  function close(): void {
+    setSelected(null);
+    setError(null);
+    setStale(false);
+    setRetryVersion(null);
+    idempotency.settled();
+    onOpenChange(false);
   }
   async function submit(): Promise<void> {
-    if (!target || mutation.isPending) return;
+    if (!targetId || !canSubmit) return;
     setError(null);
+    const submittedVersion = retryVersion ?? version;
     try {
-      await mutation.mutateAsync({ userId: target.userId });
-      idempotency.settled();
-      await invalidateProjectScope(queryClient, tenantId, projectId);
-      changeOpen(false);
+      const updated = await mutation.mutateAsync({ userId: targetId, version: submittedVersion });
+      onTransferred?.(updated, submittedVersion);
+      close();
+      void invalidateProjectScope(queryClient, tenantId, projectId);
     } catch (cause) {
-      if (!(cause instanceof ApiError)) {
-        setError('负责人交接未完成，请重试。');
-        return;
+      if (isWriteOutcomeUnknown(cause)) {
+        setRetryVersion(submittedVersion);
+        setError('暂未确认转交结果，请对同一成员重试。');
+      } else {
+        setRetryVersion(null);
+        idempotency.settled();
+        const conflict =
+          cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT;
+        setStale(conflict);
+        setError(
+          conflict
+            ? '项目信息已更新，请刷新后重新选择。'
+            : failureMessage(cause, '项目转交未完成，请重试。'),
+        );
+        if (cause instanceof ApiError && [401, 403, 404].includes(cause.status ?? 0))
+          void invalidateProjectScope(queryClient, tenantId, projectId);
       }
-      if (cause.code !== clientErrorCodes.NETWORK_ERROR) idempotency.settled();
-      setError(failureMessage(cause, '负责人交接未完成，请重试。'));
     }
   }
   return (
-    <Dialog open={Boolean(target)} onOpenChange={changeOpen}>
-      {target && (
-        <DialogContent className="sm:max-w-md">
+    <Dialog open={open} onOpenChange={(next) => !next && !mutation.isPending && close()}>
+      {open && (
+        <DialogContent className="sm:max-w-md" finalFocus={triggerRef}>
           <DialogHeader>
-            <DialogTitle>交接负责人</DialogTitle>
+            <DialogTitle>项目转交</DialogTitle>
             <DialogDescription>
-              将项目负责人交给 {target.displayName}？{currentLeaderName} 将成为普通成员。
+              选择新的项目负责人。转交后，{leader.displayName}将成为普通成员。
             </DialogDescription>
           </DialogHeader>
-          <ActionError message={error} />
+          <RemoteSearchSelect
+            label="新负责人"
+            placeholder="选择项目成员"
+            searchPlaceholder="搜索成员姓名"
+            queryKey={['tenant', tenantId, 'project', projectId, 'transfer-candidates', leader.id]}
+            loadOptions={async ({ search, offset, limit, signal }) => {
+              const page = await listProjectMembers(
+                tenantId,
+                projectId,
+                { q: search, offset, limit },
+                signal,
+              );
+              return {
+                items: page.items
+                  .filter(
+                    (member) =>
+                      member.status === 'active' &&
+                      member.accountStatus === 'active' &&
+                      member.userId !== leader.id,
+                  )
+                  .map((member) => ({ value: member.userId, label: member.displayName })),
+                nextCursor:
+                  page.items.length > 0 && offset + page.items.length < page.total
+                    ? String(offset + limit)
+                    : null,
+                total: page.total,
+              };
+            }}
+            value={selected}
+            onChange={setSelected}
+            className="w-full max-w-full"
+            clearable={false}
+            disabled={mutation.isPending || stale || retryVersion !== null}
+          />
+          <FeedbackDialog
+            title="项目转交未完成"
+            message={error}
+            type={retryVersion === null ? 'error' : 'warning'}
+            eventKey={mutation.error ?? error}
+          />
           <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={mutation.isPending}
-              onClick={() => changeOpen(false)}
-            >
+            <Button type="button" variant="secondary" disabled={mutation.isPending} onClick={close}>
               取消
             </Button>
-            <Button type="button" disabled={mutation.isPending} onClick={() => void submit()}>
-              {mutation.isPending && <Spinner data-icon="inline-start" />}
-              确认交接
-            </Button>
+            {stale ? (
+              <Button
+                type="button"
+                onClick={() =>
+                  void invalidateProjectScope(queryClient, tenantId, projectId).then(close)
+                }
+              >
+                刷新项目
+              </Button>
+            ) : (
+              <Button type="button" disabled={!canSubmit} onClick={() => void submit()}>
+                {mutation.isPending && <Spinner data-icon="inline-start" />}
+                {retryVersion === null ? '确认转交' : '重试转交'}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       )}
@@ -497,66 +575,61 @@ function TransferLeaderDialog({
 export function ProjectMembersCard({
   tenantId,
   projectId,
-  leaderId,
-  leaderName,
+  leader,
   version,
   canGovern,
+  active,
 }: {
   tenantId: string;
   projectId: string;
-  leaderId: string;
-  leaderName: string;
+  leader: Project['leader'];
   version: number;
   canGovern: boolean;
+  active: boolean;
 }) {
+  const leaderId = leader.id;
   const [keyword, setKeyword] = useState('');
   const [applied, setApplied] = useState('');
   const [offset, setOffset] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<PendingAction | null>(null);
-  const [transferTarget, setTransferTarget] = useState<PendingAction | null>(null);
   const [roleTarget, setRoleTarget] = useState<RoleAction | null>(null);
-  const query = useQuery(projectMembersQuery(tenantId, projectId, applied, offset, PAGE_SIZE));
+  const query = useQuery({
+    ...projectMembersQuery(tenantId, projectId, applied, offset, PAGE_SIZE),
+    enabled: active,
+  });
   function search(next: string): void {
     setApplied(next);
     setOffset(0);
   }
   return (
     <Card variant="section" className="border-b-0">
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <CardTitle>项目成员</CardTitle>
-            <CardDescription>
-              成员可访问项目内容；移除前需先交接负责人或确认未完成事项。
-            </CardDescription>
-          </div>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <form
+            className="flex min-w-[min(16rem,100%)] max-w-sm flex-1 gap-2"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              search(keyword.trim());
+            }}
+          >
+            <Input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="搜索项目成员"
+              aria-label="搜索项目成员"
+            />
+            <Button type="submit" size="sm" disabled={query.isFetching}>
+              <Search data-icon="inline-start" />
+              搜索
+            </Button>
+          </form>
           <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
             <UserPlus data-icon="inline-start" />
             添加成员
           </Button>
         </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <form
-          className="flex gap-2"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            search(keyword.trim());
-          }}
-        >
-          <Input
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索项目成员"
-            aria-label="搜索项目成员"
-          />
-          <Button type="submit" size="sm" disabled={query.isFetching}>
-            <Search data-icon="inline-start" />
-            搜索
-          </Button>
-        </form>
         {query.isPending ? (
           <p
             role="status"
@@ -570,7 +643,7 @@ export function ProjectMembersCard({
             <FeedbackDialog
               title="成员列表加载失败"
               eventKey={query.error}
-              message="请重新加载项目成员。"
+              message={active ? '请重新加载项目成员。' : null}
             />
             <Button variant="secondary" onClick={() => void query.refetch()}>
               重新加载
@@ -592,17 +665,81 @@ export function ProjectMembersCard({
                 id: 'member',
                 header: '成员',
                 size: 220,
-                cell: ({ row }) => <TruncatedText text={row.original.displayName} />,
+                cell: ({ row }) => (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Avatar size="sm">
+                      <AvatarImage
+                        src={row.original.avatarUrl ?? undefined}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                      />
+                      <AvatarFallback>
+                        <UserRound className="size-3" aria-hidden="true" />
+                      </AvatarFallback>
+                    </Avatar>
+                    <TruncatedText text={row.original.displayName} />
+                  </div>
+                ),
+              },
+              {
+                id: 'username',
+                header: '账号',
+                size: 160,
+                cell: ({ row }) => <TruncatedText text={row.original.username} />,
               },
               {
                 id: 'role',
                 header: '角色',
                 size: 140,
+                cell: ({ row }) => {
+                  const member = row.original;
+                  const role = member.userId === leaderId ? 'leader' : member.role;
+                  const label = memberRoleLabels[role] ?? role;
+                  if (!canGovern || (role !== 'admin' && role !== 'member'))
+                    return <Badge variant="secondary">{label}</Badge>;
+                  return (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={<FilterTrigger aria-label={`修改 ${member.displayName} 的角色`} />}
+                      >
+                        {label}
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        <DropdownMenuRadioGroup
+                          value={role}
+                          onValueChange={(next: unknown) => {
+                            if ((next !== 'admin' && next !== 'member') || next === role) return;
+                            setRoleTarget({
+                              userId: member.userId,
+                              displayName: member.displayName,
+                              role: next,
+                              version,
+                            });
+                          }}
+                        >
+                          <DropdownMenuRadioItem value="member">
+                            {memberRoleLabels.member}
+                          </DropdownMenuRadioItem>
+                          <DropdownMenuRadioItem value="admin">
+                            {memberRoleLabels.admin}
+                          </DropdownMenuRadioItem>
+                        </DropdownMenuRadioGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  );
+                },
+              },
+              {
+                id: 'account-status',
+                header: '账号状态',
+                size: 100,
                 cell: ({ row }) => (
-                  <Badge variant="secondary">
-                    {row.original.userId === leaderId || row.original.role === 'leader'
-                      ? memberRoleLabels.leader
-                      : (memberRoleLabels[row.original.role] ?? row.original.role)}
+                  <Badge
+                    variant={
+                      row.original.accountStatus === 'disabled' ? 'destructive' : 'secondary'
+                    }
+                  >
+                    {accountStatusLabels[row.original.accountStatus] ?? row.original.accountStatus}
                   </Badge>
                 ),
               },
@@ -617,63 +754,39 @@ export function ProjectMembersCard({
                 ),
               },
               {
-                id: 'actions',
+                id: 'remove',
                 header: '操作',
-                size: canGovern ? 320 : 100,
-                cell: ({ row }) =>
-                  row.original.userId === leaderId || row.original.role === 'leader' ? null : (
-                    <div className="flex gap-1">
-                      {canGovern && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            setTransferTarget({
-                              userId: row.original.userId,
-                              displayName: row.original.displayName,
-                            })
-                          }
-                        >
-                          设为负责人
-                        </Button>
-                      )}
-                      {canGovern &&
-                        (row.original.role === 'admin' || row.original.role === 'member') && (
+                size: 64,
+                enableResizing: false,
+                cell: ({ row }) => {
+                  const member = row.original;
+                  if (member.userId === leaderId || member.role === 'leader') return null;
+                  if (!canGovern && member.role !== 'member') return null;
+                  return (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
                           <Button
                             type="button"
                             variant="ghost"
-                            size="sm"
+                            size="icon-sm"
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            aria-label={`移除 ${member.displayName}`}
                             onClick={() =>
-                              setRoleTarget({
-                                userId: row.original.userId,
-                                displayName: row.original.displayName,
-                                role: row.original.role === 'admin' ? 'member' : 'admin',
-                                version,
+                              setRemoveTarget({
+                                userId: member.userId,
+                                displayName: member.displayName,
                               })
                             }
-                          >
-                            {row.original.role === 'admin' ? '取消管理员' : '设为管理员'}
-                          </Button>
-                        )}
-                      {(canGovern || row.original.role === 'member') && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() =>
-                            setRemoveTarget({
-                              userId: row.original.userId,
-                              displayName: row.original.displayName,
-                            })
-                          }
-                        >
-                          移除
-                        </Button>
-                      )}
-                    </div>
-                  ),
+                          />
+                        }
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </TooltipTrigger>
+                      <TooltipContent>移除成员</TooltipContent>
+                    </Tooltip>
+                  );
+                },
               },
             ]}
           />
@@ -739,18 +852,6 @@ export function ProjectMembersCard({
           target={roleTarget}
           onOpenChange={(open) => {
             if (!open) setRoleTarget(null);
-          }}
-        />
-      )}
-      {canGovern && (
-        <TransferLeaderDialog
-          tenantId={tenantId}
-          projectId={projectId}
-          target={transferTarget}
-          version={version}
-          currentLeaderName={leaderName}
-          onOpenChange={(open) => {
-            if (!open) setTransferTarget(null);
           }}
         />
       )}

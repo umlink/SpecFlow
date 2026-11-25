@@ -317,7 +317,6 @@ describe('insights real Fastify/MySQL', () => {
       ],
       [{ dueFrom: today }, { dueDate: { gte: calendarDate(today) } }],
       [{ dueTo: shift(-2) }, { dueDate: { lte: calendarDate(shift(-2)) } }],
-      [{ labelId: missingId }, { labelLinks: { some: { labelId: missingId } } }],
       [
         { status: 'cancelled', assigneeId: member, requirementId: requirement },
         { status: 'cancelled', assigneeId: member, requirementId: requirement },

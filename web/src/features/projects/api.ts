@@ -5,6 +5,7 @@ import {
   overviewWorkloadSchema,
   overviewDelaysSchema,
   overviewTasksSchema,
+  managedMemberListSchema,
   memberListSchema,
   memberSchema,
   projectListSchema,
@@ -19,6 +20,7 @@ import type {
   ProjectDashboard,
   ProjectFormValues,
   ProjectList,
+  ManagedProjectMemberList,
   ProjectMemberList,
   ProjectSettingsFormValues,
   ProjectStatus,
@@ -271,14 +273,14 @@ export function listProjectMembers(
   projectId: string,
   query: { q: string; offset: number; limit: number },
   signal: AbortSignal,
-): Promise<ProjectMemberList> {
+): Promise<ManagedProjectMemberList> {
   return readApi(
     () =>
       apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/members', {
         params: { path: { tenantId, projectId }, query },
         signal,
       }),
-    memberListSchema,
+    managedMemberListSchema,
   );
 }
 export function listProjectMemberCandidates(

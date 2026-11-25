@@ -8,7 +8,6 @@ import { useQuerySubmit, useUrlDraft } from '@/hooks/use-url-draft';
 import { QuerySubmitButton } from '@/components/common/query-submit-button';
 import { withDetailReturn } from '@/lib/detail-navigation';
 import { requirementFilterQuery } from './api';
-import { LabelFilter } from '@/features/labels';
 import { useMemo } from 'react';
 import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -63,7 +62,6 @@ export function RequirementListPage() {
   const iteration = parseParam(params.get('iteration'));
   const assignee = parseParam(params.get('assignee'));
   const code = parseParam(params.get('code'));
-  const labelId = parseParam(params.get('labelId'));
   const filters: RequirementFilters = useMemo(() => {
     const parsed: RequirementFilters = {};
     if (status) parsed.status = status;
@@ -73,9 +71,8 @@ export function RequirementListPage() {
     if (assignee === 'unassigned') parsed.unassigned = true;
     else if (assignee) parsed.assigneeId = assignee;
     if (code) parsed.code = code;
-    if (labelId) parsed.labelId = labelId;
     return parsed;
-  }, [status, priority, iteration, assignee, code, labelId]);
+  }, [status, priority, iteration, assignee, code]);
   const query = useInfiniteQuery(requirementListQuery(tenantId, projectId, filters));
   const searchSubmit = useQuerySubmit(
     code,
@@ -134,7 +131,7 @@ export function RequirementListPage() {
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <DropdownMenu>
-          <DropdownMenuTrigger render={<FilterTrigger className="w-32" aria-label="按状态筛选" />}>
+          <DropdownMenuTrigger render={<FilterTrigger aria-label="按状态筛选" />}>
             {status ? (
               <StatusBadge status={status} label={requirementStatusLabels[status]} />
             ) : (
@@ -158,9 +155,7 @@ export function RequirementListPage() {
           </DropdownMenuContent>
         </DropdownMenu>
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<FilterTrigger className="w-28" aria-label="按优先级筛选" />}
-          >
+          <DropdownMenuTrigger render={<FilterTrigger aria-label="按优先级筛选" />}>
             {priority ? <PriorityBadge priority={priority} /> : '全部优先级'}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -179,13 +174,6 @@ export function RequirementListPage() {
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <LabelFilter
-          tenantId={tenantId}
-          projectId={projectId}
-          value={labelId}
-          variant="dropdown"
-          onChange={(id) => update({ labelId: id })}
-        />
         <IterationSearchSelect
           tenantId={tenantId}
           projectId={projectId}
@@ -201,7 +189,7 @@ export function RequirementListPage() {
           onChange={(value) => update({ assignee: value })}
         />
         <form
-          className="flex min-w-0 flex-wrap gap-2"
+          className="flex min-w-0 max-w-full items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             searchSubmit.submit(() => update({ code: codeDraft.trim() || null }));
@@ -212,7 +200,7 @@ export function RequirementListPage() {
             onChange={(event) => setCodeDraft(event.target.value)}
             placeholder="按编码，如 R-0001"
             aria-label="按业务编码查询"
-            className="h-7 w-36 border-transparent bg-secondary text-xs"
+            className="w-auto min-w-[min(12ch,50%)] field-sizing-content text-xs"
           />
           <QuerySubmitButton pending={searchSubmit.pending} />
         </form>
@@ -225,7 +213,6 @@ export function RequirementListPage() {
             update({
               status: null,
               priority: null,
-              labelId: null,
               iteration: null,
               assignee: null,
               code: null,

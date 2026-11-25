@@ -3,7 +3,6 @@ import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { fromZonedTime } from 'date-fns-tz';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { newId } from '../../common/utils/id.js';
 import { calendarDate, todayIn } from '../../common/utils/calendar.js';
@@ -16,7 +15,8 @@ import { AccessService } from '../access/access.service.js';
 import type { ProjectContext } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { projectTimeFacts } from './project-time-facts.js';
-import { entryResponseSchema } from './dto/timesheets.dto.js';
+import { entryTaskDimensionsSql } from './time-task-dimensions.js';
+import { entryListItemSchema, entryResponseSchema } from './dto/timesheets.dto.js';
 import type {
   EntryCreate,
   EntryPatch,
@@ -44,8 +44,6 @@ const settingsSchema = z.object({
   step: decimal,
   maximum: decimal,
   window: integer,
-  workdays: z.array(z.number().int().min(1).max(7)),
-  dailyHours: decimal,
 });
 const lockedEntrySchema = z.object({
   id: z.string(),
@@ -69,7 +67,7 @@ export class TimesheetsService {
     const [settings] = z
       .array(settingsSchema)
       .parse(
-        await tx.$queryRaw`SELECT timezone,timesheet_step_hours AS step,timesheet_daily_max_hours AS maximum,timesheet_edit_window_days AS \`window\`,workdays,standard_daily_hours AS dailyHours FROM tenant_settings WHERE tenant_id=${tenantId} ${protect ? Prisma.sql`FOR SHARE` : Prisma.empty}`,
+        await tx.$queryRaw`SELECT timezone,timesheet_step_hours AS step,timesheet_daily_max_hours AS maximum,timesheet_edit_window_days AS \`window\` FROM tenant_settings WHERE tenant_id=${tenantId} ${protect ? Prisma.sql`FOR SHARE` : Prisma.empty}`,
       );
     if (!settings)
       throw new BusinessError(
@@ -513,6 +511,18 @@ export class TimesheetsService {
         projectId,
         workDate: this.range(input.startDate, input.endDate),
         ...(input.nonTask ? { taskId: null } : input.taskId ? { taskId: input.taskId } : {}),
+        ...(input.requirementId || input.iterationId
+          ? {
+              taskIdRelation: {
+                is: {
+                  tenantId,
+                  projectId,
+                  requirementId: input.requirementId,
+                  iterationId: input.iterationId,
+                },
+              },
+            }
+          : {}),
         ...(!manager || input.userId ? { userId: input.userId ?? actor.userId } : {}),
       };
       const signature = requestHash({
@@ -549,7 +559,7 @@ export class TimesheetsService {
               }
             : {}),
         },
-        include: { userIdRelation: { select: { id: true, displayName: true } } },
+        include: { userIdRelation: { select: { id: true, displayName: true, avatarUrl: true } } },
         orderBy: [{ workDate: 'desc' }, { id: 'desc' }],
         take: input.limit + 1,
       });
@@ -558,7 +568,7 @@ export class TimesheetsService {
         last = visible.at(-1);
       return {
         items: visible.map((row) =>
-          entryResponseSchema.parse({
+          entryListItemSchema.parse({
             id: row.id,
             projectId: row.projectId,
             taskId: row.taskId,
@@ -601,13 +611,27 @@ export class TimesheetsService {
         const taskCondition = input.taskId
           ? Prisma.sql`AND e.task_id=${input.taskId}`
           : Prisma.empty;
-        const entryWhere = Prisma.sql`e.tenant_id=${tenantId} AND e.project_id=${projectId} AND e.work_date>=${range.gte} AND e.work_date<=${range.lte} ${userCondition} ${taskCondition}`;
+        const dimensions = entryTaskDimensionsSql(
+          tenantId,
+          projectId,
+          Prisma.sql`e.task_id`,
+          input,
+        );
+        const entryWhere = Prisma.sql`e.tenant_id=${tenantId} AND e.project_id=${projectId} AND e.work_date>=${range.gte} AND e.work_date<=${range.lte} ${userCondition} ${taskCondition} ${dimensions}`;
         const facts = await projectTimeFacts(tx, tenantId, projectId, {
           startDate: input.startDate,
           endDate: input.endDate,
           ...(input.userId ? { userId: input.userId } : {}),
           ...(input.taskId ? { taskId: input.taskId } : {}),
+          requirementId: input.requirementId,
+          iterationId: input.iterationId,
         });
+        let selectionBasis:
+          'project_tasks' | 'explicit_task' | 'member_historical_entries' | 'filtered_tasks' =
+          'project_tasks';
+        if (input.userId) selectionBasis = 'member_historical_entries';
+        else if (input.taskId) selectionBasis = 'explicit_task';
+        else if (input.requirementId || input.iterationId) selectionBasis = 'filtered_tasks';
         const byTask =
           input.groupBy === 'task'
             ? z
@@ -617,42 +641,24 @@ export class TimesheetsService {
                 )
                 .map((row) => ({ taskId: row.taskId, hours: row.hours.toFixed(2) }))
             : [];
-        const reference = await this.referenceMembers(
-          tx,
-          tenantId,
-          projectId,
-          input.startDate,
-          input.endDate,
-          settings.timezone,
-          input.userId,
-        );
-        const memberIds = reference.ids;
-        const groupCount =
-          input.groupBy !== 'user'
-            ? facts.taskGroupCount
-            : input.userId
-              ? Number(facts.taskGroupCount > 0)
-              : input.taskId
-                ? (z
-                    .array(z.object({ n: integer }))
-                    .parse(
-                      await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(DISTINCT e.user_id) AS n FROM time_entries e FORCE INDEX (idx_te_project_task_hours) WHERE ${entryWhere}`,
-                    )[0]?.n ?? 0)
-                : reference.entryMemberCount;
-        const dayCount = this.workdays(input.startDate, input.endDate, settings.workdays),
-          capacity = settings.dailyHours.times(memberIds.length).times(dayCount);
-        const members =
-          input.groupBy === 'user'
-            ? z
-                .array(z.object({ userId: z.string(), hours: decimal }))
-                .parse(
-                  await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ e.user_id AS userId,SUM(e.hours) AS hours
- FROM (SELECT DISTINCT e.user_id FROM time_entries e ${input.taskId ? Prisma.sql`FORCE INDEX (idx_te_project_task_hours)` : Prisma.sql`FORCE INDEX (idx_te_project_user_date)`} WHERE ${entryWhere} ORDER BY e.user_id LIMIT ${input.limit} OFFSET ${input.offset}) selected
- STRAIGHT_JOIN time_entries e FORCE INDEX (idx_te_project_user_date) ON e.user_id=selected.user_id
- WHERE ${entryWhere} GROUP BY e.user_id ORDER BY e.user_id`,
-                )
-                .map((row) => ({ userId: row.userId, hours: row.hours.toFixed(2) }))
-            : undefined;
+        let groupCount = facts.taskGroupCount;
+        let members: { userId: string; displayName: string; hours: string }[] | undefined;
+        if (input.groupBy === 'user') {
+          const counts = z.array(z.object({ n: integer })).parse(
+            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(DISTINCT e.user_id) AS n
+              FROM time_entries e WHERE ${entryWhere}`,
+          );
+          groupCount = counts[0]?.n ?? 0;
+          const rows = z
+            .array(z.object({ userId: z.string(), displayName: z.string(), hours: decimal }))
+            .parse(
+              await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ e.user_id AS userId, u.display_name AS displayName, SUM(e.hours) AS hours
+              FROM time_entries e JOIN users u ON u.id=e.user_id
+              WHERE ${entryWhere} GROUP BY e.user_id,u.display_name
+              ORDER BY SUM(e.hours) DESC,e.user_id LIMIT ${input.limit} OFFSET ${input.offset}`,
+            );
+          members = rows.map((row) => ({ ...row, hours: row.hours.toFixed(2) }));
+        }
         return {
           dateRange: { startDate: input.startDate, endDate: input.endDate },
           timezone: settings.timezone,
@@ -667,24 +673,10 @@ export class TimesheetsService {
           },
           cumulative: {
             label: '整个任务累计' as const,
-            selectionBasis: input.userId
-              ? ('member_historical_entries' as const)
-              : input.taskId
-                ? ('explicit_task' as const)
-                : ('project_tasks' as const),
+            selectionBasis,
             active: facts.cumulative.active,
             cancelled: facts.cumulative.cancelled,
             unestimated: facts.cumulative.unestimated,
-          },
-          reference: {
-            memberCount: memberIds.length,
-            workdayCount: dayCount,
-            standardDailyHours: settings.dailyHours.toFixed(2),
-            capacityHours: capacity.toFixed(2),
-            ratio: capacity.isZero()
-              ? null
-              : new Prisma.Decimal(facts.interval.totalHours).div(capacity).toFixed(4),
-            basis: 'uniform_work_schedule' as const,
           },
           ...(members ? { members } : {}),
           offset: input.offset,
@@ -692,44 +684,6 @@ export class TimesheetsService {
         };
       }),
     );
-  }
-  private workdays(start: string, end: string, days: number[]): number {
-    const from = calendarDate(start),
-      length = Math.floor((calendarDate(end).getTime() - from.getTime()) / 86400000) + 1;
-    const unique = new Set(days);
-    let count = Math.floor(length / 7) * unique.size;
-    for (let i = 0; i < length % 7; i++)
-      if (unique.has(((from.getUTCDay() + i + 6) % 7) + 1)) count++;
-    return count;
-  }
-
-  private async referenceMembers(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    projectId: string,
-    start: string,
-    end: string,
-    timezone: string,
-    userId?: string,
-  ): Promise<{ ids: string[]; entryMemberCount: number }> {
-    if (userId) return { ids: [userId], entryMemberCount: 0 };
-    const nextDate = calendarDate(end);
-    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
-    const startAt = fromZonedTime(start + 'T00:00:00', timezone),
-      endAt = fromZonedTime(day(nextDate) + 'T00:00:00', timezone);
-    const rows = z.array(z.object({ userId: z.string(), hasEntries: integer })).parse(
-      await tx.$queryRaw`
-      SELECT /*+ MAX_EXECUTION_TIME(2000) */ userId,MAX(hasEntries) AS hasEntries FROM (
-        SELECT user_id AS userId,0 AS hasEntries FROM project_member_periods WHERE tenant_id=${tenantId} AND project_id=${projectId} AND joined_at<${endAt} AND (left_at IS NULL OR left_at>${startAt})
-        UNION ALL SELECT candidates.user_id,1 FROM
-          (SELECT DISTINCT user_id FROM time_entries FORCE INDEX (idx_te_project_user_date) WHERE tenant_id=${tenantId} AND project_id=${projectId}) candidates
-          WHERE 1=(SELECT 1 FROM time_entries e FORCE INDEX (idx_te_project_user_date) WHERE e.tenant_id=${tenantId} AND e.project_id=${projectId} AND e.user_id=candidates.user_id AND e.work_date>=${calendarDate(start)} AND e.work_date<=${calendarDate(end)} LIMIT 1)
-      ) members GROUP BY userId`,
-    );
-    return {
-      ids: rows.map((row) => row.userId),
-      entryMemberCount: rows.filter((row) => row.hasEntries > 0).length,
-    };
   }
   private async myTimeScope(
     tx: Prisma.TransactionClient,

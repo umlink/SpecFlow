@@ -39,4 +39,4 @@
 
 此操作无幂等键，禁止自动重放；保留草稿与未知结果，核对后由用户确认后续具体操作。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
 
-<!-- contract-operation: developerUpdateTask; sha256: 840d892ac4bb92eb9682cd94d5dbe24ea031bee38eee5c6da5b321aa20b12b05; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerUpdateTask; sha256: 33a8f68bd25324aa9e888130263749236dc9e594d467c3a535c89546d84c6988; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

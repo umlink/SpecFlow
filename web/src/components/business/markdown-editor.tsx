@@ -414,7 +414,7 @@ export function MarkdownEditor({
         role="status"
         aria-label="正在加载编辑器"
         className={cn(
-          'flex items-center justify-center rounded-md border border-input bg-background',
+          'flex items-center justify-center rounded-md border border-field-border bg-background',
           fill && 'min-h-0 flex-1 rounded-none border-0',
         )}
         style={fill || fullScreen ? undefined : { height }}
@@ -431,10 +431,10 @@ export function MarkdownEditor({
       className={cn(
         'flex min-w-0 flex-col overflow-hidden bg-background',
         fullScreen
-          ? 'h-full min-h-0 flex-1 border border-input'
+          ? 'h-full min-h-0 flex-1 border border-field-border'
           : fill
             ? 'min-h-0 flex-1 rounded-none'
-            : 'rounded-md border border-input',
+            : 'rounded-md border border-field-border',
       )}
     >
       {showToolbar && (
@@ -640,7 +640,7 @@ export function MarkdownEditor({
       >
         <div
           ref={setEditorScrollContainer}
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto has-[.tiptap[contenteditable=true]:focus]:control-focus"
         >
           <EditorContent editor={editor} className="flex grow shrink-0 flex-col" />
           {editorScrollContainer && !disabled && (

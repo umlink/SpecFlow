@@ -16,17 +16,20 @@ async function errorBody(response: Response): Promise<unknown> {
     return undefined;
   }
 }
-export type ExportRange = { startDate: string; endDate: string };
 type ExportQuery<
   Operation extends
-    'exportTasksExcel' | 'exportRequirementsExcel' | 'exportDefectsExcel' | 'exportTestCasesExcel',
+    | 'exportTasksExcel'
+    | 'exportRequirementsExcel'
+    | 'exportDefectsExcel'
+    | 'exportTestCasesExcel'
+    | 'exportTimeEntriesExcel',
 > = Omit<NonNullable<operations[Operation]['parameters']['query']>, 'cursor' | 'limit'>;
 export type ExportSelection =
   | { kind: 'tasks'; filters?: ExportQuery<'exportTasksExcel'> }
   | { kind: 'requirements'; filters?: ExportQuery<'exportRequirementsExcel'> }
   | { kind: 'defects'; filters?: ExportQuery<'exportDefectsExcel'> }
   | { kind: 'test-cases'; filters: ExportQuery<'exportTestCasesExcel'>; format?: 'xlsx' | 'xmind' }
-  | { kind: 'time-entries'; range: ExportRange };
+  | { kind: 'time-entries'; filters: ExportQuery<'exportTimeEntriesExcel'> };
 function request(
   tenantId: string,
   projectId: string,
@@ -65,7 +68,7 @@ function request(
       signal,
     });
   return apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/exports/time-entries.xlsx', {
-    params: { ...params, query: selection.range },
+    params: { ...params, query: selection.filters },
     parseAs: 'blob',
     signal,
   });

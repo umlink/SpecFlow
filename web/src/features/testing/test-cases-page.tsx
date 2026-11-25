@@ -55,11 +55,7 @@ import { CreateDefectDialog } from '@/features/defects';
 import { useProjectAccess } from '@/features/projects';
 
 const methodLabels = { manual: '人工', api: '接口', browser: '浏览器', script: '脚本' };
-const filterWidth = 'w-32 max-w-full';
-const searchFilterWidths = {
-  className: `${filterWidth} min-w-0`,
-  popupClassName: 'min-w-[206px]',
-};
+const searchFilterPopupClassName = 'min-w-[206px]';
 export function TestCasesPage() {
   const { tenantId = '', projectId = '' } = useParams();
   return (
@@ -292,7 +288,6 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             mode="filter"
             includeUnlinked={false}
             showOptionDetails
-            className={searchFilterWidths.className}
             value={requirementId ?? ''}
             selectedLabel={requirement.data?.title}
             onChange={(next) => {
@@ -308,7 +303,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             }}
           />
           <TestCaseModuleSelect
-            {...searchFilterWidths}
+            popupClassName={searchFilterPopupClassName}
             tenantId={tenantId}
             projectId={projectId}
             requirementId={requirementId}
@@ -334,7 +329,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             value={status.success ? status.data : 'all'}
             onValueChange={(value) => update('executionStatus', value)}
           >
-            <SelectTrigger className={filterWidth} aria-label="测试状态">
+            <SelectTrigger aria-label="测试状态">
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="start">
@@ -352,7 +347,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             value={smokeStatus.success ? smokeStatus.data : 'all'}
             onValueChange={(value) => update('smokeStatus', value)}
           >
-            <SelectTrigger className={filterWidth} aria-label="冒烟状态">
+            <SelectTrigger aria-label="冒烟状态">
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="start">
@@ -367,7 +362,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             </SelectContent>
           </Select>
           <form
-            className="flex gap-2"
+            className="flex min-w-0 max-w-full items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               searchSubmit.submit(() => update('code', codeDraft.trim() || null));
@@ -378,7 +373,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
               onChange={(event) => setCodeDraft(event.target.value)}
               placeholder="按编码，如 C-0001"
               aria-label="按用例编号筛选"
-              className="h-7 w-36 border-transparent bg-secondary text-xs"
+              className="w-auto min-w-[min(12ch,50%)] field-sizing-content text-xs"
             />
             <QuerySubmitButton pending={searchSubmit.pending} />
           </form>
@@ -437,7 +432,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
                   });
               }}
             >
-              <SelectTrigger className={filterWidth} aria-label="用例状态">
+              <SelectTrigger aria-label="用例状态">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="start">
@@ -453,7 +448,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
               </SelectContent>
             </Select>
             <Select value={priority ?? 'all'} onValueChange={(value) => update('priority', value)}>
-              <SelectTrigger className={filterWidth} aria-label="优先级">
+              <SelectTrigger aria-label="优先级">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="start">
@@ -468,7 +463,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
               </SelectContent>
             </Select>
             <Select value={method ?? 'all'} onValueChange={(value) => update('method', value)}>
-              <SelectTrigger className={filterWidth} aria-label="测试方式">
+              <SelectTrigger aria-label="测试方式">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="start">
@@ -483,7 +478,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
               </SelectContent>
             </Select>
             <TestCaseAssigneeSelect
-              {...searchFilterWidths}
+              popupClassName={searchFilterPopupClassName}
               tenantId={tenantId}
               projectId={projectId}
               filter

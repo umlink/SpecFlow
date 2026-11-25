@@ -11,7 +11,6 @@ import { useSearchParams } from 'react-router';
 import { detailReturnPath } from '@/lib/detail-navigation';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { SubtaskPanel } from './subtask-panel';
-import { ItemLabels } from '@/features/labels';
 import { TaskTimeCard, taskEntriesAllQuery, timePolicyQuery } from '@/features/timesheets';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -598,7 +597,7 @@ function TaskDetailPageBody({
             <span className="text-xs text-muted-foreground">计划工时</span>
             <Input
               aria-label="计划工时"
-              className="h-7 w-16 rounded-[min(var(--radius-md),12px)] border-0 bg-secondary px-2.5 py-0 text-[13px] shadow-none md:text-[13px] dark:bg-secondary"
+              className="h-7 w-16 rounded-[min(var(--radius-md),12px)] px-2.5 py-0 text-[13px] shadow-none md:text-[13px]"
               inputMode="decimal"
               placeholder="可留空"
               value={estimateDraft}
@@ -983,13 +982,7 @@ function TaskDetailPageBody({
         </DialogContent>
       </Dialog>
       <TaskDetailFooterSlot>
-        <TaskDetailFooter
-          tenantId={tenantId}
-          projectId={projectId}
-          task={task}
-          acting={acting}
-          archived={archived}
-        />
+        <TaskDetailFooter tenantId={tenantId} projectId={projectId} task={task} />
       </TaskDetailFooterSlot>
     </div>
   );
@@ -1134,69 +1127,40 @@ function TaskDetailTabs({
     </Tabs>
   );
 }
-/** Fixed task summary row: labels plus counts, reusing the existing queries. */
 function TaskDetailFooter({
   tenantId,
   projectId,
   task,
-  acting,
-  archived,
 }: {
   tenantId: string;
   projectId: string;
   task: TaskDetail;
-  acting: boolean;
-  archived: boolean;
 }) {
-  const queryClient = useQueryClient();
   const subtasks = useQuery({
     ...taskChildrenQuery(tenantId, projectId, task.id),
     enabled: !task.parentTaskId,
   });
   const isParent = !task.parentTaskId;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-xs">
-      <ItemLabels
-        key={`${task.id}/${task.version}`}
-        tenantId={tenantId}
-        projectId={projectId}
-        labels={task.labels ?? []}
-        disabled={acting || archived}
-        onSave={async (labelIds) => {
-          const updated = await updateTaskFields(
-            tenantId,
-            projectId,
-            task.id,
-            { labelIds },
-            task.version,
-          );
-          await cancelTaskReads(queryClient, tenantId, projectId, task.id);
-          const detailIsCurrent = syncTaskListWrite(queryClient, tenantId, projectId, updated);
-          void invalidateTaskScope(queryClient, tenantId, projectId, task.id, {
-            detailIsCurrent,
-          }).catch(() => undefined);
-        }}
-      />
-      <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-        <span>
-          子任务{' '}
-          <strong className="font-bold text-foreground">
-            {isParent ? (subtasks.data?.total ?? 0) : '—'}
-          </strong>
-        </span>
-        <span>
-          计划工时{' '}
-          <strong className="font-bold text-foreground">
-            {task.estimateHours ? `${task.estimateHours}h` : '—'}
-          </strong>
-        </span>
-        <span>
-          实际工时{' '}
-          <strong className="font-bold text-foreground">
-            {isParent ? `${subtasks.data?.parentActualHours ?? '0.00'}h` : '—'}
-          </strong>
-        </span>
-      </div>
+    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-4 py-2 text-xs text-muted-foreground">
+      <span>
+        子任务{' '}
+        <strong className="font-bold text-foreground">
+          {isParent ? (subtasks.data?.total ?? 0) : '—'}
+        </strong>
+      </span>
+      <span>
+        计划工时{' '}
+        <strong className="font-bold text-foreground">
+          {task.estimateHours ? `${task.estimateHours}h` : '—'}
+        </strong>
+      </span>
+      <span>
+        实际工时{' '}
+        <strong className="font-bold text-foreground">
+          {isParent ? `${subtasks.data?.parentActualHours ?? '0.00'}h` : '—'}
+        </strong>
+      </span>
     </div>
   );
 }

@@ -47,6 +47,7 @@ export type RemoteSearchSelectProps = SelectionProps & {
   /** Include every tenant/project or other dependency used by loadOptions. */
   queryKey: QueryKey;
   loadOptions: (request: SearchSelectRequest) => Promise<SearchSelectPage>;
+  id?: string;
   label: string;
   placeholder?: string;
   selectedLabelPrefix?: string;
@@ -66,6 +67,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
   const {
     queryKey,
     loadOptions,
+    id,
     label,
     placeholder = '请选择',
     selectedLabelPrefix = '',
@@ -177,10 +179,11 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
       }}
     >
       <Combobox.Trigger
+        id={id}
         aria-label={label}
         render={
           <FilterTrigger
-            className={cn('min-w-36 max-w-80', className)}
+            className={cn('max-w-[min(20rem,100%)]', className)}
             tooltip={selected.map(optionLabel).join('、')}
           />
         }
@@ -218,16 +221,24 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
               popupClassName,
             )}
           >
-            <div className="flex items-center gap-2 border-b px-3 py-2">
-              <Search className="size-3.5 shrink-0 text-muted-foreground" />
-              <Combobox.Input
-                maxLength={searchMaxLength}
-                aria-label={`${label}搜索`}
-                placeholder={searchPlaceholder}
-                render={
-                  <Input className="h-7 border-0 bg-transparent px-0 text-xs focus-visible:ring-0" />
-                }
-              />
+            <div className="border-b px-3 py-2">
+              <div className="relative">
+                <Combobox.Input
+                  maxLength={searchMaxLength}
+                  aria-label={`${label}搜索`}
+                  placeholder={searchPlaceholder}
+                  render={
+                    <Input
+                      data-slot="remote-search-input"
+                      className="h-7 border-0 pr-8 pl-2.5 text-xs focus:bg-[color-mix(in_oklab,var(--field-surface),var(--foreground)_2%)]"
+                    />
+                  }
+                />
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-2.5 my-auto size-3.5 text-muted-foreground"
+                />
+              </div>
             </div>
             {loading && (
               <div

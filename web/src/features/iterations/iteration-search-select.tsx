@@ -4,7 +4,6 @@ import {
   type SearchSelectOption,
   type SearchSelectRequest,
 } from '@/components/common/remote-search-select';
-import { cn } from '@/lib/utils';
 import { listIterations } from './api';
 
 const pinnedOptions = [
@@ -69,7 +68,7 @@ export function IterationSearchSelect({
       value={option}
       pinnedOptions={options}
       disabled={disabled}
-      className={cn('w-40', className)}
+      className={className}
       popupClassName={popupClassName}
       onChange={(next) => {
         setSelected(next);

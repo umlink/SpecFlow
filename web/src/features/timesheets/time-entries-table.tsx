@@ -1,9 +1,12 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DataTable } from '@/components/common/data-table';
+import { EmptyState } from '@/components/common/empty-state';
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Trash2 } from 'lucide-react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { NotebookText, Trash2, UserRound } from 'lucide-react';
 
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import {
@@ -26,6 +29,40 @@ import { TimeEntryDialog } from './time-entry-dialog';
 import { TimeError, TimeLoading } from './time-feedback';
 import type { DateRange, TimeEntry, TimePolicy } from './schemas';
 
+const timeEntryColumns = {
+  user: { id: 'user', header: '成员', size: 150 },
+  hours: { id: 'hours', header: '实际投入', size: 100 },
+  note: { id: 'note', header: '工作内容', size: 360 },
+  date: { id: 'date', header: '日期', size: 112 },
+  actions: { id: 'actions', header: '操作', size: 88 },
+};
+
+const dateColumn: ColumnDef<TimeEntry> = {
+  ...timeEntryColumns.date,
+  cell: ({ row }) => row.original.workDate,
+};
+
+const timeEntryTableProps = {
+  label: '工时记录',
+  showHeading: false,
+  storageKey: 'aiflow:time-entries:columns',
+  growColumnId: 'note',
+  getRowId: (entry: TimeEntry) => `${entry.id}:${entry.version}`,
+};
+
+export function TimeEntriesTableSkeleton() {
+  return (
+    <DataTable
+      {...timeEntryTableProps}
+      columns={Object.values(timeEntryColumns)}
+      data={[]}
+      resetKey="loading"
+      isLoading
+      fitContent
+    />
+  );
+}
+
 /**
  * 工时逐条明细。查询、游标分页、编辑与删除都在这里维护；
  * 外层卡片、说明和新建入口由调用方决定。
@@ -36,23 +73,23 @@ export function TimeEntriesTable({
   policy,
   range,
   taskId,
+  requirementId,
+  iterationId,
   userId,
   mode = 'paged',
-  fitContent = false,
-  showEmptyCreate = false,
+  layout = 'embedded',
 }: {
   tenantId: string;
   projectId: string;
   policy: TimePolicy;
   range: DateRange;
   taskId?: string | null;
+  requirementId?: string;
+  iterationId?: string;
   userId?: string;
   /** `all` loads every page for a fixed scope and hides the pager (task detail). */
   mode?: 'paged' | 'all';
-  /** 项目工时页的明细页签占用剩余高度，超出后在表格内滚动。 */
-  fitContent?: boolean;
-  /** 空态提供记录入口；带卡片外壳的面板不再重复展示。 */
-  showEmptyCreate?: boolean;
+  layout?: 'embedded' | 'project';
 }) {
   const session = useSession();
   const queryClient = useQueryClient();
@@ -65,9 +102,13 @@ export function TimeEntriesTable({
   const deleteRequest = useRef<{ key: string; entryId: string } | null>(null);
   const lock = useRef(false);
   const taskDetail = mode === 'all';
+  const projectPage = layout === 'project';
+  const iconActions = projectPage || taskDetail;
   const filter = {
     ...range,
     userId,
+    requirementId,
+    iterationId,
     ...(taskId === null ? { nonTask: 'true' as const } : taskId ? { taskId } : {}),
   };
   const query = useQuery({
@@ -120,10 +161,12 @@ export function TimeEntriesTable({
       setBusy(false);
     }
   }
-  if (pending && !taskDetail) return <TimeLoading />;
+  if (pending && !taskDetail && !projectPage) return <TimeLoading />;
   const accessLost = failure instanceof ApiError && [401, 403, 404].includes(failure.status ?? 0);
   if (failed && (!entries.length || accessLost)) return <TimeError error={failure} retry={retry} />;
-  if (!entries.length && !taskDetail)
+  if (!pending && !entries.length && projectPage)
+    return <EmptyState icon={NotebookText} title="暂无工时记录" />;
+  if (!pending && !entries.length && !taskDetail)
     return (
       <Empty className="min-h-52 flex-none rounded-xl border bg-card">
         <EmptyHeader>
@@ -132,16 +175,6 @@ export function TimeEntriesTable({
             可记录任务投入或项目级非任务投入，记录后会出现在这里。
           </EmptyDescription>
         </EmptyHeader>
-        {showEmptyCreate && (
-          <TimeEntryDialog
-            tenantId={tenantId}
-            projectId={projectId}
-            policy={policy}
-            fixedTask={taskId}
-            recordUserId={policy.canManage ? userId : undefined}
-            date={range.endDate > policy.today ? policy.today : range.endDate}
-          />
-        )}
       </Empty>
     );
   return (
@@ -157,8 +190,7 @@ export function TimeEntriesTable({
         />
       )}
       <DataTable
-        label="工时记录"
-        showHeading={false}
+        {...timeEntryTableProps}
         showFooter={mode === 'paged'}
         footer={
           <>
@@ -190,28 +222,37 @@ export function TimeEntriesTable({
           </>
         }
         columns={[
+          ...(projectPage ? [] : [dateColumn]),
           {
-            id: 'date',
-            header: '日期',
-            size: 112,
-            cell: ({ row }) => <>{row.original.workDate}</>,
+            ...timeEntryColumns.user,
+            header: projectPage ? timeEntryColumns.user.header : '记录人',
+            size: projectPage ? timeEntryColumns.user.size : 130,
+            cell: ({ row }) => {
+              const { displayName, avatarUrl } = row.original.user;
+              if (!projectPage) return displayName;
+              return (
+                <div className="flex min-w-0 items-center gap-2">
+                  <Avatar size="sm" aria-hidden="true">
+                    <AvatarImage src={avatarUrl ?? undefined} alt="" referrerPolicy="no-referrer" />
+                    <AvatarFallback>
+                      <UserRound className="size-3.5" />
+                    </AvatarFallback>
+                  </Avatar>
+                  <TruncatedText text={displayName} />
+                </div>
+              );
+            },
           },
           {
-            id: 'user',
-            header: '记录人',
-            size: 130,
-            cell: ({ row }) => <>{row.original.user.displayName}</>,
+            ...timeEntryColumns.hours,
+            cell: ({ row }) => (
+              <span className={projectPage ? 'font-semibold tabular-nums' : undefined}>
+                {displayHours(row.original.hours)}h
+              </span>
+            ),
           },
           {
-            id: 'hours',
-            header: '实际投入',
-            size: 100,
-            cell: ({ row }) => <>{displayHours(row.original.hours)}h</>,
-          },
-          {
-            id: 'note',
-            header: '工作内容',
-            size: 360,
+            ...timeEntryColumns.note,
             cell: ({ row }) => {
               const entry = row.original;
               const editable = canEditEntry(entry, policy, session.user?.id);
@@ -231,10 +272,10 @@ export function TimeEntriesTable({
               );
             },
           },
+          ...(projectPage ? [dateColumn] : []),
           {
-            id: 'actions',
-            header: '操作',
-            size: taskDetail ? 88 : 128,
+            ...timeEntryColumns.actions,
+            size: iconActions ? timeEntryColumns.actions.size : 128,
             cell: ({ row }) => {
               const entry = row.original;
               const editable = canEditEntry(entry, policy, session.user?.id);
@@ -250,10 +291,10 @@ export function TimeEntriesTable({
                   entry={entry}
                   fixedTask={taskId}
                   disabled={!editable}
-                  triggerVariant={taskDetail ? 'icon' : 'link'}
+                  triggerVariant={iconActions ? 'icon' : 'link'}
                 />
               );
-              if (taskDetail)
+              if (iconActions)
                 return (
                   <div className="flex items-center gap-1">
                     {edit}
@@ -295,14 +336,10 @@ export function TimeEntriesTable({
         data={entries}
         isLoading={pending}
         emptyState="暂无工时记录"
-        getRowId={(entry) => String(entry.id) + ':' + entry.version}
         resetKey={JSON.stringify([tenantId, projectId, taskId, userId, range])}
-        storageKey="aiflow:time-entries:columns"
-        growColumnId="note"
-        fitContent={fitContent}
-        maxVisibleRows={fitContent ? undefined : 8}
-        rowHeight={taskDetail ? 44 : 56}
-        bordered
+        fitContent={projectPage}
+        maxVisibleRows={projectPage ? undefined : 8}
+        rowHeight={iconActions ? 44 : 56}
       />
       <Dialog
         open={deleting !== null}

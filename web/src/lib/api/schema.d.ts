@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: f3a38b1c7eec484be693aa1dd78a8a7bd3749955231faf86d8f8f1a80769e1f6
+// Generated from web/openapi.json; SHA-256: 9f0e60f6393ff1fc0b8858d54df444c125a2e80e261e16d88153c262ab9570d0
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -2935,38 +2935,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/labels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listProjectLabels"];
-        put?: never;
-        post: operations["createProjectLabel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tenants/{tenantId}/projects/{projectId}/labels/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["deleteProjectLabel"];
-        options?: never;
-        head?: never;
-        patch: operations["updateProjectLabel"];
         trace?: never;
     };
 }
@@ -11547,7 +11515,6 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 q?: string;
-                labelId?: string;
                 code?: string;
                 status?: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                 priority?: "P0" | "P1" | "P2" | "P3";
@@ -11598,13 +11565,6 @@ export interface operations {
                                 };
                                 createdAt: string;
                                 updatedAt: string;
-                                labels?: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    /** @enum {string} */
-                                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                }[];
                                 /** @enum {string} */
                                 status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             }[];
@@ -11758,7 +11718,6 @@ export interface operations {
                             };
                         } | null;
                     };
-                    labelIds?: string[];
                     title: string;
                     descriptionMd?: string | null;
                     acceptanceCriteriaMd?: string | null;
@@ -11815,13 +11774,6 @@ export interface operations {
                             };
                             createdAt: string;
                             updatedAt: string;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             documents?: {
@@ -12002,13 +11954,6 @@ export interface operations {
                             };
                             createdAt: string;
                             updatedAt: string;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             documents?: {
@@ -12303,7 +12248,6 @@ export interface operations {
                             };
                         } | null;
                     };
-                    labelIds?: string[];
                     version: number;
                     title?: string;
                     descriptionMd?: string | null;
@@ -12340,13 +12284,6 @@ export interface operations {
                                 id: string;
                                 displayName: string;
                             } | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             descriptionMd?: string | null;
                             acceptanceCriteriaMd?: string | null;
                             documents?: {
@@ -14268,7 +14205,6 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
-                labelId?: string;
                 parentTaskId?: string;
                 code?: string;
                 status?: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
@@ -14281,6 +14217,7 @@ export interface operations {
                 unplanned?: "true" | "false";
                 dueFrom?: string;
                 dueTo?: string;
+                q?: string;
             };
             header?: never;
             path: {
@@ -14327,13 +14264,6 @@ export interface operations {
                                 updatedAt: string;
                                 /** Format: uuid */
                                 parentTaskId?: string | null;
-                                labels?: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    /** @enum {string} */
-                                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                }[];
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                                 /** Format: uuid */
@@ -14497,7 +14427,6 @@ export interface operations {
                     };
                     /** Format: uuid */
                     parentTaskId?: string;
-                    labelIds?: string[];
                     title: string;
                     descriptionMd?: string | null;
                     /**
@@ -14561,13 +14490,6 @@ export interface operations {
                             updatedAt: string;
                             /** Format: uuid */
                             parentTaskId?: string | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                             /** Format: uuid */
@@ -14755,13 +14677,6 @@ export interface operations {
                                 updatedAt: string;
                                 /** Format: uuid */
                                 parentTaskId?: string | null;
-                                labels?: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    /** @enum {string} */
-                                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                }[];
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                                 /** Format: uuid */
@@ -14944,13 +14859,6 @@ export interface operations {
                             updatedAt: string;
                             /** Format: uuid */
                             parentTaskId?: string | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                             /** Format: uuid */
@@ -15248,7 +15156,6 @@ export interface operations {
                             };
                         } | null;
                     };
-                    labelIds?: string[];
                     version: number;
                     title?: string;
                     descriptionMd?: string | null;
@@ -15294,13 +15201,6 @@ export interface operations {
                             iterationId?: string | null;
                             estimateHours?: string | null;
                             dueDate?: string | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             documents?: {
                                 [key: string]: {
                                     /** @enum {number} */
@@ -17902,6 +17802,8 @@ export interface operations {
             query: {
                 startDate: string;
                 endDate: string;
+                requirementId?: string;
+                iterationId?: string;
                 userId?: string;
                 taskId?: string;
                 nonTask?: "true" | "false";
@@ -17937,6 +17839,7 @@ export interface operations {
                                     /** Format: uuid */
                                     id: string;
                                     displayName: string;
+                                    avatarUrl?: string | null;
                                 };
                                 workDate: string;
                                 hours: string;
@@ -18551,6 +18454,8 @@ export interface operations {
             query: {
                 startDate: string;
                 endDate: string;
+                requirementId?: string;
+                iterationId?: string;
                 userId?: string;
                 taskId?: string;
                 groupBy?: "none" | "task" | "user";
@@ -18597,7 +18502,7 @@ export interface operations {
                                 /** @enum {string} */
                                 label: "整个任务累计";
                                 /** @enum {string} */
-                                selectionBasis: "project_tasks" | "explicit_task" | "member_historical_entries";
+                                selectionBasis: "project_tasks" | "explicit_task" | "member_historical_entries" | "filtered_tasks";
                                 active: {
                                     taskCount: number;
                                     estimateHours: string;
@@ -18620,18 +18525,10 @@ export interface operations {
                                     deviationApplicable: boolean;
                                 };
                             };
-                            reference: {
-                                memberCount: number;
-                                workdayCount: number;
-                                standardDailyHours: string;
-                                capacityHours: string;
-                                ratio: string | null;
-                                /** @enum {string} */
-                                basis: "uniform_work_schedule";
-                            };
                             members?: {
                                 /** Format: uuid */
                                 userId: string;
+                                displayName: string;
                                 hours: string;
                             }[];
                             offset: number;
@@ -22887,7 +22784,6 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
-                labelId?: string;
                 parentTaskId?: string;
                 code?: string;
                 status?: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
@@ -23037,7 +22933,6 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 q?: string;
-                labelId?: string;
                 code?: string;
                 status?: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                 priority?: "P0" | "P1" | "P2" | "P3";
@@ -23181,6 +23076,8 @@ export interface operations {
             query: {
                 startDate: string;
                 endDate: string;
+                requirementId?: string;
+                iterationId?: string;
                 userId?: string;
                 taskId?: string;
                 nonTask?: "true" | "false";
@@ -24650,6 +24547,9 @@ export interface operations {
                                 role: string;
                                 status: string;
                                 joinedAt: string;
+                                username: string;
+                                avatarUrl: string | null;
+                                accountStatus: string;
                             }[];
                             total: number;
                             offset: number;
@@ -27318,8 +27218,6 @@ export interface operations {
                     limit?: number;
                     cursor?: string;
                     q?: string;
-                    /** Format: uuid */
-                    labelId?: string;
                     code?: string;
                     /** @enum {string} */
                     status?: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
@@ -27370,13 +27268,6 @@ export interface operations {
                                 };
                                 createdAt: string;
                                 updatedAt: string;
-                                labels?: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    /** @enum {string} */
-                                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                }[];
                                 /** @enum {string} */
                                 status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             }[];
@@ -27562,13 +27453,6 @@ export interface operations {
                                 };
                                 createdAt: string;
                                 updatedAt: string;
-                                labels?: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    /** @enum {string} */
-                                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                }[];
                                 /** @enum {string} */
                                 status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                                 documents?: {
@@ -27666,13 +27550,6 @@ export interface operations {
                                     updatedAt: string;
                                     /** Format: uuid */
                                     parentTaskId?: string | null;
-                                    labels?: {
-                                        /** Format: uuid */
-                                        id: string;
-                                        name: string;
-                                        /** @enum {string} */
-                                        color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                    }[];
                                     /** @enum {string} */
                                     status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                                     /** Format: uuid */
@@ -27905,13 +27782,6 @@ export interface operations {
                             };
                             createdAt: string;
                             updatedAt: string;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                             documents?: {
@@ -28093,13 +27963,6 @@ export interface operations {
                                 id: string;
                                 displayName: string;
                             } | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             descriptionMd?: string | null;
                             acceptanceCriteriaMd?: string | null;
                             documents?: {
@@ -29098,13 +28961,6 @@ export interface operations {
                                 updatedAt: string;
                                 /** Format: uuid */
                                 parentTaskId?: string | null;
-                                labels?: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    /** @enum {string} */
-                                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                }[];
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                                 /** Format: uuid */
@@ -29149,13 +29005,6 @@ export interface operations {
                                     };
                                     createdAt: string;
                                     updatedAt: string;
-                                    labels?: {
-                                        /** Format: uuid */
-                                        id: string;
-                                        name: string;
-                                        /** @enum {string} */
-                                        color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                    }[];
                                     /** @enum {string} */
                                     status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
                                     documents?: {
@@ -29253,13 +29102,6 @@ export interface operations {
                                         updatedAt: string;
                                         /** Format: uuid */
                                         parentTaskId?: string | null;
-                                        labels?: {
-                                            /** Format: uuid */
-                                            id: string;
-                                            name: string;
-                                            /** @enum {string} */
-                                            color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                        }[];
                                         /** @enum {string} */
                                         status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                                         /** Format: uuid */
@@ -30970,13 +30812,6 @@ export interface operations {
                                 updatedAt: string;
                                 /** Format: uuid */
                                 parentTaskId?: string | null;
-                                labels?: {
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    /** @enum {string} */
-                                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                }[];
                                 /** @enum {string} */
                                 status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                                 /** Format: uuid */
@@ -33708,7 +33543,6 @@ export interface operations {
                         };
                         /** Format: uuid */
                         parentTaskId?: string;
-                        labelIds?: string[];
                         title: string;
                         descriptionMd?: string | null;
                         /**
@@ -33772,13 +33606,6 @@ export interface operations {
                             updatedAt: string;
                             /** Format: uuid */
                             parentTaskId?: string | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             /** @enum {string} */
                             status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
                             /** Format: uuid */
@@ -33968,13 +33795,6 @@ export interface operations {
                             iterationId?: string | null;
                             estimateHours?: string | null;
                             dueDate?: string | null;
-                            labels?: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            }[];
                             documents?: {
                                 [key: string]: {
                                     /** @enum {number} */
@@ -40480,607 +40300,6 @@ export interface operations {
                                 nextCursor: string | null;
                                 hasMore: boolean;
                             };
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    listProjectLabels: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantId: string;
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            items: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                                /** @enum {string} */
-                                color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                                version: number;
-                            }[];
-                            total: number;
-                            canManage: boolean;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    createProjectLabel: {
-        parameters: {
-            query?: never;
-            header: {
-                "idempotency-key": string;
-            };
-            path: {
-                tenantId: string;
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                    /**
-                     * @default neutral
-                     * @enum {string}
-                     */
-                    color?: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** Format: uuid */
-                            id: string;
-                            name: string;
-                            /** @enum {string} */
-                            color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            version: number;
-                        };
-                        message: string;
-                        /** @enum {boolean} */
-                        success: true;
-                        requestId: string;
-                    };
-                };
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    deleteProjectLabel: {
-        parameters: {
-            query: {
-                version: number;
-            };
-            header?: never;
-            path: {
-                tenantId: string;
-                projectId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error envelope */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            429: {
-                headers: {
-                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error envelope */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    updateProjectLabel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenantId: string;
-                projectId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    version: number;
-                    name: string;
-                    /** @enum {string} */
-                    color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {integer} */
-                        code: 0;
-                        data: {
-                            /** Format: uuid */
-                            id: string;
-                            name: string;
-                            /** @enum {string} */
-                            color: "neutral" | "blue" | "green" | "amber" | "red" | "purple";
-                            version: number;
                         };
                         message: string;
                         /** @enum {boolean} */

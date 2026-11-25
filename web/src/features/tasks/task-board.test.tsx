@@ -206,14 +206,14 @@ it('rolls back a rejected drop before the recovery read settles', async () => {
 });
 it('requests each state independently with shared filters and opens the existing detail', async () => {
   const open = vi.fn();
-  harness({ priority: 'P1', labelId: 'label', unassigned: true, unplanned: true }, open);
+  harness({ priority: 'P1', unassigned: true, unplanned: true }, open);
   await screen.findByRole('button', { name: '打开任务 初始任务' });
   expect(api.listTasks).toHaveBeenCalledTimes(4);
   for (const status of ['todo', 'in_progress', 'blocked', 'done'])
     expect(api.listTasks).toHaveBeenCalledWith(
       tenantA,
       projectA,
-      { priority: 'P1', labelId: 'label', unassigned: true, unplanned: true, status },
+      { priority: 'P1', unassigned: true, unplanned: true, status },
       null,
       30,
       expect.any(AbortSignal),

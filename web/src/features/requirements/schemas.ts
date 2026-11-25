@@ -1,6 +1,5 @@
 import { prioritySchema, requirementStatusSchema } from '@/lib/work-item-definitions';
 import { documentsSchema, richDocumentSchema } from '@/lib/rich-text';
-import { labelSummarySchema } from '@/features/labels';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
@@ -13,7 +12,6 @@ export const pageInfoSchema = z.object({
   hasMore: z.boolean(),
 });
 export const requirementSummarySchema = z.object({
-  labels: z.array(labelSummarySchema).optional(),
   id: z.uuid(),
   code: z.string(),
   projectId: z.uuid(),
@@ -118,7 +116,6 @@ export const requirementUpdateResultSchema = requirementSummarySchema
         title: true,
         priority: true,
         assignee: true,
-        labels: true,
         descriptionMd: true,
         acceptanceCriteriaMd: true,
       })

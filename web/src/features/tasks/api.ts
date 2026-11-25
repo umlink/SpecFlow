@@ -22,7 +22,6 @@ const idempotencyHeaders = (key: string) => ({
 const taskPath = '/api/tenants/{tenantId}/projects/{projectId}/tasks' as const;
 type ListQuery = NonNullable<NonNullable<operations['listTasks']['parameters']>['query']>;
 export type TaskFilters = {
-  labelId?: string;
   status?: TaskStatus;
   priority?: TaskPriority;
   assigneeId?: string;
@@ -35,7 +34,6 @@ export type TaskFilters = {
 };
 export function taskFilterQuery(filters: TaskFilters): Omit<ListQuery, 'cursor' | 'limit'> {
   return {
-    ...(filters.labelId ? { labelId: filters.labelId } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.assigneeId ? { assigneeId: filters.assigneeId } : {}),
@@ -53,7 +51,7 @@ export function taskFilterQuery(filters: TaskFilters): Omit<ListQuery, 'cursor' 
 export function listTasks(
   tenantId: string,
   projectId: string,
-  filters: TaskFilters,
+  filters: TaskFilters & { q?: string },
   cursor: string | null,
   limit: number,
   signal: AbortSignal,
@@ -63,7 +61,12 @@ export function listTasks(
       apiClient.GET(taskPath, {
         params: {
           path: { tenantId, projectId },
-          query: { ...taskFilterQuery(filters), limit, ...(cursor ? { cursor } : {}) },
+          query: {
+            ...taskFilterQuery(filters),
+            ...(filters.q?.trim() ? { q: filters.q.trim() } : {}),
+            limit,
+            ...(cursor ? { cursor } : {}),
+          },
         },
         signal,
       }),
@@ -151,7 +154,6 @@ export async function updateTaskFields(
   projectId: string,
   taskId: string,
   fields: {
-    labelIds?: string[];
     priority?: TaskPriority;
     assigneeId?: string | null;
     iterationId?: string | null;
@@ -164,7 +166,6 @@ export async function updateTaskFields(
     params: { path: { tenantId, projectId, id: taskId } },
     body: {
       version,
-      ...(fields.labelIds !== undefined ? { labelIds: fields.labelIds } : {}),
       ...(fields.priority ? { priority: fields.priority } : {}),
       ...(fields.assigneeId !== undefined ? { assigneeId: fields.assigneeId } : {}),
       ...(fields.iterationId !== undefined ? { iterationId: fields.iterationId } : {}),

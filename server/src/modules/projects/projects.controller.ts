@@ -22,6 +22,7 @@ import {
   projectListSchema,
   memberResponseSchema,
   memberListSchema,
+  managedMemberListSchema,
 } from './dto/projects.dto.js';
 const memberParams = projectScopeParams.extend({ userId: uuidV7PathSchema });
 
@@ -109,7 +110,11 @@ export class ProjectsController {
     return this.projects.lifecycle(actor, tid, pid, body.version, 'restore', key);
   }
   @Get(':projectId/members')
-  @ApiEndpoint({ operationId: 'listProjectMembers', status: 200, response: memberListSchema })
+  @ApiEndpoint({
+    operationId: 'listProjectMembers',
+    status: 200,
+    response: managedMemberListSchema,
+  })
   members(
     @CurrentActor() actor: Actor,
     @Param({ schema: projectScopeParams })

@@ -37,7 +37,7 @@
 | descriptionMd / acceptanceCriteriaMd | 可选，实际确认的完整 Markdown，每字段 ≤100 KiB；仅明确清空时用 JSON null。未涉及字段删除。 |
 | idempotencyKey                       | 本次字段更新单独生成并保存的稳定键，1～64 个可见 ASCII 字符。                              |
 
-四个可选业务字段至少一个存在。接口不接受 assigneeId、iterationId、status、documents、attachments 或标签；不把原读取对象整行发回。只改名称/优先级时省略正文，以保留其 JSON 排版；改 Markdown 时沿用原投影和附件引用规则。更新不自动插入版本表或升版。
+四个可选业务字段至少一个存在。接口不接受 assigneeId、iterationId、status、documents、attachments；不把原读取对象整行发回。只改名称/优先级时省略正文，以保留其 JSON 排版；改 Markdown 时沿用原投影和附件引用规则。更新不自动插入版本表或升版。
 
 ## 成功与恢复
 
@@ -47,4 +47,4 @@ expectedVersion 过期返回 409 VERSION_CONFLICT；同键不同参数返回幂�
 
 结果未知时保留原身份、对象、完整字段与 expectedVersion、稳定键，按协议最多一次原请求恢复。不能仅替换版本/键重发；重读发现变化时保留草稿、比较并确认新的具体操作。
 
-<!-- contract-operation: developerUpdateRequirement; sha256: 0eac742444604d4d2a699193cefd5dac0773fa285077a5dffb84301b6898eca6; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerUpdateRequirement; sha256: a1d2c88ed3998fec5fc1f473ffd65ab0b218764d187e71ccaed52b45f14d1f24; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

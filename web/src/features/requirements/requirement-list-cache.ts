@@ -20,7 +20,6 @@ const cacheFiltersSchema = z
     iterationId: z.string().optional(),
     unplanned: z.boolean().optional(),
     code: z.string().optional(),
-    labelId: z.string().optional(),
     q: z.string().optional(),
   })
   .strict() satisfies z.ZodType<RequirementFilters>;
@@ -33,8 +32,7 @@ function matches(requirement: RequirementSummary, filters: RequirementFilters): 
     (!filters.unassigned || requirement.assignee === null) &&
     (!filters.iterationId || requirement.iterationId === filters.iterationId) &&
     (!filters.unplanned || requirement.iterationId === null) &&
-    (!filters.code || requirement.code.toUpperCase() === filters.code.trim().toUpperCase()) &&
-    (!filters.labelId || Boolean(requirement.labels?.some((label) => label.id === filters.labelId)))
+    (!filters.code || requirement.code.toUpperCase() === filters.code.trim().toUpperCase())
   );
 }
 

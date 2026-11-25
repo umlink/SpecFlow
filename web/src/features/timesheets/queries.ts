@@ -1,4 +1,3 @@
-import { listTasks } from '@/features/tasks';
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
 import {
@@ -79,21 +78,3 @@ export async function invalidateTime(
     queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] }),
   ]);
 }
-
-export const timeTaskOptionsQuery = (
-  tenantId: string,
-  projectId: string,
-  code: string,
-  enabled: boolean,
-) =>
-  infiniteQueryOptions({
-    queryKey: ['tenant', tenantId, 'project', projectId, 'time-task-options', { code }],
-    queryFn: ({ signal, pageParam }) =>
-      listTasks(tenantId, projectId, code ? { code } : {}, pageParam, 30, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.pageInfo.nextCursor,
-    enabled,
-    gcTime: 0,
-    maxPages: 3,
-    retry: retryReadFailure,
-  });

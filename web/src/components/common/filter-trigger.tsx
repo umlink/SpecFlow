@@ -20,7 +20,7 @@ export function FilterTrigger({
       size="sm"
       data-filter-trigger=""
       className={cn(
-        'h-7 min-w-0 justify-between gap-2 border-0 px-2.5 py-0 text-[13px] shadow-none has-data-[icon=inline-start]:pl-2.5 has-data-[icon=inline-end]:pr-2.5 [&_[data-status]]:border-0 [&_[data-status]]:bg-transparent! [&_[data-status]]:px-0!',
+        'h-7 w-fit min-w-0 max-w-full justify-between gap-2 border-field-border bg-field-surface px-2.5 py-0 text-[13px] shadow-none hover:bg-field-surface-hover focus:control-focus focus-visible:ring-0 aria-expanded:bg-field-surface aria-expanded:control-focus has-data-[icon=inline-start]:pl-2.5 has-data-[icon=inline-end]:pr-2.5 [&_[data-status]]:border-0 [&_[data-status]]:bg-transparent! [&_[data-status]]:px-0!',
         className,
       )}
       {...props}

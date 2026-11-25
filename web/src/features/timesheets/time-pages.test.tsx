@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { MyTimePage } from './my-time-page';
 import { ProjectTimePage } from './project-time-page';
 import * as api from './api';
+import { ApiError } from '@/lib/api/client';
+import { timeScope } from './queries';
 const tid = '00000000-0000-4000-8000-000000000001',
   pid = '00000000-0000-4000-8000-000000000002',
   uid = '00000000-0000-4000-8000-000000000003',
@@ -117,22 +119,26 @@ beforeEach(() => {
     .mockReset()
     .mockRejectedValue(new Error('summary fixture unavailable'));
 });
-function show(path: string, page: 'week' | 'project') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function show(
+  path: string,
+  page: 'week' | 'project',
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
+  const router = createMemoryRouter(
+    [
+      {
+        path:
+          page === 'week'
+            ? '/organizations/:tenantId/my-time'
+            : '/organizations/:tenantId/projects/:projectId/time',
+        element: page === 'week' ? <MyTimePage /> : <ProjectTimePage />,
+      },
+    ],
+    { initialEntries: [path] },
+  );
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route
-            path={
-              page === 'week'
-                ? '/organizations/:tenantId/my-time'
-                : '/organizations/:tenantId/projects/:projectId/time'
-            }
-            element={page === 'week' ? <MyTimePage /> : <ProjectTimePage />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   return userEvent.setup();
@@ -186,16 +192,12 @@ describe('time pages scope and weekly cells', () => {
   });
   it('ignores forged member filters for ordinary members and reads only their notes', async () => {
     show(
-      `/organizations/${tid}/projects/${pid}/time?user=00000000-0000-4000-8000-000000000099`,
+      `/organizations/${tid}/projects/${pid}/time?tab=detail&user=00000000-0000-4000-8000-000000000099`,
       'project',
     );
     await screen.findByText('独立记录');
-    expect(api.getTimeSummary).toHaveBeenCalledWith(
-      tid,
-      pid,
-      expect.objectContaining({ userId: undefined, groupBy: 'none' }),
-      expect.any(AbortSignal),
-    );
+    expect(screen.queryByRole('button', { name: '导出工时 Excel' })).not.toBeInTheDocument();
+    expect(api.getTimeSummary).not.toHaveBeenCalled();
     expect(api.listTimeEntries).toHaveBeenCalledWith(
       tid,
       pid,
@@ -218,7 +220,7 @@ describe('time pages scope and weekly cells', () => {
       statsAsOf: '2026-10-29T08:00:00Z',
       interval: {
         totalHours: '8.00',
-        taskHours: '6.00',
+        taskHours: '4.50',
         nonTaskHours: '2.00',
         cancelledTaskHours: '1.50',
         byTask: [],
@@ -231,22 +233,16 @@ describe('time pages scope and weekly cells', () => {
         cancelled: { ...bucket, deviationApplicable: false },
         unestimated: { ...bucket, deviationApplicable: false },
       },
-      reference: {
-        memberCount: 1,
-        workdayCount: 5,
-        standardDailyHours: '8.00',
-        capacityHours: '40.00',
-        ratio: '0.2000',
-        basis: 'uniform_work_schedule',
-      },
       offset: 0,
       limit: 20,
     });
     const user = show(`/organizations/${tid}/projects/${pid}/time?task=${task}`, 'project');
-    await screen.findByText('项目工时');
-    await user.click(screen.getByRole('tab', { name: '投入分析' }));
-    await screen.findByText('整个任务累计');
-    expect(screen.getByText('已取消任务投入')).toBeInTheDocument();
+    await screen.findByRole('button', { name: '统计区间' });
+    const tabs = within(screen.getByRole('tablist', { name: '工时视图' })).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['投入分析', '工时明细']);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    await screen.findByText('任务全周期估算对照');
+    expect(screen.queryByRole('region', { name: '工时概览' })).not.toBeInTheDocument();
     expect(screen.getByText('4h')).toBeInTheDocument();
     expect(api.getTimeSummary).toHaveBeenCalledWith(
       tid,
@@ -257,8 +253,15 @@ describe('time pages scope and weekly cells', () => {
     await user.click(screen.getByRole('tab', { name: '工时明细' }));
     await screen.findByText('独立记录');
     expect(screen.getByRole('button', { name: '记录工时' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '编辑' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '删除' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '编辑工时' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '删除工时' })).toBeDisabled();
+    const table = screen.getByRole('table', { name: '工时记录' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['成员', '实际投入', '工作内容', '日期', '操作']);
+    expect(table.querySelector('[data-slot="avatar-fallback"]')).toBeVisible();
   });
   it('applies preset ranges and loads member distribution for managers', async () => {
     vi.mocked(api.getTimePolicy).mockResolvedValue({ ...policy, canManage: true });
@@ -288,39 +291,146 @@ describe('time pages scope and weekly cells', () => {
         cancelled: { ...bucket, deviationApplicable: false },
         unestimated: { ...bucket, deviationApplicable: false },
       },
-      reference: {
-        memberCount: 1,
-        workdayCount: 5,
-        standardDailyHours: '8.00',
-        capacityHours: '40.00',
-        ratio: '0.2000',
-        basis: 'uniform_work_schedule',
-      },
-      members: [{ userId: uid, hours: '8.00' }],
+      members: [{ userId: uid, displayName: '林沐', hours: '8.00' }],
       offset: 0,
       limit: 100,
     });
-    const user = show(`/organizations/${tid}/projects/${pid}/time`, 'project');
-    await screen.findByText('项目工时');
-    await user.click(screen.getByRole('button', { name: '上周' }));
+    vi.mocked(api.listTimeEntries).mockResolvedValue({
+      items: [],
+      total: 0,
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+    const client = new QueryClient();
+    const requirementId = '00000000-0000-4000-8000-000000000005';
+    const iterationId = '00000000-0000-4000-8000-000000000006';
+    const user = show(
+      `/organizations/${tid}/projects/${pid}/time?tab=detail&task=${task}&requirement=${requirementId}&iteration=${iterationId}`,
+      'project',
+      client,
+    );
+    await screen.findByText('暂无工时记录');
+    expect(screen.getAllByRole('button', { name: '记录工时' })).toHaveLength(1);
+    const exportButton = screen.getByRole('button', { name: '导出工时 Excel' });
+    expect(exportButton).toBeEnabled();
+    expect(exportButton.textContent).toBe('Excel');
+    await user.hover(exportButton);
+    expect(await screen.findByRole('tooltip', { name: '导出工时' })).toBeVisible();
+    await user.unhover(exportButton);
+    expect(screen.queryByRole('heading', { name: '项目工时' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '统计区间' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: '本周' }));
     await waitFor(() =>
-      expect(api.getTimeSummary).toHaveBeenCalledWith(
+      expect(api.listTimeEntries).toHaveBeenCalledWith(
         tid,
         pid,
-        expect.objectContaining({ startDate: '2026-10-19', endDate: '2026-10-25' }),
+        expect.objectContaining({
+          startDate: '2026-10-26',
+          endDate: '2026-10-29',
+          requirementId,
+          iterationId,
+        }),
         expect.any(AbortSignal),
       ),
+    );
+    expect(screen.getByRole('button', { name: '统计区间' })).toHaveTextContent(
+      '本周：2026-10-26至2026-10-29',
     );
     await user.click(screen.getByRole('tab', { name: '投入分析' }));
     await waitFor(() =>
       expect(api.getTimeSummary).toHaveBeenCalledWith(
         tid,
         pid,
-        expect.objectContaining({ groupBy: 'user' }),
+        expect.objectContaining({ groupBy: 'user', requirementId, iterationId }),
         expect.any(AbortSignal),
       ),
     );
     expect(await screen.findByText('成员投入')).toBeInTheDocument();
+    const chart = await screen.findByRole('group', { name: '成员投入柱状图' });
+    const member = within(chart).getByRole('listitem');
+    expect(within(member).getByText('林沐')).toBeVisible();
+    expect(within(member).getByText('8h')).toBeVisible();
+    vi.mocked(api.getTimeSummary).mockRejectedValueOnce(new ApiError(403, 1003, '权限已变更'));
+    await act(() =>
+      client.refetchQueries({
+        queryKey: [...timeScope(tid), pid, 'summary', { groupBy: 'user' }],
+      }),
+    );
+    await screen.findByRole('alertdialog', { name: '成员投入加载失败' });
+    expect(screen.queryByText('林沐')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '知道了' }));
+    await user.click(screen.getByRole('tab', { name: '工时明细' }));
+    await user.click(screen.getByRole('button', { name: '记录工时' }));
+    await user.type(screen.getByLabelText('实际工时（小时）'), '1.50');
+    await user.click(screen.getByRole('button', { name: '保存工时' }));
+    await waitFor(() =>
+      expect(api.createTimeEntry).toHaveBeenCalledWith(
+        tid,
+        pid,
+        expect.objectContaining({ taskId: task, workDate: '2026-10-29' }),
+        expect.any(String),
+      ),
+    );
+  });
+  it('applies custom dates on dialog confirmation and task filters only when queried', async () => {
+    const user = show(
+      `/organizations/${tid}/projects/${pid}/time?tab=detail&task=${task}`,
+      'project',
+    );
+    await screen.findByText('独立记录');
+    const trigger = screen.getByRole('button', { name: '统计区间' });
+    expect(trigger).toHaveTextContent('近 7 天：2026-10-23至2026-10-29');
+    await user.click(trigger);
+    await user.click(await screen.findByRole('menuitemradio', { name: '自定义' }));
+    const dialog = within(await screen.findByRole('dialog', { name: '自定义统计区间' }));
+    expect(dialog.getByRole('button', { name: '开始日期' })).toBeVisible();
+    expect(dialog.getByRole('button', { name: '结束日期' })).toBeVisible();
+    expect(trigger).toHaveTextContent('近 7 天：2026-10-23至2026-10-29');
+    await user.click(dialog.getByRole('button', { name: '确认' }));
+    await waitFor(() => expect(trigger).toHaveTextContent('自定义：2026-10-23至2026-10-29'));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '自定义统计区间' })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('button', { name: '查看区间' })).not.toBeInTheDocument();
+    vi.mocked(api.listTimeEntries).mockClear();
+    await user.click(screen.getByRole('combobox', { name: '关联任务筛选' }));
+    await user.click(await screen.findByRole('option', { name: '全部任务及非任务投入' }));
+    expect(api.listTimeEntries).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: '查询' }));
+    await waitFor(() => expect(api.listTimeEntries).toHaveBeenCalled());
+    expect(vi.mocked(api.listTimeEntries).mock.lastCall?.[2].taskId).toBeUndefined();
+  });
+  it('reopens an already selected custom range and keeps it when cancelled', async () => {
+    const user = show(
+      `/organizations/${tid}/projects/${pid}/time?tab=detail&period=custom&startDate=2026-10-24&endDate=2026-10-28`,
+      'project',
+    );
+    await screen.findByText('独立记录');
+    const trigger = screen.getByRole('button', { name: '统计区间' });
+    await user.click(trigger);
+    await user.click(await screen.findByRole('menuitemradio', { name: '自定义' }));
+    const dialog = within(await screen.findByRole('dialog', { name: '自定义统计区间' }));
+    await user.click(dialog.getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(trigger).toHaveTextContent('自定义：2026-10-24至2026-10-28');
+  });
+  it('keeps filters and real table headers visible while project entries load', async () => {
+    let finish: (() => void) | undefined;
+    const pending = new Promise<Awaited<ReturnType<typeof api.listTimeEntries>>>((resolve) => {
+      finish = () =>
+        resolve({ items: [], total: 0, pageInfo: { nextCursor: null, hasMore: false } });
+    });
+    vi.mocked(api.listTimeEntries).mockReturnValueOnce(pending);
+    show(`/organizations/${tid}/projects/${pid}/time?tab=detail`, 'project');
+    expect(await screen.findByRole('button', { name: '统计区间' })).toBeVisible();
+    const table = screen.getByRole('table', { name: '工时记录' });
+    expect(table).toHaveAttribute('aria-busy', 'true');
+    expect(within(table).getByText('实际投入')).toBeVisible();
+    expect(screen.queryByText('暂无工时记录')).not.toBeInTheDocument();
+    await act(async () => {
+      finish?.();
+      await pending;
+    });
+    expect(await screen.findByText('暂无工时记录')).toBeVisible();
   });
 });
 

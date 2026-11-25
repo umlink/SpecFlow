@@ -328,7 +328,6 @@ export function TestCaseEditorDialog({
                       selectedLabelPrefix="需求："
                       required
                       showOptionDetails
-                      className="w-60"
                       disabled={mutation.isPending}
                       onChange={(value) => {
                         const next = value ?? '';

@@ -5,6 +5,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@utility control-focus {
+  outline: 1px solid
+    var(--control-focus-color, color-mix(in oklab, var(--ring) 80%, var(--background)));
+  outline-offset: -1px;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -33,10 +39,12 @@
   --color-status-done: var(--status-done);
   --color-status-cancelled: var(--status-cancelled);
   --color-input: var(--input);
+  --color-field-surface: var(--field-surface);
+  --color-field-surface-hover: color-mix(in oklab, var(--field-surface), var(--foreground) 4%);
+  --color-field-border: color-mix(in oklab, var(--field-surface), var(--foreground) 6%);
   --color-destructive: var(--destructive);
   --color-destructive-surface: var(--destructive-surface);
   --color-destructive-hover: var(--destructive-hover);
-  --color-control-border: var(--control-border);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -83,8 +91,8 @@
   --destructive: #be123c;
   --destructive-surface: #fff1f2;
   --destructive-hover: #ffe4e9;
-  --control-border: #82828b;
   --input: oklch(0.872 0 0);
+  --field-surface: color-mix(in oklab, var(--background) 65%, var(--secondary));
   --chart-1: #6366f1;
   --chart-2: #059669;
   --chart-3: #0891b2;
@@ -125,6 +133,10 @@
   :focus-visible {
     @apply outline-2 outline-offset-4 outline-ring;
   }
+  input[type='checkbox']:focus-visible {
+    @apply control-focus;
+    outline-offset: 1px;
+  }
   html {
     @apply font-sans;
   }
@@ -154,9 +166,9 @@
   --destructive: oklch(0.768 0.17 18);
   --destructive-surface: #3f2028;
   --destructive-hover: #4c2530;
-  --control-border: #91919a;
   --border: oklch(1 0 0 / 16%);
   --input: oklch(1 0 0 / 20%);
+  --field-surface: color-mix(in oklab, var(--secondary) 94%, var(--foreground));
   --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);

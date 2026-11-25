@@ -10,7 +10,6 @@ let f: ScopedFixture;
 const tasks = Array.from({ length: 6 }, () => newId());
 const requirements = Array.from({ length: 3 }, () => newId());
 const iterations = [newId(), newId()];
-const labels = [newId(), newId()];
 let taskCode = '',
   requirementCode = '';
 beforeAll(async () => {
@@ -26,16 +25,6 @@ beforeAll(async () => {
         plannedStartDate: calendarDate('2026-10-01'),
         plannedEndDate: calendarDate('2026-11-30'),
         createdBy: f.leader.userId,
-      },
-    });
-  for (const [i, id] of labels.entries())
-    await f.db.projectLabels.create({
-      data: {
-        id,
-        tenantId: f.tenantId,
-        projectId: f.projectId,
-        name: 'Export label ' + i,
-        color: 'blue',
       },
     });
   for (const [i, id] of requirements.entries()) {
@@ -55,11 +44,6 @@ beforeAll(async () => {
         createdBy: f.leader.userId,
       },
     });
-    for (const labelId of i === 2 ? labels : [labels[i] ?? labels[0]])
-      if (labelId)
-        await f.db.requirementLabels.create({
-          data: { tenantId: f.tenantId, projectId: f.projectId, itemId: id, labelId },
-        });
   }
   for (const [i, id] of tasks.entries()) {
     const code = fixtureCode('T');
@@ -86,11 +70,6 @@ beforeAll(async () => {
         createdBy: f.leader.userId,
       },
     });
-    for (const labelId of i === 0 ? labels : [labels[[2, 5].includes(i) ? 1 : 0]])
-      if (labelId)
-        await f.db.taskLabels.create({
-          data: { tenantId: f.tenantId, projectId: f.projectId, itemId: id, labelId },
-        });
   }
 });
 afterAll(async () => {
@@ -124,11 +103,10 @@ async function sameAsList(kind: 'tasks' | 'requirements', query: string) {
   expect(ids.length).toBe(data.total);
 }
 describe('Excel filters match real list queries across export batches', () => {
-  it('matches all task filters, combinations and full multi-page results without duplicate labels', async () => {
+  it('matches task filters, combinations and full multi-page results', async () => {
     for (const query of [
       '',
       `code=${taskCode}`,
-      `labelId=${labels[0]}`,
       `parentTaskId=${tasks[0]}`,
       `requirementId=${requirements[0]}`,
       'unassigned=true',
@@ -136,23 +114,22 @@ describe('Excel filters match real list queries across export batches', () => {
       `iterationId=${iterations[1]}`,
       `assigneeId=${f.member.userId}`,
       'dueFrom=2026-10-31&dueTo=2026-10-31',
-      `labelId=${newId()}`,
-      `status=todo&priority=P1&assigneeId=${f.member.userId}&iterationId=${iterations[0]}&requirementId=${requirements[0]}&dueFrom=2026-10-30&dueTo=2026-10-31&labelId=${labels[0]}`,
+      'unlinked=true',
+      `status=todo&priority=P1&assigneeId=${f.member.userId}&iterationId=${iterations[0]}&requirementId=${requirements[0]}&dueFrom=2026-10-30&dueTo=2026-10-31`,
     ])
       await sameAsList('tasks', query);
     expect(await sheetIds('tasks', `code=${taskCode}`)).toEqual([tasks[0]]);
   });
-  it('matches all requirement filters including codes, labels, unassigned and empty workbooks', async () => {
+  it('matches requirement filters including codes, unassigned and empty workbooks', async () => {
     for (const query of [
       '',
       `code=${requirementCode}`,
-      `labelId=${labels[0]}`,
       'unassigned=true',
       'unplanned=true',
       `iterationId=${iterations[0]}`,
       `assigneeId=${f.member.userId}`,
-      `labelId=${newId()}`,
-      `status=confirmed&priority=P1&assigneeId=${f.member.userId}&unplanned=true&labelId=${labels[0]}`,
+      `iterationId=${newId()}`,
+      `status=confirmed&priority=P1&assigneeId=${f.member.userId}&unplanned=true`,
     ])
       await sameAsList('requirements', query);
     expect(await sheetIds('requirements', `code=${requirementCode}`)).toEqual([requirements[0]]);
@@ -173,5 +150,15 @@ describe('Excel filters match real list queries across export batches', () => {
     expect(
       (await f.request(f.outsider, 'GET', `/exports/tasks.xlsx?code=${taskCode}`)).statusCode,
     ).toBe(404);
+  });
+  it('rejects the retired label filter rather than returning an unfiltered list or workbook', async () => {
+    const query = `?labelId=${newId()}`;
+    for (const path of [
+      '/tasks',
+      '/requirements',
+      '/exports/tasks.xlsx',
+      '/exports/requirements.xlsx',
+    ])
+      expect((await f.request(f.member, 'GET', path + query)).statusCode).toBe(400);
   });
 });

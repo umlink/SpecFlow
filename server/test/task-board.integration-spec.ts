@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
 import { taskList, taskResponse } from '../src/modules/tasks/dto/tasks.dto.js';
-import { labelResponse } from '../src/modules/labels/labels.dto.js';
 let f: ScopedFixture;
 beforeAll(async () => {
   f = await scopedFixture();
@@ -11,28 +10,25 @@ afterAll(async () => {
   if (f) await f.cleanup();
 });
 it('paginates a board column with exact shared filters and binds the cursor to that state', async () => {
-  const label = labelResponse.parse(
-    (
-      await f.request(f.leader, 'POST', '/labels', { name: 'Board', color: 'blue' })
-    ).json<unknown>(),
-  );
   for (let n = 0; n < 3; n++)
     expect(
       (
         await f.request(f.member, 'POST', '/tasks', {
           title: `Board ${n}`,
           priority: 'P1',
-          labelIds: [label.id],
         })
       ).statusCode,
     ).toBe(200);
   await f.request(f.member, 'POST', '/tasks', {
     title: 'Outside priority',
     priority: 'P2',
-    labelIds: [label.id],
   });
-  await f.request(f.member, 'POST', '/tasks', { title: 'Outside label', priority: 'P1' });
-  const filter = `priority=P1&labelId=${label.id}&unassigned=true&unplanned=true&limit=2`;
+  await f.request(f.member, 'POST', '/tasks', {
+    title: 'Outside assignment',
+    priority: 'P1',
+    assigneeId: f.member.userId,
+  });
+  const filter = 'priority=P1&unassigned=true&unplanned=true&limit=2';
   const first = taskList.parse(
     (await f.request(f.member, 'GET', `/tasks?status=todo&${filter}`)).json<unknown>(),
   );

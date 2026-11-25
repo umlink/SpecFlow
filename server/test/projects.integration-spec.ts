@@ -14,6 +14,8 @@ import { newId } from '../src/common/utils/id.js';
 import {
   projectResponseSchema,
   projectListSchema,
+  managedMemberListSchema,
+  memberListSchema,
 } from '../src/modules/projects/dto/projects.dto.js';
 import { testDatabase } from './support/database.js';
 
@@ -214,9 +216,21 @@ describe('project access with real Fastify/MySQL', () => {
       (await request('POST', owner, '/' + row.id + '/members', { userId: member })).statusCode,
     ).toBe(200);
     expect((await request('GET', member, '/' + row.id)).statusCode).toBe(200);
-    expect((await request('GET', member, '/' + row.id + '/member-candidates')).statusCode).toBe(
-      200,
+    const managed = await request('GET', owner, '/' + row.id + '/members');
+    expect(managed.statusCode, managed.body).toBe(200);
+    expect(managedMemberListSchema.parse(managed.json<unknown>()).items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          userId: member,
+          username: member,
+          avatarUrl: null,
+          accountStatus: 'active',
+        }),
+      ]),
     );
+    const candidates = await request('GET', member, '/' + row.id + '/member-candidates');
+    expect(candidates.statusCode, candidates.body).toBe(200);
+    expect(memberListSchema.parse(candidates.json<unknown>()).items).toHaveLength(2);
     expect((await request('GET', member, '/' + row.id + '/members')).statusCode).toBe(403);
     expect(
       (

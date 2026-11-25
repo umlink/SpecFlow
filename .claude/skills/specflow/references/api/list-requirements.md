@@ -21,7 +21,6 @@
     "limit": 20,
     "cursor": "{{cursor}}",
     "q": "{{q}}",
-    "labelId": "{{labelId}}",
     "code": "{{code}}",
     "status": "{{status}}",
     "priority": "{{priority}}",
@@ -37,7 +36,7 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 | 变量                                                              | 固定取值来源与缺失处理                                                                                                           |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| q / code / labelId / status / priority / assigneeId / iterationId | 本次用户已明确筛选，未指定各自删除；code 是业务编码，其他 ID 不从名称猜测。                                                      |
+| q / code / status / priority / assigneeId / iterationId | 本次用户已明确筛选，未指定各自删除；code 是业务编码，其他 ID 不从名称猜测。                                                      |
 | unassigned / unplanned                                            | 此接口需要字符串 "true"/"false"，不是 JSON 布尔。unassigned 与 assigneeId、unplanned 与 iterationId 不能同时启用；无过滤时删除。 |
 
 ## 调用前
@@ -52,7 +51,6 @@ projectId 来自真实候选；业务编码 code 先精确查询解析为 UUID�
 | limit       | 否   | integer       | 最小 1；最大 100；默认 `20`                                               |
 | cursor      | 否   | string        | 最多字符 2048                                                             |
 | q           | 否   | string        | 最多字符 100                                                              |
-| labelId     | 否   | string (uuid) | 见业务规则                                                                |
 | code        | 否   | string        | 最多字符 32；正则 `^[A-Za-z][A-Za-z0-9_-]{0,15}-[RrTtIiDd]-[1-9]\d{0,9}$` |
 | status      | 否   | string        | 枚举 "draft", "confirmed", "in_progress", "done", "cancelled"             |
 | priority    | 否   | string        | 枚举 "P0", "P1", "P2", "P3"                                               |
@@ -67,7 +65,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 | data 字段  | 结构                                                                                                                                                             |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `items`    | array<object>；元素字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, labels, status |
+| `items`    | array<object>；元素字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, status |
 | `total`    | integer                                                                                                                                                          |
 | `pageInfo` | object；字段：nextCursor, hasMore                                                                                                                                |
 
@@ -77,4 +75,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerRequirements; sha256: f81e2342c49d20f1c2c6ab3ef8f596939dd670e1d0b3f3e247e796195038ca47; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerRequirements; sha256: 31c1a29d180040a7772def3061d778f7382c7271a1425c68a53358f475f39259; source: server/openapi.json; checked: 2026-11-18 -->

@@ -273,7 +273,6 @@ model AuthRateLimits {
 }
 
 model Projects {
-  labels                                ProjectLabels[]
   id                                    String                                 @id @db.Char(36)
   tenantId                              String                                 @map("tenant_id") @db.Char(36)
   key                                   String                                 @db.VarChar(16)
@@ -373,7 +372,6 @@ model Requirements {
   businessModules                         RequirementBusinessModules[]
   businessModulesVersion                  Int                                   @default(0) @map("business_modules_version") @db.UnsignedInt
   documents                               Json?                                 @map("documents_json")
-  labelLinks                              RequirementLabels[]
   resourceVersion                         Int                                   @default(0) @map("resource_version") @db.UnsignedInt
   prdVersion                              Int                                   @default(0) @map("prd_version") @db.UnsignedInt
   resources                               RequirementResources[]
@@ -444,7 +442,6 @@ model Tasks {
   parentTask    Tasks?              @relation("task_children", fields: [tenantId, projectId, parentTaskId], references: [tenantId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
   children      Tasks[]             @relation("task_children")
 
-  labelLinks             TaskLabels[]
   id                     String        @id @db.Char(36)
   code                   String        @db.VarChar(32)
   tenantId               String        @map("tenant_id") @db.Char(36)
@@ -961,51 +958,6 @@ model PersonalAccessTokens {
 
   @@index([tenantId, userId, createdAt, id], map: "idx_personal_access_tokens_owner")
   @@map("personal_access_tokens")
-}
-
-model ProjectLabels {
-  id           String              @id @db.Char(36)
-  tenantId     String              @map("tenant_id") @db.Char(36)
-  projectId    String              @map("project_id") @db.Char(36)
-  name         String              @db.VarChar(32)
-  color        String              @db.VarChar(20)
-  version      Int                 @default(0) @db.UnsignedInt
-  createdAt    DateTime            @default(now()) @map("created_at") @db.DateTime(3)
-  project      Projects            @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict)
-  requirements RequirementLabels[]
-  tasks        TaskLabels[]
-
-  @@unique([tenantId, projectId, name], map: "uk_label_project_name")
-  @@unique([tenantId, projectId, id], map: "uk_label_scope_id")
-  @@map("project_labels")
-}
-
-model RequirementLabels {
-  tenantId    String        @map("tenant_id") @db.Char(36)
-  projectId   String        @map("project_id") @db.Char(36)
-  itemId      String        @map("item_id") @db.Char(36)
-  labelId     String        @map("label_id") @db.Char(36)
-  requirement Requirements  @relation(fields: [tenantId, projectId, itemId], references: [tenantId, projectId, id], onDelete: Cascade, onUpdate: Restrict)
-  label       ProjectLabels @relation(fields: [tenantId, projectId, labelId], references: [tenantId, projectId, id], onDelete: Cascade, onUpdate: Restrict)
-
-  @@id([itemId, labelId])
-  @@index([tenantId, projectId, itemId], map: "idx_req_labels_item")
-  @@index([tenantId, projectId, labelId], map: "idx_req_labels_label")
-  @@map("requirement_labels")
-}
-
-model TaskLabels {
-  tenantId  String        @map("tenant_id") @db.Char(36)
-  projectId String        @map("project_id") @db.Char(36)
-  itemId    String        @map("item_id") @db.Char(36)
-  labelId   String        @map("label_id") @db.Char(36)
-  task      Tasks         @relation(fields: [tenantId, projectId, itemId], references: [tenantId, projectId, id], onDelete: Cascade, onUpdate: Restrict)
-  label     ProjectLabels @relation(fields: [tenantId, projectId, labelId], references: [tenantId, projectId, id], onDelete: Cascade, onUpdate: Restrict)
-
-  @@id([itemId, labelId])
-  @@index([tenantId, projectId, itemId], map: "idx_task_labels_item")
-  @@index([tenantId, projectId, labelId], map: "idx_task_labels_label")
-  @@map("task_labels")
 }
 
 model RequirementSourceSnapshots {

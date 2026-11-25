@@ -1,7 +1,6 @@
 import { TruncatedText } from '@/components/common/truncated-text';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowUpRight } from 'lucide-react';
-import { LabelBadges } from '@/features/labels';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { CopyCodeButton } from '@/components/business/copy-code-button';
@@ -63,13 +62,8 @@ export function requirementOverviewColumns(
             />
           }
         >
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span data-overflow-text className="min-w-0 flex-1 truncate font-medium">
-              {row.original.title}
-            </span>
-            <span className="flex min-w-0 max-w-[45%] items-center gap-2 overflow-hidden text-[11px] text-muted-foreground [&>div]:flex-nowrap">
-              <LabelBadges labels={(row.original.labels ?? []).slice(0, 2)} />
-            </span>
+          <span data-overflow-text className="min-w-0 flex-1 truncate font-medium">
+            {row.original.title}
           </span>
           <ArrowUpRight
             className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"

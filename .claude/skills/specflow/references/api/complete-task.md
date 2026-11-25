@@ -73,7 +73,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 | data 字段        | 结构                                                                                                                                                                                                                                                |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `task`           | object；字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, parentTaskId, labels, status, requirementId, estimateHours, dueDate, documents, descriptionMd, blockedReason |
+| `task`           | object；字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, parentTaskId, status, requirementId, estimateHours, dueDate, documents, descriptionMd, blockedReason |
 | `commentId`      | string / null (uuid)                                                                                                                                                                                                                                |
 | `appliedVersion` | integer                                                                                                                                                                                                                                             |
 | `replayed`       | boolean                                                                                                                                                                                                                                             |
@@ -84,4 +84,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerCompleteMyTask; sha256: 511c00a2716003e42fe0364b4150ffa07e753f17bf02cc5130281fbf708fdaf2; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerCompleteMyTask; sha256: 7c0cb249710560f53a8339b41851c78784e78c06a7a028a266f7159f562eb5e5; source: server/openapi.json; checked: 2026-11-11 -->

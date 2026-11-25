@@ -5,7 +5,6 @@ import {
   resourceMarkdown,
 } from '../../common/rich-text/rich-text.js';
 import { taskListCount } from './task-list-count.js';
-import { replaceLabels } from '../labels/label-links.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { inlineAttachmentIds } from '../attachments/markdown-references.js';
@@ -40,7 +39,6 @@ import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 import * as dto from './dto/tasks.dto.js';
 const summarySelect = {
   parentTaskId: true,
-  labelLinks: { select: { label: { select: { id: true, name: true, color: true } } } },
   requirementId: true,
   estimateHours: true,
   dueDate: true,
@@ -120,7 +118,6 @@ function taskPatchData(
 function summary(row: Summary) {
   return dto.taskSummary.parse({
     parentTaskId: row.parentTaskId,
-    labels: row.labelLinks.map((link) => link.label),
     requirementId: row.requirementId,
     estimateHours: row.estimateHours?.toFixed(2) ?? null,
     dueDate: row.dueDate?.toISOString().slice(0, 10) ?? null,
@@ -171,8 +168,8 @@ export class TasksService {
         projectId,
         resource: 'tasks',
         parentTaskId: query.parentTaskId ?? null,
-        labelId: query.labelId ?? null,
         code: query.code ?? null,
+        ...(query.q ? { q: query.q } : {}),
         requirementId: query.requirementId ?? null,
         unlinked: query.unlinked ?? false,
         dueFrom: query.dueFrom ?? null,
@@ -190,8 +187,10 @@ export class TasksService {
         tenantId,
         projectId,
         ...(query.code ? { code: query.code } : {}),
+        ...(query.q
+          ? { OR: [{ code: { contains: query.q } }, { title: { contains: query.q } }] }
+          : {}),
         ...(query.parentTaskId ? { parentTaskId: query.parentTaskId } : {}),
-        ...(query.labelId ? { labelLinks: { some: { labelId: query.labelId } } } : {}),
         ...(query.unlinked
           ? { requirementId: null }
           : query.requirementId
@@ -258,21 +257,6 @@ export class TasksService {
         },
       };
     });
-  }
-  async responseInTransaction(
-    tx: Prisma.TransactionClient,
-    actor: Actor,
-    tenantId: string,
-    projectId: string,
-    id: string,
-  ) {
-    await this.access.project(actor, tenantId, projectId, { tx });
-    const row = await tx.tasks.findFirst({
-      where: { tenantId, projectId, id },
-      select: detailSelect,
-    });
-    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    return detail(row);
   }
   async get(actor: Actor, tenantId: string, projectId: string, id: string) {
     return this.db.$transaction(async (tx) => {
@@ -591,10 +575,6 @@ export class TasksService {
       objectType: 'task',
       objectId: row.id,
     });
-    if (body.labelIds?.length) {
-      await replaceLabels(tx, tenantId, projectId, row.id, 'task', body.labelIds);
-      return this.responseInTransaction(tx, actor, tenantId, projectId, row.id);
-    }
     return detail(row);
   }
   async patch(
@@ -661,8 +641,6 @@ export class TasksService {
         body,
         targetRequirement,
       );
-      if (body.labelIds !== undefined)
-        await replaceLabels(tx, tenantId, projectId, id, 'task', body.labelIds);
       const updatedAt = new Date();
       const version = old.version + 1;
       const changedDocuments =
@@ -726,12 +704,6 @@ export class TasksService {
         objectType: 'task',
         objectId: id,
       });
-      const labels = body.labelIds?.length
-        ? await tx.projectLabels.findMany({
-            where: { tenantId, projectId, id: { in: body.labelIds } },
-            select: { id: true, name: true, color: true },
-          })
-        : [];
       return dto.taskWriteResult.parse({
         id,
         version,
@@ -739,7 +711,6 @@ export class TasksService {
         ...(body.title === undefined ? {} : { title: body.title }),
         ...(body.priority === undefined ? {} : { priority: body.priority }),
         ...(body.assigneeId === undefined ? {} : { assignee }),
-        ...(body.labelIds === undefined ? {} : { labels }),
         ...(body.requirementId === undefined ? {} : { requirementId }),
         ...(body.iterationId !== undefined || iterationId !== old.iterationId
           ? { iterationId }

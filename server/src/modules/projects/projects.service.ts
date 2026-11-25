@@ -20,6 +20,7 @@ import { idempotent } from '../../common/utils/idempotency.js';
 import {
   projectResponseSchema,
   memberResponseSchema,
+  managedMemberResponseSchema,
   emptyResultSchema,
   memberRoleSchema,
 } from './dto/projects.dto.js';
@@ -372,7 +373,16 @@ export class ProjectsService {
     const [rows, total] = await this.db.$transaction([
       this.db.projectMembers.findMany({
         where,
-        include: { userIdRelation: { select: { displayName: true } } },
+        include: {
+          userIdRelation: {
+            select: {
+              displayName: true,
+              username: !candidates,
+              avatarUrl: !candidates,
+              status: !candidates,
+            },
+          },
+        },
         orderBy: { id: 'asc' },
         skip: input.offset,
         take: input.limit,
@@ -380,16 +390,25 @@ export class ProjectsService {
       this.db.projectMembers.count({ where }),
     ]);
     return {
-      items: rows.map((row) =>
-        memberResponseSchema.parse({
+      items: rows.map((row) => {
+        const user = row.userIdRelation;
+        const member = {
           id: row.id,
           userId: row.userId,
           role: row.role,
           status: row.status,
-          displayName: row.userIdRelation.displayName,
+          displayName: user.displayName,
           joinedAt: row.joinedAt.toISOString(),
-        }),
-      ),
+        };
+        return candidates
+          ? memberResponseSchema.parse(member)
+          : managedMemberResponseSchema.parse({
+              ...member,
+              username: user.username,
+              avatarUrl: user.avatarUrl,
+              accountStatus: user.status,
+            });
+      }),
       total,
       offset: input.offset,
       limit: input.limit,

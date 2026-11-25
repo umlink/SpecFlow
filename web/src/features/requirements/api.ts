@@ -39,7 +39,6 @@ const requirementPath = '/api/tenants/{tenantId}/projects/{projectId}/requiremen
 type ListQuery = NonNullable<NonNullable<operations['listRequirements']['parameters']>['query']>;
 export type RequirementFilters = {
   q?: string;
-  labelId?: string;
   status?: RequirementStatus;
   priority?: RequirementDetail['priority'];
   assigneeId?: string;
@@ -53,7 +52,6 @@ export function requirementFilterQuery(
 ): Omit<ListQuery, 'cursor' | 'limit'> {
   return {
     ...(filters.q?.trim() ? { q: filters.q.trim() } : {}),
-    ...(filters.labelId ? { labelId: filters.labelId } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.unassigned
@@ -134,7 +132,6 @@ export async function updateRequirementFields(
   fields: {
     priority?: RequirementDetail['priority'];
     assigneeId?: string | null;
-    labelIds?: string[];
     title?: string;
     descriptionMd?: string | null;
     acceptanceCriteriaMd?: string | null;

@@ -20,10 +20,12 @@ import { xlsxChunks } from './xlsx.js';
 import { xmindFile, type XmindCase } from './xmind.js';
 import { testCaseStep } from '../testing/dto/testing.dto.js';
 import { testCaseExportQuery } from './dto/exports.dto.js';
+import { entryTaskDimensionsSql } from '../timesheets/time-task-dimensions.js';
 type TaskQuery = z.infer<typeof taskExportQuery>;
 type RequirementQuery = z.infer<typeof requirementExportQuery>;
 type TimeQuery = z.infer<typeof timeExportQuery>;
 type DefectQuery = z.infer<typeof defectExportQuery>;
+const workItemColumns = Prisma.sql`x.id,x.title,x.status,x.priority,x.assignee_id AS assigneeId,u.display_name AS displayName,x.iteration_id AS iterationId,x.created_at AS createdAt,x.updated_at AS updatedAt`;
 export type ExportInput =
   | { kind: 'tasks'; query: TaskQuery }
   | { kind: 'requirements'; query: RequirementQuery }
@@ -121,17 +123,6 @@ export class ExportsService {
           return this.requirementBatch(context, input.query);
       }
     });
-  }
-  private workFilters(
-    kind: 'tasks' | 'requirements',
-    query: TaskQuery | RequirementQuery,
-    tid: string,
-    pid: string,
-  ) {
-    const labelTable = kind === 'tasks' ? Prisma.sql`task_labels` : Prisma.sql`requirement_labels`;
-    const filters = Prisma.sql`${this.fields(query)} ${query.labelId ? Prisma.sql`AND EXISTS (SELECT 1 FROM ${labelTable} l WHERE l.tenant_id=${tid} AND l.project_id=${pid} AND l.item_id=x.id AND l.label_id=${query.labelId})` : Prisma.empty}`,
-      select = Prisma.sql`x.id,x.title,x.status,x.priority,x.assignee_id AS assigneeId,u.display_name AS displayName,x.iteration_id AS iterationId,x.created_at AS createdAt,x.updated_at AS updatedAt`;
-    return { filters, select };
   }
   private async testCaseBatch(
     { tx, tid, pid, after, createdBefore }: ExportBatchContext,
@@ -316,14 +307,18 @@ export class ExportsService {
       ],
     }));
   }
-  private async timeBatch({ tx, pid, common }: ExportBatchContext, q: TimeQuery): Promise<Row[]> {
+  private async timeBatch(
+    { tx, tid, pid, common }: ExportBatchContext,
+    q: TimeQuery,
+  ): Promise<Row[]> {
     const query = q;
     if (query.startDate > query.endDate)
       throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
+    const dimensions = entryTaskDimensionsSql(tid, pid, Prisma.sql`x.task_id`, query);
     const rows = z
       .array(timeRow)
       .parse(
-        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ x.id,x.task_id AS taskId,x.user_id AS userId,u.display_name AS displayName,x.work_date AS workDate,x.hours,x.note FROM time_entries x INNER JOIN users u ON u.id=x.user_id WHERE ${common} AND x.work_date>=${calendarDate(query.startDate)} AND x.work_date<=${calendarDate(query.endDate)} ${query.nonTask ? Prisma.sql`AND x.task_id IS NULL` : query.taskId ? Prisma.sql`AND x.task_id=${query.taskId}` : Prisma.empty} ${query.userId ? Prisma.sql`AND x.user_id=${query.userId}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
+        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ x.id,x.task_id AS taskId,x.user_id AS userId,u.display_name AS displayName,x.work_date AS workDate,x.hours,x.note FROM time_entries x INNER JOIN users u ON u.id=x.user_id WHERE ${common} AND x.work_date>=${calendarDate(query.startDate)} AND x.work_date<=${calendarDate(query.endDate)} ${query.nonTask ? Prisma.sql`AND x.task_id IS NULL` : query.taskId ? Prisma.sql`AND x.task_id=${query.taskId}` : Prisma.empty} ${query.userId ? Prisma.sql`AND x.user_id=${query.userId}` : Prisma.empty} ${dimensions} ORDER BY x.id LIMIT ${query.limit}`,
       );
     return rows.map((row) => ({
       id: row.id,
@@ -339,18 +334,11 @@ export class ExportsService {
       ],
     }));
   }
-  private async taskBatch(
-    { tx, tid, pid, common }: ExportBatchContext,
-    q: TaskQuery,
-  ): Promise<Row[]> {
-    const { filters, select } = this.workFilters('tasks', q, tid, pid);
-    const query = q;
-
-    const t = q;
+  private async taskBatch({ tx, pid, common }: ExportBatchContext, q: TaskQuery): Promise<Row[]> {
     const rows = z
       .array(taskRow)
       .parse(
-        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select},x.requirement_id AS requirementId,x.estimate_hours AS estimate,x.due_date AS dueDate FROM tasks x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ${t.parentTaskId ? Prisma.sql`AND x.parent_task_id=${t.parentTaskId}` : Prisma.empty} ${t.unlinked ? Prisma.sql`AND x.requirement_id IS NULL` : t.requirementId ? Prisma.sql`AND x.requirement_id=${t.requirementId}` : Prisma.empty} ${t.dueFrom ? Prisma.sql`AND x.due_date>=${calendarDate(t.dueFrom)}` : Prisma.empty} ${t.dueTo ? Prisma.sql`AND x.due_date<=${calendarDate(t.dueTo)}` : Prisma.empty} ORDER BY x.id LIMIT ${query.limit}`,
+        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${workItemColumns},x.requirement_id AS requirementId,x.estimate_hours AS estimate,x.due_date AS dueDate FROM tasks x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${this.fields(q)} ${q.parentTaskId ? Prisma.sql`AND x.parent_task_id=${q.parentTaskId}` : Prisma.empty} ${q.unlinked ? Prisma.sql`AND x.requirement_id IS NULL` : q.requirementId ? Prisma.sql`AND x.requirement_id=${q.requirementId}` : Prisma.empty} ${q.dueFrom ? Prisma.sql`AND x.due_date>=${calendarDate(q.dueFrom)}` : Prisma.empty} ${q.dueTo ? Prisma.sql`AND x.due_date<=${calendarDate(q.dueTo)}` : Prisma.empty} ORDER BY x.id LIMIT ${q.limit}`,
       );
     return rows.map((row) => ({
       id: row.id,
@@ -372,19 +360,16 @@ export class ExportsService {
     }));
   }
   private async requirementBatch(
-    { tx, tid, pid, common }: ExportBatchContext,
+    { tx, pid, common }: ExportBatchContext,
     q: RequirementQuery,
   ): Promise<Row[]> {
-    const query = q;
-    const { filters, select } = this.workFilters('requirements', q, tid, pid);
-    const keyword =
-      'q' in query && query.q
-        ? Prisma.sql`AND (x.title LIKE ${'%' + query.q + '%'} OR x.code LIKE ${'%' + query.q + '%'})`
-        : Prisma.empty;
+    const keyword = q.q
+      ? Prisma.sql`AND (x.title LIKE ${'%' + q.q + '%'} OR x.code LIKE ${'%' + q.q + '%'})`
+      : Prisma.empty;
     const rows = z
       .array(workRow)
       .parse(
-        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${select} FROM requirements x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${filters} ${keyword} ORDER BY x.id LIMIT ${query.limit}`,
+        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${workItemColumns} FROM requirements x LEFT JOIN users u ON u.id=x.assignee_id WHERE ${common} ${this.fields(q)} ${keyword} ORDER BY x.id LIMIT ${q.limit}`,
       );
     return rows.map((row) => ({
       id: row.id,

@@ -5,7 +5,6 @@ import {
   type SearchSelectRequest,
 } from '@/components/common/remote-search-select';
 import { listTasks } from '@/features/tasks';
-import { cn } from '@/lib/utils';
 
 const allTasks: SearchSelectOption = { value: 'all', label: '全部任务及非任务投入' };
 
@@ -25,13 +24,13 @@ export function TimeTaskFilter({
   onChange: (value: string) => void;
   className?: string;
 }) {
-  const [label, setLabel] = useState(selectedLabel);
+  const [selected, setSelected] = useState<SearchSelectOption | null>(null);
   const loadOptions = useCallback(
     async ({ search, cursor, limit, signal }: SearchSelectRequest) => {
       const page = await listTasks(
         tenantId,
         projectId,
-        search ? { code: search } : {},
+        { q: search },
         cursor ?? null,
         limit,
         signal,
@@ -47,8 +46,8 @@ export function TimeTaskFilter({
     },
     [tenantId, projectId],
   );
-  const option =
-    value === 'all' ? allTasks : { value, label: label ?? selectedLabel ?? '所选任务' };
+  const task = selected?.value === value ? selected : { value, label: selectedLabel ?? '所选任务' };
+  const option = value === 'all' ? allTasks : task;
   return (
     <RemoteSearchSelect
       label="关联任务筛选"
@@ -59,10 +58,10 @@ export function TimeTaskFilter({
       value={option}
       pinnedOptions={[allTasks]}
       onChange={(next) => {
-        setLabel(next?.label);
+        setSelected(next);
         onChange(next?.value ?? 'all');
       }}
-      className={cn('w-64', className)}
+      className={className}
     />
   );
 }

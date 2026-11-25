@@ -5,6 +5,8 @@ import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { JwtService } from '@nestjs/jwt';
+import { Readable } from 'node:stream';
+import ExcelJS from 'exceljs';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/bootstrap/setup-app.js';
 import { TimesheetsModule } from '../src/modules/timesheets/timesheets.module.js';
@@ -233,6 +235,8 @@ afterAll(async () => {
   await db.$transaction(async (tx) => {
     await tx.taskStatusHistory.deleteMany({ where: { tenantId } });
     await tx.tasks.deleteMany({ where: { tenantId } });
+    await tx.requirements.deleteMany({ where: { tenantId } });
+    await tx.iterations.deleteMany({ where: { tenantId } });
     await tx.projectMemberPeriods.deleteMany({ where: { tenantId } });
     await tx.projectMembers.deleteMany({ where: { tenantId } });
     await tx.projects.deleteMany({ where: { tenantId } });
@@ -602,7 +606,6 @@ describe('timesheets real Fastify/MySQL', () => {
     expect(summary.cumulative.selectionBasis).toBe('member_historical_entries');
     expect(summary.cumulative.unestimated.actualHours).toBe('1.00');
     expect(summary.cumulative.unestimated.deviationApplicable).toBe(false);
-    expect(summary.reference.memberCount).toBe(1);
     const grouped = summaryResponseSchema.parse(
       (
         await request('GET', owner, p1, '/time-summary?' + range(shift(-1)) + '&groupBy=user')
@@ -610,7 +613,20 @@ describe('timesheets real Fastify/MySQL', () => {
     );
     expect(grouped.interval.groupCount).toBe(2);
     expect(grouped.members).toHaveLength(2);
-    expect(grouped.reference.memberCount).toBe(3);
+    expect(grouped.members?.map((row) => row.userId)).toEqual([member, other]);
+    expect(grouped.members?.[0]?.displayName).toBeTruthy();
+    const next = summaryResponseSchema.parse(
+      (
+        await request(
+          'GET',
+          owner,
+          p1,
+          '/time-summary?' + range(shift(-1)) + '&groupBy=user&offset=1&limit=1',
+        )
+      ).json<unknown>(),
+    );
+    expect(next.interval.groupCount).toBe(2);
+    expect(next.members).toEqual([grouped.members?.[1]]);
 
     expect((await request('GET', member, p1, query.replace(member, other))).statusCode).toBe(403);
     expect(
@@ -620,37 +636,76 @@ describe('timesheets real Fastify/MySQL', () => {
       (await request('GET', member, p1, '/time-summary?' + range())).json<unknown>(),
     );
     expect(aggregate.members).toBeUndefined();
-    expect(aggregate.reference.memberCount).toBe(3);
+    expect(aggregate.interval.totalHours).toBe('4.50');
   });
-  it('counts historical member periods in tenant calendar boundaries and deduplicates interval entries', async () => {
-    // 16:30Z is 00:30 of the following Asia/Shanghai calendar day.
-    const yesterday = shift(-1),
-      joined = new Date(yesterday + 'T16:30:00Z');
-    await db.projectMemberPeriods.updateMany({
-      where: { tenantId, projectId: p1, userId: other },
-      data: { joinedAt: joined, leftAt: new Date(joined.getTime() + 3600000) },
+  it('intersects requirement, iteration and member filters for entries, analysis and export', async () => {
+    const iterationId = newId();
+    const requirementId = newId();
+    const avatarUrl = 'https://example.test/member-avatar.png';
+    await db.users.update({ where: { id: member }, data: { avatarUrl } });
+    await db.iterations.create({
+      data: {
+        id: iterationId,
+        tenantId,
+        projectId: p1,
+        code: fixtureCode('I'),
+        name: '工时迭代',
+        plannedStartDate: calendarDate(shift(-7)),
+        plannedEndDate: calendarDate(today),
+        createdBy: owner,
+      },
     });
-    const previous = summaryResponseSchema.parse(
-      (
-        await request('GET', owner, p1, '/time-summary?' + range(yesterday, yesterday))
-      ).json<unknown>(),
-    );
-    expect(previous.reference.memberCount).toBe(2);
-    const current = summaryResponseSchema.parse(
-      (await request('GET', owner, p1, '/time-summary?' + range())).json<unknown>(),
-    );
-    expect(current.reference.memberCount).toBe(3);
-    await create(owner, p1, { userId: other, workDate: yesterday });
-    const withEntries = summaryResponseSchema.parse(
-      (
-        await request('GET', owner, p1, '/time-summary?' + range(yesterday, yesterday))
-      ).json<unknown>(),
-    );
-    expect(withEntries.reference.memberCount).toBe(3);
-    await db.projectMemberPeriods.updateMany({
-      where: { tenantId, projectId: p1, userId: other },
-      data: { joinedAt: new Date(Date.now() - 100 * 86400000), leftAt: null },
+    await db.requirements.create({
+      data: {
+        id: requirementId,
+        tenantId,
+        projectId: p1,
+        code: fixtureCode('R'),
+        title: '工时需求',
+        status: 'confirmed',
+        priority: 'P2',
+        createdBy: owner,
+      },
     });
+    await db.tasks.update({ where: { id: task }, data: { requirementId, iterationId } });
+    await db.tasks.update({ where: { id: unestimated }, data: { requirementId } });
+    const included = await create(member, p1, { taskId: task, hours: '1.50' });
+    await create(other, p1, { taskId: task, hours: '2.00' });
+    await create(member, p1, { taskId: unestimated, hours: '3.00' });
+    await create(member, p1, { hours: '4.00' });
+
+    const requirement = range() + '&requirementId=' + requirementId;
+    const scoped = requirement + '&iterationId=' + iterationId;
+    const personal = scoped + '&userId=' + member;
+    const allRequirement = await request('GET', owner, p1, '/time-entries?' + requirement);
+    expect(entriesListSchema.parse(allRequirement.json<unknown>()).total).toBe(3);
+    const response = await request('GET', owner, p1, '/time-entries?' + personal);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(entriesListSchema.parse(response.json<unknown>()).items).toEqual([
+      { ...included, user: { ...included.user, avatarUrl } },
+    ]);
+    const grouped = await request('GET', owner, p1, '/time-summary?' + scoped + '&groupBy=user');
+    expect(grouped.statusCode, grouped.body).toBe(200);
+    expect(summaryResponseSchema.parse(grouped.json<unknown>())).toMatchObject({
+      interval: { totalHours: '3.50', nonTaskHours: '0.00', groupCount: 2 },
+      cumulative: { selectionBasis: 'filtered_tasks', active: { taskCount: 1 } },
+      members: [
+        { userId: other, hours: '2.00' },
+        { userId: member, hours: '1.50' },
+      ],
+    });
+    const own = await request('GET', member, p1, '/time-summary?' + personal);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(summaryResponseSchema.parse(own.json<unknown>()).interval.totalHours).toBe('1.50');
+    expect(
+      (await request('GET', member, p1, '/time-entries?' + scoped + '&userId=' + other)).statusCode,
+    ).toBe(403);
+    const excel = await request('GET', owner, p1, '/exports/time-entries.xlsx?' + personal);
+    expect(excel.statusCode, excel.body).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.read(Readable.from([excel.rawPayload]));
+    expect(book.getWorksheet(1)?.rowCount).toBe(2);
+    expect(book.getWorksheet(1)?.getCell('A2').value).toBe(included.id);
   });
   it('snapshots task work-date sums only up to the supplied statsAsOf cutoff', async () => {
     const row = await create(member, p1, { taskId: task, hours: '4.00' });

@@ -12,7 +12,6 @@ import {
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
 import { PriorityBadge } from '@/components/business/priority-badge';
-import { LabelBadges } from '@/features/labels';
 import { taskStatusLabels } from '@/features/projects';
 import { cn } from '@/lib/utils';
 import { boardStatuses } from './board-policy';
@@ -147,7 +146,6 @@ export function TaskBoardCard({
               <span className="truncate">{task.assignee?.displayName ?? '未分配'}</span>
             </span>
           </div>
-          {task.labels?.length ? <LabelBadges labels={task.labels.slice(0, 3)} /> : null}
           {task.parentTaskId && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <GitBranch className="size-3" />

@@ -70,7 +70,7 @@ export function ProjectMemberSearchSelect({
       loadOptions={loadOptions}
       value={option}
       pinnedOptions={pinnedOptions}
-      className={cn(mode === 'assign' ? 'min-w-0 max-w-40' : 'w-36', className)}
+      className={cn(mode === 'assign' && 'max-w-[min(10rem,100%)]', className)}
       popupClassName={popupClassName}
       disabled={disabled}
       onChange={(next) => {

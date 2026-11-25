@@ -131,7 +131,7 @@ export function TableCellEdit({
             ) : (
               <Input
                 className={
-                  variant === 'compact' ? 'border-transparent bg-secondary shadow-none' : undefined
+                  variant === 'compact' ? 'shadow-none' : undefined
                 }
                 maxLength={maxLength}
                 id={fieldId}

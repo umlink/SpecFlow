@@ -303,6 +303,36 @@ describe('tasks basic APIs and relationship invariants', () => {
     expect(page.items.find((item) => item.id === linked.id)?.requirement).toEqual(expected);
     expect(page.items.find((item) => item.id === unlinked.id)?.requirement).toBeNull();
   });
+  it('matches task code and title fragments within the project and binds search cursors', async () => {
+    const first = await create({ title: '验收录入弹框' });
+    const second = await create({ title: '验收工时汇总' });
+    await create({ title: '其他工作' });
+    const q = encodeURIComponent('验收');
+    const response = await f.request(f.member, 'GET', `/tasks?q=${q}&limit=1`);
+    expect(response.statusCode, response.body).toBe(200);
+    const page = dto.taskList.parse(response.json<unknown>());
+    expect(page.total).toBe(2);
+    expect(page.items).toHaveLength(1);
+    expect(page.pageInfo.nextCursor).not.toBeNull();
+    const cursor = encodeURIComponent(page.pageInfo.nextCursor ?? '');
+    const next = await f.request(f.member, 'GET', `/tasks?q=${q}&limit=1&cursor=${cursor}`);
+    expect(next.statusCode, next.body).toBe(200);
+    const nextPage = dto.taskList.parse(next.json<unknown>());
+    expect(nextPage.total).toBe(2);
+    expect([...page.items, ...nextPage.items].map(({ id }) => id).sort()).toEqual(
+      [first.id, second.id].sort(),
+    );
+    const fragment = encodeURIComponent(first.code.slice(1));
+    const byCode = await f.request(f.member, 'GET', `/tasks?q=${fragment}`);
+    expect(byCode.statusCode, byCode.body).toBe(200);
+    expect(dto.taskList.parse(byCode.json<unknown>()).items).toEqual([
+      expect.objectContaining({ id: first.id }),
+    ]);
+    expect(
+      (await f.request(f.member, 'GET', `/tasks?q=${fragment}&cursor=${cursor}`)).statusCode,
+    ).toBe(400);
+    expect((await f.request(f.outsider, 'GET', `/tasks?q=${q}`)).statusCode).toBe(404);
+  });
   it('deduplicates creation, prevents same-version overwrites and refuses replay after deletion', async () => {
     const key = newId(),
       body = { title: 'Idempotent' };

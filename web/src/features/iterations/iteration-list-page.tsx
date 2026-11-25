@@ -170,7 +170,7 @@ export function IterationListPage() {
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <DropdownMenu>
-          <DropdownMenuTrigger render={<FilterTrigger className="w-32" aria-label="按状态筛选" />}>
+          <DropdownMenuTrigger render={<FilterTrigger aria-label="按状态筛选" />}>
             {status ? (
               <StatusBadge status={status} label={iterationStatusLabels[status]} />
             ) : (
@@ -194,7 +194,7 @@ export function IterationListPage() {
           </DropdownMenuContent>
         </DropdownMenu>
         <form
-          className="flex min-w-0 flex-wrap gap-2"
+          className="flex min-w-0 max-w-full items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             searchSubmit.submit(() => update({ code: codeDraft.trim() || null }));
@@ -205,7 +205,7 @@ export function IterationListPage() {
             onChange={(event) => setCodeDraft(event.target.value)}
             placeholder="按编码，如 DEMO-I-1"
             aria-label="按业务编码查询"
-            className="h-7 w-36 border-transparent bg-secondary text-xs"
+            className="w-auto min-w-[min(12ch,50%)] field-sizing-content text-xs"
           />
           <QuerySubmitButton pending={searchSubmit.pending} />
         </form>

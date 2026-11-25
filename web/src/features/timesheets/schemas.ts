@@ -20,7 +20,11 @@ export const entrySchema = z.object({
   id: z.uuid(),
   projectId: z.uuid(),
   taskId: z.uuid().nullable(),
-  user: z.object({ id: z.uuid(), displayName: z.string() }),
+  user: z.object({
+    id: z.uuid(),
+    displayName: z.string(),
+    avatarUrl: z.string().nullable().optional(),
+  }),
   workDate: date,
   hours: hoursSchema,
   note: z.string().nullable(),
@@ -95,20 +99,19 @@ export const timeSummarySchema = z.object({
   }),
   cumulative: z.object({
     label: z.literal('整个任务累计'),
-    selectionBasis: z.enum(['project_tasks', 'explicit_task', 'member_historical_entries']),
+    selectionBasis: z.enum([
+      'project_tasks',
+      'explicit_task',
+      'member_historical_entries',
+      'filtered_tasks',
+    ]),
     active: cumulative,
     cancelled: cumulative,
     unestimated: cumulative,
   }),
-  reference: z.object({
-    memberCount: count,
-    workdayCount: count,
-    standardDailyHours: hoursSchema,
-    capacityHours: hoursSchema,
-    ratio: hoursSchema.nullable(),
-    basis: z.literal('uniform_work_schedule'),
-  }),
-  members: z.array(z.object({ userId: z.uuid(), hours: hoursSchema })).optional(),
+  members: z
+    .array(z.object({ userId: z.uuid(), displayName: z.string(), hours: hoursSchema }))
+    .optional(),
   offset: count,
   limit: count,
 }) satisfies z.ZodType<

@@ -22,7 +22,6 @@ const cacheFiltersSchema = z
     iterationId: z.string().optional(),
     unplanned: z.boolean().optional(),
     code: z.string().optional(),
-    labelId: z.string().optional(),
   })
   .strict() satisfies z.ZodType<TaskFilters>;
 
@@ -36,8 +35,7 @@ function matches(task: TaskSummary, filters: TaskFilters): boolean {
     (!filters.unlinked || task.requirementId === null) &&
     (!filters.iterationId || task.iterationId === filters.iterationId) &&
     (!filters.unplanned || task.iterationId === null) &&
-    (!filters.code || task.code.toUpperCase() === filters.code.trim().toUpperCase()) &&
-    (!filters.labelId || Boolean(task.labels?.some((label) => label.id === filters.labelId)))
+    (!filters.code || task.code.toUpperCase() === filters.code.trim().toUpperCase())
   );
 }
 
@@ -85,7 +83,6 @@ export function syncTaskListWrite(
     const next = {
       ...previous,
       ...updated,
-      labels: updated.labels ?? previous.labels,
       ...(requirementChanged && { requirement: undefined }),
     };
     const keep = matches(next, parsed.data);

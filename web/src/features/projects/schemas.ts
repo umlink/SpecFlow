@@ -133,13 +133,23 @@ export const memberSchema = z.object({
   status: z.string(),
   joinedAt: instant,
 }) satisfies z.ZodType<
-  operations['listProjectMembers']['responses'][200]['content']['application/json']['data']['items'][number]
+  operations['listProjectMemberCandidates']['responses'][200]['content']['application/json']['data']['items'][number]
 >;
 export const memberListSchema = z.object({
   items: z.array(memberSchema).max(100),
   total: count,
   offset: count,
   limit: count,
+}) satisfies z.ZodType<
+  operations['listProjectMemberCandidates']['responses'][200]['content']['application/json']['data']
+>;
+const managedMemberSchema = memberSchema.extend({
+  username: z.string(),
+  avatarUrl: z.string().max(500).nullable(),
+  accountStatus: z.string(),
+});
+export const managedMemberListSchema = memberListSchema.extend({
+  items: z.array(managedMemberSchema).max(100),
 }) satisfies z.ZodType<
   operations['listProjectMembers']['responses'][200]['content']['application/json']['data']
 >;
@@ -249,5 +259,6 @@ export type ProjectOverview = z.infer<typeof overviewSchema>;
 export type ProjectFormValues = z.infer<typeof projectFormSchema>;
 export type ProjectSettingsFormValues = z.infer<typeof projectSettingsFormSchema>;
 export type ProjectMember = z.infer<typeof memberSchema>;
+export type ManagedProjectMemberList = z.infer<typeof managedMemberListSchema>;
 export type ProjectMemberList = z.infer<typeof memberListSchema>;
 export type TenantMember = z.infer<typeof tenantMemberSchema>;

@@ -4,7 +4,6 @@ import {
   type SearchSelectOption,
   type SearchSelectRequest,
 } from '@/components/common/remote-search-select';
-import { cn } from '@/lib/utils';
 import { listRequirements } from './api';
 
 const assignOptions = [{ value: '', label: '不关联需求' }];
@@ -95,7 +94,7 @@ export function RequirementSearchSelect({
       ]}
       loadOptions={loadOptions}
       disabled={disabled}
-      className={cn('w-60 max-w-full', className)}
+      className={className}
       popupClassName={popupClassName}
       pinnedOptions={options}
       value={option}

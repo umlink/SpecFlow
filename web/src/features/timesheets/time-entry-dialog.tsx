@@ -61,6 +61,7 @@ export function TimeEntryDialog({
   policy,
   entry,
   fixedTask,
+  initialTaskId,
   date,
   disabled = false,
   recordUserId,
@@ -74,6 +75,7 @@ export function TimeEntryDialog({
   policy: TimePolicy;
   entry?: TimeEntry;
   fixedTask?: string | null;
+  initialTaskId?: string;
   date?: string;
   disabled?: boolean;
   recordUserId?: string;
@@ -92,7 +94,7 @@ export function TimeEntryDialog({
   const form = useForm<EntryFormValues>({
     resolver: zodResolver(entryFormSchema(policy)),
     defaultValues: {
-      taskId: entry?.taskId ?? fixedTask ?? 'none',
+      taskId: entry?.taskId ?? fixedTask ?? initialTaskId ?? 'none',
       workDate: entry?.workDate ?? date ?? policy.today,
       hours: entry?.hours ?? '',
       note: entry?.note ?? '',
@@ -246,8 +248,7 @@ export function TimeEntryDialog({
                 projectId={projectId}
                 value={taskId}
                 onChange={(value) => form.setValue('taskId', value, { shouldDirty: true })}
-                disabled={locked}
-                enabled={open}
+                disabled={locked || !open}
               />
             )}
             {entry && fixedTask !== undefined && (

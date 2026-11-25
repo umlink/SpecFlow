@@ -103,24 +103,13 @@ it('returns only patched fields and preserves canonical content and the committe
     (await f.request(f.member, 'PATCH', `/requirements/${row.id}`, { version: 2, title: 'Stale' }))
       .statusCode,
   ).toBe(409);
-  const label = await f.db.projectLabels.create({
-    data: {
-      id: newId(),
-      tenantId: f.tenantId,
-      projectId: f.projectId,
-      name: 'Important',
-      color: 'blue',
-    },
-  });
-  const relations = await f.request(f.member, 'PATCH', `/requirements/${row.id}`, {
+  const assignment = await f.request(f.member, 'PATCH', `/requirements/${row.id}`, {
     version: 3,
     assigneeId: f.member.userId,
-    labelIds: [label.id],
   });
-  expect(relations.statusCode, relations.body).toBe(200);
-  expect(relations.json<unknown>()).toMatchObject({
+  expect(assignment.statusCode, assignment.body).toBe(200);
+  expect(assignment.json<unknown>()).toMatchObject({
     assignee: { id: f.member.userId, displayName: 'member' },
-    labels: [{ id: label.id, name: 'Important', color: 'blue' }],
   });
   const attachment = await f.request(f.member, 'PATCH', `/requirements/${row.id}`, {
     version: 4,

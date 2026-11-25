@@ -4,7 +4,6 @@ import {
   readDocuments,
   resourceMarkdown,
 } from '../../common/rich-text/rich-text.js';
-import { replaceLabels } from '../labels/label-links.js';
 import { inlineAttachmentReferences } from '../attachments/markdown-references.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
@@ -30,7 +29,6 @@ import { taskStatusValues } from '../work-items/work-item-status.js';
 import { historyQuery, historyResponse } from '../work-items/work-item.dto.js';
 import * as dto from './dto/requirements.dto.js';
 const summarySelect = {
-  labelLinks: { select: { label: { select: { id: true, name: true, color: true } } } },
   id: true,
   code: true,
   projectId: true,
@@ -54,7 +52,6 @@ type Summary = Prisma.RequirementsGetPayload<{ select: typeof summarySelect }>;
 type Detail = Prisma.RequirementsGetPayload<{ select: typeof detailSelect }>;
 function summary(row: Summary) {
   return dto.requirementSummary.parse({
-    labels: row.labelLinks.map((link) => link.label),
     id: row.id,
     code: row.code,
     projectId: row.projectId,
@@ -115,7 +112,6 @@ export class RequirementsService {
         projectId,
         resource: 'requirements',
         ...(query.q ? { q: query.q } : {}),
-        labelId: query.labelId ?? null,
         code: query.code ?? null,
         sort: 'updatedAt_desc_id_desc',
         status: query.status ?? null,
@@ -133,7 +129,6 @@ export class RequirementsService {
         ...(query.q
           ? { OR: [{ title: { contains: query.q } }, { code: { contains: query.q } }] }
           : {}),
-        ...(query.labelId ? { labelLinks: { some: { labelId: query.labelId } } } : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.priority ? { priority: query.priority } : {}),
         ...(query.unassigned
@@ -174,21 +169,6 @@ export class RequirementsService {
         },
       };
     });
-  }
-  async responseInTransaction(
-    tx: Prisma.TransactionClient,
-    actor: Actor,
-    tenantId: string,
-    projectId: string,
-    id: string,
-  ) {
-    await this.access.project(actor, tenantId, projectId, { tx });
-    const row = await tx.requirements.findFirst({
-      where: { tenantId, projectId, id },
-      select: detailSelect,
-    });
-    if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    return detail(row);
   }
   async get(actor: Actor, tenantId: string, projectId: string, id: string) {
     return this.db.$transaction(async (tx) => {
@@ -347,10 +327,6 @@ export class RequirementsService {
             objectType: 'requirement',
             objectId: row.id,
           });
-          if (body.labelIds?.length) {
-            await replaceLabels(tx, tenantId, projectId, row.id, 'requirement', body.labelIds);
-            return this.responseInTransaction(tx, actor, tenantId, projectId, row.id);
-          }
           return detail(row);
         },
       );
@@ -368,7 +344,6 @@ export class RequirementsService {
       ...(body.title === undefined ? {} : { title: result.title }),
       ...(body.priority === undefined ? {} : { priority: result.priority }),
       ...(body.assigneeId === undefined ? {} : { assignee: result.assignee }),
-      ...(body.labelIds === undefined ? {} : { labels: result.labels }),
       ...(body.descriptionMd === undefined ? {} : { descriptionMd: result.descriptionMd }),
       ...(body.acceptanceCriteriaMd === undefined
         ? {}
@@ -425,10 +400,6 @@ export class RequirementsService {
           if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           if (old.version !== body.version)
             throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-          const labels =
-            body.labelIds === undefined
-              ? undefined
-              : await replaceLabels(tx, tenantId, projectId, id, 'requirement', body.labelIds);
           const updatedAt = new Date();
           const row = {
             ...old,
@@ -538,7 +509,6 @@ export class RequirementsService {
             title: row.title,
             priority: body.priority,
             assignee,
-            labels,
             descriptionMd: row.descriptionMd,
             acceptanceCriteriaMd: row.acceptanceCriteriaMd,
             documents: readDocuments(row.documents),

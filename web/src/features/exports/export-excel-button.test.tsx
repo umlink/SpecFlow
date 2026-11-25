@@ -37,7 +37,7 @@ describe('export Excel button', () => {
         projectId={projectId}
         kind="time-entries"
         label="导出工时 Excel"
-        range={{ startDate: '2026-10-23', endDate: '2026-10-29' }}
+        filters={{ startDate: '2026-10-23', endDate: '2026-10-29' }}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /导出工时 Excel/ }));
@@ -47,7 +47,7 @@ describe('export Excel button', () => {
         projectId,
         expect.objectContaining({
           kind: 'time-entries',
-          range: {
+          filters: {
             startDate: '2026-10-23',
             endDate: '2026-10-29',
           },
@@ -65,7 +65,7 @@ describe('export Excel button', () => {
         projectId={projectId}
         kind="time-entries"
         label="导出工时 Excel"
-        range={{ startDate: '2026-10-23', endDate: '2026-10-29' }}
+        filters={{ startDate: '2026-10-23', endDate: '2026-10-29' }}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /导出工时 Excel/ }));

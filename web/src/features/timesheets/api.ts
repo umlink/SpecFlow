@@ -10,20 +10,25 @@ import {
   timeSummarySchema,
 } from './schemas';
 import type { DateRange } from './schemas';
-export type EntriesFilter = DateRange & {
-  userId?: string;
+export type TimeTaskScope = {
   taskId?: string;
-  nonTask?: 'true';
-  limit: number;
-  cursor?: string;
+  requirementId?: string;
+  iterationId?: string;
 };
-export type SummaryFilter = DateRange & {
-  userId?: string;
-  taskId?: string;
-  groupBy: 'none' | 'task' | 'user';
-  offset: number;
-  limit: number;
-};
+export type EntriesFilter = DateRange &
+  TimeTaskScope & {
+    userId?: string;
+    nonTask?: 'true';
+    limit: number;
+    cursor?: string;
+  };
+export type SummaryFilter = DateRange &
+  TimeTaskScope & {
+    userId?: string;
+    groupBy: 'none' | 'task' | 'user';
+    offset: number;
+    limit: number;
+  };
 export function getTimePolicy(
   tenantId: string,
   projectId: string | undefined,

@@ -1,4 +1,3 @@
-import { LabelsModule } from './modules/labels/labels.module.js';
 import { TestingModule } from './modules/testing/testing.module.js';
 import { DefectsModule } from './modules/defects/defects.module.js';
 import { DeveloperAccessModule } from './modules/developer-access/developer-access.module.js';
@@ -81,7 +80,6 @@ import { HealthModule } from './modules/health/health.module.js';
     ProjectsModule,
     RecoveryModule,
     DeveloperAccessModule,
-    LabelsModule,
     TestingModule,
     DefectsModule,
   ],

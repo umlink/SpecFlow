@@ -1,6 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowUpRight, GitBranch } from 'lucide-react';
-import { LabelBadges } from '@/features/labels';
 import { CopyCodeButton } from '@/components/business/copy-code-button';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { TaskInlineField } from './task-inline-edit-controls';
@@ -49,20 +48,15 @@ export function taskTableColumns(
             />
           }
         >
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span data-overflow-text className="min-w-0 flex-1 truncate font-medium">
-              {row.original.title}
-            </span>
-            <span className="flex min-w-0 max-w-[45%] items-center gap-2 overflow-hidden text-[11px] text-muted-foreground [&>div]:flex-nowrap">
-              {row.original.parentTaskId && (
-                <span className="inline-flex shrink-0 items-center gap-1">
-                  <GitBranch className="size-3" aria-hidden="true" />
-                  子任务
-                </span>
-              )}
-              <LabelBadges labels={(row.original.labels ?? []).slice(0, 2)} />
-            </span>
+          <span data-overflow-text className="min-w-0 flex-1 truncate font-medium">
+            {row.original.title}
           </span>
+          {row.original.parentTaskId && (
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+              <GitBranch className="size-3" aria-hidden="true" />
+              子任务
+            </span>
+          )}
           <ArrowUpRight
             className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
             aria-hidden="true"

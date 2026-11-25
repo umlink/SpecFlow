@@ -29,9 +29,14 @@ export const entryDeleteSchema = z.strictObject({
   version: z.coerce.number().int().nonnegative().max(4294967295),
 });
 const rangeFields = { startDate: date, endDate: date };
+const taskDimensionFields = {
+  requirementId: z.uuid().optional(),
+  iterationId: z.uuid().optional(),
+};
 export const entriesQuerySchema = z
   .strictObject({
     ...rangeFields,
+    ...taskDimensionFields,
     userId: z.uuid().optional(),
     taskId: z.uuid().optional(),
     nonTask: z
@@ -41,7 +46,10 @@ export const entriesQuerySchema = z
     cursor: z.string().max(2000).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(20),
   })
-  .refine((value) => !(value.taskId && value.nonTask), 'Choose taskId or nonTask');
+  .refine(
+    (value) => !(value.nonTask && (value.taskId || value.requirementId || value.iterationId)),
+    'Non-task entries cannot be combined with task filters',
+  );
 export const timePolicyQuerySchema = z.strictObject({ projectId: z.uuid().optional() });
 export const timePolicySchema = z.strictObject({
   today: date,
@@ -54,6 +62,7 @@ export const timePolicySchema = z.strictObject({
 });
 export const summaryQuerySchema = z.strictObject({
   ...rangeFields,
+  ...taskDimensionFields,
   userId: z.uuid().optional(),
   taskId: z.uuid().optional(),
   groupBy: z.enum(['none', 'task', 'user']).default('none'),
@@ -88,8 +97,11 @@ export const entryResponseSchema = z.strictObject({
   note: z.string().nullable(),
   version: z.number().int(),
 });
+export const entryListItemSchema = entryResponseSchema.extend({
+  user: entryResponseSchema.shape.user.extend({ avatarUrl: z.string().nullable().optional() }),
+});
 export const entriesListSchema = z.strictObject({
-  items: z.array(entryResponseSchema),
+  items: z.array(entryListItemSchema),
   pageInfo: z.strictObject({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
   total: z.number().int(),
 });
@@ -115,20 +127,19 @@ export const summaryResponseSchema = z.strictObject({
   }),
   cumulative: z.strictObject({
     label: z.literal('整个任务累计'),
-    selectionBasis: z.enum(['project_tasks', 'explicit_task', 'member_historical_entries']),
+    selectionBasis: z.enum([
+      'project_tasks',
+      'explicit_task',
+      'member_historical_entries',
+      'filtered_tasks',
+    ]),
     active: cumulative,
     cancelled: cumulative,
     unestimated: cumulative,
   }),
-  reference: z.strictObject({
-    memberCount: z.number().int(),
-    workdayCount: z.number().int(),
-    standardDailyHours: z.string(),
-    capacityHours: z.string(),
-    ratio: z.string().nullable(),
-    basis: z.literal('uniform_work_schedule'),
-  }),
-  members: z.array(z.strictObject({ userId: z.uuid(), hours: z.string() })).optional(),
+  members: z
+    .array(z.strictObject({ userId: z.uuid(), displayName: z.string(), hours: z.string() }))
+    .optional(),
   offset: z.number().int(),
   limit: z.number().int(),
 });

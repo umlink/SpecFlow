@@ -64,7 +64,7 @@ export function SearchPage() {
       </header>
       <div className="flex flex-wrap items-center gap-3">
         <form
-          className="flex gap-2"
+          className="flex min-w-0 max-w-full items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             searchSubmit.submit(() => update({ q: draft.trim() || null }));
@@ -76,7 +76,7 @@ export function SearchPage() {
             onChange={(event) => setDraft(event.target.value)}
             placeholder="需求、任务或评论关键词"
             aria-label="搜索关键词"
-            className="w-72"
+            className="w-auto min-w-[min(12ch,50%)] field-sizing-content"
           />
           <QuerySubmitButton pending={searchSubmit.pending} label="搜索" />
         </form>
@@ -86,7 +86,7 @@ export function SearchPage() {
             update({ type: !value || value === 'all' ? null : String(value) })
           }
         >
-          <SelectTrigger className="w-36" aria-label="按内容类型筛选">
+          <SelectTrigger aria-label="按内容类型筛选">
             <SelectValue>{type ? searchTypeLabels[type] : '全部类型'}</SelectValue>
           </SelectTrigger>
           <SelectContent>

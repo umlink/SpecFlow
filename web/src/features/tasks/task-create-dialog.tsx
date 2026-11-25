@@ -300,7 +300,7 @@ export function CreateTaskDialog({
                     inputMode="decimal"
                     placeholder="未设置"
                     aria-invalid={Boolean(errors.estimateHours)}
-                    className="h-7 w-16 border-transparent bg-secondary px-2 text-[13px] shadow-none md:text-[13px]"
+                    className="h-7 w-16 px-2 text-[13px] shadow-none md:text-[13px]"
                     {...form.register('estimateHours')}
                   />
                 </div>

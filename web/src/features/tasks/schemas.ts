@@ -3,7 +3,6 @@ import {
   taskStatusSchema,
 } from '@/lib/work-item-definitions';
 import { documentsSchema } from '@/lib/rich-text';
-import { labelSummarySchema } from '@/features/labels';
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
@@ -17,7 +16,6 @@ const pageInfo = z.object({
 
 export const taskSummarySchema = z.object({
   parentTaskId: z.uuid().nullable().optional(),
-  labels: z.array(labelSummarySchema).optional(),
   id: z.uuid(),
   code: z.string(),
   projectId: z.uuid(),
@@ -64,7 +62,6 @@ export const taskWriteResultSchema = taskDetailSchema
     iterationId: true,
     estimateHours: true,
     dueDate: true,
-    labels: true,
     documents: true,
     descriptionMd: true,
     status: true,

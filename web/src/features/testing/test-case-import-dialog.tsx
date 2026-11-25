@@ -208,7 +208,7 @@ export function TestCaseImportDialog({
               tabIndex={0}
               aria-label="选择导入文件"
               aria-disabled={inputLocked}
-              className={`flex min-h-36 flex-col items-center justify-center rounded-lg border border-dashed p-5 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${inputLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${dragging ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}`}
+              className={`flex min-h-36 flex-col items-center justify-center rounded-lg border border-dashed p-5 text-center outline-none transition-colors focus-visible:control-focus ${inputLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${dragging ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}`}
               onClick={() => {
                 if (!inputLocked) fileInput.current?.click();
               }}

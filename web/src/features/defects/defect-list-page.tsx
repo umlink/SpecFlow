@@ -60,7 +60,6 @@ import type {
   DefectPriority,
 } from './schemas';
 
-const filterWidth = 'w-32 max-w-full';
 
 function parseIds(value: string | null): string[] {
   return (
@@ -338,7 +337,6 @@ export function DefectListPage() {
             mode="filter"
             includeUnlinked={false}
             showOptionDetails
-            className={`${filterWidth} min-w-0`}
             value={requirementIds[0] ?? ''}
             selectedLabel={selectedRequirement.data?.title}
             onChange={(value) => update({ requirementIds: value })}
@@ -353,7 +351,7 @@ export function DefectListPage() {
               })
             }
           >
-            <SelectTrigger className={filterWidth} aria-label="人员范围">
+            <SelectTrigger aria-label="人员范围">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -373,7 +371,7 @@ export function DefectListPage() {
           </Select>
           {personScope === 'selected' && (
             <DropdownMenu open={peopleOpen} onOpenChange={setPeopleOpen}>
-              <DropdownMenuTrigger render={<FilterTrigger className={filterWidth} />}>
+              <DropdownMenuTrigger render={<FilterTrigger />}>
                 <span className="truncate">
                   {personIds.length ? `已选 ${personIds.length} 人` : '选择人员'}
                 </span>
@@ -415,7 +413,7 @@ export function DefectListPage() {
             value={status || 'all'}
             onValueChange={(value) => update({ status: value === 'all' ? null : value })}
           >
-            <SelectTrigger className={filterWidth} aria-label="缺陷状态">
+            <SelectTrigger aria-label="缺陷状态">
               <SelectValue>{status ? statusLabels[status] : '全部状态'}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -433,7 +431,7 @@ export function DefectListPage() {
             value={category ?? 'all'}
             onValueChange={(value) => update({ category: value === 'all' ? null : value })}
           >
-            <SelectTrigger className={filterWidth} aria-label="缺陷类型">
+            <SelectTrigger aria-label="缺陷类型">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -451,7 +449,7 @@ export function DefectListPage() {
             </SelectContent>
           </Select>
           <form
-            className="flex gap-2"
+            className="flex min-w-0 max-w-full items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               searchSubmit.submit(() => update({ keyword: keywordDraft.trim() || null }));
@@ -462,7 +460,7 @@ export function DefectListPage() {
               onChange={(event) => setKeywordDraft(event.target.value)}
               placeholder="编码或标题"
               aria-label="搜索缺陷"
-              className="h-7 w-36 border-transparent bg-secondary text-xs"
+              className="w-auto min-w-[min(12ch,50%)] field-sizing-content text-xs"
             />
             <QuerySubmitButton pending={searchSubmit.pending} />
           </form>
@@ -509,7 +507,7 @@ export function DefectListPage() {
               value={scene || 'all'}
               onValueChange={(value) => update({ scene: value === 'all' ? null : value })}
             >
-              <SelectTrigger className={filterWidth} aria-label="缺陷场景">
+              <SelectTrigger aria-label="缺陷场景">
                 <SelectValue>{scene ? defectSceneLabels[scene] : '全部场景'}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -527,7 +525,7 @@ export function DefectListPage() {
               value={resolution || 'all'}
               onValueChange={(value) => update({ resolution: value === 'all' ? null : value })}
             >
-              <SelectTrigger className={filterWidth} aria-label="缺陷处理结论">
+              <SelectTrigger aria-label="缺陷处理结论">
                 <SelectValue>{resolution ? resolutionLabels[resolution] : '全部结论'}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -545,7 +543,7 @@ export function DefectListPage() {
               value={severity || 'all'}
               onValueChange={(value) => update({ severity: value === 'all' ? null : value })}
             >
-              <SelectTrigger className={filterWidth} aria-label="缺陷严重程度">
+              <SelectTrigger aria-label="缺陷严重程度">
                 <SelectValue>{severity ? severityLabels[severity] : '全部严重度'}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -563,7 +561,7 @@ export function DefectListPage() {
               value={priority || 'all'}
               onValueChange={(value) => update({ priority: value === 'all' ? null : value })}
             >
-              <SelectTrigger className={filterWidth} aria-label="缺陷优先级">
+              <SelectTrigger aria-label="缺陷优先级">
                 <SelectValue>{priority || '全部优先级'}</SelectValue>
               </SelectTrigger>
               <SelectContent>

@@ -6,7 +6,7 @@ import { DataTable } from '@/components/common/data-table';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
 import { WorkbenchEmpty } from './workbench-feedback';
-import { updateLabel, WorkbenchSectionHeading } from './workbench-items';
+import { updateLabel } from './workbench-items';
 import type { DetailTarget, WorkbenchRecent as WorkbenchRecentData } from './schemas';
 
 type Recent = WorkbenchRecentData['recent'][number];
@@ -15,10 +15,11 @@ export function WorkbenchRecent({
   tenantId,
   onOpen,
 }: {
-  data: WorkbenchRecentData;
+  data?: WorkbenchRecentData;
   tenantId: string;
   onOpen: (target: DetailTarget) => void;
 }) {
+  const timezone = data?.timezone ?? 'Asia/Shanghai';
   const columns = useMemo<ColumnDef<Recent>[]>(
     () => [
       { id: 'code', header: '编码', accessorKey: 'code', size: 150, enableHiding: false },
@@ -93,28 +94,28 @@ export function WorkbenchRecent({
         size: 160,
         cell: ({ row }) => (
           <time dateTime={row.original.updatedAt}>
-            {updateLabel(row.original.updatedAt, data.timezone)}
+            {updateLabel(row.original.updatedAt, timezone)}
           </time>
         ),
       },
     ],
-    [onOpen, data.timezone],
+    [onOpen, timezone],
   );
   return (
-    <section aria-label="最近动态" className="min-w-0 space-y-4">
-      <WorkbenchSectionHeading title="最近动态" count={`${data.recent.length} 项更新`} />
+    <section aria-label="最近动态" className="min-w-0">
       <DataTable
         label="最近动态列表"
         showHeading={false}
         columns={columns}
-        data={data.recent}
+        data={data?.recent ?? []}
+        isLoading={!data}
         getRowId={(item) => `${item.type}:${item.id}`}
         resetKey={tenantId}
         storageKey="krflow:workbench-recent:columns"
         growColumnId="title"
         bordered
         fitContent
-        footer={<span>显示最近更新的 {data.recent.length} 项任务与需求</span>}
+        footer={data && <span>显示最近更新的 {data.recent.length} 项任务与需求</span>}
         emptyState={
           <WorkbenchEmpty title="还没有最近动态" description="可访问项目的更新会显示在这里。" />
         }

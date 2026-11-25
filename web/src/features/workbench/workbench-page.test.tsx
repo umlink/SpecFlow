@@ -53,10 +53,21 @@ beforeEach(() => {
     .mockResolvedValue(fixtureWorkbenchRecentRequirements());
   vi.mocked(api.getMyTasks)
     .mockReset()
-    .mockResolvedValue({
-      items: [fixtureTask('远期任务')],
-      total: 99,
-      pageInfo: { hasMore: true, nextCursor: 'second-page' },
+    .mockImplementation((_tenantId, _cursor, _limit, group) => {
+      const workbench = fixtureWorkbench();
+      if (group) {
+        const { items, count } = workbench.groups[group];
+        return Promise.resolve({
+          items,
+          total: count,
+          pageInfo: { hasMore: false, nextCursor: null },
+        });
+      }
+      return Promise.resolve({
+        items: [fixtureTask('远期任务')],
+        total: workbench.allTasksTotal,
+        pageInfo: { hasMore: true, nextCursor: 'second-page' },
+      });
     });
   vi.mocked(api.getWorkItemDetail).mockReset();
 });
@@ -157,11 +168,12 @@ describe('workbench presentation and scope isolation', () => {
     harness();
     fireEvent.click(screen.getByRole('tab', { name: '我的缺陷' }));
     const table = await screen.findByRole('table', { name: '我的缺陷列表' });
+    const detail = await within(table).findByRole('link', { name: item.title });
     expect(within(table).getAllByRole('row')).toHaveLength(2);
     expect(within(table).getByText('我负责的、我提交的')).toBeInTheDocument();
-    expect(within(table).getByRole('link', { name: item.title })).toHaveAttribute(
+    expect(detail).toHaveAttribute(
       'href',
-      `/organizations/${tenantA}/projects/${project.id}/defects/${item.id}`,
+      `/organizations/${tenantA}/projects/${project.id}/defects?defectId=${item.id}&defectProjectId=${project.id}`,
     );
   });
   it('changes page size through the table, clears the old cursor and keeps controls for empty results', async () => {
@@ -174,10 +186,18 @@ describe('workbench presentation and scope isolation', () => {
     harness(tenantA, `/?view=all&wbScope=${tenantA}&wbCursor=second-page&wbLimit=20`);
     await screen.findByText('当前没有未完成任务');
     expect(screen.queryByRole('button', { name: '显示列' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '全部未完成任务列表每页数量' }));
-    await user.click(screen.getByRole('menuitemradio', { name: '每页 30 项' }));
+    const pageSize = screen.getByRole('button', { name: '全部未完成任务列表每页数量' });
+    await waitFor(() => expect(pageSize).toBeEnabled());
+    await user.click(pageSize);
+    await user.click(await screen.findByRole('menuitemradio', { name: '每页 30 项' }));
     await waitFor(() =>
-      expect(api.getMyTasks).toHaveBeenLastCalledWith(tenantA, null, 30, expect.any(AbortSignal)),
+      expect(api.getMyTasks).toHaveBeenLastCalledWith(
+        tenantA,
+        null,
+        30,
+        null,
+        expect.any(AbortSignal),
+      ),
     );
     expect(screen.getByTestId('task-location')).toHaveTextContent('wbLimit=30');
     expect(screen.getByTestId('task-location')).not.toHaveTextContent('wbCursor=');
@@ -197,7 +217,7 @@ describe('workbench presentation and scope isolation', () => {
       '截止日期',
     ]);
     expect(headers[1]).toHaveClass('border-r');
-    expect(within(table).getByText('真实契约测试项目')).toBeInTheDocument();
+    expect(await within(table).findByText('真实契约测试项目')).toBeInTheDocument();
     expect(screen.queryByText('已全部加载')).not.toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('separator', { name: '调整项目列宽' }), {
       key: 'ArrowRight',
@@ -217,7 +237,7 @@ describe('workbench presentation and scope isolation', () => {
       'aria-valuenow',
       '196',
     );
-    expect(screen.getByRole('button', { name: '下一页' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: '下一页' })).toBeEnabled();
     expect(screen.queryByText('已全部加载')).not.toBeInTheDocument();
   });
   it('renders a completed module while the overview request is still pending', async () => {
@@ -232,9 +252,13 @@ describe('workbench presentation and scope isolation', () => {
         }),
     );
     harness();
+    const loadingTable = screen.getByRole('table', { name: '任务列表' });
+    expect(loadingTable).toHaveAttribute('aria-busy', 'true');
+    expect(within(loadingTable).getByText('截止日期')).toBeInTheDocument();
     await waitFor(() => expect(api.getWorkbenchRequirements).toHaveBeenCalledOnce());
     fireEvent.click(await screen.findByRole('tab', { name: '我的需求' }));
-    expect(await screen.findByRole('heading', { name: '我的需求' })).toBeInTheDocument();
+    const requirements = await screen.findByRole('table', { name: '我的需求列表' });
+    expect(await within(requirements).findByText('负责的产品需求')).toBeInTheDocument();
     await act(async () => {
       resolveOverview(fixtureWorkbenchOverview());
       await Promise.resolve();
@@ -303,13 +327,32 @@ describe('workbench presentation and scope isolation', () => {
     harness();
     await screen.findByText('今日待办');
     expect(screen.getByRole('tab', { name: /今天.*42/ })).toBeInTheDocument();
-    expect(api.getMyTasks).not.toHaveBeenCalled();
+    expect(api.getMyTasks).toHaveBeenCalledExactlyOnceWith(
+      tenantA,
+      null,
+      15,
+      'today',
+      expect.any(AbortSignal),
+    );
     fireEvent.click(screen.getByRole('tab', { name: /已逾期.*7/ }));
     await screen.findByText('逾期修复');
     expect(screen.queryByText('今日待办')).not.toBeInTheDocument();
+    expect(api.getMyTasks).toHaveBeenLastCalledWith(
+      tenantA,
+      null,
+      15,
+      'overdue',
+      expect.any(AbortSignal),
+    );
     fireEvent.click(screen.getByRole('tab', { name: /^全部/ }));
     await screen.findByText('远期任务');
-    expect(api.getMyTasks).toHaveBeenCalledWith(tenantA, null, 20, expect.any(AbortSignal));
+    expect(api.getMyTasks).toHaveBeenLastCalledWith(
+      tenantA,
+      null,
+      20,
+      null,
+      expect.any(AbortSignal),
+    );
     expect(screen.getByText('本页 1 项 · 共 99 项')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '下一页' }));
     await waitFor(() =>
@@ -317,6 +360,7 @@ describe('workbench presentation and scope isolation', () => {
         tenantA,
         'second-page',
         20,
+        null,
         expect.any(AbortSignal),
       ),
     );
@@ -326,7 +370,7 @@ describe('workbench presentation and scope isolation', () => {
   it('honors direct all-task URLs and never reuses a cursor belonging to another tenant', async () => {
     harness(tenantB, `/?view=all&wbScope=${tenantA}&wbCursor=old-tenant-cursor&wbLimit=100`);
     await screen.findByText('远期任务');
-    expect(api.getMyTasks).toHaveBeenCalledWith(tenantB, null, 100, expect.any(AbortSignal));
+    expect(api.getMyTasks).toHaveBeenCalledWith(tenantB, null, 100, null, expect.any(AbortSignal));
   });
   it('replaces cached content with a permission failure on refetch', async () => {
     harness();
@@ -366,6 +410,11 @@ describe('workbench presentation and scope isolation', () => {
           }),
       )
       .mockResolvedValueOnce(fixtureWorkbenchOverview('新组织任务'));
+    vi.mocked(api.getMyTasks).mockResolvedValueOnce({
+      items: [fixtureTask('新组织任务')],
+      total: 42,
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
     const view = harness();
     await waitFor(() => expect(api.getWorkbenchOverview).toHaveBeenCalledOnce());
     view.switchTenant(tenantB);

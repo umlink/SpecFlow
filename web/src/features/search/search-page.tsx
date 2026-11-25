@@ -103,6 +103,9 @@ export function SearchPage() {
             共 {query.data.pages[0].total} 条 · {searchModeLabels[query.data.pages[0].mode]}
           </span>
         )}
+        {q.trim() && q.trim().length <= 100 && query.isPending && (
+          <Skeleton className="h-3 w-28" aria-hidden="true" />
+        )}
       </form>
       <SearchResults q={q} query={query} tenantId={tenantId} sourcePath={sourcePath} />
       <p className="text-xs text-muted-foreground">
@@ -143,15 +146,27 @@ function SearchResults({
         <AlertDescription>请输入不超过 100 个字符的关键词。</AlertDescription>
       </Alert>
     );
-  if (!q)
+  if (!q.trim())
     return <p className="py-10 text-center text-sm text-muted-foreground">输入关键词开始搜索。</p>;
   if (query.isPending)
     return (
-      <div role="status" aria-label="正在搜索" className="flex flex-col gap-2">
-        {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-16 w-full rounded-lg" />
-        ))}
-        <span className="sr-only">正在搜索</span>
+      <div role="status" aria-label="正在搜索" className="flex flex-col gap-3">
+        <div aria-hidden="true" className="divide-y rounded-xl ring-1 ring-border">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="flex items-start gap-3 px-3 py-3">
+              <Skeleton className="mt-0.5 size-4 shrink-0" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-4 w-20 shrink-0" />
+                  <Skeleton className="h-4 w-64 max-w-[55%]" />
+                </div>
+                <Skeleton className="h-3.5 w-44 max-w-full" />
+                <Skeleton className="h-3.5 w-3/4" />
+              </div>
+            </div>
+          ))}
+        </div>
+        <Skeleton className="h-4 w-32" aria-hidden="true" />
       </div>
     );
   if (query.isError && (!query.isFetchNextPageError || accessLost))

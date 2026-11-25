@@ -218,8 +218,11 @@ describe('independent overview modules', () => {
     await screen.findByText('25%');
     fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-09-30' } });
     fireEvent.click(screen.getByRole('button', { name: '应用时间' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('最多 366 天');
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('最多 366 天');
     expect(api.getProjectOverviewDelays).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('结束日期')).toHaveValue('2026-09-30');
     fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-10-25' } });
     fireEvent.click(screen.getByRole('button', { name: '应用时间' }));
     await waitFor(() =>

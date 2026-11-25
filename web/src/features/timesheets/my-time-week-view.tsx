@@ -1,6 +1,7 @@
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/common/data-table';
+import { Skeleton } from '@/components/ui/skeleton';
 import { TruncatedText } from '@/components/common/truncated-text';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from '@/lib/utils';
@@ -24,8 +25,9 @@ export function DailyTimeOverview({
 }) {
   const values = dates.map((date) => hourUnits(totals?.[date] ?? '0.00'));
   const peak = values.reduce((max, value) => (value > max ? value : max), 1n);
+  const loading = !totals && !unavailable;
   return (
-    <section aria-label="每日投入" className="space-y-4 border-t pt-6">
+    <section aria-label="每日投入" aria-busy={loading} className="space-y-4 border-t pt-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-medium">每日投入</h2>
         <span className="text-xs text-muted-foreground">跨项目汇总 · 小时</span>
@@ -60,24 +62,28 @@ export function DailyTimeOverview({
                   ) : (
                     <span className="text-muted-foreground">0</span>
                   )
-                ) : unavailable ? (
-                  '—'
+                ) : loading ? (
+                  <Skeleton className="mx-auto h-7 w-7 sm:mx-0 sm:h-8" />
                 ) : (
-                  '…'
+                  '—'
                 )}
               </div>
               <div className="mt-3 flex h-14 items-end" aria-hidden="true">
-                <div
-                  className={cn(
-                    'w-full rounded-t-sm',
-                    value === 0n
-                      ? 'bg-border/70'
-                      : value >= 800n
-                        ? 'bg-emerald-500'
-                        : 'bg-amber-400',
-                  )}
-                  style={{ height: value > 0n ? `${Math.max(height, 5)}%` : '2px' }}
-                />
+                {loading ? (
+                  <Skeleton className="h-9 w-full" />
+                ) : (
+                  <div
+                    className={cn(
+                      'w-full rounded-t-sm',
+                      value === 0n
+                        ? 'bg-border/70'
+                        : value >= 800n
+                          ? 'bg-emerald-500'
+                          : 'bg-amber-400',
+                    )}
+                    style={{ height: value > 0n ? `${Math.max(height, 5)}%` : '2px' }}
+                  />
+                )}
               </div>
               <div className="mt-2 truncate text-center text-xs text-muted-foreground sm:text-left">
                 {!totals
@@ -208,11 +214,13 @@ export function TimeWorkList({
 
 export function TimeWeekTable({
   data,
+  isLoading,
   dates,
   today,
   onDay,
 }: {
-  data: MyTime;
+  data?: MyTime;
+  isLoading?: boolean;
   dates: string[];
   today: string;
   onDay: (row: TimeWorkRow, date: string) => void;
@@ -225,7 +233,7 @@ export function TimeWeekTable({
     hoursByDate: Record<string, string>;
   };
   const rows: WeekRow[] = [
-    ...data.rows.map((row) => ({
+    ...(data?.rows ?? []).map((row) => ({
       id: `${row.projectId}:${row.taskId}`,
       work: row,
       title: row.taskTitle ?? '非任务工时',
@@ -267,7 +275,7 @@ export function TimeWeekTable({
         </span>
       ),
       footer: () => {
-        const value = data.dailyTotals[date] ?? '0.00';
+        const value = data?.dailyTotals[date] ?? '0.00';
         return (
           <span className={hourUnits(value) > 0n ? 'font-semibold tabular-nums' : 'tabular-nums'}>
             {displayHours(value)}
@@ -305,10 +313,12 @@ export function TimeWeekTable({
       footer: () => (
         <span
           className={
-            hourUnits(data.totalHours) > 0n ? 'font-semibold tabular-nums' : 'tabular-nums'
+            hourUnits(data?.totalHours ?? '0.00') > 0n
+              ? 'font-semibold tabular-nums'
+              : 'tabular-nums'
           }
         >
-          {displayHours(data.totalHours)}h
+          {displayHours(data?.totalHours ?? '0.00')}h
         </span>
       ),
       size: 120,
@@ -327,6 +337,7 @@ export function TimeWeekTable({
       label="每周工时表格"
       columns={columns}
       data={rows}
+      isLoading={isLoading}
       getRowId={(row) => row.id}
       resetKey={dates.join(':')}
       storageKey="krflow:my-time-week:columns"

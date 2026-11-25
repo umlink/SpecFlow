@@ -23,6 +23,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,10 +59,7 @@ import {
 } from '@/lib/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { paths } from '@/lib/paths';
-import {
-  NotificationAvatarBadge,
-  NotificationNavItem,
-} from '@/features/notifications/notification-nav-item';
+import { NotificationNavItem } from '@/features/notifications/notification-nav-item';
 import { SettingsNavItem } from '@/features/settings/settings-nav-item';
 import { SearchNavItem } from '@/features/search/search-nav-item';
 import { ChangePasswordDialog } from '@/features/account/change-password-dialog';
@@ -76,32 +74,69 @@ function subscribeWide(listener: () => void) {
 }
 const isWide = () => window.matchMedia('(min-width: 1280px)').matches;
 function WorkspaceSidebar() {
-  const { state, isMobile, setOpenMobile } = useSidebar();
+  const { state, isMobile, openMobile, setOpenMobile, toggleSidebar } = useSidebar();
   const { tenantId = '' } = useParams();
   const location = useLocation();
+  const collapsed = state === 'collapsed' && !isMobile;
+  const toggleLabel = collapsed ? '展开侧边栏' : isMobile ? '关闭侧边栏' : '收起侧边栏';
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="h-16 shrink-0 justify-center border-b border-sidebar-border px-4 py-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
-        <Link to={paths.workbench(tenantId)} aria-label="SpecFlow 工作台">
-          <Brand compact={state === 'collapsed' && !isMobile} />
-        </Link>
+    <Sidebar
+      collapsible="icon"
+      className={cn(
+        'group-data-[collapsible=icon]:[&_[data-workspace-sidebar-icon]]:size-10!',
+        'group-data-[collapsible=icon]:[&_[data-workspace-sidebar-icon]]:justify-center',
+        'group-data-[collapsible=icon]:[&_[data-workspace-sidebar-icon]]:rounded-lg',
+        'group-data-[collapsible=icon]:[&_[data-workspace-sidebar-icon]]:bg-sidebar-accent',
+        'group-data-[collapsible=icon]:[&_[data-workspace-sidebar-icon]:hover]:bg-sidebar-foreground/8',
+        'group-data-[collapsible=icon]:[&_[data-workspace-sidebar-icon]>svg]:size-[18px]!',
+      )}
+    >
+      <SidebarHeader className="h-16 shrink-0 flex-row items-center justify-between border-b border-sidebar-border px-4 py-0 group-data-[collapsible=icon]:justify-center">
+        {!collapsed && (
+          <Link to={paths.workbench(tenantId)} aria-label="SpecFlow 工作台">
+            <Brand />
+          </Link>
+        )}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                data-workspace-sidebar-icon=""
+                aria-label={toggleLabel}
+                aria-expanded={isMobile ? openMobile : !collapsed}
+                onClick={toggleSidebar}
+              />
+            }
+          >
+            {collapsed ? (
+              <PanelLeftOpen aria-hidden="true" />
+            ) : (
+              <PanelLeftClose aria-hidden="true" />
+            )}
+          </TooltipTrigger>
+          <TooltipContent side={collapsed ? 'right' : 'bottom'}>{toggleLabel}</TooltipContent>
+        </Tooltip>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>工作空间</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+            <SidebarMenu className="group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:gap-2">
               {workspaceNavigation.map((item) => (
                 <SidebarMenuItem key={item.id}>
                   <SidebarMenuButton
                     tooltip={item.label}
+                    data-workspace-sidebar-icon=""
                     isActive={item.active(location.pathname, location.search)}
                     className="data-active:bg-theme-soft data-active:text-theme-emphasis"
                     render={<Link to={item.to(tenantId)} />}
                     onClick={() => setOpenMobile(false)}
                   >
                     <item.icon />
-                    <span>{item.label}</span>
+                    <span className="group-data-[collapsible=icon]:sr-only">{item.label}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -122,7 +157,7 @@ function WorkspaceUserMenu() {
   const location = useLocation();
   const { tenantId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
+  const { state, isMobile, setOpenMobile } = useSidebar();
   const collapsed = state === 'collapsed' && !isMobile;
   const [open, setOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -133,6 +168,7 @@ function WorkspaceUserMenu() {
     message: string;
     type: 'error' | 'warning';
   } | null>(null);
+  const notification = <NotificationNavItem onNavigate={() => setOpenMobile(false)} />;
   const tenant = session.tenants.find((item) => item.id === tenantId);
   async function switchOrganization(id: string) {
     if (busy || id === tenantId) return;
@@ -178,7 +214,8 @@ function WorkspaceUserMenu() {
   }
   return (
     <SidebarMenu className="group-data-[collapsible=icon]:items-center">
-      <SidebarMenuItem className="flex items-center gap-1">
+      <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2">
+        {collapsed && notification}
         <DropdownMenu open={open} onOpenChange={setOpen}>
           <DropdownMenuTrigger
             render={
@@ -192,7 +229,6 @@ function WorkspaceUserMenu() {
           >
             <Avatar>
               <AvatarFallback>{session.user?.displayName.slice(0, 1) ?? '我'}</AvatarFallback>
-              <NotificationAvatarBadge />
             </Avatar>
             <span className="flex-1 truncate text-left text-sm font-medium group-data-[collapsible=icon]:hidden">
               {session.user?.displayName}
@@ -252,24 +288,6 @@ function WorkspaceUserMenu() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <NotificationNavItem
-                onNavigate={() => {
-                  setOpen(false);
-                  setOpenMobile(false);
-                }}
-              />
-              {/* 折叠态没有展开按钮，菜单里提供展开入口。 */}
-              {collapsed && (
-                <DropdownMenuItem
-                  onClick={() => {
-                    setOpen(false);
-                    toggleSidebar();
-                  }}
-                >
-                  <PanelLeftOpen />
-                  展开侧边栏
-                </DropdownMenuItem>
-              )}
               <DropdownMenuItem
                 render={<Link to={developerAccessRoute.to(tenantId)} />}
                 aria-current={
@@ -331,21 +349,7 @@ function WorkspaceUserMenu() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {!isMobile && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
-            className="group-data-[collapsible=icon]:hidden"
-            onClick={() => {
-              setOpen(false);
-              toggleSidebar();
-            }}
-          >
-            <PanelLeftClose />
-          </Button>
-        )}
+        {!collapsed && notification}
       </SidebarMenuItem>
       <FeedbackDialog
         type={feedback?.type}
@@ -384,6 +388,8 @@ function WorkspaceLayoutContent() {
   const isProjectWorkspace = /^\/organizations\/[^/]+\/projects\/[^/]+(?:\/|$)/.test(
     location.pathname,
   );
+  const isNotificationList = /^\/organizations\/[^/]+\/notifications\/?$/.test(location.pathname);
+  const isSettingsPage = /^\/organizations\/[^/]+\/settings\/?$/.test(location.pathname);
   // 设置与接入页通铺可用宽度；其余非项目页面保留 1440px 阅读上限。
   const isFullWidthPage = /^\/organizations\/[^/]+\/(?:settings|ai|developer-access)(?:\/|$)/.test(
     location.pathname,
@@ -404,7 +410,7 @@ function WorkspaceLayoutContent() {
       >
         <WorkspaceSidebar />
         <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
-          {/* 桌面端收起/展开走左下角账号菜单；此触发器仅供移动端打开抽屉。 */}
+          {/* 移动端使用主页面触发器打开侧栏抽屉。 */}
           <header className="flex h-14 shrink-0 items-center px-4 md:hidden">
             <SidebarTrigger aria-label="打开侧边栏" />
           </header>
@@ -419,7 +425,9 @@ function WorkspaceLayoutContent() {
               >
                 <div
                   className={cn(
-                    'mx-auto flex min-h-full w-full flex-col gap-4 p-4 md:p-6',
+                    'mx-auto flex w-full flex-col gap-4 p-4 md:p-6',
+                    isNotificationList || isSettingsPage ? 'h-full min-h-0' : 'min-h-full',
+                    isNotificationList && 'overflow-hidden',
                     !isFullWidthPage && 'max-w-[1440px]',
                   )}
                 >

@@ -1,4 +1,6 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { detailSectionHeadingClassName } from '@/components/common/section-heading';
+import { detailTitleClassName } from '@/components/common/title-input';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -6,7 +8,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Copy, KeyRound, Trash2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -103,7 +105,7 @@ function DeveloperAccessContent({
     <div className="flex w-full min-w-0 flex-col gap-6">
       <UnsavedNavigation dirty={busy} description="Token 请求正在处理中，请等待操作完成。" />
       <header className="flex flex-col gap-2">
-        <h1 className="text-[18px] leading-8 font-semibold tracking-tight">SpecFlow Skill 接入</h1>
+        <h1 className={detailTitleClassName}>SpecFlow Skill 接入</h1>
         <p className="text-sm text-muted-foreground">{tenantName}</p>
       </header>
       {message && !deleting && (
@@ -111,7 +113,7 @@ function DeveloperAccessContent({
       )}
       <Card variant="section" className="border-0">
         <CardHeader>
-          <CardTitle>访问 Token</CardTitle>
+          <h2 className={detailSectionHeadingClassName}>访问 Token</h2>
           <CardDescription>
             每人在当前组织最多一个有效 Token，有效期 30 天；删除或到期后可重新创建。 复制下方 JSON
             配置，在助手中通过 specflow-init 或 specflow-login 一次设置平台与令牌。
@@ -247,7 +249,7 @@ function DeveloperAccessContent({
       </Card>
       <Card variant="section" className="border-0">
         <CardHeader>
-          <CardTitle>安装与登录</CardTitle>
+          <h2 className={detailSectionHeadingClassName}>安装与登录</h2>
         </CardHeader>
         <CardContent className="min-w-0">
           <DeveloperClientSetup tenantId={tenantId} />

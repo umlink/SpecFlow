@@ -24,14 +24,6 @@ export function updateLabel(value: string, timezone: string): string {
     timeZone: timezone,
   }).format(new Date(value));
 }
-export function WorkbenchSectionHeading({ title, count }: { title: string; count?: string }) {
-  return (
-    <div className="flex items-baseline gap-2">
-      <h2 className="text-base font-semibold">{title}</h2>
-      {count !== undefined && <span className="text-sm text-muted-foreground">{count}</span>}
-    </div>
-  );
-}
 export function TaskItems({
   items,
   today,
@@ -42,6 +34,7 @@ export function TaskItems({
   totalCount,
   emptyState,
   onOpen,
+  isLoading,
 }: {
   items: MyTask[];
   today: string;
@@ -52,6 +45,7 @@ export function TaskItems({
   totalCount?: number;
   emptyState?: ReactNode;
   onOpen: (target: DetailTarget) => void;
+  isLoading?: boolean;
 }) {
   const columns = useMemo<ColumnDef<MyTask>[]>(
     () => [
@@ -125,6 +119,7 @@ export function TaskItems({
       showHeading={false}
       columns={columns}
       data={items}
+      isLoading={isLoading}
       getRowId={(task) => task.id}
       resetKey={resetKey}
       storageKey="krflow:workbench-tasks:columns"

@@ -9,7 +9,6 @@ import { defectSeveritySchema } from '@/features/defects/schemas';
 import { Badge } from '@/components/ui/badge';
 import { defectDialogPath } from '@/lib/defect-navigation';
 import { WorkbenchEmpty } from './workbench-feedback';
-import { WorkbenchSectionHeading } from './workbench-items';
 import type { WorkbenchDefects as WorkbenchDefectsData } from './schemas';
 
 type Defect = WorkbenchDefectsData['assigned']['items'][number];
@@ -28,12 +27,12 @@ export function WorkbenchDefects({
   data,
   tenantId,
 }: {
-  data: WorkbenchDefectsData;
+  data?: WorkbenchDefectsData;
   tenantId: string;
 }) {
   const records = new Map<string, DefectRow>();
   for (const [key, label] of groups) {
-    for (const item of data[key].items) {
+    for (const item of data?.[key].items ?? []) {
       const existing = records.get(item.id);
       if (existing) existing.attention.push(label);
       else records.set(item.id, { ...item, attention: [label] });
@@ -42,7 +41,6 @@ export function WorkbenchDefects({
   const rows = Array.from(records.values());
   const location = useLocation();
   const source = location.pathname + location.search + location.hash;
-  const attentionTotal = groups.reduce((sum, [key]) => sum + data[key].count, 0);
   const columns = useMemo<ColumnDef<DefectRow>[]>(
     () => [
       { id: 'code', header: '编码', accessorKey: 'code', size: 150, enableHiding: false },
@@ -96,13 +94,13 @@ export function WorkbenchDefects({
     [tenantId, source],
   );
   return (
-    <section aria-label="我的缺陷" className="min-w-0 space-y-4">
-      <WorkbenchSectionHeading title="我的缺陷" count={`${attentionTotal} 项关注`} />
+    <section aria-label="我的缺陷" className="min-w-0">
       <DataTable
         label="我的缺陷列表"
         showHeading={false}
         columns={columns}
         data={rows}
+        isLoading={!data}
         getRowId={(item) => item.id}
         resetKey={tenantId}
         storageKey="krflow:workbench-defects:columns"
@@ -110,13 +108,15 @@ export function WorkbenchDefects({
         bordered
         fitContent
         footer={
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {groups.map(([key, label]) => (
-              <span key={key}>
-                {label} {data[key].count} 项
-              </span>
-            ))}
-          </div>
+          data && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {groups.map(([key, label]) => (
+                <span key={key}>
+                  {label} {data[key].count} 项
+                </span>
+              ))}
+            </div>
+          )
         }
         emptyState={
           <WorkbenchEmpty

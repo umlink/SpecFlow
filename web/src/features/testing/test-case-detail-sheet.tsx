@@ -1,6 +1,6 @@
 import { TruncatedText } from '@/components/common/truncated-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
-import { sectionHeadingClassName } from '@/components/common/section-heading';
+import { detailSectionHeadingClassName } from '@/components/common/section-heading';
 import { cn } from '@/lib/utils';
 import { isPriority } from '@/lib/work-item-definitions';
 import { priorityValues } from '@/lib/work-item-definitions';
@@ -15,7 +15,7 @@ import { EditIcon } from '@/components/common/edit-icon';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
-import { InlineTitleInput } from '@/components/common/title-input';
+import { detailTitleClassName, InlineTitleInput } from '@/components/common/title-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -486,6 +486,7 @@ function ScopedDetail({
             {draft?.field === 'title' ? (
               <InlineTitleInput
                 ref={titleRef}
+                className={detailTitleClassName}
                 fullWidth
                 aria-label="用例名称"
                 value={draft.value}
@@ -501,7 +502,7 @@ function ScopedDetail({
             ) : (
               <button
                 type="button"
-                className="block h-8 w-full truncate border-b border-transparent p-0 text-left text-[18px] leading-8 font-semibold enabled:hover:underline"
+                className={`block w-full truncate border-b border-transparent p-0 text-left enabled:hover:underline ${detailTitleClassName}`}
                 disabled={!query.data || readonly || Boolean(draft) || busy || uncertain}
                 onClick={() => begin('title')}
               >
@@ -911,7 +912,7 @@ function ScopedDetail({
             )}
             <section className="min-w-0">
               <div className="mb-2 flex items-center gap-1">
-                <h3 className={sectionHeadingClassName}>依据</h3>
+                <h3 className={detailSectionHeadingClassName}>依据</h3>
                 {editButton('basisText', '编辑依据')}
               </div>
               {draft?.field === 'basisText' ? (
@@ -946,7 +947,7 @@ function ScopedDetail({
             </section>
             <section className="min-w-0">
               <div className="mb-2 flex items-center gap-1">
-                <h3 className={sectionHeadingClassName}>前置条件</h3>
+                <h3 className={detailSectionHeadingClassName}>前置条件</h3>
                 {editButton('preconditionMd', '编辑前置条件')}
               </div>
               {draft?.field === 'preconditionMd' ? (
@@ -969,7 +970,7 @@ function ScopedDetail({
             </section>
             <section className="@container min-w-0">
               <div className="mb-2 flex items-center gap-1">
-                <h3 className={sectionHeadingClassName}>步骤与预期</h3>
+                <h3 className={detailSectionHeadingClassName}>步骤与预期</h3>
                 {editButton('steps', '编辑步骤与预期')}
               </div>
               <div className="overflow-hidden rounded-lg border">
@@ -1112,7 +1113,7 @@ function ScopedDetail({
               )}
             </section>
             <section className="min-w-0">
-              <h3 className={cn('mb-3', sectionHeadingClassName)}>关联缺陷</h3>
+              <h3 className={cn('mb-3', detailSectionHeadingClassName)}>关联缺陷</h3>
               {defects.isError && !defects.isFetchNextPageError ? (
                 <>
                   <FeedbackDialog

@@ -8,9 +8,9 @@ import { Check, Copy, MailPlus, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { detailSectionHeadingClassName } from '@/components/common/section-heading';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/client';
 import { createTenantInvitation, regenerateTenantInvitation, revokeTenantInvitation } from './api';
 import { invitationEmailSchema } from './schemas';
@@ -168,9 +168,9 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
   });
   return (
     <div className="flex flex-col gap-5">
-      <Card variant="section">
+      <Card variant="section" className="pt-0">
         <CardHeader>
-          <CardTitle>邀请成员</CardTitle>
+          <h2 className={detailSectionHeadingClassName}>邀请成员</h2>
           <CardDescription>
             邀请绑定邮箱且只能领取一次；接受后成为普通成员，组织负责人需通过 Owner 转让变更。
           </CardDescription>
@@ -221,14 +221,7 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
         </CardContent>
       </Card>
       {created && <InviteLinkCard invitation={created} />}
-      {query.isPending ? (
-        <div role="status" aria-label="正在加载邀请" className="flex flex-col gap-2">
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className="h-14 w-full rounded-lg" />
-          ))}
-          <span className="sr-only">正在加载邀请</span>
-        </div>
-      ) : query.isError ? (
+      {query.isError ? (
         <>
           <FeedbackDialog
             title="邀请列表加载失败"
@@ -251,30 +244,24 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
             </Button>
           </div>
         </>
-      ) : query.data.items.length ? (
+      ) : (
         <>
           <DataTable
             label="组织邀请"
-            data={query.data.items}
+            data={query.data?.items ?? []}
+            isLoading={query.isPending}
+            emptyState="还没有邀请记录。"
             getRowId={(item) => item.id}
             resetKey={JSON.stringify([tenantId, page])}
             fitContent
             showFooter={false}
-            rowHeight={56}
             growColumnId="email"
             columns={[
               {
                 id: 'email',
                 header: '邮箱',
                 size: 320,
-                cell: ({ row }) => (
-                  <div className="min-w-0">
-                    <TruncatedText text={row.original.email} />
-                    <div className="text-xs text-muted-foreground">
-                      {expiresLabel(row.original.expiresAt)} 到期
-                    </div>
-                  </div>
-                ),
+                cell: ({ row }) => <TruncatedText text={row.original.email} />,
               },
               {
                 id: 'type',
@@ -293,6 +280,19 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
                 ),
               },
               {
+                id: 'expiresAt',
+                header: '到期时间',
+                size: 186,
+                cell: ({ row }) => (
+                  <time
+                    dateTime={row.original.expiresAt}
+                    className="whitespace-nowrap tabular-nums"
+                  >
+                    {expiresLabel(row.original.expiresAt)}
+                  </time>
+                ),
+              },
+              {
                 id: 'actions',
                 header: '操作',
                 size: 200,
@@ -306,35 +306,35 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
               },
             ]}
           />
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span aria-live="polite">
-              共 {query.data.total} 条邀请 · 第 {page + 1} /{' '}
-              {Math.max(1, Math.ceil(query.data.total / PAGE_SIZE))} 页
-            </span>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={page === 0}
-                onClick={() => setPage((value) => Math.max(0, value - 1))}
-              >
-                上一页
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={(page + 1) * PAGE_SIZE >= query.data.total}
-                onClick={() => setPage((value) => value + 1)}
-              >
-                下一页
-              </Button>
+          {query.data && query.data.total > 0 && (
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span aria-live="polite">
+                共 {query.data.total} 条邀请 · 第 {page + 1} /{' '}
+                {Math.max(1, Math.ceil(query.data.total / PAGE_SIZE))} 页
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={page === 0}
+                  onClick={() => setPage((value) => Math.max(0, value - 1))}
+                >
+                  上一页
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={(page + 1) * PAGE_SIZE >= query.data.total}
+                  onClick={() => setPage((value) => value + 1)}
+                >
+                  下一页
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </>
-      ) : (
-        <p className="py-8 text-center text-sm text-muted-foreground">还没有邀请记录。</p>
       )}
     </div>
   );

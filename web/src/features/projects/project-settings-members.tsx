@@ -1,6 +1,6 @@
 import { TruncatedText } from '@/components/common/truncated-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
-import { sectionHeadingClassName } from '@/components/common/section-heading';
+import { detailSectionHeadingClassName } from '@/components/common/section-heading';
 import { useRef, useState, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, Trash2, UserPlus, UserRound } from 'lucide-react';
@@ -439,7 +439,7 @@ export function ProjectMembersSkeleton() {
   return (
     <Card variant="section" className="border-b-0">
       <CardHeader>
-        <div className={sectionHeadingClassName}>
+        <div className={detailSectionHeadingClassName}>
           <Skeleton className="h-5 w-20" />
         </div>
       </CardHeader>
@@ -502,7 +502,7 @@ export function ProjectMembersCard({
       aria-labelledby="project-settings-members"
     >
       <CardHeader>
-        <h2 id="project-settings-members" className={sectionHeadingClassName}>
+        <h2 id="project-settings-members" className={detailSectionHeadingClassName}>
           项目成员
         </h2>
       </CardHeader>

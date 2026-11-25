@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/common/date-picker';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { dateRangeSchema } from './schemas';
 import type { DateRange } from './schemas';
 export function TimeRangeFilter({
@@ -20,12 +22,15 @@ export function TimeRangeFilter({
     { path: ['endDate'], message: '请选择开始不晚于结束、且不含未来的区间' },
   );
   const form = useForm<DateRange>({ resolver: zodResolver(schema), defaultValues: range });
+  const [rangeError, setRangeError] = useState<string | null>(null);
   return (
     <form
       className="flex min-w-0 flex-col gap-5"
       noValidate
       onSubmit={(event) => {
-        void form.handleSubmit(onApply)(event);
+        void form.handleSubmit(onApply, (errors) => {
+          setRangeError(errors.startDate?.message ?? errors.endDate?.message ?? '日期范围无效。');
+        })(event);
       }}
     >
       <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -40,7 +45,6 @@ export function TimeRangeFilter({
             max={today}
             onChange={(value) => form.setValue('startDate', value ?? '', { shouldValidate: true })}
           />
-          <FieldError>{form.formState.errors.startDate?.message}</FieldError>
         </Field>
         <Field data-invalid={Boolean(form.formState.errors.endDate)}>
           <FieldLabel htmlFor="time-end">结束日期</FieldLabel>
@@ -53,9 +57,13 @@ export function TimeRangeFilter({
             max={today}
             onChange={(value) => form.setValue('endDate', value ?? '', { shouldValidate: true })}
           />
-          <FieldError>{form.formState.errors.endDate?.message}</FieldError>
         </Field>
       </FieldGroup>
+      <FeedbackDialog
+        title="日期范围无效"
+        message={rangeError}
+        onClose={() => setRangeError(null)}
+      />
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="secondary" />}>取消</DialogClose>
         <Button type="submit">确认</Button>

@@ -5,7 +5,7 @@ import { DataTable } from '@/components/common/data-table';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button } from '@/components/ui/button';
 import { WorkbenchEmpty } from './workbench-feedback';
-import { updateLabel, WorkbenchSectionHeading } from './workbench-items';
+import { updateLabel } from './workbench-items';
 import type { DetailTarget, WorkbenchRequirements as WorkbenchRequirementsData } from './schemas';
 
 type Requirement = WorkbenchRequirementsData['items'][number];
@@ -15,7 +15,7 @@ export function WorkbenchRequirements({
   timezone,
   onOpen,
 }: {
-  data: WorkbenchRequirementsData;
+  data?: WorkbenchRequirementsData;
   tenantId: string;
   timezone: string;
   onOpen: (target: DetailTarget) => void;
@@ -83,13 +83,13 @@ export function WorkbenchRequirements({
     [onOpen, timezone],
   );
   return (
-    <section aria-label="我的需求" className="min-w-0 space-y-4">
-      <WorkbenchSectionHeading title="我的需求" count={`${data.total} 项`} />
+    <section aria-label="我的需求" className="min-w-0">
       <DataTable
         label="我的需求列表"
         showHeading={false}
         columns={columns}
-        data={data.items}
+        data={data?.items ?? []}
+        isLoading={!data}
         getRowId={(item) => item.id}
         resetKey={tenantId}
         storageKey="krflow:workbench-requirements:columns"
@@ -97,9 +97,11 @@ export function WorkbenchRequirements({
         bordered
         fitContent
         footer={
-          <span>
-            显示最近更新的前 {data.items.length} 项，共 {data.total} 项
-          </span>
+          data && (
+            <span>
+              显示最近更新的前 {data.items.length} 项，共 {data.total} 项
+            </span>
+          )
         }
         emptyState={
           <WorkbenchEmpty title="暂无负责的需求" description="分配给你的有效需求会显示在这里。" />

@@ -1,6 +1,9 @@
+import { DataTable } from '@/components/common/data-table';
 import { FeedbackDialog } from '@/components/common/error-dialog';
-import { useMemo, useState } from 'react';
+import { detailTitleClassName } from '@/components/common/title-input';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import { useParams, useSearchParams } from 'react-router';
 import { Bell, RefreshCw } from 'lucide-react';
 
@@ -19,31 +22,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/common/option-dropdown';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ApiError } from '@/lib/api/client';
 import { markAllNotificationsRead, markNotificationRead } from './api';
 import { notificationScope, notificationsQuery, unreadCountQuery } from './queries';
-import { notificationTypeLabels, notificationTypeOptions } from './format';
+import { notificationTypeLabels, notificationTypeOptions, relativeTime } from './format';
 import { NotificationPreferencesDialog } from './notification-preferences-dialog';
 import { NotificationRow } from './notification-row';
 import { notificationTypeSchema } from './schemas';
 import type { NotificationItem } from './schemas';
 
-function listSkeleton() {
-  return (
-    <div role="status" aria-label="正在加载通知" className="flex flex-col gap-2">
-      {Array.from({ length: 5 }, (_, index) => (
-        <Skeleton key={index} className="h-16 w-full rounded-lg" />
-      ))}
-      <span className="sr-only">正在加载通知</span>
-    </div>
-  );
-}
 export function NotificationListPage() {
   const { tenantId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const pendingReads = useRef(new Set<string>());
   const queryClient = useQueryClient();
   const unreadOnly = params.get('unread') === 'true';
   const type = notificationTypeSchema.safeParse(params.get('type') ?? undefined).data;
@@ -66,7 +59,9 @@ export function NotificationListPage() {
     onSuccess: invalidate,
   });
   const markError = markAll.isError ? markAll.error : markRead.error;
-  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+  const totalCount = query.data?.pages[0]?.total;
+  const loadMore = () => void query.fetchNextPage({ cancelRefetch: false });
   const accessLost =
     query.error instanceof ApiError && [401, 403, 404].includes(query.error.status ?? 0);
   function update(next: Record<string, string | null>): void {
@@ -79,21 +74,63 @@ export function NotificationListPage() {
       return values;
     });
   }
-  async function open(item: NotificationItem): Promise<boolean> {
-    if (item.readAt !== null) return true;
-    try {
-      await markRead.mutateAsync(item.id);
-      return true;
-    } catch {
-      return false;
-    }
-  }
+  const { mutateAsync: markReadAsync } = markRead;
+  const open = useCallback(
+    async (item: NotificationItem): Promise<boolean> => {
+      if (item.readAt !== null) return true;
+      // Virtual rows can unmount while a mark-read request is still pending.
+      if (pendingReads.current.has(item.id)) return false;
+      pendingReads.current.add(item.id);
+      try {
+        await markReadAsync(item.id);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        pendingReads.current.delete(item.id);
+      }
+    },
+    [markReadAsync],
+  );
+  const columns = useMemo<ColumnDef<NotificationItem>[]>(
+    () => [
+      {
+        id: 'content',
+        header: '通知内容',
+        size: 352,
+        minSize: 280,
+        cell: ({ row }) => (
+          <NotificationRow tenantId={tenantId} item={row.original} onOpen={open} />
+        ),
+      },
+      {
+        id: 'type',
+        header: '类型',
+        size: 118,
+        cell: ({ row }) => notificationTypeLabels[row.original.type],
+      },
+      {
+        id: 'createdAt',
+        header: '时间',
+        size: 140,
+        cell: ({ row }) => (
+          <time
+            dateTime={row.original.createdAt}
+            className="whitespace-nowrap text-muted-foreground"
+          >
+            {relativeTime(row.original.createdAt)}
+          </time>
+        ),
+      },
+    ],
+    [open, tenantId],
+  );
   const unreadCount = unread.data?.count;
   return (
-    <div className="flex min-w-0 w-full flex-col gap-4">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-4">
+      <header className="flex shrink-0 flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">通知</h1>
+          <h1 className={detailTitleClassName}>通知</h1>
           <p className="text-sm text-muted-foreground">
             仅站内通知，按当前组织隔离；点击未读通知会标记已读并打开对应内容，失去权限或来源已删除的通知不再展示原摘要。
           </p>
@@ -130,14 +167,23 @@ export function NotificationListPage() {
           </div>
         </>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
         <Tabs
           value={unreadOnly ? 'unread' : 'all'}
           onValueChange={(value) => update({ unread: value === 'unread' ? 'true' : null })}
         >
           <TabsList variant="line" className="h-auto">
             <TabsTrigger value="all">全部</TabsTrigger>
-            <TabsTrigger value="unread">未读{unreadCount ? `（${unreadCount}）` : ''}</TabsTrigger>
+            <TabsTrigger value="unread">
+              未读
+              {unread.isPending ? (
+                <span className="h-3 w-5 animate-pulse rounded-sm bg-muted" aria-hidden="true" />
+              ) : unreadCount ? (
+                `（${unreadCount}）`
+              ) : (
+                ''
+              )}
+            </TabsTrigger>
           </TabsList>
         </Tabs>
         <Select
@@ -174,9 +220,7 @@ export function NotificationListPage() {
           message="已保留当前通知，请点击加载更多通知重试。"
         />
       )}
-      {query.isPending ? (
-        listSkeleton()
-      ) : query.isError && (!query.isFetchNextPageError || accessLost) ? (
+      {query.isError && (!query.isFetchNextPageError || accessLost) ? (
         <>
           <FeedbackDialog
             title="通知加载失败"
@@ -206,46 +250,57 @@ export function NotificationListPage() {
             </Button>
           </div>
         </>
-      ) : rows.length ? (
-        <div className="flex min-w-0 flex-col gap-3">
-          <ul className="m-0 list-none divide-y rounded-xl p-0 ring-1 ring-border">
-            {rows.map((item) => (
-              <li key={item.id}>
-                <NotificationRow tenantId={tenantId} item={item} onOpen={open} />
-              </li>
-            ))}
-          </ul>
-          {query.hasNextPage && (
-            <div className="flex justify-center">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => void query.fetchNextPage()}
-                disabled={query.isFetchingNextPage}
-              >
-                {query.isFetchingNextPage ? '正在加载…' : '加载更多通知'}
-              </Button>
-            </div>
-          )}
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            共 {query.data?.pages[0]?.total ?? rows.length} 条 · 已加载 {rows.length} 条
-          </p>
-        </div>
       ) : (
-        <Empty className="py-10">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Bell />
-            </EmptyMedia>
-            <EmptyTitle>{unreadOnly ? '没有未读通知' : '还没有通知'}</EmptyTitle>
-            <EmptyDescription>
-              {unreadOnly
-                ? '当前组织的通知都已读；切回「全部」可以查看历史。'
-                : '任务指派、状态变更、评论提及和到期提醒会出现在这里。'}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <DataTable
+          label="通知列表"
+          showHeading={false}
+          columns={columns}
+          data={rows}
+          getRowId={(item) => item.id}
+          resetKey={`${tenantId}:${unreadOnly}:${type ?? 'all'}`}
+          growColumnId="content"
+          isLoading={query.isPending}
+          isRefreshing={query.isRefetching}
+          isLoadingMore={query.isFetchingNextPage}
+          loadMoreError={query.isFetchNextPageError ? query.error : undefined}
+          hasMore={query.hasNextPage}
+          onLoadMore={loadMore}
+          totalCount={totalCount}
+          showFooter={query.isPending || rows.length > 0 || query.hasNextPage}
+          footer={
+            <>
+              <p aria-live="polite">
+                共 {totalCount ?? rows.length} 条 · 已加载 {rows.length} 条
+              </p>
+              {query.hasNextPage && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={loadMore}
+                  disabled={query.isFetchingNextPage}
+                >
+                  {query.isFetchingNextPage ? '正在加载…' : '加载更多通知'}
+                </Button>
+              )}
+            </>
+          }
+          emptyState={
+            <Empty className="border-0 py-8">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Bell />
+                </EmptyMedia>
+                <EmptyTitle>{unreadOnly ? '没有未读通知' : '还没有通知'}</EmptyTitle>
+                <EmptyDescription>
+                  {unreadOnly
+                    ? '当前组织的通知都已读；切回「全部」可以查看历史。'
+                    : '任务指派、状态变更、评论提及和到期提醒会出现在这里。'}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          }
+        />
       )}
       <NotificationPreferencesDialog
         tenantId={tenantId}

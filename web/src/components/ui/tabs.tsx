@@ -31,13 +31,20 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = 'default',
+  bordered = false,
   ...props
-}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
+}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants> & { bordered?: boolean }) {
+  const hasBorder = variant === 'line' && bordered;
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      data-bordered={hasBorder || undefined}
+      className={cn(
+        tabsListVariants({ variant }),
+        hasBorder && 'w-full min-w-max items-stretch justify-start border-b border-border p-0',
+        className,
+      )}
       {...props}
     />
   );
@@ -52,6 +59,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         'group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:text-theme-emphasis dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:hover:not-data-active:text-foreground',
         'group-data-[variant=default]/tabs-list:data-active:bg-primary group-data-[variant=default]/tabs-list:data-active:text-primary-foreground forced-colors:group-data-[variant=default]/tabs-list:data-active:border-[Highlight]',
         'after:absolute after:bg-theme-emphasis after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-[-5px] group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100',
+        'group-data-[bordered=true]/tabs-list:h-auto group-data-[bordered=true]/tabs-list:flex-none group-data-[bordered=true]/tabs-list:after:bottom-[-2px]! group-data-[bordered=true]/tabs-list:focus-visible:ring-inset group-data-[bordered=true]/tabs-list:focus-visible:outline-none',
         className,
       )}
       {...props}

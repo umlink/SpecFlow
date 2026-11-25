@@ -7,7 +7,6 @@ import { z } from 'zod';
 import { ArrowLeft, ChevronLeft, FolderKanban, FolderX, Link2Off } from 'lucide-react';
 import { projectTabPath, projectTabs } from '@/app/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/business/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -176,14 +175,15 @@ export function ProjectWorkspaceLayout() {
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden">
       <header aria-label="项目导航" className="shrink-0 border-b bg-background">
         <div className="flex w-full flex-col gap-1 px-4 py-2 md:px-6 lg:h-[63px] lg:flex-row lg:items-stretch lg:gap-5 lg:py-0">
-          <div className="flex min-w-0 items-center gap-2 lg:w-[26rem] lg:max-w-[45%] lg:shrink-0">
+          <div className="flex min-w-0 items-center gap-2 lg:w-[calc(min(26rem,45%)-50px)] lg:shrink-0">
             <Tooltip>
               <TooltipTrigger
                 role="link"
                 render={
                   <Button
-                    variant="ghost"
-                    size="icon-sm"
+                    variant="secondary"
+                    size="icon"
+                    className="border-0"
                     nativeButton={false}
                     render={<Link to={paths.projects(tenantId)} />}
                     aria-label="返回项目列表"
@@ -198,12 +198,7 @@ export function ProjectWorkspaceLayout() {
               <h1 className="min-w-0 flex-1">
                 <ProjectSwitcher key={tenantId} tenantId={tenantId} project={project} />
               </h1>
-              <div className="flex shrink-0 flex-col items-start gap-1">
-                <Badge variant="secondary" className="font-mono">
-                  {project.key}
-                </Badge>
-                <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />
-              </div>
+              <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />
             </div>
           </div>
           <div

@@ -6,12 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { useRef, useState } from 'react';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
-import {
-  notificationTargetPath,
-  notificationTypeIcons,
-  notificationTypeLabels,
-  relativeTime,
-} from './format';
+import { notificationTargetPath, notificationTypeIcons, notificationTypeLabels } from './format';
 import type { NotificationItem } from './schemas';
 
 /** A read/unread row that degrades to plain text when the source is gone or no longer permitted. */
@@ -38,16 +33,16 @@ export function NotificationRow({
       <span
         aria-hidden="true"
         className={cn(
-          'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full',
+          'flex size-6 shrink-0 items-center justify-center rounded-full',
           unread
             ? 'bg-[var(--status-progress-bg)] text-[var(--status-progress)]'
             : 'bg-muted text-muted-foreground',
         )}
       >
-        <Icon className="size-4" />
+        <Icon className="size-3.5" />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex flex-wrap items-center gap-2">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-2">
           <span className={cn('truncate text-sm', unread ? 'font-medium' : 'text-foreground')}>
             {item.available ? (item.title ?? notificationTypeLabels[item.type]) : '内容已不可用'}
           </span>
@@ -63,7 +58,7 @@ export function NotificationRow({
           {pending && (
             <span
               role="status"
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+              className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
             >
               <Spinner aria-hidden="true" />
               正在打开…
@@ -72,20 +67,17 @@ export function NotificationRow({
         </span>
         {item.available ? (
           item.body ? (
-            <span className="line-clamp-2 text-xs text-muted-foreground">{item.body}</span>
+            <span className="truncate text-xs text-muted-foreground">{item.body}</span>
           ) : null
         ) : (
-          <span className="text-xs text-muted-foreground">
+          <span className="truncate text-xs text-muted-foreground">
             来源已删除，或你已不再拥有该内容的访问权限；旧内容不再展示。
           </span>
         )}
-        <span className="text-xs text-muted-foreground">
-          {notificationTypeLabels[item.type]} · {relativeTime(item.createdAt)}
-        </span>
       </span>
     </>
   );
-  const className = 'flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left';
+  const className = 'flex min-w-0 w-full items-center gap-3 rounded-sm text-left';
   if (!to)
     return (
       <div className={cn(className, 'opacity-80')}>
@@ -140,7 +132,10 @@ export function NotificationRow({
             setPending(false);
           });
       }}
-      className={cn(className, 'transition-colors hover:bg-accent/60')}
+      className={cn(
+        className,
+        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+      )}
     >
       {content}
     </Link>

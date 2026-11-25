@@ -7,6 +7,31 @@ import { NotificationListPage } from './notification-list-page';
 import type { NotificationList } from './schemas';
 
 vi.mock('./api');
+// jsdom has no measured viewport; render loaded rows for the page's interaction tests.
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({
+    count,
+    estimateSize,
+    paddingStart,
+  }: {
+    count: number;
+    estimateSize: () => number;
+    paddingStart: number;
+  }) => {
+    const size = estimateSize();
+    return {
+      getTotalSize: () => paddingStart + count * size,
+      getVirtualItems: () =>
+        Array.from({ length: count }, (_, index) => ({
+          index,
+          key: index,
+          size,
+          start: paddingStart + index * size,
+          end: paddingStart + (index + 1) * size,
+        })),
+    };
+  },
+}));
 
 const tenantId = '01900000-0000-7000-8000-000000000002';
 const projectId = '01900000-0000-7000-8000-000000000003';
@@ -93,6 +118,7 @@ describe('notification list page', () => {
     expect(await screen.findByText('接入阻塞原因必填校验')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /未读（2）/ })).toBeInTheDocument();
     expect(screen.getByText('内容已不可用')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: '通知列表' })).toBeInTheDocument();
     expect(screen.queryByText('任务即将到期')).not.toBeInTheDocument();
     expect(screen.getByText(/共 3 条 · 已加载 3 条/)).toBeInTheDocument();
   });
@@ -176,6 +202,36 @@ it('preserves loaded notifications after an append failure and dismisses without
   expect(screen.getByRole('link', { name: /接入阻塞原因必填校验/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '加载更多通知' })).toBeEnabled();
   expect(api.listNotifications).toHaveBeenCalledTimes(calls);
+});
+
+it('loads the next cursor when the notification table scrolls near the end', async () => {
+  const nextItems = notificationList()
+    .items.slice(0, 1)
+    .map((item) => ({
+      ...item,
+      id: '01900000-0000-7000-8000-000000000024',
+      title: '下一页通知',
+    }));
+  vi.mocked(api.listNotifications)
+    .mockResolvedValueOnce(
+      notificationList({ total: 4, pageInfo: { nextCursor: 'next-page', hasMore: true } }),
+    )
+    .mockResolvedValueOnce(notificationList({ total: 4, items: nextItems }));
+  harness(`/organizations/${tenantId}/notifications`);
+  await screen.findByText('接入阻塞原因必填校验');
+
+  fireEvent.scroll(screen.getByRole('region', { name: '通知列表滚动区域' }));
+
+  expect(await screen.findByText('下一页通知')).toBeInTheDocument();
+  expect(api.listNotifications).toHaveBeenNthCalledWith(
+    2,
+    tenantId,
+    {},
+    'next-page',
+    20,
+    expect.any(AbortSignal),
+  );
+  expect(screen.getByText('共 4 条 · 已加载 4 条')).toBeInTheDocument();
 });
 
 it('keeps unread quantity unknown and offers retry when the count query fails', async () => {

@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, List, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
   DialogContent,
@@ -159,6 +160,116 @@ function WorkDetails({ tenantId, target }: { tenantId: string; target: TimeDetai
     />
   );
 }
+function WorkRecordsLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="正在加载工作记录"
+      className="divide-y overflow-hidden rounded-xl border"
+    >
+      <div aria-hidden="true" className="bg-muted/25 px-5 py-3">
+        <Skeleton className="h-4 w-28" />
+      </div>
+      {Array.from({ length: 3 }, (_, index) => (
+        <div
+          key={index}
+          aria-hidden="true"
+          className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 sm:flex-nowrap"
+        >
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-44 max-w-full" />
+            <Skeleton className="h-3 w-28 max-w-full" />
+          </div>
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-7 w-16" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MyTimeLoading() {
+  return (
+    <div className="flex flex-col gap-7" aria-busy="true">
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">我的工时</h1>
+          <p className="text-sm text-muted-foreground">查看每天的投入，管理任务与非任务工时。</p>
+        </div>
+        <Skeleton className="h-8 w-24 shrink-0" aria-hidden="true" />
+      </header>
+      <section className="space-y-6 border-b pb-6" aria-hidden="true">
+        <div className="flex flex-wrap justify-between gap-3">
+          <Skeleton className="h-7 w-44" />
+          <Skeleton className="h-7 w-36" />
+        </div>
+        <div className="grid grid-cols-3 divide-x">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="space-y-2 px-3 first:pl-0 sm:px-6">
+              <Skeleton className="h-4 w-20 max-w-full" />
+              <Skeleton className="h-9 w-14 max-w-full" />
+              <Skeleton className="h-4 w-28 max-w-full" />
+            </div>
+          ))}
+        </div>
+        <div className="space-y-4 border-t pt-6">
+          <Skeleton className="h-5 w-20" />
+          <div className="grid grid-cols-7 gap-2 sm:gap-4">
+            {Array.from({ length: 7 }, (_, index) => (
+              <div key={index} className="min-w-0 space-y-3 rounded-lg px-1.5 py-3 sm:px-4">
+                <Skeleton className="h-4 w-10 max-w-full" />
+                <Skeleton className="h-7 w-8 max-w-full" />
+                <Skeleton className="h-14 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section className="space-y-4">
+        <div aria-hidden="true" className="flex items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold">工作记录</h2>
+            <Skeleton className="h-4 w-44 max-w-full" />
+          </div>
+          <Skeleton className="h-8 w-28" />
+        </div>
+        <WorkRecordsLoading />
+      </section>
+    </div>
+  );
+}
+
+function WeekMetric({
+  label,
+  value,
+  pending,
+  caption,
+}: {
+  label: string;
+  value: string;
+  pending: boolean;
+  caption: string;
+}) {
+  return (
+    <div className="px-3 first:pl-0 last:pr-0 sm:px-6">
+      <p className="text-[13px] font-semibold text-foreground">{label}</p>
+      <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
+        {pending ? (
+          <Skeleton className="h-9 w-14 max-w-full" />
+        ) : (
+          <>
+            {value}
+            <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
+              小时
+            </span>
+          </>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">{caption}</p>
+    </div>
+  );
+}
+
 function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) {
   const [params, setParams] = useSearchParams();
   const parsed = z.iso.date().safeParse(params.get('week'));
@@ -206,9 +317,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
       <header className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <h1 className="text-[18px] leading-8 font-semibold tracking-tight">我的工时</h1>
-          <p className="text-sm text-muted-foreground">
-            查看每天的投入，管理任务与非任务工时。
-          </p>
+          <p className="text-sm text-muted-foreground">查看每天的投入，管理任务与非任务工时。</p>
         </div>
         <ProjectRecorder tenantId={tenantId} />
       </header>
@@ -268,40 +377,28 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
           </div>
         </div>
         <div className="grid grid-cols-3 divide-x">
-          <div className="pr-3 sm:pr-6">
-            <p className="text-[13px] font-semibold text-foreground">周总工时</p>
-            <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
-              {total === undefined ? (summary.isError ? '—' : '…') : displayHours(total)}
-              <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
-                小时
-              </span>
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">跨项目的实际投入</p>
-          </div>
-          <div className="px-3 sm:px-6">
-            <p className="text-[13px] font-semibold text-foreground">日均投入</p>
-            <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
-              {average === null ? (summary.isError ? '—' : '…') : average.toFixed(2)}
-              <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
-                小时
-              </span>
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">周总工时 ÷ 7 个自然日</p>
-          </div>
-          <div className="pl-3 sm:pl-6">
-            <p className="text-[13px] font-semibold text-foreground">较前一周</p>
-            <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
-              {delta === null
-                ? summary.isError || previous.isError
-                  ? '—'
-                  : '…'
-                : `${delta > 0 ? '+' : ''}${Number.isInteger(delta) ? delta : delta.toFixed(2)}`}
-              <span className="ml-1.5 text-xs font-normal tracking-normal text-muted-foreground">
-                小时
-              </span>
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">投入变化，仅供记录参考</p>
-          </div>
+          <WeekMetric
+            label="周总工时"
+            value={total === undefined ? '—' : displayHours(total)}
+            pending={summary.isPending}
+            caption="跨项目的实际投入"
+          />
+          <WeekMetric
+            label="日均投入"
+            value={average === null ? '—' : average.toFixed(2)}
+            pending={summary.isPending}
+            caption="周总工时 ÷ 7 个自然日"
+          />
+          <WeekMetric
+            label="较前一周"
+            value={
+              delta === null
+                ? '—'
+                : `${delta > 0 ? '+' : ''}${Number.isInteger(delta) ? delta : delta.toFixed(2)}`
+            }
+            pending={summary.isPending || previous.isPending}
+            caption="投入变化，仅供记录参考"
+          />
         </div>
         <DailyTimeOverview
           dates={dates}
@@ -347,7 +444,11 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
           </div>
         </div>
         {rows.isPending ? (
-          <TimeLoading />
+          view === 'grid' ? (
+            <TimeWeekTable isLoading dates={dates} today={policy.today} onDay={openDetails} />
+          ) : (
+            <WorkRecordsLoading />
+          )
         ) : rows.isError ? (
           <TimeError error={rows.error} retry={() => void rows.refetch()} />
         ) : (
@@ -369,7 +470,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
                     onWeek={(row) => openDetails(row)}
                   />
                 ) : summary.isPending ? (
-                  <TimeLoading />
+                  <TimeWeekTable isLoading dates={dates} today={policy.today} onDay={openDetails} />
                 ) : summary.isError ? (
                   <TimeError error={summary.error} retry={() => void summary.refetch()} />
                 ) : (
@@ -461,7 +562,7 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
 export function MyTimePage() {
   const { tenantId = '' } = useParams();
   const policy = useQuery(timePolicyQuery(tenantId));
-  if (policy.isPending) return <TimeLoading />;
+  if (policy.isPending) return <MyTimeLoading />;
   if (policy.isError) return <TimeError error={policy.error} retry={() => void policy.refetch()} />;
   return <MyWeek key={tenantId} tenantId={tenantId} policy={policy.data} />;
 }

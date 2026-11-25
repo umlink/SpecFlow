@@ -6,7 +6,7 @@ import { RefreshCw, Search } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/client';
@@ -74,7 +74,6 @@ export function PlatformAuditPanel() {
                 setDraft((previous) => ({ ...previous, action: event.target.value }))
               }
             />
-            <FieldError>{error ?? undefined}</FieldError>
           </Field>
           <Field className="w-56">
             <FieldLabel htmlFor="platform-audit-start">开始时间</FieldLabel>
@@ -117,6 +116,7 @@ export function PlatformAuditPanel() {
           </div>
         </div>
       </form>
+      <FeedbackDialog title="筛选条件无效" message={error} onClose={() => setError(null)} />
       {query.isFetchNextPageError && !accessLost && (
         <FeedbackDialog
           title="更多审计日志加载失败"

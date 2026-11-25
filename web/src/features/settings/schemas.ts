@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
+import { notificationTypeSchema } from '@/features/notifications/schemas';
 import { tenantMemberSchema } from '@/features/projects/schemas';
 
 const version = z.number().int().nonnegative();
@@ -8,14 +9,7 @@ const amount = z
   .regex(/^\d{1,4}(\.\d{1,2})?$/, '请输入最多两位小数的正数')
   .refine((value) => Number(value) > 0, '必须大于 0');
 const dayAmount = amount.refine((value) => Number(value) <= 24, '不能超过 24');
-export const notificationDefaultKeys = [
-  'task_assigned',
-  'status_changed',
-  'comment',
-  'mention',
-  'due_reminder',
-  'requirement_content_changed',
-] as const;
+export const notificationDefaultKeys = notificationTypeSchema.options;
 export const tenantSettingsSchema = z.object({
   developerAccessEnabled: z.boolean().default(false),
   name: z.string(),

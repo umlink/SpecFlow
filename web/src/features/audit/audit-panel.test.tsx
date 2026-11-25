@@ -80,22 +80,59 @@ describe('audit panel', () => {
     expect(screen.getByText('成功')).toBeInTheDocument();
     expect(screen.getByText('失败')).toBeInTheDocument();
     expect(screen.getByText('系统')).toBeInTheDocument();
-    expect(screen.getByText(/共 2 条 · 已加载 2 条/)).toBeInTheDocument();
+    expect(screen.getByText('共 2 条审计日志 · 已加载 2 条')).toBeInTheDocument();
+  });
+  it('loads the next cursor on table scroll and retries a failed page from the footer', async () => {
+    const list = auditList();
+    vi.mocked(api.listTenantAuditLogs)
+      .mockResolvedValueOnce({
+        ...list,
+        items: list.items.slice(0, 1),
+        pageInfo: { hasMore: true, nextCursor: 'next-audit-page' },
+      })
+      .mockRejectedValueOnce(new Error('请求失败'))
+      .mockResolvedValueOnce({ ...list, items: list.items.slice(1) });
+    harness();
+    const viewport = await screen.findByRole('region', { name: '审计日志滚动区域' });
+    const loadMore = await screen.findByRole('button', { name: '加载更多' });
+    expect(loadMore.closest('[data-slot="data-table-footer"]')).toBeInTheDocument();
+
+    fireEvent.scroll(viewport);
+    expect(await screen.findByRole('alertdialog', { name: '加载更多失败' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByText('member.role')).toBeInTheDocument();
+
+    fireEvent.scroll(viewport);
+    expect(api.listTenantAuditLogs).toHaveBeenCalledTimes(2);
+    fireEvent.click(loadMore);
+    expect(await screen.findByText('job.due_reminder')).toBeInTheDocument();
+    expect(screen.getByText('member.role')).toBeInTheDocument();
+    expect(screen.getByText('共 2 条审计日志 · 已加载 2 条')).toBeInTheDocument();
+    expect(screen.getByText('已全部加载')).toBeInTheDocument();
+    expect(vi.mocked(api.listTenantAuditLogs).mock.calls.map(([, , cursor]) => cursor)).toEqual([
+      undefined,
+      'next-audit-page',
+      'next-audit-page',
+    ]);
   });
   it('passes the action and time filters from the form', async () => {
     harness();
     await screen.findByText('member.role');
     fireEvent.change(screen.getByLabelText('动作'), { target: { value: 'member.role' } });
-    fireEvent.change(screen.getByLabelText('开始时间'), {
-      target: { value: '2026-10-29T00:00' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: '开始时间' }));
+    fireEvent.click(await screen.findByText('15', { selector: 'button[data-day]' }));
+    fireEvent.change(screen.getByLabelText('开始时间时分'), { target: { value: '08:30' } });
+    const expectedStart = new Date();
+    expectedStart.setDate(15);
+    expectedStart.setHours(8, 30, 0, 0);
     fireEvent.click(screen.getByRole('button', { name: '查询' }));
     await waitFor(() =>
       expect(api.listTenantAuditLogs).toHaveBeenLastCalledWith(
         tenantId,
         {
           action: 'member.role',
-          startAt: new Date('2026-10-29T00:00').toISOString(),
+          startAt: expectedStart.toISOString(),
           endAt: '',
         },
         undefined,
@@ -103,6 +140,29 @@ describe('audit panel', () => {
         expect.any(AbortSignal),
       ),
     );
+  });
+  it('shows reversed dates in a dismissible dialog and preserves the filters', async () => {
+    harness();
+    await screen.findByText('member.role');
+    const action = screen.getByLabelText('动作');
+    fireEvent.change(action, { target: { value: 'member.role' } });
+    const start = screen.getByRole('button', { name: '开始时间' });
+    const end = screen.getByRole('button', { name: '结束时间' });
+    fireEvent.click(start);
+    fireEvent.click(await screen.findByText('20', { selector: 'button[data-day]' }));
+    fireEvent.click(end);
+    fireEvent.click(await screen.findByText('15', { selector: 'button[data-day]' }));
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      fireEvent.click(screen.getByRole('button', { name: '查询' }));
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent('结束时间不能早于开始时间');
+      expect(api.listTenantAuditLogs).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(action).toHaveValue('member.role');
+      expect(start).toHaveTextContent(/-20$/);
+      expect(end).toHaveTextContent(/-15$/);
+    }
   });
   it('explains an empty result instead of showing a broken table', async () => {
     vi.mocked(api.listTenantAuditLogs).mockResolvedValue({

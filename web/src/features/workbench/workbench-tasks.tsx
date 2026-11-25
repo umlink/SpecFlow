@@ -9,8 +9,8 @@ import type {
   MyTaskGroup,
   WorkbenchOverview as WorkbenchOverviewData,
 } from './schemas';
-import { WorkbenchEmpty, WorkbenchError, WorkbenchTasksLoading } from './workbench-feedback';
-import { TaskItems, WorkbenchSectionHeading } from './workbench-items';
+import { WorkbenchEmpty, WorkbenchError } from './workbench-feedback';
+import { TaskItems } from './workbench-items';
 
 const groups = [
   { key: 'overdue', label: '已逾期' },
@@ -65,25 +65,25 @@ function TaskList({
 }) {
   const { limit, cursor, paginate } = useTaskPagination(tenantId, defaultLimit);
   const query = useQuery(myTasksQuery(tenantId, cursor, limit, group));
-  if (query.isPending) return <WorkbenchTasksLoading />;
   if (query.isError)
     return <WorkbenchError error={query.error} onRetry={() => void query.refetch()} />;
   return (
     <TaskItems
-      items={query.data.items}
+      items={query.data?.items ?? []}
+      isLoading={query.isPending}
       today={today}
       onOpen={onOpen}
       label={label}
       resetKey={`${tenantId}:${group ?? 'all'}:${cursor ?? ''}:${limit}`}
-      totalCount={query.data.total}
+      totalCount={query.data?.total}
       pagination={{
         pageSize: limit,
         ...(pageSizeOptions ? { pageSizeOptions } : {}),
-        hasNextPage: query.data.pageInfo.hasMore && Boolean(query.data.pageInfo.nextCursor),
+        hasNextPage: Boolean(query.data?.pageInfo.hasMore && query.data.pageInfo.nextCursor),
         canReset: Boolean(cursor),
         isLoading: query.isFetching,
         onPageSizeChange: (size) => paginate(null, size),
-        onNextPage: () => paginate(query.data.pageInfo.nextCursor),
+        onNextPage: () => paginate(query.data?.pageInfo.nextCursor ?? null),
         onReset: () => paginate(null),
       }}
       emptyState={
@@ -152,18 +152,18 @@ export function WorkbenchTasks({
   tenantId,
   onOpen,
 }: {
-  data: WorkbenchOverviewData;
+  data?: WorkbenchOverviewData;
   tenantId: string;
   onOpen: (target: DetailTarget) => void;
 }) {
   const [params, setParams] = useSearchParams();
   const explicit = params.get('wbGroup');
-  const fallback = groups.find((group) => data.groups[group.key].count > 0)?.key ?? 'today';
+  const fallback = groups.find((group) => (data?.groups[group.key].count ?? 0) > 0)?.key ?? 'today';
   const hasGroup = groups.some((group) => group.key === explicit);
   const active =
     params.get('view') === 'all' ? 'all' : hasGroup ? selectedGroup(explicit) : fallback;
   useEffect(() => {
-    if (params.get('view') === 'all' || hasGroup) return;
+    if (!data || params.get('view') === 'all' || hasGroup) return;
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -172,7 +172,7 @@ export function WorkbenchTasks({
       },
       { replace: true },
     );
-  }, [fallback, hasGroup, params, setParams]);
+  }, [data, fallback, hasGroup, params, setParams]);
   function choose(value: unknown): void {
     if (typeof value !== 'string') return;
     setParams((previous) => {
@@ -187,8 +187,7 @@ export function WorkbenchTasks({
     });
   }
   return (
-    <section aria-label="我的任务" className="min-w-0 space-y-4">
-      <WorkbenchSectionHeading title="我的任务" count={`${data.allTasksTotal} 项未完成`} />
+    <section aria-label="我的任务" className="min-w-0">
       <Tabs value={active} onValueChange={choose} className="min-w-0 gap-4">
         <div className="overflow-x-auto pb-[4px]">
           <TabsList variant="line" className="w-max gap-3" aria-label="任务分组">
@@ -196,33 +195,57 @@ export function WorkbenchTasks({
               <TabsTrigger key={group.key} value={group.key}>
                 {group.label}
                 <Badge variant="secondary" className="font-normal tabular-nums">
-                  {data.groups[group.key].count}
+                  {data ? (
+                    data.groups[group.key].count
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="h-3 w-3 animate-pulse rounded-sm bg-border"
+                    />
+                  )}
                 </Badge>
               </TabsTrigger>
             ))}
             <TabsTrigger value="all">
               全部
               <Badge variant="secondary" className="font-normal tabular-nums">
-                {data.allTasksTotal}
+                {data ? (
+                  data.allTasksTotal
+                ) : (
+                  <span aria-hidden="true" className="h-3 w-3 animate-pulse rounded-sm bg-border" />
+                )}
               </Badge>
             </TabsTrigger>
           </TabsList>
         </div>
-        {groups.map((group) => (
-          <TabsContent key={group.key} value={group.key} className="mt-0 min-w-0">
-            <TaskGroup
-              tenantId={tenantId}
-              group={group.key}
-              label={group.label}
-              today={data.today}
-              onOpen={onOpen}
-              count={data.groups[group.key].count}
-            />
-          </TabsContent>
-        ))}
-        <TabsContent value="all" className="mt-0 min-w-0">
-          <MyTasksPage tenantId={tenantId} today={data.today} onOpen={onOpen} />
-        </TabsContent>
+        {!data ? (
+          <TaskItems
+            items={[]}
+            isLoading
+            today=""
+            label="任务列表"
+            resetKey={tenantId}
+            onOpen={onOpen}
+          />
+        ) : (
+          <>
+            {groups.map((group) => (
+              <TabsContent key={group.key} value={group.key} className="mt-0 min-w-0">
+                <TaskGroup
+                  tenantId={tenantId}
+                  group={group.key}
+                  label={group.label}
+                  today={data.today}
+                  onOpen={onOpen}
+                  count={data.groups[group.key].count}
+                />
+              </TabsContent>
+            ))}
+            <TabsContent value="all" className="mt-0 min-w-0">
+              <MyTasksPage tenantId={tenantId} today={data.today} onOpen={onOpen} />
+            </TabsContent>
+          </>
+        )}
       </Tabs>
     </section>
   );

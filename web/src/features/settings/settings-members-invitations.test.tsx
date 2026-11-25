@@ -86,6 +86,11 @@ function harness(ui: React.ReactNode) {
     </MemoryRouter>,
   );
 }
+
+async function chooseMemberStatus(label: string) {
+  fireEvent.click(await screen.findByRole('button', { name: '调整 林沐 的状态' }));
+  fireEvent.click(await screen.findByRole('menuitemradio', { name: label }));
+}
 describe('members panel', () => {
   it('passes role and status filters to the server and isolates their cache', async () => {
     const user = userEvent.setup();
@@ -114,15 +119,31 @@ describe('members panel', () => {
     harness(<MembersPanel tenantId={tenantId} />);
     expect(await screen.findByText('林沐')).toBeInTheDocument();
     expect(screen.getByText('负责人（Owner）')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /停用/ })).toHaveLength(1);
+    expect(screen.getByRole('columnheader', { name: /^账号/ })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^邮箱/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '调整 演示负责人 的状态' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '移除 林沐' })).toBeInTheDocument();
   });
   it('disables a member after confirmation', async () => {
     harness(<MembersPanel tenantId={tenantId} />);
     await screen.findByText('林沐');
-    fireEvent.click(screen.getByRole('button', { name: /停用/ }));
+    await chooseMemberStatus('已停用');
     await screen.findByText('停用该成员？');
     fireEvent.click(screen.getByRole('button', { name: '确认停用' }));
     await waitFor(() => expect(api.disableMember).toHaveBeenCalledWith(tenantId, adminId, false));
+  });
+  it('restores a disabled member from the status menu', async () => {
+    vi.mocked(api.listTenantMembers).mockResolvedValue(
+      memberList([member({ status: 'disabled' })]),
+    );
+    harness(<MembersPanel tenantId={tenantId} />);
+    await chooseMemberStatus('正常');
+    await waitFor(() =>
+      expect(api.restoreMember).toHaveBeenCalledWith(tenantId, adminId, undefined),
+    );
+    expect(api.disableMember).not.toHaveBeenCalled();
   });
   it('asks for handover confirmation when assignments block the action', async () => {
     const { ApiError } = await import('@/lib/api/client');
@@ -134,10 +155,11 @@ describe('members panel', () => {
       .mockResolvedValueOnce(member({ status: 'disabled' }));
     harness(<MembersPanel tenantId={tenantId} />);
     await screen.findByText('林沐');
-    fireEvent.click(screen.getByRole('button', { name: /停用/ }));
+    await chooseMemberStatus('已停用');
     await screen.findByText('停用该成员？');
     fireEvent.click(screen.getByRole('button', { name: '确认停用' }));
     await screen.findByText('该成员在项目中仍有未完成任务或需求');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     fireEvent.click(screen.getByRole('button', { name: '解除分配并继续' }));
     await waitFor(() =>
       expect(api.disableMember).toHaveBeenLastCalledWith(tenantId, adminId, true),
@@ -148,11 +170,18 @@ describe('members panel', () => {
     await screen.findByText('林沐');
     expect(screen.getByLabelText('调整 林沐 的角色')).toBeInTheDocument();
     expect(screen.queryByLabelText('调整 演示负责人 的角色')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '调整 林沐 的角色' }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: '管理员' }));
+    await waitFor(() =>
+      expect(api.changeMemberRole).toHaveBeenCalledWith(tenantId, adminId, 'admin'),
+    );
   });
   it('offers owner transfer to an active non-owner member only for the owner', async () => {
     harness(<MembersPanel tenantId={tenantId} />);
     await screen.findByText('林沐');
-    fireEvent.click(screen.getByRole('button', { name: /设为负责人/ }));
+    fireEvent.click(screen.getByRole('button', { name: '调整 林沐 的角色' }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /设为负责人/ }));
+    expect(api.transferTenantOwner).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: '确认转让' }));
     await waitFor(() => expect(api.transferTenantOwner).toHaveBeenCalledWith(tenantId, adminId, 4));
   });
@@ -161,7 +190,9 @@ describe('members panel', () => {
     viewerRole = 'admin';
     harness(<MembersPanel tenantId={tenantId} />);
     await screen.findByText('林沐');
-    expect(screen.queryByRole('button', { name: /设为负责人/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '调整 林沐 的角色' }));
+    expect(await screen.findByRole('menuitemradio', { name: '管理员' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitemradio', { name: /设为负责人/ })).not.toBeInTheDocument();
     expect(api.transferTenantOwner).not.toHaveBeenCalled();
   });
 });
@@ -212,6 +243,7 @@ describe('invitations panel', () => {
     });
     harness(<InvitationsPanel tenantId={tenantId} />);
     await screen.findByText('pending@example.test');
+    expect(screen.getByRole('columnheader', { name: /^到期时间/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '撤销' }));
     await waitFor(() =>
       expect(api.revokeTenantInvitation).toHaveBeenCalledWith(
@@ -225,14 +257,14 @@ describe('invitations panel', () => {
 // jsdom has no layout viewport; exercise every row while browser tests cover virtualization.
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count }: { count: number }) => ({
-    getTotalSize: () => 40 + count * 56,
+    getTotalSize: () => 40 + count * 44,
     getVirtualItems: () =>
       Array.from({ length: count }, (_, index) => ({
         index,
         key: index,
-        size: 56,
-        start: 40 + index * 56,
-        end: 40 + (index + 1) * 56,
+        size: 44,
+        start: 40 + index * 44,
+        end: 40 + (index + 1) * 44,
       })),
   }),
 }));

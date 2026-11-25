@@ -49,7 +49,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { InlineTitleInput } from '@/components/common/title-input';
+import { detailTitleClassName, InlineTitleInput } from '@/components/common/title-input';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -573,6 +573,7 @@ function RequirementDetailPageBody() {
           {editing === 'title' ? (
             <InlineTitleInput
               ref={titleInputRef}
+              className={detailTitleClassName}
               value={form.title}
               disabled={saving || !canWrite || archived}
               onChange={(event) =>
@@ -595,10 +596,7 @@ function RequirementDetailPageBody() {
               onCancel={() => cancelEdit()}
             />
           ) : (
-            <h1
-              aria-label={requirement.title}
-              className="h-8 min-w-0 text-[18px] leading-8 font-semibold tracking-tight"
-            >
+            <h1 aria-label={requirement.title} className={`min-w-0 ${detailTitleClassName}`}>
               {canWrite && !archived ? (
                 <TruncatedText
                   text={requirement.title}

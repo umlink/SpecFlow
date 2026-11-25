@@ -38,6 +38,7 @@ export function CreateIterationDialog({
 }) {
   const { canWrite, canManage } = useProjectAccess(tenantId, projectId);
   const [open, setOpen] = useState(false);
+  const [dateRangeError, setDateRangeError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const idempotency = useRef<string | null>(null);
   const form = useForm<IterationFormValues>({
@@ -108,7 +109,10 @@ export function CreateIterationDialog({
           className="flex min-h-0 flex-col gap-4"
           noValidate
           onSubmit={(event) => {
-            void form.handleSubmit(submit)(event);
+            void form.handleSubmit(submit, ({ plannedEndDate }) => {
+              if (plannedEndDate?.type === 'custom')
+                setDateRangeError(plannedEndDate.message ?? null);
+            })(event);
           }}
         >
           <ScrollArea className="min-h-0" viewportClassName="p-1" contentClassName="space-y-4">
@@ -146,7 +150,11 @@ export function CreateIterationDialog({
                       form.setValue('plannedEndDate', value ?? '', { shouldValidate: true })
                     }
                   />
-                  <FieldError errors={[errors.plannedEndDate]} />
+                  <FieldError
+                    errors={[
+                      errors.plannedEndDate?.type === 'custom' ? undefined : errors.plannedEndDate,
+                    ]}
+                  />
                 </Field>
               </div>
               <Field data-invalid={Boolean(errors.goalMd)}>
@@ -168,6 +176,11 @@ export function CreateIterationDialog({
                 <FieldError errors={[errors.goalMd]} />
               </Field>
             </FieldGroup>
+            <FeedbackDialog
+              title="日期范围无效"
+              message={dateRangeError}
+              onClose={() => setDateRangeError(null)}
+            />
             {errors.root?.message && (
               <FeedbackDialog title="创建迭代未完成" message={errors.root.message} />
             )}

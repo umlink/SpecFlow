@@ -35,6 +35,7 @@ export function CreateProjectDialog({
   onCreated: (project: Project) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [dateRangeError, setDateRangeError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const idempotency = useRef<string | null>(null);
   const form = useForm<ProjectFormValues>({
@@ -111,7 +112,9 @@ export function CreateProjectDialog({
           className="flex flex-col gap-5"
           noValidate
           onSubmit={(event) => {
-            void form.handleSubmit(submit)(event);
+            void form.handleSubmit(submit, ({ endDate }) => {
+              if (endDate?.type === 'custom') setDateRangeError(endDate.message ?? null);
+            })(event);
           }}
         >
           <FieldGroup>
@@ -174,10 +177,17 @@ export function CreateProjectDialog({
                     form.setValue('endDate', value ?? '', { shouldValidate: true })
                   }
                 />
-                <FieldError errors={[errors.endDate]} />
+                <FieldError
+                  errors={[errors.endDate?.type === 'custom' ? undefined : errors.endDate]}
+                />
               </Field>
             </div>
           </FieldGroup>
+          <FeedbackDialog
+            title="日期范围无效"
+            message={dateRangeError}
+            onClose={() => setDateRangeError(null)}
+          />
           {errors.root?.message && (
             <FeedbackDialog
               type={

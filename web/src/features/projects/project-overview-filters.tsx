@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { CalendarDays, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/common/date-picker';
+import { FeedbackDialog } from '@/components/common/error-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
@@ -162,12 +163,15 @@ function CustomRange({
       { path: ['endDate'], message: '请选择开始不晚于结束、不含未来且最多 366 天的日期范围。' },
     );
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { startDate, endDate } });
+  const [rangeError, setRangeError] = useState<string | null>(null);
   return (
     <form
       className="po-custom-range"
       noValidate
       onSubmit={(event) => {
-        void form.handleSubmit(onApply)(event);
+        void form.handleSubmit(onApply, (errors) => {
+          setRangeError(errors.startDate?.message ?? errors.endDate?.message ?? '日期范围无效。');
+        })(event);
       }}
     >
       <label htmlFor={`${id}-start`}>
@@ -177,9 +181,7 @@ function CustomRange({
           ariaLabel="开始日期"
           max={today}
           value={useWatch({ control: form.control, name: 'startDate' }) || null}
-          onChange={(value) =>
-            form.setValue('startDate', value ?? '', { shouldValidate: true })
-          }
+          onChange={(value) => form.setValue('startDate', value ?? '', { shouldValidate: true })}
         />
       </label>
       <label htmlFor={`${id}-end`}>
@@ -200,11 +202,11 @@ function CustomRange({
           取消
         </Button>
       )}
-      {(form.formState.errors.startDate || form.formState.errors.endDate) && (
-        <p role="alert" className="text-xs text-destructive">
-          {form.formState.errors.startDate?.message ?? form.formState.errors.endDate?.message}
-        </p>
-      )}
+      <FeedbackDialog
+        title="日期范围无效"
+        message={rangeError}
+        onClose={() => setRangeError(null)}
+      />
     </form>
   );
 }

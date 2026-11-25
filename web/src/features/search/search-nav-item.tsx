@@ -25,13 +25,14 @@ export function SearchNavItem() {
       <SidebarMenuItem>
         <SidebarMenuButton
           tooltip={`全局搜索（${shortcut}）`}
+          data-workspace-sidebar-icon=""
           onClick={() => {
             setOpenMobile(false);
             setOpen(true);
           }}
         >
           <Search />
-          <span>全局搜索</span>
+          <span className="group-data-[collapsible=icon]:sr-only">全局搜索</span>
           <kbd className="ml-auto rounded border px-1 text-[10px] text-muted-foreground group-data-[collapsible=icon]:hidden">
             {shortcut}
           </kbd>

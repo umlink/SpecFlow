@@ -51,12 +51,42 @@ function harness() {
   return client;
 }
 describe('tenant settings page', () => {
+  it('keeps the title and tabs visible while checking access to settings', () => {
+    vi.mocked(api.getTenantSettings).mockReturnValue(new Promise(() => undefined));
+    harness();
+    expect(screen.getByRole('heading', { name: '系统设置' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: '正在加载组织设置' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: '成员' }));
+    expect(screen.getByRole('tab', { name: '成员' })).toHaveAttribute('aria-selected', 'true');
+    expect(api.listTenantMembers).not.toHaveBeenCalled();
+  });
   it('loads the current settings into the form', async () => {
     harness();
     expect(await screen.findByDisplayValue('研发协作演示组织')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Asia/Shanghai')).toBeInTheDocument();
     expect(screen.getByLabelText('周一')).toBeChecked();
     expect(screen.getByLabelText('周六')).not.toBeChecked();
+  });
+  it('loads and saves the organization defaults for both defect notification types', async () => {
+    vi.mocked(api.getTenantSettings).mockResolvedValue(
+      settings({ notificationDefaults: { defect_assigned: false } }),
+    );
+    harness();
+    const assignment = await screen.findByRole('checkbox', { name: '默认开启缺陷指派' });
+    const statusChange = screen.getByRole('checkbox', { name: '默认开启缺陷状态变更' });
+    expect(screen.getAllByRole('checkbox', { name: /^默认开启/ })).toHaveLength(8);
+    expect(assignment).not.toBeChecked();
+    expect(statusChange).toBeChecked();
+
+    fireEvent.click(statusChange);
+    fireEvent.click(screen.getByRole('button', { name: '保存设置' }));
+    await waitFor(() => expect(api.updateTenantSettings).toHaveBeenCalledOnce());
+    expect(
+      vi.mocked(api.updateTenantSettings).mock.calls[0]?.[2].notificationDefaults,
+    ).toMatchObject({
+      defect_assigned: false,
+      defect_status_changed: false,
+    });
   });
   it('saves the independent developer access switch', async () => {
     harness();

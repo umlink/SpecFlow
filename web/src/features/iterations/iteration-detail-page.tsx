@@ -633,12 +633,11 @@ export function IterationDetailPage() {
             </AlertDescription>
           </Alert>
         )}
-        {localError && (
-          <Alert variant="destructive">
-            <AlertTitle>操作未完成</AlertTitle>
-            <AlertDescription>{localError}</AlertDescription>
-          </Alert>
-        )}
+        <FeedbackDialog
+          title="操作未完成"
+          message={localError}
+          onClose={() => setLocalError(null)}
+        />
         {error && <FeedbackDialog title="操作未完成" message={error} />}
       </header>
       <SummaryCards iteration={iteration} />

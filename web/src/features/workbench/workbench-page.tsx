@@ -18,7 +18,7 @@ import type {
   WorkbenchRecentRequirements,
   WorkbenchRecentTasks,
 } from './schemas';
-import { WorkbenchError, WorkbenchLoading } from './workbench-feedback';
+import { WorkbenchError } from './workbench-feedback';
 import { WorkItemSheet } from './work-item-sheet';
 import { WorkbenchOverview } from './workbench-sections';
 import { WorkbenchTasks } from './workbench-tasks';
@@ -59,10 +59,13 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
   const recentRequirements = useQuery(workbenchRecentRequirementsQuery(tenantId));
   const [target, setTarget] = useState<DetailTarget | null>(null);
   const [params, setParams] = useSearchParams();
-  const showRequirements = requirements.isError || (requirements.data?.total ?? 0) > 0;
   const requestedSection =
     workbenchSections.find((section) => section.value === params.get('wbSection'))?.value ??
     'tasks';
+  const showRequirements =
+    requirements.isError ||
+    (requirements.data?.total ?? 0) > 0 ||
+    (requestedSection === 'requirements' && requirements.isPending);
   const activeSection =
     requestedSection === 'requirements' && !showRequirements ? 'tasks' : requestedSection;
   useEffect(() => {
@@ -141,7 +144,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
           刷新工作台
         </Button>
       </header>
-      {data && (
+      {(data || overview.isPending) && (
         <WorkbenchOverview data={data} requirementsTotal={requirements.data?.total ?? null} />
       )}
       <Tabs value={activeSection} onValueChange={chooseSection} className="min-w-0 gap-5">
@@ -158,18 +161,14 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
           </TabsList>
         </div>
         <TabsContent value="tasks" className="min-w-0">
-          {overview.isPending ? (
-            <WorkbenchLoading />
-          ) : overview.isError ? (
+          {overview.isError ? (
             <WorkbenchError error={overview.error} onRetry={() => void overview.refetch()} />
           ) : (
             <WorkbenchTasks data={overview.data} tenantId={tenantId} onOpen={openDetail} />
           )}
         </TabsContent>
         <TabsContent value="requirements" className="min-w-0">
-          {requirements.isPending ? (
-            <WorkbenchLoading compact />
-          ) : requirements.isError ? (
+          {requirements.isError ? (
             <WorkbenchError
               error={requirements.error}
               onRetry={() => void requirements.refetch()}
@@ -184,9 +183,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
           )}
         </TabsContent>
         <TabsContent value="defects" className="min-w-0">
-          {defects.isPending ? (
-            <WorkbenchLoading compact />
-          ) : defects.isError ? (
+          {defects.isError ? (
             <WorkbenchError error={defects.error} onRetry={() => void defects.refetch()} />
           ) : (
             <WorkbenchDefects data={defects.data} tenantId={tenantId} />
@@ -194,7 +191,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
         </TabsContent>
         <TabsContent value="recent" className="min-w-0">
           {recentTasks.isPending && recentRequirements.isPending ? (
-            <WorkbenchLoading compact />
+            <WorkbenchRecent tenantId={tenantId} onOpen={openDetail} />
           ) : recentTasks.isError && recentRequirements.isError ? (
             <WorkbenchError
               error={recentTasks.error}

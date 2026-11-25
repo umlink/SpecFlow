@@ -82,14 +82,14 @@ for (const width of [1440, 1280, 1024]) {
     try {
       await page.goto(`/organizations/${tenantA}/workbench`);
       const account = page.getByRole('button', { name: '账号与组织', exact: true });
-      await expect(account.getByLabel('1 条未读通知')).toBeVisible();
-      await expect(page.getByRole('link', { name: /^通知/ })).toHaveCount(0);
-      // 1024px 默认折叠；展开后核对四个新名称，再恢复折叠验证头像入口。
+      const notification = page.getByRole('link', { name: '通知', exact: true });
+      await expect(notification).toBeVisible();
+      await expect(notification).toHaveAttribute('aria-description', '1 条未读通知');
       await account.click();
+      await expect(page.getByRole('menuitem', { name: '通知', exact: true })).toHaveCount(0);
+      await page.keyboard.press('Escape');
       if (width === 1024) {
-        await page.getByRole('menuitem', { name: '展开侧边栏', exact: true }).click();
-      } else {
-        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: '展开侧边栏', exact: true }).click();
       }
       await expect(page.getByRole('link', { name: '工作台', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: '工时看板', exact: true })).toBeVisible();
@@ -97,10 +97,9 @@ for (const width of [1440, 1280, 1024]) {
       await expect(page.getByRole('button', { name: /全局搜索/ })).toBeVisible();
       if (width === 1024) {
         await page.getByRole('button', { name: '收起侧边栏', exact: true }).click();
-        await expect(account.getByLabel('1 条未读通知')).toBeVisible();
+        await expect(notification).toHaveAttribute('aria-description', '1 条未读通知');
       }
-      await account.click();
-      await page.getByRole('menuitem', { name: /^通知/ }).click();
+      await notification.click();
       await expect(page).toHaveURL(notificationsPath);
       await expect(page.getByRole('menu')).toHaveCount(0);
       const link = page.getByRole('link', { name: /确认登录输入边界/ });
@@ -131,7 +130,7 @@ for (const width of [1440, 1280, 1024]) {
       );
       await expect.poll(() => refreshCalls).toBeGreaterThan(0);
       refreshGate.release();
-      await expect(account.getByLabel('1 条未读通知')).toHaveCount(0);
+      await expect(notification).not.toHaveAttribute('aria-description', '1 条未读通知');
       expect(readCalls).toBe(2);
       expect(errors).toEqual([]);
     } finally {

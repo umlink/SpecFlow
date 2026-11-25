@@ -1,7 +1,7 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DatePicker } from '@/components/common/date-picker';
-import { sectionHeadingClassName } from '@/components/common/section-heading';
-import { TitleInput } from '@/components/common/title-input';
+import { detailSectionHeadingClassName } from '@/components/common/section-heading';
+import { detailTitleClassName, TitleInput } from '@/components/common/title-input';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -55,7 +55,7 @@ function SettingsLoading() {
       </span>
       <Card variant="section" className="pt-0" aria-hidden="true">
         <CardHeader>
-          <div className={sectionHeadingClassName}>
+          <div className={detailSectionHeadingClassName}>
             <Skeleton className="h-5 w-20" />
           </div>
         </CardHeader>
@@ -102,6 +102,7 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
   const version = useRef(project.version);
   const transferTrigger = useRef<HTMLButtonElement>(null);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [dateRangeError, setDateRangeError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const queryClient = useQueryClient();
   const form = useForm<ProjectSettingsFormValues>({
@@ -165,7 +166,7 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
   return (
     <Card variant="section" className="pt-0" role="region" aria-labelledby="project-settings-basic">
       <CardHeader>
-        <h2 id="project-settings-basic" className={sectionHeadingClassName}>
+        <h2 id="project-settings-basic" className={detailSectionHeadingClassName}>
           基本信息
         </h2>
       </CardHeader>
@@ -174,7 +175,9 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
           className="flex flex-col gap-5"
           noValidate
           onSubmit={(event) => {
-            void form.handleSubmit(submit)(event);
+            void form.handleSubmit(submit, ({ endDate }) => {
+              if (endDate?.type === 'custom') setDateRangeError(endDate.message ?? null);
+            })(event);
           }}
         >
           <FieldGroup>
@@ -185,6 +188,7 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 <TitleInput
                   id="settings-name"
+                  className={detailTitleClassName}
                   placeholder="例如 研发协作平台"
                   autoComplete="off"
                   disabled={archived || mutation.isPending}
@@ -231,7 +235,9 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
                       })
                     }
                   />
-                  <FieldError errors={[errors.endDate]} />
+                  <FieldError
+                    errors={[errors.endDate?.type === 'custom' ? undefined : errors.endDate]}
+                  />
                 </Field>
               </div>
               <div className="flex min-w-0 max-w-full flex-col gap-2">
@@ -284,6 +290,11 @@ function BasicInfoCard({ tenantId, project }: { tenantId: string; project: Proje
               <AlertTitle>归档项目的基本信息只读</AlertTitle>
             </Alert>
           )}
+          <FeedbackDialog
+            title="日期范围无效"
+            message={dateRangeError}
+            onClose={() => setDateRangeError(null)}
+          />
           {errors.root?.message && (
             <>
               <FeedbackDialog
@@ -361,7 +372,7 @@ function LifecycleCard({ tenantId, project }: { tenantId: string; project: Proje
   return (
     <Card variant="section" role="region" aria-labelledby="project-settings-lifecycle">
       <CardHeader>
-        <h2 id="project-settings-lifecycle" className={sectionHeadingClassName}>
+        <h2 id="project-settings-lifecycle" className={detailSectionHeadingClassName}>
           {archived ? '恢复项目' : '归档项目'}
         </h2>
         <CardDescription>
